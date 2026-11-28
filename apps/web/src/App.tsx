@@ -5,7 +5,7 @@ import { appErrorKey as errorKey } from './errors';
 import { trialBanner } from './landing/trial';
 import { consumeReturnPath, isAdminPath, rememberReturnPath } from './admin/helpers';
 import { isOrgAdmin, needsOrganization } from './admin/jwt';
-import { currentUser, freshToken, manager, signIn, takeReturnTo } from './auth';
+import { currentUser, freshToken, manager, renewAfterRefusal, signIn, takeReturnTo } from './auth';
 import { profileApiFor } from './profile/profileApi';
 import { setDisplay } from './profile/display';
 import { HostWait, JoinNotice } from './settings/JoinRules';
@@ -143,7 +143,11 @@ export function App() {
   useEffect(() => {
     onSessionLost((sent) => {
       if (!sent || sent !== token) return;
-      recoverSession({ now: Date.now, store: sessionStorage, removeUser: () => manager.removeUser(), goHome: () => location.assign('/app') });
+      // The token may only have expired a moment ago: renew once, and end the session only when the identity provider refuses.
+      void renewAfterRefusal(manager, sent).then((renewed) => {
+        if (renewed) return setUser(renewed);
+        recoverSession({ now: Date.now, store: sessionStorage, removeUser: () => manager.removeUser(), goHome: () => location.assign('/app') });
+      });
     });
     return () => onSessionLost(null);
   }, [token]);
