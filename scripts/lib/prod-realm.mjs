@@ -15,8 +15,8 @@ export const PROD_SETTINGS = Object.freeze({
   sslRequired: 'external',
   registrationAllowed: false,
   accessTokenLifespan: 300, // 5 min
-  ssoSessionIdleTimeout: 28800, // 8 h of inactivity
-  ssoSessionMaxLifespan: 86400, // 24 h absolute
+  ssoSessionIdleTimeout: 604800, // 7 days of inactivity (live realm; 8 h signed people out of a working week)
+  ssoSessionMaxLifespan: 2592000, // 30 days absolute
   accessCodeLifespan: 60,
   accessCodeLifespanLogin: 1800,
   actionTokenGeneratedByUserLifespan: 900, // reset links live 15 min
