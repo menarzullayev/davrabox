@@ -93,7 +93,9 @@ export function takeReturnTo(): string | null {
 
 /** Fresh access token for long-lived screens (the library renews it silently). */
 export async function freshToken(): Promise<string> {
-  const u = await manager.getUser();
+  let u = await manager.getUser();
+  // A background tab's timers are throttled, so the library may not have renewed yet: renew here instead of failing.
+  if (u?.expired && u.refresh_token) u = await renewOnce(manager).catch(() => null);
   if (!u || u.expired) throw new Error('signed out');
   return u.access_token;
 }
@@ -128,9 +130,46 @@ export async function restoreUser(mgr: Pick<UserManager, 'getUser' | 'signinSile
   if (!user.expired) return user;
   if (!user.refresh_token) return null;
   try {
-    return await mgr.signinSilent();
+    return await renewOnce(mgr);
+  } catch (e) {
+    // Only an answer from the identity provider that the session is over ends it. A network blip or a restarting server must
+    // keep the stored user, so the next load can renew it.
+    if (isSessionRefused(e)) await mgr.removeUser();
+    return null;
+  }
+}
+
+/** True when the identity provider itself refused the renewal (the session or refresh token is gone), not a transient failure. */
+export function isSessionRefused(e: unknown): boolean {
+  const code = (e as { error?: unknown } | null)?.error;
+  if (typeof code === 'string') return code === 'invalid_grant' || code === 'login_required';
+  const message = e instanceof Error ? e.message : '';
+  return /invalid_grant|login_required/.test(message);
+}
+
+let renewing: Promise<User | null> | null = null;
+
+/**
+ * One renewal at a time. The library's automatic renewal, the restore on load and the 401 recovery would otherwise use the same
+ * refresh token concurrently, which a rotating-token realm treats as a replay and answers by ending the whole session.
+ */
+export function renewOnce(mgr: Pick<UserManager, 'signinSilent'>): Promise<User | null> {
+  renewing ??= mgr.signinSilent().finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+/**
+ * Called when the API refused our token (401). Tries one renewal first: the token may only have expired a moment before the
+ * library renewed it. Returns the renewed user, or null when the session is really over (then the caller signs out).
+ */
+export async function renewAfterRefusal(mgr: Pick<UserManager, 'getUser' | 'signinSilent'>, sentToken: string): Promise<User | null> {
+  const current = await mgr.getUser();
+  if (current && !current.expired && current.access_token !== sentToken) return current; // already renewed: just retry
+  try {
+    return await renewOnce(mgr);
   } catch {
-    await mgr.removeUser();
     return null;
   }
 }

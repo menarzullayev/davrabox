@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import type { User } from 'oidc-client-ts';
-import { restoreUser, userStorage } from './auth';
+import { isSessionRefused, renewAfterRefusal, renewOnce, restoreUser, userStorage } from './auth';
 
 const user = (over: Partial<User>) => ({ expired: false, refresh_token: 'r', access_token: 'a', ...over }) as unknown as User;
 const mgr = (stored: User | null, renewed?: User | Error) => ({
@@ -27,11 +27,44 @@ describe('restoreUser', () => {
     expect(await restoreUser(m)).toBeNull();
     expect(m.removeUser).toHaveBeenCalledOnce();
   });
+  it('keeps the stored user when the renewal fails for a transient reason (network, server restart)', async () => {
+    const m = mgr(user({ expired: true }), new TypeError('Failed to fetch'));
+    expect(await restoreUser(m)).toBeNull();
+    expect(m.removeUser).not.toHaveBeenCalled();
+  });
   it('is signed out when nothing is stored or there is no refresh token', async () => {
     expect(await restoreUser(mgr(null))).toBeNull();
     const m = mgr(user({ expired: true, refresh_token: undefined }));
     expect(await restoreUser(m)).toBeNull();
     expect(m.signinSilent).not.toHaveBeenCalled();
+  });
+});
+
+describe('renewOnce / renewAfterRefusal', () => {
+  it('shares one renewal between concurrent callers (a rotating refresh token must be used once)', async () => {
+    let release!: (u: User) => void;
+    const signinSilent = vi.fn(() => new Promise<User>((r) => (release = r)));
+    const a = renewOnce({ signinSilent });
+    const b = renewOnce({ signinSilent });
+    release(user({ access_token: 'n' }));
+    expect(await a).toBe(await b);
+    expect(signinSilent).toHaveBeenCalledOnce();
+  });
+  it('after a 401, uses the token that was already renewed instead of renewing again', async () => {
+    const fresh = user({ access_token: 'new' });
+    const m = { getUser: vi.fn().mockResolvedValue(fresh), signinSilent: vi.fn() };
+    expect(await renewAfterRefusal(m, 'old')).toBe(fresh);
+    expect(m.signinSilent).not.toHaveBeenCalled();
+  });
+  it('after a 401, renews once, and reports a refused renewal as a lost session', async () => {
+    const stale = { getUser: vi.fn().mockResolvedValue(user({ expired: true, access_token: 'old' })), signinSilent: vi.fn().mockResolvedValue(user({ access_token: 'n2' })) };
+    expect((await renewAfterRefusal(stale, 'old'))?.access_token).toBe('n2');
+    const dead = { getUser: stale.getUser, signinSilent: vi.fn().mockRejectedValue(new Error('invalid_grant')) };
+    expect(await renewAfterRefusal(dead, 'old')).toBeNull();
+  });
+  it('tells a refused session from a transient failure', () => {
+    expect(isSessionRefused({ error: 'invalid_grant' })).toBe(true);
+    expect(isSessionRefused(new TypeError('Failed to fetch'))).toBe(false);
   });
 });
 
