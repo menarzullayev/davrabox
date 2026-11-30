@@ -8,9 +8,9 @@ import { RateLimitModule } from '../src/rate-limit/rate-limit.module.js';
 import { RateLimitService } from '../src/rate-limit/service.js';
 
 // These tests need a REAL Redis (a throw-away container on loopback, see docs/security-testing.md):
-//   docker run -d --rm --name rl-redis -p 127.0.0.1:56391:6379 redis:7-alpine ; RATE_LIMIT_TEST_REDIS_URL=redis://127.0.0.1:56391
+//   docker run -d --rm --name rl-redis -p 127.0.0.1:56391:6379 redis:8-alpine ; RATE_LIMIT_TEST_REDIS_URL=redis://127.0.0.1:56391
 const REDIS = process.env.RATE_LIMIT_TEST_REDIS_URL;
-if (!REDIS) throw new Error('RATE_LIMIT_TEST_REDIS_URL is required for tests (a throw-away redis:7-alpine on 127.0.0.1)');
+if (!REDIS) throw new Error('RATE_LIMIT_TEST_REDIS_URL is required for tests (a throw-away redis:8-alpine on 127.0.0.1)');
 const redisUrl = new URL(REDIS);
 
 const run = Math.random().toString(36).slice(2, 8);
