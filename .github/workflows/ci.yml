@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: davra_admin
           POSTGRES_PASSWORD: ci-admin-password
@@ -28,7 +28,7 @@ jobs:
           --health-cmd "pg_isready -U davra_admin -d davra"
           --health-interval 5s --health-timeout 3s --health-retries 20
       redis:
-        image: redis:7-alpine
+        image: redis:8-alpine
         ports: ["127.0.0.1:56391:6379"]
         options: >-
           --health-cmd "redis-cli ping"
