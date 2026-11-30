@@ -2,7 +2,7 @@
 name: davra
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     container_name: davra-postgres
     environment:
@@ -11,7 +11,7 @@ services:
       POSTGRES_DB: davra
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
-      - davra-pgdata:/var/lib/postgresql/data
+      - davra-pgdata18:/var/lib/postgresql
       - ./initdb:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:55432:5432"
@@ -24,7 +24,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     container_name: davra-redis
     command: ["redis-server", "--save", "", "--appendonly", "no"]
@@ -182,7 +182,7 @@ services:
       start_period: 60s
 
 volumes:
-  davra-pgdata:
+  davra-pgdata18:
   davra-minio-data:
   davra-clamav-db:
   davra-caddy-data:
