@@ -250,6 +250,9 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
       <header className="pg-head">
         <h1 className="pg-title">{tx(lang, 'dvTitle')}</h1>
         <p className="pg-lead">{tx(lang, 'dvLead')}</p>
+        <a className="dvp-help" href="/help#guide-devices" target="_blank" rel="noopener">
+          {tx(lang, 'asCameraHelp')}
+        </a>
       </header>
       {problem ? (
         <div className="hm-error">
@@ -339,6 +342,8 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
             {tx(lang, 'dvNet')}
           </h2>
           <p className="hm-card__lead">{tx(lang, 'dvNetLead')}</p>
+          {/* Idle: six "Waiting" rows said nothing and made the card 632px tall on a phone; they appear when the check starts. */}
+          {netState !== 'idle' ? (
           <ul className="pg-list" data-testid="dv-checks">
             {CHECKS.map((c) => (
               <li key={c.id} className="dvp-check" data-testid={`dv-check-${c.id}`} data-result={checks[c.id]}>
@@ -347,6 +352,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
               </li>
             ))}
           </ul>
+          ) : null}
           {netState === 'failed' ? <Alert tone="danger">{tx(lang, 'dvNetFailed')}</Alert> : null}
           {netState === 'done' ? (
             <div role="status" data-testid="dv-net-summary">
@@ -364,9 +370,6 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
         <Button variant="primary" size="lg" data-testid="dv-done" onClick={onDone}>
           {tx(lang, 'dvDone')}
         </Button>
-        <a className="pj__help" href="/help#guide-devices" target="_blank" rel="noopener">
-          {tx(lang, 'asCameraHelp')}
-        </a>
       </div>
     </main>
   );
