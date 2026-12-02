@@ -28,6 +28,8 @@
   }
 
   /* ---- header ----------------------------------------------------------------------------------------------- */
+  /* The sticky header must not cover the field the browser scrolls into view (focus, validation errors): device test 2026-12-02, WCAG 2.4.11. */
+  :root { scroll-padding-top: 6rem; }
   .ln-header { position: sticky; top: 0; z-index: var(--z-sticky); border-bottom: var(--border-w) solid var(--border); background: var(--bg); }
   @supports (backdrop-filter: blur(1px)) {
     .ln-header { background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(14px); }
