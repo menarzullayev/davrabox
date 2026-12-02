@@ -11,6 +11,8 @@ export interface Meeting {
   scheduled_at: string | null;
   /** When the meeting was created (ISO); absent on an API that predates the field. */
   created_at?: string;
+  /** Set when the host ended the meeting (decision 62); the home list shows it under Ended. */
+  ended_at?: string | null;
   has_passcode: boolean;
   is_host?: boolean;
   /** End-to-end encrypted meeting (absent on an API that predates the feature: treated as false). */

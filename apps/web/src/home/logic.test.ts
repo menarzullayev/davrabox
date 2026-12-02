@@ -117,6 +117,13 @@ describe('groupMeetings (injected clock)', () => {
     expect(g.earlier.map((m) => m.title)).toEqual(['recent', 'mid', 'old']);
   });
 
+  it('puts a meeting the host ended under earlier, scheduled or not, even when it would be now or any time', () => {
+    const g = groupMeetings([{ ...mk('open', null), ended_at: null }, { ...mk('done', null), ended_at: '2026-01-01T10:00:00Z' }, { ...mk('done now', at(0, 14, 0)), ended_at: '2026-01-01T10:00:00Z' }], NOW);
+    expect(g.recent.map((m) => m.title)).toEqual(['open']);
+    expect(g.now).toHaveLength(0);
+    expect(g.earlier.map((m) => m.title).sort()).toEqual(['done', 'done now']);
+  });
+
   it('treats the hour after the start as "now" and not a minute longer', () => {
     expect(groupMeetings([mk('a', at(0, 13, 21))], NOW).now).toHaveLength(1);
     expect(groupMeetings([mk('a', at(0, 13, 20))], NOW).now).toHaveLength(0);

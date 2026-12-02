@@ -128,6 +128,8 @@ describe('meetings against real Postgres and LiveKit', () => {
     await svc.end(host, m.code);
     const stamp = async () => (await admin.query('SELECT ended_at FROM meetings WHERE id = $1', [m.id])).rows[0].ended_at as Date | null;
     expect(await stamp()).not.toBeNull();
+    const listed = (await svc.list(host)).find((x: { code: string }) => x.code === m.code) as { ended_at: Date | null };
+    expect(listed.ended_at).not.toBeNull(); // the home list shows it under Ended
     const err = await svc.join(member, m.code).catch((e) => e as { status: number; extra?: { code?: string } });
     expect(err).toMatchObject({ status: 410, extra: { code: 'ended' } });
     expect(await svc.join(host, m.code)).toMatchObject({ status: 'joined' }); // the host side reopens it
