@@ -100,6 +100,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   const [details, setDetails] = useState<Partial<Record<CheckId, string[]>>>({});
   // The preview holds the camera, and a phone refuses a second open with other settings ("Could not start video source" made the
   // video check fail on Android, device test 2026-12-02): the preview is released while the connection is tested, then reopened.
+  const lastGoodCam = useRef('');
   const [camPaused, setCamPaused] = useState(false);
   const [camKey, setCamKey] = useState(0);
   const [checks, setChecks] = useState<Record<CheckId, Result>>(() => Object.fromEntries(CHECKS.map((c) => [c.id, 'pending'])) as Record<CheckId, Result>);
@@ -118,18 +119,26 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   useEffect(() => {
     let stop = false;
     void (async () => {
+      // A phone opens one camera at a time: the old stream is released BEFORE the new one is requested (it used to be released
+      // after, so switching to the back camera failed with NotReadableError and left the preview off, device test 2026-12-02).
+      camStream.current?.getTracks().forEach((x) => x.stop());
+      camStream.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
       try {
         const s = await navigator.mediaDevices.getUserMedia({ video: cam ? { deviceId: { exact: cam } } : true });
         if (stop) return s.getTracks().forEach((x) => x.stop());
-        camStream.current?.getTracks().forEach((x) => x.stop());
         camStream.current = s;
+        lastGoodCam.current = s.getVideoTracks()[0]?.getSettings().deviceId ?? cam;
         if (videoRef.current) videoRef.current.srcObject = s;
         setCamOk(true);
+        setProblem(null);
         void refreshDevices(); // labels appear once permission is given
-      } catch {
+      } catch (e) {
         if (!stop) {
           setCamOk(false);
-          setProblem(mediaErrorText(lang));
+          setProblem(mediaErrorText(lang, undefined, e));
+          // The choice goes back to the camera that worked, which reopens it (the selection must match the picture).
+          if (lastGoodCam.current && lastGoodCam.current !== cam) setCam(lastGoodCam.current);
         }
       }
     })();
@@ -172,10 +181,10 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
           raf = requestAnimationFrame(tick);
         };
         tick();
-      } catch {
+      } catch (e) {
         if (!stop) {
           setMicOk(false);
-          setProblem(mediaErrorText(lang));
+          setProblem(mediaErrorText(lang, undefined, e));
         }
       }
     })();
