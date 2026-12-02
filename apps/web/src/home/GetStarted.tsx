@@ -14,7 +14,7 @@ const STEP: Record<OnboardingStepId, { title: Key; text: Key; action: Key; icon:
 };
 
 /** Where a step's action goes: a link (administration sections) or an in-app action. */
-export const STEP_LINK: Partial<Record<OnboardingStepId, string>> = { invite: '/admin#users', guests: '/admin#policies' };
+export const STEP_LINK: Partial<Record<OnboardingStepId, string>> = { invite: '/admin?invite=1#users', guests: '/admin#policies' };
 
 export interface GetStartedProps {
   lang: Lang;
