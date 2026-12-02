@@ -111,12 +111,18 @@ describe('Plan & Limits panel', () => {
     expect(within(screen.getByTestId('plan-participants')).getByText('10')).toBeTruthy();
     expect(within(screen.getByTestId('plan-minutes')).getByText('30 min')).toBeTruthy();
   });
-  it('sits above the meeting list and offers Upgrade and Contact us (no promo carousel)', () => {
-    render(<HomeScreen {...props({ trial: trial() })} />);
+  it('sits above the meeting list and offers an administrator Upgrade and Contact us (no promo carousel)', () => {
+    render(<HomeScreen {...props({ trial: trial(), isAdmin: true })} />);
     const list = screen.getByRole('region', { name: 'Meetings' });
     expect(list.compareDocumentPosition(screen.getByTestId('plan-panel')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(screen.getByTestId('plan-upgrade').getAttribute('href')).toBe('/#pricing');
     expect(screen.getByTestId('plan-contact').getAttribute('href')).toMatch(/^mailto:/);
+  });
+  it('shows a member the limits but neither Upgrade nor Contact us (decision 34)', () => {
+    render(<HomeScreen {...props({ trial: trial(), isAdmin: false })} />);
+    expect(screen.getByTestId('plan-panel')).toBeTruthy();
+    expect(screen.queryByTestId('plan-upgrade')).toBeNull();
+    expect(screen.queryByTestId('plan-contact')).toBeNull();
   });
   it('says the trial ended and omits limits the API did not send', () => {
     render(<HomeScreen {...props({ trial: trial({ endsAt: new Date(LAB_NOW.getTime() - 1000).toISOString(), expired: true, maxMinutes: null }) })} />);
