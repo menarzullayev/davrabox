@@ -325,7 +325,7 @@ export function ControlBar(p: ControlBarProps) {
         </div>
       </Popover>
 
-      <Popover open={open === 'more'} anchorRef={moreBtn} onClose={close} align="end" role="group" aria-label={t(lang, 'clMoreTitle')}>
+      <Popover open={open === 'more'} anchorRef={moreBtn} onClose={close} align="end" role="group" aria-label={t(lang, 'clMoreTitle')} sheet={{ title: t(lang, 'clMoreTitle'), closeLabel: t(lang, 'uiClose') }}>
         <div ref={moreBox} className="dv-pop dv-more">
           {compact && p.canShare ? (
             <Button variant="secondary" icon={<IconScreenShare size={18} />} fullWidth data-testid="share" aria-pressed={p.sharing} onClick={() => { p.onShare(); close(); }}>
