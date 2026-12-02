@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { tx } from '../../home/text';
 import type { Lang } from '../../i18n';
@@ -184,7 +185,8 @@ export function MenuSheet({ lang }: { lang: Lang }) {
         tooltip={false}
         data-testid="menu-open"
       />
-      {open ? (
+      {/* In the body: the header's backdrop-filter makes it the containing block of fixed children, which squeezed the sheet to the header's height. */}
+      {open ? createPortal(
         <div className="ln-sheet" data-testid="menu-sheet">
           <div className="ln-sheet__scrim" onClick={close} aria-hidden="true" />
           <div className="ln-sheet__panel lg-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={sheetRef}>
@@ -210,7 +212,8 @@ export function MenuSheet({ lang }: { lang: Lang }) {
               <Item lang={lang} item={PRICING_LINK} onNavigate={() => setOpen(false)} />
             </ul>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );
