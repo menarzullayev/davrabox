@@ -148,6 +148,8 @@
     background: var(--video-bg);
   }
   .tile-media video.fit-contain { object-fit: contain; }
+  /* Your own camera, like a mirror (decision 49): the same saved preference as the pre-join and the device check; the picture others get is untouched. */
+  .tile-media video[data-mirror] { transform: scaleX(-1); }
   .tile-avatar {
     position: absolute;
     inset: 0;
