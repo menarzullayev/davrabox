@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Body, Controller, Delete, Get, HttpCode, HttpException, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { AuthGuard, type AuthedUser } from '../auth/auth.guard.js';
+import { AuthGuard, IdentityGuard, type AuthedUser } from '../auth/auth.guard.js';
 import { noControl } from '../common/text.js';
 import { withTenant } from '../db/tenant.js';
 import { appUrlFor } from '../meetings/public-url.js';
@@ -380,7 +380,7 @@ const tokenBody = z.object({ token: z.string().max(100) }).strict();
 
 /** An existing account answers an invitation (decision 90): signed in, the verified email must be the invited one. */
 @Controller('v1/me/invitations')
-@UseGuards(AuthGuard)
+@UseGuards(IdentityGuard)
 export class InvitationsMeController {
   constructor(@Inject(INVITES) private readonly svc: InvitationService, @Inject(RateLimitService) private readonly rate: RateLimitService) {}
 

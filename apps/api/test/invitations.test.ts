@@ -444,6 +444,22 @@ describe('existing accounts answer an invitation (decisions 88-90)', () => {
     expect((await owner.query('SELECT 1 FROM users u JOIN organizations o ON o.id = u.org_id WHERE o.slug = $1 AND u.external_sub = $2', [slugs.a, person.sub])).rowCount).toBe(0);
   });
 
+  it('a person with NO organization (a new Google account) accepts directly and then works in the new organization (decision 94)', async () => {
+    const email = uniq('orgless');
+    const sub = `ex-orgless-${sfx}`;
+    const tok = Buffer.from(JSON.stringify({ sub, email, name: 'New Google', orgSlug: '', role: 'member', emailVerified: true })).toString('base64url');
+    const link = tokenOf((await invite(adminA, email)).link);
+    expect((await peek(link)).body.existingAccount).toBe(false); // no users row anywhere: the page still lets a signed-in person answer
+    expect((await answer('accept', tok, link)).status).toBe(201);
+    expect((await owner.query('SELECT u.role FROM users u JOIN organizations o ON o.id = u.org_id WHERE o.slug = $1 AND u.external_sub = $2', [slugs.a, sub])).rows).toEqual([{ role: 'member' }]);
+    // the token names no organization, the X-Org header does: the guard finds the membership (and refuses the admin API by role)
+    const r = await fetch(`${base}/v1/admin/invitations`, { headers: { Authorization: `Bearer ${tok}`, 'X-Org': slugs.a } });
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(await r.json())).not.toContain('not a member of this organization');
+    const noHeader = await fetch(`${base}/v1/admin/invitations`, { headers: { Authorization: `Bearer ${tok}` } });
+    expect(noHeader.status).toBeGreaterThanOrEqual(400); // without it an account without an organization has no tenant
+  });
+
   it('needs a signed-in account and a well-formed token', async () => {
     expect((await answer('accept', null, 'A'.repeat(43))).status).toBe(401);
     expect((await answer('accept', adminA.token, 'short')).status).toBe(404);

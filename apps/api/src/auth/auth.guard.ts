@@ -70,3 +70,28 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 }
+
+/**
+ * Who is calling, and nothing more: the token is verified but no organisation is looked up or created. For the few calls a
+ * person without any organisation may make (answering an invitation for their email, decision 94); everything else uses AuthGuard.
+ */
+@Injectable()
+export class IdentityGuard implements CanActivate {
+  constructor(
+    @Inject(VERIFIER) private readonly verify: (t: string) => Promise<Identity>,
+    @Optional() @Inject(RateLimitService) private readonly rate?: RateLimitService,
+  ) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest();
+    const header: string | undefined = req.headers['authorization'];
+    if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
+    try {
+      req.user = await this.verify(header.slice(7));
+    } catch {
+      await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
+      throw new UnauthorizedException();
+    }
+    return true;
+  }
+}
