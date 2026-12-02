@@ -87,6 +87,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
   const [facing, setFacing] = useState<string | undefined>(undefined);
   const [cameras, setCameras] = useState<string[]>([]);
   const [flipping, setFlipping] = useState(false);
+  const [opening, setOpening] = useState(true); // until the devices have answered: the switches show the person's choice, not a false "off" (decision 45)
   const camId = useRef<string | undefined>(undefined);
   const [skip, setSkip] = useState(readSkipPreJoin());
   useEffect(() => holdUpdates(), []);
@@ -99,6 +100,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
         return;
       }
       streamRef.current = stream;
+      setOpening(false);
       setHasMic((stream?.getAudioTracks().length ?? 0) > 0);
       setHasCam((stream?.getVideoTracks().length ?? 0) > 0);
       if (failed) {
@@ -170,15 +172,15 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
       <p className="pj__meeting">{title}</p>
       <div className="pj__preview">
         <video ref={videoRef} autoPlay muted playsInline className={cam && hasCam ? 'pj__video' : 'pj__video pj__video--off'} data-mirror={shouldMirror(facing, mirror) ? '' : undefined} data-testid="prejoin-video" />
-        {!(cam && hasCam) ? <p className="pj__off">{tx(lang, 'hPreCamOff')}</p> : null}
+        {opening ? <p className="pj__off" role="status">{tx(lang, 'hPreStarting')}</p> : !(cam && hasCam) ? <p className="pj__off">{tx(lang, 'hPreCamOff')}</p> : null}
       </div>
       {problem ? <p className="pj__problem" role="alert">{problem}</p> : null}
       <div className="pj__toggles">
-        <Switch label={tx(lang, 'hPreMic')} checked={mic && hasMic} disabled={!hasMic} data-testid="prejoin-mic" onChange={(e) => {
+        <Switch label={tx(lang, 'hPreMic')} checked={mic && (hasMic || opening)} disabled={opening || !hasMic} data-testid="prejoin-mic" onChange={(e) => {
           setMic(e.target.checked);
           choose({ mic: e.target.checked });
         }} />
-        <Switch label={tx(lang, 'hPreCam')} checked={cam && hasCam} disabled={!hasCam} data-testid="prejoin-cam" onChange={(e) => {
+        <Switch label={tx(lang, 'hPreCam')} checked={cam && (hasCam || opening)} disabled={opening || !hasCam} data-testid="prejoin-cam" onChange={(e) => {
           setCam(e.target.checked);
           choose({ cam: e.target.checked });
         }} />
