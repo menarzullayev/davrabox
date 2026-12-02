@@ -4,7 +4,7 @@ import { useShellSlot } from '../shell/AppShell';
 import type { User } from 'oidc-client-ts';
 import { freshToken } from '../auth';
 import { t, type Lang } from '../i18n';
-import { Avatar, Button, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLayoutRing, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, IconUsers, Logo } from '../ui';
+import { Avatar, Button, Select, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLayoutRing, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, IconUsers, Logo } from '../ui';
 import { AssistantLog } from './AssistantLog';
 import { Audit } from './Audit';
 import { createAdminClient, type AdminClient } from './client';
@@ -162,6 +162,15 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected }
       <AdminCtx.Provider value={ctx}>
         <main id="hm-main" className="adm adm--embedded" tabIndex={-1}>
           {shell.adminNav ? createPortal(nav, shell.adminNav) : null}
+          <div className="adm-picker" data-testid="admin-section-picker">
+            <Select label={t(lang, 'admNav')} value={section} onChange={(e) => pick(e.target.value as Section)}>
+              {sections.map((s) => (
+                <option key={s} value={s}>
+                  {t(lang, LABEL[s])}
+                </option>
+              ))}
+            </Select>
+          </div>
           {content}
         </main>
       </AdminCtx.Provider>
