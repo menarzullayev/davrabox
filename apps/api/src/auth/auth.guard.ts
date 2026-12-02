@@ -20,15 +20,19 @@ export class AuthGuard implements CanActivate {
     @Inject(POOL) private readonly pool: Pool,
     // Optional so the guard still works in a module that does not import RateLimitModule (a few test harnesses).
     @Optional() @Inject(RateLimitService) private readonly rate?: RateLimitService,
+    // With X-Org the token only has to prove who the person is: an account that joined by invitation has no organisation or role in its token.
+    @Optional() @Inject(IDENTITY_VERIFIER) private readonly verifyIdentity?: (t: string) => Promise<Identity>,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest();
     const header: string | undefined = req.headers['authorization'];
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
+    const xorg = req.headers['x-org'];
+    const verify = typeof xorg === 'string' && xorg.trim() && this.verifyIdentity ? this.verifyIdentity : this.verify;
     let identity: Identity;
     try {
-      identity = await this.verify(header.slice(7));
+      identity = await verify(header.slice(7));
     } catch {
       // A bad, expired or forged token counts against the caller's address; RateLimitGuard refuses addresses over the limit.
       await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
