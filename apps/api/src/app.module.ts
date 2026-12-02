@@ -49,7 +49,7 @@ import { AuditForwarder } from './audit/forwarder.js';
 
 import { ADMIN, AdminController, AdminGuard } from './admin/admin.controller.js';
 import { AdminService } from './admin/admin.service.js';
-import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController } from './admin/invitations.js';
+import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController, InvitationsMeController } from './admin/invitations.js';
 import { KeycloakAdmin } from './admin/identity-admin.js';
 import { SignupModule } from './signup/signup.module.js';
 import { ExtApiModule } from './ext-api/ext-api.module.js';
@@ -64,7 +64,7 @@ export const CONFIG = Symbol('CONFIG');
 
 @Module({
   imports: [RateLimitModule.forRoot(), SignupModule, ExtApiModule],
-  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
+  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
   providers: [
     ...recordingProviders,
     ...byokProviders,
