@@ -113,7 +113,9 @@ export function App() {
 
   // A first sign-in through Google or Microsoft has no organisation yet (decision 4): it gets the set-up screen and none of
   // the organisation's API calls (they would answer 401 and end the session).
-  const orgless = needsOrganization(user?.access_token);
+  // An account without an organisation of its own is still fine once it has joined one by invitation (decision 94): the chosen
+  // organisation (X-Org) then stands in for the token's.
+  const orgless = needsOrganization(user?.access_token) && !activeOrg();
   const token = user && !orgless ? user.access_token : '';
   const homeApi = useMemo(() => homeApiFor(freshToken), []);
   const profileApi = useMemo(() => profileApiFor(freshToken), []);
@@ -351,7 +353,7 @@ export function App() {
   }, [loading, token]);
   // An invitation opened while signed out: after the sign-in the person returns to it to accept or decline.
   useEffect(() => {
-    if (loading || !token) return;
+    if (loading || !user) return; // also an account without an organisation: it answers the invitation instead of setting one up
     try {
       const t = sessionStorage.getItem('pendingInvite');
       if (t) {
@@ -361,7 +363,7 @@ export function App() {
     } catch {
       /* ignore */
     }
-  }, [loading, token]);
+  }, [loading, user]);
   // "Sign in and join": back from the sign-in the person goes straight on to the meeting they asked for (pre-join or waiting
   // room) instead of the home page with the code filled in. Only when that button was pressed (a plain visit is unchanged).
   const autoJoined = useRef(false);

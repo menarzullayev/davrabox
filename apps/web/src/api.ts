@@ -1,3 +1,4 @@
+import { activeOrg, setActiveOrg } from './platform/org';
 import { assertNoMeetingKey } from './e2ee/guard';
 
 export type GuestMode = 'off' | 'waiting_room' | 'open';
@@ -222,6 +223,11 @@ async function call<T>(token: string, path: string, init?: { method?: string; bo
       extra = b as Record<string, unknown>;
     } catch {
       /* body was not JSON */
+    }
+    // The remembered organisation is not one of this account's (removed, or left over from another account): forget it, start again.
+    if (res.status === 403 && detail === 'not a member of this organization' && activeOrg()) {
+      setActiveOrg(null);
+      location.reload();
     }
     throw new ApiError(res.status, detail, code, extra);
   }
