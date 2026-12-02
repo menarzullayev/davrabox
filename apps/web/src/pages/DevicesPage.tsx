@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConnectionCheck } from 'livekit-client';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
-import { Alert, Badge, Button, IconCamera, IconMic, IconVolume, IconGlobe, Select, type Tone } from '../ui';
+import { Alert, Badge, Button, IconCamera, IconMic, IconRefresh, IconVolume, IconGlobe, Select, Switch, type Tone } from '../ui';
 import { mediaErrorText } from '../platform/capacitor';
 import { holdUpdates } from '../platform/update-check';
 import type { HomeApi } from '../home/homeApi';
@@ -29,6 +29,32 @@ export function resultOf(info: { status: number; logs: Array<{ level: string }> 
   if (info.status === 4) return 'fail';
   if (info.status === 3) return info.logs.some((l) => l.level === 'warning' || l.level === 'error') ? 'warn' : 'pass';
   return 'pending';
+}
+
+const MIRROR_KEY = 'davra.mirror';
+
+/**
+ * Self-view mirroring. The front camera is mirrored (you see yourself as in a mirror) when the person keeps "Mirror my video" on;
+ * a back camera is never mirrored, it would turn text and the scene around (it was always mirrored, device test 2026-12-02).
+ * A webcam without a facing mode counts as a front camera. This only changes the picture the person sees, not what is sent.
+ */
+export function shouldMirror(facing: string | undefined, pref: boolean): boolean {
+  return facing === 'environment' ? false : pref;
+}
+
+/** The camera after `currentId` in the list (wraps around); null when there is nothing to flip to. */
+export function nextCameraId(ids: string[], currentId: string): string | null {
+  if (ids.length < 2) return null;
+  const i = ids.indexOf(currentId);
+  return ids[(i + 1) % ids.length] ?? null;
+}
+
+function readMirror(): boolean {
+  try {
+    return localStorage.getItem(MIRROR_KEY) !== '0';
+  } catch {
+    return true;
+  }
 }
 
 /** What LiveKit logged for a check, worst first, so a "Problem" can say why (the summary promised "Details below" and showed none). */
@@ -101,6 +127,8 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   // The preview holds the camera, and a phone refuses a second open with other settings ("Could not start video source" made the
   // video check fail on Android, device test 2026-12-02): the preview is released while the connection is tested, then reopened.
   const lastGoodCam = useRef('');
+  const [facing, setFacing] = useState<string | undefined>();
+  const [mirror, setMirror] = useState(readMirror);
   const [camPaused, setCamPaused] = useState(false);
   const [camKey, setCamKey] = useState(0);
   const [checks, setChecks] = useState<Record<CheckId, Result>>(() => Object.fromEntries(CHECKS.map((c) => [c.id, 'pending'])) as Record<CheckId, Result>);
@@ -129,6 +157,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
         if (stop) return s.getTracks().forEach((x) => x.stop());
         camStream.current = s;
         lastGoodCam.current = s.getVideoTracks()[0]?.getSettings().deviceId ?? cam;
+        setFacing(s.getVideoTracks()[0]?.getSettings().facingMode);
         if (videoRef.current) videoRef.current.srcObject = s;
         setCamOk(true);
         setProblem(null);
@@ -315,9 +344,41 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
             {tx(lang, 'dvCamera')}
           </h2>
           <div className="dvp-preview">
-            <video ref={videoRef} autoPlay muted playsInline className={camOk ? 'dvp-video' : 'dvp-video dvp-video--off'} data-testid="dv-video" />
+            <video ref={videoRef} autoPlay muted playsInline className={camOk ? 'dvp-video' : 'dvp-video dvp-video--off'} data-mirror={shouldMirror(facing, mirror) ? '' : undefined} data-testid="dv-video" />
             {!camOk ? <p className="dvp-off">{tx(lang, camPaused ? 'dvCamPaused' : 'hPreCamOff')}</p> : null}
           </div>
+          {opts('videoinput').length ? (
+            <div className="dvp-camtools">
+              <Switch
+                label={tx(lang, 'dvMirror')}
+                checked={mirror}
+                disabled={facing === 'environment'}
+                data-testid="dv-mirror"
+                onChange={(e) => {
+                  setMirror(e.target.checked);
+                  try {
+                    localStorage.setItem(MIRROR_KEY, e.target.checked ? '1' : '0');
+                  } catch {
+                    /* storage unavailable: the choice lasts for this visit */
+                  }
+                }}
+              />
+              {opts('videoinput').length > 1 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<IconRefresh size={18} />}
+                  data-testid="dv-flip"
+                  onClick={() => {
+                    const next = nextCameraId(opts('videoinput').map((d) => d.deviceId), cam || lastGoodCam.current || opts('videoinput')[0]!.deviceId);
+                    if (next) setCam(next);
+                  }}
+                >
+                  {tx(lang, 'dvFlip')}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {opts('videoinput').length ? (
             <Select label={tx(lang, 'dvDevice')} value={cam || opts('videoinput')[0]!.deviceId} data-testid="dv-cam-select" onChange={(e) => setCam(e.target.value)}>
               {opts('videoinput').map((d, i) => (
