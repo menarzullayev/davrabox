@@ -1,3 +1,4 @@
+import { formatFileSize } from './fileSize';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { MAX_CHAT_LENGTH } from '../signals';
@@ -29,10 +30,6 @@ export function Drawer({ id, label, title, onClose, lang, testId, children }: { 
       </aside>
     </>
   );
-}
-
-function kb(size: number) {
-  return `${(size / 1024).toFixed(size < 10240 ? 1 : 0)} KB`;
 }
 
 export interface ChatPanelProps {
@@ -85,7 +82,7 @@ export function ChatPanel(p: ChatPanelProps) {
                 <button type="button" className="file-chip dv-file" onClick={() => p.onSave(l.file!)} data-testid="file-chip">
                   <IconPaperclip size={16} />
                   <span className="dv-file__name">{l.file.name}</span>
-                  <span className="muted">({kb(l.file.size)})</span>
+                  <span className="muted">({formatFileSize(l.file.size)})</span>
                 </button>
               ) : (
                 <div className="chat-text">{l.text}</div>
