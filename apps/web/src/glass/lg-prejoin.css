@@ -62,5 +62,7 @@
 /* The bottom sheet: "do not show again" and the buttons. */
 :root[data-style='liquid-glass'] .pj__skip { display: flex; justify-content: center; }
 :root[data-style='liquid-glass'] .pj__skip > * { padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); }
+/* The help link sits over the camera picture: it gets the same glass pill as the other controls so it stays readable on any picture (decision 44). */
+:root[data-style='liquid-glass'] .pj > .pj__help { width: fit-content; max-width: 100%; align-self: center; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); }
 :root[data-style='liquid-glass'] .pj__actions { gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-xl); }
 :root[data-style='liquid-glass'] .pj__problem { padding: var(--space-2) var(--space-4); border-radius: var(--radius-lg); background: var(--glass-regular); color: var(--danger); }
