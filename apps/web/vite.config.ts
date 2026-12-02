@@ -1,10 +1,18 @@
-import { defineConfig, loadEnv } from 'vite';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { publicUrlPlugin } from './vite.public-url';
 
+/** /theme-init.js is a public file (no hash in its name) and is cached for hours: a content hash in the URL makes a deploy reach browsers at once. */
+function bootScriptHash(): Plugin {
+  const v = () => createHash('sha256').update(readFileSync('public/theme-init.js')).digest('hex').slice(0, 10);
+  return { name: 'davrabox-boot-script-hash', transformIndexHtml: { order: 'pre', handler: (html) => html.replace('src="/theme-init.js"', `src="/theme-init.js?v=${v()}"`) } };
+}
+
 // Served behind the Caddy HTTPS front (one origin for web, /api, /auth and /livekit).
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), publicUrlPlugin(process.env.VITE_PUBLIC_URL ?? loadEnv(mode, process.cwd(), 'VITE_').VITE_PUBLIC_URL)],
+  plugins: [react(), bootScriptHash(), publicUrlPlugin(process.env.VITE_PUBLIC_URL ?? loadEnv(mode, process.cwd(), 'VITE_').VITE_PUBLIC_URL)],
   server: {
     host: '0.0.0.0',
     port: 5173,
