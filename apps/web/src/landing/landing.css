@@ -121,7 +121,13 @@
   .ln-footer__links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); flex: 1; color: var(--text-muted); font-size: var(--text-sm); }
   .ln-footer__links a { color: var(--accent); font-weight: var(--weight-medium); }
   /* Phones: the links row takes its own line (flex:1 with a 0 basis squeezed it into a tall column beside the logo). */
-  @media (max-width: 639px) { .ln-footer__in { flex-direction: column; align-items: flex-start; } .ln-footer__links { flex: none; } }
+  @media (max-width: 639px) {
+    .ln-footer { padding-block: var(--space-6); }
+    .ln-footer__in { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+    /* Two even columns of finger-sized links instead of a ragged wrap. */
+    .ln-footer__links { flex: none; align-self: stretch; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-4); }
+    .ln-footer__rights { padding-top: var(--space-2); }
+  }
   .ln-footer__soon { color: var(--text-subtle); }
   .ln-footer__rights { color: var(--text-subtle); font-size: var(--text-xs); }
 
