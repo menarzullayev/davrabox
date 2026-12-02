@@ -161,3 +161,14 @@ describe('landing page', () => {
     expect(within(footer).getByRole('link', { name: /Source code/ }).getAttribute('href')).toBe('https://github.com/menarzullayev/davrabox');
   });
 });
+
+describe('public header for a signed-in tab (decision 41)', () => {
+  it('shows Open app instead of Sign in / Start free', async () => {
+    sessionStorage.setItem('oidc.user:https://h/auth/realms/r:c', JSON.stringify({ access_token: 'x', expires_at: Date.now() / 1000 + 600 }));
+    const { default: Landing } = await import('./Landing');
+    render(<Landing navigate={() => undefined} />);
+    expect(screen.getByTestId('open-app').getAttribute('href')).toBe('/app');
+    expect(document.querySelector('.ln-header a[href="/app/signup"]')).toBeNull();
+    sessionStorage.clear();
+  });
+});

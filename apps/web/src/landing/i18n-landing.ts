@@ -19,6 +19,7 @@ export const landingUz = {
   lnNavOrgs: 'Tashkilotlar uchun',
   lnSignIn: 'Kirish',
   lnStartFree: 'Bepul boshlash',
+  lnOpenApp: 'Ilovani ochish',
 
   lnHeroKicker: 'Xavfsiz va qulay video uchrashuvlar',
   lnHeroTitle: 'Nazoratingizdagi video uchrashuvlar',
@@ -189,6 +190,7 @@ export const landingRu: Record<LandingKey, string> = {
   lnNavOrgs: 'Для организаций',
   lnSignIn: 'Войти',
   lnStartFree: 'Начать бесплатно',
+  lnOpenApp: 'Открыть приложение',
 
   lnHeroKicker: 'Безопасные и удобные видеовстречи',
   lnHeroTitle: 'Видеовстречи под вашим контролем',
@@ -357,6 +359,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnNavOrgs: 'For organisations',
   lnSignIn: 'Sign in',
   lnStartFree: 'Start free',
+  lnOpenApp: 'Open app',
 
   lnHeroKicker: 'Secure and simple video meetings',
   lnHeroTitle: 'Video meetings that stay under your control',
