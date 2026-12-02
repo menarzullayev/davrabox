@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
+import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/activeCall';
 import { copyJoinLink } from './home/copyLink';
 import { formatCode } from './home/logic';
 import { fileErrorKey } from './call/fileErrors';
@@ -93,6 +94,7 @@ export function Call({
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [connected, setConnected] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false); // the browser may refuse to play sound after a reload until a tap
   const [quality, setQuality] = useState<Quality>('unknown');
   const [mic, setMic] = useState(initialMedia?.mic ?? true);
   const [cam, setCam] = useState(initialMedia?.cam ?? true);
@@ -101,7 +103,12 @@ export function Call({
   const [guestMode, setGuestMode] = useState<GuestMode | undefined>(join.guestMode);
   const [requests, setRequests] = useState<import('./api').JoinRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<PanelId>(null);
+  // After a reload the open panel and the pinned tile come back from the marker of this tab (decisions 72, 78).
+  const [restored] = useState<ActiveCall | null>(() => {
+    const m = loadActiveCall();
+    return m && m.stage === 'call' && m.code === code ? m : null;
+  });
+  const [panel, setPanel] = useState<PanelId>(restored?.panel ?? null);
   const [leaveAsk, setLeaveAsk] = useState(false);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [draft, setDraft] = useState('');
@@ -138,7 +145,7 @@ export function Call({
   const [bgOpen, setBgOpen] = useState(false);
   const [customs, setCustoms] = useState<Array<{ id: string; url: string }>>([]);
   const [fxSupport] = useState(cameraFxSupport); // probed once (it creates a throw-away WebGL context)
-  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [pinnedId, setPinnedId] = useState<string | null>(restored?.pin ?? null);
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
   const [muteAllAsk, setMuteAllAsk] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -181,6 +188,9 @@ export function Call({
   // Registered first, so every layer opened later is asked before it.
   const gateOpen = join.e2ee === true && (!e2eeKey || e2eeUnsupported);
   useBackLayer(true, () => (gateOpen ? onLeave() : setLeaveAsk(true)));
+  useEffect(() => {
+    patchActiveCall({ mic, cam, panel, pin: pinnedId }); // what a reload of this tab brings back
+  }, [mic, cam, panel, pinnedId]);
   useBackLayer(panel !== null, () => setPanel(null));
   useEffect(() => holdUpdates(), []); // a new deploy never reloads the page during a call
 
@@ -299,6 +309,7 @@ export function Call({
       })
       .on(RoomEvent.Reconnecting, () => setReconnecting(true))
       .on(RoomEvent.Reconnected, () => setReconnecting(false))
+      .on(RoomEvent.AudioPlaybackStatusChanged, () => setAudioBlocked(!room.canPlaybackAudio))
       .on(RoomEvent.Disconnected, onDisconnected);
     (async () => {
       try {
@@ -789,6 +800,11 @@ export function Call({
       onPin={(id) => setPinnedId((cur) => (cur === id ? null : id))}
       notices={
         <>
+          {audioBlocked ? (
+            <Alert tone="info" className="dv-notice">
+              <Button variant="primary" size="sm" onClick={() => void roomRef.current?.startAudio().then(() => setAudioBlocked(false))} data-testid="audio-tap">{t(lang, 'audioTap')}</Button>
+            </Alert>
+          ) : null}
           {notice ? <Alert tone="info" className="dv-notice" onDismiss={() => setNotice(null)} dismissLabel={t(lang, 'uiDismiss')}>{notice}</Alert> : null}
           {activity.lastPoll && panel !== 'polls' ? (
             <Alert tone="info" className="dv-notice" onDismiss={activity.clearLastPoll} dismissLabel={t(lang, 'uiDismiss')}>

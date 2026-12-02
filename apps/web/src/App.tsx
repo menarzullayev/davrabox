@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'oidc-client-ts';
 import { api, onSessionLost, type GuestMode, type JoinedResult, type Meeting, type OnboardingView, type TrialStatus } from './api';
 import { appErrorKey as errorKey } from './errors';
@@ -14,7 +14,8 @@ import { ApiError } from './api';
 import { recoverSession } from './session-recovery';
 import { Call } from './Call';
 import { t, type Key, type Lang } from './i18n';
-import { LoadingScreen, SignInScreen } from './home/AuthScreens';
+import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
+import { clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './session/activeCall';
 import { HomeScreen } from './home/HomeScreen';
 import { OrgSetupScreen } from './home/OrgSetup';
 import type { NewMeetingData } from './home/NewMeetingDialog';
@@ -213,7 +214,9 @@ export function App() {
     }
   };
 
+  const lastPass = useRef<string | undefined>(undefined);
   const doJoin = async (c: string, p?: string, accepted = false) => {
+    lastPass.current = p || undefined;
     setErr(null);
     setEnded(false);
     const clean = c.replace(/\s+/g, '');
@@ -244,6 +247,7 @@ export function App() {
 
   const doGuestJoin = async (rawCode: string, name: string, passcode?: string, accepted = false): Promise<void> => {
     const clean = rawCode.replace(/\s+/g, '');
+    lastPass.current = passcode || undefined;
     let res;
     try {
       res = await api.guestJoin(clean, name, passcode || undefined, accepted);
@@ -270,6 +274,83 @@ export function App() {
     else setGuestWaiting({ code: clean, requestId: res.requestId, guestToken: res.guestToken });
   };
 
+  // Reload (F5) or a restored Chrome tab: go back to the call, the waiting room or the pre-join screen this tab was in
+  // (decisions 70-78). The marker only says where to return; the server checks everything again.
+  const restore = useRef<ActiveCall | null>(null);
+  const [restoring, setRestoring] = useState(() => {
+    restore.current = loadActiveCall();
+    return restore.current !== null;
+  });
+  const synced = useRef(false);
+  const restoreStarted = useRef(false);
+  useEffect(() => {
+    if (loading || restoreStarted.current) return; // once: the token renewing must not start a second restore
+    restoreStarted.current = true;
+    const m = restore.current;
+    restore.current = null;
+    const done = () => {
+      synced.current = true;
+      setRestoring(false);
+    };
+    if (!m) return done();
+    const media = m.stage === 'call' ? { mic: m.mic ?? true, cam: m.cam ?? true } : undefined;
+    lastPass.current = m.pass;
+    if (m.role === 'guest') {
+      if (!m.requestId || !m.guestToken) {
+        clearActiveCall();
+        return done();
+      }
+      const guestToken = m.guestToken;
+      const requestId = m.requestId;
+      if (m.stage === 'waiting') {
+        setGuestWaiting({ code: m.code, requestId, guestToken });
+        return done();
+      }
+      api
+        .guestStatus(guestToken, requestId)
+        .then((r) => (r.status === 'joined' ? setGuestJoined({ result: r, code: m.code, ...(media ? { media } : {}) }) : setGuestWaiting({ code: m.code, requestId, guestToken })))
+        .catch((e) => {
+          if (e instanceof ApiError && e.code === 'ended') setEnded(true);
+          clearActiveCall();
+        })
+        .finally(done);
+      return;
+    }
+    if (!token) {
+      // Signed out meanwhile: after signing in the person comes back to the join form with the code filled in.
+      try {
+        sessionStorage.setItem('pendingJoin', m.code);
+      } catch {
+        /* the code is asked for again */
+      }
+      clearActiveCall();
+      return done();
+    }
+    if (m.stage === 'waiting' && m.requestId) {
+      setWaiting({ code: m.code, requestId: m.requestId });
+      return done();
+    }
+    api
+      .join(token, m.code, m.pass, true)
+      .then((r) => (r.status === 'joined' ? setJoined({ result: r, code: m.code, ...(media ? { media } : {}) }) : setWaiting({ code: m.code, requestId: r.requestId })))
+      .catch((e) => {
+        setErr(errorKey(e));
+        clearActiveCall();
+      })
+      .finally(done);
+  }, [loading, token]);
+  // Keep the marker in step with the screen: written at every entry, removed when the person leaves or is removed.
+  useEffect(() => {
+    if (!synced.current) return;
+    const pass = lastPass.current ? { pass: lastPass.current } : {};
+    if (joined) saveActiveCall({ role: 'member', stage: joined.media ? 'call' : 'prejoin', code: joined.code, ...pass, ...(joined.media ?? {}) });
+    else if (waiting) saveActiveCall({ role: 'member', stage: 'waiting', code: waiting.code, requestId: waiting.requestId, ...pass });
+    else if (guestJoined && guestJoined.result.guestToken && guestJoined.result.requestId)
+      saveActiveCall({ role: 'guest', stage: guestJoined.media ? 'call' : 'prejoin', code: guestJoined.code, guestToken: guestJoined.result.guestToken, requestId: guestJoined.result.requestId, ...pass, ...(guestJoined.media ?? {}) });
+    else if (guestWaiting) saveActiveCall({ role: 'guest', stage: 'waiting', code: guestWaiting.code, requestId: guestWaiting.requestId, guestToken: guestWaiting.guestToken, ...pass });
+    else clearActiveCall();
+  }, [joined, waiting, guestJoined, guestWaiting, restoring]);
+
   const doCreate = async (d: NewMeetingData): Promise<Meeting> => {
     setErr(null);
     const m = await createMeetingWithKey((body) => api.create(token, body), d); // E2EE: the key is made here and never sent
@@ -282,6 +363,7 @@ export function App() {
   const langPicker = <AppearanceControls lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} />;
 
   if (loading) return <LoadingScreen lang={lang} />;
+  if (restoring) return <ReconnectingScreen lang={lang} />;
 
   if (hostWait && !joined && !guestJoined) return <HostWait lang={lang} onRetry={hostWait.retry} onCancel={() => setHostWait(null)} />;
   const noticeDialog = (

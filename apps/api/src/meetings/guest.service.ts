@@ -45,6 +45,8 @@ export interface GuestJoined {
   e2ee: boolean;
   guest: true;
   guestToken: string;
+  /** The guest session id: with the token it lets a reloaded tab ask again for its place (decision 73). */
+  requestId: string;
 }
 export interface GuestWaiting {
   status: 'waiting';
@@ -255,7 +257,7 @@ export class GuestService {
     // Guests talk and show themselves; they never administer the room (no roomAdmin, no recorder rights).
     at.addGrant({ roomJoin: true, room: meeting.id, canSubscribe: true, canPublish: true, canPublishData: true, roomAdmin: false, canUpdateOwnMetadata: false, ...(sources ? { canPublishSources: sources } : {}) });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, guest: true, guestToken };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, guest: true, guestToken, requestId: sessionId };
   }
 
   private signSession(sid: string, mid: string, org: string): Promise<string> {

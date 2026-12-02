@@ -38,6 +38,8 @@ export interface JoinedResult {
   /** Set when the person joined as a guest (no account). */
   guest?: boolean;
   guestToken?: string;
+  /** Guests: the guest session id, kept with the token so a reload can return to the call. */
+  requestId?: string;
 }
 export type JoinResult = JoinedResult | { status: 'waiting'; requestId: string };
 export type GuestJoinResult = JoinedResult | { status: 'waiting'; requestId: string; guestToken: string };
