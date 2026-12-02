@@ -147,6 +147,12 @@
   .ln-su__status { display: flex; align-items: center; gap: var(--space-3); min-height: 24px; margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
   .ln-su__actions { display: grid; gap: var(--space-3); }
   .ln-su__foot { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+  /* The empty live region kept 24px of air above the button, and phones paid desktop padding: "Create organisation" was cut at the fold (device test 2026-12-02). */
+  .ln-su__status:empty { min-height: 0; }
+  @media (max-width: 599px) {
+    .ln-su__main { padding-block-start: var(--space-4); }
+    .ln-su__card { padding: var(--space-5); }
+  }
   .ln-su__foot a { color: var(--accent); font-weight: var(--weight-semibold); }
   .ln-su__foot a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
