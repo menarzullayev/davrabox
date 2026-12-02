@@ -131,6 +131,19 @@ describe('PreJoin', () => {
     expect(screen.queryByTestId('prejoin-flip')).toBeNull();
   });
 
+  it('while the devices are opening the switches show the choice (not a false "off") and cannot be pressed (decision 45)', async () => {
+    let release: (s: MediaStream) => void = () => undefined;
+    gum.mockReturnValue(new Promise<MediaStream>((r) => (release = r)));
+    render(<PreJoin {...props()} />);
+    expect(screen.getByRole('status').textContent).toBe('Starting the camera…');
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByTestId('prejoin-mic') as HTMLInputElement).disabled).toBe(true);
+    release(stream([track('audio'), track('video')]));
+    await waitFor(() => expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false));
+    expect(screen.queryByText('Starting the camera…')).toBeNull();
+  });
+
   it('without permission it explains why, starts with both off and still lets the person join', async () => {
     gum.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
     const p = props();
