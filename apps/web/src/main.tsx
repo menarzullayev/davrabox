@@ -11,10 +11,14 @@ import './shell/shell.css';
 import './profile/profile.css';
 import './glass/liquid-glass.css';
 import { initErrorTracking } from './observability/errorTracking';
+import { initRawLog } from './observability/rawlog';
 import { watchDesktopTitleBar, watchSystemBars } from './platform/system-bars';
 import { watchBackButton } from './platform/back-button';
 import { watchForUpdates } from './platform/update-check';
 import { watchGlass } from './glass/runtime';
+
+// Device test log: inert unless this device was opened with ?rawlog=<token> (docs/rawlog.md). Must run before the redirects below.
+initRawLog();
 
 // Error tracking (GlitchTip) is off unless the deployment serves a DSN in /runtime-config.json; see docs/observability.md.
 void initErrorTracking();
