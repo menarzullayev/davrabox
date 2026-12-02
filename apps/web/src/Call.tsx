@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
-import { chatLines, chatPayload, readHistory, saveHistory } from './call/history';
+import { chatLines, fromStored, readHistory, saveHistory, toStored } from './call/history';
 import { FRESH } from './data/freshness';
 import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/activeCall';
 import { copyJoinLink } from './home/copyLink';
@@ -172,10 +172,12 @@ export function Call({
   // Chat is also kept on the server for 24 hours (decisions 74-76): written as it is sent, read back when this tab connects.
   const seenMsg = useRef(new Set<string>());
   const historyAccess = { code, getToken, ...(guest && join.guestToken ? { guestToken: join.guestToken } : {}) };
+  const sealer = { e2ee: join.e2ee === true, key: e2eeKey, meetingId: join.meetingId };
   const persistChat = (s: Signal, to?: string) => {
-    if (join.e2ee) return; // end-to-end encrypted meetings keep no readable history on the server (encrypted history comes with the chat key)
-    const input = { kind: to ? ('private' as const) : ('chat' as const), ...(to ? { to } : {}), payload: chatPayload(s, room?.localParticipant.name ?? '') };
-    saveHistory(historyAccess, input).catch(() => undefined); // the live message already went out: a lost copy only means it is not restored
+    // The live message already went out: a lost copy only means it is not restored. Encrypted meetings store ciphertext only.
+    void toStored(sealer, s, room?.localParticipant.name ?? '', to)
+      .then((input) => (input ? saveHistory(historyAccess, input) : undefined))
+      .catch(() => undefined);
   };
   const manages = role !== 'member';
   // The host's "My settings" for this meeting (server-written room metadata); applied to what this client sends and receives.
@@ -344,13 +346,14 @@ export function Call({
         if (cancelled) return;
         setConnected(true);
         // Bring back the chat of the last 24 hours (a reload or a late join), oldest first, before anything newer.
-        if (!join.e2ee) {
+        {
           const myId = room.localParticipant.identity;
           readHistory(historyAccess)
-            .then((items) => {
+            .then((items) => fromStored(sealer, items))
+            .then((entries) => {
               if (cancelled) return;
               const lines = chatLines(
-                items.map((item) => ({ item, text: item.payload })),
+                entries,
                 { me: myId, nameOf: (id) => room.remoteParticipants.get(id)?.name || id, youLabel: t(lang, 'you'), nextId: () => ++lineId.current, seen: seenMsg.current },
               );
               if (lines.length) setLines((l) => [...lines, ...l].slice(-199));

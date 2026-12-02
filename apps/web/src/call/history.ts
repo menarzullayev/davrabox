@@ -1,4 +1,5 @@
 import { api, type HistoryInput, type HistoryItem } from '../api';
+import { openHistory, sealHistory } from '../e2ee/history-crypto';
 import { decode, encode, type Signal } from '../signals';
 import type { ChatLineView } from './types';
 
@@ -64,4 +65,37 @@ export function saveHistory(a: HistoryAccess, input: HistoryInput): Promise<unkn
 
 export function readHistory(a: HistoryAccess): Promise<HistoryItem[]> {
   return (a.guestToken ? api.guestHistoryList(a.guestToken) : a.getToken().then((tk) => api.historyList(tk, a.code))).then((r) => r.items);
+}
+
+/** What it takes to store and read items for this meeting: in an end-to-end encrypted one, the meeting key and id. */
+export interface Sealer {
+  e2ee: boolean;
+  key: string | null;
+  meetingId: string;
+}
+
+/** The item to send to the server: plain text, or in an encrypted meeting ciphertext (never plain text there). Null when it cannot be stored. */
+export async function toStored(s: Sealer, signal: Signal, name: string, to?: string): Promise<HistoryInput | null> {
+  const kind = to ? ('private' as const) : ('chat' as const);
+  const text = chatPayload(signal, name);
+  const head = { kind, ...(to ? { to } : {}) };
+  if (!s.e2ee) return { ...head, payload: text };
+  const id = signal.t === 'chat' || signal.t === 'file' ? signal.i : undefined;
+  if (!s.key || !id) return null;
+  return { ...head, enc: true, payload: await sealHistory(s.key, { meetingId: s.meetingId, messageId: id, kind, to: to ?? '' }, text) };
+}
+
+/** The readable text of the stored chat items. An item that does not fit the meeting (plain in an encrypted one or the other way round, or one that fails to open) is dropped. */
+export async function fromStored(s: Sealer, items: readonly HistoryItem[]): Promise<Array<{ item: HistoryItem; text: string }>> {
+  const out: Array<{ item: HistoryItem; text: string }> = [];
+  for (const item of items) {
+    if (item.kind !== 'chat' && item.kind !== 'private') continue;
+    if (!s.e2ee) {
+      if (!item.enc) out.push({ item, text: item.payload });
+    } else if (item.enc && s.key) {
+      const text = await openHistory(s.key, { meetingId: s.meetingId, kind: item.kind, to: item.to ?? '' }, item.payload);
+      if (text !== null) out.push({ item, text });
+    }
+  }
+  return out;
 }

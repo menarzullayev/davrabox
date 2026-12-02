@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryItem } from '../api';
-import { chatLines, chatPayload, parseChatPayload, type LineContext } from './history';
+import { generateMeetingKey } from '../e2ee/keys';
+import { chatLines, chatPayload, fromStored, parseChatPayload, toStored, type LineContext, type Sealer } from './history';
 
 const ID = '8f14e45f-ceea-4670-a3b1-2b5f6a0c1d11';
 const item = (over: Partial<HistoryItem>): HistoryItem => ({ id: 'x', seq: 1, kind: 'chat', sender: 'u1', to: null, enc: false, payload: '', at: '2026-12-02T10:00:00Z', ...over });
@@ -53,5 +54,43 @@ describe('chatLines', () => {
     expect(chatLines(e, c)).toHaveLength(1);
     expect(chatLines(e, c)).toHaveLength(0);
     expect(c.seen.has(ID)).toBe(true);
+  });
+});
+
+describe('toStored / fromStored', () => {
+  const sig = { t: 'chat' as const, text: 'salom', i: ID };
+  const plain: Sealer = { e2ee: false, key: null, meetingId: 'm1' };
+  const secret = (): Sealer => ({ e2ee: true, key: generateMeetingKey(), meetingId: 'm1' });
+
+  it('plain meeting: stores readable text, reads it back', async () => {
+    const input = await toStored(plain, sig, 'Ali');
+    expect(input).toMatchObject({ kind: 'chat' });
+    expect(input?.enc).toBeUndefined();
+    const items = [{ id: 'a', seq: 1, kind: 'chat' as const, sender: 'u', to: null, enc: false, payload: input!.payload, at: '' }];
+    expect((await fromStored(plain, items))[0]?.text).toBe(input!.payload);
+  });
+
+  it('encrypted meeting: stores ciphertext only, private keeps its recipient, reads it back', async () => {
+    const s = secret();
+    const input = await toStored(s, sig, 'Ali', 'bob');
+    expect(input).toMatchObject({ kind: 'private', to: 'bob', enc: true });
+    expect(input!.payload).not.toContain('salom');
+    const items = [{ id: 'a', seq: 1, kind: 'private' as const, sender: 'u', to: 'bob', enc: true, payload: input!.payload, at: '' }];
+    expect(parseChatPayload((await fromStored(s, items))[0]!.text)?.s).toMatchObject({ text: 'salom' });
+  });
+
+  it('encrypted meeting: nothing is stored without the key or a message id', async () => {
+    expect(await toStored({ e2ee: true, key: null, meetingId: 'm1' }, sig, 'Ali')).toBeNull();
+    expect(await toStored(secret(), { t: 'chat', text: 'x' }, 'Ali')).toBeNull();
+  });
+
+  it('drops what does not fit the meeting: plain text in an encrypted one, ciphertext in a plain one, ciphertext of another key, a swapped kind', async () => {
+    const s = secret();
+    const input = (await toStored(s, sig, 'Ali', 'bob'))!;
+    const sealed = { id: 'a', seq: 1, kind: 'private' as const, sender: 'u', to: 'bob', enc: true, payload: input.payload, at: '' };
+    expect(await fromStored(s, [{ ...sealed, enc: false, payload: chatPayload(sig, 'Ali') }])).toHaveLength(0);
+    expect(await fromStored(plain, [sealed])).toHaveLength(0);
+    expect(await fromStored(secret(), [sealed])).toHaveLength(0);
+    expect(await fromStored(s, [{ ...sealed, kind: 'chat', to: null }])).toHaveLength(0);
   });
 });
