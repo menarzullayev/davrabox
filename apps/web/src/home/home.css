@@ -338,10 +338,19 @@
   .hm-gs__step[data-done] .hm-gs__title { color: var(--text-muted); font-weight: var(--weight-medium); text-decoration: line-through; text-decoration-color: var(--border-strong); }
   .hm-gs__text { color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .hm-gs__btn { justify-self: end; white-space: nowrap; }
-  /* Phones: the action goes under the text, full width, so nothing is squeezed. */
+  /* Phones: one row per step (mark, title, action); only the next step keeps its description. It was a full-width button under every
+     description: 1088px of a 3113px page (device test 2026-12-02). */
   @media (max-width: 479px) {
-    .hm-gs__step { grid-template-columns: auto minmax(0, 1fr); }
-    .hm-gs__btn { grid-column: 2; justify-self: stretch; }
+    .hm-gs { gap: var(--space-3); }
+    .hm-gs__step { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+    .hm-gs__step:not([data-next]) .hm-gs__text { display: none; }
+    .hm-gs__step:not([data-next]) .hm-gs__title { font-size: var(--text-sm); line-height: var(--leading-sm); }
+    .hm-gs__step[data-next] { grid-template-columns: auto minmax(0, 1fr); }
+    .hm-gs__step[data-next] .hm-gs__btn { grid-column: 2; justify-self: stretch; }
+    /* The empty "Meetings" state repeated the "Start a meeting" button that sits right above it. */
+    .hm-empty .dx-empty { padding-block: var(--space-5); }
+    .hm-empty .dx-empty__art { display: none; }
+    .hm-empty .dx-empty__action { display: none; }
   }
   .hm-verify { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
   @media (prefers-reduced-motion: reduce) { .hm-gs__bar > span { transition: none; } }

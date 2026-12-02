@@ -35,6 +35,7 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
   const [sent, setSent] = useState<'ok' | 'fail' | null>(null);
   const done = view.steps.filter((s) => s.done).length;
   const total = view.steps.length;
+  const next = view.steps.find((s) => !s.done)?.id; // only the next step shows its description on a phone (home screen was 4.4 screens long)
 
   const send = async () => {
     if (sending) return;
@@ -95,7 +96,7 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
           const meta = STEP[s.id];
           const Icon = meta.icon;
           return (
-            <li key={s.id} className="hm-gs__step" data-done={s.done ? '' : undefined} data-testid={`gs-step-${s.id}`}>
+            <li key={s.id} className="hm-gs__step" data-done={s.done ? '' : undefined} data-next={s.id === next ? '' : undefined} data-testid={`gs-step-${s.id}`}>
               <span className="hm-gs__mark" aria-hidden="true">
                 {s.done ? <IconCheck size={16} /> : <Icon size={16} />}
               </span>
