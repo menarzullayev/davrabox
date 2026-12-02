@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Key, Lang } from '../i18n';
 import { t } from '../i18n';
 import type { OnboardingStepId, OnboardingView } from '../api';
-import { Alert, Button, IconCamera, IconCheck, IconMail, IconPlus, IconShield, IconUsers, IconX } from '../ui';
+import { Alert, Button, IconCamera, IconCheck, IconChevronRight, IconMail, IconPlus, IconShield, IconUsers, IconX, Spinner } from '../ui';
 import { tx } from './text';
 
 const STEP: Record<OnboardingStepId, { title: Key; text: Key; action: Key; icon: typeof IconCamera }> = {
@@ -35,7 +35,7 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
   const [sent, setSent] = useState<'ok' | 'fail' | null>(null);
   const done = view.steps.filter((s) => s.done).length;
   const total = view.steps.length;
-  const next = view.steps.find((s) => !s.done)?.id; // only the next step shows its description on a phone (home screen was 4.4 screens long)
+  const next = view.steps.find((s) => !s.done)?.id; // the first open step is the one prominent card; the rest are quiet rows
 
   const send = async () => {
     if (sending) return;
@@ -50,12 +50,13 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
     }
   };
 
+  /** The one prominent button, on the next step only. */
   const action = (id: OnboardingStepId) => {
     const meta = STEP[id];
     const href = STEP_LINK[id];
     if (href) {
       return (
-        <a className="dx-btn hm-gs__btn" data-variant="secondary" data-size="sm" href={href} data-testid={`gs-action-${id}`}>
+        <a className="dx-btn hm-gs__btn" data-variant="primary" data-size="md" href={href} data-testid={`gs-action-${id}`}>
           <span className="dx-btn__label">{tx(lang, meta.action)}</span>
         </a>
       );
@@ -63,8 +64,8 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
     if (id === 'email' && !view.canSendVerification) return null;
     return (
       <Button
-        variant="secondary"
-        size="sm"
+        variant="primary"
+        size="md"
         className="hm-gs__btn"
         loading={id === 'email' && sending}
         data-testid={`gs-action-${id}`}
@@ -72,6 +73,40 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
       >
         {tx(lang, meta.action)}
       </Button>
+    );
+  };
+
+  /** The other open steps: one calm tappable row, no button of its own (the whole row is the action). */
+  const row = (id: OnboardingStepId, Icon: typeof IconCamera) => {
+    const meta = STEP[id];
+    const href = STEP_LINK[id];
+    const inner = (
+      <>
+        <span className="hm-gs__mark" aria-hidden="true">
+          <Icon size={16} />
+        </span>
+        <span className="hm-gs__rowtitle">{tx(lang, meta.title)}</span>
+        {id === 'email' && sending ? <Spinner size={16} /> : <IconChevronRight size={18} className="hm-gs__chev" aria-hidden="true" />}
+      </>
+    );
+    if (href) {
+      return (
+        <a className="hm-gs__row" href={href} data-testid={`gs-action-${id}`}>
+          {inner}
+        </a>
+      );
+    }
+    if (id === 'email' && !view.canSendVerification) {
+      return (
+        <span className="hm-gs__row" aria-disabled="true">
+          {inner}
+        </span>
+      );
+    }
+    return (
+      <button type="button" className="hm-gs__row" data-testid={`gs-action-${id}`} onClick={id === 'devices' ? onTestDevices : id === 'meeting' ? onNewMeeting : () => void send()}>
+        {inner}
+      </button>
     );
   };
 
@@ -95,19 +130,36 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
         {view.steps.map((s) => {
           const meta = STEP[s.id];
           const Icon = meta.icon;
-          return (
-            <li key={s.id} className="hm-gs__step" data-done={s.done ? '' : undefined} data-next={s.id === next ? '' : undefined} data-testid={`gs-step-${s.id}`}>
-              <span className="hm-gs__mark" aria-hidden="true">
-                {s.done ? <IconCheck size={16} /> : <Icon size={16} />}
-              </span>
-              <span className="hm-gs__body">
+          if (s.done) {
+            return (
+              <li key={s.id} className="hm-gs__step" data-done="" data-testid={`gs-step-${s.id}`}>
+                <span className="hm-gs__mark" aria-hidden="true">
+                  <IconCheck size={16} />
+                </span>
                 <span className="hm-gs__title">
                   {tx(lang, meta.title)}
-                  <span className="dx-sr-only">{s.done ? ` (${tx(lang, 'obDone')})` : ''}</span>
+                  <span className="dx-sr-only"> ({tx(lang, 'obDone')})</span>
                 </span>
-                {!s.done ? <span className="hm-gs__text">{tx(lang, meta.text)}</span> : null}
-              </span>
-              {!s.done ? action(s.id) : null}
+              </li>
+            );
+          }
+          if (s.id === next) {
+            return (
+              <li key={s.id} className="hm-gs__step hm-gs__step--next" data-next="" data-testid={`gs-step-${s.id}`}>
+                <span className="hm-gs__mark" aria-hidden="true">
+                  <Icon size={18} />
+                </span>
+                <span className="hm-gs__body">
+                  <span className="hm-gs__title">{tx(lang, meta.title)}</span>
+                  <span className="hm-gs__text">{tx(lang, meta.text)}</span>
+                </span>
+                {action(s.id)}
+              </li>
+            );
+          }
+          return (
+            <li key={s.id} className="hm-gs__step hm-gs__step--row" data-testid={`gs-step-${s.id}`}>
+              {row(s.id, Icon)}
             </li>
           );
         })}
