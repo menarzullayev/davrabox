@@ -85,6 +85,8 @@
     transition: height var(--dur-spring) var(--ease-spring-calm);
   }
   :root[data-style='liquid-glass'] .dv-drawer:focus-within:has(.dv-form :focus) { height: min(92dvh, 56rem); }
+  /* While typing, the recipient picker and the note give their room to the messages (the keyboard leaves little). */
+  :root[data-style='liquid-glass'] .dv-drawer:has(.dv-form input:focus) .dv-form > :not(.dv-form__row) { display: none; }
   :root[data-style='liquid-glass'] .dv-scrim { display: block; position: fixed; inset: 0; z-index: calc(var(--z-overlay) - 1); background: var(--scrim); }
   :root[data-style='liquid-glass'] .dv-drawer__head { position: relative; padding-top: var(--space-4); border-bottom: 0; }
   :root[data-style='liquid-glass'] .dv-drawer__head::before {
