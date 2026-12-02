@@ -27,6 +27,10 @@ export interface JoinedResult {
   isHost: boolean;
   /** The media is end-to-end encrypted; the key comes from the link fragment and is never sent to the server. */
   e2ee?: boolean;
+  /** When the room opened (ISO): the meeting timer counts from here. */
+  startedAt?: string;
+  /** Trial organizations: when the room is closed; the call screen warns before it. */
+  endsAt?: string;
   /** The meeting's guest setting; sent to the host side only (the call screen can change it). */
   guestMode?: GuestMode;
   /** Set when the person joined as a guest (no account). */
