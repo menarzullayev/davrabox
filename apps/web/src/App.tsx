@@ -326,6 +326,23 @@ export function App() {
       })
       .finally(done);
   }, [loading, token]);
+  // "Sign in and join": back from the sign-in the person goes straight on to the meeting they asked for (pre-join or waiting
+  // room) instead of the home page with the code filled in. Only when that button was pressed (a plain visit is unchanged).
+  const autoJoined = useRef(false);
+  useEffect(() => {
+    if (loading || restoring || !token || autoJoined.current || !pendingCode) return;
+    let want = false;
+    try {
+      want = sessionStorage.getItem('autoJoin') === '1';
+      sessionStorage.removeItem('autoJoin');
+    } catch {
+      /* ignore */
+    }
+    if (!want) return;
+    autoJoined.current = true;
+    void doJoin(pendingCode, pendingPwd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, restoring, token, pendingCode]);
   // Keep the marker in step with the screen: written at every entry, removed when the person leaves or is removed.
   useEffect(() => {
     if (!synced.current) return;
@@ -408,6 +425,7 @@ export function App() {
         onSignInToJoin={(code) => {
           try {
             sessionStorage.setItem('pendingJoin', code);
+            sessionStorage.setItem('autoJoin', '1'); // "Sign in and join" was pressed: join as soon as the sign-in is back (decision pending)
           } catch {
             /* storage unavailable: the code is simply asked for again after sign-in */
           }
