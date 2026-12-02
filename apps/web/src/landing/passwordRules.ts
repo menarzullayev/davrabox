@@ -6,6 +6,10 @@ const KEYBOARD = ['qwertyuiopasdfghjklzxcvbnm', 'qazwsxedcrfvtgbyhnujmikolp'];
 // Whole-password bases that are never a password on their own. Matched after dropping digits and symbols.
 const WORDS = ['password', 'passwd', 'passw', 'parol', 'qwerty', 'admin', 'welcome', 'letmein', 'davrabox', 'iloveyou', 'monkey', 'dragon', 'master', 'login', 'secret', 'test', 'user', 'abc', 'samarqand', 'toshkent', 'uzbekistan', 'pass', 'root', 'guest', 'demo', 'temp', 'change', 'changeme', 'default'];
 
+/** Longest password the forms and the API accept; longer input is cut here, never iterated over.
+ */
+const MAX_LEN = 128;
+
 export type WeakReason = 'few_distinct' | 'sequence' | 'keyboard' | 'common_word';
 
 function coveredByWords(base: string): boolean {
@@ -17,7 +21,7 @@ function coveredByWords(base: string): boolean {
 
 /** null = acceptable; otherwise why it is too simple. Pure; linear in the length (callers cap it at 128). */
 export function weakPassword(pw: string): WeakReason | null {
-  const p = pw.toLowerCase();
+  const p = pw.slice(0, MAX_LEN).toLowerCase(); // an explicit bound: every loop below is limited by it, whatever the caller passed
   if (new Set(p).size < 6) return 'few_distinct';
   let steps = 0;
   for (let i = 1; i < p.length; i++) if (Math.abs(p.charCodeAt(i) - p.charCodeAt(i - 1)) === 1) steps++;
