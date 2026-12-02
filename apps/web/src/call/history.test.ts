@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryItem } from '../api';
 import { generateMeetingKey } from '../e2ee/keys';
-import { chatLines, chatPayload, fromStored, parseChatPayload, toStored, type LineContext, type Sealer } from './history';
+import { EMPTY_ACT, reduceAct, snapshot } from './activity/protocol';
+import { chatLines, chatPayload, fromStored, latestState, parseChatPayload, sealState, STATE_MAX_CHARS, toStored, type LineContext, type Sealer } from './history';
 
 const ID = '8f14e45f-ceea-4670-a3b1-2b5f6a0c1d11';
 const item = (over: Partial<HistoryItem>): HistoryItem => ({ id: 'x', seq: 1, kind: 'chat', sender: 'u1', to: null, enc: false, payload: '', at: '2026-12-02T10:00:00Z', ...over });
@@ -92,5 +93,46 @@ describe('toStored / fromStored', () => {
     expect(await fromStored(plain, [sealed])).toHaveLength(0);
     expect(await fromStored(secret(), [sealed])).toHaveLength(0);
     expect(await fromStored(s, [{ ...sealed, kind: 'chat', to: null }])).toHaveLength(0);
+  });
+});
+
+describe('stored snapshots (polls, Q&A, whiteboard)', () => {
+  const plain: Sealer = { e2ee: false, key: null, meetingId: 'm1' };
+  const secret = (): Sealer => ({ e2ee: true, key: generateMeetingKey(), meetingId: 'm1' });
+  const it_ = (kind: 'activity' | 'board', payload: string, over: Partial<HistoryItem> = {}): HistoryItem => item({ kind, payload, ...over });
+
+  it('plain meeting: the newest snapshot of the kind comes back, other kinds are ignored', async () => {
+    const items = [it_('activity', 'old'), it_('board', 'b1'), it_('activity', 'new'), item({ kind: 'chat', payload: 'x' })];
+    expect(await latestState(plain, items, 'activity')).toBe('new');
+    expect(await latestState(plain, items, 'board')).toBe('b1');
+    expect(await latestState(plain, [], 'board')).toBeNull();
+  });
+
+  it('encrypted meeting: stored as ciphertext, opened with the key, refused with another key or as plain text', async () => {
+    const s = secret();
+    const input = (await sealState(s, 'activity', '{"t":"snap"}'))!;
+    expect(input).toMatchObject({ kind: 'activity', enc: true });
+    expect(input.payload).not.toContain('snap');
+    const stored = it_('activity', input.payload, { enc: true });
+    expect(await latestState(s, [stored], 'activity')).toBe('{"t":"snap"}');
+    expect(await latestState(secret(), [stored], 'activity')).toBeNull();
+    expect(await latestState(s, [it_('activity', '{"t":"snap"}')], 'activity')).toBeNull(); // plain text in an encrypted meeting
+    expect(await latestState(plain, [stored], 'activity')).toBeNull(); // ciphertext in a plain one
+  });
+
+  it('is not stored when it is too big or the encrypted meeting has no key', async () => {
+    expect(await sealState(plain, 'board', 'x'.repeat(STATE_MAX_CHARS + 1))).toBeNull();
+    expect(await sealState({ e2ee: true, key: null, meetingId: 'm1' }, 'board', 'x')).toBeNull();
+  });
+
+  it('a stored poll snapshot puts the polls and questions back without any ballot', () => {
+    const host = { id: 'h', name: 'Host', role: 'host' };
+    let s = reduceAct(EMPTY_ACT, { t: 'poll.open', poll: { id: 'p1', q: 'Q?', options: ['a', 'b'], multi: false, anon: false, open: true, counts: [0, 0], voters: 0, ts: 1 } } as never, host, 1);
+    s = reduceAct(s, { t: 'qa.ask', q: { id: 'q1', text: 'why', by: 'Ann', ts: 2, votes: 0, hidden: false, answered: false } } as never, { id: 'a', name: 'Ann', role: undefined }, 2);
+    const text = JSON.stringify(snapshot(s));
+    expect(text).not.toContain('votes":{');
+    const back = reduceAct(EMPTY_ACT, JSON.parse(text), { id: 'history', name: '', role: 'host' }, 3);
+    expect(back.polls.map((p) => p.q)).toEqual(s.polls.map((p) => p.q));
+    expect(back.qa).toHaveLength(s.qa.length);
   });
 });

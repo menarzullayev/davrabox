@@ -99,3 +99,27 @@ export async function fromStored(s: Sealer, items: readonly HistoryItem[]): Prom
   }
   return out;
 }
+
+/** Longest state text kept (the server accepts 128 KB): a bigger whiteboard is simply not saved. */
+export const STATE_MAX_CHARS = 120_000;
+
+/** A snapshot of polls/Q&A ('activity') or of the whiteboard ('board'), ready to store; ciphertext in an encrypted meeting. Null when it cannot or must not be stored. */
+export async function sealState(s: Sealer, kind: 'activity' | 'board', text: string): Promise<HistoryInput | null> {
+  if (text.length > STATE_MAX_CHARS) return null;
+  if (!s.e2ee) return { kind, payload: text };
+  if (!s.key) return null;
+  const messageId = crypto.randomUUID();
+  return { kind, enc: true, payload: await sealHistory(s.key, { meetingId: s.meetingId, messageId, kind, to: '' }, text) };
+}
+
+/** The newest stored snapshot of this kind, opened; null when there is none or it does not fit the meeting. */
+export async function latestState(s: Sealer, items: readonly HistoryItem[], kind: 'activity' | 'board'): Promise<string | null> {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]!;
+    if (item.kind !== kind) continue;
+    if (!s.e2ee) return item.enc ? null : item.payload;
+    if (!item.enc || !s.key) return null;
+    return openHistory(s.key, { meetingId: s.meetingId, kind, to: '' }, item.payload);
+  }
+  return null;
+}
