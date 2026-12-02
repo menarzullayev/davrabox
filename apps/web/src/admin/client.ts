@@ -1,7 +1,22 @@
 import { ApiError } from '../api';
+import type { Lang } from '../i18n';
 import type { ApiKeyScope, DeliveryStatus, WebhookEvent } from './integrations-helpers';
 
 export type Role = 'org_admin' | 'member';
+export interface Invitation {
+  id: string;
+  email: string;
+  createdAt: string;
+  expiresAt: string;
+  expired: boolean;
+}
+export interface IssuedInvitation {
+  invitation: Invitation;
+  /** Shown once: the server keeps only a hash of the token. */
+  link: string;
+  email: { requested: boolean; sent: boolean; reason?: 'mail_disabled' | 'mail_failed' };
+}
+
 export interface AdminUser {
   id: string;
   email: string;
@@ -205,6 +220,10 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn: Fetc
     listUsers: (p: { search?: string; limit?: number; cursor?: string | null }) =>
       call<Page<AdminUser>>(`/v1/admin/users${buildQuery({ search: p.search?.trim(), limit: p.limit, cursor: p.cursor })}`),
     createUser: (body: NewUser) => call<{ user: AdminUser; temporaryPassword: string }>('/v1/admin/users', { method: 'POST', body }),
+    listInvitations: () => call<{ items: Invitation[] }>('/v1/admin/invitations'),
+    createInvitation: (body: { email: string; sendEmail: boolean; lang: Lang }) => call<IssuedInvitation>('/v1/admin/invitations', { method: 'POST', body }),
+    renewInvitation: (id: string, body: { sendEmail: boolean; lang: Lang }) => call<IssuedInvitation>(`/v1/admin/invitations/${enc(id)}/renew`, { method: 'POST', body }),
+    revokeInvitation: (id: string) => call<void>(`/v1/admin/invitations/${enc(id)}`, { method: 'DELETE' }),
     updateUser: (id: string, body: UserPatch) => call<AdminUser>(`/v1/admin/users/${enc(id)}`, { method: 'PATCH', body }),
     listDepartments: () => call<Department[]>('/v1/admin/departments'),
     createDepartment: (name: string) => call<Department>('/v1/admin/departments', { method: 'POST', body: { name } }),

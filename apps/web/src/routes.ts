@@ -21,6 +21,11 @@ export function isSignupPath(pathname: string): boolean {
   return trim(pathname) === '/app/signup';
 }
 
+/** The invitation page ("/app/join-org#<token>"): a person opens an invite link from an organization administrator. */
+export function isJoinOrgPath(pathname: string): boolean {
+  return trim(pathname) === '/app/join-org';
+}
+
 /** The public legal pages ("/privacy", "/terms"): exact paths only, a trailing slash is tolerated. */
 export function isPrivacyPath(pathname: string): boolean {
   return trim(pathname) === '/privacy';
