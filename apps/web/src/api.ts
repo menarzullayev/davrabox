@@ -38,6 +38,26 @@ export interface JoinedResult {
   /** Set when the person joined as a guest (no account). */
   guest?: boolean;
   guestToken?: string;
+  /** Guests: the guest session id, kept with the token so a reload can return to the call. */
+  requestId?: string;
+}
+/** Call history (chat, polls, Q&A, whiteboard) kept 24 hours on the server so a reload can bring it back. */
+export type HistoryKind = 'chat' | 'private' | 'activity' | 'board';
+export interface HistoryInput {
+  kind: HistoryKind;
+  to?: string;
+  enc?: boolean;
+  payload: string;
+}
+export interface HistoryItem {
+  id: string;
+  seq: number;
+  kind: HistoryKind;
+  sender: string;
+  to: string | null;
+  enc: boolean;
+  payload: string;
+  at: string;
 }
 export type JoinResult = JoinedResult | { status: 'waiting'; requestId: string };
 export type GuestJoinResult = JoinedResult | { status: 'waiting'; requestId: string; guestToken: string };
@@ -355,6 +375,10 @@ export const api = {
   settings: (token: string) => call<{ guestPolicy: GuestMode }>(token, '/v1/meetings/settings'),
   guestJoin: (code: string, name: string, passcode?: string, acceptDisclaimer?: boolean) =>
     guestCall<GuestJoinResult>(`/v1/guest/meetings/${enc(code)}/join`, { method: 'POST', body: { name, ...(passcode ? { passcode } : {}), ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) } }),
+  historyAdd: (token: string, code: string, body: HistoryInput) => call<{ id: string }>(token, `/v1/meetings/${enc(code)}/history`, { method: 'POST', body }),
+  historyList: (token: string, code: string) => call<{ items: HistoryItem[] }>(token, `/v1/meetings/${enc(code)}/history`),
+  guestHistoryAdd: (guestToken: string, body: HistoryInput) => guestCall<{ id: string }>('/v1/guest/history', { method: 'POST', body, bearer: guestToken }),
+  guestHistoryList: (guestToken: string) => guestCall<{ items: HistoryItem[] }>('/v1/guest/history', { bearer: guestToken }),
   guestStatus: (guestToken: string, id: string) => guestCall<JoinedResult | { status: 'waiting' }>(`/v1/guest/requests/${enc(id)}`, { bearer: guestToken }),
   create: (token: string, body: { title: string; passcode?: string; waitingRoom?: boolean; e2ee?: boolean; guests?: GuestMode; scheduledAt?: string }) =>
     call<Meeting>(token, '/v1/meetings', { method: 'POST', body }),

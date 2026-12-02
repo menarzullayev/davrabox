@@ -225,10 +225,15 @@ describe('guests admitted', () => {
     const mine = list.find((x) => x.id === w.requestId);
     expect(mine).toMatchObject({ guest: true, display_name: 'Waiting Wendy', user_id: null });
 
+    expect(await status(guests.sessionFor(w.guestToken))).toBe(403); // still waiting: no call history yet
     await meetings.decide(host, m.code, w.requestId, true);
     const ok = (await guests.requestStatus(w.guestToken, w.requestId, ctx)) as GuestJoined;
     expect(ok.status).toBe('joined');
     expect(ok.guest).toBe(true);
+    expect(ok.requestId).toBe(w.requestId); // a reloaded tab asks again with token + this id (decision 73)
+    expect(await guests.sessionFor(w.guestToken)).toMatchObject({ sid: w.requestId }); // admitted: may use the call history
+    const again = (await guests.requestStatus(w.guestToken, w.requestId, ctx)) as GuestJoined;
+    expect(again.status).toBe('joined'); // and gets its place back without a new Admit
 
     const d = (await guests.join({ code: m.code, name: 'Denied Dan' }, { ipKey: ip() })) as GuestWaiting;
     await meetings.decide(host, m.code, d.requestId, false);

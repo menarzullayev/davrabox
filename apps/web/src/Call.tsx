@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
+import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored } from './call/history';
+import { FRESH } from './data/freshness';
+import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/activeCall';
 import { copyJoinLink } from './home/copyLink';
 import { formatCode } from './home/logic';
 import { fileErrorKey } from './call/fileErrors';
@@ -93,6 +96,7 @@ export function Call({
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [connected, setConnected] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false); // the browser may refuse to play sound after a reload until a tap
   const [quality, setQuality] = useState<Quality>('unknown');
   const [mic, setMic] = useState(initialMedia?.mic ?? true);
   const [cam, setCam] = useState(initialMedia?.cam ?? true);
@@ -101,7 +105,12 @@ export function Call({
   const [guestMode, setGuestMode] = useState<GuestMode | undefined>(join.guestMode);
   const [requests, setRequests] = useState<import('./api').JoinRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<PanelId>(null);
+  // After a reload the open panel and the pinned tile come back from the marker of this tab (decisions 72, 78).
+  const [restored] = useState<ActiveCall | null>(() => {
+    const m = loadActiveCall();
+    return m && m.stage === 'call' && m.code === code ? m : null;
+  });
+  const [panel, setPanel] = useState<PanelId>(restored?.panel ?? null);
   const [leaveAsk, setLeaveAsk] = useState(false);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [draft, setDraft] = useState('');
@@ -138,7 +147,7 @@ export function Call({
   const [bgOpen, setBgOpen] = useState(false);
   const [customs, setCustoms] = useState<Array<{ id: string; url: string }>>([]);
   const [fxSupport] = useState(cameraFxSupport); // probed once (it creates a throw-away WebGL context)
-  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [pinnedId, setPinnedId] = useState<string | null>(restored?.pin ?? null);
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
   const [muteAllAsk, setMuteAllAsk] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -160,6 +169,23 @@ export function Call({
   const [e2eeOn, setE2eeOn] = useState(false);
   const [e2eeUnsupported, setE2eeUnsupported] = useState(false);
   const lineId = useRef(0);
+  // Chat is also kept on the server for 24 hours (decisions 74-76): written as it is sent, read back when this tab connects.
+  const seenMsg = useRef(new Set<string>());
+  const historyAccess = { code, getToken, ...(guest && join.guestToken ? { guestToken: join.guestToken } : {}) };
+  const sealer = { e2ee: join.e2ee === true, key: e2eeKey, meetingId: join.meetingId };
+  const restoreRef = useRef<{ act?: (t: string) => void; board?: (t: string) => void }>({});
+  /** The lead manager's snapshots of polls/Q&A and of the whiteboard (decision 77); ballots are never part of them. */
+  const persistState = (kind: 'activity' | 'board') => (text: string) => {
+    void sealState(sealer, kind, text)
+      .then((input) => (input ? saveHistory(historyAccess, input) : undefined))
+      .catch(() => undefined);
+  };
+  const persistChat = (s: Signal, to?: string) => {
+    // The live message already went out: a lost copy only means it is not restored. Encrypted meetings store ciphertext only.
+    void toStored(sealer, s, room?.localParticipant.name ?? '', to)
+      .then((input) => (input ? saveHistory(historyAccess, input) : undefined))
+      .catch(() => undefined);
+  };
   const manages = role !== 'member';
   // The host's "My settings" for this meeting (server-written room metadata); applied to what this client sends and receives.
   const [policy, setPolicy] = useState<RoomPolicy>(OPEN_POLICY);
@@ -181,6 +207,9 @@ export function Call({
   // Registered first, so every layer opened later is asked before it.
   const gateOpen = join.e2ee === true && (!e2eeKey || e2eeUnsupported);
   useBackLayer(true, () => (gateOpen ? onLeave() : setLeaveAsk(true)));
+  useEffect(() => {
+    patchActiveCall({ mic, cam, panel, pin: pinnedId }); // what a reload of this tab brings back
+  }, [mic, cam, panel, pinnedId]);
   useBackLayer(panel !== null, () => setPanel(null));
   useEffect(() => holdUpdates(), []); // a new deploy never reloads the page during a call
 
@@ -256,6 +285,10 @@ export function Call({
       if (sig.t === 'chat' && !accepts(pol, priv ? 'private' : 'chat', from, me)) return;
       if (sig.t === 'file' && !accepts(pol, priv ? 'private' : 'chat', from, me, true)) return;
       if (sig.t !== 'chat' && sig.t !== 'file' && sig.t !== 'hand' && !accepts(pol, 'reaction', from, me)) return;
+      if ((sig.t === 'chat' || sig.t === 'file') && sig.i) {
+        if (seenMsg.current.has(sig.i)) return; // already shown (from the history)
+        seenMsg.current.add(sig.i);
+      }
       if (sig.t === 'chat') {
         const line: ChatLine = { id: ++lineId.current, from: participant.name || id, text: sig.text, mine: false, priv: topic === 'chat-private' };
         setLines((l) => [...l.slice(-199), line]);
@@ -299,6 +332,7 @@ export function Call({
       })
       .on(RoomEvent.Reconnecting, () => setReconnecting(true))
       .on(RoomEvent.Reconnected, () => setReconnecting(false))
+      .on(RoomEvent.AudioPlaybackStatusChanged, () => setAudioBlocked(!room.canPlaybackAudio))
       .on(RoomEvent.Disconnected, onDisconnected);
     (async () => {
       try {
@@ -318,6 +352,23 @@ export function Call({
         await room.connect(join.url, join.token, relay ? { rtcConfig: { iceTransportPolicy: 'relay' } } : undefined);
         if (cancelled) return;
         setConnected(true);
+        // Bring back the chat of the last 24 hours (a reload or a late join), oldest first, before anything newer.
+        {
+          const myId = room.localParticipant.identity;
+          readHistory(historyAccess)
+            .then(async (items) => ({ entries: await fromStored(sealer, items), act: await latestState(sealer, items, 'activity'), board: await latestState(sealer, items, 'board') }))
+            .then(({ entries, act, board: brd }) => {
+              if (cancelled) return;
+              if (act) restoreRef.current.act?.(act);
+              if (brd) restoreRef.current.board?.(brd);
+              const lines = chatLines(
+                entries,
+                { me: myId, nameOf: (id) => room.remoteParticipants.get(id)?.name || id, youLabel: t(lang, 'you'), nextId: () => ++lineId.current, seen: seenMsg.current },
+              );
+              if (lines.length) setLines((l) => [...lines, ...l].slice(-199));
+            })
+            .catch(() => undefined);
+        }
         setRecOn(parseRoomRecording(room.metadata));
         setSpotlightId(parseRoomSpotlight(room.metadata));
         const pol = parseRoomPolicy(room.metadata);
@@ -375,7 +426,7 @@ export function Call({
       }
     };
     void tick();
-    const id = setInterval(tick, 2000);
+    const id = setInterval(() => { if (document.visibilityState !== 'hidden') void tick(); }, FRESH.live.refetchInterval);
     return () => {
       stop = true;
       clearInterval(id);
@@ -458,8 +509,9 @@ export function Call({
     [guest, getToken, code],
   );
   const liveRoom = connected ? roomRef.current : null;
-  const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity);
-  const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'));
+  const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'));
+  const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'), persistState('board'));
+  restoreRef.current = { act: activity.restore, board: board.restore };
 
   const room = roomRef.current;
   if (join.e2ee && (!e2eeKey || e2eeUnsupported)) {
@@ -521,7 +573,10 @@ export function Call({
       return;
     }
     const toName = target ? participants.find((p) => p.identity === target)?.name || target : undefined;
-    await send({ t: 'chat', text }, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+    const sig: Signal = { t: 'chat', text, i: crypto.randomUUID() };
+    seenMsg.current.add(sig.i!);
+    await send(sig, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+    persistChat(sig, target || undefined);
     setLines((l) => [...l.slice(-199), { id: ++lineId.current, from: t(lang, 'you'), text, mine: true, to: toName, priv: Boolean(target) }]);
     setDraft('');
   };
@@ -601,7 +656,10 @@ export function Call({
     }
     try {
       const up = await api.uploadFile(await getToken(), code, file);
-      await send({ t: 'file', id: up.id, name: up.name, size: up.size }, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+      const sig: Signal = { t: 'file', id: up.id, name: up.name, size: up.size, i: crypto.randomUUID() };
+      seenMsg.current.add(sig.i!);
+      await send(sig, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+      persistChat(sig, target || undefined);
       const toName = target ? participants.find((p) => p.identity === target)?.name || target : undefined;
       setLines((l) => [...l.slice(-199), { id: ++lineId.current, from: t(lang, 'you'), text: '', mine: true, to: toName, priv: Boolean(target), file: up }]);
     } catch (e) {
@@ -789,6 +847,11 @@ export function Call({
       onPin={(id) => setPinnedId((cur) => (cur === id ? null : id))}
       notices={
         <>
+          {audioBlocked ? (
+            <Alert tone="info" className="dv-notice">
+              <Button variant="primary" size="sm" onClick={() => void roomRef.current?.startAudio().then(() => setAudioBlocked(false))} data-testid="audio-tap">{t(lang, 'audioTap')}</Button>
+            </Alert>
+          ) : null}
           {notice ? <Alert tone="info" className="dv-notice" onDismiss={() => setNotice(null)} dismissLabel={t(lang, 'uiDismiss')}>{notice}</Alert> : null}
           {activity.lastPoll && panel !== 'polls' ? (
             <Alert tone="info" className="dv-notice" onDismiss={activity.clearLastPoll} dismissLabel={t(lang, 'uiDismiss')}>

@@ -45,6 +45,8 @@ export interface GuestJoined {
   e2ee: boolean;
   guest: true;
   guestToken: string;
+  /** The guest session id: with the token it lets a reloaded tab ask again for its place (decision 73). */
+  requestId: string;
 }
 export interface GuestWaiting {
   status: 'waiting';
@@ -255,7 +257,24 @@ export class GuestService {
     // Guests talk and show themselves; they never administer the room (no roomAdmin, no recorder rights).
     at.addGrant({ roomJoin: true, room: meeting.id, canSubscribe: true, canPublish: true, canPublishData: true, roomAdmin: false, canUpdateOwnMetadata: false, ...(sources ? { canPublishSources: sources } : {}) });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, guest: true, guestToken };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, guest: true, guestToken, requestId: sessionId };
+  }
+
+  /**
+   * Who a guest session token is, for the endpoints a guest may use inside the call (call history): the token must be valid,
+   * the guest admitted and not removed, the meeting open. Nothing is decided by anything the browser sends besides the token.
+   */
+  async sessionFor(token: string): Promise<{ sid: string; mid: string; org: string }> {
+    const claims = await this.verifySession(token);
+    const ok = await withTenant(this.pool, claims.org, async (c) => {
+      const s = await c.query('SELECT status, ip_hash FROM guest_sessions WHERE id = $1 AND meeting_id = $2', [claims.sid, claims.mid]);
+      const row = s.rows[0] as { status: string; ip_hash: string } | undefined;
+      if (!row || row.status !== 'admitted') return false;
+      const banned = await c.query('SELECT 1 FROM meeting_guest_bans WHERE meeting_id = $1 AND ip_hash = $2', [claims.mid, row.ip_hash]);
+      return (banned.rowCount ?? 0) === 0;
+    });
+    if (!ok) throw new MeetingError(403, 'not admitted');
+    return claims;
   }
 
   private signSession(sid: string, mid: string, org: string): Promise<string> {

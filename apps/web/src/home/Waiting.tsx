@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { api, ApiError, type JoinedResult } from '../api';
 import { freshToken } from '../auth';
+import { FRESH } from '../data/freshness';
 import type { Lang } from '../i18n';
 import { WaitingView } from './AuthScreens';
 
-/** Polls the join request every 2 s until the host admits, denies or removes it (unchanged behaviour). */
+/** Asks about the join request every FRESH.live interval (3 s, only while the tab is visible) until the host admits, denies or removes it. */
 export function Waiting({ lang, code, requestId, guestToken, onAdmitted, onFailed, onCancel }: {
   lang: Lang;
   code: string;
@@ -19,7 +20,7 @@ export function Waiting({ lang, code, requestId, guestToken, onAdmitted, onFaile
   useEffect(() => {
     done.current = false;
     const tick = async () => {
-      if (done.current) return;
+      if (done.current || document.visibilityState === 'hidden') return;
       try {
         const r = guestToken ? await api.guestStatus(guestToken, requestId) : await api.requestStatus(await freshToken(), code, requestId);
         if (r.status === 'joined' && !done.current) {
@@ -34,7 +35,7 @@ export function Waiting({ lang, code, requestId, guestToken, onAdmitted, onFaile
       }
     };
     void tick();
-    const id = setInterval(tick, 2000);
+    const id = setInterval(tick, FRESH.live.refetchInterval);
     return () => {
       done.current = true;
       clearInterval(id);

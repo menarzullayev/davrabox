@@ -47,7 +47,7 @@ const isAdminLab = AdminLab !== null && location.pathname.replace(/\/+$/, '') ==
 const legacy = legacyJoinRedirect(location);
 if (legacy) location.replace(legacy);
 // The application (call SDK, admin, OIDC) is a chunk of its own, so a visitor of the landing page does not download it.
-const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
+const App = lazy(() => import('./AppWithData'));
 const Landing = lazy(() => import('./landing/Landing'));
 const Signup = lazy(() => import('./landing/Signup'));
 const JoinOrg = lazy(() => import('./landing/JoinOrg'));
