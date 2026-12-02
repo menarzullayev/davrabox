@@ -9,7 +9,7 @@ import { currentUser, freshToken, manager, renewAfterRefusal, signIn, takeReturn
 import { profileApiFor } from './profile/profileApi';
 import { setDisplay } from './profile/display';
 import { HostWait, JoinNotice } from './settings/JoinRules';
-import { passcodeFromSearch } from './home/link-passcode';
+import { passcodeFromLocation } from './home/link-passcode';
 import { ApiError } from './api';
 import { recoverSession } from './session-recovery';
 import { Call } from './Call';
@@ -31,7 +31,7 @@ import { ToastProvider } from './ui';
 import { displayName } from './home/logic';
 
 // The passcode of a join link, read when the module loads (before the join parameters are dropped from the address bar).
-const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromSearch(location.search);
+const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromLocation(location.search, location.hash);
 
 // Loaded on demand so the home/call bundle does not grow for non-admins.
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
@@ -59,6 +59,8 @@ export function App() {
     try {
       // An E2EE link carries its key after the #: move it into sessionStorage and drop it from the address bar first.
       takeKeyFromLocation(location, history);
+      // A passcode fragment (#pwd=) was read when the module loaded; do not leave it in the address bar (decision 59).
+      if (/(^|[#&])pwd=/.test(location.hash)) history.replaceState({}, '', location.pathname + location.search);
       const q = new URLSearchParams(location.search).get('join');
       if (q && /^[0-9]{11,12}$/.test(q)) {
         sessionStorage.setItem('pendingJoin', q);
