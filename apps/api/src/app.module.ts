@@ -29,6 +29,7 @@ import { withTenant } from './db/tenant.js';
 export const NOTIFIER = Symbol('NOTIFIER');
 export const POLICY_HOOKS = Symbol('POLICY_HOOKS');
 import { GUESTS, GuestController } from './meetings/guest.controller.js';
+import { OrgsController } from './auth/orgs.controller.js';
 import { HISTORY, HISTORY_JOB, GuestHistoryController, HistoryController, HistoryLifecycle } from './meetings/history.controller.js';
 import { HistoryRetentionJob } from './meetings/history.job.js';
 import { HistoryService } from './meetings/history.service.js';
@@ -48,7 +49,7 @@ import { AuditForwarder } from './audit/forwarder.js';
 
 import { ADMIN, AdminController, AdminGuard } from './admin/admin.controller.js';
 import { AdminService } from './admin/admin.service.js';
-import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController } from './admin/invitations.js';
+import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController, InvitationsMeController } from './admin/invitations.js';
 import { KeycloakAdmin } from './admin/identity-admin.js';
 import { SignupModule } from './signup/signup.module.js';
 import { ExtApiModule } from './ext-api/ext-api.module.js';
@@ -63,7 +64,7 @@ export const CONFIG = Symbol('CONFIG');
 
 @Module({
   imports: [RateLimitModule.forRoot(), SignupModule, ExtApiModule],
-  controllers: [MeetingsController, HistoryController, GuestHistoryController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
+  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
   providers: [
     ...recordingProviders,
     ...byokProviders,

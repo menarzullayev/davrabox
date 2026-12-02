@@ -4,6 +4,7 @@
 export const shellUz = {
   shNav: 'Asosiy menyu',
   shHome: 'Bosh sahifa',
+  shOrg: 'Tashkilot',
   shSignOutAsk: 'Tizimdan chiqmoqchimisiz?',
   shMeetings: 'Uchrashuvlar',
   shRecordings: 'Yozuvlar',
@@ -149,6 +150,7 @@ export type ShellKey = keyof typeof shellUz;
 export const shellRu: Record<ShellKey, string> = {
   shNav: 'Главное меню',
   shHome: 'Главная',
+  shOrg: 'Организация',
   shSignOutAsk: 'Выйти из системы?',
   shMeetings: 'Встречи',
   shRecordings: 'Записи',
@@ -292,6 +294,7 @@ export const shellRu: Record<ShellKey, string> = {
 export const shellEn: Record<ShellKey, string> = {
   shNav: 'Main menu',
   shHome: 'Home',
+  shOrg: 'Organisation',
   shSignOutAsk: 'Sign out of DavraBox?',
   shMeetings: 'Meetings',
   shRecordings: 'Recordings',

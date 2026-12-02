@@ -21,6 +21,7 @@ import {
   type ThemeChoice,
 } from '../ui';
 import { AppearanceControls } from '../home/AppearanceControls';
+import { OrgSwitcherSlot } from './OrgSwitcher';
 import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
 
 /** Where the admin console puts its section list: inside the left panel, under "Admin" (owner decision 1). */
@@ -115,6 +116,7 @@ export function AppShell(props: AppShellProps) {
                 <span className="hm-who__name">{props.who}</span>
               </span>
             ) : null}
+            <OrgSwitcherSlot lang={lang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
             <Button variant="ghost" size="sm" icon={<IconLogout size={18} />} className="hm-signout" onClick={() => setConfirmOut(true)} data-testid="signout">
               <span className="hm-signout__label">{t(lang, 'signOut')}</span>

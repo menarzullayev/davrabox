@@ -41,6 +41,16 @@ export interface JoinedResult {
   /** Guests: the guest session id, kept with the token so a reload can return to the call. */
   requestId?: string;
 }
+/** One organisation of the signed-in account (multi-organisation accounts): `active` is the one this request worked in. */
+export interface OrgMembership {
+  orgId: string;
+  slug: string;
+  name: string;
+  role: 'org_admin' | 'member';
+  disabled: boolean;
+  active: boolean;
+}
+
 /** Call history (chat, polls, Q&A, whiteboard) kept 24 hours on the server so a reload can bring it back. */
 export type HistoryKind = 'chat' | 'private' | 'activity' | 'board';
 export interface HistoryInput {
@@ -375,6 +385,7 @@ export const api = {
   settings: (token: string) => call<{ guestPolicy: GuestMode }>(token, '/v1/meetings/settings'),
   guestJoin: (code: string, name: string, passcode?: string, acceptDisclaimer?: boolean) =>
     guestCall<GuestJoinResult>(`/v1/guest/meetings/${enc(code)}/join`, { method: 'POST', body: { name, ...(passcode ? { passcode } : {}), ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) } }),
+  orgs: (token: string) => call<{ items: OrgMembership[] }>(token, '/v1/me/orgs'),
   historyAdd: (token: string, code: string, body: HistoryInput) => call<{ id: string }>(token, `/v1/meetings/${enc(code)}/history`, { method: 'POST', body }),
   historyList: (token: string, code: string) => call<{ items: HistoryItem[] }>(token, `/v1/meetings/${enc(code)}/history`),
   guestHistoryAdd: (guestToken: string, body: HistoryInput) => guestCall<{ id: string }>('/v1/guest/history', { method: 'POST', body, bearer: guestToken }),
