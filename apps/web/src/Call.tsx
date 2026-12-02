@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
-import { chatLines, fromStored, readHistory, saveHistory, toStored } from './call/history';
+import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored } from './call/history';
 import { FRESH } from './data/freshness';
 import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/activeCall';
 import { copyJoinLink } from './home/copyLink';
@@ -173,6 +173,13 @@ export function Call({
   const seenMsg = useRef(new Set<string>());
   const historyAccess = { code, getToken, ...(guest && join.guestToken ? { guestToken: join.guestToken } : {}) };
   const sealer = { e2ee: join.e2ee === true, key: e2eeKey, meetingId: join.meetingId };
+  const restoreRef = useRef<{ act?: (t: string) => void; board?: (t: string) => void }>({});
+  /** The lead manager's snapshots of polls/Q&A and of the whiteboard (decision 77); ballots are never part of them. */
+  const persistState = (kind: 'activity' | 'board') => (text: string) => {
+    void sealState(sealer, kind, text)
+      .then((input) => (input ? saveHistory(historyAccess, input) : undefined))
+      .catch(() => undefined);
+  };
   const persistChat = (s: Signal, to?: string) => {
     // The live message already went out: a lost copy only means it is not restored. Encrypted meetings store ciphertext only.
     void toStored(sealer, s, room?.localParticipant.name ?? '', to)
@@ -349,9 +356,11 @@ export function Call({
         {
           const myId = room.localParticipant.identity;
           readHistory(historyAccess)
-            .then((items) => fromStored(sealer, items))
-            .then((entries) => {
+            .then(async (items) => ({ entries: await fromStored(sealer, items), act: await latestState(sealer, items, 'activity'), board: await latestState(sealer, items, 'board') }))
+            .then(({ entries, act, board: brd }) => {
               if (cancelled) return;
+              if (act) restoreRef.current.act?.(act);
+              if (brd) restoreRef.current.board?.(brd);
               const lines = chatLines(
                 entries,
                 { me: myId, nameOf: (id) => room.remoteParticipants.get(id)?.name || id, youLabel: t(lang, 'you'), nextId: () => ++lineId.current, seen: seenMsg.current },
@@ -500,8 +509,9 @@ export function Call({
     [guest, getToken, code],
   );
   const liveRoom = connected ? roomRef.current : null;
-  const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity);
-  const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'));
+  const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'));
+  const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'), persistState('board'));
+  restoreRef.current = { act: activity.restore, board: board.restore };
 
   const room = roomRef.current;
   if (join.e2ee && (!e2eeKey || e2eeUnsupported)) {
