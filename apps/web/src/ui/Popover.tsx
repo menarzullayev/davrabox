@@ -1,5 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useBackLayer } from '../platform/back';
+import { IconButton } from './Button';
+import { IconX } from './icons';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 export type PopoverAlign = 'start' | 'end';
@@ -58,7 +60,23 @@ export interface PopoverProps {
   id?: string;
   'aria-label'?: string;
   'aria-labelledby'?: string;
+  /** On a phone the panel opens as a bottom sheet with a title and a close button instead of a floating box (decision 55). */
+  sheet?: { title: string; closeLabel: string };
   children: ReactNode;
+}
+
+const NARROW_SHEET = '(max-width: 640px)';
+function useNarrowSheet(enabled: boolean): boolean {
+  const [narrow, setNarrow] = useState(() => enabled && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW_SHEET).matches);
+  useEffect(() => {
+    if (!enabled || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(NARROW_SHEET);
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [enabled]);
+  return enabled && narrow;
 }
 
 /** Open panels, oldest first: a tap inside a panel opened later (a dropdown inside the settings panel) is not outside. */
@@ -70,7 +88,8 @@ const openPanels: HTMLElement[] = [];
  * open modal dialog), so no ancestor can clip it or move it: a parent panel with a backdrop filter (the glass styles)
  * becomes the reference box of fixed children, which pushed a nested dropdown off the screen.
  */
-export function Popover({ open, anchorRef, onClose, align = 'start', role, matchAnchorWidth, children, ...aria }: PopoverProps) {
+export function Popover({ open, anchorRef, onClose, align = 'start', role, matchAnchorWidth, sheet, children, ...aria }: PopoverProps) {
+  const asSheet = useNarrowSheet(Boolean(sheet));
   const panel = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number; minWidth?: number } | null>(null);
   const isTop = useEscapeLayer(open);
@@ -132,7 +151,19 @@ export function Popover({ open, anchorRef, onClose, align = 'start', role, match
 
   if (!open) return null;
   const host = typeof document === 'undefined' ? null : (anchorRef.current?.closest('dialog[open]') ?? document.body);
-  const el = (
+  const el = asSheet && sheet ? (
+    <div className="dx-sheet-root">
+      <div className="dx-sheet__backdrop" onClick={onClose} />
+      <div ref={panel} className="dx-sheet dx-sheet--panel" role={role} {...aria}>
+        <div className="dx-sheet__grab" aria-hidden="true" />
+        <div className="dx-sheet__head">
+          <div className="dx-sheet__title">{sheet.title}</div>
+          <IconButton label={sheet.closeLabel} icon={<IconX size={18} />} tooltip={false} onClick={onClose} />
+        </div>
+        <div className="dx-sheet__scroll">{children}</div>
+      </div>
+    </div>
+  ) : (
     <div ref={panel} className="dx-popover" role={role} data-pending={pos ? undefined : ''} style={pos ?? { left: 0, top: 0 }} {...aria}>
       {children}
     </div>
