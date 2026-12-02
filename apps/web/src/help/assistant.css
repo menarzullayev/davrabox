@@ -9,19 +9,29 @@
     position: fixed; inset: auto max(var(--space-4), env(safe-area-inset-right, 0rem)) calc(env(safe-area-inset-bottom, 0rem) + var(--space-4)) auto;
     z-index: var(--z-overlay); border-radius: var(--radius-pill); box-shadow: var(--shadow-3);
   }
+  /* Scrolling down moves the button out of the way of the content; scrolling up (or the keyboard) brings it back. */
+  .as-launch { transition: opacity var(--dur-base, 0.2s) ease, transform var(--dur-base, 0.2s) ease, visibility 0s linear 0s; }
+  .as-launch[data-away]:not(:focus-visible) { opacity: 0; visibility: hidden; transform: translateY(1rem); transition-delay: 0s, 0s, var(--dur-base, 0.2s); pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .as-launch { transition: none; } }
   /* Phones: an icon-only round button (the label stays the accessible name through the visually hidden span). */
   @media (max-width: 639px) {
     .as-launch .as-launch__label { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .as-launch { min-width: var(--target-coarse); min-height: var(--target-coarse); padding-inline: var(--space-3); }
+    /* The device test has its own sticky "Finish the check" and a help link: the launcher sat on top of that button (device test 2026-12-02). */
+    body:has(.dv-page) .as-launch { display: none; }
+    /* 44px and 8px from the edge: at 56px / 16px it covered the right end of the primary button on the home screen (device test 2026-12-02). */
+    .as-launch { min-width: var(--target-coarse); min-height: var(--target-coarse); width: var(--target-coarse); height: var(--target-coarse); padding: 0; inset-inline-end: max(var(--space-2), env(safe-area-inset-right, 0rem)); }
   }
 
   .as-panel {
     position: fixed; z-index: var(--z-overlay); box-sizing: border-box;
     inset: auto var(--space-4) calc(env(safe-area-inset-bottom, 0rem) + var(--space-4) + 3.5rem) auto;
     width: min(26rem, calc(100vw - 2 * var(--space-4))); max-height: min(38rem, calc(100dvh - 7rem));
-    display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto; gap: var(--space-2);
+    display: grid; grid-template-rows: auto auto auto minmax(6rem, 1fr) auto auto auto; /* 6rem = the log's own min-height: with minmax(0,..) the log overlapped the rows below in a short window */ gap: var(--space-2);
     padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-2); box-shadow: var(--shadow-3);
+    /* A short window (phone with the keyboard open) cannot hold every row: the panel scrolls, the title and close button stay (device test 2026-12-02). */
+    overflow-y: auto; overscroll-behavior: contain;
   }
+  .as-head { position: sticky; inset-block-start: calc(-1 * var(--space-4)); z-index: 1; margin-block-start: calc(-1 * var(--space-4)); padding-block-start: var(--space-4); padding-block-end: var(--space-1); background: var(--surface-2); }
   @media (max-width: 479px) { .as-panel { inset-inline: var(--space-2); width: auto; } }
   .as-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .as-title { margin: 0; color: var(--text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
@@ -39,7 +49,7 @@
   .as-ready { align-items: center; padding-top: var(--space-2); border-top: var(--border-w) solid var(--border); }
   .as-ready__title { color: var(--text-subtle); font-size: var(--text-xs); font-weight: var(--weight-semibold); margin-inline-end: var(--space-1); }
   .as-chip { max-width: 100%; white-space: normal; text-align: start; height: auto; min-height: 2rem; }
-  .as-error { margin: 0; color: var(--danger-text); font-size: var(--text-sm); }
+  .as-error { margin: 0; color: var(--danger-fg); font-size: var(--text-sm); }
   .as-form { display: grid; gap: var(--space-2); }
   .as-input {
     box-sizing: border-box; width: 100%; resize: none; min-height: 3.5rem; padding: var(--space-2) var(--space-3);
@@ -50,7 +60,7 @@
   .as-input[aria-invalid='true'] { border-color: var(--danger); }
   .as-form__row { display: flex; align-items: center; gap: var(--space-2); }
   .as-counter { flex: 1; color: var(--text-subtle); font-size: var(--text-xs); }
-  .as-counter--over { color: var(--danger-text); }
+  .as-counter--over { color: var(--danger-fg); }
   .as-help { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); font-size: var(--text-xs); }
   .as-help:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
 

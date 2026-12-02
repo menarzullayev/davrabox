@@ -73,7 +73,7 @@ describe('formatCode and joinLink', () => {
     expect(formatCode('')).toBe('');
   });
   it('builds the link the app understands (?join=) without a double slash', () => {
-    expect(joinLink('https://davrabox.bugvector.uz/', '12345678901')).toBe('https://davrabox.bugvector.uz/app?join=12345678901');
+    expect(joinLink('https://davrabox.bugvector.uz/', '12345678901')).toBe('https://davrabox.bugvector.uz/j/12345678901');
     expect(parseJoinInput(joinLink('https://x.test', '12345678901'))).toMatchObject({ status: 'valid', code: '12345678901' });
   });
 });
@@ -115,6 +115,13 @@ describe('groupMeetings (injected clock)', () => {
   it('puts the latest earlier meeting first', () => {
     const g = groupMeetings([mk('old', at(-3, 10, 0)), mk('recent', at(0, 9, 0)), mk('mid', at(-1, 10, 0))], NOW);
     expect(g.earlier.map((m) => m.title)).toEqual(['recent', 'mid', 'old']);
+  });
+
+  it('puts a meeting the host ended under earlier, scheduled or not, even when it would be now or any time', () => {
+    const g = groupMeetings([{ ...mk('open', null), ended_at: null }, { ...mk('done', null), ended_at: '2026-01-01T10:00:00Z' }, { ...mk('done now', at(0, 14, 0)), ended_at: '2026-01-01T10:00:00Z' }], NOW);
+    expect(g.recent.map((m) => m.title)).toEqual(['open']);
+    expect(g.now).toHaveLength(0);
+    expect(g.earlier.map((m) => m.title).sort()).toEqual(['done', 'done now']);
   });
 
   it('treats the hour after the start as "now" and not a minute longer', () => {

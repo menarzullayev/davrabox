@@ -92,6 +92,16 @@ export function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (m) => `\\${m}`);
 }
 
+/** Serializes seat-affecting changes of one organization, then fails with 409 when no seat is left. Shared with invitations. */
+export async function assertSeatFree(c: PoolClient, orgId: string): Promise<void> {
+  await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))', [`seats:${orgId}`]);
+  const lim = await c.query('SELECT seats_limit FROM org_licenses');
+  const limit = lim.rows[0]?.seats_limit as number | null | undefined;
+  if (limit === null || limit === undefined) return;
+  const used = await c.query('SELECT count(*)::int AS n FROM users WHERE NOT disabled');
+  if ((used.rows[0].n as number) >= limit) throw new AdminError(409, 'seat limit reached');
+}
+
 export class AdminService {
   constructor(private readonly pool: Pool, private readonly idp: IdentityAdmin | null) {}
 
@@ -108,14 +118,8 @@ export class AdminService {
     ]);
   }
 
-  /** Serializes seat-affecting changes of one organization, then fails with 409 when no seat is left. */
-  private async assertSeatFree(c: PoolClient, orgId: string): Promise<void> {
-    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))', [`seats:${orgId}`]);
-    const lim = await c.query('SELECT seats_limit FROM org_licenses');
-    const limit = lim.rows[0]?.seats_limit as number | null | undefined;
-    if (limit === null || limit === undefined) return;
-    const used = await c.query('SELECT count(*)::int AS n FROM users WHERE NOT disabled');
-    if ((used.rows[0].n as number) >= limit) throw new AdminError(409, 'seat limit reached');
+  private assertSeatFree(c: PoolClient, orgId: string): Promise<void> {
+    return assertSeatFree(c, orgId);
   }
 
   // --- overview ------------------------------------------------------------------------------------------

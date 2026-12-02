@@ -12,12 +12,16 @@ import { hintKey, pickFeatured, type FallbackReason, type LayoutMode } from './l
 import { ChatPanel, PeoplePanel, RequestsTray, type ChatPanelProps } from './Panels';
 import { RecordingLive } from './RecordingBadge';
 import { Stage } from './Stage';
+import type { DevicesControl } from './DeviceBlock';
+import type { InviteInfo } from './InviteBlock';
 import { TopBar } from './TopBar';
 import type { JoinRequestView, ManageActions, PanelId, ParticipantView, Quality, RecordingView, Role } from './types';
 
 export interface CallViewProps {
   lang: Lang;
   title: string;
+  /** Meeting timer data from the join answer (optional: tests and the lab omit it). */
+  clock?: { startedAt?: string; endsAt?: string };
   /** False until the room is connected: the stage shows the connecting ring. */
   connected: boolean;
   reconnecting: boolean;
@@ -69,6 +73,8 @@ export interface CallViewProps {
   /** Recording consent state (every participant) and the host's controls. Absent in the lab and older tests. */
   recording?: RecordingView;
   guests?: GuestsControl;
+  invite?: InviteInfo;
+  devices?: DevicesControl;
   /** End-to-end encrypted meeting: a persistent badge; `on` turns true once the encryption is confirmed active. */
   e2ee?: { on: boolean };
 
@@ -115,7 +121,7 @@ export function CallView(p: CallViewProps) {
 
   return (
     <div className="call dv-call" data-panel={p.panel ?? 'none'}>
-      <TopBar lang={lang} title={p.title} count={p.participants.length} role={p.role} locked={p.locked} onLock={p.onLock} quality={p.reconnecting ? 'lost' : p.quality} recording={p.recording?.on} e2ee={p.e2ee} />
+      <TopBar lang={lang} title={p.title} count={p.participants.length} role={p.role} locked={p.locked} onLock={p.onLock} quality={p.reconnecting ? 'lost' : p.quality} recording={p.recording?.on} e2ee={p.e2ee} clock={p.clock} />
       <div className={`stage dv-main${p.panel ? ' with-chat' : ''}`}>
         <main className="dv-stagewrap" aria-label={t(lang, 'clStage')}>
           {showHint ? (
@@ -188,6 +194,8 @@ export function CallView(p: CallViewProps) {
         onLeave={p.onLeave}
         recording={p.recording}
         guests={p.guests}
+        invite={p.invite}
+        devices={p.devices}
         onBackground={p.onBackground}
         lowLightOn={p.lowLightOn}
         onLowLight={p.onLowLight}

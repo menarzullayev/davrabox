@@ -169,6 +169,20 @@ describe('trial limits at token issue', () => {
     expect(c2.exp - c2.nbf).toBe(cfg.MEETING_TOKEN_TTL_SECONDS);
   });
 
+  it('tells the call screen when the room opened and, for a trial, when it will be closed (decision 56)', async () => {
+    const m = await svc.create(tAdmin, { title: 'Clock', waitingRoom: false });
+    const j = joined(await svc.join(tAdmin, m.code));
+    expect(j.startedAt).toBeTruthy();
+    expect(j.endsAt).toBeTruthy();
+    expect(Date.parse(j.endsAt!) - Date.parse(j.startedAt!)).toBe(30 * 60_000);
+    expect(Math.abs(Date.now() - Date.parse(j.startedAt!))).toBeLessThan(120_000);
+    const own = new MeetingsService(pool, cfg);
+    const pm = await own.create(pAdmin, { title: 'Clock paid', waitingRoom: false });
+    const pj = joined(await own.join(pAdmin, pm.code));
+    expect(pj.startedAt).toBeTruthy();
+    expect(pj.endsAt).toBeUndefined(); // a paid organization has no limit to show
+  });
+
   it('a paid organization keeps the policy cap, the normal token lifetime and no fullness check', async () => {
     const own = new MeetingsService(pool, cfg);
     const m = await own.create(pAdmin, { title: 'Paid big', waitingRoom: false });

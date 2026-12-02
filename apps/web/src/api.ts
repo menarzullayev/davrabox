@@ -11,6 +11,8 @@ export interface Meeting {
   scheduled_at: string | null;
   /** When the meeting was created (ISO); absent on an API that predates the field. */
   created_at?: string;
+  /** Set when the host ended the meeting (decision 62); the home list shows it under Ended. */
+  ended_at?: string | null;
   has_passcode: boolean;
   is_host?: boolean;
   /** End-to-end encrypted meeting (absent on an API that predates the feature: treated as false). */
@@ -27,6 +29,10 @@ export interface JoinedResult {
   isHost: boolean;
   /** The media is end-to-end encrypted; the key comes from the link fragment and is never sent to the server. */
   e2ee?: boolean;
+  /** When the room opened (ISO): the meeting timer counts from here. */
+  startedAt?: string;
+  /** Trial organizations: when the room is closed; the call screen warns before it. */
+  endsAt?: string;
   /** The meeting's guest setting; sent to the host side only (the call screen can change it). */
   guestMode?: GuestMode;
   /** Set when the person joined as a guest (no account). */

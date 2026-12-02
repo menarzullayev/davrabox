@@ -1,4 +1,6 @@
-import { storedPasscode, withPasscode } from './link-passcode';
+import { copyJoinLink } from './copyLink';
+export { copyJoinLink }; // kept here for the existing imports
+
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, EmptyState, Tabs, IconButton, IconX, IconCalendar, IconCheck, IconLink, IconLock, IconPlus, IconShield, IconUsers, Skeleton } from '../ui';
 import type { Key, Lang } from '../i18n';
@@ -204,28 +206,3 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
   );
 }
 
-/** Copies the join link; true on success. Falls back to a temporary textarea where the async clipboard is unavailable. */
-export async function copyJoinLink(origin: string, code: string): Promise<boolean> {
-  // An encrypted meeting's link carries its key after the #, when this tab holds it (the creator's or a joiner's tab).
-  const key = loadStoredKey(code);
-  const link = withPasscode(key ? buildShareLink(origin, code, key) : joinLink(origin, code), storedPasscode(code));
-  try {
-    await navigator.clipboard.writeText(link);
-    return true;
-  } catch {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = link;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-}

@@ -11,15 +11,39 @@ export function storedPasscode(code: string): string | null {
   return mem.get(code) ?? null;
 }
 
-/** Adds `&pwd=` to a join link (before an E2EE key fragment). */
+/**
+ * Adds the passcode to a join link as `pwd=` in the FRAGMENT (`#pwd=...`, after an E2EE key as `#k=...&pwd=...`), like the key: a
+ * fragment never reaches the server, the tunnel or their logs (decision 59). Older links carry it in the query (`?pwd=`); both are read.
+ */
 export function withPasscode(link: string, passcode: string | null): string {
   if (!passcode) return link;
-  const [head, frag] = link.split('#');
-  return `${head}${head!.includes('?') ? '&' : '?'}pwd=${encodeURIComponent(passcode)}${frag ? `#${frag}` : ''}`;
+  const at = link.indexOf('#');
+  const head = at < 0 ? link : link.slice(0, at);
+  const frag = at < 0 ? '' : link.slice(at + 1);
+  return `${head}#${frag ? `${frag}&` : ''}pwd=${encodeURIComponent(passcode)}`;
 }
 
-/** The passcode of a join link (?pwd=), if well formed. */
+const wellFormed = (v: string): boolean => v.length >= 1 && v.length <= 64 && !/[\u0000-\u001F\u007F]/.test(v);
+
+/** The passcode of a join link in the older query form (?pwd=), if well formed. */
 export function passcodeFromSearch(search: string): string | null {
   const v = new URLSearchParams(search).get('pwd');
-  return v && v.length >= 1 && v.length <= 64 && !/[\u0000-\u001F\u007F]/.test(v) ? v : null;
+  return v && wellFormed(v) ? v : null;
+}
+
+/** The passcode of a join link: from the fragment (`#pwd=`) first, else from the older query form. Two `pwd` in the fragment are ambiguous: none. */
+export function passcodeFromLocation(search: string, hash: string): string | null {
+  const body = hash.startsWith('#') ? hash.slice(1) : hash;
+  const found = body.split('&').filter((part) => part.startsWith('pwd='));
+  if (found.length > 1) return null;
+  if (found.length === 1) {
+    let v: string;
+    try {
+      v = decodeURIComponent(found[0]!.slice(4));
+    } catch {
+      return null;
+    }
+    return wellFormed(v) ? v : null;
+  }
+  return passcodeFromSearch(search);
 }

@@ -17,7 +17,10 @@ export interface NewIdentityUser {
   orgSlug: string;
   role: OrgRole;
   requireTotp: boolean;
-  temporaryPassword: string;
+  /** Handed over by an administrator: must be changed at first sign-in. Exactly one of temporaryPassword / password is set. */
+  temporaryPassword?: string;
+  /** Chosen by the person themselves (invite acceptance): permanent, no password-change step. */
+  password?: string;
 }
 
 /** A trial organization's first administrator, created by the public sign-up (permanent password, no required actions). */
@@ -201,7 +204,10 @@ export class KeycloakAdmin implements IdentityAdmin, SignupIdentity, OrgUserClea
   }
 
   async createUser(u: NewIdentityUser): Promise<{ id: string }> {
-    const requiredActions = ['UPDATE_PASSWORD', ...(u.requireTotp || u.role === 'org_admin' ? ['CONFIGURE_TOTP'] : [])];
+    const own = u.password !== undefined;
+    const secret = u.password ?? u.temporaryPassword;
+    if (!secret) throw new IdentityAdminError(400, 'identity provider rejected the user data');
+    const requiredActions = [...(own ? [] : ['UPDATE_PASSWORD']), ...(u.requireTotp || u.role === 'org_admin' ? ['CONFIGURE_TOTP'] : [])];
     const res = await this.call('POST', '/users', {
       username: u.email.toLowerCase(),
       email: u.email,
@@ -211,7 +217,7 @@ export class KeycloakAdmin implements IdentityAdmin, SignupIdentity, OrgUserClea
       emailVerified: false,
       attributes: { org_slug: [u.orgSlug] },
       requiredActions,
-      credentials: [{ type: 'password', value: u.temporaryPassword, temporary: true }],
+      credentials: [{ type: 'password', value: secret, temporary: !own }],
     });
     if (res.status === 409) throw new IdentityAdminError(409, 'a user with this email already exists');
     if (res.status === 400) throw new IdentityAdminError(400, 'identity provider rejected the user data');

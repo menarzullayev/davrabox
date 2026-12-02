@@ -67,16 +67,16 @@ describe('buildShareLink', () => {
   it('puts the key only after the #, never in the path or query', () => {
     const k = generateMeetingKey();
     const link = buildShareLink('https://davra.example', CODE, k);
-    expect(link).toBe(`https://davra.example/app?join=${CODE}#k=${k}`);
+    expect(link).toBe(`https://davra.example/j/${CODE}#k=${k}`);
     const u = new URL(link);
-    expect(u.search).toBe(`?join=${CODE}`);
-    expect(u.pathname).toBe('/app');
+    expect(u.search).toBe('');
+    expect(u.pathname).toBe(`/j/${CODE}`);
     expect(link.split('#')[0]).not.toContain(k);
     expect(link.indexOf(k)).toBeGreaterThan(link.indexOf('#'));
   });
   it('tolerates a trailing slash on the origin and refuses malformed input', () => {
     const k = generateMeetingKey();
-    expect(buildShareLink('https://d.example/', CODE, k)).toBe(`https://d.example/app?join=${CODE}#k=${k}`);
+    expect(buildShareLink('https://d.example/', CODE, k)).toBe(`https://d.example/j/${CODE}#k=${k}`);
     expect(() => buildShareLink('https://d.example', 'abc', k)).toThrow();
     expect(() => buildShareLink('https://d.example', CODE, 'short')).toThrow();
     expect(() => buildShareLink('https://d.example', `${CODE}&x=1`, k)).toThrow();
@@ -114,7 +114,7 @@ describe('session storage', () => {
 describe('extractKeyFromText', () => {
   it('takes the key from a pasted full link, a fragment or the bare key, and nothing else', () => {
     const k = generateMeetingKey();
-    expect(extractKeyFromText(`https://davra.example/app?join=${CODE}#k=${k}`)).toBe(k);
+    expect(extractKeyFromText(`https://davra.example/j/${CODE}#k=${k}`)).toBe(k);
     expect(extractKeyFromText(`  #k=${k}  `)).toBe(k);
     expect(extractKeyFromText(k)).toBe(k);
     expect(extractKeyFromText(`https://davra.example/app?join=${CODE}`)).toBeNull();

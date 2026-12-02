@@ -121,7 +121,7 @@ function PhotoCard({ lang, api, profile, onChange }: { lang: Lang; api: ProfileA
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined;
       const status = e instanceof ApiError ? e.status : 0;
-      throw new Error(status === 413 || code === 'too_large' ? 'pfPhotoTooLarge' : code === 'rejected' ? 'pfPhotoRejected' : status === 503 && code === 'avatars_off' ? 'pfPhotoOff' : status === 400 ? 'pfPhotoBad' : 'pfPhotoFailed');
+      throw new Error(status === 413 || code === 'too_large' ? 'pfPhotoTooLarge' : code === 'rejected' ? 'pfPhotoRejected' : status === 503 && code === 'scanner_unavailable' ? 'pfPhotoScanDown' : status === 503 && code === 'avatars_off' ? 'pfPhotoOff' : status === 400 ? 'pfPhotoBad' : 'pfPhotoFailed');
     }
   };
   const remove = async () => {

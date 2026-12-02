@@ -44,7 +44,8 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
   const isTop = useEscapeLayer(true);
 
   useEffect(() => {
-    inputRef.current?.focus();
+    // A touch device opens the keyboard on focus, which hid the title, the close button and the greeting (device test 2026-12-02): there the person taps the field.
+    if (!window.matchMedia?.('(pointer: coarse)').matches) inputRef.current?.focus();
     let live = true;
     assistantStatus(token).then(
       (s) => {

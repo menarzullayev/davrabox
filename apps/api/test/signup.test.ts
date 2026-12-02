@@ -399,6 +399,15 @@ describe('POST /v1/public/signup', () => {
     expect(res.status).toBe(400);
   });
 
+  it('refuses a trivially simple password with 400 weak_password before the captcha is spent, and still accepts a long phrase', async () => {
+    for (const password of ['aaaaaaaaaaaa', '123456789012', 'qwertyuiopas', 'passwordpassword']) {
+      const r = await signup({ password });
+      expect(r.status, password).toBe(400);
+      expect(JSON.stringify(r.body)).toContain('weak_password');
+    }
+    expect((await signup({ password: 'x'.repeat(129) })).status).toBe(400);
+  });
+
   it('an empty organization name (decision 3: optional) names the organization after the person', async () => {
     const r = await signup({ orgName: '', name: `Dilnoza ${sfx}` });
     expect(r.status).toBe(201);

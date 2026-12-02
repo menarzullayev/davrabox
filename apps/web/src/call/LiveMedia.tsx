@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Track, type Participant, type RemoteTrack } from 'livekit-client';
+import { readMirror, shouldMirror } from '../platform/camera';
 
 /**
  * The only place where a LiveKit track meets a DOM element. It renders the `<video>` of a participant's camera or
@@ -13,6 +14,8 @@ export function LiveMedia({ p, kind, local }: { p: Participant; kind: 'camera' |
   const pub = p.getTrackPublication(kind === 'camera' ? Track.Source.Camera : Track.Source.ScreenShare);
   const track = pub?.track;
   const showVideo = !!track && (kind === 'share' || !pub?.isMuted);
+  // Your own camera is shown like a mirror when the saved preference says so, the back camera never (decision 49); others see it unmirrored.
+  const mirrored = kind === 'camera' && local && shouldMirror(track?.mediaStreamTrack?.getSettings?.().facingMode, readMirror());
 
   useEffect(() => {
     const el = videoRef.current;
@@ -36,7 +39,7 @@ export function LiveMedia({ p, kind, local }: { p: Participant; kind: 'camera' |
 
   return (
     <>
-      {showVideo ? <video ref={videoRef} className={kind === 'share' ? 'fit-contain' : undefined} autoPlay playsInline muted={local} /> : null}
+      {showVideo ? <video ref={videoRef} className={kind === 'share' ? 'fit-contain' : undefined} data-mirror={mirrored ? '' : undefined} autoPlay playsInline muted={local} /> : null}
       {kind === 'camera' && !local ? <audio ref={audioRef} autoPlay /> : null}
     </>
   );

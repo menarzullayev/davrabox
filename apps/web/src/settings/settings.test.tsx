@@ -7,7 +7,8 @@ import { MySettings, matches } from './MySettings';
 import { OrgSettings } from './OrgSettings';
 import { JoinNotice } from './JoinRules';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia } from '../call/policy';
-import { passcodeFromSearch, withPasscode } from '../home/link-passcode';
+import { parseKeyFromHash } from '../e2ee/keys';
+import { passcodeFromLocation, passcodeFromSearch, withPasscode } from '../home/link-passcode';
 import { appErrorKey } from '../errors';
 import { ApiError } from '../api';
 import { dictionaries } from '../i18n';
@@ -121,9 +122,20 @@ describe('join rules on the client', () => {
     expect(appErrorKey(new ApiError(400, 'x', 'passcode_required'))).toBe('errPasscodeRequired');
   });
   it('the passcode goes into the link before an E2EE key, and back out', () => {
-    expect(withPasscode('https://x/app?join=12345678901#k=abc', 'p w')).toBe('https://x/app?join=12345678901&pwd=p%20w#k=abc');
+    expect(withPasscode('https://x/app?join=12345678901#k=abc', 'p w')).toBe('https://x/app?join=12345678901#k=abc&pwd=p%20w');
+    expect(withPasscode('https://x/app?join=12345678901', 'p w')).toBe('https://x/app?join=12345678901#pwd=p%20w');
     expect(withPasscode('https://x/app?join=1', null)).toBe('https://x/app?join=1');
     expect(passcodeFromSearch('?join=1&pwd=p%20w')).toBe('p w');
     expect(passcodeFromSearch('?pwd=' + 'x'.repeat(65))).toBeNull();
+    // decision 59: the fragment form, the older query form, and the refusals
+    expect(passcodeFromLocation('?join=1', '#k=abc&pwd=p%20w')).toBe('p w');
+    expect(passcodeFromLocation('?join=1', '#pwd=secret')).toBe('secret');
+    expect(passcodeFromLocation('?join=1&pwd=old', '')).toBe('old');
+    expect(passcodeFromLocation('?pwd=old', '#pwd=new')).toBe('new');
+    expect(passcodeFromLocation('', '#pwd=a&pwd=b')).toBeNull();
+    expect(passcodeFromLocation('', '#pwd=%E0%A4%A')).toBeNull();
+    expect(passcodeFromLocation('', '#pwd=' + 'x'.repeat(65))).toBeNull();
+    expect(passcodeFromLocation('', '#pwd=')).toBeNull();
+    expect(parseKeyFromHash('#k=' + 'A'.repeat(43) + '&pwd=p')).toBe('A'.repeat(43)); // the key still parses next to a passcode
   });
 });

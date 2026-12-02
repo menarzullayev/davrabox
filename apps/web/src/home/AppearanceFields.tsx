@@ -7,6 +7,12 @@ const THEMES: ReadonlyArray<{ id: ThemeChoice; key: 'uiThemeDark' | 'uiThemeLigh
   { id: 'light', key: 'uiThemeLight', Icon: IconSun },
 ];
 
+/** "Liquid Glass: refractive glass" -> ["Liquid Glass", "refractive glass"]; a label without ": " stays whole. */
+export function splitStyleLabel(label: string): [string, string] {
+  const i = label.indexOf(': ');
+  return i < 0 ? [label, ''] : [label.slice(0, i), label.slice(i + 2)];
+}
+
 /** Optional overrides: a screen that already owns the value (tests, lab pages) can pass it; otherwise the preferences store is used. */
 export interface AppearanceOverrides {
   lang?: Lang;
@@ -31,10 +37,11 @@ export function AppearanceFields(o: AppearanceOverrides) {
           </option>
         ))}
       </Select>
-      <Select label={t(lang, 'uiStyle')} value={prefs.style} data-testid="style-select" onChange={(e) => prefs.setStyle(e.target.value as StyleId)}>
+      {/* The label is "Name: description"; the closed control showed "Liquid Glass: refractive gla…" (device test 2026-12-02), so the name goes in the control and the description under it. */}
+      <Select label={t(lang, 'uiStyle')} value={prefs.style} data-testid="style-select" hint={splitStyleLabel(t(lang, styleLabelKey(prefs.style)))[1] || undefined} onChange={(e) => prefs.setStyle(e.target.value as StyleId)}>
         {STYLES.filter((id) => !prefs.allowedStyles || prefs.allowedStyles.includes(id)).map((id) => (
           <option key={id} value={id}>
-            {t(lang, styleLabelKey(id))}
+            {splitStyleLabel(t(lang, styleLabelKey(id)))[0]}
           </option>
         ))}
       </Select>
