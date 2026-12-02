@@ -63,6 +63,7 @@ interface GuestMeetingRow {
   policy: GuestMode;
   host_user_id: string;
   cancelled_at: Date | null;
+  ended_at: Date | null;
 }
 
 const NOT_FOUND = 'meeting not found';
@@ -143,6 +144,7 @@ export class GuestService {
     if (mode === 'off') return miss();
     if (state.banned) throw new MeetingError(403, 'removed from this meeting');
     if (meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
+    if (meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     if (meeting.locked) throw new MeetingError(403, 'meeting is locked');
     // "Join before host" off: guests wait outside until the host side is connected.
     const hs = this.hooks ? await this.hooks.hostSettings(loc.org_id, meeting.host_user_id) : null;
@@ -197,6 +199,7 @@ export class GuestService {
     if (effectiveGuestMode(res.meeting.guest_mode, res.meeting.policy) === 'off') throw new MeetingError(403, 'guests are no longer allowed in this meeting');
     if (res.meeting.locked) throw new MeetingError(403, 'meeting is locked');
     if (res.meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
+    if (res.meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     return this.issue(requestId, res.row.display_name, claims.org, res.meeting, guestToken, ctx.requestHost);
   }
 
@@ -217,7 +220,7 @@ export class GuestService {
 
   private async meetingRow(c: PoolClient, meetingId: string): Promise<GuestMeetingRow> {
     const r = await c.query(
-      `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.guest_mode, m.host_user_id, m.cancelled_at,
+      `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.guest_mode, m.host_user_id, m.cancelled_at, m.ended_at,
               coalesce((SELECT p.guest_policy FROM org_policies p WHERE p.org_id = m.org_id), 'off') AS policy
        FROM meetings m WHERE m.id = $1`,
       [meetingId],

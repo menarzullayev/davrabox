@@ -2,7 +2,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { Avatar, Badge, Button, TextField, Select } from '../ui';
 import type { AdminUser, Department, Role } from './client';
-import { createFlowReducer, mergePage, type PagedState } from './helpers';
+import { createFlowReducer, mergePage, type CreateFlow, type PagedState } from './helpers';
+import { InviteDialog, PendingInvitations } from './Invitations';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
 const PAGE = 25;
@@ -78,6 +79,7 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
   return (
     <Modal title={t(lang, 'admCreateUser')} onClose={onClose}>
       <form onSubmit={(e) => void submit(e)} className="form">
+        <p className="muted">{t(lang, 'admInviteHint')}</p>
         <TextField label={t(lang, 'admEmail')} type="email" required maxLength={254} autoComplete="off" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         <TextField label={t(lang, 'admFirstName')} required maxLength={100} autoComplete="off" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
         <TextField label={t(lang, 'admLastName')} required maxLength={100} autoComplete="off" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
@@ -147,7 +149,17 @@ export function Users() {
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [depts, setDepts] = useState<Department[]>([]);
-  const [flow, dispatch] = useReducer(createFlowReducer, { phase: 'closed' });
+  const [flow, dispatch] = useReducer(createFlowReducer, undefined, (): CreateFlow => ({ phase: 'closed' }));
+  // "Get started > Invite team" links to /admin?invite=1#users: open the invite dialog at once and drop the flag so a reload does not reopen it.
+  const [inviting, setInviting] = useState(() => new URLSearchParams(location.search).has('invite'));
+  const [invitesVersion, setInvitesVersion] = useState(0);
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    if (!p.has('invite')) return;
+    p.delete('invite');
+    const q = p.toString();
+    history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
+  }, []);
   const [editing, setEditing] = useState<AdminUser | null>(null);
   const [toggling, setToggling] = useState<AdminUser | null>(null);
   const [toggleBusy, setToggleBusy] = useState(false);
@@ -217,13 +229,18 @@ export function Users() {
           <input type="search" aria-label={t(lang, 'admSearch')} placeholder={t(lang, 'admSearchPh')} maxLength={100} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
           <Button type="submit">{t(lang, 'admSearch')}</Button>
         </form>
-        <Button className="primary" variant="primary" onClick={() => dispatch({ type: 'open' })}>{t(lang, 'admCreateUser')}</Button>
+        <Button className="primary" variant="primary" onClick={() => setInviting(true)} data-testid="invite-open">{t(lang, 'admInvite')}</Button>
       </div>
+      <details className="adm-more">
+        <summary>{t(lang, 'admInviteMore')}</summary>
+        <Button onClick={() => dispatch({ type: 'open' })} data-testid="create-user-open">{t(lang, 'admCreateWithPassword')}</Button>
+      </details>
       <Status text={notice} />
       <ErrorBox text={err} />
+      <PendingInvitations refreshKey={invitesVersion} />
 
       <TableWrap label={t(lang, 'admTableScroll')}>
-        <table className="data">
+        <table className="data data--cards">
           <thead>
             <tr>
               <th scope="col">{t(lang, 'admEmail')}</th>
@@ -237,16 +254,16 @@ export function Users() {
           <tbody>
             {state.items.map((u) => (
               <tr key={u.id} className={u.disabled ? 'is-disabled' : undefined}>
-                <td>
+                <td data-label={t(lang, 'admEmail')}>
                   <span className="who-cell">
                     <Avatar name={u.displayName || u.email} id={u.id} size={28} decorative />
                     <span>{u.email}</span>
                   </span>
                 </td>
-                <td>{u.displayName}</td>
-                <td><Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{roleLabel(lang, u.role)}</Badge></td>
-                <td>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>
-                <td><Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge></td>
+                <td data-label={t(lang, 'admName')}>{u.displayName}</td>
+                <td data-label={t(lang, 'admRole')}><Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{roleLabel(lang, u.role)}</Badge></td>
+                <td data-label={t(lang, 'admDepartment')}>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>
+                <td data-label={t(lang, 'admStatus')}><Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge></td>
                 <td className="actions">
                   <Button onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
                   <Button onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
@@ -262,6 +279,7 @@ export function Users() {
       {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
       {state.next && !loading && <Button onClick={() => void load(search, state.next)}>{t(lang, 'admLoadMore')}</Button>}
 
+      {inviting && <InviteDialog onClose={() => setInviting(false)} onIssued={() => setInvitesVersion((v) => v + 1)} />}
       {flow.phase === 'form' && (
         <CreateDialog
           depts={depts}

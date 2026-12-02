@@ -41,12 +41,14 @@ export function PrivacyPage({ kind, initialLang }: { kind: LegalKind; initialLan
         <a href="/" className="legal__home" aria-label={t(lang, 'privBackHome')}>
           <Logo height={28} />
         </a>
-        <Button variant="secondary" size="sm" className="legal__back" data-testid="legal-back" onClick={goBack}>
-          ← {t(lang, 'hJoinBack')}
-        </Button>
         <span className="legal__langs">
           <AppearanceControls />
         </span>
+        {/* One row on a phone (device test 2026-12-02: the icons wrapped under the logo): the text of Back hides below 30rem, the arrow and aria-label stay. */}
+        <Button variant="secondary" size="sm" className="legal__back" data-testid="legal-back" aria-label={t(lang, 'hJoinBack')} onClick={goBack}>
+          <span aria-hidden="true">←</span>
+          <span className="legal__back-t"> {t(lang, 'hJoinBack')}</span>
+        </Button>
       </header>
       <main className="legal__main" id="main">
         <h1 className="legal__title">{doc.title}</h1>

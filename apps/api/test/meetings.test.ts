@@ -1,3 +1,4 @@
+import { PersonalRoomService } from '../src/meetings/personal-room.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { decodeJwt } from 'jose';
@@ -119,6 +120,28 @@ describe('meetings against real Postgres and LiveKit', () => {
     const audit = await admin.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'meeting.end' AND target = $1", [m.code]);
     expect(audit.rows[0].n).toBe(1);
     expect(await svc.end(host, m.code)).toEqual({ ended: true }); // ending again (no room) is harmless
+  });
+
+  it('an ended meeting is closed to a member (410 ended) and the host reopens it by joining (decision 62)', async () => {
+    const m = await svc.create(host, { waitingRoom: false, title: 'Closed after end' });
+    joined(await svc.join(member, m.code));
+    await svc.end(host, m.code);
+    const stamp = async () => (await admin.query('SELECT ended_at FROM meetings WHERE id = $1', [m.id])).rows[0].ended_at as Date | null;
+    expect(await stamp()).not.toBeNull();
+    const listed = (await svc.list(host)).find((x: { code: string }) => x.code === m.code) as { ended_at: Date | null };
+    expect(listed.ended_at).not.toBeNull(); // the home list shows it under Ended
+    const err = await svc.join(member, m.code).catch((e) => e as { status: number; extra?: { code?: string } });
+    expect(err).toMatchObject({ status: 410, extra: { code: 'ended' } });
+    expect(await svc.join(host, m.code)).toMatchObject({ status: 'joined' }); // the host side reopens it
+    expect(await stamp()).toBeNull();
+    expect(await svc.join(member, m.code)).toMatchObject({ status: 'joined' });
+  });
+
+  it('a personal room is never marked ended: its code is permanent', async () => {
+    const pr = await new PersonalRoomService(pool).ensure(host, { title: 'My room' });
+    await svc.end(host, pr.code);
+    const r = await admin.query('SELECT ended_at FROM meetings WHERE code = $1', [pr.code]);
+    expect(r.rows[0].ended_at).toBeNull();
   });
 
   it('another organization cannot find the meeting at all', async () => {

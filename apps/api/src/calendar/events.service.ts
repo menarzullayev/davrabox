@@ -68,7 +68,7 @@ export class CalendarEventsService {
     if (!(await this.limiter.hit(user.userId)).allowed) throw new MeetingError(429, 'too many requests, try again in a minute'); // counts every attempt
 
     const base = this.cfg.CALENDAR_PUBLIC_URL!.replace(/\/+$/, ''); // present: requireProvider checked it
-    const joinUrl = `${base}/app?join=${encodeURIComponent(code)}`;
+    const joinUrl = `${base}/j/${encodeURIComponent(code)}`;
     const lines = [`Join the meeting: ${joinUrl}`, `Meeting code: ${code}`];
     if (meeting.has_passcode) lines.push('This meeting is protected by a passcode: ask the host for it.');
     const ev: CalendarEventInput = {

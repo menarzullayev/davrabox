@@ -36,6 +36,8 @@ import { GuestModeSelect } from '../home/GuestModeSelect';
 import type { GuestMode } from '../api';
 import { hintKey, type FallbackReason, type LayoutMode } from './layout';
 import { applyRoving, handleRovingKey } from './roving';
+import { DeviceBlock, type DevicesControl } from './DeviceBlock';
+import { InviteBlock, type InviteInfo } from './InviteBlock';
 import { IconRecord, RecordingList } from './RecordingBadge';
 import type { PanelId, RecordingView } from './types';
 
@@ -82,6 +84,10 @@ export interface ControlBarProps {
   onLeave(): void;
   /** Recording: the consent state for everyone; `onToggle` is present only for the host or a co-host. */
   recording?: RecordingView;
+  /** "Invite people" in the More menu (absent for guests). */
+  invite?: InviteInfo;
+  /** Microphone, camera and speaker selection in the More menu (absent when the room is not live). */
+  devices?: DevicesControl;
   /** Host side: who may join without an account; absent for members and guests or when the organization allows no guests. */
   guests?: GuestsControl;
   /** Opens the virtual background chooser. */
@@ -325,8 +331,10 @@ export function ControlBar(p: ControlBarProps) {
         </div>
       </Popover>
 
-      <Popover open={open === 'more'} anchorRef={moreBtn} onClose={close} align="end" role="group" aria-label={t(lang, 'clMoreTitle')}>
+      <Popover open={open === 'more'} anchorRef={moreBtn} onClose={close} align="end" role="group" aria-label={t(lang, 'clMoreTitle')} sheet={{ title: t(lang, 'clMoreTitle'), closeLabel: t(lang, 'uiClose') }}>
         <div ref={moreBox} className="dv-pop dv-more">
+          {p.invite ? <InviteBlock lang={lang} invite={p.invite} /> : null}
+          {p.devices ? <DeviceBlock lang={lang} devices={p.devices} /> : null}
           {compact && p.canShare ? (
             <Button variant="secondary" icon={<IconScreenShare size={18} />} fullWidth data-testid="share" aria-pressed={p.sharing} onClick={() => { p.onShare(); close(); }}>
               {p.sharing ? t(lang, 'stopShare') : t(lang, 'share')}

@@ -9,7 +9,7 @@ import { currentUser, freshToken, manager, renewAfterRefusal, signIn, takeReturn
 import { profileApiFor } from './profile/profileApi';
 import { setDisplay } from './profile/display';
 import { HostWait, JoinNotice } from './settings/JoinRules';
-import { passcodeFromSearch } from './home/link-passcode';
+import { passcodeFromLocation } from './home/link-passcode';
 import { ApiError } from './api';
 import { recoverSession } from './session-recovery';
 import { Call } from './Call';
@@ -19,7 +19,7 @@ import { HomeScreen } from './home/HomeScreen';
 import { OrgSetupScreen } from './home/OrgSetup';
 import type { NewMeetingData } from './home/NewMeetingDialog';
 import { Waiting } from './home/Waiting';
-import { PreJoin, readSkipPreJoin, type MediaChoice } from './home/PreJoin';
+import { PreJoin, readMediaChoice, readSkipPreJoin, type MediaChoice } from './home/PreJoin';
 import { createMeetingWithKey } from './e2ee/create';
 import { takeKeyFromLocation } from './e2ee/keys';
 import { startPrefsSync, usePrefs } from './prefs';
@@ -31,14 +31,14 @@ import { ToastProvider } from './ui';
 import { displayName } from './home/logic';
 
 // The passcode of a join link, read when the module loads (before the join parameters are dropped from the address bar).
-const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromSearch(location.search);
+const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromLocation(location.search, location.hash);
 
 // Loaded on demand so the home/call bundle does not grow for non-admins.
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
 
-/** Skips the pre-join screen for someone who ticked "do not show this next time". */
+/** Skips the pre-join screen for someone who ticked "do not show this next time"; they join with what they last left switched on or off (decision 42). */
 function withMedia(v: { result: JoinedResult; code: string; media?: MediaChoice }): { result: JoinedResult; code: string; media?: MediaChoice } {
-  return readSkipPreJoin() ? { ...v, media: { mic: true, cam: true } } : v;
+  return readSkipPreJoin() ? { ...v, media: readMediaChoice() } : v;
 }
 
 export function App() {
@@ -59,6 +59,8 @@ export function App() {
     try {
       // An E2EE link carries its key after the #: move it into sessionStorage and drop it from the address bar first.
       takeKeyFromLocation(location, history);
+      // A passcode fragment (#pwd=) was read when the module loaded; do not leave it in the address bar (decision 59).
+      if (/(^|[#&])pwd=/.test(location.hash)) history.replaceState({}, '', location.pathname + location.search);
       const q = new URLSearchParams(location.search).get('join');
       if (q && /^[0-9]{11,12}$/.test(q)) {
         sessionStorage.setItem('pendingJoin', q);

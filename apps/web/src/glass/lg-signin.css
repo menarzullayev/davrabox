@@ -13,4 +13,10 @@
   :root[data-style='liquid-glass'] .si__statement { font-size: var(--text-3xl); line-height: var(--leading-3xl); }
   :root[data-style='liquid-glass'] .si__line { display: block; }
   :root[data-style='liquid-glass'] .si__card { padding: var(--space-5); }
+  /* The join / code steps are a task, not the welcome: the three-line title pushed "Join as a guest" below the fold and under the help button
+     (device test 2026-12-02; owner rule: the main action is on the first screen). The title stays for screen readers. */
+  :root[data-style='liquid-glass'] .si:not([data-view='start']) .si__main { align-content: start; }
+  :root[data-style='liquid-glass'] .si:not([data-view='start']) .si__statement {
+    position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
 }

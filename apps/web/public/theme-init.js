@@ -15,6 +15,20 @@ try {
 } catch (e) {
   /* storage unavailable: stay on the default theme */
 }
+// The page language before first paint, same rule as detectLang() in src/i18n.ts (?lang= wins, then the saved choice, then the
+// device language, Uzbek otherwise). index.html says lang="uz" for crawlers; without this an English phone got an English page
+// labelled Uzbek and Chrome offered (or silently applied) "Uzbek to English" translation over the app's own text (device test 2026-12-02).
+try {
+  var q = new URLSearchParams(location.search).get('lang');
+  var sl = localStorage.getItem('lang');
+  var nl = (navigator.language || '').slice(0, 2);
+  var ok = function (v) {
+    return v === 'uz' || v === 'ru' || v === 'en';
+  };
+  document.documentElement.lang = ok(q) ? q : ok(sl) ? sl : nl === 'ru' ? 'ru' : nl === 'en' ? 'en' : 'uz';
+} catch (e) {
+  /* storage unavailable: index.html keeps lang="uz" until the app sets it */
+}
 if (location.pathname === '/' || location.pathname === '') {
   var l = document.createElement('link');
   l.rel = 'preload';

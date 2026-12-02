@@ -70,7 +70,8 @@ describe('sign-in screen: two steps', () => {
     await openJoin();
     await userEvent.type(codeField(), '12345678901');
     await userEvent.click(screen.getByTestId('guest-go'));
-    expect(screen.getByRole('alert').textContent).toMatch(/Enter a name/i);
+    expect(screen.getByText(/Enter a name/i)).toBeTruthy();
+    expect(screen.getByTestId('guest-name').getAttribute('aria-invalid')).toBe('true'); // the error belongs to the name field
     expect(p.onGuestJoin).not.toHaveBeenCalled();
     const name = screen.getByTestId('guest-name') as HTMLInputElement;
     expect(name.maxLength).toBe(60);
@@ -90,10 +91,11 @@ describe('sign-in screen: two steps', () => {
   });
 
   it('shows the API refusal in words (not found, wrong passcode, too many attempts) and stays on the form', async () => {
-    for (const [err, text] of [
-      [new ApiError(404), /not found|topilmadi/i],
-      [new ApiError(403, 'wrong passcode'), /passcode/i],
-      [new ApiError(429), /many|urinish/i],
+    // field: which input carries the error (aria-invalid); 'form' = a role=alert line above the buttons.
+    for (const [err, text, field] of [
+      [new ApiError(404), /not found|topilmadi/i, 'code'],
+      [new ApiError(403, 'wrong passcode'), /wrong passcode|noto.g.ri/i, 'pass'],
+      [new ApiError(429), /many|urinish/i, 'form'],
     ] as const) {
       cleanup();
       signIn({ onGuestJoin: vi.fn(async () => Promise.reject(err)) });
@@ -101,7 +103,17 @@ describe('sign-in screen: two steps', () => {
       await userEvent.type(codeField(), '12345678901');
       await userEvent.type(screen.getByTestId('guest-name'), 'Ali');
       await userEvent.click(screen.getByTestId('guest-go'));
-      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(text));
+      if (field === 'form') {
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(text));
+      } else {
+        await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+        const input = field === 'code' ? codeField() : screen.getByLabelText(/Meeting passcode/i);
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(screen.queryByRole('alert')).toBeNull(); // not duplicated as a form-level line
+        // editing the field clears its server error
+        await userEvent.type(input, '1');
+        expect(screen.queryByText(text)).toBeNull();
+      }
       expect(screen.getByTestId('guest-name')).toBeTruthy();
     }
   });

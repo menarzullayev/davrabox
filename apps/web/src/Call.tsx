@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
+import { copyJoinLink } from './home/copyLink';
+import { formatCode } from './home/logic';
+import { fileErrorKey } from './call/fileErrors';
 import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
 import { t, type Lang } from './i18n';
 import { ApiError, api, type GuestMode, type JoinedResult } from './api';
@@ -124,6 +127,8 @@ export function Call({
     }
   });
   const [myHand, setMyHand] = useState(false);
+  const myHandRef = useRef(false);
+  myHandRef.current = myHand;
   const [noiseOn, setNoiseOn] = useState<boolean | null>(null); // as reported by the live microphone track
   const [role, setRole] = useState<'host' | 'cohost' | 'member'>(join.isHost ? 'host' : 'member');
   const [cohostIds, setCohostIds] = useState<string[]>([]);
@@ -267,9 +272,11 @@ export function Call({
       }
     };
     room
-      .on(RoomEvent.ParticipantConnected, () => {
+      .on(RoomEvent.ParticipantConnected, (p: RemoteParticipant) => {
         sync();
         if (policyRef.current.joinLeaveSound) chime(true);
+        // Raised hands live only in each browser's memory: whoever joins later is told about ours (decision 50), after a moment so their listener exists.
+        if (myHandRef.current) setTimeout(() => void room.localParticipant.publishData(encode({ t: 'hand', up: true }), { reliable: true, destinationIdentities: [p.identity] }).catch(() => undefined), 800);
       })
       .on(RoomEvent.ParticipantDisconnected, (p: RemoteParticipant) => {
         onGone(p);
@@ -325,8 +332,8 @@ export function Call({
           await room.localParticipant.setCameraEnabled(start.cam);
           const v = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack.getSettings().noiseSuppression;
           setNoiseOn(typeof v === 'boolean' ? v : null);
-        } catch {
-          setError(mediaErrorText(lang));
+        } catch (e) {
+          setError(mediaErrorText(lang, undefined, e));
           setMic(false);
           setCam(false);
         }
@@ -479,8 +486,8 @@ export function Call({
         await room.localParticipant.setCameraEnabled(!cam);
         setCam(!cam); // the effects are re-applied to the new camera track by the effect above
       }
-    } catch {
-      setError(mediaErrorText(lang));
+    } catch (e) {
+      setError(mediaErrorText(lang, undefined, e));
     }
   };
   const toggleShare = async () => {
@@ -584,12 +591,7 @@ export function Call({
     }
   };
   const fileError = (e: unknown): string => {
-    const d = e instanceof ApiError ? e.detail : '';
-    if (/not configured/i.test(d)) return t(lang, 'errFilesOff');
-    if (/antivirus/i.test(d)) return t(lang, 'errFileVirus');
-    if (/type is not allowed/i.test(d)) return t(lang, 'errFileType');
-    if (/too large/i.test(d)) return t(lang, 'errFileSize');
-    return t(lang, 'errGeneric');
+    return t(lang, fileErrorKey(e instanceof ApiError ? e.detail : ''));
   };
   const attach = async (file: File | undefined) => {
     if (!file || !room) return;
@@ -747,6 +749,7 @@ export function Call({
       connected={connected}
       reconnecting={reconnecting}
       quality={quality}
+      clock={{ startedAt: join.startedAt, endsAt: join.endsAt }}
       error={error}
       onDismissError={() => setError(null)}
       participants={views}
@@ -866,9 +869,37 @@ export function Call({
         ) : null
       }
       unread={unread}
-      chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: join.e2ee === true || guest, guest }}
+      chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: join.e2ee === true || guest, guest, fetchBlob: async (f) => api.downloadFile(await getToken(), code, f.id) }}
       layout={layout}
       onLayout={setLayout}
+      invite={
+        guest
+          ? undefined
+          : {
+              code: formatCode(code),
+              copyLink: () => copyJoinLink(location.origin, code),
+              copyCode: async () => {
+                try {
+                  await navigator.clipboard.writeText(code);
+                  return true;
+                } catch {
+                  return false;
+                }
+              },
+            }
+      }
+      devices={
+        liveRoom && typeof liveRoom.switchActiveDevice === 'function'
+          ? {
+              canPickSpeaker: typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype,
+              list: async (kind) => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === kind && d.deviceId).map((d) => ({ id: d.deviceId, label: d.label })),
+              active: (kind) => liveRoom.getActiveDevice(kind),
+              pick: async (kind, id) => {
+                if (!(await liveRoom.switchActiveDevice(kind, id, true))) throw new Error('device');
+              },
+            }
+          : undefined
+      }
       e2ee={join.e2ee ? { on: e2eeOn } : undefined}
       guests={
         !guest && guestMode !== undefined && (guestMax !== 'off' || guestMode !== 'off')

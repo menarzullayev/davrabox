@@ -399,6 +399,30 @@ describe('Call with a fake room', () => {
     expect(screen.getByTestId('reaction').textContent).toBe('🎉');
   });
 
+  it('tells a participant who joins later about my raised hand, only to them, and says nothing when the hand is down (decision 50)', async () => {
+    mount();
+    await flush();
+    const r = lkRoom();
+    vi.useFakeTimers();
+    try {
+      // Hand down: a newcomer gets nothing.
+      act(() => void r.emit('participantConnected', new Fake('early', 'Early')));
+      await act(async () => void vi.advanceTimersByTime(1500));
+      expect(r.localParticipant.publishData).not.toHaveBeenCalled();
+      // Hand up: the next newcomer is told, once, privately.
+      fireEvent.click(screen.getByTestId('hand'));
+      await act(async () => void vi.advanceTimersByTime(10));
+      r.localParticipant.publishData.mockClear();
+      act(() => void r.emit('participantConnected', new Fake('late', 'Late')));
+      await act(async () => void vi.advanceTimersByTime(1500));
+      expect(r.localParticipant.publishData).toHaveBeenCalledTimes(1);
+      expect(new TextDecoder().decode(r.localParticipant.publishData.mock.calls[0]![0])).toBe(JSON.stringify({ t: 'hand', up: true }));
+      expect(r.localParticipant.publishData.mock.calls[0]![1]).toMatchObject({ destinationIdentities: ['late'] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('turns the microphone and camera off and on through the room', async () => {
     mount();
     await flush();

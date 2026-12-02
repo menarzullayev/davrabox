@@ -12,6 +12,8 @@ export const SIGNUP = Symbol('SIGNUP');
 /** Verifies a token whose account may have no organization yet (first sign-in through Google/Microsoft). */
 export const PENDING_VERIFIER = Symbol('PENDING_VERIFIER');
 
+import { weakPassword } from './password-rules.js';
+
 const noControl = (s: string) => !/[\u0000-\u001f\u007f]/.test(s);
 
 const signupSchema = z
@@ -83,6 +85,7 @@ export class SignupController {
     if (!d.allowed) fail(res, 429, 'rate_limited', 'too many requests, please try again later', d.retryAfterSec);
     const parsed = signupSchema.safeParse(body);
     if (!parsed.success) fail(res, 400, 'invalid_input', 'the form data is not valid');
+    if (weakPassword(parsed.data.password)) fail(res, 400, 'weak_password', 'the password is too simple'); // before a captcha is spent
     try {
       return await this.svc.signup(parsed.data, ip, appUrlFor(hostOf(req), this.svc.settings.appOrigins));
     } catch (e) {

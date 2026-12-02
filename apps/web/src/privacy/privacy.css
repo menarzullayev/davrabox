@@ -1,7 +1,11 @@
 /* Public privacy notice and terms. Design tokens only, no inline styles (CSP-safe). Readable line length, visible focus. */
 .legal { min-height: 100vh; background: var(--bg); color: var(--text); }
-.legal__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-3) var(--space-5); border-bottom: var(--border-w) solid var(--border); background: var(--surface-1); }
+.legal__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-bottom: var(--border-w) solid var(--border); background: var(--surface-1); }
 .legal__back { padding: var(--space-1) var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-pill); background: transparent; color: var(--text); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.legal__home { margin-inline-end: auto; }
+.legal__langs { display: inline-flex; align-items: center; gap: var(--space-2); }
+.legal__langs .dx-btn--icon { --btn-h: var(--target-coarse); width: var(--target-coarse); min-width: var(--target-coarse); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface-3); }
+@media (max-width: 30rem) { .legal__back-t { display: none; } .legal__back { min-width: var(--target-coarse); min-height: var(--target-coarse); } }
 .legal__back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .legal__home { display: inline-flex; color: var(--text); border-radius: var(--radius-sm); }
 .legal__home:focus-visible, .legal__foot a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
