@@ -124,6 +124,8 @@ export function Call({
     }
   });
   const [myHand, setMyHand] = useState(false);
+  const myHandRef = useRef(false);
+  myHandRef.current = myHand;
   const [noiseOn, setNoiseOn] = useState<boolean | null>(null); // as reported by the live microphone track
   const [role, setRole] = useState<'host' | 'cohost' | 'member'>(join.isHost ? 'host' : 'member');
   const [cohostIds, setCohostIds] = useState<string[]>([]);
@@ -267,9 +269,11 @@ export function Call({
       }
     };
     room
-      .on(RoomEvent.ParticipantConnected, () => {
+      .on(RoomEvent.ParticipantConnected, (p: RemoteParticipant) => {
         sync();
         if (policyRef.current.joinLeaveSound) chime(true);
+        // Raised hands live only in each browser's memory: whoever joins later is told about ours (decision 50), after a moment so their listener exists.
+        if (myHandRef.current) setTimeout(() => void room.localParticipant.publishData(encode({ t: 'hand', up: true }), { reliable: true, destinationIdentities: [p.identity] }).catch(() => undefined), 800);
       })
       .on(RoomEvent.ParticipantDisconnected, (p: RemoteParticipant) => {
         onGone(p);
