@@ -28,6 +28,24 @@ function writeSkipPreJoin(on: boolean): void {
   }
 }
 
+/** What the person left switched on or off last time on this device (decision 42); the first time both are on. */
+export const MEDIA_CHOICE_KEY = 'preJoinMedia';
+export function readMediaChoice(): MediaChoice {
+  try {
+    const v = JSON.parse(localStorage.getItem(MEDIA_CHOICE_KEY) ?? 'null') as { mic?: unknown; cam?: unknown } | null;
+    return { mic: typeof v?.mic === 'boolean' ? v.mic : true, cam: typeof v?.cam === 'boolean' ? v.cam : true };
+  } catch {
+    return { mic: true, cam: true };
+  }
+}
+function writeMediaChoice(c: MediaChoice): void {
+  try {
+    localStorage.setItem(MEDIA_CHOICE_KEY, JSON.stringify(c));
+  } catch {
+    /* storage unavailable: the choice lasts for this visit only */
+  }
+}
+
 /** Opens the camera and microphone for the preview; each one separately, so a missing microphone does not hide the camera. */
 async function openPreview(): Promise<{ stream: MediaStream | null; failed: boolean }> {
   if (!navigator.mediaDevices?.getUserMedia) return { stream: null, failed: true };
@@ -55,8 +73,12 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
   const test = mode === 'test'; // the home "Get started" device check: same preview, no meeting behind it
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const [mic, setMic] = useState(true);
-  const [cam, setCam] = useState(true);
+  const [mic, setMic] = useState(() => (test ? true : readMediaChoice().mic));
+  const [cam, setCam] = useState(() => (test ? true : readMediaChoice().cam));
+  // Only a switch the person touched is remembered: a camera that is missing or refused is not their choice.
+  const choose = (next: Partial<MediaChoice>) => {
+    if (!test) writeMediaChoice({ mic, cam, ...next });
+  };
   const [hasMic, setHasMic] = useState(false);
   const [hasCam, setHasCam] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -110,8 +132,14 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
       </div>
       {problem ? <p className="pj__problem" role="alert">{problem}</p> : null}
       <div className="pj__toggles">
-        <Switch label={tx(lang, 'hPreMic')} checked={mic && hasMic} disabled={!hasMic} data-testid="prejoin-mic" onChange={(e) => setMic(e.target.checked)} />
-        <Switch label={tx(lang, 'hPreCam')} checked={cam && hasCam} disabled={!hasCam} data-testid="prejoin-cam" onChange={(e) => setCam(e.target.checked)} />
+        <Switch label={tx(lang, 'hPreMic')} checked={mic && hasMic} disabled={!hasMic} data-testid="prejoin-mic" onChange={(e) => {
+          setMic(e.target.checked);
+          choose({ mic: e.target.checked });
+        }} />
+        <Switch label={tx(lang, 'hPreCam')} checked={cam && hasCam} disabled={!hasCam} data-testid="prejoin-cam" onChange={(e) => {
+          setCam(e.target.checked);
+          choose({ cam: e.target.checked });
+        }} />
       </div>
       {/* Checkbox puts className on the input itself, so the layout class sits on a wrapper. */}
       {!test ? (
