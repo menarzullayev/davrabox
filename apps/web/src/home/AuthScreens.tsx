@@ -82,7 +82,8 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
     setBusy(true);
     onGuestJoin(code, name, guestPass || undefined)
       .catch((err: unknown) => {
-        const k = appErrorKey(err);
+        const base = appErrorKey(err);
+        const k = base === 'errNotFound' ? 'errGuestNotFound' : base; // guests off looks like an unknown code (API); say what to do
         setGuestErr({ field: errorField(k), msg: t(lang, k) });
       })
       .finally(() => setBusy(false));
