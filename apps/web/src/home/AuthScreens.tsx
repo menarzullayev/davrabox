@@ -3,7 +3,7 @@ import { t, type Lang } from '../i18n';
 import { Alert, Button, ConnectingRing, Davra, IconChevronRight, Logo, LogoMark, TextField, type ThemeChoice } from '../ui';
 import { extractKeyFromText, storeKey } from '../e2ee/keys';
 import { appUrl } from '../routes';
-import { appErrorKey } from '../errors';
+import { appErrorKey, errorField } from '../errors';
 import { LegalLinks } from '../privacy/LegalLinks';
 import { AppearanceControls } from './AppearanceControls';
 import { formatCode, parseJoinInput } from './logic';
@@ -42,7 +42,9 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
   const [touched, setTouched] = useState(false);
   const [guestName, setGuestName] = useState('');
   const [guestPass, setGuestPass] = useState('');
-  const [guestErr, setGuestErr] = useState<string | undefined>();
+  /** A failed join, tied to the field it is about so it shows under that field, like the validation errors do. */
+  const [guestErr, setGuestErr] = useState<{ field: 'code' | 'name' | 'pass' | 'form'; msg: string } | undefined>();
+  const clearErr = (f: 'code' | 'name' | 'pass') => setGuestErr((e) => (e?.field === f ? undefined : e));
   const [busy, setBusy] = useState(false);
   const parsed = useMemo(() => parseJoinInput(value), [value]);
   const error =
@@ -73,13 +75,16 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
     }
     const name = guestName.trim().replace(/\s+/g, ' ');
     if (name.length < 1 || name.length > 60) {
-      setGuestErr(tx(lang, 'hGuestErrName'));
+      setGuestErr({ field: 'name', msg: tx(lang, 'hGuestErrName') });
       return;
     }
     setGuestErr(undefined);
     setBusy(true);
     onGuestJoin(code, name, guestPass || undefined)
-      .catch((err: unknown) => setGuestErr(t(lang, appErrorKey(err))))
+      .catch((err: unknown) => {
+        const k = appErrorKey(err);
+        setGuestErr({ field: errorField(k), msg: t(lang, k) });
+      })
       .finally(() => setBusy(false));
   };
   const withAccount = () => {
@@ -178,9 +183,10 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                   onChange={(e) => {
                     const v = e.target.value;
                     setValue(/^[\d\s.-]*$/.test(v) ? formatCode(v) : v);
+                    clearErr('code');
                   }}
                   onBlur={() => setTouched(value.trim() !== '')}
-                  error={error}
+                  error={error ?? (guestErr?.field === 'code' ? guestErr.msg : undefined)}
                 />
                 {onGuestJoin ? (
                   <>
@@ -190,13 +196,28 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                       maxLength={60}
                       data-testid="guest-name"
                       value={guestName}
-                      onChange={(e) => setGuestName(e.target.value)}
+                      error={guestErr?.field === 'name' ? guestErr.msg : undefined}
+                      onChange={(e) => {
+                        setGuestName(e.target.value);
+                        clearErr('name');
+                      }}
                     />
-                    <TextField label={tx(lang, 'hGuestPass')} type="password" autoComplete="off" maxLength={64} value={guestPass} onChange={(e) => setGuestPass(e.target.value)} />
+                    <TextField
+                      label={tx(lang, 'hGuestPass')}
+                      type="password"
+                      autoComplete="off"
+                      maxLength={64}
+                      value={guestPass}
+                      error={guestErr?.field === 'pass' ? guestErr.msg : undefined}
+                      onChange={(e) => {
+                        setGuestPass(e.target.value);
+                        clearErr('pass');
+                      }}
+                    />
                   </>
                 ) : null}
-                {guestErr ? <p className="si__err" role="alert">{guestErr}</p> : null}
                 {onGuestJoin ? <p className="si__hint">{tx(lang, 'hGuestNote')}</p> : null}
+                {guestErr?.field === 'form' ? <p className="si__err" role="alert">{guestErr.msg}</p> : null}
                 {onGuestJoin ? (
                   <Button variant="primary" size="lg" fullWidth type="submit" loading={busy} data-testid="guest-go">
                     {tx(lang, 'hGuestJoinBtn')}
