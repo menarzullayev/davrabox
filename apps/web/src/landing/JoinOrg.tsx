@@ -16,20 +16,43 @@ export interface PostResult {
 }
 export interface JoinOrgDeps {
   /** POST to the public API (path below /api). Rejects on a network failure. */
-  post: (path: string, body: unknown) => Promise<PostResult>;
+  post: (path: string, body: unknown, bearer?: string) => Promise<PostResult>;
   /** Starts the sign-in of the account that was just created (email prefilled). */
   signIn: (email: string) => void;
   /** The invitation token (the part after "#" of the link). */
   token: () => string;
+  /** The signed-in account (token and email), or null; used when the invited email already has an account. */
+  user?: () => Promise<{ token: string; email: string } | null>;
+  /** Goes to the sign-in and comes back to this invitation. */
+  signInHere?: (token: string) => void;
+  /** The invitation was accepted: remember the organisation and open the app in it. */
+  accepted?: (orgSlug: string) => void;
 }
 
 const defaultDeps: JoinOrgDeps = {
-  post: async (path, body) => {
-    const res = await fetch(`/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  post: async (path, body, token) => {
+    const res = await fetch(`/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     return { status: res.status, body: await res.json().catch(() => ({})) };
   },
   signIn: (email) => void import('../auth').then((m) => m.signIn({ loginHint: email })),
   token: () => location.hash.replace(/^#/, ''),
+  user: async () => {
+    const u = await import('../auth').then((m) => m.currentUser()).catch(() => null);
+    const email = (u?.profile as { email?: string } | undefined)?.email;
+    return u && !u.expired && email ? { token: u.access_token, email } : null;
+  },
+  signInHere: (token) => {
+    try {
+      sessionStorage.setItem('pendingInvite', token); // the app brings the person back here after the sign-in
+    } catch {
+      /* the link is simply opened again */
+    }
+    void import('../auth').then((m) => m.signIn());
+  },
+  accepted: (slug) => {
+    void import('../platform/org').then((m) => m.setActiveOrg(slug));
+    location.assign('/app');
+  },
 };
 
 const codeOf = (body: unknown): string | undefined => {
@@ -45,7 +68,7 @@ export function joinErrorKey(status: number, code?: string): Key {
   return 'lnSuErrUnavailable';
 }
 
-type Phase = 'checking' | 'ready' | 'invalid' | 'sending' | 'done';
+type Phase = 'checking' | 'ready' | 'invalid' | 'sending' | 'done' | 'existing' | 'declined';
 type FieldErrors = { name?: Key; password?: Key };
 
 export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) {
@@ -57,6 +80,8 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
   const [error, setError] = useState<Key | null>(null);
   const busy = useRef(false);
   const token = useRef(deps.token());
+  // The invited email already has an account: the person signs in and answers (decisions 88-90).
+  const [account, setAccount] = useState<{ token: string; email: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -64,8 +89,15 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
       .post('/v1/public/invitations/peek', { token: token.current })
       .then((r) => {
         if (!live) return;
-        const b = r.body as { orgName?: string; email?: string };
-        if (r.status === 200 && b.orgName && b.email) {
+        const b = r.body as { orgName?: string; email?: string; existingAccount?: boolean };
+        if (r.status === 200 && b.orgName && b.email && b.existingAccount === true) {
+          setInvite({ orgName: b.orgName, email: b.email });
+          void (deps.user?.() ?? Promise.resolve(null)).then((u) => {
+            if (!live) return;
+            setAccount(u);
+            setPhase('existing');
+          });
+        } else if (r.status === 200 && b.orgName && b.email) {
           setInvite({ orgName: b.orgName, email: b.email });
           setPhase('ready');
         } else if (r.status === 404 || r.status === 400) setPhase('invalid');
@@ -126,6 +158,35 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
     }
   };
 
+  const answer = async (what: 'accept' | 'decline') => {
+    if (busy.current || !account) return;
+    busy.current = true;
+    setError(null);
+    try {
+      const r = await deps.post(`/v1/me/invitations/${what}`, { token: token.current }, account.token);
+      const code = codeOf(r.body);
+      if (r.status === 201 && what === 'accept') {
+        deps.accepted?.((r.body as { orgSlug?: string }).orgSlug ?? '');
+        return;
+      }
+      if (r.status === 200 && what === 'decline') {
+        setPhase('declined');
+        return;
+      }
+      if (r.status === 409 && code === 'already_member') deps.accepted?.('');
+      else if (r.status === 404) setPhase('invalid');
+      else if (code === 'wrong_email') setError('lnJoWrongEmail');
+      else if (code === 'email_not_verified') setError('lnJoNotVerified');
+      else if (code === 'seat_limit') setError('lnJoErrSeat');
+      else setError('lnSuErrUnavailable');
+    } catch {
+      setError('lnSuErrUnavailable');
+    } finally {
+      busy.current = false;
+    }
+  };
+  const wrongAccount = Boolean(account && invite && account.email.toLowerCase() !== invite.email.toLowerCase());
+
   const working = phase === 'sending' || phase === 'done';
   return (
     <div className="ln-page ln-su">
@@ -145,6 +206,44 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
               <Spinner size={16} />
               {tx(lang, 'lnJoChecking')}
             </p>
+          ) : phase === 'existing' || phase === 'declined' ? (
+            <>
+              <h1 className="ln-su__title" id="ln-jo-h">
+                {tx(lang, 'lnJoTitle')}
+              </h1>
+              {phase === 'declined' ? (
+                <>
+                  <p className="ln-su__lead" data-testid="join-declined">{tx(lang, 'lnJoDeclined')}</p>
+                  <p className="ln-su__foot">
+                    <a href="/app">{tx(lang, 'lnSignIn')}</a>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="ln-su__lead" data-testid="join-existing">{tx(lang, 'lnJoExLead', { org: invite?.orgName ?? '' })}</p>
+                  {account ? <p className="ln-su__status">{tx(lang, 'lnJoExAs', { email: account.email })}</p> : null}
+                  {error || wrongAccount ? (
+                    <Alert tone="danger">{tx(lang, wrongAccount ? 'lnJoWrongEmail' : error!, { email: invite?.email ?? '' })}</Alert>
+                  ) : null}
+                  {account && !wrongAccount ? (
+                    <div className="ln-su__actions">
+                      <Button variant="primary" size="lg" fullWidth onClick={() => void answer('accept')} data-testid="jo-accept">
+                        {tx(lang, 'lnJoAccept')}
+                      </Button>
+                      <Button variant="secondary" size="lg" fullWidth onClick={() => void answer('decline')} data-testid="jo-decline">
+                        {tx(lang, 'lnJoDecline')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="ln-su__actions">
+                      <Button variant="primary" size="lg" fullWidth onClick={() => deps.signInHere?.(token.current)} data-testid="jo-signin">
+                        {tx(lang, 'lnJoExSignIn')}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
           ) : phase === 'invalid' ? (
             <>
               <h1 className="ln-su__title" id="ln-jo-h">

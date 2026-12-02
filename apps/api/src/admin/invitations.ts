@@ -47,6 +47,8 @@ export interface InvitePreview {
   orgName: string;
   email: string;
   expiresAt: string;
+  /** The email already has an account: the person signs in and chooses Accept or Decline instead of creating an account. */
+  existingAccount: boolean;
 }
 
 /** Public-side failure with a stable code (the page maps it to a message). */
@@ -133,11 +135,12 @@ export class InvitationService {
   }
 
   private async issue(actor: AuthedUser, email: string, sendEmail: boolean, lang: Lang, appUrl: string | null): Promise<IssuedInvitation> {
-    const taken = await this.pool.query('SELECT invite_email_taken($1) AS taken', [email]);
-    if (taken.rows[0]?.taken) throw new AdminError(409, 'an account with this email already exists');
-
     const token = newToken();
     const { item, orgName, inviter } = await withTenant(this.pool, actor.orgId, async (c) => {
+      // A person who has an account in ANOTHER organisation may be invited (they accept with that account, decision 88); only
+      // someone who already belongs to this organisation cannot be (the tenant policy shows this organisation's people only).
+      const member = await c.query('SELECT 1 FROM users WHERE lower(email) = lower($1)', [email]);
+      if (member.rowCount) throw new AdminError(409, 'this person is already a member of the organization');
       await assertSeatFree(c, actor.orgId);
       // Retention (docs/privacy-data-inventory.md): finished invitations keep an email address, so they go 30 days after they ended.
       await c.query("DELETE FROM org_invitations WHERE coalesce(accepted_at, revoked_at, expires_at) < now() - interval '30 days'");
@@ -178,7 +181,50 @@ export class InvitationService {
     const r = await this.pool.query('SELECT org_name, email, expires_at FROM invite_peek($1)', [hashToken(token)]);
     const row = r.rows[0] as { org_name: string; email: string; expires_at: Date } | undefined;
     if (!row) throw new InviteError(404, 'invalid_invite', 'this invitation is not valid');
-    return { orgName: row.org_name, email: row.email, expiresAt: row.expires_at.toISOString() };
+    // Whoever holds the link is the invitee: they learn whether they sign in (an account exists) or create one.
+    const taken = await this.pool.query('SELECT invite_email_taken($1) AS taken', [row.email]);
+    return { orgName: row.org_name, email: row.email, expiresAt: row.expires_at.toISOString(), existingAccount: taken.rows[0]?.taken === true };
+  }
+
+  /** An existing account accepts (decision 90): the verified email of the signed-in account must be the invited one. */
+  async acceptExisting(who: { sub: string; email: string; name: string; emailVerified: boolean }, token: string): Promise<{ orgSlug: string; orgName: string }> {
+    if (!TOKEN_RE.test(token)) throw new InviteError(404, 'invalid_invite', 'this invitation is not valid');
+    const peek = await this.pool.query('SELECT org_name, email FROM invite_peek($1)', [hashToken(token)]);
+    const p = peek.rows[0] as { org_name: string; email: string } | undefined;
+    if (!p) throw new InviteError(404, 'invalid_invite', 'this invitation is not valid');
+    // The same answer for every mismatch: nothing says which accounts exist.
+    if (p.email.toLowerCase() !== who.email.toLowerCase()) throw new InviteError(403, 'wrong_email', 'this invitation is for another email');
+    if (!who.emailVerified) throw new InviteError(403, 'email_not_verified', 'verify your email first');
+    const claimed = await this.pool.query('SELECT id, org_id, org_slug, email FROM invite_claim($1)', [hashToken(token)]);
+    const claim = claimed.rows[0] as { id: string; org_id: string; org_slug: string; email: string } | undefined;
+    if (!claim) throw new InviteError(404, 'invalid_invite', 'this invitation is not valid');
+    try {
+      await withTenant(this.pool, claim.org_id, async (c) => {
+        const there = await c.query('SELECT 1 FROM users WHERE external_sub = $1', [who.sub]);
+        if (there.rowCount) throw new InviteError(409, 'already_member', 'you already belong to this organization');
+        await assertSeatFree(c, claim.org_id); // under the organization lock
+        const ins = await c.query(
+          `INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'member') RETURNING id`,
+          [claim.org_id, who.sub, claim.email, who.name],
+        );
+        await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [claim.org_id, ins.rows[0].id, 'invitation.accept', claim.id]);
+      });
+    } catch (e) {
+      await this.release(claim.id); // the person can try again with the same link
+      if (e instanceof InviteError) throw e;
+      if (e instanceof AdminError && e.status === 409) throw new InviteError(409, 'seat_limit', 'the organization has no free seat');
+      throw e;
+    }
+    return { orgSlug: claim.org_slug, orgName: p.org_name };
+  }
+
+  /** An existing account declines: the invitation ends for good. Only the invited (verified) email can. */
+  async declineExisting(who: { email: string; emailVerified: boolean }, token: string): Promise<{ ok: true }> {
+    if (!TOKEN_RE.test(token)) throw new InviteError(404, 'invalid_invite', 'this invitation is not valid');
+    if (!who.emailVerified) throw new InviteError(403, 'email_not_verified', 'verify your email first');
+    const r = await this.pool.query('SELECT invite_decline($1, $2) AS ok', [hashToken(token), who.email]);
+    if (r.rows[0]?.ok !== true) throw new InviteError(404, 'invalid_invite', 'this invitation is not valid');
+    return { ok: true };
   }
 
   async accept(token: string, input: { firstName: string; lastName: string; password: string }): Promise<{ email: string }> {
@@ -327,5 +373,37 @@ export class InvitationsPublicController {
       if (e instanceof InviteError) fail(e.status, e.code, e.message);
       throw e;
     }
+  }
+}
+
+const tokenBody = z.object({ token: z.string().max(100) }).strict();
+
+/** An existing account answers an invitation (decision 90): signed in, the verified email must be the invited one. */
+@Controller('v1/me/invitations')
+@UseGuards(AuthGuard)
+export class InvitationsMeController {
+  constructor(@Inject(INVITES) private readonly svc: InvitationService, @Inject(RateLimitService) private readonly rate: RateLimitService) {}
+
+  private async run<T>(f: () => Promise<T>): Promise<T> {
+    try {
+      return await f();
+    } catch (e) {
+      if (e instanceof InviteError) fail(e.status, e.code, e.message);
+      throw e;
+    }
+  }
+
+  @Post('accept')
+  @HttpCode(201)
+  accept(@Req() req: Request, @Body() body: unknown) {
+    const b = parse(tokenBody, body);
+    return this.run(() => this.svc.acceptExisting({ sub: req.user.sub, email: req.user.email, name: req.user.name, emailVerified: req.user.emailVerified === true }, b.token));
+  }
+
+  @Post('decline')
+  @HttpCode(200)
+  decline(@Req() req: Request, @Body() body: unknown) {
+    const b = parse(tokenBody, body);
+    return this.run(() => this.svc.declineExisting({ email: req.user.email, emailVerified: req.user.emailVerified === true }, b.token));
   }
 }
