@@ -21,7 +21,9 @@ function coveredByWords(base: string): boolean {
 
 /** null = acceptable; otherwise why it is too simple. Pure; linear in the length (callers cap it at 128). */
 export function weakPassword(pw: string): WeakReason | null {
-  const p = pw.slice(0, MAX_LEN).toLowerCase(); // an explicit bound: every loop below is limited by it, whatever the caller passed
+  // An explicit guard before any loop: nothing longer than the limit is ever iterated over (callers refuse it earlier; if one did not, it counts as too simple).
+  if (pw.length > MAX_LEN) return 'few_distinct';
+  const p = pw.toLowerCase();
   if (new Set(p).size < 6) return 'few_distinct';
   let steps = 0;
   for (let i = 1; i < p.length; i++) if (Math.abs(p.charCodeAt(i) - p.charCodeAt(i - 1)) === 1) steps++;
