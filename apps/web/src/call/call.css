@@ -398,8 +398,15 @@
   .dv-file:hover { border-color: var(--accent); }
   .dv-file:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .dv-file .muted { color: var(--text-muted); white-space: nowrap; }
+  /* A shared picture in the chat (decision 53): a button around the thumbnail; the enlarged one sits in a dialog. */
+  .chat-img { display: block; padding: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: none; cursor: zoom-in; overflow: hidden; max-width: 100%; }
+  .chat-img img { display: block; max-width: 100%; max-height: 14rem; object-fit: cover; }
+  .chat-img:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
+  .chat-img__big { display: block; max-width: 100%; max-height: 70dvh; margin-inline: auto; object-fit: contain; }
   .dv-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-4); border: 0; border-top: var(--border-w) solid var(--border); }
-  .dv-form__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+  /* Attach, Photo, the message box and Send on one line (the message box takes what is left; a fourth item used to wrap to a second row). */
+  .dv-form__row { display: flex; align-items: center; gap: var(--space-2); }
+  .dv-form__row .dx-input { flex: 1 1 auto; min-width: 0; }
   .dv-form input[hidden] { display: none; }
 
   .dv-roster { display: grid; align-content: start; gap: 2px; margin: 0; padding: var(--space-2); list-style: none; overflow: auto; }

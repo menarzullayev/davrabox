@@ -2,8 +2,9 @@ import { formatFileSize } from './fileSize';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { MAX_CHAT_LENGTH } from '../signals';
-import { Avatar, Badge, Button, IconButton, IconHand, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconSend, IconShield, IconSpotlight, IconUser, IconX, Select } from '../ui';
+import { Avatar, Badge, Button, IconButton, IconHand, IconImage, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconSend, IconShield, IconSpotlight, IconUser, IconX, Select } from '../ui';
 import { fmt } from './announcer';
+import { ChatImage, isPreviewable } from './ChatImage';
 import type { ChatLineView, JoinRequestView, ManageActions, ParticipantView } from './types';
 
 export function Drawer({ id, label, title, onClose, lang, testId, children }: { id: string; label: string; title: string; onClose(): void; lang: Lang; testId: string; children: ReactNode }) {
@@ -44,6 +45,8 @@ export interface ChatPanelProps {
   onSend(e: FormEvent): void;
   onAttach(file: File | undefined): void;
   onSave(f: { id: string; name: string }): void;
+  /** Fetches a shared file's bytes so a picture can be shown in the chat (without it every file is a plain attachment). */
+  fetchBlob?(f: { id: string; name: string }): Promise<Blob>;
   /** End-to-end encrypted meeting: files would pass through the server, so attaching is switched off and explained. */
   noFiles?: boolean;
   /** The reason there are no files is that the person is a guest, not that the meeting is encrypted. */
@@ -56,6 +59,11 @@ export function ChatPanel(p: ChatPanelProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const pick = (accept: string) => {
+    if (!fileInput.current) return;
+    fileInput.current.accept = accept;
+    fileInput.current.click();
+  };
   // Opening the chat puts the cursor in the message box; new lines keep the list scrolled to the end.
   useEffect(() => {
     input.current?.focus({ preventScroll: true });
@@ -78,7 +86,9 @@ export function ChatPanel(p: ChatPanelProps) {
                 {l.priv ? <Badge tone="gold" className="tag">{l.mine && l.to ? `${t(lang, 'privateTo')} ${l.to}` : t(lang, 'privateTag')}</Badge> : null}
               </div>
               {/* Plain text only: React escapes it, nothing is parsed as HTML or turned into a link. */}
-              {l.file ? (
+              {l.file && p.fetchBlob && isPreviewable(l.file) ? (
+                <ChatImage lang={lang} file={l.file} fetchBlob={p.fetchBlob} onSave={p.onSave} />
+              ) : l.file ? (
                 <button type="button" className="file-chip dv-file" onClick={() => p.onSave(l.file!)} data-testid="file-chip">
                   <IconPaperclip size={16} />
                   <span className="dv-file__name">{l.file.name}</span>
@@ -103,7 +113,9 @@ export function ChatPanel(p: ChatPanelProps) {
           {p.noFiles ? null : (
             <>
               <input ref={fileInput} type="file" hidden onChange={(e) => { p.onAttach(e.target.files?.[0]); e.target.value = ''; }} data-testid="file-input" />
-              <IconButton label={t(lang, 'attach')} icon={<IconPaperclip size={18} />} variant="secondary" tooltip={false} onClick={() => fileInput.current?.click()} data-testid="attach" />
+              <IconButton label={t(lang, 'attach')} icon={<IconPaperclip size={18} />} variant="secondary" tooltip={false} onClick={() => pick('')} data-testid="attach" />
+              {/* On a phone this opens the gallery or the camera straight away (decision 53): the same hidden input, limited to pictures. */}
+              <IconButton label={t(lang, 'attachPhoto')} icon={<IconImage size={18} />} variant="secondary" tooltip={false} onClick={() => pick('image/*')} data-testid="attach-photo" />
             </>
           )}
           <input
