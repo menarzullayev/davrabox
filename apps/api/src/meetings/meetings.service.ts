@@ -43,6 +43,10 @@ export interface JoinedResult {
   isHost: boolean;
   /** The media is end-to-end encrypted with a key the server never sees; the client needs it from the link fragment. */
   e2ee: boolean;
+  /** When the room was opened (ISO): the call screen's meeting timer counts from here. */
+  startedAt?: string;
+  /** Trial organizations only: when the room is closed (opened + the time limit). The call screen warns before it. */
+  endsAt?: string;
 }
 export interface WaitingResult {
   status: 'waiting';
@@ -739,7 +743,11 @@ export class MeetingsService {
     // never outlives the limit.
     const limits = await this.trial.effectiveLimits(user.orgId);
     if (limits.trial) await this.assertRoomNotFull(meeting.id, user.userId, limits.maxParticipants);
-    await this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants });
+    const room = await this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants });
+    // The room's own creation time is what the trial watchdog counts from, so the screen shows the same clock (decision 56).
+    const created = Number((room as { creationTime?: bigint | number } | undefined)?.creationTime ?? 0) * 1000;
+    const startedAt = created > 0 ? new Date(created).toISOString() : undefined;
+    const endsAt = startedAt && limits.maxMinutes ? new Date(created + limits.maxMinutes * 60_000).toISOString() : undefined;
     // The meeting role as a participant attribute, set only by this server (no one may update their own attributes), so
     // clients can trust it for host-only data-channel messages (polls, whiteboard permissions, Q&A moderation).
     const role = meeting.host_user_id === user.userId || user.role === 'org_admin' ? 'host' : meeting.is_cohost ? 'cohost' : 'member';
@@ -769,6 +777,6 @@ export class MeetingsService {
     });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
     // The host side also gets the meeting's guest setting, so the call screen can show and change it.
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(manages ? { guestMode: meeting.guest_mode } : {}) };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(startedAt ? { startedAt } : {}), ...(endsAt ? { endsAt } : {}), ...(manages ? { guestMode: meeting.guest_mode } : {}) };
   }
 }

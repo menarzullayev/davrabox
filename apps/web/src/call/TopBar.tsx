@@ -1,5 +1,6 @@
 import { t, type Lang } from '../i18n';
 import { Badge, Button, IconLock, IconShieldCheck, IconUnlock, IconUsers, LogoMark } from '../ui';
+import { MeetingClock } from './MeetingClock';
 import { RecordingBadge } from './RecordingBadge';
 import '../e2ee/e2ee.css';
 import type { Quality, Role } from './types';
@@ -37,9 +38,11 @@ export interface TopBarProps {
   recording?: boolean;
   /** End-to-end encrypted meeting: persistent badge plus a polite live announcement when the encryption becomes active. */
   e2ee?: { on: boolean };
+  /** The meeting timer and, for a trial, the time left (from the join answer). */
+  clock?: { startedAt?: string; endsAt?: string };
 }
 
-export function TopBar({ lang, title, count, role, locked, onLock, quality, recording, e2ee }: TopBarProps) {
+export function TopBar({ lang, title, count, role, locked, onLock, quality, recording, e2ee, clock }: TopBarProps) {
   const manages = role !== 'member';
   return (
     <header className="callbar dv-topbar">
@@ -48,6 +51,7 @@ export function TopBar({ lang, title, count, role, locked, onLock, quality, reco
       </span>
       <h1 className="dv-title" title={title}>{title}</h1>
       <div className="dv-top-right">
+        {clock ? <MeetingClock lang={lang} startedAt={clock.startedAt} endsAt={clock.endsAt} /> : null}
         <RecordingBadge lang={lang} on={!!recording} />
         {e2ee ? (
           <span className="dv-pill dv-e2ee" data-testid="e2ee-badge" data-state={e2ee.on ? 'on' : 'pending'}>

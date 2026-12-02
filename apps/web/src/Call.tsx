@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
+import { copyJoinLink } from './home/copyLink';
+import { formatCode } from './home/logic';
 import { fileErrorKey } from './call/fileErrors';
 import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
 import { t, type Lang } from './i18n';
@@ -747,6 +749,7 @@ export function Call({
       connected={connected}
       reconnecting={reconnecting}
       quality={quality}
+      clock={{ startedAt: join.startedAt, endsAt: join.endsAt }}
       error={error}
       onDismissError={() => setError(null)}
       participants={views}
@@ -869,6 +872,34 @@ export function Call({
       chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: join.e2ee === true || guest, guest, fetchBlob: async (f) => api.downloadFile(await getToken(), code, f.id) }}
       layout={layout}
       onLayout={setLayout}
+      invite={
+        guest
+          ? undefined
+          : {
+              code: formatCode(code),
+              copyLink: () => copyJoinLink(location.origin, code),
+              copyCode: async () => {
+                try {
+                  await navigator.clipboard.writeText(code);
+                  return true;
+                } catch {
+                  return false;
+                }
+              },
+            }
+      }
+      devices={
+        liveRoom && typeof liveRoom.switchActiveDevice === 'function'
+          ? {
+              canPickSpeaker: typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype,
+              list: async (kind) => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === kind && d.deviceId).map((d) => ({ id: d.deviceId, label: d.label })),
+              active: (kind) => liveRoom.getActiveDevice(kind),
+              pick: async (kind, id) => {
+                if (!(await liveRoom.switchActiveDevice(kind, id, true))) throw new Error('device');
+              },
+            }
+          : undefined
+      }
       e2ee={join.e2ee ? { on: e2eeOn } : undefined}
       guests={
         !guest && guestMode !== undefined && (guestMax !== 'off' || guestMode !== 'off')

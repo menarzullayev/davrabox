@@ -398,6 +398,16 @@
   .dv-file:hover { border-color: var(--accent); }
   .dv-file:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .dv-file .muted { color: var(--text-muted); white-space: nowrap; }
+  /* Meeting timer and trial time left in the top bar (decision 56). */
+  .dv-clock .dx-tabular, .dv-limit .dx-tabular { font-variant-numeric: tabular-nums; }
+  .dv-limit[data-state='warn'] { background: var(--warning-soft, var(--accent-soft)); color: var(--warning-fg, var(--text)); border-color: var(--warning, var(--border)); }
+  .dv-limit[data-state='urgent'], .dv-limit[data-state='over'] { background: var(--danger-soft, var(--surface-2)); color: var(--danger-fg, var(--danger)); border-color: var(--danger, var(--border)); font-weight: var(--weight-semibold); }
+  /* Invite people and Devices in the More menu (decisions 57, 58). */
+  .dv-invite { display: grid; gap: var(--space-2); }
+  .dv-devices { display: grid; gap: var(--space-2); }
+  .dv-devices__body { display: grid; gap: var(--space-3); padding-block: var(--space-2); }
+  /* Phones: the top bar is full, so only the trial countdown (the part that matters) stays. */
+  @media (max-width: 480px) { .dv-clock { display: none; } }
   /* A shared picture in the chat (decision 53): a button around the thumbnail; the enlarged one sits in a dialog. */
   .chat-img { display: block; padding: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: none; cursor: zoom-in; overflow: hidden; max-width: 100%; }
   .chat-img img { display: block; max-width: 100%; max-height: 14rem; object-fit: cover; }
