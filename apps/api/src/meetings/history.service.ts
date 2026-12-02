@@ -39,34 +39,39 @@ export class HistoryService {
   constructor(private readonly pool: Pool, private readonly limiter: RateLimiter) {}
 
   /** A member: the meeting is found by its code inside the member's organization. */
-  async addForMember(orgId: string, userId: string, code: string, input: HistoryInput): Promise<{ id: string }> {
-    return this.add(orgId, await this.meetingOfMember(orgId, userId, code), userId, input);
+  async addForMember(orgId: string, userId: string, role: string, code: string, input: HistoryInput): Promise<{ id: string }> {
+    const m = await this.meetingOfMember(orgId, userId, role, code);
+    return this.add(orgId, m.id, userId, input, m.manager);
   }
   async listForMember(orgId: string, userId: string, code: string): Promise<{ items: HistoryItem[] }> {
-    return this.list(orgId, await this.meetingOfMember(orgId, userId, code), userId);
+    return this.list(orgId, (await this.meetingOfMember(orgId, userId, 'member', code)).id, userId);
   }
   /** A guest: the claims come from a verified, admitted guest session (GuestService.sessionFor). */
   addForGuest(claims: { sid: string; mid: string; org: string }, input: HistoryInput): Promise<{ id: string }> {
-    return this.add(claims.org, claims.mid, `guest:${claims.sid}`, input);
+    return this.add(claims.org, claims.mid, `guest:${claims.sid}`, input, false);
   }
   listForGuest(claims: { sid: string; mid: string; org: string }): Promise<{ items: HistoryItem[] }> {
     return this.list(claims.org, claims.mid, `guest:${claims.sid}`);
   }
 
-  private async meetingOfMember(orgId: string, userId: string, code: string): Promise<string> {
+  /** The meeting and whether this person manages it (host, co-host or organization admin): only they keep polls and the board. */
+  private async meetingOfMember(orgId: string, userId: string, role: string, code: string): Promise<{ id: string; manager: boolean }> {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'not found');
     return withTenant(this.pool, orgId, async (c) => {
-      const m = await c.query('SELECT id FROM meetings WHERE code = $1', [code]);
+      const m = await c.query('SELECT id, host_user_id FROM meetings WHERE code = $1', [code]);
       if (!m.rows[0]) throw new MeetingError(404, 'not found');
-      const id = (m.rows[0] as { id: string }).id;
+      const { id, host_user_id } = m.rows[0] as { id: string; host_user_id: string };
       const banned = await c.query('SELECT 1 FROM meeting_bans WHERE meeting_id = $1 AND user_id = $2', [id, userId]);
       if (banned.rowCount) throw new MeetingError(403, 'removed from this meeting');
-      return id;
+      const cohost = await c.query('SELECT 1 FROM meeting_cohosts WHERE meeting_id = $1 AND user_id = $2', [id, userId]);
+      return { id, manager: host_user_id === userId || role === 'org_admin' || (cohost.rowCount ?? 0) > 0 };
     });
   }
 
-  private async add(orgId: string, meetingId: string, identity: string, input: HistoryInput): Promise<{ id: string }> {
+  private async add(orgId: string, meetingId: string, identity: string, input: HistoryInput, manager: boolean): Promise<{ id: string }> {
     if (!UUID_RE.test(meetingId)) throw new MeetingError(404, 'not found');
+    const snapshot = input.kind === 'activity' || input.kind === 'board';
+    if (snapshot && !manager) throw new MeetingError(403, 'only the host side keeps polls and the whiteboard');
     if (!(await this.limiter.hit(identity)).allowed) throw new MeetingError(429, 'too many requests');
     if ((input.kind === 'private') !== (input.to !== undefined)) throw new MeetingError(400, 'invalid input');
     return withTenant(this.pool, orgId, async (c) => {
@@ -76,6 +81,8 @@ export class HistoryService {
       if (row.ended_at || row.cancelled_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
       const n = await c.query('SELECT count(*)::int AS n FROM meeting_history WHERE meeting_id = $1', [meetingId]);
       if ((n.rows[0] as { n: number }).n >= HISTORY_MAX_PER_MEETING) throw new MeetingError(429, 'history is full for this meeting');
+      // A snapshot replaces the older one of the same kind: the table does not grow with every stroke or vote.
+      if (snapshot) await c.query('DELETE FROM meeting_history WHERE meeting_id = $1 AND kind = $2', [meetingId, input.kind]);
       const r = await c.query(
         'INSERT INTO meeting_history (org_id, meeting_id, kind, sender, recipient, enc, payload) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
         [orgId, meetingId, input.kind, identity, input.to ?? null, input.enc === true, input.payload],
