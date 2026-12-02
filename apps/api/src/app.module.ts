@@ -6,8 +6,8 @@ import { createPool } from './db/pool.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RateLimitService } from './rate-limit/service.js';
 import { loadConfig, type Config } from './config.js';
-import { AuthGuard, POOL, VERIFIER } from './auth/auth.guard.js';
-import { createVerifier } from './auth/jwt.js';
+import { AuthGuard, IDENTITY_VERIFIER, POOL, VERIFIER } from './auth/auth.guard.js';
+import { createPendingVerifier, createVerifier } from './auth/jwt.js';
 import { MEETINGS, MeetingsController } from './meetings/meetings.controller.js';
 import { MeetingsService } from './meetings/meetings.service.js';
 import { ACTIVITY, MeController, PERSONAL_ROOM } from './meetings/me.controller.js';
@@ -74,6 +74,18 @@ export const CONFIG = Symbol('CONFIG');
     { provide: POOL, useFactory: (cfg: Config) => createPool(cfg.DATABASE_URL, 10), inject: [CONFIG] },
     { provide: READINESS, useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ReadinessService(pool, { livekitApiUrl: cfg.LIVEKIT_API_URL }, { rate }), inject: [POOL, CONFIG, RateLimitService] },
     { provide: VERIFIER, useFactory: (cfg: Config) => createVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [CONFIG] },
+    {
+      // Only IdentityGuard routes read sub, email, name and emailVerified from it; the role is a placeholder, never used.
+      provide: IDENTITY_VERIFIER,
+      useFactory: (cfg: Config) => {
+        const verify = createPendingVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL);
+        return async (t: string) => {
+          const p = await verify(t);
+          return { ...p, name: p.name || p.email, role: 'member' as const };
+        };
+      },
+      inject: [CONFIG],
+    },
     {
       provide: ACTIVITY,
       useFactory: (pool: Pool, cfg: Config) => new ActivityTracker(pool, new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET, livekitClientOptions())),
