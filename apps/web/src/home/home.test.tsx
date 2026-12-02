@@ -447,6 +447,16 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     expect(screen.getAllByRole('button', { name: /Sign out|Chiqish|Выйти/ })).toHaveLength(1);
   });
 
+  it('sign out asks first: a stray tap on the icon does not end the session (decision 40)', () => {
+    const onSignOut = vi.fn();
+    render(<HomeScreen {...props({ lang: 'en', onSignOut })} />);
+    fireEvent.click(screen.getByTestId('signout'));
+    expect(onSignOut).not.toHaveBeenCalled();
+    expect(screen.getByText('Sign out of DavraBox?')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('signout-confirm'));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
   it('waiting: [data-testid=waiting]', () => {
     render(<WaitingView lang={lang} code="30812345678" onCancel={vi.fn()} />);
     expect(document.querySelectorAll('[data-testid=waiting]')).toHaveLength(1);
