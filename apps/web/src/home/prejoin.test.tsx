@@ -49,6 +49,35 @@ describe('PreJoin', () => {
     expect(p.onJoin).toHaveBeenCalledWith({ mic: false, cam: false });
   });
 
+  it('remembers what the person switched off for the next visit (decision 42), and starts with both on the first time', async () => {
+    gum.mockResolvedValue(stream([track('audio'), track('video')]));
+    render(<PreJoin {...props()} />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false));
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByTestId('prejoin-cam'));
+    cleanup();
+    const p2 = props();
+    render(<PreJoin {...p2} />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-mic') as HTMLInputElement).disabled).toBe(false));
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId('prejoin-mic') as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByTestId('prejoin-join'));
+    expect(p2.onJoin).toHaveBeenCalledWith({ mic: true, cam: false });
+  });
+
+  it('a refused camera is not remembered as the person choice, and the device check never stores one', async () => {
+    gum.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    render(<PreJoin {...props()} />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(localStorage.getItem('preJoinMedia')).toBeNull();
+    cleanup();
+    gum.mockResolvedValue(stream([track('audio'), track('video')]));
+    render(<PreJoin {...props()} mode="test" />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false));
+    await userEvent.click(screen.getByTestId('prejoin-cam'));
+    expect(localStorage.getItem('preJoinMedia')).toBeNull();
+  });
+
   it('without permission it explains why, starts with both off and still lets the person join', async () => {
     gum.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
     const p = props();
