@@ -4,6 +4,7 @@ import type { Key } from './i18n';
 /** Message key for a failed join or create call (shown on the home screen). */
 export function appErrorKey(e: unknown): Key {
   if (e instanceof ApiError) {
+    if (e.code === 'ended') return 'errEnded';
     if (e.status === 410 || e.code === 'cancelled') return 'errCancelled';
     if (e.code === 'country_blocked') return 'errCountryBlocked';
     if (e.code === 'passcode_required') return 'errPasscodeRequired';
