@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert, Button, Checkbox, DateTimePicker, Dialog, Switch, TextField, parseDateTime } from '../ui';
 import { t, type Lang } from '../i18n';
 import type { GuestMode, Meeting } from '../api';
@@ -73,8 +73,17 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
   const [when, setWhen] = useState('');
   const [whenBad, setWhenBad] = useState(false);
 
+  // The form starts from the defaults when the dialog opens, never again while it is open: the parent builds a new `defaults`
+  // object on every render (a refetch, the clock), and resetting then would silently switch off what the person just chose,
+  // end-to-end encryption included. The latest values are read through refs.
+  const defaultsRef = useRef(defaults);
+  defaultsRef.current = defaults;
+  const guestMaxRef = useRef(guestMax);
+  guestMaxRef.current = guestMax;
   useEffect(() => {
     if (!open) return;
+    const defaults = defaultsRef.current;
+    const guestMax = guestMaxRef.current;
     setFailed(false);
     setGuests(defaults?.guests && guestMax !== 'off' ? (defaults.guests === 'open' && guestMax !== 'open' ? guestMax : defaults.guests) : defaultGuestMode(guestMax)); // the waiting room when the organization allows guests
     setWaitingRoom(defaults?.waitingRoom ?? true);
@@ -85,7 +94,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     // showModal() focuses the close button first: put the caret in the title field once the dialog is shown.
     const raf = requestAnimationFrame(() => document.getElementById('hm-new-title')?.focus());
     return () => cancelAnimationFrame(raf);
-  }, [open, guestMax, schedule, defaults]);
+  }, [open, schedule]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
