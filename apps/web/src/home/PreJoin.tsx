@@ -186,7 +186,8 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
         }} />
         {hasCam ? (
           <Switch
-            label={tx(lang, 'dvMirror')}
+            label={tx(lang, 'hPreMirror')}
+            aria-label={tx(lang, 'dvMirror')}
             checked={mirror}
             disabled={facing === 'environment'}
             data-testid="prejoin-mirror"
@@ -197,8 +198,8 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
           />
         ) : null}
         {cameras.length > 1 ? (
-          <Button variant="secondary" size="sm" icon={<IconRefresh size={18} />} loading={flipping} data-testid="prejoin-flip" onClick={() => void flip()}>
-            {tx(lang, 'dvFlip')}
+          <Button variant="secondary" size="sm" icon={<IconRefresh size={18} />} loading={flipping} aria-label={tx(lang, 'dvFlip')} data-testid="prejoin-flip" onClick={() => void flip()}>
+            {tx(lang, 'hPreFlip')}
           </Button>
         ) : null}
       </div>

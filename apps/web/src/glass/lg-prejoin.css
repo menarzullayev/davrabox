@@ -52,9 +52,12 @@
 :root[data-style='liquid-glass'] .pj > .pj__title { top: calc(env(safe-area-inset-top, 0rem) + var(--space-3)); font-size: var(--text-base); line-height: var(--leading-base); }
 :root[data-style='liquid-glass'] .pj > .pj__meeting { top: calc(env(safe-area-inset-top, 0rem) + 3.75rem); color: var(--text); font-size: var(--text-sm); }
 
-/* Microphone and camera: two floating glass capsules side by side over the video. */
-:root[data-style='liquid-glass'] .pj__toggles { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+/* Microphone, camera, mirror and flip: four glass capsules of one size in two equal columns over the video (decision 46). */
+:root[data-style='liquid-glass'] .pj__toggles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: stretch; grid-auto-rows: 1fr; gap: var(--space-2); }
 :root[data-style='liquid-glass'] .pj__toggles > * {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target-coarse);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-pill);
 }
