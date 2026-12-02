@@ -866,7 +866,7 @@ export function Call({
         ) : null
       }
       unread={unread}
-      chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: join.e2ee === true || guest, guest }}
+      chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: join.e2ee === true || guest, guest, fetchBlob: async (f) => api.downloadFile(await getToken(), code, f.id) }}
       layout={layout}
       onLayout={setLayout}
       e2ee={join.e2ee ? { on: e2eeOn } : undefined}
