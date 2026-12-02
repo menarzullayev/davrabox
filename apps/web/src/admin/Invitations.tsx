@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { FRESH, keys } from '../data/freshness';
 import { t } from '../i18n';
 import { Badge, Button, Checkbox, TextField } from '../ui';
 import type { Invitation, IssuedInvitation } from './client';
@@ -81,16 +83,20 @@ const fmtDate = (iso: string, lang: string) => new Date(iso).toLocaleDateString(
 /** Invitations that were sent and not used yet. Hidden while there are none. */
 export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
   const { client, lang, report } = useAdmin();
-  const [items, setItems] = useState<Invitation[]>([]);
   const [issued, setIssued] = useState<IssuedInvitation | null>(null);
   const [revoking, setRevoking] = useState<Invitation | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    client.listInvitations().then((r) => setItems(r.items)).catch(() => setItems([]));
-  }, [client]);
-  useEffect(load, [load, refreshKey]);
+  const qc = useQueryClient();
+  // Admin list class: reloads every 60 s, when the tab returns, and at once after an action (decisions 67-69).
+  const listQ = useQuery({ queryKey: keys.invitations('me'), queryFn: () => client.listInvitations().then((r) => r.items), ...FRESH.admin, retry: false });
+  const items: Invitation[] = listQ.data ?? [];
+  const load = () => void qc.invalidateQueries({ queryKey: keys.invitations('me') });
+  useEffect(() => {
+    if (refreshKey > 0) load(); // a new invitation was just made elsewhere on the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey]);
 
   const renew = async (i: Invitation) => {
     setBusy(i.id);

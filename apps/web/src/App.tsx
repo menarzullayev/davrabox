@@ -1,3 +1,4 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'oidc-client-ts';
 import { api, onSessionLost, type GuestMode, type JoinedResult, type Meeting, type OnboardingView, type TrialStatus } from './api';
@@ -15,6 +16,7 @@ import { recoverSession } from './session-recovery';
 import { Call } from './Call';
 import { t, type Key, type Lang } from './i18n';
 import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
+import { FRESH, keys } from './data/freshness';
 import { clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './session/activeCall';
 import { HomeScreen } from './home/HomeScreen';
 import { OrgSetupScreen } from './home/OrgSetup';
@@ -46,7 +48,6 @@ export function App() {
   const { lang, theme, setLang: changeLang, setTheme: changeTheme } = usePrefs();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [meetings, setMeetings] = useState<Meeting[] | null>(null);
   const [relayMode, setRelayMode] = useState(() => {
     try {
       return localStorage.getItem('relayMode') === '1';
@@ -85,7 +86,6 @@ export function App() {
   const [guestJoined, setGuestJoined] = useState<{ result: JoinedResult; code: string; media?: MediaChoice } | null>(null);
   const [guestWaiting, setGuestWaiting] = useState<{ code: string; requestId: string; guestToken: string } | null>(null);
   const guestGetToken = useCallback(async () => guestJoined?.result.guestToken ?? '', [guestJoined]);
-  const [guestMax, setGuestMax] = useState<GuestMode>('off');
   // Set when the host ended the call for everyone; shown once on the screen the person lands on.
   const [ended, setEnded] = useState(false);
 
@@ -114,7 +114,6 @@ export function App() {
   // the organisation's API calls (they would answer 401 and end the session).
   const orgless = needsOrganization(user?.access_token);
   const token = user && !orgless ? user.access_token : '';
-  const [onboarding, setOnboarding] = useState<OnboardingView | null>(null);
   const homeApi = useMemo(() => homeApiFor(freshToken), []);
   const profileApi = useMemo(() => profileApiFor(freshToken), []);
   const settingsApi = useMemo(() => ({ load: async () => api.mySettings(await freshToken()), save: async (p: Record<string, unknown>) => api.saveMySettings(await freshToken(), p) }), []);
@@ -130,17 +129,23 @@ export function App() {
       () => undefined,
     );
   }, [token, loc.path]);
-  const loadOnboarding = useCallback(() => {
-    if (!token) return;
-    api.onboarding(token).then(setOnboarding).catch(() => setOnboarding(null)); // the card is optional: no card on failure
-  }, [token]);
-  useEffect(loadOnboarding, [loadOnboarding]);
+  const qc = useQueryClient();
+  const scope = user?.profile.sub ?? '';
+  // The card is optional: no card on failure. It reloads whenever the tab returns (staleTime 0): the verification link is
+  // usually clicked in another tab.
+  const onboardingQ = useQuery({ queryKey: keys.onboarding(scope), queryFn: () => api.onboarding(token), enabled: Boolean(token), staleTime: 0, refetchInterval: false, retry: false });
+  const onboarding: OnboardingView | null = onboardingQ.data ?? null;
+  const loadOnboarding = useCallback(() => void qc.invalidateQueries({ queryKey: keys.onboarding(scope) }), [qc, scope]);
+  const onboardingMutation = useMutation({
+    mutationFn: (patch: { devicesTested?: true; meetingJoined?: true; dismissed?: true }) => api.setOnboarding(token, patch),
+    onSuccess: (v) => qc.setQueryData(keys.onboarding(scope), v),
+  });
   const markOnboarding = useCallback(
     (patch: { devicesTested?: true; meetingJoined?: true; dismissed?: true }) => {
-      if (!token) return;
-      api.setOnboarding(token, patch).then(setOnboarding).catch(() => undefined);
+      if (token) onboardingMutation.mutate(patch);
     },
-    [token],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [token, onboardingMutation.mutate],
   );
   // The identity provider lost the session (API answers 401 to our own token): back to the sign-in screen.
   useEffect(() => {
@@ -166,39 +171,21 @@ export function App() {
     };
   }, [token]);
   // Free-trial end date of the organization (null for a paid one); drives the "ends soon" notice on the home screen.
-  const [trialStatus, setTrialStatus] = useState<TrialStatus | null>(null);
+  const trialQ = useQuery({ queryKey: keys.trial(scope), queryFn: () => api.trial(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
+  const trialStatus: TrialStatus | null = trialQ.data ?? null;
   const trialEnds = trialStatus?.trial ? trialStatus.endsAt : null;
+  const settingsQ = useQuery({ queryKey: keys.settings(scope), queryFn: () => api.settings(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
+  const guestMax: GuestMode = settingsQ.data?.guestPolicy ?? 'off';
+  // The home list: reloads on its own (every 30 s while visible, when the tab returns, when the network returns) and
+  // at once after an action through `refresh` (decisions 67-69).
+  const meetingsQ = useQuery({ queryKey: keys.meetings(scope), queryFn: () => api.list(token), enabled: Boolean(token), ...FRESH.active });
+  const meetings: Meeting[] | null = meetingsQ.data ?? (meetingsQ.isError ? [] : null);
   useEffect(() => {
-    if (!token) return;
-    api.trial(token).then(setTrialStatus).catch(() => setTrialStatus(null));
-  }, [token]);
-  useEffect(() => {
-    if (!token) return;
-    api.settings(token).then((s) => setGuestMax(s.guestPolicy)).catch(() => setGuestMax('off'));
-  }, [token]);
+    if (meetingsQ.isError && !meetingsQ.data) setErr('errGeneric');
+  }, [meetingsQ.isError, meetingsQ.data]);
   const refresh = useCallback(async () => {
-    if (!token) return;
-    try {
-      setMeetings(await api.list(token));
-    } catch {
-      setMeetings((m) => m ?? []);
-      setErr('errGeneric');
-    }
-  }, [token]);
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-  // The timeline goes stale while the tab is in the background: reload when the user comes back.
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void refresh();
-        loadOnboarding(); // the verification link was probably clicked in another tab
-      }
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [refresh, loadOnboarding]);
+    await qc.invalidateQueries({ queryKey: keys.meetings(scope) });
+  }, [qc, scope]);
   // Being in a call (one's own or a colleague's) completes "first meeting" (decision 5).
   const inCall = Boolean(joined?.media);
   useEffect(() => {
