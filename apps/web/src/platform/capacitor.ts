@@ -14,6 +14,14 @@ export function isCapacitorShell(win: { Capacitor?: CapacitorGlobal } | undefine
 }
 
 /** Shown when camera or microphone access fails. In the app the user must enable it in Android settings. */
-export function mediaErrorText(lang: Lang, win?: Parameters<typeof isCapacitorShell>[0]): string {
+export function mediaErrorText(lang: Lang, win?: Parameters<typeof isCapacitorShell>[0], err?: unknown): string {
+  // NotReadableError / AbortError: the device exists and is allowed but could not start (another app or another open stream
+  // holds it). Telling the person "access was denied" sent them to settings that were already right (device test 2026-12-02).
+  if (isBusyError(err)) return t(lang, 'errMediaBusy');
   return t(lang, isCapacitorShell(win) ? 'errMediaApp' : 'errMedia');
+}
+
+export function isBusyError(err: unknown): boolean {
+  const n = typeof err === 'object' && err !== null ? (err as { name?: unknown }).name : undefined;
+  return n === 'NotReadableError' || n === 'AbortError' || n === 'TrackStartError';
 }

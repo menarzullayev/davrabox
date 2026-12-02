@@ -325,8 +325,8 @@ export function Call({
           await room.localParticipant.setCameraEnabled(start.cam);
           const v = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack.getSettings().noiseSuppression;
           setNoiseOn(typeof v === 'boolean' ? v : null);
-        } catch {
-          setError(mediaErrorText(lang));
+        } catch (e) {
+          setError(mediaErrorText(lang, undefined, e));
           setMic(false);
           setCam(false);
         }
@@ -479,8 +479,8 @@ export function Call({
         await room.localParticipant.setCameraEnabled(!cam);
         setCam(!cam); // the effects are re-applied to the new camera track by the effect above
       }
-    } catch {
-      setError(mediaErrorText(lang));
+    } catch (e) {
+      setError(mediaErrorText(lang, undefined, e));
     }
   };
   const toggleShare = async () => {
