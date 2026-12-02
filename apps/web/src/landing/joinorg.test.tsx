@@ -107,3 +107,69 @@ describe('joinErrorKey', () => {
     expect(joinErrorKey(503, 'unavailable')).toBe('lnSuErrUnavailable');
   });
 });
+
+describe('an invited email that already has an account (decisions 88-90)', () => {
+  const peekExisting: PostResult = { status: 200, body: { orgName: 'Acme', email: 'new@acme.example', expiresAt: '2030-01-01T00:00:00Z', existingAccount: true } };
+  function setupExisting(user: { token: string; email: string } | null, answer: PostResult = { status: 201, body: { orgSlug: 'acme-team', orgName: 'Acme' } }) {
+    const post = vi.fn(async (path: string, _b: unknown, _t?: string) => (path.endsWith('peek') ? peekExisting : answer));
+    const signInHere = vi.fn();
+    const accepted = vi.fn();
+    const deps: JoinOrgDeps = { post, signIn: vi.fn(), token: () => TOKEN, user: async () => user, signInHere, accepted };
+    localStorage.setItem('lang', 'en');
+    render(<JoinOrg deps={deps} />);
+    return { post, signInHere, accepted };
+  }
+
+  it('signed in as the invited email: no password form, Join and Decline; Join sends the account token and opens the organisation', async () => {
+    const { post, accepted } = setupExisting({ token: 'acct-token', email: 'New@Acme.example' });
+    await screen.findByTestId('join-existing');
+    expect(screen.queryByTestId('jo-password')).toBeNull();
+    fireEvent.click(screen.getByTestId('jo-accept'));
+    await waitFor(() => expect(accepted).toHaveBeenCalledWith('acme-team'));
+    expect(post).toHaveBeenLastCalledWith('/v1/me/invitations/accept', { token: TOKEN }, 'acct-token');
+  });
+
+  it('not signed in: one button that goes to the sign-in and comes back with the token', async () => {
+    const { signInHere, post } = setupExisting(null);
+    await screen.findByTestId('join-existing');
+    expect(screen.queryByTestId('jo-accept')).toBeNull();
+    fireEvent.click(screen.getByTestId('jo-signin'));
+    expect(signInHere).toHaveBeenCalledWith(TOKEN);
+    expect(post).toHaveBeenCalledTimes(1); // only the peek
+  });
+
+  it('signed in as ANOTHER email: says which email, offers sign-in again, no accept button', async () => {
+    setupExisting({ token: 'other', email: 'someone@else.example' });
+    await screen.findByTestId('join-existing');
+    expect(screen.getByText(en.lnJoWrongEmail.replace('{email}', 'new@acme.example'))).toBeTruthy();
+    expect(screen.queryByTestId('jo-accept')).toBeNull();
+    expect(screen.getByTestId('jo-signin')).toBeTruthy();
+  });
+
+  it('Decline ends it with a message', async () => {
+    const { post } = setupExisting({ token: 'acct-token', email: 'new@acme.example' }, { status: 200, body: { ok: true } });
+    await screen.findByTestId('join-existing');
+    fireEvent.click(screen.getByTestId('jo-decline'));
+    expect(await screen.findByTestId('join-declined')).toBeTruthy();
+    expect(post).toHaveBeenLastCalledWith('/v1/me/invitations/decline', { token: TOKEN }, 'acct-token');
+  });
+
+  it.each([
+    [403, 'email_not_verified', en.lnJoNotVerified],
+    [409, 'seat_limit', en.lnJoErrSeat],
+    [500, undefined, en.lnSuErrUnavailable],
+  ])('maps %s %s to its message and stays on the page', async (status, code, message) => {
+    const { accepted } = setupExisting({ token: 't', email: 'new@acme.example' }, { status, body: { code } });
+    await screen.findByTestId('join-existing');
+    fireEvent.click(screen.getByTestId('jo-accept'));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(accepted).not.toHaveBeenCalled();
+  });
+
+  it('a link that died meanwhile (404) turns into the invalid page', async () => {
+    setupExisting({ token: 't', email: 'new@acme.example' }, { status: 404, body: { code: 'invalid_invite' } });
+    await screen.findByTestId('join-existing');
+    fireEvent.click(screen.getByTestId('jo-accept'));
+    expect(await screen.findByTestId('join-invalid')).toBeTruthy();
+  });
+});
