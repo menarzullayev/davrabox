@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
+import { fileErrorKey } from './call/fileErrors';
 import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
 import { t, type Lang } from './i18n';
 import { ApiError, api, type GuestMode, type JoinedResult } from './api';
@@ -588,12 +589,7 @@ export function Call({
     }
   };
   const fileError = (e: unknown): string => {
-    const d = e instanceof ApiError ? e.detail : '';
-    if (/not configured/i.test(d)) return t(lang, 'errFilesOff');
-    if (/antivirus/i.test(d)) return t(lang, 'errFileVirus');
-    if (/type is not allowed/i.test(d)) return t(lang, 'errFileType');
-    if (/too large/i.test(d)) return t(lang, 'errFileSize');
-    return t(lang, 'errGeneric');
+    return t(lang, fileErrorKey(e instanceof ApiError ? e.detail : ''));
   };
   const attach = async (file: File | undefined) => {
     if (!file || !room) return;
