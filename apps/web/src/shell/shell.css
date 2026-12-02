@@ -80,7 +80,7 @@
     .sh-body { display: block; width: auto; margin: 0; }
     .sh .hm-main { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
     .sh-panel { display: none; }
-    .sh-panel[data-admin] { position: sticky; top: 4rem; z-index: var(--z-sticky); display: block; margin: 0; padding: var(--space-2) var(--hm-gutter); border: 0; border-bottom: var(--border-w) solid var(--border); border-radius: 0; max-height: none; overflow-x: auto; }
+    .sh-panel[data-admin] { position: sticky; top: 4rem; z-index: var(--z-sticky); display: none; /* sections come from the picker (.adm-picker) */ margin: 0; padding: var(--space-2) var(--hm-gutter); border: 0; border-bottom: var(--border-w) solid var(--border); border-radius: 0; max-height: none; overflow-x: auto; }
     .sh-panel[data-admin] .sh-nav { display: none; }
     .sh-panel[data-admin] .sh-admin-slot { border: 0; padding: 0; }
     .sh-panel[data-admin] .sh-admin-slot .adm-nav ul { display: flex; gap: var(--space-1); }
