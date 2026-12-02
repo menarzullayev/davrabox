@@ -351,6 +351,8 @@
     .hm-empty .dx-empty { padding-block: var(--space-5); }
     .hm-empty .dx-empty__art { display: none; }
     .hm-empty .dx-empty__action { display: none; }
+    /* A new account has no ended meetings: the card only said "will appear here" (185px). It shows up with its first entry. */
+    .hm-ra:has([data-testid='ra-empty']) { display: none; }
   }
   .hm-verify { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
   @media (prefers-reduced-motion: reduce) { .hm-gs__bar > span { transition: none; } }
