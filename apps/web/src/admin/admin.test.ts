@@ -84,6 +84,22 @@ describe('admin client', () => {
     expect(f.calls[0]!.init!.method).toBe('GET');
   });
 
+  it('invitations: list, create (email off unless asked), renew and revoke with an encoded id', async () => {
+    const f = fakeFetch([{ body: { items: [] } }, { status: 201, body: { link: 'l' } }, { body: { link: 'l2' } }, { body: { ok: true } }]);
+    const c = createAdminClient(token, f.fn);
+    await c.listInvitations();
+    await c.createInvitation({ email: 'a@b.c', sendEmail: false, lang: 'uz' });
+    await c.renewInvitation('a/b', { sendEmail: true, lang: 'en' });
+    await c.revokeInvitation('a/b');
+    expect(f.calls.map((x) => [x.init!.method, x.url])).toEqual([
+      ['GET', '/api/v1/admin/invitations'],
+      ['POST', '/api/v1/admin/invitations'],
+      ['POST', '/api/v1/admin/invitations/a%2Fb/renew'],
+      ['DELETE', '/api/v1/admin/invitations/a%2Fb'],
+    ]);
+    expect(JSON.parse(String(f.calls[1]!.init!.body))).toEqual({ email: 'a@b.c', sendEmail: false, lang: 'uz' });
+  });
+
   it('omits the cursor on the first page', async () => {
     const f = fakeFetch([{ body: { items: [], next: null } }]);
     await createAdminClient(token, f.fn).listUsers({ limit: 10, cursor: null });

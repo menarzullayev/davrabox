@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { Avatar, Badge, Button, TextField, Select } from '../ui';
 import type { AdminUser, Department, Role } from './client';
 import { createFlowReducer, mergePage, type CreateFlow, type PagedState } from './helpers';
+import { InviteDialog, PendingInvitations } from './Invitations';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
 const PAGE = 25;
@@ -148,8 +149,10 @@ export function Users() {
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [depts, setDepts] = useState<Department[]>([]);
-  // "Get started > Invite team" links to /admin?invite=1#users: open the dialog at once and drop the flag so a reload does not reopen it.
-  const [flow, dispatch] = useReducer(createFlowReducer, undefined, (): CreateFlow => ({ phase: new URLSearchParams(location.search).has('invite') ? 'form' : 'closed' }));
+  const [flow, dispatch] = useReducer(createFlowReducer, undefined, (): CreateFlow => ({ phase: 'closed' }));
+  // "Get started > Invite team" links to /admin?invite=1#users: open the invite dialog at once and drop the flag so a reload does not reopen it.
+  const [inviting, setInviting] = useState(() => new URLSearchParams(location.search).has('invite'));
+  const [invitesVersion, setInvitesVersion] = useState(0);
   useEffect(() => {
     const p = new URLSearchParams(location.search);
     if (!p.has('invite')) return;
@@ -226,10 +229,15 @@ export function Users() {
           <input type="search" aria-label={t(lang, 'admSearch')} placeholder={t(lang, 'admSearchPh')} maxLength={100} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
           <Button type="submit">{t(lang, 'admSearch')}</Button>
         </form>
-        <Button className="primary" variant="primary" onClick={() => dispatch({ type: 'open' })}>{t(lang, 'admCreateUser')}</Button>
+        <Button className="primary" variant="primary" onClick={() => setInviting(true)} data-testid="invite-open">{t(lang, 'admInvite')}</Button>
       </div>
+      <details className="adm-more">
+        <summary>{t(lang, 'admInviteMore')}</summary>
+        <Button onClick={() => dispatch({ type: 'open' })} data-testid="create-user-open">{t(lang, 'admCreateWithPassword')}</Button>
+      </details>
       <Status text={notice} />
       <ErrorBox text={err} />
+      <PendingInvitations refreshKey={invitesVersion} />
 
       <TableWrap label={t(lang, 'admTableScroll')}>
         <table className="data data--cards">
@@ -271,6 +279,7 @@ export function Users() {
       {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
       {state.next && !loading && <Button onClick={() => void load(search, state.next)}>{t(lang, 'admLoadMore')}</Button>}
 
+      {inviting && <InviteDialog onClose={() => setInviting(false)} onIssued={() => setInvitesVersion((v) => v + 1)} />}
       {flow.phase === 'form' && (
         <CreateDialog
           depts={depts}

@@ -1,7 +1,7 @@
 import { BootScreen } from './ui/BootScreen';
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { isHelpPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyJoinRedirect } from './routes';
+import { isHelpPath, isJoinOrgPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyJoinRedirect } from './routes';
 import '@davrabox/design-tokens/tokens.css';
 import './fonts.css';
 import './styles.css';
@@ -50,6 +50,7 @@ if (legacy) location.replace(legacy);
 const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
 const Landing = lazy(() => import('./landing/Landing'));
 const Signup = lazy(() => import('./landing/Signup'));
+const JoinOrg = lazy(() => import('./landing/JoinOrg'));
 // /privacy and /terms: static legal pages (a lazy chunk of their own, no sign-in, no backend call).
 const PrivacyPage = lazy(() => import('./privacy/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 // /help: the help centre (FAQ, guides, help assistant), a lazy chunk of its own like the legal pages.
@@ -58,6 +59,7 @@ const isHelp = isHelpPath(location.pathname);
 const legalKind = isPrivacyPath(location.pathname) ? 'privacy' : isTermsPath(location.pathname) ? 'terms' : null;
 const isLanding = !legacy && isLandingPath(location.pathname);
 const isSignup = isSignupPath(location.pathname);
+const isJoinOrg = isJoinOrgPath(location.pathname);
 
 watchSystemBars(); // Android shell only: status-bar icons that match the page theme
 watchDesktopTitleBar(); // Windows/macOS app only: the native title bar follows the page theme
@@ -90,6 +92,10 @@ createRoot(document.getElementById('root')!).render(
     ) : legalKind ? (
       <Suspense fallback={<BootScreen />}>
         <PrivacyPage kind={legalKind} />
+      </Suspense>
+    ) : isJoinOrg ? (
+      <Suspense fallback={<BootScreen />}>
+        <JoinOrg />
       </Suspense>
     ) : isSignup ? (
       <Suspense fallback={<BootScreen />}>
