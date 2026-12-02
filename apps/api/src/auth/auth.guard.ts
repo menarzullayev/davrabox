@@ -4,6 +4,7 @@ import type { Identity } from './jwt.js';
 import { RateLimitService } from '../rate-limit/service.js';
 
 export const VERIFIER = Symbol('VERIFIER');
+export const IDENTITY_VERIFIER = Symbol('IDENTITY_VERIFIER');
 export const POOL = Symbol('POOL');
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
@@ -79,6 +80,8 @@ export class AuthGuard implements CanActivate {
 export class IdentityGuard implements CanActivate {
   constructor(
     @Inject(VERIFIER) private readonly verify: (t: string) => Promise<Identity>,
+    // Accepts a token without an organisation or role (an account that has none yet); falls back to VERIFIER where absent (test harnesses).
+    @Optional() @Inject(IDENTITY_VERIFIER) private readonly verifyIdentity?: (t: string) => Promise<Identity>,
     @Optional() @Inject(RateLimitService) private readonly rate?: RateLimitService,
   ) {}
 
@@ -87,7 +90,7 @@ export class IdentityGuard implements CanActivate {
     const header: string | undefined = req.headers['authorization'];
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
     try {
-      req.user = await this.verify(header.slice(7));
+      req.user = await (this.verifyIdentity ?? this.verify)(header.slice(7));
     } catch {
       await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
       throw new UnauthorizedException();
