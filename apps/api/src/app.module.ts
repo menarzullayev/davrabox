@@ -29,6 +29,9 @@ import { withTenant } from './db/tenant.js';
 export const NOTIFIER = Symbol('NOTIFIER');
 export const POLICY_HOOKS = Symbol('POLICY_HOOKS');
 import { GUESTS, GuestController } from './meetings/guest.controller.js';
+import { HISTORY, HISTORY_JOB, GuestHistoryController, HistoryController, HistoryLifecycle } from './meetings/history.controller.js';
+import { HistoryRetentionJob } from './meetings/history.job.js';
+import { HistoryService } from './meetings/history.service.js';
 import { GuestService } from './meetings/guest.service.js';
 import { PREFS, PrefsController } from './prefs/prefs.controller.js';
 import { PrefsService } from './prefs/prefs.service.js';
@@ -60,7 +63,7 @@ export const CONFIG = Symbol('CONFIG');
 
 @Module({
   imports: [RateLimitModule.forRoot(), SignupModule, ExtApiModule],
-  controllers: [MeetingsController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
+  controllers: [MeetingsController, HistoryController, GuestHistoryController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
   providers: [
     ...recordingProviders,
     ...byokProviders,
@@ -107,6 +110,9 @@ export const CONFIG = Symbol('CONFIG');
       }),
       inject: [SETTINGS_SVC, NOTIFIER],
     },
+    { provide: HISTORY, useFactory: (pool: Pool, rate: RateLimitService) => new HistoryService(pool, rate.limiter({ name: 'history', max: 1200, windowMs: 60_000 })), inject: [POOL, RateLimitService] },
+    { provide: HISTORY_JOB, useFactory: (pool: Pool) => new HistoryRetentionJob(pool), inject: [POOL] },
+    HistoryLifecycle,
     { provide: PROFILE, useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ProfileService(pool, cfg, rate), inject: [POOL, CONFIG, RateLimitService] },
     {
       provide: SECURITY,
