@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { tx } from '../home/text';
 import { t } from '../i18n';
 import './landing.css';
@@ -28,8 +28,21 @@ const go = (url: string) => location.assign(url);
 export default function Landing({ navigate = go }: LandingProps) {
   const { lang, setLang, theme, setTheme } = usePrefs('lnPageTitle', 'lnPageDesc');
   useEffect(() => applyLandingSeo(document, location.origin, lang, t(lang, 'appName'), t(lang, 'lnPageDesc')), [lang]);
+  const page = useRef<HTMLDivElement>(null);
+  // Phones: the floating "Start free" steps aside while the join form, the trial card or the footer is on screen.
+  useEffect(() => {
+    const root = page.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    const seen = new Set<Element>();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target));
+      root.toggleAttribute('data-cta-hidden', seen.size > 0);
+    });
+    root.querySelectorAll('.ln-join-block, .ln-cta, .ln-footer').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className="ln-page">
+    <div className="ln-page" ref={page}>
       <a className="hm-skip" href="#ln-main">
         {tx(lang, 'lnSkip')}
       </a>
