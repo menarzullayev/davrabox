@@ -173,3 +173,31 @@ describe('an invited email that already has an account (decisions 88-90)', () =>
     expect(await screen.findByTestId('join-invalid')).toBeTruthy();
   });
 });
+
+describe('an invited email with no account yet', () => {
+  const fresh: PostResult = { status: 200, body: { orgName: 'Acme', email: 'new@acme.example', expiresAt: '2030-01-01T00:00:00Z', existingAccount: false } };
+  function setupFresh(user: { token: string; email: string } | null) {
+    const post = vi.fn(async (path: string) => (path.endsWith('peek') ? fresh : { status: 201, body: { orgSlug: 'acme-team' } }));
+    const signInHere = vi.fn();
+    const accepted = vi.fn();
+    localStorage.setItem('lang', 'en');
+    render(<JoinOrg deps={{ post, signIn: vi.fn(), token: () => TOKEN, user: async () => user, signInHere, accepted }} />);
+    return { post, signInHere, accepted };
+  }
+
+  it('shows the account form with an "Already have an account? Sign in" link that goes to the sign-in and comes back', async () => {
+    const { signInHere } = setupFresh(null);
+    await ready();
+    fireEvent.click(screen.getByTestId('jo-have-account'));
+    expect(signInHere).toHaveBeenCalledWith(TOKEN);
+  });
+
+  it('a signed-in person (a new Google account without an organisation) answers the invitation instead of filling in a password', async () => {
+    const { accepted, post } = setupFresh({ token: 'google-token', email: 'new@acme.example' });
+    await screen.findByTestId('join-existing');
+    expect(screen.queryByTestId('jo-password')).toBeNull();
+    fireEvent.click(screen.getByTestId('jo-accept'));
+    await waitFor(() => expect(accepted).toHaveBeenCalledWith('acme-team'));
+    expect(post).toHaveBeenLastCalledWith('/v1/me/invitations/accept', { token: TOKEN }, 'google-token');
+  });
+});

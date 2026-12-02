@@ -90,16 +90,14 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
       .then((r) => {
         if (!live) return;
         const b = r.body as { orgName?: string; email?: string; existingAccount?: boolean };
-        if (r.status === 200 && b.orgName && b.email && b.existingAccount === true) {
+        if (r.status === 200 && b.orgName && b.email) {
           setInvite({ orgName: b.orgName, email: b.email });
+          // Signed in already, or the email has an account: answer the invitation. Otherwise the person creates an account.
           void (deps.user?.() ?? Promise.resolve(null)).then((u) => {
             if (!live) return;
             setAccount(u);
-            setPhase('existing');
+            setPhase(u || b.existingAccount === true ? 'existing' : 'ready');
           });
-        } else if (r.status === 200 && b.orgName && b.email) {
-          setInvite({ orgName: b.orgName, email: b.email });
-          setPhase('ready');
         } else if (r.status === 404 || r.status === 400) setPhase('invalid');
         else {
           setError('lnSuErrUnavailable');
@@ -278,6 +276,20 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
                   data-testid="jo-password"
                 />
                 <div className="ln-su__actions">
+                  {deps.signInHere ? (
+                    <p className="ln-su__foot">
+                      <a
+                        href="#sign-in"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          deps.signInHere?.(token.current);
+                        }}
+                        data-testid="jo-have-account"
+                      >
+                        {tx(lang, 'lnJoHaveAccount')}
+                      </a>
+                    </p>
+                  ) : null}
                   {error ? (
                     <Alert tone="danger">
                       {tx(lang, error)}
