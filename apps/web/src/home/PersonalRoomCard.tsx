@@ -7,6 +7,7 @@ import type { HomeApi } from './homeApi';
 import { formatCode } from './logic';
 import { copyJoinLink } from './Timeline';
 import { tx } from './text';
+import { PhoneFold } from './PhoneFold';
 
 export interface PersonalRoomCardProps {
   lang: Lang;
@@ -74,6 +75,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
     };
     return (
       <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
+        <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold">
         <h2 className="hm-card__title" id="hm-pr-h">
           {tx(lang, 'prTitle')}
         </h2>
@@ -86,6 +88,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
             {tx(lang, 'prSetup')}
           </Button>
         </form>
+        </PhoneFold>
       </section>
     );
   }
@@ -118,6 +121,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
 
   return (
     <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
+      <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold" extra={<strong className="dx-tabular">{formatCode(room.code)}</strong>}>
       <div className="hm-pr__head">
         <div>
           <h2 className="hm-card__title" id="hm-pr-h">
@@ -154,6 +158,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
           {tx(lang, 'prRegenerate')}
         </Button>
       </div>
+      </PhoneFold>
 
       <Dialog
         open={confirmRegen}

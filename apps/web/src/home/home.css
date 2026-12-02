@@ -351,6 +351,17 @@
     .hm-empty .dx-empty { padding-block: var(--space-5); }
     .hm-empty .dx-empty__art { display: none; }
     .hm-empty .dx-empty__action { display: none; }
+    /* Folded secondary cards (PhoneFold): one 44px row; the card's own heading is replaced by the summary while it is folded. */
+    .hm-fold__sum { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; cursor: pointer; list-style: none; }
+    .hm-fold__sum::-webkit-details-marker { display: none; }
+    .hm-fold__title { color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); font-weight: var(--weight-semibold); }
+    .hm-fold__extra { margin-inline-start: auto; min-width: 0; color: var(--text); }
+    .hm-fold__chev { flex: none; color: var(--text-muted); transition: transform var(--dur-2) var(--ease-standard); }
+    .hm-fold:not([open]) .hm-fold__extra:last-of-type { margin-inline-end: 0; }
+    .hm-fold[open] .hm-fold__chev { transform: rotate(180deg); }
+    .hm-fold__body { margin-top: var(--space-3); }
+    .hm-fold__body .hm-card__title { position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .hm-card.hm-pr:has(.hm-fold), .hm-card.hm-plan:has(.hm-fold) { padding-block: var(--space-2); }
     /* A new account has no ended meetings: the card only said "will appear here" (185px). It shows up with its first entry. */
     .hm-ra:has([data-testid='ra-empty']) { display: none; }
   }
