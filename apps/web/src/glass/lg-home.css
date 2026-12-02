@@ -22,12 +22,12 @@
 @media (max-width: 639px) {
   :root[data-style='liquid-glass'] .hm-tabbar {
     position: fixed;
-    inset: auto var(--space-3) calc(env(safe-area-inset-bottom, 0rem) + var(--space-3));
+    inset: auto var(--space-2) calc(env(safe-area-inset-bottom, 0rem) + var(--space-2)); /* 8px, not 12px: five labels must fit a 360px phone (device test 2026-12-02: "Meetings" was cut) */
     z-index: var(--z-sticky);
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--space-1);
-    padding: var(--space-1);
+    gap: 0;
+    padding: 2px;
     border: 0;
     border-radius: var(--radius-pill);
   }
@@ -36,13 +36,14 @@
     flex-direction: column;
     gap: 0;
     min-width: 0;
-    padding: 0 var(--space-1);
+    --btn-px: 0px;
+    padding: 0;
     border-radius: var(--radius-pill);
     color: var(--text);
-    font-size: var(--text-xs);
+    font-size: 0.65rem; /* 10.4px: the longest label (uz "Uchrashuvlar") is 65px wide in a 360px phone */
     font-weight: var(--weight-semibold);
   }
-  :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item .dx-btn__label { flex-direction: column; gap: calc(var(--space-1) / 2); }
+  :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item .dx-btn__label { flex-direction: column; gap: calc(var(--space-1) / 2); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.015em; }
   :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item[aria-expanded='true'],
   :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item[aria-current='page'],
   :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item:hover { background: var(--glass-pressed); color: var(--accent); }
