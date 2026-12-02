@@ -29,6 +29,8 @@ export interface NewMeetingDialogProps {
   calendar?: boolean;
   /** The most the organization allows for guests; the choice is shown only when it is above 'off'. */
   guestMax?: GuestMode;
+  /** An organisation admin: the guests-off hint names the policy page; others are told an admin decides. */
+  isAdmin?: boolean;
   /** The Schedule quick action (owner decision 2): the same form with the date and time first and required. */
   schedule?: boolean;
   /** The creator's "My settings": starting values of the form, and whether a passcode is required / goes into the link. */
@@ -61,7 +63,7 @@ export function randomPasscode(): string {
   return Array.from(a, (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
 }
 
-export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', schedule = false, defaults }: NewMeetingDialogProps) {
+export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', isAdmin = false, schedule = false, defaults }: NewMeetingDialogProps) {
   const [title, setTitle] = useState('');
   const [passcode, setPasscode] = useState('');
   const [waitingRoom, setWaitingRoom] = useState(true);
@@ -177,7 +179,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
         />
         <TextField
           label={t(lang, 'passcode')}
-          type="password"
+          secret
           minLength={6}
           maxLength={64}
           required={defaults?.requirePasscode === true}
@@ -195,6 +197,17 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
         />
         <Switch label={t(lang, 'e2eeToggle')} hint={t(lang, 'e2eeToggleHint')} checked={e2ee} data-testid="e2ee-toggle" onChange={(e) => setE2ee(e.target.checked)} />
         {guestMax !== 'off' ? <GuestModeSelect lang={lang} value={guests} max={guestMax} onChange={setGuests} /> : null}
+        {guestMax === 'off' ? (
+          <p className="hm-card__lead" data-testid="guests-off-hint">
+            {tx(lang, isAdmin ? 'hGuestsOffAdmin' : 'hGuestsOffMember')}
+            {isAdmin ? (
+              <>
+                {' '}
+                <a href="/admin#policies">{t(lang, 'admPolGuests')}</a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         {calendar ? <Checkbox label={tx(lang, 'calAfterCreate')} checked={addCalendar} data-testid="cal-after-create" onChange={(e) => setAddCalendar(e.target.checked)} /> : null}
       </form>
     </Dialog>

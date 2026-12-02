@@ -157,6 +157,19 @@ describe('HomeScreen content', () => {
     expect(groups()).toEqual(['Earlier']);
   });
 
+  it('an ended meeting has no Join button (it cannot be joined again), an open one has', () => {
+    const [a, b] = labMeetings('few')!;
+    render(<HomeScreen {...props({ meetings: [{ ...a!, title: 'Finished one', ended_at: '2026-11-23T08:00:00Z' }, { ...b!, title: 'Open one', ended_at: null }] })} />);
+    openTab(/^Ended/);
+    const done = screen.getByText('Finished one').closest('li')!;
+    expect(within(done).queryByRole('button', { name: /^Join/ })).toBeNull();
+    expect(within(done).getByRole('button', { name: /copy/i })).toBeTruthy();
+    cleanup();
+    render(<HomeScreen {...props({ meetings: [{ ...b!, title: 'Open one', ended_at: null, scheduled_at: null }] })} />);
+    const open = screen.getByText('Open one').closest('li')!;
+    expect(within(open).getByRole('button', { name: /^Join/ })).toBeTruthy();
+  });
+
   it('shows the passcode, locked and host markers on a row', () => {
     render(<HomeScreen {...props()} />);
     openTab(/^Upcoming/);

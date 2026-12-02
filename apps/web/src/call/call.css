@@ -597,9 +597,10 @@
       position: fixed;
       left: 0;
       right: 0;
-      bottom: 0;
+      bottom: var(--kb-inset, 0rem);
       z-index: var(--z-overlay);
       height: min(72dvh, 600px);
+      max-height: calc(var(--vvh, 100dvh) - var(--space-4));
       border-left: 0;
       border-top: var(--border-w) solid var(--border-strong);
       border-radius: 20px 20px 0 0;

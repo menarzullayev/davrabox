@@ -205,7 +205,7 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                     />
                     <TextField
                       label={tx(lang, 'hGuestPass')}
-                      type="password"
+                      secret
                       autoComplete="off"
                       maxLength={64}
                       value={guestPass}

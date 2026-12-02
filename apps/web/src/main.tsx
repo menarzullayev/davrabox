@@ -1,3 +1,4 @@
+import { installKeyboardInset } from './ui/keyboard-inset';
 import { BootScreen } from './ui/BootScreen';
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -66,6 +67,7 @@ watchDesktopTitleBar(); // Windows/macOS app only: the native title bar follows 
 watchBackButton(); // Android shell only: Back closes the innermost layer, then goes back, then leaves the app
 watchForUpdates(); // a page left open picks up a new deploy when the person returns to it (never during a call)
 watchGlass(); // liquid-glass style only: refraction filters and automatic degradation (does nothing in the other styles)
+installKeyboardInset(); // phone browsers that do not resize the layout for the keyboard: sheets read --kb-inset
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

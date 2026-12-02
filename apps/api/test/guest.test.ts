@@ -5,6 +5,7 @@ import { loadConfig } from '../src/config.js';
 import { MeetingError, MeetingsService } from '../src/meetings/meetings.service.js';
 import { GuestService, cleanName, type GuestJoined, type GuestWaiting } from '../src/meetings/guest.service.js';
 import { effectiveGuestMode } from '../src/meetings/guest-types.js';
+import { PersonalRoomService } from '../src/meetings/personal-room.js';
 import type { AuthedUser } from '../src/auth/auth.guard.js';
 
 // Integration: guest mode against real Postgres (RLS) and real LiveKit. Negative cases first.
@@ -354,5 +355,35 @@ describe('tenant isolation and audit', () => {
     expect(actions).toContain('guest.join');
     expect(actions).toContain('guest.admit');
     expect(rows.rows.find((r: { action: string }) => r.action === 'guest.join').actor_id).toBeNull();
+  });
+});
+
+// Decision 102: a personal room belongs to the person; the organization's guest policy neither blocks nor caps it.
+describe('personal room guests', () => {
+  it('a guest gets in with the organization policy off: waiting room on means the host admits, off means straight in', async () => {
+    await setPolicy(orgAdmin, 'off');
+    const rooms = new PersonalRoomService(pool);
+    const room = await rooms.ensure(host, { title: 'Host room' });
+    expect(room.waitingRoom).toBe(true);
+    const waiting = await join(room.code);
+    expect(waiting.status).toBe('waiting');
+    await rooms.update(host, { waitingRoom: false });
+    const joined = await join(room.code);
+    expect(joined.status).toBe('joined');
+  });
+
+  it('the passcode the owner set still guards the room', async () => {
+    await setPolicy(orgAdmin, 'off');
+    const rooms = new PersonalRoomService(pool);
+    const room = await rooms.update(host, { passcode: 'room-pass-9' });
+    expect(await status(join(room.code))).toBe(403);
+    expect(await status(join(room.code, 'Guest Two', 'wrong-pass-1'))).toBe(403);
+    expect((await join(room.code, 'Guest Three', 'room-pass-9')).status).toBe('joined');
+  });
+
+  it('an ordinary meeting of the same organization still follows the policy (404 with guests off)', async () => {
+    await setPolicy(orgAdmin, 'off');
+    const m = await meetings.create(host, { title: 'Ordinary' });
+    expect(await status(join(m.code))).toBe(404);
   });
 });
