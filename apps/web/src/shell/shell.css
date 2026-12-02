@@ -167,6 +167,8 @@
   .dvp-off { margin: 0; color: var(--text-muted); }
   .dvp-meter { block-size: var(--space-3); border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
   .dvp-meter > span { display: block; block-size: 100%; border-radius: inherit; background: var(--success); transition: inline-size 0.08s linear; }
+  .dvp-check { flex-wrap: wrap; }
+  .dvp-detail { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); overflow-wrap: anywhere; }
   .dvp-check { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--text-sm); }
   .dvp-foot { align-items: center; margin-top: var(--space-6); }
   .dvp-help { display: inline-flex; align-items: center; min-block-size: var(--target-coarse); color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold); }

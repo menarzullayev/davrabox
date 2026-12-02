@@ -31,6 +31,17 @@ export function resultOf(info: { status: number; logs: Array<{ level: string }> 
   return 'pending';
 }
 
+/** What LiveKit logged for a check, worst first, so a "Problem" can say why (the summary promised "Details below" and showed none). */
+export function detailsOf(info: { logs: Array<{ level: string; message: string }> }): string[] {
+  const rank = (l: string) => (l === 'error' ? 0 : l === 'warning' ? 1 : 2);
+  return info.logs
+    .filter((l) => l.level === 'error' || l.level === 'warning')
+    .sort((a, b) => rank(a.level) - rank(b.level))
+    .map((l) => String(l.message).replace(/\s+/g, ' ').trim().slice(0, 200))
+    .filter((m, i, all) => m && all.indexOf(m) === i)
+    .slice(0, 3);
+}
+
 const TONE: Record<Result, Tone> = { pending: 'neutral', running: 'accent', pass: 'success', warn: 'warning', fail: 'danger', skipped: 'neutral' };
 const LABEL: Record<Result, 'dvPending' | 'dvNetRunning' | 'dvPass' | 'dvWarn' | 'dvFail' | 'dvSkipped'> = {
   pending: 'dvPending',
@@ -86,6 +97,11 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   const [silent, setSilent] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [heard, setHeard] = useState(false);
+  const [details, setDetails] = useState<Partial<Record<CheckId, string[]>>>({});
+  // The preview holds the camera, and a phone refuses a second open with other settings ("Could not start video source" made the
+  // video check fail on Android, device test 2026-12-02): the preview is released while the connection is tested, then reopened.
+  const [camPaused, setCamPaused] = useState(false);
+  const [camKey, setCamKey] = useState(0);
   const [checks, setChecks] = useState<Record<CheckId, Result>>(() => Object.fromEntries(CHECKS.map((c) => [c.id, 'pending'])) as Record<CheckId, Result>);
   const [netState, setNetState] = useState<'idle' | 'running' | 'done' | 'failed'>('idle');
   const [problem, setProblem] = useState<string | null>(null);
@@ -120,7 +136,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
     return () => {
       stop = true;
     };
-  }, [cam, lang, refreshDevices]);
+  }, [cam, lang, refreshDevices, camKey]);
 
   // Microphone: a level meter from an analyser; "silent" after a few seconds without any sound.
   useEffect(() => {
@@ -213,8 +229,23 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   };
 
   const runNetwork = async () => {
+    camStream.current?.getTracks().forEach((x) => x.stop());
+    camStream.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCamPaused(true);
+    setCamOk(false);
+    try {
+      await runChecks();
+    } finally {
+      setCamPaused(false);
+      setCamKey((k) => k + 1); // reopens the preview
+    }
+  };
+
+  const runChecks = async () => {
     setNetState('running');
     setChecks(Object.fromEntries(CHECKS.map((c) => [c.id, 'pending'])) as Record<CheckId, Result>);
+    setDetails({});
     let ticket: { url: string; token: string };
     try {
       ticket = await api.connectionTest();
@@ -228,9 +259,13 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
         setChecks((s) => ({ ...s, [c.id]: 'running' }));
         let r: Result;
         try {
-          r = resultOf(await cc[c.run]());
-        } catch {
+          const info = await cc[c.run]();
+          r = resultOf(info);
+          const d = detailsOf(info);
+          if (d.length) setDetails((x) => ({ ...x, [c.id]: d }));
+        } catch (e) {
           r = 'fail';
+          setDetails((x) => ({ ...x, [c.id]: [e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : 'check could not run'] }));
         }
         setChecks((s) => ({ ...s, [c.id]: r }));
       }
@@ -272,7 +307,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
           </h2>
           <div className="dvp-preview">
             <video ref={videoRef} autoPlay muted playsInline className={camOk ? 'dvp-video' : 'dvp-video dvp-video--off'} data-testid="dv-video" />
-            {!camOk ? <p className="dvp-off">{tx(lang, 'hPreCamOff')}</p> : null}
+            {!camOk ? <p className="dvp-off">{tx(lang, camPaused ? 'dvCamPaused' : 'hPreCamOff')}</p> : null}
           </div>
           {opts('videoinput').length ? (
             <Select label={tx(lang, 'dvDevice')} value={cam || opts('videoinput')[0]!.deviceId} data-testid="dv-cam-select" onChange={(e) => setCam(e.target.value)}>
@@ -349,6 +384,13 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
               <li key={c.id} className="dvp-check" data-testid={`dv-check-${c.id}`} data-result={checks[c.id]}>
                 <span>{tx(lang, c.label)}</span>
                 <Badge tone={TONE[checks[c.id]]}>{tx(lang, LABEL[checks[c.id]])}</Badge>
+                {details[c.id] && (checks[c.id] === 'fail' || checks[c.id] === 'warn') ? (
+                  <ul className="dvp-detail" data-testid={`dv-detail-${c.id}`}>
+                    {details[c.id]!.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                ) : null}
               </li>
             ))}
           </ul>
