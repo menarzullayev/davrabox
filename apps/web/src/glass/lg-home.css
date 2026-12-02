@@ -27,7 +27,7 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
-    padding: 2px;
+    padding: calc(var(--space-1) / 2);
     border: 0;
     border-radius: var(--radius-pill);
   }
@@ -36,7 +36,7 @@
     flex-direction: column;
     gap: 0;
     min-width: 0;
-    --btn-px: 0px;
+    --btn-px: 0;
     padding: 0;
     border-radius: var(--radius-pill);
     color: var(--text);

@@ -104,9 +104,9 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
       );
     }
     return (
-      <button type="button" className="hm-gs__row" data-testid={`gs-action-${id}`} onClick={id === 'devices' ? onTestDevices : id === 'meeting' ? onNewMeeting : () => void send()}>
+      <Button variant="ghost" className="hm-gs__row" data-testid={`gs-action-${id}`} onClick={id === 'devices' ? onTestDevices : id === 'meeting' ? onNewMeeting : () => void send()}>
         {inner}
-      </button>
+      </Button>
     );
   };
 
