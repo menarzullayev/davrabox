@@ -114,7 +114,13 @@
     .hm-join > .hm-card__lead, .hm-new > .hm-card__lead { display: none; }
     .hm-actions { gap: var(--space-4); }
     .hm-new { min-height: 0; }
-    .hm-join__form { margin-top: var(--space-3); }
+    .hm-join__form { margin-top: var(--space-3); gap: var(--space-3); }
+    /* Both "Join" and "Start a meeting" fit the first screen (decision 38): the code hint stays for screen readers, the placeholder shows the format. */
+    .hm-join .dx-field__hint { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .hm-join .dx-input--code { min-height: 3rem; }
+    .hm-join { padding-block: var(--space-4); }
+    /* The Russian title ("Присоединиться к встрече") wrapped to two lines and pushed Start a meeting under the tab bar. */
+    .hm-join > .hm-card__title { font-size: var(--text-lg); line-height: var(--leading-lg); }
   }
 
   /* ---- timeline ----------------------------------------------------------------------------------------------- */
