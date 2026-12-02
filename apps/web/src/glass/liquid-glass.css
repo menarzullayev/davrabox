@@ -65,7 +65,7 @@
 /* ---- shapes: capsules, continuous corners --------------------------------------------------------------------- */
 :root[data-style='liquid-glass'] .dx-btn { border-radius: var(--radius-pill); }
 :root[data-style='liquid-glass'] .dx-btn[data-variant='secondary'] {
-  border-color: transparent;
+  border-color: var(--border-strong); /* was transparent: 1.07:1 against the card in the light theme (device test 2026-12-02) */
   background: var(--glass-sheen), var(--glass-clear);
   box-shadow: var(--glass-rim);
 }

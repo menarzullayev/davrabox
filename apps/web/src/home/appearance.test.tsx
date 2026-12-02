@@ -48,3 +48,11 @@ describe('appearance controls (one entry on every screen)', () => {
     expect(getPrefs().theme).toBe('dark');
   });
 });
+
+describe('splitStyleLabel', () => {
+  it('splits "Name: description" and leaves a plain label whole', async () => {
+    const { splitStyleLabel } = await import('./AppearanceFields');
+    expect(splitStyleLabel('Liquid Glass: refractive glass, iOS feel')).toEqual(['Liquid Glass', 'refractive glass, iOS feel']);
+    expect(splitStyleLabel('Plain')).toEqual(['Plain', '']);
+  });
+});
