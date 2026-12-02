@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
+import { FRESH } from './data/freshness';
 import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/activeCall';
 import { copyJoinLink } from './home/copyLink';
 import { formatCode } from './home/logic';
@@ -386,7 +387,7 @@ export function Call({
       }
     };
     void tick();
-    const id = setInterval(tick, 2000);
+    const id = setInterval(() => { if (document.visibilityState !== 'hidden') void tick(); }, FRESH.live.refetchInterval);
     return () => {
       stop = true;
       clearInterval(id);
