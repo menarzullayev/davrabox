@@ -66,6 +66,7 @@ interface MeetingRow {
   guest_mode: GuestMode;
   is_cohost: boolean;
   cancelled_at: Date | null;
+  ended_at: Date | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -204,6 +205,8 @@ export class MeetingsService {
     const { meeting } = decision;
     if (meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
     const manages = this.canManage(user, meeting);
+    // An ended meeting is closed to everybody but the host side, who reopen it by joining (decision 62).
+    if (meeting.ended_at && !manages) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
 
     if (decision.banned && !manages) throw new MeetingError(403, 'removed from this meeting');
     if (meeting.locked && !manages) throw new MeetingError(403, 'meeting is locked');
@@ -360,7 +363,10 @@ export class MeetingsService {
    */
   async end(user: AuthedUser, code: string): Promise<{ ended: true }> {
     const meeting = await this.managedMeeting(user, code);
-    await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, 'meeting.end', code));
+    await withTenant(this.pool, user.orgId, async (c) => {
+      await this.audit(c, user, 'meeting.end', code);
+      await c.query('UPDATE meetings SET ended_at = now() WHERE id = $1 AND personal_owner IS NULL', [meeting.id]); // closes the link (decision 62)
+    });
     await this.onEnded?.(user.orgId, meeting.id);
     try {
       await this.rooms.deleteRoom(meeting.id);
@@ -705,7 +711,7 @@ export class MeetingsService {
   private async meetingByCode(c: PoolClient, code: string, userId: string): Promise<MeetingRow> {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'meeting not found');
     const r = await c.query(
-      `SELECT m.id, m.code, m.title, m.host_user_id, m.passcode_hash, m.locked, m.waiting_room, m.e2ee, m.guest_mode, m.cancelled_at,
+      `SELECT m.id, m.code, m.title, m.host_user_id, m.passcode_hash, m.locked, m.waiting_room, m.e2ee, m.guest_mode, m.cancelled_at, m.ended_at,
               EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $2) AS is_cohost
        FROM meetings m WHERE m.code = $1`,
       [code, userId],
@@ -736,6 +742,8 @@ export class MeetingsService {
 
   private async issueToken(user: AuthedUser, meeting: MeetingRow, manages: boolean, requestHost?: string): Promise<JoinedResult> {
     // Record that this user really passed passcode, lock and waiting room: shared files are tied to this record.
+    // The host side joining an ended meeting reopens it.
+    if (meeting.ended_at && manages) await withTenant(this.pool, user.orgId, (c) => c.query('UPDATE meetings SET ended_at = NULL WHERE id = $1', [meeting.id]));
     await withTenant(this.pool, user.orgId, (c) =>
       c.query('INSERT INTO meeting_access (meeting_id, user_id, org_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [meeting.id, user.userId, user.orgId]),
     );
