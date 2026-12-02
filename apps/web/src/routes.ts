@@ -2,6 +2,7 @@
 // console at "/admin". Pure functions (no DOM) so they can be tested; main.tsx and auth.ts use them.
 
 import { parseKeyFromHash } from './e2ee/keys';
+import { passcodeFromLocation } from './home/link-passcode';
 
 const CODE = /^[0-9]{11,12}$/;
 
@@ -47,10 +48,15 @@ export function appUrl(path = ''): string {
   return `/app/${path.replace(/^\/+/, '')}`;
 }
 
-/** The E2EE meeting key of a link survives the redirect (rebuilt from the validated key, so nothing else rides along). */
+/**
+ * What of a link's fragment survives the redirect: the E2EE key and the passcode, each rebuilt from its validated value, so nothing
+ * else rides along (decision 60: the short link `/j/<code>#k=<key>&pwd=<passcode>`).
+ */
 function withKey(hash: string | undefined): string {
   const key = hash ? parseKeyFromHash(hash) : null;
-  return key ? `#k=${key}` : '';
+  const pwd = hash ? passcodeFromLocation('', hash) : null;
+  const parts = [key ? `k=${key}` : '', pwd ? `pwd=${encodeURIComponent(pwd)}` : ''].filter(Boolean);
+  return parts.length ? `#${parts.join('&')}` : '';
 }
 
 /**

@@ -160,7 +160,7 @@ describe('enforced by the server', () => {
     expect((await meetings.join(bob, m.code)).status).toBe('waiting');
     await new Promise((r) => setTimeout(r, 300));
     expect(sent.map((x) => x.to)).toEqual([alice.email]);
-    expect(sent[0]!.text).toContain(`/app?join=${m.code}`);
+    expect(sent[0]!.text).toContain(`/j/${m.code}`);
     await settings.setMine(alice, { emailLobby: false });
     const m2 = await meetings.create(alice, { title: 'Quiet', waitingRoom: true });
     sent.length = 0;

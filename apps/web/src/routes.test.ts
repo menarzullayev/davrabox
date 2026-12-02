@@ -43,6 +43,13 @@ describe('appUrl', () => {
 });
 
 describe('legacyJoinRedirect', () => {
+  it('the short link keeps the key and the passcode of its fragment through the redirect, and nothing else (decision 60)', () => {
+    const key = 'A'.repeat(43);
+    expect(legacyJoinRedirect(loc('/j/12345678901', '', `#k=${key}&pwd=p%20w`))).toBe(`/app?join=12345678901#k=${key}&pwd=p%20w`);
+    expect(legacyJoinRedirect(loc('/j/12345678901', '', '#pwd=secret'))).toBe('/app?join=12345678901#pwd=secret');
+    expect(legacyJoinRedirect(loc('/j/12345678901', '', '#pwd=a&pwd=b&x=1'))).toBe('/app?join=12345678901');
+    expect(legacyJoinRedirect(loc('/j/12345678901', '', '#x=1'))).toBe('/app?join=12345678901');
+  });
   it('maps /j/<code> to /app?join=<code>', () => {
     expect(legacyJoinRedirect(loc('/j/12345678901'))).toBe('/app?join=12345678901');
     expect(legacyJoinRedirect(loc('/j/123456789012/'))).toBe('/app?join=123456789012');

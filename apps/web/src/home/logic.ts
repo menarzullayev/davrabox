@@ -49,9 +49,9 @@ export function parseJoinInput(raw: string): JoinParse {
   return { status: 'invalid', reason: 'notCode' };
 }
 
-/** Link that opens the application with the join field pre-filled (handled by App through ?join=; the app lives at /app). */
+/** The short share link `https://host/j/<code>` (decision 60): it is redirected to the application with the join field pre-filled; `/app?join=` links keep working. */
 export function joinLink(origin: string, code: string): string {
-  return `${origin.replace(/\/+$/, '')}/app?join=${encodeURIComponent(code)}`;
+  return `${origin.replace(/\/+$/, '')}/j/${encodeURIComponent(code)}`;
 }
 
 // ---- day timeline -------------------------------------------------------------------------------------------
