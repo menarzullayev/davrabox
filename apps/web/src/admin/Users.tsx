@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { Avatar, Badge, Button, TextField, Select } from '../ui';
 import type { AdminUser, Department, Role } from './client';
-import { createFlowReducer, mergePage, type PagedState } from './helpers';
+import { createFlowReducer, mergePage, type CreateFlow, type PagedState } from './helpers';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
 const PAGE = 25;
@@ -78,6 +78,7 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
   return (
     <Modal title={t(lang, 'admCreateUser')} onClose={onClose}>
       <form onSubmit={(e) => void submit(e)} className="form">
+        <p className="muted">{t(lang, 'admInviteHint')}</p>
         <TextField label={t(lang, 'admEmail')} type="email" required maxLength={254} autoComplete="off" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         <TextField label={t(lang, 'admFirstName')} required maxLength={100} autoComplete="off" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
         <TextField label={t(lang, 'admLastName')} required maxLength={100} autoComplete="off" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
@@ -147,7 +148,15 @@ export function Users() {
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [depts, setDepts] = useState<Department[]>([]);
-  const [flow, dispatch] = useReducer(createFlowReducer, { phase: 'closed' });
+  // "Get started > Invite team" links to /admin?invite=1#users: open the dialog at once and drop the flag so a reload does not reopen it.
+  const [flow, dispatch] = useReducer(createFlowReducer, undefined, (): CreateFlow => ({ phase: new URLSearchParams(location.search).has('invite') ? 'form' : 'closed' }));
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    if (!p.has('invite')) return;
+    p.delete('invite');
+    const q = p.toString();
+    history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
+  }, []);
   const [editing, setEditing] = useState<AdminUser | null>(null);
   const [toggling, setToggling] = useState<AdminUser | null>(null);
   const [toggleBusy, setToggleBusy] = useState(false);
@@ -223,7 +232,7 @@ export function Users() {
       <ErrorBox text={err} />
 
       <TableWrap label={t(lang, 'admTableScroll')}>
-        <table className="data">
+        <table className="data data--cards">
           <thead>
             <tr>
               <th scope="col">{t(lang, 'admEmail')}</th>
@@ -237,16 +246,16 @@ export function Users() {
           <tbody>
             {state.items.map((u) => (
               <tr key={u.id} className={u.disabled ? 'is-disabled' : undefined}>
-                <td>
+                <td data-label={t(lang, 'admEmail')}>
                   <span className="who-cell">
                     <Avatar name={u.displayName || u.email} id={u.id} size={28} decorative />
                     <span>{u.email}</span>
                   </span>
                 </td>
-                <td>{u.displayName}</td>
-                <td><Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{roleLabel(lang, u.role)}</Badge></td>
-                <td>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>
-                <td><Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge></td>
+                <td data-label={t(lang, 'admName')}>{u.displayName}</td>
+                <td data-label={t(lang, 'admRole')}><Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{roleLabel(lang, u.role)}</Badge></td>
+                <td data-label={t(lang, 'admDepartment')}>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>
+                <td data-label={t(lang, 'admStatus')}><Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge></td>
                 <td className="actions">
                   <Button onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
                   <Button onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
