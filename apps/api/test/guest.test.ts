@@ -229,6 +229,9 @@ describe('guests admitted', () => {
     const ok = (await guests.requestStatus(w.guestToken, w.requestId, ctx)) as GuestJoined;
     expect(ok.status).toBe('joined');
     expect(ok.guest).toBe(true);
+    expect(ok.requestId).toBe(w.requestId); // a reloaded tab asks again with token + this id (decision 73)
+    const again = (await guests.requestStatus(w.guestToken, w.requestId, ctx)) as GuestJoined;
+    expect(again.status).toBe('joined'); // and gets its place back without a new Admit
 
     const d = (await guests.join({ code: m.code, name: 'Denied Dan' }, { ipKey: ip() })) as GuestWaiting;
     await meetings.decide(host, m.code, d.requestId, false);

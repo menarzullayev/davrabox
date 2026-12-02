@@ -258,6 +258,16 @@ export function LoadingScreen({ lang }: { lang: Lang }) {
   );
 }
 
+/** Shown while a reloaded tab asks the server for its place in the call again (decision 72). */
+export function ReconnectingScreen({ lang }: { lang: Lang }) {
+  return (
+    <main className="hm-center" data-testid="reconnecting">
+      <h1 className="dx-sr-only">{t(lang, 'appName')}</h1>
+      <ConnectingRing label={t(lang, 'reconnecting')} size={112} />
+    </main>
+  );
+}
+
 export interface WaitingViewProps {
   lang: Lang;
   code: string;
