@@ -26,7 +26,7 @@ export type ErrorField = 'code' | 'pass' | 'form';
 
 /** Which field of the join form a failed call is about (the rest, such as network or rate limit, belongs to the form). */
 export function errorField(k: Key): ErrorField {
-  if (k === 'errNotFound' || k === 'errCancelled') return 'code';
+  if (k === 'errNotFound' || k === 'errGuestNotFound' || k === 'errCancelled') return 'code';
   if (k === 'errPasscodeRequired' || k === 'errWrongPasscode') return 'pass';
   return 'form';
 }
