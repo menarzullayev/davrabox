@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { Alert, Badge, Button, IconCamera, IconMic, IconRefresh, IconVolume, IconGlobe, Select, Switch, type Tone } from '../ui';
 import { mediaErrorText } from '../platform/capacitor';
 import { holdUpdates } from '../platform/update-check';
+import { nextCameraId, readMirror, shouldMirror, writeMirror } from '../platform/camera';
 import type { HomeApi } from '../home/homeApi';
 import { tx } from '../home/text';
 
@@ -31,31 +32,7 @@ export function resultOf(info: { status: number; logs: Array<{ level: string }> 
   return 'pending';
 }
 
-const MIRROR_KEY = 'davra.mirror';
-
-/**
- * Self-view mirroring. The front camera is mirrored (you see yourself as in a mirror) when the person keeps "Mirror my video" on;
- * a back camera is never mirrored, it would turn text and the scene around (it was always mirrored, device test 2026-12-02).
- * A webcam without a facing mode counts as a front camera. This only changes the picture the person sees, not what is sent.
- */
-export function shouldMirror(facing: string | undefined, pref: boolean): boolean {
-  return facing === 'environment' ? false : pref;
-}
-
-/** The camera after `currentId` in the list (wraps around); null when there is nothing to flip to. */
-export function nextCameraId(ids: string[], currentId: string): string | null {
-  if (ids.length < 2) return null;
-  const i = ids.indexOf(currentId);
-  return ids[(i + 1) % ids.length] ?? null;
-}
-
-function readMirror(): boolean {
-  try {
-    return localStorage.getItem(MIRROR_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
+export { nextCameraId, shouldMirror }; // kept here for the callers and tests that import them from this page
 
 /** What LiveKit logged for a check, worst first, so a "Problem" can say why (the summary promised "Details below" and showed none). */
 export function detailsOf(info: { logs: Array<{ level: string; message: string }> }): string[] {
@@ -356,11 +333,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
                 data-testid="dv-mirror"
                 onChange={(e) => {
                   setMirror(e.target.checked);
-                  try {
-                    localStorage.setItem(MIRROR_KEY, e.target.checked ? '1' : '0');
-                  } catch {
-                    /* storage unavailable: the choice lasts for this visit */
-                  }
+                  writeMirror(e.target.checked);
                 }}
               />
               {opts('videoinput').length > 1 ? (
