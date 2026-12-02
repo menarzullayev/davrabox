@@ -19,7 +19,7 @@ import { HomeScreen } from './home/HomeScreen';
 import { OrgSetupScreen } from './home/OrgSetup';
 import type { NewMeetingData } from './home/NewMeetingDialog';
 import { Waiting } from './home/Waiting';
-import { PreJoin, readSkipPreJoin, type MediaChoice } from './home/PreJoin';
+import { PreJoin, readMediaChoice, readSkipPreJoin, type MediaChoice } from './home/PreJoin';
 import { createMeetingWithKey } from './e2ee/create';
 import { takeKeyFromLocation } from './e2ee/keys';
 import { startPrefsSync, usePrefs } from './prefs';
@@ -36,9 +36,9 @@ const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromSearc
 // Loaded on demand so the home/call bundle does not grow for non-admins.
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
 
-/** Skips the pre-join screen for someone who ticked "do not show this next time". */
+/** Skips the pre-join screen for someone who ticked "do not show this next time"; they join with what they last left switched on or off (decision 42). */
 function withMedia(v: { result: JoinedResult; code: string; media?: MediaChoice }): { result: JoinedResult; code: string; media?: MediaChoice } {
-  return readSkipPreJoin() ? { ...v, media: { mic: true, cam: true } } : v;
+  return readSkipPreJoin() ? { ...v, media: readMediaChoice() } : v;
 }
 
 export function App() {
