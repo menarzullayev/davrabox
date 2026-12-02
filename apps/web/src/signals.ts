@@ -8,10 +8,10 @@ export const REACTIONS = ['👍', '👏', '❤️', '😂', '🎉', '😮'] as c
 export type Reaction = (typeof REACTIONS)[number];
 
 export type Signal =
-  | { t: 'chat'; text: string }
+  | { t: 'chat'; text: string; i?: string }
   | { t: 'hand'; up: boolean }
   | { t: 'react'; e: Reaction }
-  | { t: 'file'; id: string; name: string; size: number };
+  | { t: 'file'; id: string; name: string; size: number; i?: string };
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -59,6 +59,11 @@ export function parseRoomSpotlight(metadata: string | undefined): string | null 
   }
 }
 
+/** The optional message id (a UUID the sender makes): it lets the screen drop a message it gets twice, live and from the history. */
+function msgId(v: unknown): { i: string } | Record<string, never> {
+  return typeof v === 'string' && UUID_RE.test(v) ? { i: v.toLowerCase() } : {};
+}
+
 export function decode(bytes: Uint8Array): Signal | null {
   if (bytes.byteLength === 0 || bytes.byteLength > 8 * 1024) return null;
   let v: unknown;
@@ -71,7 +76,7 @@ export function decode(bytes: Uint8Array): Signal | null {
   const o = v as Record<string, unknown>;
   if (o.t === 'chat' && typeof o.text === 'string') {
     const text = cleanChatText(o.text);
-    return text ? { t: 'chat', text } : null;
+    return text ? { t: 'chat', text, ...msgId(o.i) } : null;
   }
   if (o.t === 'hand' && typeof o.up === 'boolean') return { t: 'hand', up: o.up };
   if (o.t === 'react' && typeof o.e === 'string' && (REACTIONS as readonly string[]).includes(o.e)) {
@@ -80,7 +85,7 @@ export function decode(bytes: Uint8Array): Signal | null {
   if (o.t === 'file' && typeof o.id === 'string' && UUID_RE.test(o.id) && typeof o.name === 'string' && typeof o.size === 'number') {
     const name = cleanChatText(o.name);
     if (!name || name.length > 200 || !Number.isInteger(o.size) || o.size <= 0 || o.size > MAX_FILE_BYTES) return null;
-    return { t: 'file', id: o.id.toLowerCase(), name, size: o.size };
+    return { t: 'file', id: o.id.toLowerCase(), name, size: o.size, ...msgId(o.i) };
   }
   return null;
 }

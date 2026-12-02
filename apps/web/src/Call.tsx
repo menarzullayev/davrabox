@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
 import { chime } from './call/chime';
+import { chatLines, chatPayload, readHistory, saveHistory } from './call/history';
 import { FRESH } from './data/freshness';
 import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/activeCall';
 import { copyJoinLink } from './home/copyLink';
@@ -168,6 +169,14 @@ export function Call({
   const [e2eeOn, setE2eeOn] = useState(false);
   const [e2eeUnsupported, setE2eeUnsupported] = useState(false);
   const lineId = useRef(0);
+  // Chat is also kept on the server for 24 hours (decisions 74-76): written as it is sent, read back when this tab connects.
+  const seenMsg = useRef(new Set<string>());
+  const historyAccess = { code, getToken, ...(guest && join.guestToken ? { guestToken: join.guestToken } : {}) };
+  const persistChat = (s: Signal, to?: string) => {
+    if (join.e2ee) return; // end-to-end encrypted meetings keep no readable history on the server (encrypted history comes with the chat key)
+    const input = { kind: to ? ('private' as const) : ('chat' as const), ...(to ? { to } : {}), payload: chatPayload(s, room?.localParticipant.name ?? '') };
+    saveHistory(historyAccess, input).catch(() => undefined); // the live message already went out: a lost copy only means it is not restored
+  };
   const manages = role !== 'member';
   // The host's "My settings" for this meeting (server-written room metadata); applied to what this client sends and receives.
   const [policy, setPolicy] = useState<RoomPolicy>(OPEN_POLICY);
@@ -267,6 +276,10 @@ export function Call({
       if (sig.t === 'chat' && !accepts(pol, priv ? 'private' : 'chat', from, me)) return;
       if (sig.t === 'file' && !accepts(pol, priv ? 'private' : 'chat', from, me, true)) return;
       if (sig.t !== 'chat' && sig.t !== 'file' && sig.t !== 'hand' && !accepts(pol, 'reaction', from, me)) return;
+      if ((sig.t === 'chat' || sig.t === 'file') && sig.i) {
+        if (seenMsg.current.has(sig.i)) return; // already shown (from the history)
+        seenMsg.current.add(sig.i);
+      }
       if (sig.t === 'chat') {
         const line: ChatLine = { id: ++lineId.current, from: participant.name || id, text: sig.text, mine: false, priv: topic === 'chat-private' };
         setLines((l) => [...l.slice(-199), line]);
@@ -330,6 +343,20 @@ export function Call({
         await room.connect(join.url, join.token, relay ? { rtcConfig: { iceTransportPolicy: 'relay' } } : undefined);
         if (cancelled) return;
         setConnected(true);
+        // Bring back the chat of the last 24 hours (a reload or a late join), oldest first, before anything newer.
+        if (!join.e2ee) {
+          const myId = room.localParticipant.identity;
+          readHistory(historyAccess)
+            .then((items) => {
+              if (cancelled) return;
+              const lines = chatLines(
+                items.map((item) => ({ item, text: item.payload })),
+                { me: myId, nameOf: (id) => room.remoteParticipants.get(id)?.name || id, youLabel: t(lang, 'you'), nextId: () => ++lineId.current, seen: seenMsg.current },
+              );
+              if (lines.length) setLines((l) => [...lines, ...l].slice(-199));
+            })
+            .catch(() => undefined);
+        }
         setRecOn(parseRoomRecording(room.metadata));
         setSpotlightId(parseRoomSpotlight(room.metadata));
         const pol = parseRoomPolicy(room.metadata);
@@ -533,7 +560,10 @@ export function Call({
       return;
     }
     const toName = target ? participants.find((p) => p.identity === target)?.name || target : undefined;
-    await send({ t: 'chat', text }, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+    const sig: Signal = { t: 'chat', text, i: crypto.randomUUID() };
+    seenMsg.current.add(sig.i!);
+    await send(sig, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+    persistChat(sig, target || undefined);
     setLines((l) => [...l.slice(-199), { id: ++lineId.current, from: t(lang, 'you'), text, mine: true, to: toName, priv: Boolean(target) }]);
     setDraft('');
   };
@@ -613,7 +643,10 @@ export function Call({
     }
     try {
       const up = await api.uploadFile(await getToken(), code, file);
-      await send({ t: 'file', id: up.id, name: up.name, size: up.size }, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+      const sig: Signal = { t: 'file', id: up.id, name: up.name, size: up.size, i: crypto.randomUUID() };
+      seenMsg.current.add(sig.i!);
+      await send(sig, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+      persistChat(sig, target || undefined);
       const toName = target ? participants.find((p) => p.identity === target)?.name || target : undefined;
       setLines((l) => [...l.slice(-199), { id: ++lineId.current, from: t(lang, 'you'), text: '', mine: true, to: toName, priv: Boolean(target), file: up }]);
     } catch (e) {
