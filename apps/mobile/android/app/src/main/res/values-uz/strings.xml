@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="call_channel_name">Davom etayotgan qo‘ng‘iroq</string>
+    <string name="call_notification_title">DavraBox qo‘ng‘irog‘i davom etmoqda</string>
+    <string name="call_notification_text">Mikrofon va kamera yoniq qoladi. Qo‘ng‘iroqqa qaytish uchun bosing.</string>
+</resources>
