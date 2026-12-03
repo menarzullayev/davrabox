@@ -346,6 +346,7 @@ function HomeBody(props: HomeScreenProps) {
 
   return (
     <AppShell
+      assistant
       lang={lang}
       onLang={props.onLang}
       theme={props.theme}

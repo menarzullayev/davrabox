@@ -3,6 +3,7 @@ import { t, type Key, type Lang } from '../i18n';
 import {
   Avatar,
   Button,
+  IconChat,
   Dialog,
   IconCamera,
   IconHelp,
@@ -22,6 +23,7 @@ import {
 } from '../ui';
 import { AppearanceControls } from '../home/AppearanceControls';
 import { OrgSwitcherSlot } from './OrgSwitcher';
+import { openAssistant } from '../help/AssistantLauncher';
 import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
 
 /** Where the admin console puts its section list: inside the left panel, under "Admin" (owner decision 1). */
@@ -44,6 +46,8 @@ export interface AppShellProps {
   onSignOut: () => void;
   /** "New meeting" of the phone tab bar. */
   onNew: () => void;
+  /** The page has the help assistant: on phones it opens from the "More" sheet instead of a floating button (LT-7). */
+  assistant?: boolean;
   children: ReactNode;
 }
 
@@ -211,6 +215,22 @@ export function AppShell(props: AppShellProps) {
             <li>
               <NavLink href="/help" label={t(lang, 'shHelp')} icon={IconHelp} current={false} testId="more-help" onClick={() => setMore(false)} />
             </li>
+            {props.assistant ? (
+              <li>
+                <Button
+                  variant="ghost"
+                  className="sh-link sh-more__btn"
+                  icon={<IconChat size={20} />}
+                  data-testid="more-assistant"
+                  onClick={() => {
+                    setMore(false);
+                    openAssistant();
+                  }}
+                >
+                  <span className="sh-link__label">{t(lang, 'asOpen')}</span>
+                </Button>
+              </li>
+            ) : null}
           </ul>
         </Dialog>
       </div>

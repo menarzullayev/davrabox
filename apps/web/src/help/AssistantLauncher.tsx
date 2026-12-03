@@ -14,6 +14,10 @@ export interface AssistantLauncherProps {
   token?: TokenSource;
 }
 
+/** Opens the assistant from elsewhere on the page: the phone "More" sheet, where the floating button is not shown (LT-7). */
+export const OPEN_ASSISTANT = 'davra:open-assistant';
+export const openAssistant = (): void => void window.dispatchEvent(new Event(OPEN_ASSISTANT));
+
 const HIDE_AFTER = 120; // px from the top before the button may leave
 const STEP = 12; // px of movement that counts as a direction (ignores jitter)
 
@@ -44,7 +48,13 @@ export function AssistantLauncher({ lang, page, token }: AssistantLauncherProps)
   const away = useAwayOnScrollDown(open);
   const close = useCallback(() => {
     setOpen(false);
-    requestAnimationFrame(() => btnRef.current?.focus());
+    // On phones with the tab bar the button is hidden (opened from "More"): the focus goes back to "More" instead.
+    requestAnimationFrame(() => (btnRef.current?.offsetParent ? btnRef.current : document.querySelector<HTMLElement>('[data-testid=tab-more]'))?.focus());
+  }, []);
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_ASSISTANT, onOpen);
+    return () => window.removeEventListener(OPEN_ASSISTANT, onOpen);
   }, []);
   return (
     <>

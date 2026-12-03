@@ -328,6 +328,14 @@ describe('phone tab bar of the shell (every style; liquid-glass makes it a float
     expect(within(sheet).getByTestId('more-devices').getAttribute('href')).toBe('/app/devices');
     history.replaceState({}, '', '/app');
   });
+  it('More holds "Ask the assistant" on phones (the floating button is hidden there, LT-7) and it opens the assistant', async () => {
+    render(<HomeScreen {...props()} />);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Sections' })).getByTestId('tab-more'));
+    const sheet = await screen.findByTestId('more-sheet');
+    fireEvent.click(within(sheet).getByTestId('more-assistant'));
+    await waitFor(() => expect(screen.getByTestId('assistant-open').getAttribute('aria-expanded')).toBe('true'));
+    expect(screen.queryByTestId('more-sheet')).toBeNull();
+  });
   it('keeps the shared test ids unique (the header settings button is still the only "settings")', () => {
     render(<HomeScreen {...props()} />);
     expect(screen.getAllByTestId('settings')).toHaveLength(1);
