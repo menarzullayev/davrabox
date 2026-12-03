@@ -1,8 +1,16 @@
 # Bug register (non-security)
 
 Audit commit: `6123081` (2026-12-04). Read-only audit: no code was changed, no test files were added (decision 105).
-Security findings are kept outside this public repository until fixed (decision 110); this register only says how many
-there are: one confirmed (medium), recorded privately on 2026-12-04.
+Security findings are kept outside this public repository until fixed (decision 110).
+
+**Wave 1 (decisions 112-117), merged and deployed to davrabox.bugvector.uz on 2026-12-04 as `sha-028db4d`:**
+
+| ID | Status | Fix | Evidence after the fix |
+|---|---|---|---|
+| SEC-001 (medium, security) | FIXED | PR #148: browser tokens for host, co-host and org admin carried LiveKit `roomAdmin`, and every proxy forwarded LiveKit's server API (`/livekit/twirp/...`), so a host-side browser could rewrite the meeting policy kept in room metadata. Tokens now never carry `roomAdmin`; the prod and dev Caddyfiles and the Helm ingress publish only `/rtc`. | `scripts/livekit-proxy.test.mjs`; `apps/api/test/meetings.test.ts`; public host after deploy: `/livekit/twirp/...` 404, `/livekit/rtc` WebSocket reaches LiveKit (401 without a valid token). |
+| BUG-001 | FIXED (runtime re-check with a real guest pending) | PR #149: `sessionFor` accepts `joined` and `admitted`. | `apps/api/test/guest.test.ts` (open-mode guest allowed, removed guest 403). |
+| BUG-002 | FIXED | PR #149: `deleteOrganization` retires the slug; `deploy/prod/delete-org.sh`. | `apps/api/test/delete-org.test.ts` (old token gets DB001 "organization closed"), 4 passed locally and in CI. |
+| BUG-003 | FIXED | PR #149: `--forget-signup` for test resets; production keeps the mailbox record on purpose. | same test. |
 
 Severity: P0 critical, P1 high, P2 medium, P3 low. Verification: CODE (read in source), TEST, RUNTIME (observed on a running
 system). A defect is "confirmed" only with a root cause in the source and an observation or a deterministic code path.
