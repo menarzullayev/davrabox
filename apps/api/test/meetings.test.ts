@@ -75,14 +75,15 @@ describe('meetings against real Postgres and LiveKit', () => {
     expect(rows.findIndex((r) => r.id === b.id)).toBeLessThan(rows.findIndex((r) => r.id === a.id));
   });
 
-  it('host joins and gets a short-lived, room-scoped admin token; the room exists in LiveKit', async () => {
+  it('host joins and gets a short-lived, room-scoped token without LiveKit admin rights; the room exists in LiveKit', async () => {
     const m = await svc.create(host, { waitingRoom: false, title: 'Room test', passcode: 'secret-pass' });
     const j = joined(await svc.join(host, m.code));
     const claims = decodeJwt(j.token) as { exp: number; nbf: number; video: { room: string; roomAdmin: boolean; roomJoin: boolean } };
     expect(claims.exp - claims.nbf).toBeLessThanOrEqual(900);
     expect(claims.video.room).toBe(m.id);
     expect(claims.video.roomJoin).toBe(true);
-    expect(claims.video.roomAdmin).toBe(true);
+    // SEC-001: an admin grant would let the browser call LiveKit's RoomService (room metadata, other participants' attributes).
+    expect(claims.video.roomAdmin).toBe(false);
     const rooms = await new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET).listRooms([m.id]);
     expect(rooms.map((r) => r.name)).toContain(m.id);
   });

@@ -17,6 +17,7 @@ spec:
         paths:
           - { path: /auth, pathType: Prefix, backend: { service: { name: keycloak, port: { number: 8080 } } } }
           - { path: /api, pathType: Prefix, backend: { service: { name: api, port: { number: 3000 } } } }
-          - { path: /livekit, pathType: Prefix, backend: { service: { name: livekit, port: { number: 7880 } } } }
+          # Only LiveKit signalling is published; its server API (/twirp) stays inside the cluster (SEC-001).
+          - { path: /livekit/rtc, pathType: Prefix, backend: { service: { name: livekit, port: { number: 7880 } } } }
           - { path: /, pathType: Prefix, backend: { service: { name: web, port: { number: 8080 } } } }
 {{- end }}
