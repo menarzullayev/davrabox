@@ -50,7 +50,10 @@
 	}
 
 	# LiveKit signalling over WSS; the media itself flows directly over 7881/7882/3478.
+	# Only the signalling paths pass: LiveKit's server API (/twirp/...) must never be reachable from outside (SEC-001).
 	handle_path /livekit/* {
+		@not_signalling not path /rtc /rtc/*
+		respond @not_signalling 404
 		reverse_proxy livekit:7880
 	}
 
