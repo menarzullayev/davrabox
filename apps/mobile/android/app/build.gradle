@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// Capacitor 9 template: library versions are read from the root project explicitly (Gradle 9).
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+
 // Build-time inputs (see docs/android.md). The host of DAVRA_APP_URL feeds the App Links intent filter and the
 // deep-link guard in MainActivity; capacitor.config.ts reads the same variable for server.url.
 def davraAppUrl = System.getenv('DAVRA_APP_URL') ?: 'https://davrabox.bugvector.uz/app'
@@ -30,7 +35,6 @@ android {
     defaultConfig {
         applicationId "uz.davrabox.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode davraVersionCode
         versionName davraVersionName
         manifestPlaceholders = [davraHost: davraUri.host]
@@ -61,18 +65,14 @@ android {
     }
     buildTypes {
         release {
+            // R8 stays off (the Capacitor 9 template turns it on): plugins are found by reflection, and a minified
+            // release APK has not been checked on a device yet. AGP 9 no longer accepts proguard-android.txt.
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (hasSigning) {
                 signingConfig signingConfigs.release
             }
         }
-    }
-}
-
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
     }
 }
 
@@ -82,7 +82,6 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'
