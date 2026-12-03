@@ -211,6 +211,8 @@ describe('guests admitted', () => {
     expect(claims.video?.roomAdmin ?? false).toBe(false);
     expect(claims.video?.recorder ?? false).toBe(false);
     expect(claims.video?.canUpdateOwnMetadata ?? false).toBe(false);
+    // BUG-001: a guest who came straight in may use the call history like one admitted from the waiting room.
+    expect(await guests.sessionFor(r.guestToken)).toMatchObject({ sid: r.requestId, mid: m.id });
   });
 
   it('waiting room: the host sees the guest, admits, and the guest then gets a token; denial is final', async () => {
@@ -293,7 +295,9 @@ describe('removing a guest', () => {
     const addr = ip();
     const g = (await join(m.code, 'Troll', undefined, addr)) as GuestJoined;
     const id = (decodeJwt(g.token) as { sub: string }).sub;
+    expect(await guests.sessionFor(g.guestToken)).toMatchObject({ sid: g.requestId }); // in the call: history allowed
     expect(await meetings.removeParticipant(host, m.code, id)).toEqual({ removed: true });
+    expect(await status(guests.sessionFor(g.guestToken))).toBe(403); // removed: no more call history
     expect(await status(join(m.code, 'Troll again', undefined, addr))).toBe(403);
     expect((await join(m.code, 'Someone else', undefined, ip())).status).toBe('joined'); // another address
     expect((await join(other.code, 'Troll', undefined, addr)).status).toBe('joined'); // another meeting

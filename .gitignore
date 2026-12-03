@@ -38,3 +38,6 @@ deploy/prod/downloads/
 /DECISIONS.md
 /E2E-PLAN.md
 /HANDOFF-*.md
+
+# database dumps written by deploy/prod/delete-org.sh
+deploy/prod/backups/
