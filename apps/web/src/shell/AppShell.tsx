@@ -21,6 +21,7 @@ import {
   type ThemeChoice,
 } from '../ui';
 import { AppearanceControls } from '../home/AppearanceControls';
+import { OrgSwitcherSlot } from './OrgSwitcher';
 import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
 
 /** Where the admin console puts its section list: inside the left panel, under "Admin" (owner decision 1). */
@@ -92,6 +93,7 @@ export function AppShell(props: AppShellProps) {
   const { lang, current } = props;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [more, setMore] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false); // a stray tap on the icon must not end the session (decision 40)
   const isCurrent = (id: AppSection) => current === id || (id === 'settings' && current === 'devices');
   // The phone tab bar has no Profile tab: Settings stays lit there.
   const tabCurrent = (id: AppSection) => isCurrent(id) || (id === 'settings' && current === 'profile');
@@ -114,8 +116,9 @@ export function AppShell(props: AppShellProps) {
                 <span className="hm-who__name">{props.who}</span>
               </span>
             ) : null}
+            <OrgSwitcherSlot lang={lang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
-            <Button variant="ghost" size="sm" icon={<IconLogout size={18} />} className="hm-signout" onClick={props.onSignOut}>
+            <Button variant="ghost" size="sm" icon={<IconLogout size={18} />} className="hm-signout" onClick={() => setConfirmOut(true)} data-testid="signout">
               <span className="hm-signout__label">{t(lang, 'signOut')}</span>
             </Button>
           </div>
@@ -173,6 +176,22 @@ export function AppShell(props: AppShellProps) {
             {t(lang, 'shMore')}
           </Button>
         </nav>
+        <Dialog
+          open={confirmOut}
+          onClose={() => setConfirmOut(false)}
+          closeLabel={t(lang, 'uiClose')}
+          title={t(lang, 'shSignOutAsk')}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirmOut(false)}>
+                {t(lang, 'cancel')}
+              </Button>
+              <Button variant="danger" onClick={props.onSignOut} data-testid="signout-confirm">
+                {t(lang, 'signOut')}
+              </Button>
+            </>
+          }
+        />
         <Dialog open={more} onClose={() => setMore(false)} closeLabel={t(lang, 'uiClose')} title={t(lang, 'shMoreTitle')}>
           <ul className="sh-more" data-testid="more-sheet">
             <li>

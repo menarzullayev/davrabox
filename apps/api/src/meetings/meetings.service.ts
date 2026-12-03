@@ -43,6 +43,10 @@ export interface JoinedResult {
   isHost: boolean;
   /** The media is end-to-end encrypted with a key the server never sees; the client needs it from the link fragment. */
   e2ee: boolean;
+  /** When the room was opened (ISO): the call screen's meeting timer counts from here. */
+  startedAt?: string;
+  /** Trial organizations only: when the room is closed (opened + the time limit). The call screen warns before it. */
+  endsAt?: string;
 }
 export interface WaitingResult {
   status: 'waiting';
@@ -62,6 +66,7 @@ interface MeetingRow {
   guest_mode: GuestMode;
   is_cohost: boolean;
   cancelled_at: Date | null;
+  ended_at: Date | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -156,7 +161,7 @@ export class MeetingsService {
   async list(user: AuthedUser) {
     return withTenant(this.pool, user.orgId, async (c) => {
       const r = await c.query(
-        `SELECT id, code, title, waiting_room, locked, scheduled_at, created_at, e2ee, guest_mode, host_user_id = $1 AS is_host, (passcode_hash IS NOT NULL) AS has_passcode
+        `SELECT id, code, title, waiting_room, locked, scheduled_at, created_at, ended_at, e2ee, guest_mode, host_user_id = $1 AS is_host, (passcode_hash IS NOT NULL) AS has_passcode
          FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 100`,
         [user.userId],
       );
@@ -200,6 +205,8 @@ export class MeetingsService {
     const { meeting } = decision;
     if (meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
     const manages = this.canManage(user, meeting);
+    // An ended meeting is closed to everybody but the host side, who reopen it by joining (decision 62).
+    if (meeting.ended_at && !manages) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
 
     if (decision.banned && !manages) throw new MeetingError(403, 'removed from this meeting');
     if (meeting.locked && !manages) throw new MeetingError(403, 'meeting is locked');
@@ -356,7 +363,10 @@ export class MeetingsService {
    */
   async end(user: AuthedUser, code: string): Promise<{ ended: true }> {
     const meeting = await this.managedMeeting(user, code);
-    await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, 'meeting.end', code));
+    await withTenant(this.pool, user.orgId, async (c) => {
+      await this.audit(c, user, 'meeting.end', code);
+      await c.query('UPDATE meetings SET ended_at = now() WHERE id = $1 AND personal_owner IS NULL', [meeting.id]); // closes the link (decision 62)
+    });
     await this.onEnded?.(user.orgId, meeting.id);
     try {
       await this.rooms.deleteRoom(meeting.id);
@@ -701,7 +711,7 @@ export class MeetingsService {
   private async meetingByCode(c: PoolClient, code: string, userId: string): Promise<MeetingRow> {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'meeting not found');
     const r = await c.query(
-      `SELECT m.id, m.code, m.title, m.host_user_id, m.passcode_hash, m.locked, m.waiting_room, m.e2ee, m.guest_mode, m.cancelled_at,
+      `SELECT m.id, m.code, m.title, m.host_user_id, m.passcode_hash, m.locked, m.waiting_room, m.e2ee, m.guest_mode, m.cancelled_at, m.ended_at,
               EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $2) AS is_cohost
        FROM meetings m WHERE m.code = $1`,
       [code, userId],
@@ -732,6 +742,8 @@ export class MeetingsService {
 
   private async issueToken(user: AuthedUser, meeting: MeetingRow, manages: boolean, requestHost?: string): Promise<JoinedResult> {
     // Record that this user really passed passcode, lock and waiting room: shared files are tied to this record.
+    // The host side joining an ended meeting reopens it.
+    if (meeting.ended_at && manages) await withTenant(this.pool, user.orgId, (c) => c.query('UPDATE meetings SET ended_at = NULL WHERE id = $1', [meeting.id]));
     await withTenant(this.pool, user.orgId, (c) =>
       c.query('INSERT INTO meeting_access (meeting_id, user_id, org_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [meeting.id, user.userId, user.orgId]),
     );
@@ -739,7 +751,11 @@ export class MeetingsService {
     // never outlives the limit.
     const limits = await this.trial.effectiveLimits(user.orgId);
     if (limits.trial) await this.assertRoomNotFull(meeting.id, user.userId, limits.maxParticipants);
-    await this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants });
+    const room = await this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants });
+    // The room's own creation time is what the trial watchdog counts from, so the screen shows the same clock (decision 56).
+    const created = Number((room as { creationTime?: bigint | number } | undefined)?.creationTime ?? 0) * 1000;
+    const startedAt = created > 0 ? new Date(created).toISOString() : undefined;
+    const endsAt = startedAt && limits.maxMinutes ? new Date(created + limits.maxMinutes * 60_000).toISOString() : undefined;
     // The meeting role as a participant attribute, set only by this server (no one may update their own attributes), so
     // clients can trust it for host-only data-channel messages (polls, whiteboard permissions, Q&A moderation).
     const role = meeting.host_user_id === user.userId || user.role === 'org_admin' ? 'host' : meeting.is_cohost ? 'cohost' : 'member';
@@ -769,6 +785,6 @@ export class MeetingsService {
     });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
     // The host side also gets the meeting's guest setting, so the call screen can show and change it.
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(manages ? { guestMode: meeting.guest_mode } : {}) };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(startedAt ? { startedAt } : {}), ...(endsAt ? { endsAt } : {}), ...(manages ? { guestMode: meeting.guest_mode } : {}) };
   }
 }

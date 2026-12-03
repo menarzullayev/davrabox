@@ -27,5 +27,6 @@
     min-height: 3.25rem;
     box-shadow: var(--glass-rim), var(--glass-shadow);
   }
+  :root[data-style='liquid-glass'] .ln-page[data-cta-hidden] .ln-hero__cta > a[href='/app/signup'] { display: none; }
   :root[data-style='liquid-glass'] .ln-page { padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 5rem); }
 }

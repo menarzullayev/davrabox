@@ -70,7 +70,8 @@ describe('sign-in screen: two steps', () => {
     await openJoin();
     await userEvent.type(codeField(), '12345678901');
     await userEvent.click(screen.getByTestId('guest-go'));
-    expect(screen.getByRole('alert').textContent).toMatch(/Enter a name/i);
+    expect(screen.getByText(/Enter a name/i)).toBeTruthy();
+    expect(screen.getByTestId('guest-name').getAttribute('aria-invalid')).toBe('true'); // the error belongs to the name field
     expect(p.onGuestJoin).not.toHaveBeenCalled();
     const name = screen.getByTestId('guest-name') as HTMLInputElement;
     expect(name.maxLength).toBe(60);
@@ -90,10 +91,11 @@ describe('sign-in screen: two steps', () => {
   });
 
   it('shows the API refusal in words (not found, wrong passcode, too many attempts) and stays on the form', async () => {
-    for (const [err, text] of [
-      [new ApiError(404), /not found|topilmadi/i],
-      [new ApiError(403, 'wrong passcode'), /passcode/i],
-      [new ApiError(429), /many|urinish/i],
+    // field: which input carries the error (aria-invalid); 'form' = a role=alert line above the buttons.
+    for (const [err, text, field] of [
+      [new ApiError(404), /not found|topilmadi/i, 'code'],
+      [new ApiError(403, 'wrong passcode'), /wrong passcode|noto.g.ri/i, 'pass'],
+      [new ApiError(429), /many|urinish/i, 'form'],
     ] as const) {
       cleanup();
       signIn({ onGuestJoin: vi.fn(async () => Promise.reject(err)) });
@@ -101,7 +103,17 @@ describe('sign-in screen: two steps', () => {
       await userEvent.type(codeField(), '12345678901');
       await userEvent.type(screen.getByTestId('guest-name'), 'Ali');
       await userEvent.click(screen.getByTestId('guest-go'));
-      await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(text));
+      if (field === 'form') {
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(text));
+      } else {
+        await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+        const input = field === 'code' ? codeField() : screen.getByLabelText(/Meeting passcode/i);
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(screen.queryByRole('alert')).toBeNull(); // not duplicated as a form-level line
+        // editing the field clears its server error
+        await userEvent.type(input, '1');
+        expect(screen.queryByText(text)).toBeNull();
+      }
       expect(screen.getByTestId('guest-name')).toBeTruthy();
     }
   });
@@ -142,6 +154,18 @@ describe('new meeting dialog: guests', () => {
     };
   });
   const meeting = { id: 'm', code: '30011112222', title: 'T', waiting_room: true, locked: false, scheduled_at: null, has_passcode: false };
+
+  it('keeps what the person switched on when the parent re-renders with a new defaults object (a refetch, the clock)', async () => {
+    const onCreate = vi.fn(async (d: NewMeetingData) => ({ ...meeting, e2ee: d.e2ee }));
+    const props = { ...baseProps, onCreate, guestMax: 'off' as const };
+    const { rerender } = render(<NewMeetingDialog {...props} defaults={{ e2ee: false, waitingRoom: true }} />);
+    await userEvent.type(screen.getByLabelText(/^Title/), 'Secret');
+    await userEvent.click(screen.getByTestId('e2ee-toggle'));
+    rerender(<NewMeetingDialog {...props} defaults={{ e2ee: false, waitingRoom: true }} />); // same values, a new object
+    await userEvent.click(screen.getByRole('button', { name: /^Create$/ }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalled());
+    expect(onCreate.mock.calls[0]![0]).toMatchObject({ title: 'Secret', e2ee: true });
+  });
 
   it('shows no guest choice while the organization does not allow guests', () => {
     render(<NewMeetingDialog {...baseProps} onCreate={vi.fn(async () => meeting)} guestMax="off" />);

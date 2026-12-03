@@ -45,6 +45,8 @@ export interface GuestJoined {
   e2ee: boolean;
   guest: true;
   guestToken: string;
+  /** The guest session id: with the token it lets a reloaded tab ask again for its place (decision 73). */
+  requestId: string;
 }
 export interface GuestWaiting {
   status: 'waiting';
@@ -63,6 +65,7 @@ interface GuestMeetingRow {
   policy: GuestMode;
   host_user_id: string;
   cancelled_at: Date | null;
+  ended_at: Date | null;
 }
 
 const NOT_FOUND = 'meeting not found';
@@ -143,6 +146,7 @@ export class GuestService {
     if (mode === 'off') return miss();
     if (state.banned) throw new MeetingError(403, 'removed from this meeting');
     if (meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
+    if (meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     if (meeting.locked) throw new MeetingError(403, 'meeting is locked');
     // "Join before host" off: guests wait outside until the host side is connected.
     const hs = this.hooks ? await this.hooks.hostSettings(loc.org_id, meeting.host_user_id) : null;
@@ -197,6 +201,7 @@ export class GuestService {
     if (effectiveGuestMode(res.meeting.guest_mode, res.meeting.policy) === 'off') throw new MeetingError(403, 'guests are no longer allowed in this meeting');
     if (res.meeting.locked) throw new MeetingError(403, 'meeting is locked');
     if (res.meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
+    if (res.meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     return this.issue(requestId, res.row.display_name, claims.org, res.meeting, guestToken, ctx.requestHost);
   }
 
@@ -217,8 +222,12 @@ export class GuestService {
 
   private async meetingRow(c: PoolClient, meetingId: string): Promise<GuestMeetingRow> {
     const r = await c.query(
-      `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.guest_mode, m.host_user_id, m.cancelled_at,
-              coalesce((SELECT p.guest_policy FROM org_policies p WHERE p.org_id = m.org_id), 'off') AS policy
+      // A personal room belongs to the person, not the organisation (decision 102): the organisation's guest policy does not apply,
+      // guests follow the room's own waiting room, and the passcode the owner set still guards it.
+      `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.host_user_id, m.cancelled_at, m.ended_at,
+              CASE WHEN m.personal_owner IS NOT NULL THEN (CASE WHEN m.waiting_room THEN 'waiting_room' ELSE 'open' END) ELSE m.guest_mode END AS guest_mode,
+              CASE WHEN m.personal_owner IS NOT NULL THEN 'open'
+                   ELSE coalesce((SELECT p.guest_policy FROM org_policies p WHERE p.org_id = m.org_id), 'off') END AS policy
        FROM meetings m WHERE m.id = $1`,
       [meetingId],
     );
@@ -252,7 +261,24 @@ export class GuestService {
     // Guests talk and show themselves; they never administer the room (no roomAdmin, no recorder rights).
     at.addGrant({ roomJoin: true, room: meeting.id, canSubscribe: true, canPublish: true, canPublishData: true, roomAdmin: false, canUpdateOwnMetadata: false, ...(sources ? { canPublishSources: sources } : {}) });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, guest: true, guestToken };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, guest: true, guestToken, requestId: sessionId };
+  }
+
+  /**
+   * Who a guest session token is, for the endpoints a guest may use inside the call (call history): the token must be valid,
+   * the guest admitted and not removed, the meeting open. Nothing is decided by anything the browser sends besides the token.
+   */
+  async sessionFor(token: string): Promise<{ sid: string; mid: string; org: string }> {
+    const claims = await this.verifySession(token);
+    const ok = await withTenant(this.pool, claims.org, async (c) => {
+      const s = await c.query('SELECT status, ip_hash FROM guest_sessions WHERE id = $1 AND meeting_id = $2', [claims.sid, claims.mid]);
+      const row = s.rows[0] as { status: string; ip_hash: string } | undefined;
+      if (!row || row.status !== 'admitted') return false;
+      const banned = await c.query('SELECT 1 FROM meeting_guest_bans WHERE meeting_id = $1 AND ip_hash = $2', [claims.mid, row.ip_hash]);
+      return (banned.rowCount ?? 0) === 0;
+    });
+    if (!ok) throw new MeetingError(403, 'not admitted');
+    return claims;
   }
 
   private signSession(sid: string, mid: string, org: string): Promise<string> {

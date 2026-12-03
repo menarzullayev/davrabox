@@ -5,6 +5,7 @@ import type { Key, Lang } from '../i18n';
 import { Alert, Button, IconBook, IconCheck, IconClock, IconGlobe, IconLock, IconShieldCheck, IconUsers, Logo, Spinner, TextField } from '../ui';
 import { solveInWorker, solveWithTimeout, SolveTimeoutError, type AltchaChallenge, type Solver } from './altcha';
 import { usePrefs } from './usePrefs';
+import { weakPassword } from './passwordRules';
 import './landing.css';
 
 export interface PostResult {
@@ -61,6 +62,7 @@ const defaultDeps: SignupDeps = {
 /** Maps an API answer (status and stable `code`) to the message shown to the user. */
 export function signupErrorKey(status: number, code?: string): Key {
   if (status === 400 && code === 'invalid_input') return 'lnSuErrInvalid';
+  if (status === 400 && code === 'weak_password') return 'lnSuPasswordWeak';
   if (status === 400 && code?.startsWith('captcha_')) return 'lnSuErrCaptcha';
   if (status === 409) return 'lnSuErrTaken';
   if (status === 422 && code === 'disposable_email') return 'lnSuErrDisposable';
@@ -127,7 +129,9 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
     if (v.name.length < 1) errs.name = 'lnSuErrName';
     if (!EMAIL.test(v.email)) errs.email = 'lnSuErrEmail';
     if (v.password.length < 12) errs.password = 'lnSuPasswordRule';
+    else if (v.password.length > 128) errs.password = 'lnSuPasswordMax';
     else if (v.password.toLowerCase() === v.email.toLowerCase()) errs.password = 'lnSuPasswordNotEmail';
+    else if (weakPassword(v.password)) errs.password = 'lnSuPasswordWeak';
     if (v.org.length === 1) errs.org = 'lnSuErrOrg';
     setFieldErrors(errs);
     if (Object.keys(errs).length) {

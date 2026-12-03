@@ -111,12 +111,18 @@ describe('Plan & Limits panel', () => {
     expect(within(screen.getByTestId('plan-participants')).getByText('10')).toBeTruthy();
     expect(within(screen.getByTestId('plan-minutes')).getByText('30 min')).toBeTruthy();
   });
-  it('sits above the meeting list and offers Upgrade and Contact us (no promo carousel)', () => {
-    render(<HomeScreen {...props({ trial: trial() })} />);
+  it('sits above the meeting list and offers an administrator Upgrade and Contact us (no promo carousel)', () => {
+    render(<HomeScreen {...props({ trial: trial(), isAdmin: true })} />);
     const list = screen.getByRole('region', { name: 'Meetings' });
     expect(list.compareDocumentPosition(screen.getByTestId('plan-panel')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(screen.getByTestId('plan-upgrade').getAttribute('href')).toBe('/#pricing');
     expect(screen.getByTestId('plan-contact').getAttribute('href')).toMatch(/^mailto:/);
+  });
+  it('shows a member the limits but neither Upgrade nor Contact us (decision 34)', () => {
+    render(<HomeScreen {...props({ trial: trial(), isAdmin: false })} />);
+    expect(screen.getByTestId('plan-panel')).toBeTruthy();
+    expect(screen.queryByTestId('plan-upgrade')).toBeNull();
+    expect(screen.queryByTestId('plan-contact')).toBeNull();
   });
   it('says the trial ended and omits limits the API did not send', () => {
     render(<HomeScreen {...props({ trial: trial({ endsAt: new Date(LAB_NOW.getTime() - 1000).toISOString(), expired: true, maxMinutes: null }) })} />);
@@ -149,6 +155,19 @@ describe('HomeScreen content', () => {
     expect(groups()).toEqual(['Later today']);
     openTab(/^Ended/);
     expect(groups()).toEqual(['Earlier']);
+  });
+
+  it('an ended meeting has no Join button (it cannot be joined again), an open one has', () => {
+    const [a, b] = labMeetings('few')!;
+    render(<HomeScreen {...props({ meetings: [{ ...a!, title: 'Finished one', ended_at: '2026-11-23T08:00:00Z' }, { ...b!, title: 'Open one', ended_at: null }] })} />);
+    openTab(/^Ended/);
+    const done = screen.getByText('Finished one').closest('li')!;
+    expect(within(done).queryByRole('button', { name: /^Join/ })).toBeNull();
+    expect(within(done).getByRole('button', { name: /copy/i })).toBeTruthy();
+    cleanup();
+    render(<HomeScreen {...props({ meetings: [{ ...b!, title: 'Open one', ended_at: null, scheduled_at: null }] })} />);
+    const open = screen.getByText('Open one').closest('li')!;
+    expect(within(open).getByRole('button', { name: /^Join/ })).toBeTruthy();
   });
 
   it('shows the passcode, locked and host markers on a row', () => {
@@ -200,7 +219,7 @@ describe('HomeScreen content', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Copy link' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const link = (writeText.mock.calls[0] as unknown as [string])[0];
-    expect(link).toMatch(/\/app\?join=\d{11}$/);
+    expect(link).toMatch(/\/j\/\d{11}$/);
     await waitFor(() => expect(within(row).getByRole('button', { name: 'Link copied' })).toBeTruthy());
   });
 });
@@ -439,6 +458,16 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     cleanup();
     render(<HomeScreen {...props({ lang })} />);
     expect(screen.getAllByRole('button', { name: /Sign out|Chiqish|Выйти/ })).toHaveLength(1);
+  });
+
+  it('sign out asks first: a stray tap on the icon does not end the session (decision 40)', () => {
+    const onSignOut = vi.fn();
+    render(<HomeScreen {...props({ lang: 'en', onSignOut })} />);
+    fireEvent.click(screen.getByTestId('signout'));
+    expect(onSignOut).not.toHaveBeenCalled();
+    expect(screen.getByText('Sign out of DavraBox?')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('signout-confirm'));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
   });
 
   it('waiting: [data-testid=waiting]', () => {

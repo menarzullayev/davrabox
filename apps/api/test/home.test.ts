@@ -73,7 +73,7 @@ describe('personal room', () => {
     expect(a.code).toMatch(/^[1-9][0-9]{10}$/);
     expect(a.waitingRoom).toBe(true);
     expect(a.hasPasscode).toBe(false);
-    expect(a.guests).toBe('off'); // the organization allows no guests
+    expect(a.guests).toBe('waiting_room'); // guests follow the room's own waiting room, not the organization policy (decision 102)
     const again = await rooms.ensure(alice, { title: 'Other title' });
     expect(again.code).toBe(a.code);
     expect(again.title).toBe('Alice room');
@@ -109,11 +109,11 @@ describe('personal room', () => {
     r = await rooms.update(alice, { passcode: null, waitingRoom: false });
     expect(r.hasPasscode).toBe(false);
     expect(r.waitingRoom).toBe(false);
-    expect(await status(rooms.update(alice, { guests: 'waiting_room' }))).toBe(400); // policy: off
-    await policy(alice.orgId, { guest_policy: 'waiting_room' });
-    expect((await rooms.update(alice, { guests: 'waiting_room' })).guests).toBe('waiting_room');
-    expect(await status(rooms.update(alice, { guests: 'open' }))).toBe(400);
-    await rooms.update(alice, { waitingRoom: true });
+    // Decision 102: a personal room is the person's own; the organization's guest policy (off here) neither blocks nor caps it,
+    // and the guest mode is derived from the waiting room (no waiting room: guests come straight in).
+    expect(r.guests).toBe('open');
+    expect((await rooms.update(alice, { guests: 'off' })).guests).toBe('open'); // a stale client setting is ignored
+    expect((await rooms.update(alice, { waitingRoom: true })).guests).toBe('waiting_room');
   });
 
   it('an organization that requires passcodes gets none removed and no room without one', async () => {

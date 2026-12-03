@@ -13,6 +13,8 @@ import { SIGNUP_POOL, SignupModule } from './signup/signup.module.js';
 import { AllExceptionsFilter } from './observability/exception.filter.js';
 import { captureServerError, initErrorTracking } from './observability/error-tracking.js';
 import { createRequestLogger } from './observability/request-logger.js';
+import { rawLog } from './observability/rawlog.js';
+import { stdoutSink } from './observability/http-context.js';
 import { registerPoolMetrics, registerRoomMetrics } from './metrics.js';
 import { installGracefulShutdown } from './shutdown.js'; // REL
 import { applyApiHardening } from './security-headers.js'; // REL
@@ -22,7 +24,7 @@ async function bootstrap() {
   await initErrorTracking(process.env); // observability: off unless GLITCHTIP_DSN is set
   const app = await NestFactory.create(AppModule, { logger: ['error', 'warn', 'log'] });
   // --- observability (docs/observability.md): JSON request log, X-Request-Id, safe error bodies, pool and room gauges ---
-  app.use(createRequestLogger());
+  app.use(createRequestLogger({ sink: rawLog.enabled ? (line) => (stdoutSink(line), rawLog.api(line)) : undefined })); // RAWLOG_TOKEN set: the same lines also go to the device timeline (docs/rawlog.md)
   app.useGlobalFilters(new AllExceptionsFilter({ report: captureServerError }));
   registerPoolMetrics('main', app.select(AppModule).get<Pool>(POOL, { strict: true }));
   registerPoolMetrics('ext_api', app.select(ExtApiModule).get<Pool>(POOL, { strict: true }));

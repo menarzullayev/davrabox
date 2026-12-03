@@ -47,6 +47,8 @@ const dark = {
   danger: '#ff6b7a',
   dangerHover: '#ff8d99',
   dangerSoft: '#3d1220',
+  // Error TEXT on a surface (textOnDanger is the text on a filled danger button: used as error text it vanished on the card, 1.02:1)
+  dangerFg: '#ff6b7a',
   textOnDanger: '#2a0309',
   // Inverse surface (tooltips)
   inverseBg: '#e6e9fb',
@@ -87,6 +89,7 @@ const light: ThemeColours = {
   danger: '#b3202f',
   dangerHover: '#8f1824',
   dangerSoft: '#fbe0e4',
+  dangerFg: '#b3202f',
   textOnDanger: '#ffffff',
   inverseBg: '#171c3d',
   inverseText: '#eef0fc',
@@ -172,7 +175,7 @@ export const textPairs: ReadonlyArray<readonly [TokenName, TokenName]> = [
   ...(['text', 'textMuted', 'textSubtle'] as const).flatMap((fg) =>
     (['bg', 'surface1', 'surface2', 'surface3'] as const).map((bg) => [fg, bg] as const),
   ),
-  ...(['accent', 'success', 'warning', 'danger', 'goldFg'] as const).flatMap((fg) =>
+  ...(['accent', 'success', 'warning', 'danger', 'dangerFg', 'goldFg'] as const).flatMap((fg) =>
     (['bg', 'surface1', 'surface2'] as const).map((bg) => [fg, bg] as const),
   ),
   ['accent', 'accentSoft'],
@@ -180,6 +183,7 @@ export const textPairs: ReadonlyArray<readonly [TokenName, TokenName]> = [
   ['success', 'successSoft'],
   ['warning', 'warningSoft'],
   ['danger', 'dangerSoft'],
+  ['dangerFg', 'dangerSoft'],
   ['text', 'accentSoft'],
   ['text', 'dangerSoft'],
   ['textOnAccent', 'accent'],
@@ -348,7 +352,7 @@ export function composite(fg: string, alpha: number, backdrop: string): string {
 /** What must stay legible on each glass tier. Clear glass carries primary text and focus/accent marks; regular carries all text. */
 export const glassTextPairs = {
   clear: { text: ['text'] as const, nonText: ['focusRing', 'accent'] as const },
-  regular: { text: ['text', 'textMuted', 'textSubtle', 'accent', 'success', 'warning', 'danger', 'goldFg'] as const, nonText: ['focusRing', 'borderStrong', 'accent', 'goldRing'] as const },
+  regular: { text: ['text', 'textMuted', 'textSubtle', 'accent', 'success', 'warning', 'danger', 'dangerFg', 'goldFg'] as const, nonText: ['focusRing', 'borderStrong', 'accent', 'goldRing'] as const },
 } as const;
 
 /** The two extreme backdrops any glass can end up over (a black video frame, a white shared document). */

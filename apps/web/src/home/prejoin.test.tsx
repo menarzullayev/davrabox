@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PreJoin, SKIP_PREJOIN_KEY, readSkipPreJoin } from './PreJoin';
 
-function track(kind: 'audio' | 'video') {
-  return { kind, enabled: true, stop: vi.fn() } as unknown as MediaStreamTrack & { stop: ReturnType<typeof vi.fn> };
+function track(kind: 'audio' | 'video', settings: { deviceId?: string; facingMode?: string } = {}) {
+  return { kind, enabled: true, stop: vi.fn(), getSettings: () => settings } as unknown as MediaStreamTrack & { stop: ReturnType<typeof vi.fn> };
 }
 function stream(tracks: MediaStreamTrack[]) {
   return { getTracks: () => tracks, getAudioTracks: () => tracks.filter((t) => t.kind === 'audio'), getVideoTracks: () => tracks.filter((t) => t.kind === 'video') } as unknown as MediaStream;
@@ -47,6 +47,101 @@ describe('PreJoin', () => {
     await userEvent.click(screen.getByTestId('prejoin-cam'));
     await userEvent.click(screen.getByTestId('prejoin-join'));
     expect(p.onJoin).toHaveBeenCalledWith({ mic: false, cam: false });
+  });
+
+  it('remembers what the person switched off for the next visit (decision 42), and starts with both on the first time', async () => {
+    gum.mockResolvedValue(stream([track('audio'), track('video')]));
+    render(<PreJoin {...props()} />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false));
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByTestId('prejoin-cam'));
+    cleanup();
+    const p2 = props();
+    render(<PreJoin {...p2} />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-mic') as HTMLInputElement).disabled).toBe(false));
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId('prejoin-mic') as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByTestId('prejoin-join'));
+    expect(p2.onJoin).toHaveBeenCalledWith({ mic: true, cam: false });
+  });
+
+  it('a refused camera is not remembered as the person choice, and the device check never stores one', async () => {
+    gum.mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    render(<PreJoin {...props()} />);
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(localStorage.getItem('preJoinMedia')).toBeNull();
+    cleanup();
+    gum.mockResolvedValue(stream([track('audio'), track('video')]));
+    render(<PreJoin {...props()} mode="test" />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false));
+    await userEvent.click(screen.getByTestId('prejoin-cam'));
+    expect(localStorage.getItem('preJoinMedia')).toBeNull();
+  });
+
+  it('mirrors the front camera by default, never the back camera, and remembers the switch (decision 43)', async () => {
+    gum.mockResolvedValue(stream([track('audio'), track('video', { deviceId: 'front', facingMode: 'user' })]));
+    render(<PreJoin {...props()} />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-mirror') as HTMLInputElement).disabled).toBe(false));
+    expect(screen.getByTestId('prejoin-video').hasAttribute('data-mirror')).toBe(true);
+    await userEvent.click(screen.getByTestId('prejoin-mirror'));
+    expect(screen.getByTestId('prejoin-video').hasAttribute('data-mirror')).toBe(false);
+    expect(localStorage.getItem('davra.mirror')).toBe('0');
+    cleanup();
+    localStorage.setItem('davra.mirror', '1');
+    gum.mockResolvedValue(stream([track('audio'), track('video', { deviceId: 'back', facingMode: 'environment' })]));
+    render(<PreJoin {...props()} />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-mirror') as HTMLInputElement).disabled).toBe(true));
+    expect(screen.getByTestId('prejoin-video').hasAttribute('data-mirror')).toBe(false);
+  });
+
+  it('Flip camera: only with two cameras; the old camera is released before the new one is requested; a failure reopens the old one', async () => {
+    const enumerate = vi.fn(async () => [
+      { kind: 'videoinput', deviceId: 'front' },
+      { kind: 'videoinput', deviceId: 'back' },
+    ]);
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: gum, enumerateDevices: enumerate }, configurable: true });
+    const frontVideo = track('video', { deviceId: 'front', facingMode: 'user' });
+    gum.mockResolvedValueOnce(stream([track('audio'), frontVideo]));
+    render(<PreJoin {...props()} />);
+    const flip = await screen.findByTestId('prejoin-flip');
+    const order: string[] = [];
+    frontVideo.stop.mockImplementation(() => order.push('stop-old'));
+    gum.mockImplementationOnce(async () => {
+      order.push('request-new');
+      return stream([track('video', { deviceId: 'back', facingMode: 'environment' })]);
+    });
+    await userEvent.click(flip);
+    await waitFor(() => expect(screen.getByTestId('prejoin-video').hasAttribute('data-mirror')).toBe(false));
+    expect(order).toEqual(['stop-old', 'request-new']);
+    expect((gum.mock.calls.at(-1)![0] as { video: { deviceId: { exact: string } } }).video.deviceId.exact).toBe('back');
+    // The next flip fails: the previous (back) camera is reopened and the picture stays.
+    gum.mockRejectedValueOnce(new DOMException('busy', 'NotReadableError'));
+    gum.mockResolvedValueOnce(stream([track('video', { deviceId: 'back', facingMode: 'environment' })]));
+    await userEvent.click(screen.getByTestId('prejoin-flip'));
+    await waitFor(() => expect(gum.mock.calls.length).toBe(4));
+    expect((gum.mock.calls.at(-1)![0] as { video: { deviceId: { exact: string } } }).video.deviceId.exact).toBe('back');
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it('no Flip camera with a single camera', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: gum, enumerateDevices: async () => [{ kind: 'videoinput', deviceId: 'only' }] }, configurable: true });
+    gum.mockResolvedValue(stream([track('audio'), track('video', { deviceId: 'only' })]));
+    render(<PreJoin {...props()} />);
+    await waitFor(() => expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false));
+    expect(screen.queryByTestId('prejoin-flip')).toBeNull();
+  });
+
+  it('while the devices are opening the switches show the choice (not a false "off") and cannot be pressed (decision 45)', async () => {
+    let release: (s: MediaStream) => void = () => undefined;
+    gum.mockReturnValue(new Promise<MediaStream>((r) => (release = r)));
+    render(<PreJoin {...props()} />);
+    expect(screen.getByRole('status').textContent).toBe('Starting the camera…');
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByTestId('prejoin-mic') as HTMLInputElement).disabled).toBe(true);
+    release(stream([track('audio'), track('video')]));
+    await waitFor(() => expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false));
+    expect(screen.queryByText('Starting the camera…')).toBeNull();
   });
 
   it('without permission it explains why, starts with both off and still lets the person join', async () => {

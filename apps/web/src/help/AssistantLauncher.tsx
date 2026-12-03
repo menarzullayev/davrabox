@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '../i18n';
 import { Button, IconChat } from '../ui';
 import type { AssistantPage, TokenSource } from './assistant-api';
@@ -14,6 +14,26 @@ export interface AssistantLauncherProps {
   token?: TokenSource;
 }
 
+const HIDE_AFTER = 120; // px from the top before the button may leave
+const STEP = 12; // px of movement that counts as a direction (ignores jitter)
+
+/** True while the page is being scrolled down (the button steps aside), false when scrolled up, at the top, or `hold` (owner decision 37). */
+export function useAwayOnScrollDown(hold: boolean): boolean {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < STEP) return;
+      setAway(y > last && y > HIDE_AFTER);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  return away && !hold;
+}
+
 /**
  * Floating "Ask the assistant" button of the landing, /help, sign-in and home pages (decision 5e). Not used in the call:
  * the call's Help menu opens /help instead.
@@ -21,6 +41,7 @@ export interface AssistantLauncherProps {
 export function AssistantLauncher({ lang, page, token }: AssistantLauncherProps) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const away = useAwayOnScrollDown(open);
   const close = useCallback(() => {
     setOpen(false);
     requestAnimationFrame(() => btnRef.current?.focus());
@@ -35,6 +56,7 @@ export function AssistantLauncher({ lang, page, token }: AssistantLauncherProps)
       <Button
         ref={btnRef}
         className="as-launch"
+        data-away={away ? '' : undefined}
         variant="primary"
         icon={<IconChat size={20} />}
         aria-expanded={open}

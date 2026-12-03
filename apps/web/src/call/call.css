@@ -148,6 +148,8 @@
     background: var(--video-bg);
   }
   .tile-media video.fit-contain { object-fit: contain; }
+  /* Your own camera, like a mirror (decision 49): the same saved preference as the pre-join and the device check; the picture others get is untouched. */
+  .tile-media video[data-mirror] { transform: scaleX(-1); }
   .tile-avatar {
     position: absolute;
     inset: 0;
@@ -396,8 +398,25 @@
   .dv-file:hover { border-color: var(--accent); }
   .dv-file:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .dv-file .muted { color: var(--text-muted); white-space: nowrap; }
+  /* Meeting timer and trial time left in the top bar (decision 56). */
+  .dv-clock .dx-tabular, .dv-limit .dx-tabular { font-variant-numeric: tabular-nums; }
+  .dv-limit[data-state='warn'] { background: var(--warning-soft, var(--accent-soft)); color: var(--warning-fg, var(--text)); border-color: var(--warning, var(--border)); }
+  .dv-limit[data-state='urgent'], .dv-limit[data-state='over'] { background: var(--danger-soft, var(--surface-2)); color: var(--danger-fg, var(--danger)); border-color: var(--danger, var(--border)); font-weight: var(--weight-semibold); }
+  /* Invite people and Devices in the More menu (decisions 57, 58). */
+  .dv-invite { display: grid; gap: var(--space-2); }
+  .dv-devices { display: grid; gap: var(--space-2); }
+  .dv-devices__body { display: grid; gap: var(--space-3); padding-block: var(--space-2); }
+  /* Phones: the top bar is full, so only the trial countdown (the part that matters) stays. */
+  @media (max-width: 480px) { .dv-clock { display: none; } }
+  /* A shared picture in the chat (decision 53): a button around the thumbnail; the enlarged one sits in a dialog. */
+  .chat-img { display: block; padding: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: none; cursor: zoom-in; overflow: hidden; max-width: 100%; }
+  .chat-img img { display: block; max-width: 100%; max-height: 14rem; object-fit: cover; }
+  .chat-img:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
+  .chat-img__big { display: block; max-width: 100%; max-height: 70dvh; margin-inline: auto; object-fit: contain; }
   .dv-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-4); border: 0; border-top: var(--border-w) solid var(--border); }
-  .dv-form__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+  /* Attach, Photo, the message box and Send on one line (the message box takes what is left; a fourth item used to wrap to a second row). */
+  .dv-form__row { display: flex; align-items: center; gap: var(--space-2); }
+  .dv-form__row .dx-input { flex: 1 1 auto; min-width: 0; }
   .dv-form input[hidden] { display: none; }
 
   .dv-roster { display: grid; align-content: start; gap: 2px; margin: 0; padding: var(--space-2); list-style: none; overflow: auto; }
@@ -578,9 +597,10 @@
       position: fixed;
       left: 0;
       right: 0;
-      bottom: 0;
+      bottom: var(--kb-inset, 0rem);
       z-index: var(--z-overlay);
       height: min(72dvh, 600px);
+      max-height: calc(var(--vvh, 100dvh) - var(--space-4));
       border-left: 0;
       border-top: var(--border-w) solid var(--border-strong);
       border-radius: 20px 20px 0 0;

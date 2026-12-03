@@ -4,8 +4,8 @@ import { createPool } from '../db/pool.js';
 import { RoomServiceClient } from 'livekit-server-sdk';
 import { livekitClientOptions } from '../common/timeouts.js';
 import { KeycloakAdmin } from '../admin/identity-admin.js';
-import { AuthGuard, POOL, VERIFIER } from '../auth/auth.guard.js';
-import { createPendingVerifier, createVerifier } from '../auth/jwt.js';
+import { AuthGuard, IDENTITY_VERIFIER, POOL, VERIFIER } from '../auth/auth.guard.js';
+import { createIdentityVerifier, createPendingVerifier, createVerifier } from '../auth/jwt.js';
 import { loadConfig, type Config } from '../config.js';
 import { loadSignupSettings } from './limits.js';
 import { TrialRetentionJob } from './retention.job.js';
@@ -54,6 +54,7 @@ const SWEEPER = Symbol('TRIAL_SWEEPER');
     // The trial status endpoint is authenticated like every other one.
     { provide: POOL, useExisting: SIGNUP_POOL },
     { provide: VERIFIER, useFactory: (cfg: Config) => createVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [SIGNUP_CONFIG] },
+    { provide: IDENTITY_VERIFIER, useFactory: (cfg: Config) => createIdentityVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [SIGNUP_CONFIG] },
     { provide: PENDING_VERIFIER, useFactory: (cfg: Config) => createPendingVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [SIGNUP_CONFIG] },
     AuthGuard,
     { provide: RETENTION, useFactory: (pool: Pool, kc: KeycloakAdmin | null) => new TrialRetentionJob(pool, kc), inject: [SIGNUP_POOL, KEYCLOAK] },

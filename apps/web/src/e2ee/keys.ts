@@ -85,13 +85,13 @@ export function extractKeyFromText(text: string): string | null {
   return i >= 0 ? parseKeyFromHash(s.slice(i)) : null;
 }
 
-/** `https://host/app?join=<code>#k=<key>`; the key goes only after the `#`. */
+/** `https://host/j/<code>#k=<key>`; the key goes only after the `#`. */
 export function buildShareLink(origin: string, code: string, key: string): string {
   if (!CODE.test(code)) throw new Error('invalid meeting code');
   if (!isValidKey(key)) throw new Error('invalid meeting key');
   let end = origin.length;
   while (end > 0 && origin[end - 1] === '/') end--;
-  return `${origin.slice(0, end)}/app?join=${code}#k=${key}`;
+  return `${origin.slice(0, end)}/j/${code}#k=${key}`;
 }
 
 export function storeKey(code: string, key: string): void {
