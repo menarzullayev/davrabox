@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Alert, Button, Checkbox, DateTimePicker, Dialog, Switch, TextField, parseDateTime } from '../ui';
 import { t, type Lang } from '../i18n';
 import type { GuestMode, Meeting } from '../api';
@@ -29,6 +29,8 @@ export interface NewMeetingDialogProps {
   calendar?: boolean;
   /** The most the organization allows for guests; the choice is shown only when it is above 'off'. */
   guestMax?: GuestMode;
+  /** An organisation admin: the guests-off hint names the policy page; others are told an admin decides. */
+  isAdmin?: boolean;
   /** The Schedule quick action (owner decision 2): the same form with the date and time first and required. */
   schedule?: boolean;
   /** The creator's "My settings": starting values of the form, and whether a passcode is required / goes into the link. */
@@ -61,7 +63,7 @@ export function randomPasscode(): string {
   return Array.from(a, (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
 }
 
-export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', schedule = false, defaults }: NewMeetingDialogProps) {
+export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', isAdmin = false, schedule = false, defaults }: NewMeetingDialogProps) {
   const [title, setTitle] = useState('');
   const [passcode, setPasscode] = useState('');
   const [waitingRoom, setWaitingRoom] = useState(true);
@@ -73,8 +75,17 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
   const [when, setWhen] = useState('');
   const [whenBad, setWhenBad] = useState(false);
 
+  // The form starts from the defaults when the dialog opens, never again while it is open: the parent builds a new `defaults`
+  // object on every render (a refetch, the clock), and resetting then would silently switch off what the person just chose,
+  // end-to-end encryption included. The latest values are read through refs.
+  const defaultsRef = useRef(defaults);
+  defaultsRef.current = defaults;
+  const guestMaxRef = useRef(guestMax);
+  guestMaxRef.current = guestMax;
   useEffect(() => {
     if (!open) return;
+    const defaults = defaultsRef.current;
+    const guestMax = guestMaxRef.current;
     setFailed(false);
     setGuests(defaults?.guests && guestMax !== 'off' ? (defaults.guests === 'open' && guestMax !== 'open' ? guestMax : defaults.guests) : defaultGuestMode(guestMax)); // the waiting room when the organization allows guests
     setWaitingRoom(defaults?.waitingRoom ?? true);
@@ -85,7 +96,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     // showModal() focuses the close button first: put the caret in the title field once the dialog is shown.
     const raf = requestAnimationFrame(() => document.getElementById('hm-new-title')?.focus());
     return () => cancelAnimationFrame(raf);
-  }, [open, guestMax, schedule, defaults]);
+  }, [open, schedule]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -168,7 +179,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
         />
         <TextField
           label={t(lang, 'passcode')}
-          type="password"
+          secret
           minLength={6}
           maxLength={64}
           required={defaults?.requirePasscode === true}
@@ -186,6 +197,17 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
         />
         <Switch label={t(lang, 'e2eeToggle')} hint={t(lang, 'e2eeToggleHint')} checked={e2ee} data-testid="e2ee-toggle" onChange={(e) => setE2ee(e.target.checked)} />
         {guestMax !== 'off' ? <GuestModeSelect lang={lang} value={guests} max={guestMax} onChange={setGuests} /> : null}
+        {guestMax === 'off' ? (
+          <p className="hm-card__lead" data-testid="guests-off-hint">
+            {tx(lang, isAdmin ? 'hGuestsOffAdmin' : 'hGuestsOffMember')}
+            {isAdmin ? (
+              <>
+                {' '}
+                <a href="/admin#policies">{t(lang, 'admPolGuests')}</a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         {calendar ? <Checkbox label={tx(lang, 'calAfterCreate')} checked={addCalendar} data-testid="cal-after-create" onChange={(e) => setAddCalendar(e.target.checked)} /> : null}
       </form>
     </Dialog>

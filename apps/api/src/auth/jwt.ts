@@ -66,6 +66,18 @@ export function createVerifier(issuers: string[], audience: string, jwksUrl?: st
   return async (token: string): Promise<Identity> => identityFromClaims(await verify(token));
 }
 
+/**
+ * For routes that only need to know who the person is (IdentityGuard, and AuthGuard when X-Org names the organisation): a token
+ * without an organisation or role is accepted. The role is a placeholder; AuthGuard replaces it from the membership.
+ */
+export function createIdentityVerifier(issuers: string[], audience: string, jwksUrl?: string) {
+  const verify = createPendingVerifier(issuers, audience, jwksUrl);
+  return async (token: string): Promise<Identity> => {
+    const p = await verify(token);
+    return { ...p, name: p.name || p.email, role: 'member' };
+  };
+}
+
 export function createPendingVerifier(issuers: string[], audience: string, jwksUrl?: string) {
   const verify = createTokenVerifier(issuers, audience, jwksUrl);
   return async (token: string): Promise<PendingIdentity> => pendingIdentityFromClaims(await verify(token));

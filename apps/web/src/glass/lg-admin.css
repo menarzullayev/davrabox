@@ -25,7 +25,7 @@
   /* The bar wraps onto two rows here: continuous corners instead of a capsule. */
   :root[data-style='liquid-glass'] .adm-top { border-radius: var(--radius-xl); }
   :root[data-style='liquid-glass'] .adm-body { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
-  :root[data-style='liquid-glass'] .adm-nav {
+  :root[data-style='liquid-glass'] .adm-body .adm-nav {
     position: fixed;
     inset: auto var(--space-3) calc(env(safe-area-inset-bottom, 0rem) + var(--space-3));
     z-index: var(--z-sticky);
@@ -36,8 +36,8 @@
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   }
-  :root[data-style='liquid-glass'][data-glass='refract'] .adm-nav { backdrop-filter: var(--lg-refract, ) blur(var(--glass-refract-blur)) saturate(var(--glass-sat)); }
-  :root[data-style='liquid-glass'] .adm-nav ul {
+  :root[data-style='liquid-glass'][data-glass='refract'] .adm-body .adm-nav { backdrop-filter: var(--lg-refract, ) blur(var(--glass-refract-blur)) saturate(var(--glass-sat)); }
+  :root[data-style='liquid-glass'] .adm-body .adm-nav ul {
     position: static;
     grid-auto-flow: column;
     grid-auto-columns: max-content;
@@ -48,6 +48,6 @@
     scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
-  :root[data-style='liquid-glass'] .adm-nav li { scroll-snap-align: center; }
-  :root[data-style='liquid-glass'] .adm-nav button { min-height: 3rem; padding: 0 var(--space-4); }
+  :root[data-style='liquid-glass'] .adm-body .adm-nav li { scroll-snap-align: center; }
+  :root[data-style='liquid-glass'] .adm-body .adm-nav button { min-height: 3rem; padding: 0 var(--space-4); }
 }

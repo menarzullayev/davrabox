@@ -9,7 +9,7 @@ import { AuthGuard, POOL, VERIFIER, type AuthedUser } from '../src/auth/auth.gua
 import type { Identity } from '../src/auth/jwt.js';
 import { AdminGuard } from '../src/admin/admin.controller.js';
 import { IdentityAdminError, type IdentityAdmin, type NewIdentityUser, type OrgRole } from '../src/admin/identity-admin.js';
-import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController } from '../src/admin/invitations.js';
+import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController, InvitationsMeController } from '../src/admin/invitations.js';
 import type { Mailer } from '../src/notify/mailer.js';
 import { APP_ORIGINS } from '../src/onboarding/onboarding.controller.js';
 import { RateLimitService } from '../src/rate-limit/service.js';
@@ -63,7 +63,7 @@ const fakeVerifier = async (token: string): Promise<Identity> => {
 
 const mkModule = (rate: RateLimitService) => {
   @Module({
-    controllers: [InvitationsAdminController, InvitationsPublicController],
+    controllers: [InvitationsAdminController, InvitationsPublicController, InvitationsMeController],
     providers: [
       { provide: POOL, useValue: pool },
       { provide: VERIFIER, useValue: fakeVerifier },
@@ -224,9 +224,9 @@ describe('creating an invitation', () => {
     expect((await peek(tokenOf(r.link))).status).toBe(200);
   });
 
-  it('refuses an email that already has an account (any organization)', async () => {
+  it('an email that has an account in ANOTHER organization may be invited; someone already in this one may not (decision 88)', async () => {
     const r = await api('POST', '/v1/admin/invitations', adminA.token, { email: adminB.email });
-    expect(r.status).toBe(409);
+    expect(r.status).toBe(201);
     const same = await api('POST', '/v1/admin/invitations', adminA.token, { email: memberA.email!.toUpperCase() });
     expect(same.status).toBe(409);
   });
@@ -306,7 +306,8 @@ describe('opening and accepting a link', () => {
     const r = await invite(adminA, email);
     const p = await peek(tokenOf(r.link));
     expect(p.status).toBe(200);
-    expect(Object.keys(p.body).sort()).toEqual(['email', 'expiresAt', 'orgName']);
+    expect(Object.keys(p.body).sort()).toEqual(['email', 'existingAccount', 'expiresAt', 'orgName']);
+    expect(p.body.existingAccount).toBe(false);
     expect(p.body.email).toBe(email);
     expect(p.body.orgName).toBe(slugs.a);
     expect((await peek('A'.repeat(43))).status).toBe(404);
@@ -383,6 +384,86 @@ describe('opening and accepting a link', () => {
     const res = await Promise.all([call(base2, 'POST', '/v1/public/invitations/accept', null, body), call(base2, 'POST', '/v1/public/invitations/accept', null, body)]);
     expect(res.map((x) => x.status).sort()).toEqual([201, 404]);
     expect(idp.created).toHaveLength(1);
+  });
+});
+
+describe('existing accounts answer an invitation (decisions 88-90)', () => {
+  const verified = (u: Actor, over: Partial<Identity> = {}) => Buffer.from(JSON.stringify({ sub: u.sub, email: u.email, name: u.name, orgSlug: u.orgSlug, role: u.role, emailVerified: true, ...over })).toString('base64url');
+  const answer = (what: 'accept' | 'decline', token: string | null, invToken: string) => api('POST', `/v1/me/invitations/${what}`, token, { token: invToken });
+
+  it('peek tells an existing account to sign in (existingAccount), a new email to create one', async () => {
+    const known = await mkUser(slugs.b, `ex-known-${sfx}`, 'member', 'Known', uniq('known'));
+    expect((await peek(tokenOf((await invite(adminA, known.email!)).link))).body.existingAccount).toBe(true);
+    expect((await peek(tokenOf((await invite(adminA, uniq('fresh'))).link))).body.existingAccount).toBe(false);
+  });
+
+  it('accept: the invited account becomes a MEMBER of the new organization (role from the database), once; the link is then dead', async () => {
+    const person = await mkUser(slugs.b, `ex-acc-${sfx}`, 'org_admin', 'Pat', uniq('acc')); // an admin at home
+    const link = tokenOf((await invite(adminA, person.email!)).link);
+    const r = await answer('accept', verified(person), link);
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ orgSlug: slugs.a });
+    const row = await owner.query('SELECT u.role, u.email FROM users u JOIN organizations o ON o.id = u.org_id WHERE o.slug = $1 AND u.external_sub = $2', [slugs.a, person.sub]);
+    expect(row.rows).toEqual([{ role: 'member', email: person.email }]);
+    // with X-Org the account now works in the new organization as a plain member: the admin API refuses it
+    const asMember = await fetch(`${base}/v1/admin/invitations`, { headers: { Authorization: `Bearer ${verified(person)}`, 'X-Org': slugs.a } });
+    expect(asMember.status).toBe(403);
+    expect((await answer('accept', verified(person), link)).status).toBe(404);
+    expect((await peek(link)).status).toBe(404);
+    expect((await owner.query("SELECT 1 FROM audit_log WHERE action = 'invitation.accept' AND org_id = $1", [adminA.orgId])).rowCount).toBeGreaterThan(0);
+    // a second invitation for someone who is now a member is refused
+    expect((await api('POST', '/v1/admin/invitations', adminA.token, { email: person.email })).status).toBe(409);
+  });
+
+  it('another account (another email) is refused with the same answer and the link stays usable', async () => {
+    const person = await mkUser(slugs.b, `ex-ok-${sfx}`, 'member', 'Ok', uniq('ok'));
+    const stranger = await mkUser(slugs.b, `ex-str-${sfx}`, 'member', 'Str', uniq('str'));
+    const link = tokenOf((await invite(adminA, person.email!)).link);
+    const r = await answer('accept', verified(stranger), link);
+    expect(r.status).toBe(403);
+    expect(r.body.code).toBe('wrong_email');
+    expect((await answer('decline', verified(stranger), link)).status).toBe(404); // nor can they decline it
+    expect((await answer('accept', verified(person), link)).status).toBe(201);
+  });
+
+  it('an unverified email may neither accept nor decline', async () => {
+    const person = await mkUser(slugs.b, `ex-unv-${sfx}`, 'member', 'Unv', uniq('unv'));
+    const link = tokenOf((await invite(adminA, person.email!)).link);
+    const unverified = verified(person, { emailVerified: false });
+    expect((await answer('accept', unverified, link)).body.code).toBe('email_not_verified');
+    expect((await answer('decline', unverified, link)).body.code).toBe('email_not_verified');
+    expect((await peek(link)).status).toBe(200); // still alive
+  });
+
+  it('decline ends the invitation for good and adds nobody', async () => {
+    const person = await mkUser(slugs.b, `ex-dec-${sfx}`, 'member', 'Dec', uniq('dec'));
+    const link = tokenOf((await invite(adminA, person.email!)).link);
+    expect((await answer('decline', verified(person), link)).status).toBe(200);
+    expect((await peek(link)).status).toBe(404);
+    expect((await answer('accept', verified(person), link)).status).toBe(404);
+    expect((await owner.query('SELECT 1 FROM users u JOIN organizations o ON o.id = u.org_id WHERE o.slug = $1 AND u.external_sub = $2', [slugs.a, person.sub])).rowCount).toBe(0);
+  });
+
+  it('a person with NO organization (a new Google account) accepts directly and then works in the new organization (decision 94)', async () => {
+    const email = uniq('orgless');
+    const sub = `ex-orgless-${sfx}`;
+    const tok = Buffer.from(JSON.stringify({ sub, email, name: 'New Google', orgSlug: '', role: 'member', emailVerified: true })).toString('base64url');
+    const link = tokenOf((await invite(adminA, email)).link);
+    expect((await peek(link)).body.existingAccount).toBe(false); // no users row anywhere: the page still lets a signed-in person answer
+    expect((await answer('accept', tok, link)).status).toBe(201);
+    expect((await owner.query('SELECT u.role FROM users u JOIN organizations o ON o.id = u.org_id WHERE o.slug = $1 AND u.external_sub = $2', [slugs.a, sub])).rows).toEqual([{ role: 'member' }]);
+    // the token names no organization, the X-Org header does: the guard finds the membership (and refuses the admin API by role)
+    const r = await fetch(`${base}/v1/admin/invitations`, { headers: { Authorization: `Bearer ${tok}`, 'X-Org': slugs.a } });
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(await r.json())).not.toContain('not a member of this organization');
+    const noHeader = await fetch(`${base}/v1/admin/invitations`, { headers: { Authorization: `Bearer ${tok}` } });
+    expect(noHeader.status).toBeGreaterThanOrEqual(400); // without it an account without an organization has no tenant
+  });
+
+  it('needs a signed-in account and a well-formed token', async () => {
+    expect((await answer('accept', null, 'A'.repeat(43))).status).toBe(401);
+    expect((await answer('accept', adminA.token, 'short')).status).toBe(404);
+    expect((await api('POST', '/v1/me/invitations/accept', adminA.token, { token: 'x', extra: 1 })).status).toBe(400);
   });
 });
 

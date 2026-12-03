@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'oidc-client-ts';
-import { api, onSessionLost, type GuestMode, type JoinedResult, type Meeting, type OnboardingView, type TrialStatus } from './api';
+import { api, onSessionLost, type OrgMembership, type GuestMode, type JoinedResult, type Meeting, type OnboardingView, type TrialStatus } from './api';
 import { appErrorKey as errorKey } from './errors';
 import { trialBanner } from './landing/trial';
 import { consumeReturnPath, isAdminPath, rememberReturnPath } from './admin/helpers';
@@ -17,6 +17,7 @@ import { Call } from './Call';
 import { t, type Key, type Lang } from './i18n';
 import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
 import { FRESH, keys } from './data/freshness';
+import { activeOrg, setActiveOrg } from './platform/org';
 import { clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './session/activeCall';
 import { HomeScreen } from './home/HomeScreen';
 import { OrgSetupScreen } from './home/OrgSetup';
@@ -112,7 +113,9 @@ export function App() {
 
   // A first sign-in through Google or Microsoft has no organisation yet (decision 4): it gets the set-up screen and none of
   // the organisation's API calls (they would answer 401 and end the session).
-  const orgless = needsOrganization(user?.access_token);
+  // An account without an organisation of its own is still fine once it has joined one by invitation (decision 94): the chosen
+  // organisation (X-Org) then stands in for the token's.
+  const orgless = needsOrganization(user?.access_token) && !activeOrg();
   const token = user && !orgless ? user.access_token : '';
   const homeApi = useMemo(() => homeApiFor(freshToken), []);
   const profileApi = useMemo(() => profileApiFor(freshToken), []);
@@ -228,6 +231,28 @@ export function App() {
         return;
       }
       setHostWait(null);
+      // A code of ANOTHER organisation of the same account (decision 91): find it there, switch to it and join.
+      if (e instanceof ApiError && e.status === 404) {
+        const mine = activeOrg();
+        const others = (qc.getQueryData<OrgMembership[]>(['orgs']) ?? []).filter((o) => !o.disabled && !o.active);
+        for (const o of others) {
+          setActiveOrg(o.slug);
+          try {
+            await api.join(token, clean, p || undefined, accepted);
+            try {
+              sessionStorage.setItem('pendingJoin', clean);
+              sessionStorage.setItem('autoJoin', '1');
+            } catch {
+              /* the code is asked for again */
+            }
+            location.assign('/app'); // a clean start in that organisation; the join then runs by itself
+            return;
+          } catch (x) {
+            if (!(x instanceof ApiError && x.status === 404)) break;
+          }
+        }
+        setActiveOrg(mine);
+      }
       setErr(errorKey(e));
     }
   };
@@ -326,6 +351,19 @@ export function App() {
       })
       .finally(done);
   }, [loading, token]);
+  // An invitation opened while signed out: after the sign-in the person returns to it to accept or decline.
+  useEffect(() => {
+    if (loading || !user) return; // also an account without an organisation: it answers the invitation instead of setting one up
+    try {
+      const t = sessionStorage.getItem('pendingInvite');
+      if (t) {
+        sessionStorage.removeItem('pendingInvite');
+        location.replace(`/app/join-org#${t}`);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [loading, user]);
   // "Sign in and join": back from the sign-in the person goes straight on to the meeting they asked for (pre-join or waiting
   // room) instead of the home page with the code filled in. Only when that button was pressed (a plain visit is unchanged).
   const autoJoined = useRef(false);

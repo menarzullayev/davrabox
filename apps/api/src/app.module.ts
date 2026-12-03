@@ -6,8 +6,8 @@ import { createPool } from './db/pool.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RateLimitService } from './rate-limit/service.js';
 import { loadConfig, type Config } from './config.js';
-import { AuthGuard, POOL, VERIFIER } from './auth/auth.guard.js';
-import { createVerifier } from './auth/jwt.js';
+import { AuthGuard, IDENTITY_VERIFIER, POOL, VERIFIER } from './auth/auth.guard.js';
+import { createIdentityVerifier, createVerifier } from './auth/jwt.js';
 import { MEETINGS, MeetingsController } from './meetings/meetings.controller.js';
 import { MeetingsService } from './meetings/meetings.service.js';
 import { ACTIVITY, MeController, PERSONAL_ROOM } from './meetings/me.controller.js';
@@ -29,6 +29,7 @@ import { withTenant } from './db/tenant.js';
 export const NOTIFIER = Symbol('NOTIFIER');
 export const POLICY_HOOKS = Symbol('POLICY_HOOKS');
 import { GUESTS, GuestController } from './meetings/guest.controller.js';
+import { OrgsController } from './auth/orgs.controller.js';
 import { HISTORY, HISTORY_JOB, GuestHistoryController, HistoryController, HistoryLifecycle } from './meetings/history.controller.js';
 import { HistoryRetentionJob } from './meetings/history.job.js';
 import { HistoryService } from './meetings/history.service.js';
@@ -48,7 +49,7 @@ import { AuditForwarder } from './audit/forwarder.js';
 
 import { ADMIN, AdminController, AdminGuard } from './admin/admin.controller.js';
 import { AdminService } from './admin/admin.service.js';
-import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController } from './admin/invitations.js';
+import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController, InvitationsMeController } from './admin/invitations.js';
 import { KeycloakAdmin } from './admin/identity-admin.js';
 import { SignupModule } from './signup/signup.module.js';
 import { ExtApiModule } from './ext-api/ext-api.module.js';
@@ -63,7 +64,7 @@ export const CONFIG = Symbol('CONFIG');
 
 @Module({
   imports: [RateLimitModule.forRoot(), SignupModule, ExtApiModule],
-  controllers: [MeetingsController, HistoryController, GuestHistoryController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
+  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
   providers: [
     ...recordingProviders,
     ...byokProviders,
@@ -73,6 +74,7 @@ export const CONFIG = Symbol('CONFIG');
     { provide: POOL, useFactory: (cfg: Config) => createPool(cfg.DATABASE_URL, 10), inject: [CONFIG] },
     { provide: READINESS, useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ReadinessService(pool, { livekitApiUrl: cfg.LIVEKIT_API_URL }, { rate }), inject: [POOL, CONFIG, RateLimitService] },
     { provide: VERIFIER, useFactory: (cfg: Config) => createVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [CONFIG] },
+    { provide: IDENTITY_VERIFIER, useFactory: (cfg: Config) => createIdentityVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [CONFIG] },
     {
       provide: ACTIVITY,
       useFactory: (pool: Pool, cfg: Config) => new ActivityTracker(pool, new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET, livekitClientOptions())),

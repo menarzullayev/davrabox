@@ -4,7 +4,9 @@ import type { Identity } from './jwt.js';
 import { RateLimitService } from '../rate-limit/service.js';
 
 export const VERIFIER = Symbol('VERIFIER');
+export const IDENTITY_VERIFIER = Symbol('IDENTITY_VERIFIER');
 export const POOL = Symbol('POOL');
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 export interface AuthedUser extends Identity {
   orgId: string;
@@ -18,19 +20,39 @@ export class AuthGuard implements CanActivate {
     @Inject(POOL) private readonly pool: Pool,
     // Optional so the guard still works in a module that does not import RateLimitModule (a few test harnesses).
     @Optional() @Inject(RateLimitService) private readonly rate?: RateLimitService,
+    // With X-Org the token only has to prove who the person is: an account that joined by invitation has no organisation or role in its token.
+    @Optional() @Inject(IDENTITY_VERIFIER) private readonly verifyIdentity?: (t: string) => Promise<Identity>,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest();
     const header: string | undefined = req.headers['authorization'];
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
+    const xorg = req.headers['x-org'];
+    const verify = typeof xorg === 'string' && xorg.trim() && this.verifyIdentity ? this.verifyIdentity : this.verify;
     let identity: Identity;
     try {
-      identity = await this.verify(header.slice(7));
+      identity = await verify(header.slice(7));
     } catch {
       // A bad, expired or forged token counts against the caller's address; RateLimitGuard refuses addresses over the limit.
       await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
       throw new UnauthorizedException();
+    }
+    // Multi-organisation (decision 89): X-Org names another organisation of the SAME account. The token only proves who the
+    // person is; membership, the user row and the role then come from the database. Without the header, or with the token's own
+    // organisation, nothing changes.
+    const asked = req.headers['x-org'];
+    const askedSlug = typeof asked === 'string' ? asked.trim() : '';
+    if (askedSlug && askedSlug !== identity.orgSlug) {
+      if (!SLUG_RE.test(askedSlug)) throw new ForbiddenException('not a member of this organization');
+      const m = (await this.pool.query('SELECT org_id, user_id, role, disabled FROM user_membership($1, $2)', [identity.sub, askedSlug])).rows[0] as
+        | { org_id: string; user_id: string; role: 'org_admin' | 'member'; disabled: boolean }
+        | undefined;
+      // The same answer for "no such organisation" and "not yours": a caller learns nothing about other tenants.
+      if (!m) throw new ForbiddenException('not a member of this organization');
+      if (m.disabled) throw new ForbiddenException('account is disabled');
+      req.user = { ...identity, orgSlug: askedSlug, role: m.role, orgId: m.org_id, userId: m.user_id } satisfies AuthedUser;
+      return true;
     }
     const orgName = identity.orgSlug;
     let row: { org_id: string; user_id: string; role: 'org_admin' | 'member'; disabled: boolean } | undefined;
@@ -50,6 +72,33 @@ export class AuthGuard implements CanActivate {
     if (!row) throw new UnauthorizedException();
     if (row.disabled) throw new ForbiddenException('account is disabled');
     req.user = { ...identity, role: row.role, orgId: row.org_id, userId: row.user_id } satisfies AuthedUser;
+    return true;
+  }
+}
+
+/**
+ * Who is calling, and nothing more: the token is verified but no organisation is looked up or created. For the few calls a
+ * person without any organisation may make (answering an invitation for their email, decision 94); everything else uses AuthGuard.
+ */
+@Injectable()
+export class IdentityGuard implements CanActivate {
+  constructor(
+    @Inject(VERIFIER) private readonly verify: (t: string) => Promise<Identity>,
+    // Accepts a token without an organisation or role (an account that has none yet); falls back to VERIFIER where absent (test harnesses).
+    @Optional() @Inject(IDENTITY_VERIFIER) private readonly verifyIdentity?: (t: string) => Promise<Identity>,
+    @Optional() @Inject(RateLimitService) private readonly rate?: RateLimitService,
+  ) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest();
+    const header: string | undefined = req.headers['authorization'];
+    if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
+    try {
+      req.user = await (this.verifyIdentity ?? this.verify)(header.slice(7));
+    } catch {
+      await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
+      throw new UnauthorizedException();
+    }
     return true;
   }
 }

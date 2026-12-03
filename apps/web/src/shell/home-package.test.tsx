@@ -157,15 +157,53 @@ describe('personal room card', () => {
     fireEvent.click(await screen.findByTestId('pr-regenerate-confirm'));
     await waitFor(() => expect(screen.getByTestId('pr-code').textContent).toBe('499 9999 9999'));
   });
-  it('settings send only what changed; guests are offered only within the policy', async () => {
-    const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: ROOM, policy: { requirePasscode: false, guestPolicy: 'off' as const } })) });
+  it('settings send only what changed; guests are never a setting (the room is the owner\'s, decision 102)', async () => {
+    const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: ROOM, policy: { requirePasscode: false, guestPolicy: 'waiting_room' as const } })) });
     wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={vi.fn(async () => undefined)} />);
     fireEvent.click(await screen.findByTestId('pr-edit'));
     const dlg = await screen.findByRole('dialog', { name: 'Room settings' });
     expect(within(dlg).queryByTestId('guest-mode')).toBeNull();
+    expect(dlg.textContent).toContain('anyone with the link and your passcode can join');
     fireEvent.click(within(dlg).getByTestId('pr-waiting'));
     fireEvent.submit(dlg.querySelector('form')!);
     await waitFor(() => expect(api.updatePersonalRoom).toHaveBeenCalledWith({ waitingRoom: false }));
+  });
+});
+
+describe('personal room link with the passcode (decision 99)', () => {
+  const protectedRoom = { ...ROOM, hasPasscode: true };
+  const withClipboard = () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    return writeText;
+  };
+  it('offers "Copy with passcode" only when the room has one; the first time it asks for the passcode, then the link carries it', async () => {
+    const writeText = withClipboard();
+    const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: { ...protectedRoom, code: '44444444444' }, policy: { requirePasscode: false, guestPolicy: 'off' as const } })) });
+    wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={vi.fn(async () => undefined)} />);
+    fireEvent.click(await screen.findByTestId('pr-copy-pass'));
+    const dlg = await screen.findByRole('dialog', { name: 'Link with the passcode' });
+    fireEvent.change(within(dlg).getByTestId('pr-copy-pass-input'), { target: { value: '123456' } });
+    fireEvent.submit(dlg.querySelector('form')!);
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(String(writeText.mock.calls[0]![0])).toMatch(/\/j\/44444444444#pwd=123456$/);
+  });
+  it('the passcode field is masked but is not a password input (a browser must not offer to save it as the account password)', async () => {
+    vi.stubGlobal('CSS', { supports: () => true }); // jsdom cannot mask text; real browsers that can, take this branch
+    const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: protectedRoom, policy: { requirePasscode: false, guestPolicy: 'off' as const } })) });
+    wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={vi.fn(async () => undefined)} />);
+    fireEvent.click(await screen.findByTestId('pr-edit'));
+    const input = (await screen.findByTestId('pr-passcode')) as HTMLInputElement;
+    expect(input.getAttribute('autocomplete')).toBe('off');
+    expect(input.getAttribute('data-lpignore')).toBe('true');
+    expect(input.type).toBe('text');
+    vi.unstubAllGlobals();
+  });
+  it('no passcode: no such button', async () => {
+    const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: ROOM, policy: { requirePasscode: false, guestPolicy: 'off' as const } })) });
+    wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={vi.fn(async () => undefined)} />);
+    await screen.findByTestId('pr-copy');
+    expect(screen.queryByTestId('pr-copy-pass')).toBeNull();
   });
 });
 

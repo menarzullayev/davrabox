@@ -62,14 +62,14 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
       # The ubuntu runner image ships the Android SDK; the setup action failed on 'sdkmanager tools' (run 45279337325).
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: pnpm install --frozen-lockfile
       - name: Sync Capacitor (writes capacitor.config.json with server.url)
         working-directory: apps/mobile
@@ -93,7 +93,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: davrabox-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
@@ -116,7 +116,7 @@ jobs:
         run: ./gradlew --no-daemon assembleRelease bundleRelease
       - name: Upload release artifacts
         if: env.HAS_SIGNING == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: davrabox-release
           path: |

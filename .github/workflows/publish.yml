@@ -64,7 +64,7 @@ jobs:
           mkdir -p digests
           echo "${{ steps.api.outputs.digest }}" > "digests/api-${{ matrix.arch }}"
           echo "${{ steps.web.outputs.digest }}" > "digests/web-${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: digests-${{ matrix.arch }}
           path: digests/
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: digests-*
           merge-multiple: true
