@@ -780,7 +780,9 @@ export class MeetingsService {
       canPublish: true,
       canPublishData: true,
       canUpdateOwnMetadata: false,
-      roomAdmin: manages,
+      // No LiveKit admin rights in a browser token, not even for the host: with them a client could rewrite the room policy
+      // and other participants' role attributes through LiveKit's server API (SEC-001). Moderation goes through this API.
+      roomAdmin: false,
       ...(sources ? { canPublishSources: sources } : {}),
     });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
