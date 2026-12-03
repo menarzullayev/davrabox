@@ -71,6 +71,9 @@ try {
     check('no consent badge before recording starts', (await host.page.getByTestId('rec-badge').count()) === 0 && (await mem.page.getByTestId('rec-badge').count()) === 0);
 
     await host.page.getByTestId('record').click();
+    // With "confirm before recording" on in the host's settings, the start goes through a confirmation dialog first.
+    const confirm = host.page.getByTestId('rec-confirm');
+    if (await confirm.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false)) await confirm.click();
     check('the badge appears for the host', await badgeVisible(host.page));
     check('the badge appears for the member', await badgeVisible(mem.page));
     const announced = await mem.page

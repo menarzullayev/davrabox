@@ -44,9 +44,9 @@ try {
   await a.page.waitForSelector('table.data tbody tr', { timeout: 15000 });
   check('the users table lists people with a role badge and a status badge', (await a.page.locator('table.data tbody tr .dx-badge').count()) >= 2);
 
-  await a.page.getByRole('button', { name: /Create user|Foydalanuvchi qo|Создать/ }).click();
+  await a.page.getByTestId('invite-open').click(); // "Invite colleague" is the main action; creating with a one-time password is under "Another way"
   await a.page.waitForSelector('dialog.dx-dialog[open]', { timeout: 5000 });
-  check('the create-user dialog opens as a modal', (await a.page.locator('dialog.dx-dialog[open] form').count()) === 1);
+  check('the invite dialog opens as a modal', (await a.page.locator('dialog.dx-dialog[open] form').count()) === 1);
   await a.page.keyboard.press('Escape');
   await a.page.waitForFunction(() => !document.querySelector('dialog.dx-dialog[open]'), null, { timeout: 5000 });
   check('Escape closes the dialog', true);

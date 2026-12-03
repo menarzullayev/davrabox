@@ -232,6 +232,7 @@ export function Call({
     // Browser audio DSP is on by default; the toggle below restarts the microphone with the chosen setting.
     let e2ee: ReturnType<NonNullable<typeof e2eeMod>['createE2eeRoomOptions']> | null = null;
     let room: Room;
+    const bgCamera = new Map<object, () => void>(); // stop functions of pauseCameraInBackground, per camera track
     try {
       e2ee = join.e2ee && e2eeMod && e2eeKey ? e2eeMod.createE2eeRoomOptions(e2eeKey) : null;
       room = new Room({
@@ -319,7 +320,10 @@ export function Call({
       })
       .on(RoomEvent.DataReceived, onData)
       .on(RoomEvent.LocalTrackPublished, (pub) => {
-        if (pub.source === Track.Source.Camera) pauseCameraInBackground(pub.track);
+        if (pub.source === Track.Source.Camera && pub.track) bgCamera.set(pub.track, pauseCameraInBackground(pub.track));
+      })
+      .on(RoomEvent.LocalTrackUnpublished, (pub) => {
+        if (pub.track) bgCamera.get(pub.track)?.();
       })
       .on(RoomEvent.RoomMetadataChanged, (metadata: string) => {
         setRecOn(parseRoomRecording(metadata));
@@ -403,6 +407,7 @@ export function Call({
     return () => {
       cancelled = true;
       stopCallService();
+      bgCamera.forEach((stop) => stop());
       void room.disconnect().finally(() => e2ee?.dispose());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
