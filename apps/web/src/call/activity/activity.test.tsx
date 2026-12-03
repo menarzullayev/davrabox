@@ -123,6 +123,15 @@ describe('Q&A', () => {
     expect(s.polls[0]).toMatchObject({ counts: [0, 1], voters: 1, open: true });
     expect(s.qa).toHaveLength(1);
   });
+  it('a snapshot with real epoch-millisecond times survives parsing (they are times, not counts)', () => {
+    const now = 1_796_208_352_461;
+    let s = reduceAct(EMPTY_ACT, { t: 'poll.open', poll: POLL }, host, now);
+    s = reduceAct(s, ask('q-0000001'), ann, now + 1);
+    const parsed = parseAct(JSON.stringify(snapshot(s)))!;
+    const back = reduceAct(EMPTY_ACT, parsed, host, now + 2);
+    expect(back.polls).toHaveLength(1);
+    expect(back.qa).toHaveLength(1);
+  });
   it('the lead manager is the present manager with the smallest identity', () => {
     expect(leadManager([{ id: 'z', role: 'host' }, { id: 'b', role: 'cohost' }, { id: 'a', role: 'member' }])).toBe('b');
     expect(leadManager([{ id: 'a', role: 'guest' }])).toBeNull();

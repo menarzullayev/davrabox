@@ -222,8 +222,12 @@ export class GuestService {
 
   private async meetingRow(c: PoolClient, meetingId: string): Promise<GuestMeetingRow> {
     const r = await c.query(
-      `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.guest_mode, m.host_user_id, m.cancelled_at, m.ended_at,
-              coalesce((SELECT p.guest_policy FROM org_policies p WHERE p.org_id = m.org_id), 'off') AS policy
+      // A personal room belongs to the person, not the organisation (decision 102): the organisation's guest policy does not apply,
+      // guests follow the room's own waiting room, and the passcode the owner set still guards it.
+      `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.host_user_id, m.cancelled_at, m.ended_at,
+              CASE WHEN m.personal_owner IS NOT NULL THEN (CASE WHEN m.waiting_room THEN 'waiting_room' ELSE 'open' END) ELSE m.guest_mode END AS guest_mode,
+              CASE WHEN m.personal_owner IS NOT NULL THEN 'open'
+                   ELSE coalesce((SELECT p.guest_policy FROM org_policies p WHERE p.org_id = m.org_id), 'off') END AS policy
        FROM meetings m WHERE m.id = $1`,
       [meetingId],
     );

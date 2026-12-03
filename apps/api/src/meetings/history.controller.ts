@@ -19,7 +19,7 @@ const addSchema = z
   })
   .strict();
 
-type Req = { user: { orgId: string; userId: string } };
+type Req = { user: { orgId: string; userId: string; role: string } };
 
 function wrap<T>(p: Promise<T>): Promise<T> {
   return p.catch((e) => {
@@ -43,7 +43,7 @@ export class HistoryController {
   @Post(':code/history')
   @HttpCode(200)
   add(@Req() req: Req, @Param('code') code: string, @Body() body: unknown) {
-    return wrap(this.svc.addForMember(req.user.orgId, req.user.userId, code, parse(body)));
+    return wrap(this.svc.addForMember(req.user.orgId, req.user.userId, req.user.role, code, parse(body)));
   }
 
   @Get(':code/history')

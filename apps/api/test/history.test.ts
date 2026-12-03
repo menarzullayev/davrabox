@@ -35,7 +35,7 @@ async function status(p: Promise<unknown>): Promise<number> {
   }
 }
 const say = (u: AuthedUser, code: string, payload: string, extra: { kind?: 'chat' | 'private' | 'activity' | 'board'; to?: string; enc?: boolean } = {}) =>
-  history.addForMember(u.orgId, u.userId, code, { kind: extra.kind ?? 'chat', payload, ...(extra.to ? { to: extra.to } : {}), ...(extra.enc ? { enc: true } : {}) });
+  history.addForMember(u.orgId, u.userId, u.role, code, { kind: extra.kind ?? 'chat', payload, ...(extra.to ? { to: extra.to } : {}), ...(extra.enc ? { enc: true } : {}) });
 
 beforeAll(async () => {
   host = await mkUser(slugA, `hs-host-${sfx}`, 'org_admin');
@@ -110,7 +110,7 @@ describe('call history', () => {
   it('is limited per identity', async () => {
     const m = await meetings.create(host, { waitingRoom: false, title: 'Limit' });
     const tight = new HistoryService(pool, { hit: async () => ({ allowed: false, count: 9, remaining: 0, retryAfterSec: 1 }) } as unknown as RateLimiter);
-    expect(await status(tight.addForMember(ann.orgId, ann.userId, m.code, { kind: 'chat', payload: 'x' }))).toBe(429);
+    expect(await status(tight.addForMember(ann.orgId, ann.userId, ann.role, m.code, { kind: 'chat', payload: 'x' }))).toBe(429);
   });
 
   it('stops at the per-meeting cap', async () => {
@@ -120,6 +120,21 @@ describe('call history', () => {
       [host.orgId, m.id, HISTORY_MAX_PER_MEETING],
     );
     expect(await status(say(ann, m.code, 'one too many'))).toBe(429);
+  });
+
+  it('only the host side keeps polls and the whiteboard; a newer snapshot replaces the older one', async () => {
+    const m = await meetings.create(host, { waitingRoom: false, title: 'Snapshots' });
+    expect(await status(say(ann, m.code, '{"t":"snap"}', { kind: 'activity' }))).toBe(403); // a plain member cannot
+    expect(await status(say(ann, m.code, '{}', { kind: 'board' }))).toBe(403);
+    expect(await status(history.addForGuest({ sid: '00000000-0000-4000-8000-000000000001', mid: m.id, org: host.orgId }, { kind: 'activity', payload: 'x' }))).toBe(403); // nor a guest
+    await say(host, m.code, 'v1', { kind: 'activity' });
+    await say(host, m.code, 'v2', { kind: 'activity' });
+    await say(host, m.code, 'b1', { kind: 'board' });
+    await say(ann, m.code, 'chat stays', { kind: 'chat' });
+    const items = (await history.listForMember(bob.orgId, bob.userId, m.code)).items;
+    expect(items.filter((i) => i.kind === 'activity').map((i) => i.payload)).toEqual(['v2']);
+    expect(items.filter((i) => i.kind === 'board').map((i) => i.payload)).toEqual(['b1']);
+    expect(items.filter((i) => i.kind === 'chat')).toHaveLength(1);
   });
 
   it('the hourly job deletes what is older than 24 hours and keeps the rest', async () => {

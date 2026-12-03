@@ -86,7 +86,7 @@ jobs:
           grep -q "RunAsNode is Disabled" fuses.txt
           grep -q "EnableNodeCliInspectArguments is Disabled" fuses.txt
           grep -q "OnlyLoadAppFromAsar is Enabled" fuses.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: runner.os != 'Linux'
         with:
           name: desktop-${{ runner.os }}-${{ steps.mode.outputs.signed == 'true' && 'signed' || 'UNSIGNED' }}
@@ -106,7 +106,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: assets
       - name: Refuse anything unsigned
