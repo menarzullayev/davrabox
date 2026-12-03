@@ -19,16 +19,22 @@ Camera, microphone and audio routing are the only device capabilities it asks fo
 
 | Item | Value | Source |
 |---|---|---|
-| Capacitor CLI / core / android | 8.6.2 (exact, npm `latest` on 2026-11-24) | npm registry |
-| Node.js for the CLI | 22 or newer | Capacitor 8 upgrade guide; `@capacitor/cli` `engines` is `>=22.0.0` |
-| Android Studio (only if someone opens the project) | Otter 2025.2.1 or newer | Capacitor 8 upgrade guide / support policy |
-| Android Gradle plugin | 8.13.0 | Capacitor 8 upgrade guide; set in the generated `android/build.gradle` |
-| Gradle wrapper | 8.14.3 | Capacitor 8 upgrade guide; `gradle-wrapper.properties` |
-| JDK | 21 (CI uses Temurin 21) | `capacitor/build.gradle` of `@capacitor/android` 8.6.2 sets Java source/target 21 (the upgrade guide page does not state a JDK) |
-| minSdk 24 (Android 7.0), compileSdk 36, targetSdk 36 | | Capacitor 8 upgrade guide; `android/variables.gradle` |
+| Capacitor CLI / core / android | 9.0.0 (exact, npm `latest` on 2026-12-03); `@capacitor/app` 9.0.2 | npm registry |
+| Node.js for the CLI | 24 or newer (the repo uses 26) | Capacitor 9 upgrade guide ("requires NodeJS 24 or greater") |
+| Android Studio (only if someone opens the project) | the version the Capacitor 9 upgrade guide names | Capacitor 9 upgrade guide / support policy |
+| Android Gradle plugin | 9.4.1 | Android template of `@capacitor/cli` 9.0.0; `android/build.gradle` |
+| Gradle wrapper | 9.8.2 | Android template of `@capacitor/cli` 9.0.0; `gradle-wrapper.properties` |
+| JDK | 21 (CI uses Temurin 21) | `capacitor/build.gradle` of `@capacitor/android` 9.0.0 sets Java source/target 21 |
+| minSdk 26 (Android 8.0), compileSdk 37, targetSdk 37 | | Android template of `@capacitor/cli` 9.0.0; `android/variables.gradle` |
 
-Documents: https://capacitorjs.com/docs/updating/8-0 and https://capacitorjs.com/docs/main/reference/support-policy.
-The tests read `variables.gradle` and fail if this page stops mentioning the real minSdk 24 and targetSdk 36.
+Migrated from 8.6.2 by hand (the `cap migrate` tool does not support a monorepo): the files above follow the 9.0.0
+template, the Cordova plugin module is gone (no Cordova plugins), `targetSdkVersion` comes from compileSdk (AGP 9).
+Deliberately not taken from the template: R8 for release builds (stays off until a minified release APK is checked
+on a device) and `EdgeToEdge.enable` in `MainActivity` (the system bars are driven by the ThemeBars plugin; turning
+edge-to-edge on for Android 8-14 changes the layout and needs its own device check).
+
+Documents: https://capacitorjs.com/docs/updating/9-0 and https://capacitorjs.com/docs/main/reference/support-policy.
+The tests read `variables.gradle` and fail if this page stops mentioning the real minSdk 26 and targetSdk 37.
 Google Play requires new apps and updates to target a recent API level; re-check the current deadline when publishing.
 
 ## Configuration
@@ -99,7 +105,7 @@ Secrets (GitHub Actions, never in git): `ANDROID_KEYSTORE_BASE64` (base64 of the
 - Calls need a foreground service on Android to keep the microphone alive when the app is backgrounded; the shell does
   not have one, so audio may stop when the screen turns off or the app is minimised. Test this on real devices.
 - WebView version drift: LiveKit and insertable-stream E2EE need a recent Android System WebView; very old devices
-  (Android 7 and 8 with unupdated WebView) may fail. Untested.
+  (Android 8 with an unupdated WebView; Android 7 is no longer supported since Capacitor 9) may fail. Untested.
 - Camera/microphone permission flow is Capacitor's `BridgeWebChromeClient`; it requests the Android runtime
   permission when the page calls `getUserMedia`. Whether the "denied" path reaches the message above on every Android
   version is unverified.
