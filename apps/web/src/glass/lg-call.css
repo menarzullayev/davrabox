@@ -77,9 +77,10 @@
   :root[data-style='liquid-glass'] .dv-main.with-chat { grid-template-columns: minmax(0, 1fr); }
   :root[data-style='liquid-glass'] .dv-drawer {
     position: fixed;
-    inset: auto var(--space-2) calc(env(safe-area-inset-bottom, 0rem) + var(--space-2));
+    inset: auto var(--space-2) calc(env(safe-area-inset-bottom, 0rem) + var(--space-2) + var(--kb-inset, 0rem));
     z-index: var(--z-overlay);
     height: min(62dvh, 40rem);
+    max-height: calc(var(--vvh, 100dvh) - var(--space-6));
     border: 0;
     border-radius: var(--radius-xl);
     transition: height var(--dur-spring) var(--ease-spring-calm);

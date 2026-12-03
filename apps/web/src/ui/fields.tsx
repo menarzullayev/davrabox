@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { usePrefs } from '../prefs';
 import { IconButton } from './Button';
@@ -23,7 +23,15 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   code?: boolean;
   /** Password fields get a show/hide button; set false only where the form must keep a single button (the join card, see its e2e contract). */
   reveal?: boolean;
+  /**
+   * A secret that is not an account password (a meeting passcode): masked like one, with the show/hide button, but a plain text input
+   * so that a browser's password manager does not offer to save it as the account's password. Where the browser cannot mask a text
+   * input, it stays a password input.
+   */
+  secret?: boolean;
 }
+
+const canMaskText = () => typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('-webkit-text-security', 'disc');
 
 /** The eye button of a password field: shows or hides the typed text (the label follows the page language). */
 function PasswordEye({ shown, onToggle, controls }: { shown: boolean; onToggle: () => void; controls: string }) {
@@ -43,7 +51,7 @@ function PasswordEye({ shown, onToggle, controls }: { shown: boolean; onToggle: 
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, hint, error, optionalText, code, className, id, required, type, reveal = true, ...rest },
+  { label, hint, error, optionalText, code, className, id, required, type: typeProp, reveal = true, secret, ...rest },
   ref,
 ) {
   const auto = useId();
@@ -51,10 +59,13 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   const hintId = `${fid}-hint`;
   const errId = `${fid}-err`;
   const [shown, setShown] = useState(false);
-  const isPassword = type === 'password' && reveal;
+  const masked = secret === true && canMaskText();
+  const type = secret ? (masked ? 'text' : 'password') : typeProp;
+  const isPassword = (type === 'password' || masked) && reveal;
   const input = (
     <input
       {...rest}
+      {...(masked ? { autoComplete: 'off', 'data-lpignore': 'true', 'data-1p-ignore': 'true', 'data-form-type': 'other', style: { ...rest.style, WebkitTextSecurity: shown ? 'none' : 'disc' } as CSSProperties } : {})}
       ref={ref}
       id={fid}
       type={isPassword && shown ? 'text' : type}

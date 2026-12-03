@@ -103,9 +103,11 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
           {onGuests && m.is_host ? <IconButton label={tx(lang, 'hEditGuestsAria', { title: m.title })} icon={<IconUsers />} data-testid="guests-row" onClick={() => onGuests(m)} /> : null}
           {onCancel && m.is_host && group !== 'now' ? <IconButton label={`${tx(lang, 'tlCancel')}: ${m.title}`} icon={<IconX />} data-testid="cancel-row" onClick={() => onCancel(m)} /> : null}
           <IconButton label={tx(lang, copied ? 'hLinkCopied' : 'hCopyLink')} icon={copied ? <IconCheck /> : <IconLink />} onClick={() => void copy()} />
-          <Button variant={group === 'now' ? 'primary' : 'secondary'} size="sm" loading={busy} aria-label={tx(lang, 'hJoinRowAria', { title: m.title })} onClick={() => onJoin(m)}>
-            {tx(lang, 'join')}
-          </Button>
+          {m.ended_at ? null : (
+            <Button variant={group === 'now' ? 'primary' : 'secondary'} size="sm" loading={busy} aria-label={tx(lang, 'hJoinRowAria', { title: m.title })} onClick={() => onJoin(m)}>
+              {tx(lang, 'join')}
+            </Button>
+          )}
         </div>
       </div>
     </li>

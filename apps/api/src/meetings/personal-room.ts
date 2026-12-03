@@ -29,7 +29,7 @@ export interface PersonalRoomPatch {
   guests?: GuestMode;
 }
 
-const RANK: Record<GuestMode, number> = { off: 0, waiting_room: 1, open: 2 };
+
 
 interface Row {
   id: string;
@@ -40,7 +40,7 @@ interface Row {
   guest_mode: GuestMode;
 }
 
-const view = (r: Row): PersonalRoom => ({ code: r.code, title: r.title, waitingRoom: r.waiting_room, hasPasscode: r.has_passcode, guests: r.guest_mode });
+const view = (r: Row): PersonalRoom => ({ code: r.code, title: r.title, waitingRoom: r.waiting_room, hasPasscode: r.has_passcode, guests: r.waiting_room ? 'waiting_room' : 'open' });
 
 /**
  * Personal room per member (owner decision 3): a fixed link and number, waiting room on by default, optional passcode,
@@ -66,7 +66,7 @@ export class PersonalRoomService {
     if (policy.requirePasscode && !input.passcode) throw new MeetingError(400, 'this organization requires a meeting passcode');
     const hash = input.passcode ? await argon2.hash(input.passcode, { type: argon2.argon2id }) : null;
     // Guests wait in the lobby by default when the organization lets guests in at all.
-    const guests: GuestMode = RANK[policy.guestPolicy] >= RANK.waiting_room ? 'waiting_room' : 'off';
+    const guests: GuestMode = 'waiting_room'; // stored for compatibility; joins derive guests from waiting_room (decision 102)
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         return await withTenant(this.pool, user.orgId, async (c) => {
@@ -98,7 +98,6 @@ export class PersonalRoomService {
       if (!row) throw new MeetingError(404, 'no personal room yet');
       const policy: OrgPolicies = await loadPolicies(c);
       if (patch.passcode === null && policy.requirePasscode) throw new MeetingError(400, 'this organization requires a meeting passcode');
-      if (patch.guests && RANK[patch.guests] > RANK[policy.guestPolicy]) throw new MeetingError(400, 'this organization does not allow that guest setting');
       const sets: string[] = [];
       const args: unknown[] = [row.id];
       if (patch.passcode !== undefined) {
@@ -108,10 +107,6 @@ export class PersonalRoomService {
       if (patch.waitingRoom !== undefined) {
         args.push(patch.waitingRoom);
         sets.push(`waiting_room = $${args.length}`);
-      }
-      if (patch.guests !== undefined) {
-        args.push(patch.guests);
-        sets.push(`guest_mode = $${args.length}`);
       }
       if (sets.length) {
         await c.query(`UPDATE meetings SET ${sets.join(', ')} WHERE id = $1`, args);

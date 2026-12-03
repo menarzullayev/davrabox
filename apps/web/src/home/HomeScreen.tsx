@@ -375,6 +375,7 @@ function HomeBody(props: HomeScreenProps) {
         onCreate={onCreate}
         calendar={Boolean(props.calendarToken)}
         guestMax={props.guestMax}
+        isAdmin={props.isAdmin}
         onCreated={(m, opts) => {
           const scheduled = dialog === 'schedule';
           setDialog(null);
