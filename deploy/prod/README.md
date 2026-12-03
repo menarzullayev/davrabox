@@ -57,6 +57,14 @@ docker compose --env-file .env up -d      # re-runs migrate, then recreates api/
 ```
 Migrations only move forward. To roll back the code, set the previous tag; a migration that already ran is NOT undone (there are no down migrations).
 
+## Delete an organization (or reset test data)
+
+Never delete organizations with hand-written SQL: a still-valid sign-in token would re-create the organization on its next
+request. `./delete-org.sh <slug>` prints what would go (dry run); `--yes` first writes a database dump to `backups/`, then
+deletes the organization and retires its slug (an old token now gets 403 "organization closed"). The trial mailbox record
+is kept so a deleted trial cannot be restarted with the same address; for a test/staging reset add `--forget-signup`.
+On the shared host add the overlay: `COMPOSE_EXTRA="-f docker-compose.shared-host.yml" sudo -E ./delete-org.sh <slug> --yes`.
+
 ## Rotate a secret
 Full steps for every secret, what breaks, and the incident checklist: `docs/runbook-secrets.md`. Short form: change the value in `.env`, then `docker compose --env-file .env up -d` (containers using it are recreated). Special cases:
 - `LIVEKIT_API_KEY/SECRET`: update both, restart `livekit` and `api` together; running meetings end.
