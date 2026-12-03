@@ -89,7 +89,7 @@ Waiting-room defaults and caption plans could not be confirmed on an official pa
 | 48 | AI captions, minutes, summary (uz/ru, local model on-prem) | MISSING | CODE | only the in-app help assistant (`apps/api/src/assistant/`) exists; no meeting transcription | A | 2C. Zoom disables these in E2EE; the plan does the same (4.3). |
 | 49 | Meeting-room app | MISSING | CODE | none found | A | 2C. |
 | 50 | SIP/H.323 gateway | MISSING | CODE | none found | B, C | 2C. |
-| 51 | Mobile apps: Android | PARTIAL | TEST, RUNTIME | `apps/mobile` (Capacitor 9, debug APK built in CI on PR #144); used on 2026-12-02 | A | No foreground service, so audio may stop when the screen turns off (`docs/android.md:101`); no Play Store build; R8 and edge-to-edge deliberately off. |
+| 51 | Mobile apps: Android | PARTIAL | TEST, RUNTIME | `apps/mobile` (Capacitor 9, debug APK built in CI on PR #144); used on 2026-12-02 | A | Foreground service for ongoing calls since PR #151 (microphone and camera, decision 123; device check pending); no Play Store build; R8 and edge-to-edge deliberately off. |
 | 52 | Mobile apps: iOS | MISSING | CODE | no iOS platform in `apps/mobile` | A | 2C; Apple account is in HELD.md. |
 | 53 | Whiteboard | IMPLEMENTED | RUNTIME | `Call.tsx` + history service; staging2 run 2026-12-02 | A | Already built although listed as 2C. |
 
