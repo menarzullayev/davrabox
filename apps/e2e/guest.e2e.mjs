@@ -5,6 +5,8 @@ import { chromium } from 'playwright-core';
 import { BASE } from './kc.mjs';
 import { listOptions, pickOption } from './pick.mjs';
 
+// A refused join shows the reason under its field (code, name, passcode) or above the buttons (role=alert).
+const REFUSAL = '[data-testid=signin-join-form] .dx-field__error, [data-testid=signin-join-form] [role=alert]';
 const results = [];
 const check = (name, ok, d = '') => {
   results.push(ok);
@@ -75,7 +77,10 @@ try {
   check('the meeting link pre-fills the code on the first screen', prefilled === code, prefilled);
 
   await g.getByTestId('guest-go').click();
-  check('an empty name is refused on the form', (await g.locator('[role=alert]').count()) >= 1 && (await g.getByTestId('guest-name').count()) === 1);
+  check(
+    'an empty name is refused on the form, the error is on the name field and the focus moves there',
+    (await g.getByTestId('guest-name').getAttribute('aria-invalid')) === 'true' && (await g.evaluate(() => document.activeElement?.getAttribute('data-testid'))) === 'guest-name',
+  );
   await g.getByTestId('guest-name').fill('Guest Gulnora');
   await g.getByTestId('guest-go').click();
   await g.waitForSelector('[data-testid=waiting]', { timeout: 20000 });
@@ -123,7 +128,7 @@ try {
   await g.waitForSelector('[data-testid=signin]');
   await g.getByTestId('guest-name').fill('Guest Gulnora again');
   await g.getByTestId('guest-go').click();
-  await g.waitForSelector('[role=alert]', { timeout: 15000 });
+  await g.waitForSelector(REFUSAL, { timeout: 15000 });
   check('the removed guest is refused from the same address', (await g.locator('.call, [data-testid=waiting]').count()) === 0);
 
   // Policy off: a fresh guest is refused with the "not found" answer, and the host's option disappears.
@@ -134,8 +139,8 @@ try {
   await g2.waitForSelector('[data-testid=signin]', { timeout: 30000 });
   await g2.getByTestId('guest-name').fill('Late Guest');
   await g2.getByTestId('guest-go').click();
-  await g2.waitForSelector('[role=alert]', { timeout: 15000 });
-  check('with the policy off a guest is refused as if the meeting did not exist', (await g2.locator('[role=alert]').innerText()).length > 0 && (await g2.locator('.call, [data-testid=waiting]').count()) === 0);
+  await g2.waitForSelector(REFUSAL, { timeout: 15000 });
+  check('with the policy off a guest is refused as if the meeting did not exist', (await g2.locator(REFUSAL).first().innerText()).length > 0 && (await g2.locator('.call, [data-testid=waiting]').count()) === 0);
   await g2ctx.close();
 } catch (e) {
   check('unexpected error', false, String(e));

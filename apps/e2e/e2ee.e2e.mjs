@@ -48,7 +48,8 @@ async function open(username, password, label, url = BASE + '/app') {
   await page.fill('#username', username);
   await page.fill('#password', password);
   await page.click('#kc-login');
-  await page.waitForSelector('.home', { timeout: 30000 });
+  // "Sign in and join" goes straight on to the meeting after sign-in; the plain app ends at the home screen.
+  await page.waitForSelector('.home, .call', { timeout: 30000 });
   return { ctx, page, sockets };
 }
 const joinByCode = async (page, text) => {
@@ -116,7 +117,7 @@ try {
   await host.page.locator('label:has([data-testid=e2ee-toggle])').click();
   await host.page.getByRole('button', { name: /Create|Yaratish|Создать/ }).click();
   const link = await host.page.locator('[data-testid=e2ee-link]').inputValue({ timeout: 15000 });
-  const m = /^(https?:\/\/[^/]+)\/app\?join=(\d{11,12})#k=([A-Za-z0-9_-]{43})$/.exec(link);
+  const m = /^(https?:\/\/[^/]+)\/j\/(\d{11,12})#k=([A-Za-z0-9_-]{43})$/.exec(link); // the short link (decision 60)
   check('the host gets a full link with the key after #', !!m, link.replace(/#k=.*/, '#k=<hidden>'));
   const code = m?.[2] ?? '';
   key = m?.[3] ?? '';
@@ -132,11 +133,10 @@ try {
 
   // 2. A member follows the link (signing in on the way).
   const mem = await open(member.username, member.password, 'member', link);
-  // open() ends at .home after sign-in: the code must be pre-filled from the link and the key kept through the redirect.
-  check('after sign-in the join field holds the code from the link', (await mem.page.locator('[data-testid=join-form] input[inputmode=numeric]').inputValue()).replace(/\D/g, '') === code);
-  check('the address bar does not keep the key', !mem.page.url().includes(key));
-  await mem.page.locator('[data-testid=join-form]').getByRole('button').click();
+  // After sign-in the member goes straight into the meeting from the link: the code and the key survived the redirect.
   await waitCall(mem.page);
+  check('after sign-in the member is taken into the meeting from the link', true);
+  check('the address bar does not keep the key', !mem.page.url().includes(key));
   await mem.page.waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]').length >= 2, null, { timeout: 40000 });
   await mem.page.waitForFunction(() => Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).some((t) => (t.querySelector('video')?.videoWidth ?? 0) > 0), null, { timeout: 40000 });
   const alive = await remoteVideoAlive(mem.page);

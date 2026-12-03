@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import { createHash, randomBytes } from 'node:crypto';
 import { BASE, createUser } from './kc.mjs';
 
+const SECRET = 'input[type=password], input[data-1p-ignore]'; // passcode fields are masked text inputs where the browser can mask (PR #143)
 const results = [];
 const check = (name, ok, d = '') => {
   results.push(ok);
@@ -35,7 +36,7 @@ const joinByCode = async (page, code, pass) => {
   await form.locator('input[inputmode=numeric]').fill(code);
   if (pass) {
     await form.locator('[data-testid=join-passcode-toggle]').check(); // the passcode field is hidden until asked for
-    await form.locator('input[type=password]').fill(pass);
+    await form.locator(SECRET).fill(pass);
   }
   await form.getByRole('button').click();
 };
@@ -52,7 +53,7 @@ try {
   const title = `Files ${Date.now()}`;
   await host.page.getByTestId('new-meeting').click();
   await host.page.fill('[data-testid=meeting-title]', title);
-  await host.page.locator('input[type=password][minlength]').fill('files-pass-1');
+  await host.page.locator('dialog[open]').locator(SECRET).fill('files-pass-1');
   await host.page.getByTestId('waiting-room').uncheck();
   await host.page.getByRole('button', { name: /Create|Yaratish|Создать/ }).click();
   await host.page.waitForSelector(`li:has-text("${title}")`);

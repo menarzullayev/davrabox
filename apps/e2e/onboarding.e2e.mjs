@@ -111,7 +111,7 @@ try {
   await page.waitForSelector(`li:has-text("First ${tag}")`, { timeout: 15000 });
   await page.waitForFunction(() => document.querySelector('[data-testid=gs-step-meeting]')?.hasAttribute('data-done'), null, { timeout: 10000 });
   check('"Open your first meeting" ticks itself after creating one', await isDone(page, 'meeting'));
-  check('the invite and guest-policy steps lead to the administration sections', (await page.getByTestId('gs-action-invite').getAttribute('href')) === '/admin#users' && (await page.getByTestId('gs-action-guests').getAttribute('href')) === '/admin#policies');
+  check('the invite and guest-policy steps lead to the administration sections', (await page.getByTestId('gs-action-invite').getAttribute('href')) === '/admin?invite=1#users' && (await page.getByTestId('gs-action-guests').getAttribute('href')) === '/admin#policies');
 
   // The verification link from the real email, opened in the same browser: the address becomes verified.
   if (verify) {

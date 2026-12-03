@@ -20,6 +20,7 @@ function findChromium() {
   return exe;
 }
 
+const SECRET = 'input[type=password], input[data-1p-ignore]'; // passcode fields are masked text inputs where the browser can mask (PR #143)
 const results = [];
 function check(name, ok, detail = '') {
   results.push({ name, ok });
@@ -62,7 +63,7 @@ try {
   const meetingPass = 'e2e-pass-123';
   await admin.page.getByTestId('new-meeting').click();
   await admin.page.fill('[data-testid=meeting-title]', title);
-  await admin.page.fill('input[type=password][minlength]', meetingPass);
+  await admin.page.locator('dialog[open]').locator(SECRET).fill(meetingPass);
   await admin.page.getByRole('button', { name: /Create|Yaratish|Ð¡Ð¾Ð·Ð´Ð°Ñ‚ÑŒ/ }).click();
   await admin.page.waitForSelector(`li:has-text("${title}")`);
   const code = (await admin.page.locator(`li:has-text("${title}") .code`).innerText()).replace(/\D/g, '');
@@ -76,15 +77,15 @@ try {
   // Wrong passcode is refused with a visible error, no call screen.
   await user.page.fill('input[inputmode=numeric]', code);
   // The passcode field is hidden until the "I have a passcode" checkbox is ticked (critic D-13).
-  check('the join card hides the passcode field until asked', (await user.page.locator('[data-testid=join-form] input[type=password]').count()) === 0);
+  check('the join card hides the passcode field until asked', (await user.page.locator('[data-testid=join-form]').locator(SECRET).count()) === 0);
   await user.page.locator('[data-testid=join-passcode-toggle]').check();
-  await user.page.locator('[data-testid=join-form]').locator('input[type=password]').fill('definitely-wrong');
+  await user.page.locator('[data-testid=join-form]').locator(SECRET).fill('definitely-wrong');
   await user.page.locator('[data-testid=join-form]').getByRole('button').click();
   await user.page.waitForSelector('[role=alert]', { timeout: 10000 });
   check('wrong passcode is rejected and shown to the user', (await user.page.locator('.call').count()) === 0);
 
   // Correct passcode joins.
-  await user.page.locator('[data-testid=join-form]').locator('input[type=password]').fill(meetingPass);
+  await user.page.locator('[data-testid=join-form]').locator(SECRET).fill(meetingPass);
   await user.page.locator('[data-testid=join-form]').getByRole('button').click();
   // The waiting room is on by default: the member waits, the host admits from the call screen.
   await user.page.waitForSelector('[data-testid=waiting]', { timeout: 20000 });

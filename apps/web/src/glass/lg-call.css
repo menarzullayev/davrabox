@@ -31,9 +31,9 @@
 :root[data-style='liquid-glass'] .dv-topbar .dv-mark { display: none; }
 :root[data-style='liquid-glass'] .dv-topbar .dv-title {
   flex: 0 1 auto;
-  display: flex;
-  align-items: center;
+  display: block; /* not flex: the ellipsis of a long meeting name only works on a block box */
   height: 2.5rem;
+  line-height: 2.5rem;
   padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
   background: var(--glass-sheen), var(--glass-clear);
@@ -112,7 +112,7 @@
 @media (max-width: 639px) {
   :root[data-style='liquid-glass'] .dv-call { --lg-top: calc(env(safe-area-inset-top, 0rem) + 3.25rem); --lg-bottom: calc(env(safe-area-inset-bottom, 0rem) + 4.75rem); --lg-overlap: 1.5rem; }
   :root[data-style='liquid-glass'] .dv-call > .dv-topbar { padding-inline: var(--space-2); gap: var(--space-1); }
-  :root[data-style='liquid-glass'] .dv-topbar .dv-title { min-width: 0; height: 2.25rem; padding: 0 var(--space-3); font-size: var(--text-sm); }
+  :root[data-style='liquid-glass'] .dv-topbar .dv-title { min-width: 0; height: 2.25rem; line-height: 2.25rem; padding: 0 var(--space-3); font-size: var(--text-sm); }
   :root[data-style='liquid-glass'] .dv-topbar :is(.dv-pill, .dv-lock) { height: 2.25rem; min-height: 2.25rem; padding: 0 var(--space-2); }
   :root[data-style='liquid-glass'] .dv-call > .dv-controls { padding-inline: var(--space-2); }
   :root[data-style='liquid-glass'] .dv-controls .dv-toolbar { width: 100%; justify-content: space-between; gap: 0; padding: var(--space-1) var(--space-2); }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { t, type Lang } from '../i18n';
 import { Alert, Button, ConnectingRing, Davra, IconChevronRight, Logo, LogoMark, TextField, type ThemeChoice } from '../ui';
 import { extractKeyFromText, storeKey } from '../e2ee/keys';
@@ -45,6 +45,12 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
   /** A failed join, tied to the field it is about so it shows under that field, like the validation errors do. */
   const [guestErr, setGuestErr] = useState<{ field: 'code' | 'name' | 'pass' | 'form'; msg: string } | undefined>();
   const clearErr = (f: 'code' | 'name' | 'pass') => setGuestErr((e) => (e?.field === f ? undefined : e));
+  const joinFormRef = useRef<HTMLFormElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  // Errors show under their field without an alert: after a try, the focus moves to the first wrong field so screen readers read the error with the label.
+  useEffect(() => {
+    if (attempt) joinFormRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [attempt, guestErr]);
   const [busy, setBusy] = useState(false);
   const parsed = useMemo(() => parseJoinInput(value), [value]);
   const error =
@@ -67,6 +73,7 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
   const asGuest = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    setAttempt((n) => n + 1);
     const code = takeCode();
     if (!code) return;
     if (!onGuestJoin) {
@@ -173,7 +180,7 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
               <h2 className="si__card-title" id="si-join-h">
                 {tx(lang, 'hJoinTitle')}
               </h2>
-              <form className="si__join" onSubmit={asGuest} noValidate data-testid="signin-join-form">
+              <form ref={joinFormRef} className="si__join" onSubmit={asGuest} noValidate data-testid="signin-join-form">
                 <TextField
                   label={tx(lang, 'hJoinLabel')}
                   code

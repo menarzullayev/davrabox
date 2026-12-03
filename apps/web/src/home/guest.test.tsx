@@ -72,6 +72,7 @@ describe('sign-in screen: two steps', () => {
     await userEvent.click(screen.getByTestId('guest-go'));
     expect(screen.getByText(/Enter a name/i)).toBeTruthy();
     expect(screen.getByTestId('guest-name').getAttribute('aria-invalid')).toBe('true'); // the error belongs to the name field
+    expect(document.activeElement).toBe(screen.getByTestId('guest-name')); // focus moves there, so screen readers read the error
     expect(p.onGuestJoin).not.toHaveBeenCalled();
     const name = screen.getByTestId('guest-name') as HTMLInputElement;
     expect(name.maxLength).toBe(60);
