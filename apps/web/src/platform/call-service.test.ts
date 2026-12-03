@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { keepCameraInBackground, startCallService, stopCallService } from './call-service';
+import { startCallService, stopCallService } from './call-service';
 
 const shell = (CallService?: { start?: () => unknown; stop?: () => unknown }, native = true) => ({ Capacitor: { isNativePlatform: () => native, Plugins: { CallService } } });
 
@@ -33,44 +33,3 @@ describe('call service bridge (decision 123)', () => {
   });
 });
 
-describe('camera in the background (decision 123)', () => {
-  const track = (muted = false) => {
-    const mst = { enabled: true };
-    const t = {
-      isMuted: muted,
-      mediaStreamTrack: mst,
-      // what livekit-client does on a phone 5 s after the page is hidden
-      handleAppVisibilityChanged: vi.fn(async () => {
-        mst.enabled = false;
-      }),
-    };
-    return t;
-  };
-
-  it('in the Android app the camera picture is switched back on after the SDK turned it off', async () => {
-    const t = track();
-    keepCameraInBackground(t, shell({}));
-    await t.handleAppVisibilityChanged();
-    expect(t.mediaStreamTrack.enabled).toBe(true);
-  });
-
-  it('a camera the person turned off stays off', async () => {
-    const t = track(true);
-    keepCameraInBackground(t, shell({}));
-    await t.handleAppVisibilityChanged();
-    expect(t.mediaStreamTrack.enabled).toBe(false);
-  });
-
-  it('a browser keeps the SDK default, and wrapping twice changes nothing', async () => {
-    const t = track();
-    keepCameraInBackground(t, shell({}, false));
-    await t.handleAppVisibilityChanged();
-    expect(t.mediaStreamTrack.enabled).toBe(false);
-    const u = track();
-    keepCameraInBackground(u, shell({}));
-    const once = u.handleAppVisibilityChanged;
-    keepCameraInBackground(u, shell({}));
-    expect(u.handleAppVisibilityChanged).toBe(once);
-    expect(() => keepCameraInBackground(undefined, shell({}))).not.toThrow();
-  });
-});

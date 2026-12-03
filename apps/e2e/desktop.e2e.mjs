@@ -17,7 +17,14 @@ const check = (name, ok, d = '') => {
 };
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
-const APP_URL = process.env.DESKTOP_E2E_URL ?? 'https://davrabox.bugvector.uz';
+// No default: the test creates a user in the local Keycloak and signs in with it, so it must only ever point at a host
+// served by that same stack (a public test host in front of it). A default pointed at another server would send the
+// e2e user's password there.
+const APP_URL = process.env.DESKTOP_E2E_URL;
+if (!APP_URL) {
+  console.log('SKIPPED  desktop e2e: set DESKTOP_E2E_URL to the public HTTPS test host of the local stack (valid certificate)');
+  process.exit(0);
+}
 const desktopDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'desktop');
 const electronPath = createRequire(join(desktopDir, 'package.json'))('electron');
 
