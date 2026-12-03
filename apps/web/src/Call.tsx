@@ -32,7 +32,8 @@ import { E2eeGate } from './e2ee/E2eeGate';
 import { loadStoredKey, storeKey } from './e2ee/keys';
 import type { ChatLineView, ManageActions, PanelId, ParticipantView, Quality, RecordingItem } from './call/types';
 import { mediaErrorText } from './platform/capacitor';
-import { keepCameraInBackground, startCallService, stopCallService } from './platform/call-service';
+import { startCallService, stopCallService } from './platform/call-service';
+import { pauseCameraInBackground } from './call/background-camera';
 import { useBackLayer } from './platform/back';
 import { holdUpdates } from './platform/update-check';
 
@@ -318,7 +319,7 @@ export function Call({
       })
       .on(RoomEvent.DataReceived, onData)
       .on(RoomEvent.LocalTrackPublished, (pub) => {
-        if (pub.source === Track.Source.Camera) keepCameraInBackground(pub.track);
+        if (pub.source === Track.Source.Camera) pauseCameraInBackground(pub.track);
       })
       .on(RoomEvent.RoomMetadataChanged, (metadata: string) => {
         setRecOn(parseRoomRecording(metadata));
