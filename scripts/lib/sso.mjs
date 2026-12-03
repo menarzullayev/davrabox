@@ -156,9 +156,12 @@ export function validateLdapConfig(raw) {
     throw new ConfigError('plain ldap:// without startTls would send the bind password in clear text; use ldaps://, set startTls, or allowInsecureLdap for a local test');
   }
   if (connectionUrl.startsWith('ldaps://') && startTls) throw new ConfigError('startTls cannot be combined with ldaps://');
+  // One "attr=value" per comma-separated part, checked part by part: linear time on any input (the single regex this replaces
+  // could backtrack exponentially on crafted strings, CodeQL js/redos).
+  const validDn = (v) => v.split(',').every((part, i) => /^[^=,]+=[^,]+$/.test(i === 0 ? part : part.replace(/^\s+/, '')));
   const dn = (key, required) => {
     const v = r.str(key, { required });
-    if (v !== undefined && !/^[^=,]+=[^,]+(,\s*[^=,]+=[^,]+)*$/.test(v)) throw new ConfigError(`${key} is not a valid DN`);
+    if (v !== undefined && !validDn(v)) throw new ConfigError(`${key} is not a valid DN`);
     return v;
   };
   const adminGroups = r.list('adminGroups');

@@ -41,4 +41,12 @@ export SMTP_HOST="${SMTP_HOST:-127.0.0.1}"
 export SMTP_PORT="${SMTP_PORT:-51025}"
 export CLAMAV_HOST="127.0.0.1"
 export CLAMAV_PORT="53310"
-unset _root
+# Node scripts (e2e) trust the local Caddy root CA instead of turning certificate checks off. The public certificate is
+# copied once from the Caddy container into a git-ignored file.
+_ca="$_root/deploy/compose/.caddy-local-root.crt"
+if [ ! -s "$_ca" ] && command -v docker >/dev/null 2>&1; then
+  # One quoted sh -c argument, so Git Bash on Windows does not rewrite the container path into a Windows path.
+  MSYS_NO_PATHCONV=1 docker exec davra-caddy sh -c 'cat /data/caddy/pki/authorities/local/root.crt' >"$_ca" 2>/dev/null || rm -f "$_ca"
+fi
+[ -s "$_ca" ] && export NODE_EXTRA_CA_CERTS="$_ca"
+unset _root _ca

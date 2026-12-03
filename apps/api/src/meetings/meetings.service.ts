@@ -214,7 +214,8 @@ export class MeetingsService {
       // The attempt is counted atomically BEFORE the hash is checked. Checking "is blocked" first and recording the failure
       // afterwards leaves a gap in which any number of parallel guesses all pass the check (measured: 40 of 40).
       if (!(await this.limiter.hit(key)).allowed) throw new MeetingError(429, 'too many attempts, try again later');
-      const ok = passcode ? await argon2.verify(meeting.passcode_hash, passcode) : false;
+      // Always verified, as for guests: an empty guess simply fails, and the answer time does not show whether one was sent.
+      const ok = await argon2.verify(meeting.passcode_hash, passcode ?? '');
       if (!ok) throw new MeetingError(403, 'wrong passcode');
     }
     await this.limiter.reset(key);

@@ -1,7 +1,8 @@
 // Keycloak admin helpers for e2e tests (local dev stack only).
 import { randomBytes } from 'node:crypto';
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // Caddy internal CA, local dev stack only
+// Certificates are always checked. The local stack's Caddy root CA is trusted through NODE_EXTRA_CA_CERTS, which
+// scripts/devenv.sh exports; source it before running an e2e suite.
 export const BASE = process.env.E2E_BASE_URL ?? 'https://localhost:8443';
 // Keycloak admin calls go to the internal direct port, never through the public domain (blocked at the edge).
 // The LAN address comes before KEYCLOAK_ADMIN_URL (loopback since #106): the SSO broker test hands this URL to Keycloak

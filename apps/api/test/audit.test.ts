@@ -333,7 +333,7 @@ describe('GET /v1/admin/audit/export', () => {
     await svc.export(adminA, 'csv', {}).catch(() => undefined);
     const after = await admin.query("SELECT count(*)::int AS n FROM audit_log WHERE org_id = $1 AND action = 'audit.export'", [adminA.orgId]);
     expect(after.rows[0].n).toBe(before.rows[0].n); // a refused export is not recorded as an export
-    const ok = await svc.export(adminA, 'csv', { action: 'literal*star'.replace('*', '') });
+    const ok = await svc.export(adminA, 'csv', { action: 'literal*star'.replaceAll('*', '') });
     expect(ok.contentType).toContain('csv');
   });
 
