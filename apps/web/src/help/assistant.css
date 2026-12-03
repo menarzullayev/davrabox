@@ -18,6 +18,10 @@
     .as-launch .as-launch__label { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* The device test has its own sticky "Finish the check" and a help link: the launcher sat on top of that button (device test 2026-12-02). */
     body:has(.dv-page) .as-launch { display: none; }
+    /* Pages with the tab bar open the assistant from "More" (LT-7: the button covered the right end of full-width buttons);
+       elsewhere it steps aside while the keyboard is up (it covered "Join as a guest" while typing a name). */
+    body:has(.hm-tabbar) .as-launch,
+    body:has(:is(input, textarea):focus):not(:has(.as-panel)) .as-launch { display: none; }
     /* 44px and 8px from the edge: at 56px / 16px it covered the right end of the primary button on the home screen (device test 2026-12-02). */
     .as-launch { min-width: var(--target-coarse); min-height: var(--target-coarse); width: var(--target-coarse); height: var(--target-coarse); padding: 0; inset-inline-end: max(var(--space-2), env(safe-area-inset-right, 0rem)); }
   }

@@ -69,9 +69,10 @@
   @media (max-width: 1279px) {
     .sh:not([data-section='admin']) { --sh-panel-w: 4.25rem; }
     .sh:not([data-section='admin']) .sh-body { gap: var(--space-5); }
-    .sh:not([data-section='admin']) .sh-link { justify-content: center; padding: 0; }
-    .sh:not([data-section='admin']) .sh-link--sub { padding: 0; }
-    .sh:not([data-section='admin']) .sh-link__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* Only the side panel becomes a rail: the phone "More" sheet keeps its names (they were hidden there too). */
+    .sh:not([data-section='admin']) .sh-panel .sh-link { justify-content: center; padding: 0; }
+    .sh:not([data-section='admin']) .sh-panel .sh-link--sub { padding: 0; }
+    .sh:not([data-section='admin']) .sh-panel .sh-link__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
 
   /* Phones: no panel (the tab bar takes over); in the admin console the panel becomes a strip of its sections. */
@@ -114,6 +115,8 @@
     .sh .dx-toasts { bottom: calc(env(safe-area-inset-bottom, 0rem) + 5.5rem); }
   }
   .sh-more .sh-link { min-height: 3rem; font-size: var(--text-base); color: var(--text); }
+  .sh-more .dx-btn.sh-more__btn { width: 100%; justify-content: flex-start; padding: 0 var(--space-3); border: 0; box-shadow: none; }
+  .sh-more .sh-more__btn .dx-btn__label { gap: var(--space-3); } /* same icon-to-name space as the link rows */
 
   @media (prefers-reduced-motion: reduce) { .sh-link { transition: none; } }
   @media (forced-colors: active) {
