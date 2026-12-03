@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { GuestMode, PersonalRoom, PersonalRoomView } from '../api';
+import type { PersonalRoom, PersonalRoomView } from '../api';
 import { t, type Lang } from '../i18n';
 import { Alert, Badge, Button, Checkbox, Dialog, IconCopy, IconLock, IconRefresh, IconSettings, IconUnlock, IconUsers, Skeleton, Switch, TextField, useToast } from '../ui';
-import { GuestModeSelect } from './GuestModeSelect';
 import type { HomeApi } from './homeApi';
+import { rememberPasscode, storedPasscode } from './link-passcode';
 import { formatCode } from './logic';
 import { copyJoinLink } from './Timeline';
 import { tx } from './text';
+import { PhoneFold } from './PhoneFold';
 
 export interface PersonalRoomCardProps {
   lang: Lang;
@@ -29,6 +30,9 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
   const [editing, setEditing] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [joining, setJoining] = useState(false);
+  // "Copy with passcode": the server keeps only a hash, so after a reload the owner types the passcode once more for the link.
+  const [askPass, setAskPass] = useState(false);
+  const [askValue, setAskValue] = useState('');
 
   const load = useCallback(() => {
     setFailed(false);
@@ -65,7 +69,9 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
       if (busy) return;
       setBusy(true);
       try {
-        setRoom(await api.ensurePersonalRoom({ title: tx(lang, 'prNameTemplate', { name: name || t(lang, 'appName') }).slice(0, 200), ...(setupPass ? { passcode: setupPass } : {}) }));
+        const created = await api.ensurePersonalRoom({ title: tx(lang, 'prNameTemplate', { name: name || t(lang, 'appName') }).slice(0, 200), ...(setupPass ? { passcode: setupPass } : {}) });
+        if (setupPass) rememberPasscode(created.code, setupPass);
+        setRoom(created);
       } catch {
         toast({ tone: 'danger', title: tx(lang, 'prSaveFailed') });
       } finally {
@@ -74,18 +80,20 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
     };
     return (
       <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
+        <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold">
         <h2 className="hm-card__title" id="hm-pr-h">
           {tx(lang, 'prTitle')}
         </h2>
         <p className="hm-card__lead">{tx(lang, 'prSetupLead')}</p>
         <form className="hm-pr__setup" onSubmit={(e) => void create(e)}>
           {needPass ? (
-            <TextField label={t(lang, 'passcode')} type="password" required minLength={6} maxLength={64} autoComplete="new-password" hint={tx(lang, 'prPasscodeRequired')} value={setupPass} onChange={(e) => setSetupPass(e.target.value)} data-testid="pr-setup-passcode" />
+            <TextField label={t(lang, 'passcode')} secret required minLength={6} maxLength={64} autoComplete="new-password" hint={tx(lang, 'prPasscodeRequired')} value={setupPass} onChange={(e) => setSetupPass(e.target.value)} data-testid="pr-setup-passcode" />
           ) : null}
           <Button type="submit" variant="secondary" loading={busy} data-testid="pr-setup">
             {tx(lang, 'prSetup')}
           </Button>
         </form>
+        </PhoneFold>
       </section>
     );
   }
@@ -93,6 +101,18 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
   const copy = async () => {
     const ok = await copyJoinLink(location.origin, room.code);
     toast(ok ? { tone: 'success', title: tx(lang, 'hLinkCopied') } : { tone: 'danger', title: tx(lang, 'hCopyFailed') });
+  };
+  const copyWithPass = async () => {
+    if (storedPasscode(room.code)) await copy();
+    else setAskPass(true);
+  };
+  const confirmPass = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!askValue) return;
+    rememberPasscode(room.code, askValue);
+    setAskValue('');
+    setAskPass(false);
+    await copy();
   };
   const enter = async () => {
     setJoining(true);
@@ -118,6 +138,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
 
   return (
     <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
+      <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold" extra={<strong className="dx-tabular">{formatCode(room.code)}</strong>}>
       <div className="hm-pr__head">
         <div>
           <h2 className="hm-card__title" id="hm-pr-h">
@@ -150,11 +171,38 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
         <Button variant="secondary" icon={<IconCopy size={18} />} data-testid="pr-copy" onClick={() => void copy()}>
           {tx(lang, 'prCopy')}
         </Button>
+        {room.hasPasscode ? (
+          <Button variant="secondary" icon={<IconLock size={18} />} data-testid="pr-copy-pass" onClick={() => void copyWithPass()}>
+            {tx(lang, 'prCopyPass')}
+          </Button>
+        ) : null}
         <Button variant="ghost" icon={<IconRefresh size={18} />} data-testid="pr-regenerate" onClick={() => setConfirmRegen(true)}>
           {tx(lang, 'prRegenerate')}
         </Button>
       </div>
+      </PhoneFold>
 
+      <Dialog
+        open={askPass}
+        onClose={() => setAskPass(false)}
+        closeLabel={t(lang, 'uiClose')}
+        title={tx(lang, 'prCopyPassTitle')}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAskPass(false)}>
+              {t(lang, 'cancel')}
+            </Button>
+            <Button variant="primary" type="submit" form="pr-copy-pass-form" data-testid="pr-copy-pass-go">
+              {tx(lang, 'prCopyPass')}
+            </Button>
+          </>
+        }
+      >
+        <form id="pr-copy-pass-form" className="hm-new__form" onSubmit={(e) => void confirmPass(e)}>
+          <p className="hm-new__lead">{tx(lang, 'prCopyPassBody')}</p>
+          <TextField label={tx(lang, 'prPasscode')} secret maxLength={64} value={askValue} data-testid="pr-copy-pass-input" onChange={(e) => setAskValue(e.target.value)} />
+        </form>
+      </Dialog>
       <Dialog
         open={confirmRegen}
         onClose={() => setConfirmRegen(false)}
@@ -184,7 +232,7 @@ interface RoomSettingsDialogProps {
   room: PersonalRoom;
   policy: PersonalRoomView['policy'];
   onClose: () => void;
-  onSave: (patch: { passcode?: string | null; waitingRoom?: boolean; guests?: GuestMode }) => Promise<void>;
+  onSave: (patch: { passcode?: string | null; waitingRoom?: boolean }) => Promise<void>;
 }
 
 const FORM = 'hm-pr-form';
@@ -194,7 +242,6 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
   const [waiting, setWaiting] = useState(room.waitingRoom);
   const [pass, setPass] = useState('');
   const [remove, setRemove] = useState(false);
-  const [guests, setGuests] = useState<GuestMode>(room.guests);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -203,18 +250,16 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
     setWaiting(room.waitingRoom);
     setPass('');
     setRemove(false);
-    setGuests(room.guests);
     setFailed(false);
   }, [open, room]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const patch: { passcode?: string | null; waitingRoom?: boolean; guests?: GuestMode } = {};
+    const patch: { passcode?: string | null; waitingRoom?: boolean } = {};
     if (waiting !== room.waitingRoom) patch.waitingRoom = waiting;
     if (pass) patch.passcode = pass;
     else if (remove) patch.passcode = null;
-    if (policy.guestPolicy !== 'off' && guests !== room.guests) patch.guests = guests;
     if (Object.keys(patch).length === 0) {
       onClose();
       return;
@@ -223,6 +268,8 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
     setFailed(false);
     try {
       await onSave(patch);
+      // The server keeps only a hash: this tab remembers the new passcode so "copy link" can carry it (until the page is reloaded).
+      if (pass) rememberPasscode(room.code, pass);
       toast({ tone: 'success', title: tx(lang, 'prSaved') });
       onClose();
     } catch {
@@ -254,7 +301,7 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
         <Switch label={tx(lang, 'prWaiting')} hint={tx(lang, 'hNewWaitingHint')} checked={waiting} data-testid="pr-waiting" onChange={(e) => setWaiting(e.target.checked)} />
         <TextField
           label={tx(lang, 'prPasscode')}
-          type="password"
+          secret
           minLength={6}
           maxLength={64}
           autoComplete="new-password"
@@ -265,12 +312,7 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
           onChange={(e) => setPass(e.target.value)}
         />
         {room.hasPasscode && !policy.requirePasscode ? <Checkbox label={tx(lang, 'prPasscodeRemove')} checked={remove} data-testid="pr-passcode-remove" onChange={(e) => setRemove(e.target.checked)} /> : null}
-        {policy.guestPolicy !== 'off' ? (
-          <>
-            <GuestModeSelect lang={lang} value={guests} max={policy.guestPolicy} onChange={setGuests} />
-            <p className="hm-card__lead">{tx(lang, 'prGuestsNote')}</p>
-          </>
-        ) : null}
+        <p className="hm-card__lead">{tx(lang, 'prGuestsNote')}</p>
       </form>
     </Dialog>
   );

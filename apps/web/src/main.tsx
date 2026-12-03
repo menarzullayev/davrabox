@@ -1,7 +1,8 @@
+import { installKeyboardInset } from './ui/keyboard-inset';
 import { BootScreen } from './ui/BootScreen';
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { isHelpPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyJoinRedirect } from './routes';
+import { isHelpPath, isJoinOrgPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyJoinRedirect } from './routes';
 import '@davrabox/design-tokens/tokens.css';
 import './fonts.css';
 import './styles.css';
@@ -11,10 +12,14 @@ import './shell/shell.css';
 import './profile/profile.css';
 import './glass/liquid-glass.css';
 import { initErrorTracking } from './observability/errorTracking';
+import { initRawLog } from './observability/rawlog';
 import { watchDesktopTitleBar, watchSystemBars } from './platform/system-bars';
 import { watchBackButton } from './platform/back-button';
 import { watchForUpdates } from './platform/update-check';
 import { watchGlass } from './glass/runtime';
+
+// Device test log: inert unless this device was opened with ?rawlog=<token> (docs/rawlog.md). Must run before the redirects below.
+initRawLog();
 
 // Error tracking (GlitchTip) is off unless the deployment serves a DSN in /runtime-config.json; see docs/observability.md.
 void initErrorTracking();
@@ -43,9 +48,10 @@ const isAdminLab = AdminLab !== null && location.pathname.replace(/\/+$/, '') ==
 const legacy = legacyJoinRedirect(location);
 if (legacy) location.replace(legacy);
 // The application (call SDK, admin, OIDC) is a chunk of its own, so a visitor of the landing page does not download it.
-const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
+const App = lazy(() => import('./AppWithData'));
 const Landing = lazy(() => import('./landing/Landing'));
 const Signup = lazy(() => import('./landing/Signup'));
+const JoinOrg = lazy(() => import('./landing/JoinOrg'));
 // /privacy and /terms: static legal pages (a lazy chunk of their own, no sign-in, no backend call).
 const PrivacyPage = lazy(() => import('./privacy/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 // /help: the help centre (FAQ, guides, help assistant), a lazy chunk of its own like the legal pages.
@@ -54,12 +60,14 @@ const isHelp = isHelpPath(location.pathname);
 const legalKind = isPrivacyPath(location.pathname) ? 'privacy' : isTermsPath(location.pathname) ? 'terms' : null;
 const isLanding = !legacy && isLandingPath(location.pathname);
 const isSignup = isSignupPath(location.pathname);
+const isJoinOrg = isJoinOrgPath(location.pathname);
 
 watchSystemBars(); // Android shell only: status-bar icons that match the page theme
 watchDesktopTitleBar(); // Windows/macOS app only: the native title bar follows the page theme
 watchBackButton(); // Android shell only: Back closes the innermost layer, then goes back, then leaves the app
 watchForUpdates(); // a page left open picks up a new deploy when the person returns to it (never during a call)
 watchGlass(); // liquid-glass style only: refraction filters and automatic degradation (does nothing in the other styles)
+installKeyboardInset(); // phone browsers that do not resize the layout for the keyboard: sheets read --kb-inset
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -86,6 +94,10 @@ createRoot(document.getElementById('root')!).render(
     ) : legalKind ? (
       <Suspense fallback={<BootScreen />}>
         <PrivacyPage kind={legalKind} />
+      </Suspense>
+    ) : isJoinOrg ? (
+      <Suspense fallback={<BootScreen />}>
+        <JoinOrg />
       </Suspense>
     ) : isSignup ? (
       <Suspense fallback={<BootScreen />}>

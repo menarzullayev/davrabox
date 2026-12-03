@@ -21,13 +21,15 @@ export interface BoardApi {
   /** Something was drawn while the board was closed. */
   activity: boolean;
   clearActivity(): void;
+  /** Applies a stored snapshot after a reload. */
+  restore(snapshotText: string): void;
 }
 
 /**
  * The whiteboard store for one call. It runs whether or not the board is open, so opening it later shows everything drawn
  * so far; a late joiner gets a snapshot from the lead manager.
  */
-export function useBoard(room: Room | null, connected: boolean, boardOpen: boolean, onPermEvent: (grant: boolean) => void): BoardApi {
+export function useBoard(room: Room | null, connected: boolean, boardOpen: boolean, onPermEvent: (grant: boolean) => void, persist?: (snapshotText: string) => void): BoardApi {
   const store = useRef(new Map<string, BoardElement>());
   const listeners = useRef(new Set<(els: BoardElement[]) => void>());
   const [perm, setPermState] = useState<BoardPerm>(NO_PERM);
@@ -39,6 +41,9 @@ export function useBoard(room: Room | null, connected: boolean, boardOpen: boole
   const pending = useRef(new Map<string, BoardElement>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [, setTick] = useState(0);
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
+  const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const me = room?.localParticipant;
   const manager = isManagerRole(roleOf(me));
@@ -57,12 +62,22 @@ export function useBoard(room: Room | null, connected: boolean, boardOpen: boole
     return leadManager(all) === room.localParticipant.identity;
   }, [room]);
 
+  /** The lead manager keeps a snapshot of the board on the server (24 h) so a reload brings it back (decision 77). */
+  const schedulePersist = useCallback(() => {
+    if (!persistRef.current || persistTimer.current || !amLead()) return;
+    persistTimer.current = setTimeout(() => {
+      persistTimer.current = null;
+      persistRef.current?.(JSON.stringify({ t: 'snap', els: ordered(store.current), perm: permRef.current }));
+    }, 3000);
+  }, [amLead]);
+
   const receiveEls = useCallback((els: BoardElement[]) => {
     const changed = mergeInto(store.current, els);
     if (!changed.length) return;
+    schedulePersist();
     listeners.current.forEach((fn) => fn(changed));
     if (!openRef.current) setActivity(true);
-  }, []);
+  }, [schedulePersist]);
 
   useEffect(() => {
     if (!room || !connected) return undefined;
@@ -137,8 +152,9 @@ export function useBoard(room: Room | null, connected: boolean, boardOpen: boole
         pending.current.set(e.id, copy);
       }
       if (pending.current.size && !timer.current) timer.current = setTimeout(flush, SEND_EVERY_MS);
+      schedulePersist();
     },
-    [flush, manager, myId],
+    [flush, manager, myId, schedulePersist],
   );
 
   const setPerm = useCallback(
@@ -146,13 +162,26 @@ export function useBoard(room: Room | null, connected: boolean, boardOpen: boole
       const before = permRef.current;
       setPermState(p);
       transmit({ t: 'perm', perm: p });
+      schedulePersist();
       const granted = (p.all && !before.all) || p.ids.some((id) => !before.ids.includes(id));
       onPermEvent(granted);
     },
-    [transmit, onPermEvent],
+    [transmit, onPermEvent, schedulePersist],
+  );
+
+  /** Puts back the board the server kept: the elements and who may draw. */
+  const restore = useCallback(
+    (text: string) => {
+      const m = parseBoard(text);
+      if (!m || m.t !== 'snap') return;
+      setPermState(m.perm);
+      receiveEls(m.els);
+    },
+    [receiveEls],
   );
 
   return {
+    restore,
     elements: () => ordered(store.current),
     subscribe: (fn) => {
       listeners.current.add(fn);

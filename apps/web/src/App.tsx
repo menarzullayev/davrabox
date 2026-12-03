@@ -1,6 +1,7 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'oidc-client-ts';
-import { api, onSessionLost, type GuestMode, type JoinedResult, type Meeting, type OnboardingView, type TrialStatus } from './api';
+import { api, onSessionLost, type OrgMembership, type GuestMode, type JoinedResult, type Meeting, type OnboardingView, type TrialStatus } from './api';
 import { appErrorKey as errorKey } from './errors';
 import { trialBanner } from './landing/trial';
 import { consumeReturnPath, isAdminPath, rememberReturnPath } from './admin/helpers';
@@ -9,17 +10,20 @@ import { currentUser, freshToken, manager, renewAfterRefusal, signIn, takeReturn
 import { profileApiFor } from './profile/profileApi';
 import { setDisplay } from './profile/display';
 import { HostWait, JoinNotice } from './settings/JoinRules';
-import { passcodeFromSearch } from './home/link-passcode';
+import { passcodeFromLocation } from './home/link-passcode';
 import { ApiError } from './api';
 import { recoverSession } from './session-recovery';
 import { Call } from './Call';
 import { t, type Key, type Lang } from './i18n';
-import { LoadingScreen, SignInScreen } from './home/AuthScreens';
+import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
+import { FRESH, keys } from './data/freshness';
+import { activeOrg, setActiveOrg } from './platform/org';
+import { clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './session/activeCall';
 import { HomeScreen } from './home/HomeScreen';
 import { OrgSetupScreen } from './home/OrgSetup';
 import type { NewMeetingData } from './home/NewMeetingDialog';
 import { Waiting } from './home/Waiting';
-import { PreJoin, readSkipPreJoin, type MediaChoice } from './home/PreJoin';
+import { PreJoin, readMediaChoice, readSkipPreJoin, type MediaChoice } from './home/PreJoin';
 import { createMeetingWithKey } from './e2ee/create';
 import { takeKeyFromLocation } from './e2ee/keys';
 import { startPrefsSync, usePrefs } from './prefs';
@@ -31,21 +35,20 @@ import { ToastProvider } from './ui';
 import { displayName } from './home/logic';
 
 // The passcode of a join link, read when the module loads (before the join parameters are dropped from the address bar).
-const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromSearch(location.search);
+const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromLocation(location.search, location.hash);
 
 // Loaded on demand so the home/call bundle does not grow for non-admins.
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
 
-/** Skips the pre-join screen for someone who ticked "do not show this next time". */
+/** Skips the pre-join screen for someone who ticked "do not show this next time"; they join with what they last left switched on or off (decision 42). */
 function withMedia(v: { result: JoinedResult; code: string; media?: MediaChoice }): { result: JoinedResult; code: string; media?: MediaChoice } {
-  return readSkipPreJoin() ? { ...v, media: { mic: true, cam: true } } : v;
+  return readSkipPreJoin() ? { ...v, media: readMediaChoice() } : v;
 }
 
 export function App() {
   const { lang, theme, setLang: changeLang, setTheme: changeTheme } = usePrefs();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [meetings, setMeetings] = useState<Meeting[] | null>(null);
   const [relayMode, setRelayMode] = useState(() => {
     try {
       return localStorage.getItem('relayMode') === '1';
@@ -59,6 +62,8 @@ export function App() {
     try {
       // An E2EE link carries its key after the #: move it into sessionStorage and drop it from the address bar first.
       takeKeyFromLocation(location, history);
+      // A passcode fragment (#pwd=) was read when the module loaded; do not leave it in the address bar (decision 59).
+      if (/(^|[#&])pwd=/.test(location.hash)) history.replaceState({}, '', location.pathname + location.search);
       const q = new URLSearchParams(location.search).get('join');
       if (q && /^[0-9]{11,12}$/.test(q)) {
         sessionStorage.setItem('pendingJoin', q);
@@ -82,7 +87,6 @@ export function App() {
   const [guestJoined, setGuestJoined] = useState<{ result: JoinedResult; code: string; media?: MediaChoice } | null>(null);
   const [guestWaiting, setGuestWaiting] = useState<{ code: string; requestId: string; guestToken: string } | null>(null);
   const guestGetToken = useCallback(async () => guestJoined?.result.guestToken ?? '', [guestJoined]);
-  const [guestMax, setGuestMax] = useState<GuestMode>('off');
   // Set when the host ended the call for everyone; shown once on the screen the person lands on.
   const [ended, setEnded] = useState(false);
 
@@ -109,9 +113,10 @@ export function App() {
 
   // A first sign-in through Google or Microsoft has no organisation yet (decision 4): it gets the set-up screen and none of
   // the organisation's API calls (they would answer 401 and end the session).
-  const orgless = needsOrganization(user?.access_token);
+  // An account without an organisation of its own is still fine once it has joined one by invitation (decision 94): the chosen
+  // organisation (X-Org) then stands in for the token's.
+  const orgless = needsOrganization(user?.access_token) && !activeOrg();
   const token = user && !orgless ? user.access_token : '';
-  const [onboarding, setOnboarding] = useState<OnboardingView | null>(null);
   const homeApi = useMemo(() => homeApiFor(freshToken), []);
   const profileApi = useMemo(() => profileApiFor(freshToken), []);
   const settingsApi = useMemo(() => ({ load: async () => api.mySettings(await freshToken()), save: async (p: Record<string, unknown>) => api.saveMySettings(await freshToken(), p) }), []);
@@ -127,17 +132,23 @@ export function App() {
       () => undefined,
     );
   }, [token, loc.path]);
-  const loadOnboarding = useCallback(() => {
-    if (!token) return;
-    api.onboarding(token).then(setOnboarding).catch(() => setOnboarding(null)); // the card is optional: no card on failure
-  }, [token]);
-  useEffect(loadOnboarding, [loadOnboarding]);
+  const qc = useQueryClient();
+  const scope = user?.profile.sub ?? '';
+  // The card is optional: no card on failure. It reloads whenever the tab returns (staleTime 0): the verification link is
+  // usually clicked in another tab.
+  const onboardingQ = useQuery({ queryKey: keys.onboarding(scope), queryFn: () => api.onboarding(token), enabled: Boolean(token), staleTime: 0, refetchInterval: false, retry: false });
+  const onboarding: OnboardingView | null = onboardingQ.data ?? null;
+  const loadOnboarding = useCallback(() => void qc.invalidateQueries({ queryKey: keys.onboarding(scope) }), [qc, scope]);
+  const onboardingMutation = useMutation({
+    mutationFn: (patch: { devicesTested?: true; meetingJoined?: true; dismissed?: true }) => api.setOnboarding(token, patch),
+    onSuccess: (v) => qc.setQueryData(keys.onboarding(scope), v),
+  });
   const markOnboarding = useCallback(
     (patch: { devicesTested?: true; meetingJoined?: true; dismissed?: true }) => {
-      if (!token) return;
-      api.setOnboarding(token, patch).then(setOnboarding).catch(() => undefined);
+      if (token) onboardingMutation.mutate(patch);
     },
-    [token],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [token, onboardingMutation.mutate],
   );
   // The identity provider lost the session (API answers 401 to our own token): back to the sign-in screen.
   useEffect(() => {
@@ -163,39 +174,21 @@ export function App() {
     };
   }, [token]);
   // Free-trial end date of the organization (null for a paid one); drives the "ends soon" notice on the home screen.
-  const [trialStatus, setTrialStatus] = useState<TrialStatus | null>(null);
+  const trialQ = useQuery({ queryKey: keys.trial(scope), queryFn: () => api.trial(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
+  const trialStatus: TrialStatus | null = trialQ.data ?? null;
   const trialEnds = trialStatus?.trial ? trialStatus.endsAt : null;
+  const settingsQ = useQuery({ queryKey: keys.settings(scope), queryFn: () => api.settings(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
+  const guestMax: GuestMode = settingsQ.data?.guestPolicy ?? 'off';
+  // The home list: reloads on its own (every 30 s while visible, when the tab returns, when the network returns) and
+  // at once after an action through `refresh` (decisions 67-69).
+  const meetingsQ = useQuery({ queryKey: keys.meetings(scope), queryFn: () => api.list(token), enabled: Boolean(token), ...FRESH.active });
+  const meetings: Meeting[] | null = meetingsQ.data ?? (meetingsQ.isError ? [] : null);
   useEffect(() => {
-    if (!token) return;
-    api.trial(token).then(setTrialStatus).catch(() => setTrialStatus(null));
-  }, [token]);
-  useEffect(() => {
-    if (!token) return;
-    api.settings(token).then((s) => setGuestMax(s.guestPolicy)).catch(() => setGuestMax('off'));
-  }, [token]);
+    if (meetingsQ.isError && !meetingsQ.data) setErr('errGeneric');
+  }, [meetingsQ.isError, meetingsQ.data]);
   const refresh = useCallback(async () => {
-    if (!token) return;
-    try {
-      setMeetings(await api.list(token));
-    } catch {
-      setMeetings((m) => m ?? []);
-      setErr('errGeneric');
-    }
-  }, [token]);
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-  // The timeline goes stale while the tab is in the background: reload when the user comes back.
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void refresh();
-        loadOnboarding(); // the verification link was probably clicked in another tab
-      }
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [refresh, loadOnboarding]);
+    await qc.invalidateQueries({ queryKey: keys.meetings(scope) });
+  }, [qc, scope]);
   // Being in a call (one's own or a colleague's) completes "first meeting" (decision 5).
   const inCall = Boolean(joined?.media);
   useEffect(() => {
@@ -211,7 +204,9 @@ export function App() {
     }
   };
 
+  const lastPass = useRef<string | undefined>(undefined);
   const doJoin = async (c: string, p?: string, accepted = false) => {
+    lastPass.current = p || undefined;
     setErr(null);
     setEnded(false);
     const clean = c.replace(/\s+/g, '');
@@ -236,12 +231,35 @@ export function App() {
         return;
       }
       setHostWait(null);
+      // A code of ANOTHER organisation of the same account (decision 91): find it there, switch to it and join.
+      if (e instanceof ApiError && e.status === 404) {
+        const mine = activeOrg();
+        const others = (qc.getQueryData<OrgMembership[]>(['orgs']) ?? []).filter((o) => !o.disabled && !o.active);
+        for (const o of others) {
+          setActiveOrg(o.slug);
+          try {
+            await api.join(token, clean, p || undefined, accepted);
+            try {
+              sessionStorage.setItem('pendingJoin', clean);
+              sessionStorage.setItem('autoJoin', '1');
+            } catch {
+              /* the code is asked for again */
+            }
+            location.assign('/app'); // a clean start in that organisation; the join then runs by itself
+            return;
+          } catch (x) {
+            if (!(x instanceof ApiError && x.status === 404)) break;
+          }
+        }
+        setActiveOrg(mine);
+      }
       setErr(errorKey(e));
     }
   };
 
   const doGuestJoin = async (rawCode: string, name: string, passcode?: string, accepted = false): Promise<void> => {
     const clean = rawCode.replace(/\s+/g, '');
+    lastPass.current = passcode || undefined;
     let res;
     try {
       res = await api.guestJoin(clean, name, passcode || undefined, accepted);
@@ -268,6 +286,113 @@ export function App() {
     else setGuestWaiting({ code: clean, requestId: res.requestId, guestToken: res.guestToken });
   };
 
+  // Reload (F5) or a restored Chrome tab: go back to the call, the waiting room or the pre-join screen this tab was in
+  // (decisions 70-78). The marker only says where to return; the server checks everything again.
+  const restore = useRef<ActiveCall | null>(null);
+  const [restoring, setRestoring] = useState(() => {
+    restore.current = loadActiveCall();
+    return restore.current !== null;
+  });
+  const synced = useRef(false);
+  const restoreStarted = useRef(false);
+  useEffect(() => {
+    if (loading || restoreStarted.current) return; // once: the token renewing must not start a second restore
+    restoreStarted.current = true;
+    const m = restore.current;
+    restore.current = null;
+    const done = () => {
+      synced.current = true;
+      setRestoring(false);
+    };
+    if (!m) return done();
+    const media = m.stage === 'call' ? { mic: m.mic ?? true, cam: m.cam ?? true } : undefined;
+    lastPass.current = m.pass;
+    if (m.role === 'guest') {
+      if (!m.requestId || !m.guestToken) {
+        clearActiveCall();
+        return done();
+      }
+      const guestToken = m.guestToken;
+      const requestId = m.requestId;
+      if (m.stage === 'waiting') {
+        setGuestWaiting({ code: m.code, requestId, guestToken });
+        return done();
+      }
+      api
+        .guestStatus(guestToken, requestId)
+        .then((r) => (r.status === 'joined' ? setGuestJoined({ result: r, code: m.code, ...(media ? { media } : {}) }) : setGuestWaiting({ code: m.code, requestId, guestToken })))
+        .catch((e) => {
+          if (e instanceof ApiError && e.code === 'ended') setEnded(true);
+          clearActiveCall();
+        })
+        .finally(done);
+      return;
+    }
+    if (!token) {
+      // Signed out meanwhile: after signing in the person comes back to the join form with the code filled in.
+      try {
+        sessionStorage.setItem('pendingJoin', m.code);
+      } catch {
+        /* the code is asked for again */
+      }
+      clearActiveCall();
+      return done();
+    }
+    if (m.stage === 'waiting' && m.requestId) {
+      setWaiting({ code: m.code, requestId: m.requestId });
+      return done();
+    }
+    api
+      .join(token, m.code, m.pass, true)
+      .then((r) => (r.status === 'joined' ? setJoined({ result: r, code: m.code, ...(media ? { media } : {}) }) : setWaiting({ code: m.code, requestId: r.requestId })))
+      .catch((e) => {
+        setErr(errorKey(e));
+        clearActiveCall();
+      })
+      .finally(done);
+  }, [loading, token]);
+  // An invitation opened while signed out: after the sign-in the person returns to it to accept or decline.
+  useEffect(() => {
+    if (loading || !user) return; // also an account without an organisation: it answers the invitation instead of setting one up
+    try {
+      const t = sessionStorage.getItem('pendingInvite');
+      if (t) {
+        sessionStorage.removeItem('pendingInvite');
+        location.replace(`/app/join-org#${t}`);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [loading, user]);
+  // "Sign in and join": back from the sign-in the person goes straight on to the meeting they asked for (pre-join or waiting
+  // room) instead of the home page with the code filled in. Only when that button was pressed (a plain visit is unchanged).
+  const autoJoined = useRef(false);
+  useEffect(() => {
+    if (loading || restoring || !token || autoJoined.current || !pendingCode) return;
+    let want = false;
+    try {
+      want = sessionStorage.getItem('autoJoin') === '1';
+      sessionStorage.removeItem('autoJoin');
+    } catch {
+      /* ignore */
+    }
+    if (!want) return;
+    autoJoined.current = true;
+    void doJoin(pendingCode, pendingPwd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, restoring, token, pendingCode]);
+  // Keep the marker in step with the screen: written at every entry, removed when the person leaves or is removed.
+  useEffect(() => {
+    if (!synced.current) return;
+    const pass = lastPass.current ? { pass: lastPass.current } : {};
+    if (joined) saveActiveCall({ role: 'member', stage: joined.media ? 'call' : 'prejoin', code: joined.code, ...pass, ...(joined.media ?? {}) });
+    else if (waiting) saveActiveCall({ role: 'member', stage: 'waiting', code: waiting.code, requestId: waiting.requestId, ...pass });
+    else if (guestJoined && guestJoined.result.guestToken && guestJoined.result.requestId)
+      saveActiveCall({ role: 'guest', stage: guestJoined.media ? 'call' : 'prejoin', code: guestJoined.code, guestToken: guestJoined.result.guestToken, requestId: guestJoined.result.requestId, ...pass, ...(guestJoined.media ?? {}) });
+    else if (guestWaiting) saveActiveCall({ role: 'guest', stage: 'waiting', code: guestWaiting.code, requestId: guestWaiting.requestId, guestToken: guestWaiting.guestToken, ...pass });
+    else clearActiveCall();
+  }, [joined, waiting, guestJoined, guestWaiting, restoring]);
+
   const doCreate = async (d: NewMeetingData): Promise<Meeting> => {
     setErr(null);
     const m = await createMeetingWithKey((body) => api.create(token, body), d); // E2EE: the key is made here and never sent
@@ -280,6 +405,7 @@ export function App() {
   const langPicker = <AppearanceControls lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} />;
 
   if (loading) return <LoadingScreen lang={lang} />;
+  if (restoring) return <ReconnectingScreen lang={lang} />;
 
   if (hostWait && !joined && !guestJoined) return <HostWait lang={lang} onRetry={hostWait.retry} onCancel={() => setHostWait(null)} />;
   const noticeDialog = (
@@ -337,6 +463,7 @@ export function App() {
         onSignInToJoin={(code) => {
           try {
             sessionStorage.setItem('pendingJoin', code);
+            sessionStorage.setItem('autoJoin', '1'); // "Sign in and join" was pressed: join as soon as the sign-in is back (decision pending)
           } catch {
             /* storage unavailable: the code is simply asked for again after sign-in */
           }

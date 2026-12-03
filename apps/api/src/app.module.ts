@@ -6,8 +6,8 @@ import { createPool } from './db/pool.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RateLimitService } from './rate-limit/service.js';
 import { loadConfig, type Config } from './config.js';
-import { AuthGuard, POOL, VERIFIER } from './auth/auth.guard.js';
-import { createVerifier } from './auth/jwt.js';
+import { AuthGuard, IDENTITY_VERIFIER, POOL, VERIFIER } from './auth/auth.guard.js';
+import { createIdentityVerifier, createVerifier } from './auth/jwt.js';
 import { MEETINGS, MeetingsController } from './meetings/meetings.controller.js';
 import { MeetingsService } from './meetings/meetings.service.js';
 import { ACTIVITY, MeController, PERSONAL_ROOM } from './meetings/me.controller.js';
@@ -29,12 +29,17 @@ import { withTenant } from './db/tenant.js';
 export const NOTIFIER = Symbol('NOTIFIER');
 export const POLICY_HOOKS = Symbol('POLICY_HOOKS');
 import { GUESTS, GuestController } from './meetings/guest.controller.js';
+import { OrgsController } from './auth/orgs.controller.js';
+import { HISTORY, HISTORY_JOB, GuestHistoryController, HistoryController, HistoryLifecycle } from './meetings/history.controller.js';
+import { HistoryRetentionJob } from './meetings/history.job.js';
+import { HistoryService } from './meetings/history.service.js';
 import { GuestService } from './meetings/guest.service.js';
 import { PREFS, PrefsController } from './prefs/prefs.controller.js';
 import { PrefsService } from './prefs/prefs.service.js';
 import { APP_ORIGINS, ONBOARDING, OnboardingController } from './onboarding/onboarding.controller.js';
 import { OnboardingService } from './onboarding/onboarding.service.js';
 import { HealthController } from './health.controller.js';
+import { RawLogController } from './observability/rawlog.controller.js';
 import { READINESS, ReadinessService } from './readiness.js';
 import { FILES, FilesController } from './files/files.controller.js';
 import { FilesService } from './files/files.service.js';
@@ -44,6 +49,7 @@ import { AuditForwarder } from './audit/forwarder.js';
 
 import { ADMIN, AdminController, AdminGuard } from './admin/admin.controller.js';
 import { AdminService } from './admin/admin.service.js';
+import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController, InvitationsMeController } from './admin/invitations.js';
 import { KeycloakAdmin } from './admin/identity-admin.js';
 import { SignupModule } from './signup/signup.module.js';
 import { ExtApiModule } from './ext-api/ext-api.module.js';
@@ -58,7 +64,7 @@ export const CONFIG = Symbol('CONFIG');
 
 @Module({
   imports: [RateLimitModule.forRoot(), SignupModule, ExtApiModule],
-  controllers: [MeetingsController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, AuditController, HealthController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
+  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers],
   providers: [
     ...recordingProviders,
     ...byokProviders,
@@ -68,6 +74,7 @@ export const CONFIG = Symbol('CONFIG');
     { provide: POOL, useFactory: (cfg: Config) => createPool(cfg.DATABASE_URL, 10), inject: [CONFIG] },
     { provide: READINESS, useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ReadinessService(pool, { livekitApiUrl: cfg.LIVEKIT_API_URL }, { rate }), inject: [POOL, CONFIG, RateLimitService] },
     { provide: VERIFIER, useFactory: (cfg: Config) => createVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [CONFIG] },
+    { provide: IDENTITY_VERIFIER, useFactory: (cfg: Config) => createIdentityVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [CONFIG] },
     {
       provide: ACTIVITY,
       useFactory: (pool: Pool, cfg: Config) => new ActivityTracker(pool, new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET, livekitClientOptions())),
@@ -105,6 +112,9 @@ export const CONFIG = Symbol('CONFIG');
       }),
       inject: [SETTINGS_SVC, NOTIFIER],
     },
+    { provide: HISTORY, useFactory: (pool: Pool, rate: RateLimitService) => new HistoryService(pool, rate.limiter({ name: 'history', max: 1200, windowMs: 60_000 })), inject: [POOL, RateLimitService] },
+    { provide: HISTORY_JOB, useFactory: (pool: Pool) => new HistoryRetentionJob(pool), inject: [POOL] },
+    HistoryLifecycle,
     { provide: PROFILE, useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ProfileService(pool, cfg, rate), inject: [POOL, CONFIG, RateLimitService] },
     {
       provide: SECURITY,
@@ -178,6 +188,19 @@ export const CONFIG = Symbol('CONFIG');
                 clientSecret: cfg.KEYCLOAK_ADMIN_CLIENT_SECRET,
               })
             : null,
+        ),
+      inject: [POOL, CONFIG],
+    },
+    {
+      provide: INVITES,
+      useFactory: (pool: Pool, cfg: Config) =>
+        new InvitationService(
+          pool,
+          cfg.KEYCLOAK_ADMIN_URL && cfg.KEYCLOAK_ADMIN_CLIENT_SECRET
+            ? new KeycloakAdmin({ baseUrl: cfg.KEYCLOAK_ADMIN_URL, realm: cfg.KEYCLOAK_ADMIN_REALM, clientId: cfg.KEYCLOAK_ADMIN_REALM_CLIENT_ID, clientSecret: cfg.KEYCLOAK_ADMIN_CLIENT_SECRET })
+            : null,
+          createMailer(cfg),
+          cfg.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
         ),
       inject: [POOL, CONFIG],
     },

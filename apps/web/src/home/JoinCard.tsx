@@ -143,7 +143,7 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
           <TextField
             ref={passRef}
             label={tx(lang, 'passcodeRequired')}
-            type="password"
+            secret
             reveal={false} /* the join form keeps exactly one button (e2e contract) */
             autoComplete="off"
             value={pass}

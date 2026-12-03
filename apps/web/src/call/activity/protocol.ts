@@ -73,6 +73,8 @@ export function cleanText(v: unknown, max: number, multiline = false): string | 
 }
 const isId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v);
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100_000;
+/** A time in epoch milliseconds (about 1.8e12 today): not a count, so it must not be capped like one. */
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
 export function newId(): string {
   const c = globalThis.crypto as Crypto | undefined;
@@ -93,7 +95,7 @@ function parseQuestionSnap(v: unknown): QuestionSnap | null {
   if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;
   const text = cleanText(o.text, QA_TEXT_MAX, true);
-  if (!isId(o.id) || !text || !isCount(o.ts) || !Array.isArray(o.voters) || typeof o.answered !== 'boolean' || typeof o.hidden !== 'boolean') return null;
+  if (!isId(o.id) || !text || !isTime(o.ts) || !Array.isArray(o.voters) || typeof o.answered !== 'boolean' || typeof o.hidden !== 'boolean') return null;
   const author = o.author === null ? null : typeof o.author === 'string' && o.author.length <= 80 ? o.author : undefined;
   const authorName = o.authorName === null ? null : cleanText(o.authorName, 120);
   if (author === undefined || (author !== null && !authorName)) return null;
@@ -143,7 +145,7 @@ export function parseAct(text: string): ActMsg | null {
       for (const p of o.polls.slice(0, MAX_POLLS)) {
         const def = parsePollDef(p);
         const r = p as Record<string, unknown>;
-        if (!def || typeof r.open !== 'boolean' || typeof r.by !== 'string' || r.by.length > 80 || !isCount(r.ts) || !Array.isArray(r.counts) || !r.counts.every(isCount) || r.counts.length !== def.options.length || !isCount(r.voters)) continue;
+        if (!def || typeof r.open !== 'boolean' || typeof r.by !== 'string' || r.by.length > 80 || !isTime(r.ts) || !Array.isArray(r.counts) || !r.counts.every(isCount) || r.counts.length !== def.options.length || !isCount(r.voters)) continue;
         polls.push({ ...def, open: r.open, by: r.by, ts: r.ts, counts: r.counts as number[], voters: r.voters });
       }
       const qa = o.qa.slice(0, MAX_QUESTIONS).map(parseQuestionSnap).filter((x): x is QuestionSnap => x !== null);

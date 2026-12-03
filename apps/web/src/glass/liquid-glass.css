@@ -24,7 +24,7 @@
 /* ---- materials ------------------------------------------------------------------------------------------------ */
 :root[data-style='liquid-glass'] :is(
     .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .si__tools .dx-btn--icon,
-    .lg-chrome, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .hm-tabbar
+    .lg-chrome, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__help, .hm-tabbar
   ) {
   border-color: transparent;
   background: var(--glass-sheen), var(--glass-clear);
@@ -43,7 +43,7 @@
 }
 /* Refraction where the runtime has built the element's displacement filter (Chromium; not in degraded mode). */
 :root[data-style='liquid-glass'][data-glass='refract'] :is(
-    .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .dv-drawer, .dv-requests, .dv-notice, .dx-popover, .dx-dialog, .dx-sheet, .lg-glass, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__actions, .hm-tabbar, .si__card
+    .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .dv-drawer, .dv-requests, .dv-notice, .dx-popover, .dx-dialog, .dx-sheet, .lg-glass, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__help, .pj__actions, .hm-tabbar, .si__card
   ) {
   backdrop-filter: var(--lg-refract, ) blur(var(--glass-refract-blur)) saturate(var(--glass-sat));
 }
@@ -65,7 +65,7 @@
 /* ---- shapes: capsules, continuous corners --------------------------------------------------------------------- */
 :root[data-style='liquid-glass'] .dx-btn { border-radius: var(--radius-pill); }
 :root[data-style='liquid-glass'] .dx-btn[data-variant='secondary'] {
-  border-color: transparent;
+  border-color: var(--border-strong); /* was transparent: 1.07:1 against the card in the light theme (device test 2026-12-02) */
   background: var(--glass-sheen), var(--glass-clear);
   box-shadow: var(--glass-rim);
 }
@@ -89,7 +89,8 @@
 :root[data-style='liquid-glass'] .dv-seg__input:checked + .dv-seg__face {
   background: var(--glass-sheen), var(--surface-1);
   color: var(--text);
-  box-shadow: var(--glass-rim), var(--shadow-1);
+  /* the ring makes the chosen segment readable without relying on fill: pill vs track was 1.21:1 (device test 2026-12-02) */
+  box-shadow: inset 0 0 0 var(--border-w) var(--border-strong), var(--glass-rim), var(--shadow-1);
 }
 :root[data-style='liquid-glass'] .dx-seg[data-variant='pill'] .dx-seg__btn[aria-pressed='true'] { background: var(--accent); color: var(--text-on-accent); }
 :root[data-style='liquid-glass'] .dx-option,
@@ -210,7 +211,7 @@
   :root[data-style='liquid-glass'] :is(
       .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .lg-chrome, .lg-glass,
       .dx-dialog, .dx-popover, .dx-sheet, .dv-drawer, .dv-requests, .dv-notice, .dx-toasts > *, .lg-panel,
-      .hm-card, .hm-row__card, .si__card, .dx-card, .ln-su__card, .dv-stage .label, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__actions, .hm-tabbar, .si__card
+      .hm-card, .hm-row__card, .si__card, .dx-card, .ln-su__card, .dv-stage .label, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__help, .pj__actions, .hm-tabbar, .si__card
     ) {
     background: var(--surface-2);
     -webkit-backdrop-filter: none;

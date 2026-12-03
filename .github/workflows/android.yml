@@ -93,7 +93,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: davrabox-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
@@ -116,7 +116,7 @@ jobs:
         run: ./gradlew --no-daemon assembleRelease bundleRelease
       - name: Upload release artifacts
         if: env.HAS_SIGNING == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: davrabox-release
           path: |

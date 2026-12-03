@@ -1,4 +1,6 @@
-import { storedPasscode, withPasscode } from './link-passcode';
+import { copyJoinLink } from './copyLink';
+export { copyJoinLink }; // kept here for the existing imports
+
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, EmptyState, Tabs, IconButton, IconX, IconCalendar, IconCheck, IconLink, IconLock, IconPlus, IconShield, IconUsers, Skeleton } from '../ui';
 import type { Key, Lang } from '../i18n';
@@ -101,9 +103,11 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
           {onGuests && m.is_host ? <IconButton label={tx(lang, 'hEditGuestsAria', { title: m.title })} icon={<IconUsers />} data-testid="guests-row" onClick={() => onGuests(m)} /> : null}
           {onCancel && m.is_host && group !== 'now' ? <IconButton label={`${tx(lang, 'tlCancel')}: ${m.title}`} icon={<IconX />} data-testid="cancel-row" onClick={() => onCancel(m)} /> : null}
           <IconButton label={tx(lang, copied ? 'hLinkCopied' : 'hCopyLink')} icon={copied ? <IconCheck /> : <IconLink />} onClick={() => void copy()} />
-          <Button variant={group === 'now' ? 'primary' : 'secondary'} size="sm" loading={busy} aria-label={tx(lang, 'hJoinRowAria', { title: m.title })} onClick={() => onJoin(m)}>
-            {tx(lang, 'join')}
-          </Button>
+          {m.ended_at ? null : (
+            <Button variant={group === 'now' ? 'primary' : 'secondary'} size="sm" loading={busy} aria-label={tx(lang, 'hJoinRowAria', { title: m.title })} onClick={() => onJoin(m)}>
+              {tx(lang, 'join')}
+            </Button>
+          )}
         </div>
       </div>
     </li>
@@ -204,28 +208,3 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
   );
 }
 
-/** Copies the join link; true on success. Falls back to a temporary textarea where the async clipboard is unavailable. */
-export async function copyJoinLink(origin: string, code: string): Promise<boolean> {
-  // An encrypted meeting's link carries its key after the #, when this tab holds it (the creator's or a joiner's tab).
-  const key = loadStoredKey(code);
-  const link = withPasscode(key ? buildShareLink(origin, code, key) : joinLink(origin, code), storedPasscode(code));
-  try {
-    await navigator.clipboard.writeText(link);
-    return true;
-  } catch {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = link;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-}

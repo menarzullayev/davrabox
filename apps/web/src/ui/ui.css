@@ -76,8 +76,9 @@
   .dx-btn[data-variant='highlight'] { background: var(--gold); color: var(--text-on-gold); }
   .dx-btn[data-variant='highlight']:is(:hover, [data-demo='hover']):not([aria-disabled='true']):not(:disabled) { filter: brightness(1.08); }
 
-  .dx-btn[data-variant='secondary'] { background: var(--surface-3); color: var(--text); border-color: var(--border); }
-  .dx-btn[data-variant='secondary']:is(:hover, [data-demo='hover']):not([aria-disabled='true']):not(:disabled) { border-color: var(--border-strong); }
+  /* border-strong, not border: the control edge must reach 3:1 against its card (WCAG 1.4.11); device test 2026-12-02 measured 1.07:1 with --border in the light theme. */
+  .dx-btn[data-variant='secondary'] { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
+  .dx-btn[data-variant='secondary']:is(:hover, [data-demo='hover']):not([aria-disabled='true']):not(:disabled) { border-color: var(--accent); }
 
   .dx-btn[data-variant='ghost'] { background: transparent; color: var(--text); }
   .dx-btn[data-variant='ghost']:is(:hover, [data-demo='hover']):not([aria-disabled='true']):not(:disabled) { background: var(--surface-3); }
@@ -172,6 +173,10 @@
     animation: dx-sheet-in var(--dur-3) var(--ease-out);
   }
   .dx-sheet__grab { justify-self: center; width: var(--space-10); height: var(--space-1); border-radius: var(--radius-pill); background: var(--border-strong); }
+  .dx-sheet--panel { max-height: 78dvh; grid-template-rows: auto auto minmax(0, 1fr); }
+  .dx-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .dx-sheet__scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .dx-sheet--panel .dv-pop { width: 100%; padding: 0; }
   .dx-sheet__title { padding: 0 var(--space-3); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-muted); }
   .dx-sheet .dx-listbox { max-height: 55vh; }
   .dx-sheet .dx-option { min-height: var(--target-touch); font-size: var(--text-base); }

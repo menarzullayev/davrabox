@@ -28,6 +28,8 @@
   }
 
   /* ---- header ----------------------------------------------------------------------------------------------- */
+  /* The sticky header must not cover the field the browser scrolls into view (focus, validation errors): device test 2026-12-02, WCAG 2.4.11. */
+  :root { scroll-padding-top: 6rem; }
   .ln-header { position: sticky; top: 0; z-index: var(--z-sticky); border-bottom: var(--border-w) solid var(--border); background: var(--bg); }
   @supports (backdrop-filter: blur(1px)) {
     .ln-header { background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(14px); }
@@ -118,6 +120,14 @@
   .ln-footer__in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
   .ln-footer__links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); flex: 1; color: var(--text-muted); font-size: var(--text-sm); }
   .ln-footer__links a { color: var(--accent); font-weight: var(--weight-medium); }
+  /* Phones: the links row takes its own line (flex:1 with a 0 basis squeezed it into a tall column beside the logo). */
+  @media (max-width: 639px) {
+    .ln-footer { padding-block: var(--space-6); }
+    .ln-footer__in { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+    /* Two even columns of finger-sized links instead of a ragged wrap. */
+    .ln-footer__links { flex: none; align-self: stretch; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-4); }
+    .ln-footer__rights { padding-top: var(--space-2); }
+  }
   .ln-footer__soon { color: var(--text-subtle); }
   .ln-footer__rights { color: var(--text-subtle); font-size: var(--text-xs); }
 
@@ -147,6 +157,12 @@
   .ln-su__status { display: flex; align-items: center; gap: var(--space-3); min-height: 24px; margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
   .ln-su__actions { display: grid; gap: var(--space-3); }
   .ln-su__foot { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+  /* The empty live region kept 24px of air above the button, and phones paid desktop padding: "Create organisation" was cut at the fold (device test 2026-12-02). */
+  .ln-su__status:empty { min-height: 0; }
+  @media (max-width: 599px) {
+    .ln-su__main { padding-block-start: var(--space-4); }
+    .ln-su__card { padding: var(--space-5); }
+  }
   .ln-su__foot a { color: var(--accent); font-weight: var(--weight-semibold); }
   .ln-su__foot a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 

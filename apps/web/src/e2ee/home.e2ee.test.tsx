@@ -78,7 +78,7 @@ describe('the new-meeting dialog', () => {
     fireEvent.submit(document.getElementById('hm-new-form')!);
     await waitFor(() => expect(onCreate.mock.calls[0]![0]).toMatchObject({ title: 'Board', e2ee: true }));
     const field = (await screen.findByTestId('e2ee-link')) as HTMLInputElement;
-    expect(field.value).toBe(`${location.origin}/app?join=${CODE}#k=${key}`);
+    expect(field.value).toBe(`${location.origin}/j/${CODE}#k=${key}`);
     expect(field.readOnly).toBe(true);
     expect(screen.getByText(/never sent to any server/)).toBeTruthy();
   });
@@ -131,12 +131,12 @@ describe('copying a link', () => {
     const key = generateMeetingKey();
     storeKey(CODE, key);
     expect(await copyJoinLink('https://d.example', CODE)).toBe(true);
-    expect(written[0]).toBe(`https://d.example/app?join=${CODE}#k=${key}`);
+    expect(written[0]).toBe(`https://d.example/j/${CODE}#k=${key}`);
   });
 
   it('is the plain link when the tab has no key, and never invents one', async () => {
     await copyJoinLink('https://d.example', CODE);
-    expect(written[0]).toBe(`https://d.example/app?join=${CODE}`);
+    expect(written[0]).toBe(`https://d.example/j/${CODE}`);
   });
 });
 

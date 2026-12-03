@@ -49,9 +49,9 @@ export function parseJoinInput(raw: string): JoinParse {
   return { status: 'invalid', reason: 'notCode' };
 }
 
-/** Link that opens the application with the join field pre-filled (handled by App through ?join=; the app lives at /app). */
+/** The short share link `https://host/j/<code>` (decision 60): it is redirected to the application with the join field pre-filled; `/app?join=` links keep working. */
 export function joinLink(origin: string, code: string): string {
-  return `${origin.replace(/\/+$/, '')}/app?join=${encodeURIComponent(code)}`;
+  return `${origin.replace(/\/+$/, '')}/j/${encodeURIComponent(code)}`;
 }
 
 // ---- day timeline -------------------------------------------------------------------------------------------
@@ -97,7 +97,8 @@ export function groupMeetings(meetings: readonly Meeting[], now: Date, windowMin
   for (const m of meetings) {
     const start = parseStart(m.scheduled_at);
     const row: TimelineMeeting = { ...m, start, created: parseStart(m.created_at ?? null) };
-    if (!start) out.recent.push(row);
+    if (m.ended_at) out.earlier.push(row); // ended by the host (decision 62), whether or not it was scheduled
+    else if (!start) out.recent.push(row);
     else if (start.getTime() > now.getTime()) (sameDay(start, now) ? out.later : out.upcoming).push(row);
     else if (now.getTime() - start.getTime() < windowMs) out.now.push(row);
     else out.earlier.push(row);
@@ -106,7 +107,8 @@ export function groupMeetings(meetings: readonly Meeting[], now: Date, windowMin
   out.now.sort(byStart);
   out.later.sort(byStart);
   out.upcoming.sort(byStart);
-  out.earlier.sort((a, b) => byStart(b, a));
+  const when = (r: TimelineMeeting) => (r.start ?? r.created)?.getTime() ?? 0;
+  out.earlier.sort((a, b) => when(b) - when(a));
   out.recent.sort((a, b) => (b.created?.getTime() ?? 0) - (a.created?.getTime() ?? 0)); // stable: no created_at keeps API order
   return out;
 }

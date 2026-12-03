@@ -20,6 +20,8 @@ export interface ActivityApi {
   /** The latest poll opened by someone else (for the notice over the stage). */
   lastPoll: { id: string; q: string } | null;
   clearLastPoll(): void;
+  /** Applies a stored snapshot after a reload. */
+  restore(snapshotText: string): void;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface ActivityApi {
  * is reduced identically in every browser. Ballots go only to the managers; the lead manager broadcasts the counts and sends
  * a snapshot to anyone who joins late.
  */
-export function useActivity(room: Room | null, connected: boolean, openPanel: string | null, onEvent: (e: ActivityEvent) => void): ActivityApi {
+export function useActivity(room: Room | null, connected: boolean, openPanel: string | null, onEvent: (e: ActivityEvent) => void, persist?: (snapshotText: string) => void): ActivityApi {
   const [state, setState] = useState<ActState>(EMPTY_ACT);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -37,6 +39,9 @@ export function useActivity(room: Room | null, connected: boolean, openPanel: st
   panelRef.current = openPanel;
   const [, setRoleTick] = useState(0);
   const tallyTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
+  const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const me = room?.localParticipant;
   const manager = isManagerRole(roleOf(me));
@@ -80,6 +85,13 @@ export function useActivity(room: Room | null, connected: boolean, openPanel: st
       if (after === before) return;
       stateRef.current = after;
       setState(after);
+      // The lead manager keeps a snapshot on the server (24 h) so a reload brings the polls and questions back (decision 77).
+      if (persistRef.current && amLead() && !persistTimer.current) {
+        persistTimer.current = setTimeout(() => {
+          persistTimer.current = null;
+          persistRef.current?.(JSON.stringify(snapshot(stateRef.current)));
+        }, 2000);
+      }
       if (!local && m.t === 'poll.open') {
         setLastPoll({ id: m.poll.id, q: m.poll.q });
         if (panelRef.current !== 'polls') setUnseen((u) => ({ ...u, polls: u.polls + 1 }));
@@ -87,7 +99,7 @@ export function useActivity(room: Room | null, connected: boolean, openPanel: st
       if (!local && m.t === 'qa.ask' && panelRef.current !== 'qa') setUnseen((u) => ({ ...u, qa: u.qa + 1 }));
       if (m.t === 'poll.vote') scheduleTally(m.id);
     },
-    [scheduleTally],
+    [scheduleTally, amLead],
   );
 
   useEffect(() => {
@@ -155,5 +167,13 @@ export function useActivity(room: Room | null, connected: boolean, openPanel: st
   );
 
   const markSeen = useCallback((kind: 'polls' | 'qa') => setUnseen((u) => (u[kind] ? { ...u, [kind]: 0 } : u)), []);
-  return { state, manager, managersPresent, send, unseen, markSeen, lastPoll, clearLastPoll: () => setLastPoll(null) };
+  /** Puts back the snapshot the server kept (polls, counts and questions; ballots were never stored). */
+  const restore = useCallback((text: string) => {
+    const m = parseAct(text);
+    if (!m || m.t !== 'snap') return;
+    const after = reduceAct(stateRef.current, m, { id: 'history', name: '', role: 'host' }, Date.now());
+    stateRef.current = after;
+    setState(after);
+  }, []);
+  return { state, manager, managersPresent, send, unseen, markSeen, lastPoll, clearLastPoll: () => setLastPoll(null), restore };
 }

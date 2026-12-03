@@ -104,7 +104,7 @@ export class Notifier {
         return true;
       });
       if (this.recent.size > 5000) this.recent.clear();
-      return await this.send('lobby', due, { who: clean(who, 60), title: clean(m.title), link: `${this.publicUrl}/app?join=${m.code}` });
+      return await this.send('lobby', due, { who: clean(who, 60), title: clean(m.title), link: `${this.publicUrl}/j/${m.code}` });
     } catch {
       return 0;
     }

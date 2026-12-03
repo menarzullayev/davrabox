@@ -64,7 +64,7 @@ jobs:
           mkdir -p digests
           echo "${{ steps.api.outputs.digest }}" > "digests/api-${{ matrix.arch }}"
           echo "${{ steps.web.outputs.digest }}" > "digests/web-${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: digests-${{ matrix.arch }}
           path: digests/

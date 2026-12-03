@@ -273,9 +273,11 @@ function HomeBody(props: HomeScreenProps) {
             <Alert tone="info" className="ln-trial">
               <span className="hm-verify">
                 <span>{tx(lang, props.banner.key, props.banner.n === undefined ? undefined : { n: props.banner.n })}</span>
-                <a className="dx-btn" data-variant="ghost" data-size="sm" href={PRICING_HREF} data-testid="trial-upgrade">
-                  <span className="dx-btn__label">{tx(lang, 'plUpgrade')}</span>
-                </a>
+                {props.isAdmin ? (
+                  <a className="dx-btn" data-variant="ghost" data-size="sm" href={PRICING_HREF} data-testid="trial-upgrade">
+                    <span className="dx-btn__label">{tx(lang, 'plUpgrade')}</span>
+                  </a>
+                ) : null}
               </span>
             </Alert>
           </div>
@@ -324,7 +326,7 @@ function HomeBody(props: HomeScreenProps) {
         {props.homeApi || plan ? (
           <div className="hm-duo">
             {props.homeApi ? <PersonalRoomCard lang={lang} api={props.homeApi} name={displayName(props.profile)} onJoin={(c) => onJoin(c)} /> : null}
-            {plan ? <PlanPanel lang={lang} plan={plan} /> : null}
+            {plan ? <PlanPanel lang={lang} plan={plan} canManage={props.isAdmin} /> : null}
           </div>
         ) : null}
 
@@ -373,6 +375,7 @@ function HomeBody(props: HomeScreenProps) {
         onCreate={onCreate}
         calendar={Boolean(props.calendarToken)}
         guestMax={props.guestMax}
+        isAdmin={props.isAdmin}
         onCreated={(m, opts) => {
           const scheduled = dialog === 'schedule';
           setDialog(null);
