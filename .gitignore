@@ -33,3 +33,8 @@ deploy/compose/*.cred.txt
 apps/web/public/.well-known/
 # beta app files published to the server (scripts/publish-downloads.mjs), never committed
 deploy/prod/downloads/
+
+# private working documents (decision log, E2E plan, handoffs) live in a private local repo, never here
+/DECISIONS.md
+/E2E-PLAN.md
+/HANDOFF-*.md
