@@ -41,3 +41,6 @@ deploy/prod/downloads/
 
 # database dumps written by deploy/prod/delete-org.sh
 deploy/prod/backups/
+
+# local Caddy root CA copied by scripts/devenv.sh (public certificate, machine-specific)
+deploy/compose/.caddy-local-root.crt

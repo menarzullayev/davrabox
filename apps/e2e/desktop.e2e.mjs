@@ -66,7 +66,7 @@ try {
   check('window.open does not create a new in-app window', app.windows().length === before);
 
   const opened = await app.evaluate(() => globalThis.__opened);
-  check('safe external links are handed to the system browser, not shown in the app', opened.includes('https://example.org/') && opened.length === 2, JSON.stringify(opened));
+  check('safe external links are handed to the system browser, not shown in the app', opened.some((u) => u === 'https://example.org/') && opened.length === 2, JSON.stringify(opened));
 
   const geo = await page.evaluate(
     () => new Promise((resolve) => navigator.geolocation.getCurrentPosition(() => resolve('granted'), (e) => resolve(e.code === 1 ? 'denied' : `error ${e.code}`), { timeout: 5000 })),

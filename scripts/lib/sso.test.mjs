@@ -52,10 +52,21 @@ describe('ldap config', () => {
   it('validates urls, DNs, filters and groups', () => {
     expect(() => S.validateLdapConfig({ ...ldapBase, connectionUrl: 'http://dc' })).toThrow(S.ConfigError);
     expect(() => S.validateLdapConfig({ ...ldapBase, bindDn: 'admin' })).toThrow(/DN/);
+    expect(() => S.validateLdapConfig({ ...ldapBase, bindDn: 'cn=svc,ou=services,' })).toThrow(/DN/); // empty last part
+    expect(() => S.validateLdapConfig({ ...ldapBase, bindDn: 'cn=svc,,dc=corp' })).toThrow(/DN/);
+    expect(() => S.validateLdapConfig({ ...ldapBase, bindDn: 'cn=Svc Account, ou=services, dc=corp' })).not.toThrow(); // spaces after commas
+    expect(() => S.validateLdapConfig({ ...ldapBase, bindDn: 'cn=a=b,dc=corp' })).not.toThrow(); // '=' inside a value stays allowed
     expect(() => S.validateLdapConfig({ ...ldapBase, userFilter: 'employeeType=x' })).toThrow(/parenthesised/);
     expect(() => S.validateLdapConfig({ ...ldapBase, adminGroups: ['a'] })).toThrow(/groupsDn/);
     expect(() => S.validateLdapConfig({ ...ldapBase, fullSyncPeriod: 'daily' })).toThrow(/integer/);
     expect(() => S.validateLdapConfig({ ...ldapBase, vendor: 'novell' })).toThrow(/one of/);
+  });
+
+  it('checks a DN in linear time (CodeQL js/redos: the old regex backtracked exponentially)', () => {
+    const evil = 'a=b,' + ' a=b,'.repeat(5000) + '='; // the shape CodeQL reported: many " x=y," repetitions, then a bad tail
+    const t = performance.now();
+    expect(() => S.validateLdapConfig({ ...ldapBase, bindDn: evil })).toThrow(/DN/);
+    expect(performance.now() - t).toBeLessThan(500);
   });
   it('builds a read-only component with sync periods and pooling', () => {
     const c = S.validateLdapConfig({ ...ldapBase, userFilter: '(!(employeeType=suspended))' });

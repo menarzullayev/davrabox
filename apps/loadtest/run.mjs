@@ -6,7 +6,7 @@
 // Tokens are minted with the LiveKit key (this targets the SFU; our API is covered by the integration tests).
 // Usage after `. scripts/devenv.sh`:
 //   LT_PARTICIPANTS=50 LT_PUBLISHERS=6 LT_SECONDS=60 LT_WORKERS=5 node apps/loadtest/run.mjs
-import { execSync, spawn } from 'node:child_process';
+import { execFileSync, execSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 
@@ -122,7 +122,8 @@ async function worker() {
 // =================================================================================================================
 function dockerStats(container) {
   try {
-    const o = execSync(`docker stats --no-stream --format "{{.CPUPerc}}|{{.MemUsage}}" ${container}`, { encoding: 'utf8' }).trim();
+    // No shell: the container name (from the environment) is one argument and can never run as a command.
+    const o = execFileSync('docker', ['stats', '--no-stream', '--format', '{{.CPUPerc}}|{{.MemUsage}}', container], { encoding: 'utf8' }).trim();
     const [cpu, mem] = o.split('|');
     const memMiB = Number(/([\d.]+)MiB/.exec(mem)?.[1] ?? Number(/([\d.]+)GiB/.exec(mem)?.[1] ?? 0) * 1024);
     return { cpu: Number(cpu.replace('%', '')), memMiB };
