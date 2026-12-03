@@ -39,7 +39,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'chat', group: 'meeting', type: 'choice', options: ['off', 'host', 'everyone'], def: 'everyone' },
   { key: 'privateChat', group: 'meeting', type: 'bool', def: true },
   { key: 'fileSending', group: 'meeting', type: 'bool', def: true },
-  { key: 'screenShare', group: 'meeting', type: 'choice', options: ['host', 'all'], def: 'all' },
+  { key: 'screenShare', group: 'meeting', type: 'choice', options: ['host', 'all'], def: 'host' }, // plan 4.4, decision 116
   { key: 'noShareWithGuests', group: 'meeting', type: 'bool', def: false },
   { key: 'reactions', group: 'meeting', type: 'bool', def: true },
   { key: 'activities', group: 'meeting', type: 'bool', def: true },

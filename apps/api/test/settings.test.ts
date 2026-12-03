@@ -9,6 +9,7 @@ import { checkJoinRules, countryAllowed, publishSources, roomPolicy } from '../s
 import { Notifier } from '../src/notify/notifier.js';
 import { PrefsError, PrefsService } from '../src/prefs/prefs.service.js';
 import type { Mail } from '../src/notify/mailer.js';
+import { TrackSource } from 'livekit-server-sdk';
 
 // Integration against the real database (RLS) for "My settings" and organization locks (owner decisions 1-3 of 2026-11-27).
 const cfg = loadConfig();
@@ -84,6 +85,11 @@ describe('catalog (decision 2)', () => {
     expect(e['chat']).toBe('host');
     expect(e['reactions']).toBe(true);
     expect(effective(org, new Map())['reactions']).toBe(false);
+  });
+  it('screen sharing is host-only unless someone chose otherwise (plan 4.4, decision 116)', () => {
+    expect(effective(new Map(), new Map())['screenShare']).toBe('host');
+    expect(publishSources(roomPolicy(effective(new Map(), new Map())), false, 'off')).toEqual([TrackSource.CAMERA, TrackSource.MICROPHONE]);
+    expect(effective(new Map(), new Map<string, boolean | string>([['screenShare', 'all']]))['screenShare']).toBe('all'); // a stored choice stays
   });
 });
 

@@ -273,7 +273,8 @@ export class GuestService {
     const ok = await withTenant(this.pool, claims.org, async (c) => {
       const s = await c.query('SELECT status, ip_hash FROM guest_sessions WHERE id = $1 AND meeting_id = $2', [claims.sid, claims.mid]);
       const row = s.rows[0] as { status: string; ip_hash: string } | undefined;
-      if (!row || row.status !== 'admitted') return false;
+      // 'joined': came straight in (open mode); 'admitted': let in from the waiting room. Both are in the call (BUG-001).
+      if (!row || (row.status !== 'admitted' && row.status !== 'joined')) return false;
       const banned = await c.query('SELECT 1 FROM meeting_guest_bans WHERE meeting_id = $1 AND ip_hash = $2', [claims.mid, row.ip_hash]);
       return (banned.rowCount ?? 0) === 0;
     });
