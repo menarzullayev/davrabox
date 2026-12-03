@@ -13,5 +13,7 @@ All rights reserved. See `docs/GOAL.md` for scope and rules, `docs/PROGRESS.md` 
 6. Tests: `pnpm --filter @davrabox/api test`, `pnpm --filter @davrabox/web test`, ``pnpm --filter @davrabox/e2e test` (call, TOTP and admin-2FA suites).
 
 ## Staging flow
-A green CI run on `main` publishes `ghcr.io/menarzullayev/davrabox-{api,web}:sha-<commit>`, a bot commit rewrites the tags in
-`deploy/helm/davrabox/values-staging.yaml`, and ArgoCD (watching `main`, application in `deploy/argocd/application.yaml`) rolls staging forward.
+A green CI run on `main` publishes `ghcr.io/menarzullayev/davrabox-{api,web}:sha-<commit>` (multi-arch, plus `:main`). Nothing is
+committed back to `main` (it is protected). The compose deployment picks a tag through `DAVRA_TAG` in `deploy/prod/.env`. The Helm
+values in `deploy/helm/davrabox/values-staging.yaml` (read by ArgoCD, `deploy/argocd/application.yaml`) are updated by a normal PR
+when that staging is in use.

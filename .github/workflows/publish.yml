@@ -1,8 +1,8 @@
-name: Publish images and bump staging
+name: Publish images
 
 # Runs only after the CI workflow succeeded on main. Builds the api and web images for linux/amd64 and linux/arm64 (each on a
-# native runner: argon2 is a native module), pushes them to GHCR as one multi-arch tag per commit, then records those tags in values-staging.yaml; ArgoCD (watching main) rolls
-# staging forward from that file. The bump commit carries [skip ci] so it does not start another cycle.
+# native runner: argon2 is a native module) and pushes them to GHCR as one multi-arch tag per commit (sha-<7>) plus :main.
+# Deploys pick the tag themselves (DAVRA_TAG in deploy/prod/.env). No commit back to main: main is protected (decision 107).
 on:
   workflow_run:
     workflows: [CI]
@@ -10,7 +10,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 concurrency:
@@ -75,9 +75,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/download-artifact@v8
         with:
           pattern: digests-*
@@ -103,25 +100,4 @@ jobs:
             docker buildx imagetools inspect "${repo}:${TAG}" | grep -E 'Platform: +linux/(amd64|arm64)$'
           done
         env:
-          TAG: ${{ steps.tag.outputs.sha }}
-      - name: Bump staging image tags
-        run: |
-          git fetch origin main
-          git checkout -B main origin/main
-          python3 - <<'PY'
-          import os, re
-          owner = os.environ["OWNER"].lower()
-          tag = os.environ["TAG"]
-          p = "deploy/helm/davrabox/values-staging.yaml"
-          s = open(p).read()
-          s = re.sub(r"(api: ghcr\.io/[^:\n]+):\S+", rf"api: ghcr.io/{owner}/davrabox-api:{tag}", s)
-          s = re.sub(r"(web: ghcr\.io/[^:\n]+):\S+", rf"web: ghcr.io/{owner}/davrabox-web:{tag}", s)
-          open(p, "w").write(s)
-          PY
-          git config user.name "davrabox-ci"
-          git config user.email "ci@davrabox.invalid"
-          git add deploy/helm/davrabox/values-staging.yaml
-          git diff --cached --quiet || (git commit -m "chore(staging): deploy ${TAG} [skip ci]" && git push origin main)
-        env:
-          OWNER: ${{ github.repository_owner }}
           TAG: ${{ steps.tag.outputs.sha }}
