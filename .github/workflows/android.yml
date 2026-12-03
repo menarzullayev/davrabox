@@ -69,7 +69,7 @@ jobs:
       # The ubuntu runner image ships the Android SDK; the setup action failed on 'sdkmanager tools' (run 45279337325).
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: pnpm install --frozen-lockfile
       - name: Sync Capacitor (writes capacitor.config.json with server.url)
         working-directory: apps/mobile
