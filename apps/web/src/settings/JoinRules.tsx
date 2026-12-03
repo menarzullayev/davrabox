@@ -36,10 +36,10 @@ export function HostWait({ lang, onRetry, onCancel, everyMs = 5000 }: { lang: La
   }, [onRetry, everyMs]);
   return (
     <main className="hm-center hm-wait" data-testid="host-wait">
-      <ConnectingRing label={t(lang, 'jnHostAbsentTitle')} />
       <h1 className="hm-wait__title">{t(lang, 'jnHostAbsentTitle')}</h1>
+      <ConnectingRing label={t(lang, 'jnHostAbsentStatus')} size={176} />
       <p className="hm-wait__text">{t(lang, 'jnHostAbsent')}</p>
-      <Button variant="ghost" onClick={onCancel} data-testid="host-wait-cancel">
+      <Button variant="secondary" size="lg" onClick={onCancel} data-testid="host-wait-cancel">
         {t(lang, 'cancel')}
       </Button>
     </main>
