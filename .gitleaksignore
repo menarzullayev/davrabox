@@ -9,3 +9,6 @@ a02be891baf834c5417eb33870d317f00bab36f5:apps/api/src/files/files.service.ts:gen
 e937bb1006f17842dfdfbde992fd35f596d6b25a:apps/api/test/audit.test.ts:generic-api-key:534
 ea3e0bc6f5d3d444286d5eb09532abc076f68bae:docs/api.md:generic-api-key:42
 b7714eb828d1fff9707407bcca0b06e36d655088:apps/api/test/observability.test.ts:jwt:199
+# The same two reviewed findings after main's history was rewritten on 2026-12-04 (content unchanged, commit signatures dropped, so new commit ids).
+1eaa02c74f2a6eaafe9a450d86699eafab27d545:apps/api/test/observability.test.ts:jwt:199
+4fdd5e3ce8277f298ff631060d5c7ebd55047954:docs/api.md:generic-api-key:42

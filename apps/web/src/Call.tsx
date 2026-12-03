@@ -32,6 +32,7 @@ import { E2eeGate } from './e2ee/E2eeGate';
 import { loadStoredKey, storeKey } from './e2ee/keys';
 import type { ChatLineView, ManageActions, PanelId, ParticipantView, Quality, RecordingItem } from './call/types';
 import { mediaErrorText } from './platform/capacitor';
+import { startCallService, stopCallService } from './platform/call-service';
 import { useBackLayer } from './platform/back';
 import { holdUpdates } from './platform/update-check';
 
@@ -389,6 +390,7 @@ export function Call({
           setCam(false);
         }
         sync();
+        startCallService(); // Android app: microphone and camera keep working with the screen off (decision 123)
       } catch {
         // An aborted attempt of a discarded room (React StrictMode remount) is not an error for the user.
         if (!cancelled) setError(t(lang, 'errGeneric'));
@@ -396,6 +398,7 @@ export function Call({
     })();
     return () => {
       cancelled = true;
+      stopCallService();
       void room.disconnect().finally(() => e2ee?.dispose());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

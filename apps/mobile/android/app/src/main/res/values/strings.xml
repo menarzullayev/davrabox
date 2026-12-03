@@ -4,4 +4,7 @@
     <string name="title_activity_main">DavraBox</string>
     <string name="package_name">uz.davrabox.app</string>
     <string name="custom_url_scheme">uz.davrabox.app</string>
+    <string name="call_channel_name">Ongoing call</string>
+    <string name="call_notification_title">DavraBox call in progress</string>
+    <string name="call_notification_text">Microphone and camera stay on. Tap to return to the call.</string>
 </resources>

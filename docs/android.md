@@ -46,8 +46,15 @@ Google Play requires new apps and updates to target a recent API level; re-check
   Non-https values and URLs with credentials make the build fail.
 - Cleartext traffic is off (`server.cleartext`, `usesCleartextTraffic="false"`), mixed content is blocked, WebView
   debugging is off, backups are off. Links to other hosts open in the system browser, not in the app.
-- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`. No storage,
-  location or contacts. `apps/mobile/test/android-shell.test.ts` enforces this list.
+- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, and for a call in
+  the background `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_CAMERA`, `POST_NOTIFICATIONS`.
+  No storage, location or contacts. `apps/mobile/test/android-shell.test.ts` enforces this list.
+- Ongoing call (decision 123): when a call connects, the web client calls the `CallService` plugin
+  (`apps/web/src/platform/call-service.ts`), which starts `CallForegroundService` with an ongoing notification ("DavraBox
+  call in progress", uz/ru/en). Its types are microphone and camera, limited to the permissions already granted, so the
+  call keeps both working with the screen off or another app in front. It stops when the call ends or the app is swiped
+  away. On Android 13+ the notification permission is asked once; without it the service still runs. Accepted risks:
+  battery use, and Google Play reviews background camera use closely.
 - Web side: `apps/web/src/platform/capacitor.ts` detects the shell (`window.Capacitor`). If camera or microphone access
   fails, the call screen shows an actionable message (open phone settings, allow camera and microphone) instead of the
   generic one. There is no "install the desktop app" prompt in the web client today; `isCapacitorShell()` is what such
@@ -98,12 +105,12 @@ Secrets (GitHub Actions, never in git): `ANDROID_KEYSTORE_BASE64` (base64 of the
 - **Google Play may reject a pure WebView wrapper** under its minimum-functionality policy (apps that are only a
   website wrapper with no added value are a known rejection reason). Mitigations to consider before submitting: native
   features that justify the app (push notifications for meeting invites, a share-sheet integration, a native incoming
-  call or foreground service for ongoing calls), and an honest listing. None of those are built. Plan for a rejection
+  call or foreground service for ongoing calls), and an honest listing. Only the foreground service is built. Plan for a rejection
   and a rework round, or distribute the signed APK directly (sideloading) while that is resolved.
 - A remote `server.url` means the app is only as available as the web host; offline it shows only the placeholder page
   in `apps/mobile/www`. There is no connection-error screen yet.
-- Calls need a foreground service on Android to keep the microphone alive when the app is backgrounded; the shell does
-  not have one, so audio may stop when the screen turns off or the app is minimised. Test this on real devices.
+- The ongoing-call foreground service (above) is verified by the shell tests and the CI APK build; behaviour with the
+  screen off still has to be checked on real devices of several vendors (some kill background apps aggressively).
 - WebView version drift: LiveKit and insertable-stream E2EE need a recent Android System WebView; very old devices
   (Android 8 with an unupdated WebView; Android 7 is no longer supported since Capacitor 9) may fail. Untested.
 - Camera/microphone permission flow is Capacitor's `BridgeWebChromeClient`; it requests the Android runtime
