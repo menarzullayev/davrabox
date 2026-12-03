@@ -58,6 +58,11 @@ describe('AndroidManifest.xml', () => {
         'android.permission.INTERNET',
         'android.permission.MODIFY_AUDIO_SETTINGS',
         'android.permission.RECORD_AUDIO',
+        // An ongoing call in the background (decision 123): the service types and its notification, nothing else.
+        'android.permission.FOREGROUND_SERVICE',
+        'android.permission.FOREGROUND_SERVICE_CAMERA',
+        'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+        'android.permission.POST_NOTIFICATIONS',
       ].sort(),
     );
     expect(manifest).not.toMatch(/STORAGE|LOCATION|CONTACTS|READ_MEDIA|MANAGE_EXTERNAL/);
@@ -81,6 +86,14 @@ describe('AndroidManifest.xml', () => {
 
   it('does not export anything besides the launcher activity', () => {
     expect(manifest.match(/android:exported="true"/g)).toHaveLength(1);
+  });
+
+  it('declares the call service as private, of types microphone and camera only (decision 123)', () => {
+    const service = /<service([\s\S]*?)\/>/.exec(manifest)?.[1] ?? '';
+    expect(service).toContain('android:name=".CallForegroundService"');
+    expect(service).toContain('android:exported="false"');
+    expect(service).toMatch(/android:foregroundServiceType="(microphone\|camera|camera\|microphone)"/);
+    expect(manifest.match(/<service\b/g)).toHaveLength(1);
   });
 });
 
@@ -133,7 +146,7 @@ describe('native plugins the web client uses', () => {
   it('registers ThemeBars and PowerSave before the bridge starts', () => {
     const main = java('MainActivity.java');
     const created = main.indexOf('super.onCreate(savedInstanceState)');
-    for (const p of ['ThemeBarsPlugin', 'PowerSavePlugin']) {
+    for (const p of ['ThemeBarsPlugin', 'PowerSavePlugin', 'CallServicePlugin']) {
       const at = main.indexOf(`registerPlugin(${p}.class)`);
       expect(at, p).toBeGreaterThan(-1);
       expect(at, p).toBeLessThan(created);
@@ -145,6 +158,16 @@ describe('native plugins the web client uses', () => {
     expect(src).toContain('isPowerSaveMode()');
     expect(src).toContain('ACTION_POWER_SAVE_MODE_CHANGED');
     expect(src).not.toMatch(/call\.get(String|Int|Boolean|Object|Array)/);
+  });
+  it('CallService reads nothing from the page and keeps alive only what the person already allowed', () => {
+    const plugin = java('CallServicePlugin.java');
+    expect(plugin).toContain('@CapacitorPlugin(name = "CallService")');
+    expect(plugin).not.toMatch(/call\.get(String|Int|Boolean|Object|Array|Data)/);
+    const service = java('CallForegroundService.java');
+    expect(service).toContain('FOREGROUND_SERVICE_TYPE_MICROPHONE');
+    expect(service).toContain('FOREGROUND_SERVICE_TYPE_CAMERA');
+    expect(service).toMatch(/if \(grantedTypes\(c\) == 0\) return;/); // never asks Android to start without a granted permission
+    expect(service).toContain('setOngoing(true)'); // the person always sees that the call is running
   });
   it('ThemeBars accepts a style only to look it up in the generated table', () => {
     const src = java('ThemeBarsPlugin.java');
