@@ -4,7 +4,8 @@ export const REPO = 'menarzullayev/davrabox';
 
 /** Which CI artifact holds which beta package. */
 export const SOURCES = {
-  android: { workflow: 'android.yml', artifact: 'davrabox-debug-apk', ext: '.apk' },
+  // The site gives out the release APK signed with the upload key (owner decision 135), never the debug build.
+  android: { workflow: 'android.yml', artifact: 'davrabox-release', ext: '.apk' },
   windows: { workflow: 'desktop.yml', artifact: 'desktop-Windows-UNSIGNED', ext: '.exe' },
 };
 

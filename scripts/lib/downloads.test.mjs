@@ -3,9 +3,15 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkRun, manifestEntry, parseUploadTarget, pickArtifact, publishedName, serverFetchScript, sha256sums } from './downloads.mjs';
+import { SOURCES, checkRun, manifestEntry, parseUploadTarget, pickArtifact, publishedName, serverFetchScript, sha256sums } from './downloads.mjs';
 
 const run = { databaseId: 45838432442, conclusion: 'success', headBranch: 'main', headSha: 'e5ac17d0'.padEnd(40, '0'), createdAt: '2026-11-26T14:22:56Z' };
+
+describe('download sources', () => {
+  it('the site gives out the release APK, never the debug build (owner decision 135)', () => {
+    expect(SOURCES.android.artifact).toBe('davrabox-release');
+  });
+});
 
 describe('publish-downloads helpers', () => {
   it('accepts only successful runs on main', () => {
@@ -38,9 +44,9 @@ describe('publish-downloads helpers', () => {
   });
 
   it('picks the one live artifact of a run by name', () => {
-    const list = { artifacts: [{ id: 1, name: 'davrabox-debug-apk', expired: true }, { id: 2, name: 'davrabox-debug-apk', expired: false }, { id: 3, name: 'other', expired: false }] };
-    expect(pickArtifact(list, 'davrabox-debug-apk')).toEqual({ artifact: { id: 2, name: 'davrabox-debug-apk', expired: false } });
-    expect(pickArtifact({ artifacts: [] }, 'davrabox-debug-apk').error).toMatch(/found 0/);
+    const list = { artifacts: [{ id: 1, name: 'davrabox-release', expired: true }, { id: 2, name: 'davrabox-release', expired: false }, { id: 3, name: 'other', expired: false }] };
+    expect(pickArtifact(list, 'davrabox-release')).toEqual({ artifact: { id: 2, name: 'davrabox-release', expired: false } });
+    expect(pickArtifact({ artifacts: [] }, 'davrabox-release').error).toMatch(/found 0/);
     expect(pickArtifact(null, 'x').error).toMatch(/found 0/);
   });
 

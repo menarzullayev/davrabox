@@ -38,6 +38,7 @@ jobs:
       - name: Build (signed only when the full secret set exists)
         run: pnpm --filter @davrabox/desktop run dist:release
         env:
+          DAVRA_APP_URL: ${{ vars.DAVRA_APP_URL }} # empty until the production domain exists: the build then opens staging2
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -97,6 +98,22 @@ jobs:
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
             apps/desktop/release/latest*.yml
+      # Microsoft Store package (owner decision 135: free individual account; the Store signs it). The package identity is
+      # read from repository variables copied from Partner Center; without them the package is a placeholder for validation.
+      - name: Microsoft Store package (MSIX)
+        if: runner.os == 'Windows'
+        run: pnpm --filter @davrabox/desktop run dist:store
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+          DAVRA_APP_URL: ${{ vars.DAVRA_APP_URL }}
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: desktop-Windows-store
+          if-no-files-found: error
+          path: apps/desktop/release/*.appx
 
   release:
     # Only for a desktop-v* tag: all inputs must be signed, and the release is created as a draft.
