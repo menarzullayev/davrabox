@@ -14,6 +14,7 @@
     "start": "pnpm build && electron .",
     "dist": "pnpm build && node scripts/dist.mjs --dir",
     "dist:release": "pnpm build && node scripts/dist.mjs",
+    "dist:store": "pnpm build && node scripts/store.mjs",
     "verify-signature": "node scripts/verify-signature.mjs"
   },
   "devDependencies": {
@@ -48,7 +49,23 @@
       "target": [
         "nsis"
       ],
+      "icon": "build/icon.ico",
       "verifyUpdateCodeSignature": true
+    },
+    "appx": {
+      "applicationId": "DavraBox",
+      "displayName": "DavraBox",
+      "backgroundColor": "#0b1030",
+      "languages": [
+        "en-US",
+        "ru-RU",
+        "uz-Latn-UZ"
+      ],
+      "capabilities": [
+        "internetClient",
+        "webcam",
+        "microphone"
+      ]
     },
     "electronFuses": {
       "runAsNode": false,
