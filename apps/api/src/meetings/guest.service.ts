@@ -13,6 +13,7 @@ import { TrialLimits } from '../signup/trial.guard.js';
 import { MeetingError } from './meetings.service.js';
 import { effectiveGuestMode, GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, publishSources, roomPolicy, type MeetingPolicyHooks } from './meeting-policy.js';
+import { mergeRoomMetadata } from './room-metadata.js';
 import argon2 from 'argon2';
 
 export { effectiveGuestMode, GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
@@ -250,7 +251,11 @@ export class GuestService {
     await this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants });
     // The host's settings decide what a guest may publish (screen share) like for members.
     const hs = this.hooks ? await this.hooks.hostSettings(orgId, meeting.host_user_id) : null;
-    const sources = hs ? publishSources(roomPolicy(hs), false, meeting.guest_mode) : undefined;
+    const policy = hs ? roomPolicy(hs) : null;
+    // Written here too: in a meeting that guests open before the host (join before host), the clients would otherwise apply
+    // the open defaults (chat, reactions, screen share button) until a member joined (live test 2026-12-04).
+    if (policy) await mergeRoomMetadata(this.rooms, meeting.id, { policy }).catch(() => undefined);
+    const sources = policy ? publishSources(policy, false, meeting.guest_mode) : undefined;
     const at = new AccessToken(this.cfg.LIVEKIT_API_KEY, this.cfg.LIVEKIT_API_SECRET, {
       identity,
       name,

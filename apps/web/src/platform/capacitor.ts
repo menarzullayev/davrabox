@@ -18,7 +18,14 @@ export function mediaErrorText(lang: Lang, win?: Parameters<typeof isCapacitorSh
   // NotReadableError / AbortError: the device exists and is allowed but could not start (another app or another open stream
   // holds it). Telling the person "access was denied" sent them to settings that were already right (device test 2026-12-02).
   if (isBusyError(err)) return t(lang, 'errMediaBusy');
+  // No device at all (a desktop without a webcam or microphone): "access was denied" sent people to settings that were fine.
+  if (isMissingError(err)) return t(lang, 'errMediaNone');
   return t(lang, isCapacitorShell(win) ? 'errMediaApp' : 'errMedia');
+}
+
+export function isMissingError(err: unknown): boolean {
+  const n = typeof err === 'object' && err !== null ? (err as { name?: unknown }).name : undefined;
+  return n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError';
 }
 
 export function isBusyError(err: unknown): boolean {

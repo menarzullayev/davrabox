@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
+import { RoomServiceClient } from 'livekit-server-sdk';
 import { SignJWT, decodeJwt } from 'jose';
 import { loadConfig } from '../src/config.js';
 import { MeetingError, MeetingsService } from '../src/meetings/meetings.service.js';
@@ -213,6 +214,23 @@ describe('guests admitted', () => {
     expect(claims.video?.canUpdateOwnMetadata ?? false).toBe(false);
     // BUG-001: a guest who came straight in may use the call history like one admitted from the waiting room.
     expect(await guests.sessionFor(r.guestToken)).toMatchObject({ sid: r.requestId, mid: m.id });
+  });
+
+  it('a guest who opens the room before the host writes the host rules into it (chat, screen share)', async () => {
+    await setPolicy(orgAdmin, 'open');
+    const m = await meetings.create(host, { title: 'Guests first', guests: 'open' });
+    const withHooks = new GuestService(pool, cfg);
+    withHooks.hooks = {
+      hostSettings: async () => ({ chat: 'host', screenShare: 'host', joinBeforeHost: true }),
+      orgRules: async () => ({ joinDisclaimer: '', countryRule: 'off', countries: [] }),
+      lobby: async () => undefined,
+    };
+    const r = (await withHooks.join({ code: m.code, name: 'Early Guest' }, { ipKey: ip() })) as GuestJoined;
+    expect(r.status).toBe('joined');
+    const [room] = await new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET).listRooms([m.id]);
+    const policy = (JSON.parse(room?.metadata || '{}') as { policy?: { chat?: string; screenShare?: string } }).policy;
+    expect(policy?.chat).toBe('host');
+    expect(policy?.screenShare).toBe('host');
   });
 
   it('waiting room: the host sees the guest, admits, and the guest then gets a token; denial is final', async () => {
