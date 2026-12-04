@@ -80,7 +80,8 @@ Automated, without the owner: on staging2 an Android phone (the app and Chrome) 
 | LT-4 | After the app came back the camera stayed muted while its button said "on" (regression of #155) | FIXED #156 | device re-test: video back in < 12 s, app and Chrome |
 | LT-5 | Guest form errors (under the field) were not announced to screen readers | FIXED #156 (focus moves to the field) | unit test fails without the fix |
 | LT-6 | A long meeting name was cut mid-word in the glass call bar | FIXED #156 (ellipsis) | phone screenshot |
-| LT-7 | The floating assistant button covers the right edge of full-width buttons on phones ("Start a meeting", "Join as a guest") | OPEN, P3, design decision | audit screenshots |
+| LT-7 | The floating assistant button covers the right edge of full-width buttons on phones ("Start a meeting", "Join as a guest") | FIXED #158 (owner: open it from "More" on phones; elsewhere it steps aside while typing) | device check on the join form; /lab/home at 360 px |
+| LT-11 | The phone "More" sheet showed icons without names (the side panel's icon-rail CSS leaked into it) | FIXED #158 | /lab/home at 360 px, flat and liquid-glass |
 | LT-8 | Android asks for the notification permission over the start of the first call | BY DESIGN (one time, standard Android) | device |
 | LT-9 | Cloudflare's analytics beacon is injected and blocked by our CSP (console error on every page) | OPEN, P3, Cloudflare setting | browser console |
 | LT-10 | Frankfurt video, 3 minutes, phone on Wi-Fi: UDP, 0 loss, 0 freezes, 0 LOSS congestion events | PASSED (decision 119 closed) | LiveKit log summary |
