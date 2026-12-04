@@ -58,6 +58,9 @@ jobs:
           context: .
           file: apps/web/Dockerfile
           platforms: linux/${{ matrix.arch }}
+          # Digital Asset Links: the SHA-256 of the key that signs the APK the site gives out (public; repository variable).
+          build-args: |
+            ANDROID_SHA256_CERT_FINGERPRINT=${{ vars.ANDROID_SHA256_CERT_FINGERPRINT }}
           outputs: type=image,name=${{ steps.names.outputs.web }},push-by-digest=true,name-canonical=true,push=true
       - name: Record digests
         run: |
