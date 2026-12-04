@@ -82,6 +82,10 @@ Automated, without the owner: on staging2 an Android phone (the app and Chrome) 
 | LT-6 | A long meeting name was cut mid-word in the glass call bar | FIXED #156 (ellipsis) | phone screenshot |
 | LT-7 | The floating assistant button covers the right edge of full-width buttons on phones ("Start a meeting", "Join as a guest") | FIXED #158 (owner: open it from "More" on phones; elsewhere it steps aside while typing) | device check on the join form; /lab/home at 360 px |
 | LT-11 | The phone "More" sheet showed icons without names (the side panel's icon-rail CSS leaked into it) | FIXED #158 | /lab/home at 360 px, flat and liquid-glass |
+| LT-12 | A meeting opened by guests before the host had no host rules in the room: guests saw "Share screen" (the server still refused it) and client-side rules (chat host-only, reactions, rename) were not applied until a member joined | FIXED #160 | API test against LiveKit (fails without the fix); staging2: guest-first room shows no "Share screen" |
+| LT-13 | On a PC without camera and microphone the pre-join said "access was denied" | FIXED #160 ("no camera or microphone was found") | Windows app on a PC without devices |
+
+**Windows app, 2026-12-04** (CI build of b5f934b, unsigned, installed per user): download hash matches `latest.yml`; silent install; launch (page after about 8-11 s); sign-in page from staging2; guest join, remote video, chat both ways, leave; the title bar follows the theme. Not ready for users: unsigned (SmartScreen warning), the version stays 0.1.0 so auto-update cannot tell builds apart, and the default address is staging2.
 | LT-8 | Android asks for the notification permission over the start of the first call | BY DESIGN (one time, standard Android) | device |
 | LT-9 | Cloudflare's analytics beacon is injected and blocked by our CSP (console error on every page) | OPEN, P3, Cloudflare setting | browser console |
 | LT-10 | Frankfurt video, 3 minutes, phone on Wi-Fi: UDP, 0 loss, 0 freezes, 0 LOSS congestion events | PASSED (decision 119 closed) | LiveKit log summary |
