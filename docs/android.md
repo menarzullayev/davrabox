@@ -116,3 +116,15 @@ Secrets (GitHub Actions, never in git): `ANDROID_KEYSTORE_BASE64` (base64 of the
 - Camera/microphone permission flow is Capacitor's `BridgeWebChromeClient`; it requests the Android runtime
   permission when the page calls `getUserMedia`. Whether the "denied" path reaches the message above on every Android
   version is unverified.
+
+## Distribution from our own site (owner decision 135, 2026-12-04)
+
+The APK is given out from the site's `/downloads/` (scripts/publish-downloads.mjs) and is the **release** build signed
+with the upload key (CI artifact `davrabox-release`), never the debug build. Until the four signing secrets exist the
+Android download is not published. Moving from the debug build to the release build changes the signature: a phone with
+the debug build must uninstall it first (its app data is lost).
+
+Google's developer verification also covers apps installed from outside Google Play on certified devices: from
+2026-09-30 in Brazil, Indonesia, Singapore and Thailand, worldwide from 2027. Before it reaches Uzbekistan the app must
+be registered under a verified developer (Android Developer Console or Play Console, US$25 once for full distribution;
+the free tier allows 20 devices). Re-check the dates before relying on them.

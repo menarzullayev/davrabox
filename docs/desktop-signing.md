@@ -62,3 +62,23 @@ Windows `.exe/.msi`: `signtool verify /pa /all /v` (falls back to PowerShell `Ge
 Verified locally (Windows, unsigned): unit tests of `signingMode` and `verify-signature` (partial, complete, ambiguous, empty values, negative cases), `pnpm dist` and `pnpm dist:release` unsigned builds producing `DavraBox-0.1.0-UNSIGNED-x64.exe` plus `latest.yml` and `app-update.yml` (provider github, no publisherName because unsigned), the `electron-updater` package inside the asar, partial/`REQUIRE_SIGNED` failures with exit code 1, and `verify-signature` reporting NotSigned (exit 1) for the unsigned app and Valid (exit 0) for a Microsoft-signed system executable.
 
 Not verified: any real signing (PFX, Azure, Apple), notarisation, `spctl`/`codesign`/`stapler` steps, the macOS and Linux jobs, the `release` job, the draft release, and an end-to-end update from one signed version to the next. Expect a first-run debugging round once certificates exist. The installer was built but never run.
+
+## Microsoft Store (owner decision 135, 2026-12-04)
+
+Windows goes out through the Microsoft Store on a free individual developer account; the Store signs the MSIX package,
+so no code-signing certificate is bought. The NSIS installer above stays an unsigned test build.
+
+1. The owner creates the individual account in Partner Center (free; identity check) and reserves the name "DavraBox".
+2. From Product management > Product identity, copy into the repository variables (Settings > Secrets and variables >
+   Actions > Variables): `STORE_IDENTITY_NAME` (Package/Identity/Name), `STORE_PUBLISHER` (Package/Identity/Publisher,
+   `CN=...`), `STORE_PUBLISHER_NAME` (Package/Properties/PublisherDisplayName). They are not secret.
+3. Run the Desktop workflow: the artifact `desktop-Windows-store` holds `DavraBox-<version>-store-x64.appx`. Without the
+   variables it is `...-store-PLACEHOLDER-...` and cannot be uploaded.
+4. Upload it as a new submission. Every submission needs a higher version: bump `apps/desktop/package.json` (the package
+   version becomes `x.y.z.0`).
+5. When the production domain exists, set the variable `DAVRA_APP_URL` (the same name as the Android build); empty keeps
+   the staging address.
+
+The package declares internetClient, webcam, microphone and runFullTrust (an Electron app). Local builds on this
+machine fail in electron-builder's bundled makeappx ("side-by-side configuration is incorrect"); the GitHub Windows runner
+builds it.
