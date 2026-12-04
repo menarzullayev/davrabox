@@ -14,6 +14,7 @@ import { loadPolicies } from '../admin/policies.js';
 import { TrialLimits } from '../signup/trial.guard.js';
 import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, publishSources, roomPolicy, type MeetingPolicyHooks } from './meeting-policy.js';
+import { mergeRoomMetadata } from './room-metadata.js';
 import type { Effective } from '../settings/catalog.js';
 
 export class MeetingError extends Error {
@@ -461,20 +462,7 @@ export class MeetingsService {
 
   /** Read-modify-write of the room metadata JSON: other keys (the recording flag) are kept; a null value removes the key. */
   private async mergeRoomMetadata(room: string, patch: Record<string, unknown>): Promise<void> {
-    const [existing] = await this.rooms.listRooms([room]);
-    if (!existing) throw new Error('requested room does not exist');
-    let meta: Record<string, unknown> = {};
-    try {
-      const parsed: unknown = existing.metadata ? JSON.parse(existing.metadata) : {};
-      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) meta = parsed as Record<string, unknown>;
-    } catch {
-      /* not JSON: replaced */
-    }
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === null || v === undefined) delete meta[k];
-      else meta[k] = v;
-    }
-    await this.rooms.updateRoomMetadata(room, JSON.stringify(meta));
+    await mergeRoomMetadata(this.rooms, room, patch);
   }
 
   /** Removes a participant and bans them from rejoining this meeting. The host cannot be removed. */

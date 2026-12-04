@@ -48,7 +48,7 @@ function writeMediaChoice(c: MediaChoice): void {
 }
 
 /** Opens the camera and microphone for the preview; each one separately, so a missing microphone does not hide the camera. */
-async function openPreview(): Promise<{ stream: MediaStream | null; failed: boolean }> {
+async function openPreview(): Promise<{ stream: MediaStream | null; failed: boolean; error?: unknown }> {
   if (!navigator.mediaDevices?.getUserMedia) return { stream: null, failed: true };
   try {
     return { stream: await navigator.mediaDevices.getUserMedia({ video: true, audio: true }), failed: false };
@@ -56,14 +56,15 @@ async function openPreview(): Promise<{ stream: MediaStream | null; failed: bool
     /* try them one by one below */
   }
   const tracks: MediaStreamTrack[] = [];
+  let error: unknown;
   for (const c of [{ video: true }, { audio: true }] as const) {
     try {
       tracks.push(...(await navigator.mediaDevices.getUserMedia(c)).getTracks());
-    } catch {
-      /* this one is not available */
+    } catch (e) {
+      error = e; // kept so the message can say "not found" or "busy" instead of always "denied"
     }
   }
-  return tracks.length ? { stream: new MediaStream(tracks), failed: false } : { stream: null, failed: true };
+  return tracks.length ? { stream: new MediaStream(tracks), failed: false } : { stream: null, failed: true, error };
 }
 
 /**
@@ -94,7 +95,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
 
   useEffect(() => {
     let stopped = false;
-    void openPreview().then(({ stream, failed }) => {
+    void openPreview().then(({ stream, failed, error }) => {
       if (stopped) {
         stream?.getTracks().forEach((t) => t.stop());
         return;
@@ -104,7 +105,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
       setHasMic((stream?.getAudioTracks().length ?? 0) > 0);
       setHasCam((stream?.getVideoTracks().length ?? 0) > 0);
       if (failed) {
-        setProblem(mediaErrorText(lang));
+        setProblem(mediaErrorText(lang, undefined, error));
         setMic(false);
         setCam(false);
       }

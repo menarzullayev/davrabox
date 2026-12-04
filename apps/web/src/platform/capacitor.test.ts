@@ -15,6 +15,14 @@ describe('isCapacitorShell', () => {
 });
 
 describe('mediaErrorText', () => {
+  it('says "not found" when there is no device, in every language and also in the app', () => {
+    const app = { Capacitor: { isNativePlatform: () => true } };
+    for (const lang of ['uz', 'ru', 'en'] as const) {
+      expect(mediaErrorText(lang, {}, { name: 'NotFoundError' })).toBe(dictionaries[lang].errMediaNone);
+      expect(mediaErrorText(lang, app, { name: 'NotFoundError' })).toBe(dictionaries[lang].errMediaNone);
+    }
+    expect(mediaErrorText('en', {}, { name: 'NotAllowedError' })).toBe(dictionaries.en.errMedia);
+  });
   it('keeps the plain message in the browser and gives settings guidance in the app', () => {
     expect(mediaErrorText('en', {})).toBe(dictionaries.en.errMedia);
     const app = { Capacitor: { isNativePlatform: () => true } };
