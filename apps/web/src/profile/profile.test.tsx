@@ -70,7 +70,7 @@ describe('profile page', () => {
   it('shows the visibility rule (owner decision 5) and links the privacy notice', async () => {
     mount(fakeApi());
     const n = await screen.findByTestId('pf-visibility');
-    expect(n.textContent).toContain('Only organization admins also see your email and phone');
+    expect(n.textContent).toContain('Only organisation admins also see your email and phone');
     expect(within(n).getByRole('link').getAttribute('href')).toBe('/privacy#legal-profile');
   });
 

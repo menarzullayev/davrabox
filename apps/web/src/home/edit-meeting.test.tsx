@@ -28,6 +28,7 @@ const ended: Meeting = { ...upcoming, id: 'e1', code: '30033334444', title: 'Old
 
 function props(over: Partial<HomeScreenProps> = {}): HomeScreenProps {
   return {
+    section: 'meetings', // the whole list with its tabs (home shows only a short list)
     lang: 'en',
     onLang: vi.fn(),
     theme: 'dark',

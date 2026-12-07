@@ -150,6 +150,9 @@
   .lb-head__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-4); }
   .lb-head__text { display: grid; gap: var(--space-1); min-width: 0; }
   .lb-head__action { flex: none; }
+  .lb-head__action .pg-actions { margin-top: 0; }
+  /* An open item's way back to its list (PageHead `back`): the ghost button's text lines up with the title. */
+  .pg-back { margin-inline-start: calc(var(--space-3) * -1); }
   .lb-tabs { display: flex; gap: var(--space-1); max-width: 100%; overflow-x: auto; padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface-2); justify-self: start; scrollbar-width: none; }
   .lb-tab { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: 2.5rem; padding: 0 var(--space-4); border-radius: var(--radius-pill); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); text-decoration: none; transition: background-color var(--dur-1) var(--ease-standard), color var(--dur-1) var(--ease-standard); }
   .lb-tab:hover { color: var(--text); }
@@ -261,7 +264,6 @@
   .st-link__text { color: var(--text-muted); font-size: var(--text-sm); }
 
   /* Personal whiteboard */
-  .pb-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   .pb-board { display: grid; gap: var(--space-3); }
   .pb-canvas { block-size: min(70dvh, 46rem); min-block-size: 22rem; border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 }

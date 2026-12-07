@@ -1,8 +1,9 @@
 import { Suspense, lazy, useState, type FormEvent } from 'react';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
-import { Alert, Button, Dialog, IconChevronLeft, IconEdit, IconPlus, IconTrash, IconWhiteboard, TextField } from '../ui';
+import { Alert, Button, Dialog, IconEdit, IconPlus, IconTrash, IconWhiteboard, TextField } from '../ui';
 import { LibraryHead } from './LibraryHead';
+import { PageHead } from './PageHead';
 import { tx } from '../home/text';
 import { createBoard, deleteBoard, listBoards, renameBoard, type BoardMeta } from './boards-store';
 import { dateText } from '../ui/dates';
@@ -52,15 +53,17 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
   if (open) {
     return (
       <main id="hm-main" className="home hm-main pb-main" tabIndex={-1} data-testid="whiteboards-page">
-        <header className="pg-head pb-head">
-          <Button variant="ghost" size="sm" icon={<IconChevronLeft size={18} />} data-testid="pb-back" onClick={() => {
-            setOpen(null);
-            reload();
-          }}>
-            {tx(lang, 'bdBack')}
-          </Button>
-          <h1 className="pg-title">{open.name}</h1>
-        </header>
+        <PageHead
+          title={open.name}
+          back={{
+            label: tx(lang, 'bdBack'),
+            testId: 'pb-back',
+            onClick: () => {
+              setOpen(null);
+              reload();
+            },
+          }}
+        />
         <Suspense fallback={<p className="pg-empty">{tx(lang, 'bdLoading')}</p>}>
           <PersonalBoard lang={lang} id={open.id} name={open.name} />
         </Suspense>
