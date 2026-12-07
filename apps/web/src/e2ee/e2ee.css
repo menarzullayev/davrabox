@@ -25,5 +25,10 @@
   .e2ee-link__row { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); align-items: end; }
   .e2ee-link__input { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-xs); }
 
-  .dv-e2ee { color: var(--success, var(--text)); border-color: var(--success, var(--border)); font-weight: var(--weight-semibold); }
+  /* Green only once encryption is confirmed; while it starts the badge stays neutral and pulses, so it never claims too early. */
+  .dv-e2ee { color: var(--text-muted); border-color: var(--border); font-weight: var(--weight-semibold); }
+  .dv-e2ee[data-state='on'] { color: var(--success, var(--text)); border-color: var(--success, var(--border)); }
+  .dv-e2ee[data-state='pending'] > svg { animation: dv-e2ee-wait 1.2s var(--ease-in-out, ease-in-out) infinite alternate; }
+  @keyframes dv-e2ee-wait { from { opacity: 1; } to { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .dv-e2ee[data-state='pending'] > svg { animation: none; } }
 }

@@ -89,7 +89,7 @@ export function App() {
   const [guestWaiting, setGuestWaiting] = useState<{ code: string; requestId: string; guestToken: string } | null>(null);
   const guestGetToken = useCallback(async () => guestJoined?.result.guestToken ?? '', [guestJoined]);
   // Set when the host ended the call for everyone; shown once on the screen the person lands on.
-  const [ended, setEnded] = useState(false);
+  const [ended, setEnded] = useState<Key | null>(null);
 
   const loc = useLocationPath();
   const adminView = isAdminPath(loc.path);
@@ -212,7 +212,7 @@ export function App() {
   const doJoin = async (c: string, p?: string, accepted = false) => {
     lastPass.current = p || undefined;
     setErr(null);
-    setEnded(false);
+    setEnded(null);
     const clean = c.replace(/\s+/g, '');
     try {
       const res = await api.join(token, clean, p || undefined, accepted);
@@ -326,7 +326,7 @@ export function App() {
         .guestStatus(guestToken, requestId)
         .then((r) => (r.status === 'joined' ? setGuestJoined({ result: r, code: m.code, ...(media ? { media } : {}) }) : setGuestWaiting({ code: m.code, requestId, guestToken })))
         .catch((e) => {
-          if (e instanceof ApiError && e.code === 'ended') setEnded(true);
+          if (e instanceof ApiError && e.code === 'ended') setEnded('meetingEndedByHost');
           clearActiveCall();
         })
         .finally(done);
@@ -429,7 +429,7 @@ export function App() {
     return <PreJoin lang={lang} title={guestJoined.result.title} onJoin={(media) => setGuestJoined({ ...guestJoined, media })} onCancel={() => setGuestJoined(null)} />;
   }
   if (guestJoined) {
-    return <Call join={guestJoined.result} code={guestJoined.code} guest initialMedia={guestJoined.media} getToken={guestGetToken} lang={lang} onLeave={(info) => { setGuestJoined(null); setEnded(Boolean(info?.ended)); }} />;
+    return <Call join={guestJoined.result} code={guestJoined.code} guest initialMedia={guestJoined.media} getToken={guestGetToken} lang={lang} onLeave={(info) => { setGuestJoined(null); setEnded(info?.notice ?? null); }} />;
   }
   if (guestWaiting) {
     return (
@@ -454,7 +454,7 @@ export function App() {
       {noticeDialog}
       <SignInScreen
         lang={lang}
-        notice={ended ? t(lang, 'meetingEndedByHost') : null}
+        notice={ended ? t(lang, ended) : null}
         onLang={changeLang}
         theme={theme}
         onTheme={changeTheme}
@@ -542,7 +542,7 @@ export function App() {
         guestMax={guestMax}
         onLeave={(info) => {
           setJoined(null);
-          setEnded(Boolean(info?.ended));
+          setEnded(info?.notice ?? null);
           void refresh();
         }}
       />
@@ -582,8 +582,8 @@ export function App() {
       isAdmin={isOrgAdmin(token)}
       meetings={meetings}
       banner={trialBanner(trialEnds, Date.now())}
-      notice={ended ? t(lang, 'meetingEndedByHost') : null}
-      onDismissNotice={() => setEnded(false)}
+      notice={ended ? t(lang, ended) : null}
+      onDismissNotice={() => setEnded(null)}
       trial={trialStatus}
       error={err}
       onDismissError={() => setErr(null)}

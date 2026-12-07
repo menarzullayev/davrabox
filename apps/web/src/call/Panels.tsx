@@ -68,14 +68,18 @@ export function ChatPanel(p: ChatPanelProps) {
   useEffect(() => {
     input.current?.focus({ preventScroll: true });
   }, []);
+  // Follows the newest line (the list is capped at 200, so its length stops changing) unless the person scrolled up to
+  // read: then new lines do not pull them away. Your own message always brings the list to the end.
+  const last = p.lines[p.lines.length - 1];
+  const pinned = useRef(true);
   useEffect(() => {
     const el = list.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [p.lines.length]);
+    if (el && (pinned.current || last?.mine)) el.scrollTop = el.scrollHeight;
+  }, [last?.id, last?.mine]);
   return (
     <Drawer id="dv-chat" label={t(lang, 'chat')} title={t(lang, 'chat')} onClose={p.onClose} lang={lang} testId="chat-panel">
       {/* role=log without aria-live: new lines are announced by the debounced live region, not line by line. */}
-      <div className="chat-lines dv-lines" data-testid="chat-lines" ref={list} role="log" aria-live="off" tabIndex={0} aria-label={t(lang, 'chat')}>
+      <div className="chat-lines dv-lines" data-testid="chat-lines" ref={list} onScroll={(e) => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }} role="log" aria-live="off" tabIndex={0} aria-label={t(lang, 'chat')}>
         {p.lines.length === 0 ? <p className="dv-empty">{t(lang, 'clChatEmpty')}</p> : null}
         {p.lines.map((l) => (
           <div className={`chat-line dv-line${l.mine ? ' mine' : ''}`} key={l.id} data-testid="chat-line">

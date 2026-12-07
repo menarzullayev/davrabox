@@ -54,10 +54,10 @@ export function TopBar({ lang, title, count, role, locked, onLock, quality, reco
         {clock ? <MeetingClock lang={lang} startedAt={clock.startedAt} endsAt={clock.endsAt} /> : null}
         <RecordingBadge lang={lang} on={!!recording} />
         {e2ee ? (
-          <span className="dv-pill dv-e2ee" data-testid="e2ee-badge" data-state={e2ee.on ? 'on' : 'pending'}>
+          <span className="dv-pill dv-e2ee" data-testid="e2ee-badge" data-state={e2ee.on ? 'on' : 'pending'} title={t(lang, e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending')}>
             <IconLock size={16} />
             <span className="dv-pill__text">{t(lang, 'e2eeBadge')}</span>
-            <span className="dx-sr-only">: {t(lang, 'e2eeBadgeHint')}</span>
+            <span className="dx-sr-only">: {t(lang, e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending')}</span>
             <span className="dx-sr-only" role="status" aria-live="polite" data-testid="e2ee-status">{e2ee.on ? t(lang, 'e2eeAnnOn') : ''}</span>
           </span>
         ) : null}
