@@ -36,7 +36,11 @@ describe('My settings page', () => {
     expect(screen.getByTestId('ms-group-security')).toBeTruthy();
     expect(screen.getByTestId('ms-locked-requirePasscode').textContent).toContain('Locked by your organization');
     expect((screen.getByTestId('set-requirePasscode') as HTMLInputElement).disabled).toBe(true);
+    // One group at a time, as tabs: the others render when their tab is chosen.
+    expect(screen.queryByTestId('ms-group-notifications')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }));
     expect(screen.getByText('Email is not set up on this server yet: notifications are not sent.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }));
     expect(screen.getByTestId('ms-locked-theme')).toBeTruthy();
   });
   it('search filters by label and hint, in the person’s language', async () => {

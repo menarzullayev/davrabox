@@ -270,16 +270,15 @@ function HomeBody(props: HomeScreenProps) {
           </div>
         ) : null}
 
-        {props.banner ? (
+        {/* Plans and limits are the administrator's business: members see nothing about tariffs (owner request 2026-12-07). */}
+        {props.banner && props.isAdmin ? (
           <div data-testid="trial-reminder">
             <Alert tone="info" className="ln-trial">
               <span className="hm-verify">
                 <span>{tx(lang, props.banner.key, props.banner.n === undefined ? undefined : { n: props.banner.n })}</span>
-                {props.isAdmin ? (
-                  <a className="dx-btn" data-variant="ghost" data-size="sm" href={PRICING_HREF} data-testid="trial-upgrade">
-                    <span className="dx-btn__label">{tx(lang, 'plUpgrade')}</span>
-                  </a>
-                ) : null}
+                <a className="dx-btn" data-variant="ghost" data-size="sm" href={PRICING_HREF} data-testid="trial-upgrade">
+                  <span className="dx-btn__label">{tx(lang, 'plUpgrade')}</span>
+                </a>
               </span>
             </Alert>
           </div>
@@ -325,7 +324,7 @@ function HomeBody(props: HomeScreenProps) {
         {/* The side column (wide screens; under the meetings on narrow ones): the personal room, the plan, first steps and recent activity. */}
         <aside className="hm-home__aside" aria-label={tx(lang, 'hAside')}>
           {props.homeApi ? <PersonalRoomCard lang={lang} api={props.homeApi} name={displayName(props.profile)} onJoin={(c) => onJoin(c)} /> : null}
-          {plan ? <PlanPanel lang={lang} plan={plan} canManage={props.isAdmin} /> : null}
+          {plan && props.isAdmin ? <PlanPanel lang={lang} plan={plan} /> : null}
           {showCard && ob ? (
             <GetStarted
               lang={lang}

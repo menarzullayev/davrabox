@@ -95,6 +95,15 @@
   .hm-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: stretch; }
   /* Side by side from tablet width up, so "Start a meeting" stays on the first screen of a small window too. */
   @media (min-width: 640px) { .hm-actions { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); } }
+  /* Tablets and small laptops (the side panel takes ~14rem): the new-meeting column got too narrow and its buttons ran past
+     the card (820px, owner report 2026-12-07). Stack the two cards there and put the two buttons side by side instead. */
+  @media (min-width: 640px) and (max-width: 1099px) {
+    .hm-actions { grid-template-columns: minmax(0, 1fr); }
+    .hm-new { min-height: 0; }
+    .hm-new__buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  }
+  .hm-new__buttons .dx-btn { min-width: 0; }
+  .hm-new__buttons .dx-btn__label { min-width: 0; white-space: normal; text-align: center; }
 
   .hm-card {
     position: relative;
@@ -162,7 +171,8 @@
   /* Phones: three equal tabs that fit the width (the last count was cut at the edge). */
   @media (max-width: 479px) {
     .hm-tabs .dx-tablist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
-    .hm-tabs .dx-tab { justify-content: center; padding-inline: var(--space-1); font-size: var(--text-sm); white-space: nowrap; }
+    /* Long labels ("Davom etayotgan") wrap inside their third instead of running into the next tab. */
+    .hm-tabs .dx-tab { justify-content: center; flex-wrap: wrap; row-gap: calc(var(--space-1) / 2); padding-inline: var(--space-1); font-size: var(--text-sm); line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }
     .hm-tabs .hm-tab__count { margin-inline-start: var(--space-1); }
   }
   .hm-tab__count { margin-inline-start: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text-muted); font-size: var(--text-xs); }
