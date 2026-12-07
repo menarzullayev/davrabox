@@ -16,7 +16,7 @@ Backups are OFF (accepted risk, decision 2026-11-24). Consequence for every step
 | `ADMIN_API_CLIENT_SECRET` | confidential client `davrabox-admin-api` in the realm; the API uses it to create and manage users | admin console user management and trial sign-up fail until both sides match | 2.4 |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit server, Egress, the API (tokens, room control, webhook signature). The API also derives two things from the secret, see 2.5 | every running meeting ends | 2.5 |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | MinIO root credentials and the API's storage credentials (the API passes them to Egress per recording) | file and recording access fails while they differ | 2.6 |
-| `FILE_MASTER_KEY` | AES-256-GCM key that wraps every per-file, per-recording and per-secret data key | **cannot be rotated today without a re-wrap tool**; see 2.7 | 2.7 |
+| `FILE_MASTER_KEY` | AES-256-GCM key that wraps every per-file, per-recording and per-secret data key; the host-visible copy of meeting passcodes uses a key derived from it (HKDF) unless `PASSCODE_KEY` is set | **cannot be rotated today without a re-wrap tool**; see 2.7 | 2.7 |
 | `GOOGLE_CLIENT_SECRET`, `MS_CLIENT_SECRET` (+ client ids) | calendar OAuth code exchange and token refresh | calendar connect fails until updated; stored refresh tokens keep working | 2.8 |
 | `SIGNUP_TRUSTED_PROXY_HOPS` | not a secret; one rule for every rate limit | wrong value lets a client choose its own rate-limit key | `docs/security-testing.md` |
 | TLS certificates and the ACME account key (`caddy-data` volume) | Caddy | issuance only; nothing to configure | 2.9 |

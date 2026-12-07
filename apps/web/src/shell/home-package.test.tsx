@@ -199,6 +199,19 @@ describe('personal room link with the passcode (decision 99)', () => {
     expect(input.type).toBe('text');
     vi.unstubAllGlobals();
   });
+  it('a passcode the server keeps: shown on request, and "Copy with passcode" uses it without asking', async () => {
+    const writeText = withClipboard();
+    const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: { ...protectedRoom, code: '45555555555', passcode: 'roomPass9' }, policy: { requirePasscode: false, guestPolicy: 'off' as const } })) });
+    wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={vi.fn(async () => undefined)} />);
+    const value = await screen.findByTestId('pr-pass-view-value');
+    expect(value.textContent).not.toContain('roomPass9');
+    fireEvent.click(screen.getByTestId('pr-pass-view-toggle'));
+    expect(value.textContent).toBe('roomPass9');
+    fireEvent.click(screen.getByTestId('pr-copy-pass'));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(String(writeText.mock.calls[0]![0])).toMatch(/\/j\/45555555555#pwd=roomPass9$/);
+  });
   it('no passcode: no such button', async () => {
     const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: ROOM, policy: { requirePasscode: false, guestPolicy: 'off' as const } })) });
     wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={vi.fn(async () => undefined)} />);

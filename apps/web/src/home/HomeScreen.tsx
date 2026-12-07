@@ -183,11 +183,12 @@ function HomeBody(props: HomeScreenProps) {
 
   const copyRow = useCallback(
     async (m: TimelineMeeting) => {
-      const ok = await copyJoinLink(location.origin, m.code);
+      // The host's passcode from the server goes into the link (`#pwd=`) when "Put the passcode in the link" is on.
+      const ok = await copyJoinLink(location.origin, m.code, my['embedPasscode'] !== false ? m.passcode : null);
       toast(ok ? { tone: 'success', title: tx(lang, 'hLinkCopied') } : { tone: 'danger', title: tx(lang, 'hCopyFailed') });
       return ok;
     },
-    [lang, toast],
+    [lang, toast, my],
   );
 
   const timelineView = (

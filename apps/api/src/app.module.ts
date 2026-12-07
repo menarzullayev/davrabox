@@ -12,6 +12,7 @@ import { MEETINGS, MeetingsController } from './meetings/meetings.controller.js'
 import { MeetingsService } from './meetings/meetings.service.js';
 import { ACTIVITY, MeController, PERSONAL_ROOM } from './meetings/me.controller.js';
 import { PersonalRoomService } from './meetings/personal-room.js';
+import { passcodeKeyFrom } from './meetings/passcode-crypto.js';
 import { ActivityTracker } from './meetings/activity.js';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AvatarController, DeviceInterceptor, PROFILE, PeopleController, ProfileController, SECURITY } from './profile/profile.controller.js';
@@ -131,7 +132,7 @@ export const CONFIG = Symbol('CONFIG');
       inject: [POOL, CONFIG, NOTIFIER],
     },
     { provide: APP_INTERCEPTOR, useClass: DeviceInterceptor },
-    { provide: PERSONAL_ROOM, useFactory: (pool: Pool) => new PersonalRoomService(pool), inject: [POOL] },
+    { provide: PERSONAL_ROOM, useFactory: (pool: Pool, cfg: Config) => new PersonalRoomService(pool, passcodeKeyFrom(cfg)), inject: [POOL, CONFIG] },
     {
       provide: GUESTS,
       useFactory: (pool: Pool, cfg: Config, rate: RateLimitService, hooks: MeetingPolicyHooks) => {
