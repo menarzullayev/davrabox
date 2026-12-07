@@ -25,37 +25,32 @@ function signIn(over: Partial<React.ComponentProps<typeof SignInScreen>> = {}) {
 const codeField = () => screen.getByLabelText(/Meeting code or link/i) as HTMLInputElement;
 
 describe('sign-in screen: two steps', () => {
-  const openJoin = async () => userEvent.click(screen.getByTestId('join-start'));
+  // The join step opens only from a meeting link; these tests start there and clear the code to type their own.
+  const LINK = '12345678901';
+  const openJoin = async () => fireEvent.change(codeField(), { target: { value: '' } });
 
-  it('step one is short: sign in, join with a code, create an organisation; no form yet', () => {
+  it('step one is short: sign in and create an organisation; no join-by-code entry and no form', () => {
     signIn();
     expect(screen.getByRole('button', { name: /^Sign in/ })).toBeTruthy();
-    expect(screen.getByTestId('join-start')).toBeTruthy();
+    expect(screen.queryByTestId('join-start')).toBeNull();
     expect(screen.getByRole('link', { name: /Create an organisation/i })).toBeTruthy();
     expect(screen.queryByLabelText(/Meeting code or link/i)).toBeNull();
     expect(screen.queryByTestId('guest-name')).toBeNull();
   });
 
-  it('without any join handler there is no join entry at all', () => {
-    signIn({ onGuestJoin: undefined, onSignInToJoin: undefined });
-    expect(screen.queryByTestId('join-start')).toBeNull();
-  });
-
-  it('opens the join step and goes back, forgetting errors', async () => {
-    signIn();
+  it('a link opens the join step; Back leaves it for the first screen', async () => {
+    signIn({ initialCode: LINK });
     await openJoin();
-    expect(codeField()).toBeTruthy();
     expect(screen.getByTestId('guest-name')).toBeTruthy();
     await userEvent.click(screen.getByTestId('guest-go'));
     expect(codeField().getAttribute('aria-invalid')).toBe('true');
     await userEvent.click(screen.getByTestId('join-back'));
-    await waitFor(() => expect(screen.getByTestId('join-start')).toBeTruthy());
-    await openJoin();
-    expect(codeField().getAttribute('aria-invalid')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Sign in/ })).toBeTruthy());
+    expect(screen.queryByLabelText(/Meeting code or link/i)).toBeNull();
   });
 
   it('refuses to join as a guest without a valid code', async () => {
-    const p = signIn();
+    const p = signIn({ initialCode: LINK });
     await openJoin();
     await userEvent.type(screen.getByTestId('guest-name'), 'Ali');
     await userEvent.click(screen.getByTestId('guest-go'));
@@ -66,7 +61,7 @@ describe('sign-in screen: two steps', () => {
   });
 
   it('asks for a name; an empty or blank name is refused locally and the field is capped at 60', async () => {
-    const p = signIn();
+    const p = signIn({ initialCode: LINK });
     await openJoin();
     await userEvent.type(codeField(), '12345678901');
     await userEvent.click(screen.getByTestId('guest-go'));
@@ -82,7 +77,7 @@ describe('sign-in screen: two steps', () => {
   });
 
   it('joins with the clean code, the trimmed name and the optional passcode', async () => {
-    const p = signIn();
+    const p = signIn({ initialCode: LINK });
     await openJoin();
     await userEvent.type(codeField(), '123 4567 8901');
     await userEvent.type(screen.getByTestId('guest-name'), '  Ali   Valiyev ');
@@ -99,7 +94,7 @@ describe('sign-in screen: two steps', () => {
       [new ApiError(429), /many|urinish/i, 'form'],
     ] as const) {
       cleanup();
-      signIn({ onGuestJoin: vi.fn(async () => Promise.reject(err)) });
+      signIn({ initialCode: LINK, onGuestJoin: vi.fn(async () => Promise.reject(err)) });
       await openJoin();
       await userEvent.type(codeField(), '12345678901');
       await userEvent.type(screen.getByTestId('guest-name'), 'Ali');
@@ -120,7 +115,7 @@ describe('sign-in screen: two steps', () => {
   });
 
   it('"Sign in and join" keeps the code for after sign-in and never calls the guest path', async () => {
-    const p = signIn();
+    const p = signIn({ initialCode: LINK });
     await openJoin();
     await userEvent.type(codeField(), '12345678901');
     await userEvent.click(screen.getByRole('button', { name: /^Sign in and join$/ }));
@@ -129,7 +124,7 @@ describe('sign-in screen: two steps', () => {
   });
 
   it('with only the account path the join form submits "Sign in and join"', async () => {
-    const p = signIn({ onGuestJoin: undefined });
+    const p = signIn({ initialCode: LINK, onGuestJoin: undefined });
     await openJoin();
     expect(screen.queryByTestId('guest-name')).toBeNull();
     await userEvent.type(codeField(), '12345678901');
@@ -263,33 +258,13 @@ describe('guest API calls', () => {
 describe('sign-in screen: Back navigation', () => {
   afterEach(() => history.replaceState(null, '', '/'));
 
-  it('opening the join step adds a history entry and the system Back closes the step, not the app', async () => {
-    history.replaceState(null, '', '/app');
-    const before = history.length;
-    signIn();
-    await userEvent.click(screen.getByTestId('join-start'));
-    expect(history.length).toBe(before + 1);
-    expect(codeField()).toBeTruthy();
-    history.back();
-    await waitFor(() => expect(screen.getByTestId('join-start')).toBeTruthy());
-    expect(screen.queryByLabelText(/Meeting code or link/i)).toBeNull();
-  });
-
-  it('the on-screen Back button does the same through the history, leaving one entry behind', async () => {
-    history.replaceState(null, '', '/app');
-    signIn();
-    await userEvent.click(screen.getByTestId('join-start'));
-    await userEvent.click(screen.getByTestId('join-back'));
-    await waitFor(() => expect(screen.getByTestId('join-start')).toBeTruthy());
-    expect((history.state as { siJoin?: boolean } | null)?.siJoin).toBeFalsy();
-  });
-
-  it('a meeting link opens straight on the join step; its Back button still works without a history entry', async () => {
+  it('a meeting link opens straight on the join step; its Back button goes to the first screen', async () => {
     history.replaceState(null, '', '/app');
     signIn({ initialCode: '12345678901' });
     expect(codeField()).toBeTruthy();
     await userEvent.click(screen.getByTestId('join-back'));
-    expect(screen.getByTestId('join-start')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Sign in/ })).toBeTruthy();
+    expect(screen.queryByTestId('join-start')).toBeNull();
   });
 });
 

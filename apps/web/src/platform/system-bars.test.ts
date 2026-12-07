@@ -93,7 +93,7 @@ describe('a style with its own page colour (liquid-glass) is passed to the shell
   afterEach(() => document.documentElement.removeAttribute('data-style'));
   it('Android ThemeBars gets the style with the mode; other styles still send only the mode', async () => {
     const setTheme = vi.fn(async (_o: { theme: 'dark' | 'light'; style?: string }) => undefined);
-    document.documentElement.setAttribute('data-style', 'terminal');
+    document.documentElement.setAttribute('data-style', 'editorial');
     const stop = watchSystemBars({ Capacitor: { isNativePlatform: () => true, Plugins: { ThemeBars: { setTheme } } } }, document);
     document.documentElement.setAttribute('data-style', 'liquid-glass');
     await new Promise((r) => setTimeout(r, 0));

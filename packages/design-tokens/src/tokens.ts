@@ -272,7 +272,7 @@ export const legacyAliases: Readonly<Record<string, string>> = {
 // an entry here (colour overrides per mode, plus plain CSS variables); components never change. Every entry is held to the
 // same WCAG tests as the base (see tokens.test.ts), per style and mode.
 
-export const STYLE_IDS = ['dashboard', 'swiss', 'flat', 'material', 'editorial', 'neobrutalism', 'terminal', 'glassmorphism', 'neumorphism', 'claymorphism', 'aurora', 'skeuomorphism', 'liquid-glass'] as const;
+export const STYLE_IDS = ['dashboard', 'swiss', 'flat', 'material', 'editorial', 'glassmorphism', 'neumorphism', 'aurora', 'skeuomorphism', 'liquid-glass'] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 export const DENSITY_IDS = ['compact', 'comfortable', 'spacious'] as const;
 export type DensityId = (typeof DENSITY_IDS)[number];
