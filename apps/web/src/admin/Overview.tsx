@@ -29,16 +29,26 @@ export function Overview() {
       {err && <Button onClick={() => void load()}>{t(lang, 'admRetry')}</Button>}
       {!data && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
       {data && (
-        <dl className="stats">
-          <div className="stat stat--text"><dt>{t(lang, 'admOrg')}</dt><dd>{data.org.name}</dd></div>
-          <div className="stat stat--text"><dt>{t(lang, 'admSlug')}</dt><dd className="code">{data.org.slug}</dd></div>
-          <div className="stat"><dt>{t(lang, 'admUserCount')}</dt><dd>{data.users}</dd></div>
-          <div className="stat">
-            <dt>{t(lang, 'admSeats')}</dt>
-            <dd>{data.seatsLimit === null ? `${data.users} · ${t(lang, 'admUnlimited')}` : `${data.users} / ${data.seatsLimit}`}</dd>
+        <>
+          {/* Who this is (name and slug) is a heading, not a counter; the three figures sit in one row below it. */}
+          <div className="ov-org" data-testid="ov-org">
+            <p className="ov-org__name">{data.org.name}</p>
+            <p className="ov-org__slug">
+              <span className="muted">{t(lang, 'admSlug')}:</span> <span className="code">{data.org.slug}</span>
+            </p>
           </div>
-          <div className="stat"><dt>{t(lang, 'admMeetings30')}</dt><dd>{data.meetingsLast30d}</dd></div>
-        </dl>
+          <dl className="stats">
+            <div className="stat"><dt>{t(lang, 'admUserCount')}</dt><dd>{data.users}</dd></div>
+            <div className="stat">
+              <dt>{t(lang, 'admSeats')}</dt>
+              <dd>{data.seatsLimit === null ? `${data.users} · ${t(lang, 'admUnlimited')}` : `${data.users} / ${data.seatsLimit}`}</dd>
+              {data.seatsLimit ? (
+                <progress className="ov-meter" value={Math.min(data.users, data.seatsLimit)} max={data.seatsLimit} aria-hidden="true" />
+              ) : null}
+            </div>
+            <div className="stat"><dt>{t(lang, 'admMeetings30')}</dt><dd>{data.meetingsLast30d}</dd></div>
+          </dl>
+        </>
       )}
     </section>
   );

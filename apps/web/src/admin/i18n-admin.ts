@@ -4,7 +4,7 @@ export const adminUz = {
   admLink: 'Admin',
   admTitle: 'Administrator paneli',
   admBack: 'Bosh sahifaga qaytish',
-  admNav: 'Bo‘limlar',
+  admNav: 'Boshqaruv menyusi',
   admOverview: 'Umumiy ko‘rinish',
   admUsers: 'Foydalanuvchilar',
   admDepartments: 'Bo‘limlar',

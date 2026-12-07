@@ -6,6 +6,7 @@ import {
   IconChat,
   Dialog,
   IconCamera,
+  IconChevronLeft,
   IconHelp,
   IconHome,
   IconLogout,
@@ -129,6 +130,19 @@ export function AppShell(props: AppShellProps) {
         </header>
         <div className="sh-body">
           <aside className="sh-panel" data-admin={current === 'admin' ? '' : undefined}>
+            {current === 'admin' ? (
+              // The console needs the whole panel for its sections: one way back home, then its own list under a title.
+              <nav className="sh-nav" aria-label={t(lang, 'shNav')}>
+                <a className="sh-link sh-back" href="/app" data-testid="admin-back" onClick={(e) => onLinkClick(e, '/app')}>
+                  <IconChevronLeft size={18} />
+                  <span className="sh-link__label">{t(lang, 'shHome')}</span>
+                </a>
+                <p className="sh-panel__title">
+                  <IconShieldCheck size={16} />
+                  {t(lang, 'shAdmin')}
+                </p>
+              </nav>
+            ) : (
             <nav className="sh-nav" aria-label={t(lang, 'shNav')}>
               <ul className="sh-list">
                 {MAIN.map((it) => (
@@ -141,7 +155,6 @@ export function AppShell(props: AppShellProps) {
                     <a
                       className="sh-link"
                       href="/admin"
-                      aria-current={current === 'admin' ? 'true' : undefined /* the section inside the console is the page */}
                       data-testid="admin-link"
                       title={t(lang, 'shAdmin')}
                       onClick={(e) => onLinkClick(e, '/admin')}
@@ -156,6 +169,7 @@ export function AppShell(props: AppShellProps) {
                 </li>
               </ul>
             </nav>
+            )}
             {/* The admin console renders its own section list here (a portal), so there is exactly one of it. */}
             {current === 'admin' ? <div className="sh-admin-slot" ref={setSlot} /> : null}
           </aside>
