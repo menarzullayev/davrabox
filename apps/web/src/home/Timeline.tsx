@@ -80,7 +80,15 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
   const menu = rowMenuItems(lang, m, group, { onCalendar, onGuests, onCancel, onEdit });
   return (
     <li className="hm-row" data-group={group}>
-      <div className="hm-row__time dx-tabular">{m.start ? formatClock(m.start) : <span className="hm-row__notime">{tx(lang, 'hNoTime')}</span>}</div>
+      <div className="hm-row__time dx-tabular">{m.start ? (
+          formatClock(m.start)
+        ) : (
+          // No start time: a quiet dash (the words wrapped onto two lines in the narrow time column); readers still hear them.
+          <span className="hm-row__notime" title={tx(lang, 'hNoTime')}>
+            <span aria-hidden="true">—</span>
+            <span className="dx-sr-only">{tx(lang, 'hNoTime')}</span>
+          </span>
+        )}</div>
       <div className="hm-row__rail" aria-hidden="true">
         <span className="hm-row__dot" />
       </div>

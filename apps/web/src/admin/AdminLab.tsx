@@ -1,5 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from '../data/freshness';
 import type { User } from 'oidc-client-ts';
+import { t } from '../i18n';
+import { ToastProvider } from '../ui';
 import { isLang, isTheme, setPref, usePrefs } from '../prefs';
 import { AdminApp } from './AdminApp';
 import type { AdminClient, AdminUser, AuditEntry, Department, Page, Policies } from './client';
@@ -71,5 +75,13 @@ export default function AdminLab() {
   const { lang } = usePrefs();
   const client = useMemo(fakeClient, []);
   const user = useMemo(() => ({ profile: { sub: 'u0', name: NAMES[0], email: USERS[0]!.email } }) as unknown as User, []);
-  return <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} />;
+  // The real app gets its data layer from AppWithData; sections such as the pending invitations need it here too.
+  const [queries] = useState(createQueryClient);
+  return (
+    <QueryClientProvider client={queries}>
+      <ToastProvider dismissLabel={t(lang, 'uiDismiss')} regionLabel={t(lang, 'hToasts')}>
+        <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
 }

@@ -13,6 +13,10 @@ const STEP: Record<OnboardingStepId, { title: Key; text: Key; action: Key; icon:
   email: { title: 'obEmailT', text: 'obEmailD', action: 'obEmailA', icon: IconMail },
 };
 
+/** The first open step used to be a large card with its own button; every open step is now one calm row (owner 2026-12-07:
+ * the panel ran far down the right column). Kept as a switch so the card can come back without rewriting it. */
+const PROMINENT_NEXT = false;
+
 /** Where a step's action goes: a link (administration sections) or an in-app action. */
 export const STEP_LINK: Partial<Record<OnboardingStepId, string>> = { invite: '/admin?invite=1#users', guests: '/admin#policies' };
 
@@ -143,7 +147,7 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
               </li>
             );
           }
-          if (s.id === next) {
+          if (s.id === next && PROMINENT_NEXT) {
             return (
               <li key={s.id} className="hm-gs__step hm-gs__step--next" data-next="" data-testid={`gs-step-${s.id}`}>
                 <span className="hm-gs__mark" aria-hidden="true">
