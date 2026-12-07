@@ -7,7 +7,9 @@ import AssistantPanel from './AssistantPanel';
 import { AssistantLauncher } from './AssistantLauncher';
 import { HELP } from './content';
 import HelpPage from './HelpPage';
-import { helpEn, helpRu, helpUz } from './i18n-help';
+import { helpUz } from './i18n-help';
+import { helpRu } from './i18n-help.ru';
+import { helpEn } from './i18n-help.en';
 
 const LANGS: Lang[] = ['uz', 'ru', 'en'];
 

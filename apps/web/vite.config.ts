@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
@@ -24,4 +25,6 @@ export default defineConfig(({ mode }) => ({
   // `vite preview` serves the production build behind the same Caddy front (faster than the dev server's module-by-module loading).
   preview: { host: '0.0.0.0', port: 5173, strictPort: true, allowedHosts: true },
   build: { sourcemap: false },
+  // Tests read every language synchronously: load Russian and English up front (the app loads them on demand).
+  test: { setupFiles: ['./src/test-setup.ts'] },
 }));

@@ -5,11 +5,3 @@ export const platformUz = {
 };
 
 export type PlatformKey = keyof typeof platformUz;
-
-export const platformRu: Record<PlatformKey, string> = {
-  errMediaApp: 'Нет доступа к камере или микрофону. В настройках телефона откройте Приложения, DavraBox, Разрешения, включите камеру и микрофон и повторите попытку.',
-};
-
-export const platformEn: Record<PlatformKey, string> = {
-  errMediaApp: 'Camera or microphone access is blocked. In your phone settings open Apps, DavraBox, Permissions, allow the camera and microphone, then try again.',
-};
