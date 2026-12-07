@@ -270,8 +270,8 @@
   .si { position: fixed; inset: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
   .si > * { flex-shrink: 0; }
   .si__bar { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: min(100%, 1240px); margin-inline: auto; padding: var(--space-4) clamp(16px, 4vw, 40px); }
-  .si__main { box-sizing: border-box; display: grid; flex: 1; align-content: center; justify-items: center; gap: var(--space-6); width: min(100%, 1240px); margin-inline: auto; padding: var(--space-4) clamp(16px, 4vw, 40px) var(--space-12); outline: none; }
-  .si__copy { display: grid; gap: var(--space-8); min-width: 0; width: 100%; max-width: 560px; }
+  .si__main { box-sizing: border-box; display: grid; flex: 1; align-content: center; justify-items: center; gap: var(--space-6); width: min(100%, 1240px); margin-inline: auto; padding: var(--space-4) clamp(16px, 4vw, 40px) clamp(var(--space-4), 4vh, var(--space-12)); outline: none; }
+  .si__copy { display: grid; gap: clamp(var(--space-4), 3.5vh, var(--space-8)); min-width: 0; width: 100%; max-width: 560px; }
   .si__art { order: -1; justify-self: center; opacity: 0.9; pointer-events: none; }
   .si__art svg { width: min(200px, 52vw); height: auto; }
   @media (min-width: 960px) {
@@ -279,9 +279,10 @@
     .si__art { order: 0; opacity: 1; }
     /* The join step has no picture: one centred column instead of a form on the left and an empty right half. */
     .si:not([data-view='start']) .si__main { grid-template-columns: minmax(0, 35rem); justify-content: center; }
-    .si__art svg { width: min(560px, 42vw); }
+    /* Height counts too: a laptop window with browser bars and display scaling is often under 850px tall. */
+    .si__art svg { width: min(560px, 42vw, 64vh); }
   }
-  .si__statement { display: grid; gap: 0.04em; margin: 0; color: var(--text); font-size: clamp(2.25rem, 1.2rem + 4.4vw, 4.25rem); line-height: 1.03; font-weight: var(--weight-bold); letter-spacing: -0.035em; overflow-wrap: anywhere; text-wrap: balance; }
+  .si__statement { display: grid; gap: 0.04em; margin: 0; color: var(--text); font-size: clamp(2rem, min(1.2rem + 4.4vw, 7vh), 4.25rem); line-height: 1.03; font-weight: var(--weight-bold); letter-spacing: -0.035em; overflow-wrap: anywhere; text-wrap: balance; }
   .si__line { display: block; }
   .si__line[data-i='1'] { color: var(--accent); }
   .si__stop { color: var(--gold); }
