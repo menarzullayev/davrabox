@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { appUrl, isAppPath, isLandingPath, isSignupPath, legacyJoinRedirect } from './routes';
+import { appUrl, isAppPath, isKnownPath, isLandingPath, isSignupPath, legacyJoinRedirect } from './routes';
+import { SECTIONS, pathFor } from './shell/nav';
 
 const loc = (pathname: string, search = '', hash = '') => ({ pathname, search, hash });
+
+describe('isKnownPath', () => {
+  it('knows every page of the site, the app sections included', () => {
+    for (const p of ['/', '/help', '/privacy', '/terms', '/admin', '/admin/', '/j/12345678901', '/app', '/app/', '/app/signup', '/app/join-org']) expect(isKnownPath(p)).toBe(true);
+    for (const s of SECTIONS) expect(isKnownPath(pathFor(s))).toBe(true);
+  });
+  it('anything else is not found (no home screen under a wrong address)', () => {
+    for (const p of ['/foo', '/app/xyz', '/app/settings/extra', '/application', '/helpme', '/j/1/2']) expect(isKnownPath(p)).toBe(false);
+  });
+});
 
 describe('isAppPath', () => {
   it('accepts /app and /app/ and nested app paths', () => {

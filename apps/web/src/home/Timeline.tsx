@@ -165,10 +165,13 @@ export interface TimelineViewProps {
   onGuests?: (m: TimelineMeeting) => void;
   onCancel?: (m: TimelineMeeting) => void;
   onEdit?: (m: TimelineMeeting) => void;
+  /** The list could not be loaded: an error state with Retry replaces "no meetings yet". */
+  failed?: boolean;
+  onRetry?: () => void;
 }
 
 /** Meetings as a day timeline in three tabs (Ongoing / Upcoming / Ended); inside a tab a rail with a dot per meeting, grouped as before. */
-export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy, onNew, onCalendar, onGuests, onCancel, onEdit }: TimelineViewProps) {
+export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy, onNew, onCalendar, onGuests, onCancel, onEdit, failed, onRetry }: TimelineViewProps) {
   const [open, setOpen] = useState<Partial<Record<TimelineGroup, boolean>>>({});
   const [picked, setPicked] = useState<MeetingTab | null>(null);
   if (!timeline) {
@@ -180,6 +183,24 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
             <Skeleton height={64} radius={14} />
           </div>
         ))}
+      </div>
+    );
+  }
+  if (failed && timelineSize(timeline) === 0) {
+    return (
+      <div className="hm-empty" role="alert">
+        <EmptyState
+          as="h3"
+          title={tx(lang, 'hListFailedTitle')}
+          description={tx(lang, 'hListFailedText')}
+          action={
+            onRetry ? (
+              <Button variant="secondary" data-testid="meetings-retry" onClick={onRetry}>
+                {tx(lang, 'hRetry')}
+              </Button>
+            ) : undefined
+          }
+        />
       </div>
     );
   }

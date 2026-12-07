@@ -135,6 +135,7 @@ export const shellUz = {
   rcDownload: 'Yuklab olish',
   rcSize: '{n} MB',
   rcLoadFailed: 'Yozuvlarni yuklab bo‘lmadi.',
+  rcDownloadFailed: 'Yozuvni yuklab olib bo‘lmadi. Qayta urinib ko‘ring.',
 
   bdTitle: 'Doskalar',
   bdLead: 'Shaxsiy doskalaringiz faqat shu qurilmada saqlanadi va serverga yuborilmaydi. Uchrashuvdagi doska vaqtinchalik.',
@@ -297,6 +298,7 @@ export const shellRu: Record<ShellKey, string> = {
   rcDownload: 'Скачать',
   rcSize: '{n} МБ',
   rcLoadFailed: 'Не удалось загрузить записи.',
+  rcDownloadFailed: 'Не удалось скачать запись. Попробуйте ещё раз.',
 
   bdTitle: 'Доски',
   bdLead: 'Личные доски хранятся только на этом устройстве и не отправляются на сервер. Доска во встрече временная.',
@@ -457,6 +459,7 @@ export const shellEn: Record<ShellKey, string> = {
   rcDownload: 'Download',
   rcSize: '{n} MB',
   rcLoadFailed: 'Could not load the recordings.',
+  rcDownloadFailed: 'Could not download the recording. Try again.',
 
   bdTitle: 'Whiteboards',
   bdLead: 'Your own boards are kept on this device only and never sent to the server. The board in a meeting is temporary.',

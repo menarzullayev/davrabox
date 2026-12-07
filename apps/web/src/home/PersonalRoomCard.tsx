@@ -50,6 +50,11 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
           {tx(lang, 'prTitle')}
         </h2>
         <Alert tone="danger">{t(lang, 'errGeneric')}</Alert>
+        <div className="hm-pr__actions">
+          <Button variant="secondary" icon={<IconRefresh size={16} />} onClick={load}>
+            {tx(lang, 'hRetry')}
+          </Button>
+        </div>
       </section>
     );
   }

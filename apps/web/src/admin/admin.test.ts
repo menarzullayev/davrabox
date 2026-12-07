@@ -250,13 +250,17 @@ describe('return path', () => {
     const m = new Map<string, string>();
     return { setItem: (k: string, v: string) => void m.set(k, v), getItem: (k: string) => m.get(k) ?? null, removeItem: (k: string) => void m.delete(k) };
   }
-  it('remembers only /admin and clears after reading', () => {
+  it('remembers only /admin and the app sections, and clears after reading', () => {
     const s = store();
     rememberReturnPath('/', s);
+    expect(consumeReturnPath(s)).toBeNull();
+    rememberReturnPath('/app/xyz', s);
     expect(consumeReturnPath(s)).toBeNull();
     rememberReturnPath('/admin/users', s);
     expect(consumeReturnPath(s)).toBe('/admin');
     expect(consumeReturnPath(s)).toBeNull();
+    rememberReturnPath('/app/settings/', s);
+    expect(consumeReturnPath(s)).toBe('/app/settings');
   });
   it('never returns a foreign stored path', () => {
     const s = store();

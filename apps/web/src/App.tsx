@@ -12,7 +12,7 @@ import { setDisplay } from './profile/display';
 import { HostWait, JoinNotice } from './settings/JoinRules';
 import { passcodeFromLocation } from './home/link-passcode';
 import { ApiError } from './api';
-import { recoverSession } from './session-recovery';
+import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
 import { Call } from './Call';
 import { t, type Key, type Lang } from './i18n';
 import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
@@ -90,6 +90,8 @@ export function App() {
   const guestGetToken = useCallback(async () => guestJoined?.result.guestToken ?? '', [guestJoined]);
   // Set when the host ended the call for everyone; shown once on the screen the person lands on.
   const [ended, setEnded] = useState<Key | null>(null);
+  // Why the sign-in screen is shown, when it is not a plain first visit: the session ended, or signing in failed.
+  const [authNotice, setAuthNotice] = useState<Key | null>(() => (takeSessionEnded(sessionStorage) ? 'authSessionEnded' : null));
 
   const loc = useLocationPath();
   const adminView = isAdminPath(loc.path);
@@ -98,14 +100,19 @@ export function App() {
   useEffect(() => {
     currentUser()
       .then((u) => {
-        // The Keycloak redirect always lands on "/": go back to the admin console if that is where the user was headed.
-        if (u && consumeReturnPath()) navigate('/admin', { replace: true });
+        // The Keycloak redirect always lands on /app: go back to the page the person was headed to (admin or a section).
+        const headed = u ? consumeReturnPath() : null;
+        if (headed) navigate(headed, { replace: true });
         // Back from an identity-provider page the profile opened (password, 2FA, passkey, account linking).
         const back = u ? takeReturnTo() : null;
         if (back) navigate(back, { replace: true });
         setUser(u);
       })
-      .catch(() => setUser(null))
+      .catch(() => {
+        // A failed return from the identity provider (expired or reused sign-in link, provider unreachable) is said, not swallowed.
+        setUser(null);
+        setAuthNotice('authSignInFailed');
+      })
       .finally(() => setLoading(false));
     const onRenew = (u: User) => setUser(u);
     manager.events.addUserLoaded(onRenew);
@@ -161,7 +168,22 @@ export function App() {
       // The token may only have expired a moment ago: renew once, and end the session only when the identity provider refuses.
       void renewAfterRefusal(manager, sent).then((renewed) => {
         if (renewed) return setUser(renewed);
-        recoverSession({ now: Date.now, store: sessionStorage, removeUser: () => manager.removeUser(), goHome: () => location.assign('/app') });
+        const started = recoverSession({
+          now: Date.now,
+          store: sessionStorage,
+          removeUser: () => manager.removeUser(),
+          goHome: () => {
+            markSessionEnded(sessionStorage);
+            location.assign('/app');
+          },
+        });
+        // A second refusal right after a reload: no new reload (no loop), but no dead session left on screen either.
+        if (!started) {
+          void manager.removeUser().finally(() => {
+            setUser(null);
+            setAuthNotice('authSessionEnded');
+          });
+        }
       });
     });
     return () => onSessionLost(null);
@@ -187,9 +209,8 @@ export function App() {
   // at once after an action through `refresh` (decisions 67-69).
   const meetingsQ = useQuery({ queryKey: keys.meetings(scope), queryFn: () => api.list(token), enabled: Boolean(token), ...FRESH.active });
   const meetings: Meeting[] | null = meetingsQ.data ?? (meetingsQ.isError ? [] : null);
-  useEffect(() => {
-    if (meetingsQ.isError && !meetingsQ.data) setErr('errGeneric');
-  }, [meetingsQ.isError, meetingsQ.data]);
+  // A list that could not be loaded is shown as such, with Retry, never as "no meetings yet".
+  const meetingsFailed = meetingsQ.isError && !meetingsQ.data;
   const refresh = useCallback(async () => {
     await qc.invalidateQueries({ queryKey: keys.meetings(scope) });
   }, [qc, scope]);
@@ -454,13 +475,14 @@ export function App() {
       {noticeDialog}
       <SignInScreen
         lang={lang}
-        notice={ended ? t(lang, ended) : null}
+        notice={ended ? t(lang, ended) : authNotice ? t(lang, authNotice) : null}
         onLang={changeLang}
         theme={theme}
         onTheme={changeTheme}
         onSignIn={() => {
           rememberReturnPath(location.pathname);
-          void signIn({ lang });
+          setAuthNotice(null);
+          signIn({ lang }).catch(() => setAuthNotice('authSignInFailed'));
         }}
         initialCode={pendingCode}
         onGuestJoin={doGuestJoin}
@@ -472,7 +494,8 @@ export function App() {
             /* storage unavailable: the code is simply asked for again after sign-in */
           }
           rememberReturnPath(location.pathname);
-          void signIn({ lang });
+          setAuthNotice(null);
+          signIn({ lang }).catch(() => setAuthNotice('authSignInFailed'));
         }}
       />
       </>
@@ -581,6 +604,8 @@ export function App() {
       profile={user.profile}
       isAdmin={isOrgAdmin(token)}
       meetings={meetings}
+      meetingsFailed={meetingsFailed}
+      onRetryMeetings={() => void meetingsQ.refetch()}
       banner={trialBanner(trialEnds, Date.now())}
       notice={ended ? t(lang, ended) : null}
       onDismissNotice={() => setEnded(null)}

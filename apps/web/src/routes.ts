@@ -41,6 +41,22 @@ export function isHelpPath(pathname: string): boolean {
   return trim(pathname) === '/help';
 }
 
+/** The addresses under /app the application has (its sections and the two public pages); anything else is "not found". */
+const APP_PAGES = ['', 'meetings', 'recordings', 'whiteboards', 'settings', 'devices', 'profile', 'signup', 'join-org'];
+
+/**
+ * Whether the site has a page at this address. Unknown addresses get the "not found" page instead of the application
+ * quietly showing its home screen under a wrong URL. Labs and the style guide are checked by main.tsx before this.
+ */
+export function isKnownPath(pathname: string): boolean {
+  const p = trim(pathname);
+  if (p === '' || p === '/help' || p === '/privacy' || p === '/terms') return true;
+  if (p === '/admin' || p.startsWith('/admin/')) return true;
+  if (/^\/j\/[^/]+$/.test(p)) return true;
+  if (!isAppPath(p)) return false;
+  return APP_PAGES.includes(p.slice('/app/'.length)) || p === '/app';
+}
+
 /** `appUrl()` -> "/app"; `appUrl('signup')` -> "/app/signup"; `appUrl('?join=1')` -> "/app?join=1". */
 export function appUrl(path = ''): string {
   if (!path) return '/app';
