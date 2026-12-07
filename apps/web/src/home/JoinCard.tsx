@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Button, Checkbox, IconCheckCircle, TextField } from '../ui';
+import { Button, IconCheckCircle, TextField } from '../ui';
 import type { Lang } from '../i18n';
 import { extractKeyFromText, storeKey } from '../e2ee/keys';
 import { formatCode, parseJoinInput, type JoinInvalidReason } from './logic';
@@ -34,7 +34,7 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
   const [fromLink, setFromLink] = useState(false);
   const [passNote, setPassNote] = useState(false);
   const [busy, setBusy] = useState(false);
-  // The passcode field is rare (only protected meetings), so it stays hidden until asked for or required (critic D-13).
+  // The passcode field stays hidden until the meeting asks for it (server answer, protected row, link with a passcode).
   const [passOpen, setPassOpen] = useState(Boolean(initialPasscode));
   const [focusPass, setFocusPass] = useState(0);
   const showPass = passOpen;
@@ -127,18 +127,8 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
           hint={hint}
           error={errorText}
         />
-        <div className="hm-join__pass">
-          {/* A checkbox, not a button: the form keeps exactly one button (Join), which the e2e suite clicks by role. */}
-          <Checkbox
-            label={tx(lang, 'hHavePasscode')}
-            checked={showPass}
-            data-testid="join-passcode-toggle"
-            onChange={(e) => {
-              setPassOpen(e.target.checked);
-              if (e.target.checked) setFocusPass((n) => n + 1);
-            }}
-          />
-        </div>
+        {/* No "I have a passcode" toggle: the field appears by itself when the meeting asks for its passcode (the server's
+            answer, a protected row in the list or a link that carries it), as in other meeting apps. */}
         {showPass ? (
           <TextField
             ref={passRef}

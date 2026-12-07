@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Button, IconButton, IconSettings, Popover, Switch, type ThemeChoice } from '../ui';
+import { Button, IconButton, IconChevronRight, IconSettings, Popover, type ThemeChoice } from '../ui';
+import { navigate, pathFor } from '../shell/nav';
 import { AppearanceFields } from './AppearanceFields';
 import { t, type Lang } from '../i18n';
 
@@ -8,7 +9,8 @@ export interface SettingsMenuProps {
   onLang: (l: Lang) => void;
   theme: ThemeChoice;
   onTheme: (v: ThemeChoice) => void;
-  /** Firewall (relay-only) mode; omitted on the sign-in screen, where it has no meaning yet. */
+  /** Signed in (the firewall mode exists): the panel keeps only language and light/dark and links to the Settings page, where
+   *  style, density and the firewall (relay-only) mode are. Omitted on the sign-in screen, which shows every display control. */
   relay?: { value: boolean; onChange: (v: boolean) => void };
   /** A labelled tab-bar trigger (the liquid-glass phone tab bar) instead of the icon button; it needs its own test id. */
   tab?: { testId: string; className?: string };
@@ -24,7 +26,7 @@ export function SettingsMenu({ lang, onLang, theme, onTheme, relay, tab }: Setti
   useEffect(() => {
     if (!open) return;
     // Wait for the popover placement, then move focus to the first control.
-    const raf = requestAnimationFrame(() => body.current?.querySelector<HTMLElement>('select')?.focus());
+    const raf = requestAnimationFrame(() => body.current?.querySelector<HTMLElement>('select, [role=radio][tabindex="0"]')?.focus());
     return () => cancelAnimationFrame(raf);
   }, [open]);
 
@@ -52,15 +54,20 @@ export function SettingsMenu({ lang, onLang, theme, onTheme, relay, tab }: Setti
       )}
       <Popover open={open} anchorRef={anchor} onClose={close} align="end" role="dialog" aria-label={t(lang, 'hSettings')}>
         <div ref={body} className="hm-settings" onKeyDown={onKeyDown}>
-          <AppearanceFields lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
+          <AppearanceFields lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} compact={Boolean(relay)} />
           {relay ? (
-            <Switch
-              label={t(lang, 'relayMode')}
-              hint={t(lang, 'relayHint')}
-              checked={relay.value}
-              data-testid="relay-mode"
-              onChange={(e) => relay.onChange(e.target.checked)}
-            />
+            <Button
+              variant="ghost"
+              className="hm-settings__more"
+              data-testid="settings-all"
+              onClick={() => {
+                setOpen(false);
+                navigate(pathFor('settings'));
+              }}
+            >
+              <span>{t(lang, 'hAllSettings')}</span>
+              <IconChevronRight size={18} />
+            </Button>
           ) : null}
         </div>
       </Popover>

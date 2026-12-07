@@ -7,6 +7,11 @@ export function rememberPasscode(code: string, passcode: string): void {
   mem.set(code, passcode);
 }
 
+/** Forgets every remembered passcode (tests: each one starts from an empty tab). */
+export function forgetPasscodes(): void {
+  mem.clear();
+}
+
 export function storedPasscode(code: string): string | null {
   return mem.get(code) ?? null;
 }

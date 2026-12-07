@@ -254,7 +254,9 @@ function HomeBody(props: HomeScreenProps) {
     );
   } else {
     page = (
-      <main id="hm-main" className="home hm-main" tabIndex={-1}>
+      <main id="hm-main" className="home hm-main hm-main--home" tabIndex={-1}>
+        <div className="hm-home">
+        <div className="hm-home__main">
         <section className="hm-hero">
           <p className="hm-date">{formatDay(clock, dayNames(lang))}</p>
           <h1 className="hm-greeting">{name ? `${greeting}, ${name}` : greeting}</h1>
@@ -312,34 +314,31 @@ function HomeBody(props: HomeScreenProps) {
           </section>
         </div>
 
-        {showCard && ob ? (
-          <GetStarted
-            lang={lang}
-            view={ob}
-            onTestDevices={() => navigate(pathFor('devices'))}
-            onNewMeeting={() => setDialog('new')}
-            onSendVerification={props.onSendVerification ?? (async () => undefined)}
-            onDismiss={props.onDismissOnboarding ?? (() => undefined)}
-          />
-        ) : null}
-
-        {props.homeApi || plan ? (
-          <div className="hm-duo">
-            {props.homeApi ? <PersonalRoomCard lang={lang} api={props.homeApi} name={displayName(props.profile)} onJoin={(c) => onJoin(c)} /> : null}
-            {plan ? <PlanPanel lang={lang} plan={plan} canManage={props.isAdmin} /> : null}
-          </div>
-        ) : null}
-
         <section className="hm-timeline" aria-labelledby="hm-meetings-h">
           <h2 className="hm-section" id="hm-meetings-h">
             {t(lang, 'meetings')}
           </h2>
           {timelineView}
         </section>
+        </div>
 
-        {props.homeApi ? <RecentActivity lang={lang} api={props.homeApi} /> : null}
-
-        <footer className="hm-footer">{tx(lang, 'hBrandLine')}</footer>
+        {/* The side column (wide screens; under the meetings on narrow ones): the personal room, the plan, first steps and recent activity. */}
+        <aside className="hm-home__aside" aria-label={tx(lang, 'hAside')}>
+          {props.homeApi ? <PersonalRoomCard lang={lang} api={props.homeApi} name={displayName(props.profile)} onJoin={(c) => onJoin(c)} /> : null}
+          {plan ? <PlanPanel lang={lang} plan={plan} canManage={props.isAdmin} /> : null}
+          {showCard && ob ? (
+            <GetStarted
+              lang={lang}
+              view={ob}
+              onTestDevices={() => navigate(pathFor('devices'))}
+              onNewMeeting={() => setDialog('new')}
+              onSendVerification={props.onSendVerification ?? (async () => undefined)}
+              onDismiss={props.onDismissOnboarding ?? (() => undefined)}
+            />
+          ) : null}
+          {props.homeApi ? <RecentActivity lang={lang} api={props.homeApi} /> : null}
+        </aside>
+        </div>
       </main>
     );
   }
@@ -370,7 +369,7 @@ function HomeBody(props: HomeScreenProps) {
           e2ee: my['e2ee'] === true,
           guests: typeof my['guestMode'] === 'string' ? (my['guestMode'] as GuestMode) : undefined,
           requirePasscode: my['requirePasscode'] === true,
-          embedPasscode: my['embedPasscode'] === true,
+          embedPasscode: my['embedPasscode'] !== false,
         }}
         onClose={() => setDialog(null)}
         onCreate={onCreate}
@@ -386,7 +385,7 @@ function HomeBody(props: HomeScreenProps) {
             if (key) setE2eeLink(buildShareLink(location.origin, m.code, key));
           }
           if (opts?.calendar) setCalendarFor(m);
-          toast({ tone: 'success', title: tx(lang, scheduled ? 'schedDone' : 'hCreated'), description: tx(lang, 'hCreatedDesc', { title: m.title, code: formatCode(m.code) }) });
+          toast({ tone: 'success', title: tx(lang, scheduled ? 'schedDone' : 'hCreated'), description: opts?.passcode ? tx(lang, 'hCreatedDescPass', { title: m.title, code: formatCode(m.code), pass: opts.passcode }) : tx(lang, 'hCreatedDesc', { title: m.title, code: formatCode(m.code) }) });
         }}
       />
       <E2eeLinkDialog lang={lang} link={e2eeLink} onClose={() => setE2eeLink(null)} />

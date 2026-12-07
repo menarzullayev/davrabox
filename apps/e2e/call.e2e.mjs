@@ -76,9 +76,11 @@ try {
 
   // Wrong passcode is refused with a visible error, no call screen.
   await user.page.fill('input[inputmode=numeric]', code);
-  // The passcode field is hidden until the "I have a passcode" checkbox is ticked (critic D-13).
+  // No "I have a passcode" toggle: the field appears by itself once the server answers that the meeting needs its passcode.
   check('the join card hides the passcode field until asked', (await user.page.locator('[data-testid=join-form]').locator(SECRET).count()) === 0);
-  await user.page.locator('[data-testid=join-passcode-toggle]').check();
+  await user.page.locator('[data-testid=join-form]').getByRole('button').click();
+  await user.page.locator('[data-testid=join-form]').locator(SECRET).waitFor({ timeout: 10000 });
+  check('a protected meeting asks for its passcode on its own', true);
   await user.page.locator('[data-testid=join-form]').locator(SECRET).fill('definitely-wrong');
   await user.page.locator('[data-testid=join-form]').getByRole('button').click();
   await user.page.waitForSelector('[role=alert]', { timeout: 10000 });
