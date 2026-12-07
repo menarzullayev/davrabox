@@ -104,15 +104,8 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
     setGuestErr(undefined);
     setTouched(false);
   };
-  // Opening the join step adds a history entry; Back (the Android button or the browser's) closes the step instead of the app.
-  const openJoin = () => {
-    try {
-      history.pushState({ siJoin: true }, '');
-    } catch {
-      /* no history API: the Back button of the screen still works */
-    }
-    setView('join');
-  };
+  // The join step opens only from a meeting link (owner decision 2026-12-07: no joining by a typed code without an account
+  // from the first screen). Back (the Android button or the browser's) closes the step instead of the app.
   useEffect(() => {
     const onPop = () => {
       setView((v) => (v === 'join' ? 'start' : v));
@@ -166,11 +159,6 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
               <Button className="primary" variant="primary" size="lg" fullWidth iconEnd={<IconChevronRight size={18} />} onClick={onSignIn}>
                 {t(lang, 'signIn')}
               </Button>
-              {canJoin ? (
-                <Button variant="secondary" size="lg" fullWidth onClick={openJoin} data-testid="join-start">
-                  {tx(lang, 'hJoinStartBtn')}
-                </Button>
-              ) : null}
               <a className="si__new" href={appUrl('signup')}>
                 {tx(lang, 'hSignInNewOrg')}
               </a>
