@@ -40,7 +40,11 @@
 
 .adm-body { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--space-6); max-width: 1280px; margin: 0 auto; padding: var(--space-6) var(--space-5) var(--space-8); }
 .adm-nav { min-width: 0; }
-.adm-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); position: sticky; top: 76px; }
+.adm-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.adm-body .adm-nav { position: sticky; top: 76px; align-self: start; }
+/* The menu's three groups: a small caps title over each. */
+.adm-nav__group + .adm-nav__group { margin-top: var(--space-3); }
+.adm-nav__title { margin: 0 var(--space-3) var(--space-1); color: var(--text-subtle); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-bold); letter-spacing: 0.06em; text-transform: uppercase; }
 .adm-nav button {
   display: flex;
   align-items: center;
@@ -212,7 +216,11 @@ dialog.dx-dialog .dx-dialog__body > p { margin: 0 0 var(--space-3); }
 
 @media (max-width: 860px) {
   .adm-body { grid-template-columns: 1fr; padding: var(--space-4); gap: var(--space-4); }
-  .adm-body .adm-nav ul { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; position: static; padding-bottom: var(--space-1); }
+  /* One sideways strip of every section: the groups and their titles step aside. */
+  .adm-body .adm-nav { position: static; display: flex; gap: var(--space-1); overflow-x: auto; padding-bottom: var(--space-1); }
+  .adm-body .adm-nav :is(.adm-nav__group, ul) { display: contents; }
+  .adm-body .adm-nav .adm-nav__title { display: none; }
+  .adm-body .adm-nav li { flex: none; }
   .adm-top { padding: var(--space-3) var(--space-4); }
   .adm-who__name { display: none; }
 }

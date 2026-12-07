@@ -36,6 +36,9 @@
     overflow: hidden auto; /* rows clip at the edge; glass rims and shadows must not add a sideways scrollbar */
   }
   .sh-list, .sh-more { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+  .sh-nav { display: grid; gap: var(--space-2); }
+  .sh-new.dx-btn { justify-content: flex-start; width: 100%; min-height: 2.75rem; padding-inline: var(--space-3); }
+  .sh-list--foot { padding-top: var(--space-2); border-top: var(--border-w) solid var(--border); }
   .sh-link {
     display: flex;
     align-items: center;
@@ -62,7 +65,7 @@
      (no card of their own inside the panel, one line each). */
   .sh[data-section='admin'] { --sh-panel-w: 15rem; }
   .sh-back { min-height: 2.5rem; }
-  .sh-panel__title { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3) 0; border-top: var(--border-w) solid var(--border); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-bold); letter-spacing: 0.06em; text-transform: uppercase; }
+  .sh-panel__title { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 var(--space-2); padding: var(--space-3) var(--space-3) 0; border-top: var(--border-w) solid var(--border); color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); font-weight: var(--weight-semibold); }
   .sh-admin-slot .adm-nav { position: static; inset: auto; width: auto; padding: 0; border: 0; background: none; box-shadow: none; }
   .sh-admin-slot .adm-nav ul { position: static; display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .sh-admin-slot .adm-nav .dx-btn { justify-content: flex-start; width: 100%; min-height: 2.5rem; padding-inline: var(--space-3); border-radius: var(--radius-lg); font-size: var(--text-sm); white-space: nowrap; }
@@ -77,6 +80,7 @@
     .sh:not([data-section='admin']) .sh-body { gap: var(--space-5); }
     /* Only the side panel becomes a rail: the phone "More" sheet keeps its names (they were hidden there too). */
     .sh:not([data-section='admin']) .sh-panel .sh-link { justify-content: center; padding: 0; }
+    .sh:not([data-section='admin']) .sh-panel .sh-new.dx-btn { justify-content: center; padding: 0; }
     .sh:not([data-section='admin']) .sh-panel .sh-link--sub { padding: 0; }
     .sh:not([data-section='admin']) .sh-panel .sh-link__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
