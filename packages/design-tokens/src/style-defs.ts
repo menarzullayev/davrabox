@@ -134,11 +134,12 @@ export const styleDefs = {
   'liquid-glass': {
     ownChrome: true,
     vars: {
-      radiusXs: '8px', radiusSm: '12px', radiusMd: '16px', radiusLg: '22px', radiusXl: '30px',
+      radiusXs: '6px', radiusSm: '10px', radiusMd: '14px', radiusLg: '18px', radiusXl: '24px',
       blur: '18px',
       fontSans: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Onest', system-ui, 'Segoe UI', Roboto, sans-serif",
       fontHeading: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Onest', system-ui, 'Segoe UI', Roboto, sans-serif",
-      controlH: '44px',
+      // 40px with a mouse; touch screens still get 44px targets (ui.css, pointer: coarse).
+      controlH: '40px',
       // Glass material: the CSS part (blur + vibrancy). The refraction (displacement) is added by the runtime where supported.
       glassBlur: '14px',
       glassSat: '1.9',

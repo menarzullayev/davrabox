@@ -45,7 +45,7 @@
   .hm-header__in {
     box-sizing: border-box;
     width: min(100% - 2 * var(--hm-gutter), var(--hm-max));
-    min-height: 64px;
+    min-height: 56px;
     margin-inline: auto;
     display: flex;
     align-items: center;
@@ -66,7 +66,7 @@
     width: min(100% - 2 * var(--hm-gutter), var(--hm-max));
     max-width: none;
     margin: 0 auto;
-    padding: var(--space-10) 0 var(--space-8);
+    padding: var(--space-8) 0 var(--space-8);
     outline: none;
   }
 
@@ -113,13 +113,13 @@
   .hm-card {
     position: relative;
     box-sizing: border-box;
-    padding: var(--space-6);
+    padding: var(--space-5);
     border: var(--border-w) solid var(--border);
     border-radius: var(--radius-xl);
     background: var(--surface-1);
     box-shadow: var(--shadow-1);
   }
-  .hm-card__title { margin: 0; color: var(--text); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-semibold); letter-spacing: -0.015em; }
+  .hm-card__title { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); letter-spacing: -0.015em; }
   .hm-card__lead { margin: var(--space-1) 0 0; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
 
   .hm-join { container-type: inline-size; background: linear-gradient(165deg, var(--surface-2), var(--surface-1) 62%); }
@@ -173,7 +173,7 @@
   }
   .hm-timeline { margin-top: var(--space-12); }
   @media (max-width: 640px) { .hm-timeline { margin-top: var(--space-6); } }
-  .hm-section { margin: 0 0 var(--space-5); color: var(--text); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
+  .hm-section { margin: 0 0 var(--space-4); color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
   .hm-tabs .dx-tabpanel { padding-top: var(--space-5); }
   /* Phones: three equal tabs that fit the width (the last count was cut at the edge). */
   @media (max-width: 479px) {
