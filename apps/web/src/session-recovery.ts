@@ -18,3 +18,25 @@ export function recoverSession(d: RecoveryDeps): boolean {
   void d.removeUser().finally(d.goHome);
   return true;
 }
+
+const ENDED_KEY = 'davra:session-ended';
+
+/** Marks that the session ended on its own, so the sign-in screen after the reload can say so. */
+export function markSessionEnded(store: Pick<Storage, 'setItem'>): void {
+  try {
+    store.setItem(ENDED_KEY, '1');
+  } catch {
+    /* storage unavailable: the sign-in screen just shows no notice */
+  }
+}
+
+/** True once after markSessionEnded (the mark is cleared when read). */
+export function takeSessionEnded(store: Pick<Storage, 'getItem' | 'removeItem'>): boolean {
+  try {
+    const v = store.getItem(ENDED_KEY);
+    store.removeItem(ENDED_KEY);
+    return v === '1';
+  } catch {
+    return false;
+  }
+}

@@ -116,6 +116,8 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
       push({ role: 'assistant', text: r.answer, source: r.source, related: r.suggestions });
     } catch (err) {
       const code = err instanceof AssistantApiError ? err.code : '';
+      // The question is given back to the box, so it can be sent again without retyping.
+      setText((cur) => cur || message);
       setError(tx(lang, code === 'rate_limited' ? 'asErrRate' : code === 'daily_limit' ? 'asErrDaily' : code === 'disabled' ? 'asErrDisabled' : code === 'too_long' ? 'asTooLong' : 'asErrGeneric', { max: maxChars }));
     } finally {
       setBusy(false);

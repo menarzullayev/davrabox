@@ -1,8 +1,9 @@
 import { installKeyboardInset } from './ui/keyboard-inset';
 import { BootScreen } from './ui/BootScreen';
+import { AppErrorBoundary, NotFound } from './ui/PageProblem';
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { isHelpPath, isJoinOrgPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyJoinRedirect } from './routes';
+import { isHelpPath, isJoinOrgPath, isKnownPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyJoinRedirect } from './routes';
 import '@davrabox/design-tokens/tokens.css';
 import './fonts.css';
 import './styles.css';
@@ -61,6 +62,7 @@ const legalKind = isPrivacyPath(location.pathname) ? 'privacy' : isTermsPath(loc
 const isLanding = !legacy && isLandingPath(location.pathname);
 const isSignup = isSignupPath(location.pathname);
 const isJoinOrg = isJoinOrgPath(location.pathname);
+const isUnknown = !legacy && !isKnownPath(location.pathname);
 
 watchSystemBars(); // Android shell only: status-bar icons that match the page theme
 watchDesktopTitleBar(); // Windows/macOS app only: the native title bar follows the page theme
@@ -71,6 +73,7 @@ installKeyboardInset(); // phone browsers that do not resize the layout for the 
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <AppErrorBoundary>
     {isCallLab && CallLab ? (
       <Suspense fallback={null}>
         <CallLab />
@@ -107,10 +110,13 @@ createRoot(document.getElementById('root')!).render(
       <Suspense fallback={<BootScreen />}>
         <Landing />
       </Suspense>
-    ) : legacy ? null : (
+    ) : legacy ? null : isUnknown ? (
+      <NotFound />
+    ) : (
       <Suspense fallback={<BootScreen />}>
         <App />
       </Suspense>
     )}
+    </AppErrorBoundary>
   </StrictMode>,
 );

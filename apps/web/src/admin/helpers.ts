@@ -149,22 +149,29 @@ export function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
 }
 
-/** Remembers the admin path across the Keycloak redirect (which always returns to "/"). Only /admin is allowed. */
+/** The pages a sign-in may come back to (a fixed list, so the stored value can never send anyone elsewhere). */
+const RETURN_PATHS = ['/admin', '/app/meetings', '/app/recordings', '/app/whiteboards', '/app/settings', '/app/devices', '/app/profile'];
+
+/**
+ * Remembers where the person was headed across the Keycloak redirect (which always returns to /app): the admin console or
+ * one of the application's sections, so a shared link such as /app/settings opens that page after signing in.
+ */
 export function rememberReturnPath(pathname: string, store: Pick<Storage, 'setItem'> = sessionStorage): void {
-  if (!isAdminPath(pathname)) return;
+  const p = isAdminPath(pathname) ? '/admin' : pathname.replace(/\/+$/, '');
+  if (!RETURN_PATHS.includes(p)) return;
   try {
-    store.setItem(RETURN_KEY, '/admin');
+    store.setItem(RETURN_KEY, p);
   } catch {
     /* storage unavailable */
   }
 }
 
-/** Returns and clears the remembered path (whitelisted to /admin), else null. */
+/** Returns and clears the remembered path (only one of RETURN_PATHS), else null. */
 export function consumeReturnPath(store: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage): string | null {
   try {
     const v = store.getItem(RETURN_KEY);
     store.removeItem(RETURN_KEY);
-    return v === '/admin' ? v : null;
+    return v !== null && RETURN_PATHS.includes(v) ? v : null;
   } catch {
     return null;
   }

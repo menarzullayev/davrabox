@@ -43,6 +43,9 @@ export interface HomeScreenProps {
   isAdmin: boolean;
   /** null while the first load is running. */
   meetings: Meeting[] | null;
+  /** The list could not be loaded: the timeline says so and offers Retry. */
+  meetingsFailed?: boolean;
+  onRetryMeetings?: () => void;
   error: Key | null;
   onDismissError: () => void;
   /** Code carried by ?join= or kept across the sign-in redirect. */
@@ -202,6 +205,8 @@ function HomeBody(props: HomeScreenProps) {
     <TimelineView
       lang={lang}
       timeline={timeline}
+      failed={props.meetingsFailed}
+      onRetry={props.onRetryMeetings}
       now={clock}
       joiningCode={joiningCode}
       onJoin={(m) => void joinRow(m)}

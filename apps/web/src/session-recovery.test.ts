@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { recoverSession } from './session-recovery';
+import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
 import { api, onSessionLost } from './api';
 
 afterEach(() => {
@@ -45,5 +45,16 @@ describe('API 401', () => {
     onSessionLost((t) => seen.push(t));
     await expect(api.getPrefs('tok-1')).rejects.toMatchObject({ status: 401 });
     expect(seen).toEqual(['tok-1']);
+  });
+});
+
+describe('session ended notice', () => {
+  it('is shown once on the sign-in screen after the reload, then forgotten', () => {
+    const m = new Map<string, string>();
+    const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+    expect(takeSessionEnded(s)).toBe(false);
+    markSessionEnded(s);
+    expect(takeSessionEnded(s)).toBe(true);
+    expect(takeSessionEnded(s)).toBe(false);
   });
 });

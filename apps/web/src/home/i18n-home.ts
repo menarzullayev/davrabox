@@ -101,6 +101,9 @@ export const homeUz = {
   hCopyFailed: 'Nusxalab bo‘lmadi',
   hJoinRowAria: 'Qo‘shilish: {title}',
   hEmptyTitle: 'Hozircha uchrashuvlar yo‘q',
+  hListFailedTitle: 'Uchrashuvlar ro‘yxatini yuklab bo‘lmadi',
+  hListFailedText: 'Internet yoki server bilan bog‘liq muammo. Birozdan keyin qayta urinib ko‘ring.',
+  hRetry: 'Qayta urinish',
   hEmptyText: 'Birinchi uchrashuvingizni oching: kod va havola bir zumda tayyor bo‘ladi.',
 
   hSignInTitle: 'Tashkilotingizga kiring',
@@ -297,6 +300,9 @@ export const homeRu: Record<HomeKey, string> = {
   hCopyFailed: 'Не удалось скопировать',
   hJoinRowAria: 'Присоединиться: {title}',
   hEmptyTitle: 'Пока нет встреч',
+  hListFailedTitle: 'Не удалось загрузить список встреч',
+  hListFailedText: 'Проблема с интернетом или сервером. Попробуйте ещё раз чуть позже.',
+  hRetry: 'Повторить',
   hEmptyText: 'Создайте первую встречу: код и ссылка появятся сразу.',
 
   hSignInTitle: 'Войдите в свою организацию',
@@ -490,6 +496,9 @@ export const homeEn: Record<HomeKey, string> = {
   hCopyFailed: 'Could not copy',
   hJoinRowAria: 'Join: {title}',
   hEmptyTitle: 'No meetings yet',
+  hListFailedTitle: 'Could not load your meetings',
+  hListFailedText: 'There is a problem with the connection or the server. Try again in a moment.',
+  hRetry: 'Try again',
   hEmptyText: 'Start your first meeting: the code and link are ready in a moment.',
 
   hSignInTitle: 'Sign in to your organisation',

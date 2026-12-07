@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MyRecording } from '../api';
 import type { Lang } from '../i18n';
 import { dateTimeText } from '../profile/display';
-import { Alert, Button, IconDownload, IconLock, IconRecord, Skeleton, useToast } from '../ui';
+import { Alert, Button, IconDownload, IconLock, IconRecord, IconRefresh, Skeleton, useToast } from '../ui';
 import { LibraryHead } from './LibraryHead';
 import type { HomeApi } from '../home/homeApi';
 import { formatCode } from '../home/logic';
@@ -30,8 +30,10 @@ export function RecordingsPage({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
   const [data, setData] = useState<{ enabled: boolean; items: MyRecording[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    setFailed(false);
     api.myRecordings().then(
       (r) => live && setData(r),
       () => live && setFailed(true),
@@ -39,14 +41,14 @@ export function RecordingsPage({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api, attempt]);
 
   const download = async (r: MyRecording) => {
     setBusy(r.id);
     try {
       saveBlob(await api.downloadRecording(r.id), `${fileBase(r.title, 'recording')}-${r.startedAt.slice(0, 10)}.mp4`);
     } catch {
-      toast({ tone: 'danger', title: tx(lang, 'rcLoadFailed') });
+      toast({ tone: 'danger', title: tx(lang, 'rcDownloadFailed') });
     } finally {
       setBusy(null);
     }
@@ -66,7 +68,12 @@ export function RecordingsPage({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
     <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="recordings-page">
       <LibraryHead lang={lang} tab="recordings" />
       {failed ? (
-        <Alert tone="danger">{tx(lang, 'rcLoadFailed')}</Alert>
+        <div className="lb-state" role="alert">
+          <Alert tone="danger">{tx(lang, 'rcLoadFailed')}</Alert>
+          <Button variant="secondary" icon={<IconRefresh size={16} />} onClick={() => setAttempt((n) => n + 1)}>
+            {tx(lang, 'hRetry')}
+          </Button>
+        </div>
       ) : !data ? (
         <div className="lb-grid" aria-busy="true">
           <Skeleton height="9rem" />
