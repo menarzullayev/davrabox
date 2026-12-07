@@ -10,7 +10,7 @@ import { JoinCard, type JoinCardHandle } from './JoinCard';
 import { NewMeetingDialog, type NewMeetingData } from './NewMeetingDialog';
 import { TimelineView, copyJoinLink } from './Timeline';
 import { PlanPanel } from './PlanPanel';
-import { displayName, firstName, formatCode, formatDay, greetingSlot, groupMeetings, planSummary, type ProfileLike, type TimelineMeeting } from './logic';
+import { displayName, firstName, formatCode, formatDay, greetingSlot, groupMeetings, planSummary, previewTimeline, type ProfileLike, type TimelineMeeting } from './logic';
 import { dayNames, tx } from './text';
 import { AssistantLauncher } from '../help/AssistantLauncher';
 import { freshToken } from '../auth';
@@ -19,7 +19,7 @@ import { useCalendarReturn } from '../calendar/useCalendarReturn';
 import { E2eeLinkDialog } from '../e2ee/E2eeLinkDialog';
 import { buildShareLink, loadStoredKey } from '../e2ee/keys';
 import { AppShell } from '../shell/AppShell';
-import { navigate, pathFor, type AppSection } from '../shell/nav';
+import { navigate, onLinkClick, pathFor, type AppSection } from '../shell/nav';
 import type { HomeApi } from './homeApi';
 import { PersonalRoomCard } from './PersonalRoomCard';
 import { RecentActivity } from './RecentActivity';
@@ -28,6 +28,7 @@ import { DevicesPage } from '../pages/DevicesPage';
 import { RecordingsPage } from '../pages/RecordingsPage';
 import { WhiteboardsPage } from '../pages/WhiteboardsPage';
 import { AppearancePage, SettingsPage } from '../pages/SettingsPage';
+import { PageHead } from '../pages/PageHead';
 import { ProfilePage } from '../profile/ProfilePage';
 import type { ProfileApi } from '../profile/profileApi';
 import type { SettingsApi } from '../settings/MySettings';
@@ -173,12 +174,27 @@ function HomeBody(props: HomeScreenProps) {
   const name = firstName(props.profile);
   const greeting = tx(lang, GREETING[greetingSlot(clock)]);
 
+  const pendingAsk = useRef<string | null>(null);
+  const askPasscode = (code: string) => {
+    joinCard.current?.askPasscode(code);
+    document.getElementById('hm-join-h')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  };
+  useEffect(() => {
+    if (section === 'home' && pendingAsk.current && joinCard.current) {
+      askPasscode(pendingAsk.current);
+      pendingAsk.current = null;
+    }
+  });
   const joinRow = useCallback(
     async (m: TimelineMeeting) => {
       // A protected meeting needs the passcode first: hand over to the join form instead of failing on the server.
       if (m.has_passcode && !m.is_host) {
-        joinCard.current?.askPasscode(m.code);
-        document.getElementById('hm-join-h')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        if (joinCard.current) askPasscode(m.code);
+        else {
+          // The join form lives on the home screen: go there and ask once it is shown.
+          pendingAsk.current = m.code;
+          navigate(pathFor('home'));
+        }
         return;
       }
       setJoiningCode(m.code);
@@ -201,42 +217,47 @@ function HomeBody(props: HomeScreenProps) {
     [lang, toast, my],
   );
 
-  const timelineView = (
+  const timelineOf = (tl: typeof timeline, compact = false) => (
     <TimelineView
       lang={lang}
-      timeline={timeline}
+      compact={compact}
+      timeline={tl}
       failed={props.meetingsFailed}
       onRetry={props.onRetryMeetings}
       now={clock}
       joiningCode={joiningCode}
       onJoin={(m) => void joinRow(m)}
       onCopy={copyRow}
-      onNew={() => setDialog('new')}
+      onNew={() => void newMeeting()}
       onCalendar={props.calendarToken ? setCalendarFor : undefined}
       onGuests={props.onSetGuests && props.guestMax && props.guestMax !== 'off' ? setGuestsFor : undefined}
       onCancel={props.onCancelMeeting ? setCancelFor : undefined}
       onEdit={props.onEditMeeting ? setEditFor : undefined}
     />
   );
+  const timelineView = timelineOf(timeline);
+  // Home shows only what is next (the Meetings page has the whole list) and a link there when something is left out.
+  const preview = useMemo(() => (timeline ? previewTimeline(timeline, 3) : null), [timeline]);
   const relay = { value: props.relayMode, onChange: props.onRelayMode };
 
   let page: ReactNode;
   if (section === 'meetings') {
     page = (
       <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="meetings-page">
-        <header className="pg-head">
-          <h1 className="pg-title" id="hm-meetings-h">
-            {t(lang, 'meetings')}
-          </h1>
-          <div className="pg-actions">
-            <Button variant="primary" icon={<IconPlus size={18} />} data-testid="meetings-new" onClick={() => setDialog('new')}>
-              {tx(lang, 'qkNew')}
-            </Button>
-            <Button variant="secondary" icon={<IconClock size={18} />} data-testid="meetings-schedule" onClick={() => setDialog('schedule')}>
-              {tx(lang, 'qkSchedule')}
-            </Button>
-          </div>
-        </header>
+        <PageHead
+          title={t(lang, 'meetings')}
+          titleId="hm-meetings-h"
+          actions={
+            <div className="pg-actions">
+              <Button variant="primary" icon={<IconPlus size={18} />} data-testid="meetings-new" onClick={() => void newMeeting()}>
+                {t(lang, 'newMeeting')}
+              </Button>
+              <Button variant="secondary" icon={<IconClock size={18} />} data-testid="meetings-schedule" onClick={() => setDialog('schedule')}>
+                {tx(lang, 'qkSchedule')}
+              </Button>
+            </div>
+          }
+        />
         {props.error ? (
           <Alert tone="danger" onDismiss={props.onDismissError} dismissLabel={t(lang, 'uiDismiss')} className="hm-error">
             {t(lang, props.error)}
@@ -321,7 +342,7 @@ function HomeBody(props: HomeScreenProps) {
             <p className="hm-card__lead">{tx(lang, 'hNewLead')}</p>
             <div className="hm-new__buttons">
               <Button variant="highlight" size="lg" fullWidth icon={<IconPlus />} data-testid="new-meeting" onClick={() => void newMeeting()}>
-                {tx(lang, 'hNewAction')}
+                {t(lang, 'newMeeting')}
               </Button>
               <Button variant="secondary" size="lg" fullWidth icon={<IconCalendar />} data-testid="schedule-meeting" onClick={() => setDialog('schedule')}>
                 {tx(lang, 'qkSchedule')}
@@ -335,7 +356,12 @@ function HomeBody(props: HomeScreenProps) {
           <h2 className="hm-section" id="hm-meetings-h">
             {t(lang, 'meetings')}
           </h2>
-          {timelineView}
+          {timelineOf(preview ? preview.timeline : null, true)}
+          {preview && preview.total > preview.shown ? (
+            <a className="hm-all" href={pathFor('meetings')} data-testid="home-all-meetings" onClick={(e) => onLinkClick(e, pathFor('meetings'))}>
+              {tx(lang, 'hAllMeetings', { n: preview.total })}
+            </a>
+          ) : null}
         </section>
         </div>
 
@@ -348,7 +374,7 @@ function HomeBody(props: HomeScreenProps) {
               lang={lang}
               view={ob}
               onTestDevices={() => navigate(pathFor('devices'))}
-              onNewMeeting={() => setDialog('new')}
+              onNewMeeting={() => void newMeeting()}
               onSendVerification={props.onSendVerification ?? (async () => undefined)}
               onDismiss={props.onDismissOnboarding ?? (() => undefined)}
             />

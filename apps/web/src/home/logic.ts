@@ -113,6 +113,18 @@ export function groupMeetings(meetings: readonly Meeting[], now: Date, windowMin
   return out;
 }
 
+/**
+ * The home screen's short list: what still matters (live now, later today, upcoming, rooms without a time), at most
+ * `perGroup` of each and never the ended ones; a room made a moment ago is the first of its group, so it always shows.
+ * The Meetings page has the whole list; `total` says how many it holds.
+ */
+export function previewTimeline(t: Timeline, perGroup = 3): { timeline: Timeline; shown: number; total: number } {
+  const timeline: Timeline = { now: t.now.slice(0, perGroup), later: t.later.slice(0, perGroup), upcoming: t.upcoming.slice(0, perGroup), recent: t.recent.slice(0, perGroup), earlier: [] };
+  const shown = timeline.now.length + timeline.later.length + timeline.upcoming.length + timeline.recent.length;
+  const total = t.now.length + t.later.length + t.upcoming.length + t.recent.length + t.earlier.length;
+  return { timeline, shown, total };
+}
+
 export type CreatedLabel =
   | { key: 'hCreatedJustNow' }
   | { key: 'hCreatedAt'; vars: { time: string } }

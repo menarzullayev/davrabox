@@ -395,7 +395,7 @@ export const shellEn: Record<ShellKey, string> = {
   prPasscodeHint: 'At least 6 characters. Leave it empty to keep the current setting.',
   prPasscodeKeep: 'The current passcode is kept',
   prPasscodeRemove: 'Remove the passcode',
-  prPasscodeRequired: 'Your organization requires a passcode for meetings',
+  prPasscodeRequired: 'Your organisation requires a passcode for meetings',
   prSaved: 'Room settings saved',
   prSaveFailed: 'Could not save. Please try again.',
   prGuestsNote: 'Your personal room is yours: anyone with the link and your passcode can join, even without an account. With the waiting room on, you admit them.',

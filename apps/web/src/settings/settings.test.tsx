@@ -34,7 +34,7 @@ describe('My settings page', () => {
     wrap(<MySettings lang="en" api={{ load: async () => VIEW, save: vi.fn() }} theme="dark" onTheme={vi.fn()} onLang={vi.fn()} />);
     await screen.findByTestId('my-settings');
     expect(screen.getByTestId('ms-group-security')).toBeTruthy();
-    expect(screen.getByTestId('ms-locked-requirePasscode').textContent).toContain('Locked by your organization');
+    expect(screen.getByTestId('ms-locked-requirePasscode').textContent).toContain('Locked by your organisation');
     expect((screen.getByTestId('set-requirePasscode') as HTMLInputElement).disabled).toBe(true);
     // Every group is a section of its own on the page (no tabs inside the Settings tabs).
     expect(screen.queryByRole('tab')).toBeNull();

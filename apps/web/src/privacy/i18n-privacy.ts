@@ -74,7 +74,7 @@ export const privacyEn: Record<keyof typeof privacyUz, string> = {
   admPrivEraseGo: 'Erase permanently',
   admPrivEraseDone: '{name} was erased',
   admPrivErrMismatch: 'The address you typed does not match the account',
-  admPrivErrConflict: 'Cannot erase: this is the last organization admin, or a recording they started is still running',
+  admPrivErrConflict: 'Cannot erase: this is the last organisation admin, or a recording they started is still running',
   admPrivErrUpstream: 'The sign-in service or storage is temporarily unavailable. The request is saved and will be finished automatically; you can also try again',
   admPrivErrGone: 'This account has already been erased',
 };

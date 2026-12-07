@@ -3,7 +3,7 @@
 export const profileUz = {
   shProfile: 'Profil',
   pfTitle: 'Profil',
-  pfVisibility: 'Uchrashuv qatnashchilari (mehmonlar ham) ismingiz va rasmingizni ko‘radi. Tashkilotingiz a’zolari lavozim va bo‘limni ham ko‘radi. Email va telefonni faqat tashkilot administratorlari ko‘radi.',
+  pfVisibility: 'Uchrashuv ishtirokchilari (mehmonlar ham) ismingiz va rasmingizni ko‘radi. Tashkilotingiz a’zolari lavozim va bo‘limni ham ko‘radi. Email va telefonni faqat tashkilot administratorlari ko‘radi.',
   pfPrivacyLink: 'Maxfiylik siyosati',
   pfManagedName: 'Ism va email kirish hisobingizdan olinadi.',
   pfPhoto: 'Rasm',
@@ -31,7 +31,7 @@ export const profileUz = {
   pfDepartment: 'Bo‘lim',
   pfNoDepartment: 'Tanlanmagan',
   pfPhone: 'Telefon',
-  pfPhoneHint: 'Ixtiyoriy. Boshqa qatnashchilarga hech qachon ko‘rsatilmaydi.',
+  pfPhoneHint: 'Ixtiyoriy. Boshqa ishtirokchilarga hech qachon ko‘rsatilmaydi.',
   pfTimeZone: 'Vaqt mintaqasi',
   pfDateFormat: 'Sana formati',
   pfTimeFormat: 'Vaqt formati',
@@ -179,7 +179,7 @@ export const profileRu: Record<ProfileKey, string> = {
 export const profileEn: Record<ProfileKey, string> = {
   shProfile: 'Profile',
   pfTitle: 'Profile',
-  pfVisibility: 'Meeting participants (guests too) see your name and picture. Members of your organization also see your job title and department. Only organization admins also see your email and phone.',
+  pfVisibility: 'Meeting participants (guests too) see your name and picture. Members of your organisation also see your job title and department. Only organisation admins also see your email and phone.',
   pfPrivacyLink: 'Privacy policy',
   pfManagedName: 'Your name and email come from your sign-in account.',
   pfPhoto: 'Picture',

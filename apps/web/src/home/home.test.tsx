@@ -54,7 +54,7 @@ describe('created label on rows without a schedule', () => {
       row('Planned', new Date(2026, 10, 23, 9, 5).toISOString(), new Date(2026, 10, 24, 10, 0).toISOString()),
       row('Legacy', undefined),
     ];
-    render(<HomeScreen {...props({ meetings })} />);
+    render(<HomeScreen {...props({ section: 'meetings', meetings })} />);
     const label = (t: string) => screen.getByText(t).closest('li')!.querySelector('[data-testid=row-created]')?.textContent;
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Ongoing/);
     expect(label('Fresh')).toBe('Created just now');
@@ -69,33 +69,33 @@ describe('created label on rows without a schedule', () => {
 describe('meeting tabs', () => {
   const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent);
   it('has Ongoing / Upcoming / Ended with counts and opens the first one that has meetings', () => {
-    render(<HomeScreen {...props({ meetings: labMeetings('many') })} />);
+    render(<HomeScreen {...props({ section: 'meetings', meetings: labMeetings('many') })} />);
     expect(tabNames()).toEqual(['Ongoing4', 'Upcoming6', 'Ended4']);
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Ongoing/);
   });
   it('opens Upcoming when nothing is ongoing and Ended when only past meetings exist', () => {
     const past = { id: 'p', code: '30000000009', title: 'Past', waiting_room: true, locked: false, scheduled_at: new Date(2026, 10, 20, 10, 0).toISOString(), has_passcode: false } as Meeting;
     const soon = { ...past, id: 's', title: 'Soon', scheduled_at: new Date(2026, 10, 23, 18, 0).toISOString() };
-    const { rerender } = render(<HomeScreen {...props({ meetings: [soon, past] })} />);
+    const { rerender } = render(<HomeScreen {...props({ section: 'meetings', meetings: [soon, past] })} />);
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Upcoming/);
-    rerender(<HomeScreen {...props({ meetings: [past] })} />);
+    rerender(<HomeScreen {...props({ section: 'meetings', meetings: [past] })} />);
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Ended/);
   });
   it('shows a message in an empty tab and keeps the chosen tab when the list refreshes', () => {
     const past = { id: 'p', code: '30000000009', title: 'Past', waiting_room: true, locked: false, scheduled_at: new Date(2026, 10, 20, 10, 0).toISOString(), has_passcode: false } as Meeting;
-    const { rerender } = render(<HomeScreen {...props({ meetings: [past] })} />);
+    const { rerender } = render(<HomeScreen {...props({ section: 'meetings', meetings: [past] })} />);
     openTab(/^Upcoming/);
     expect(screen.getByTestId('tab-empty-upcoming').textContent).toBe('No upcoming meetings.');
-    rerender(<HomeScreen {...props({ meetings: [past, { ...past, id: 'q', title: 'Past 2' }] })} />);
+    rerender(<HomeScreen {...props({ section: 'meetings', meetings: [past, { ...past, id: 'q', title: 'Past 2' }] })} />);
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Upcoming/);
   });
   it('moves between tabs with the arrow keys and is translated', () => {
-    const { rerender } = render(<HomeScreen {...props({ meetings: labMeetings('many') })} />);
+    const { rerender } = render(<HomeScreen {...props({ section: 'meetings', meetings: labMeetings('many') })} />);
     fireEvent.keyDown(screen.getByRole('tab', { selected: true }), { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Upcoming/);
-    rerender(<HomeScreen {...props({ lang: 'uz', meetings: labMeetings('many') })} />);
+    rerender(<HomeScreen {...props({ section: 'meetings', lang: 'uz', meetings: labMeetings('many') })} />);
     expect(tabNames()).toEqual(['Davom etayotgan4', 'Kutilayotgan6', 'Tugagan4']);
-    rerender(<HomeScreen {...props({ lang: 'ru', meetings: labMeetings('many') })} />);
+    rerender(<HomeScreen {...props({ section: 'meetings', lang: 'ru', meetings: labMeetings('many') })} />);
     expect(tabNames()).toEqual(['Идущие4', 'Предстоящие6', 'Завершённые4']);
   });
 });
@@ -151,6 +151,13 @@ describe('HomeScreen content', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good afternoon, Alisher');
     expect(screen.getByText('Monday, 23 November')).toBeTruthy();
     const groups = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent!.replace(/\d+$/, ''));
+    // Home: what is next as one short list (no tabs, nothing ended) and a link to the whole list.
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(groups()).toEqual(['Now', 'Later today', 'Recent meetings']);
+    expect(screen.getByTestId('home-all-meetings').getAttribute('href')).toBe('/app/meetings');
+    cleanup();
+    // The Meetings page: the same groups in Ongoing / Upcoming / Ended tabs.
+    render(<HomeScreen {...props({ section: 'meetings' })} />);
     expect(groups()).toEqual(['Now', 'Recent meetings']);
     openTab(/^Upcoming/);
     expect(groups()).toEqual(['Later today']);
@@ -160,19 +167,19 @@ describe('HomeScreen content', () => {
 
   it('an ended meeting has no Join button (it cannot be joined again), an open one has', () => {
     const [a, b] = labMeetings('few')!;
-    render(<HomeScreen {...props({ meetings: [{ ...a!, title: 'Finished one', ended_at: '2026-11-23T08:00:00Z' }, { ...b!, title: 'Open one', ended_at: null }] })} />);
+    render(<HomeScreen {...props({ section: 'meetings', meetings: [{ ...a!, title: 'Finished one', ended_at: '2026-11-23T08:00:00Z' }, { ...b!, title: 'Open one', ended_at: null }] })} />);
     openTab(/^Ended/);
     const done = screen.getByText('Finished one').closest('li')!;
     expect(within(done).queryByRole('button', { name: /^Join/ })).toBeNull();
     expect(within(done).getByRole('button', { name: /copy/i })).toBeTruthy();
     cleanup();
-    render(<HomeScreen {...props({ meetings: [{ ...b!, title: 'Open one', ended_at: null, scheduled_at: null }] })} />);
+    render(<HomeScreen {...props({ section: 'meetings', meetings: [{ ...b!, title: 'Open one', ended_at: null, scheduled_at: null }] })} />);
     const open = screen.getByText('Open one').closest('li')!;
     expect(within(open).getByRole('button', { name: /^Join/ })).toBeTruthy();
   });
 
   it('shows the passcode, locked and host markers on a row', () => {
-    render(<HomeScreen {...props()} />);
+    render(<HomeScreen {...props({ section: 'meetings' })} />);
     openTab(/^Upcoming/);
     const locked = screen.getByText('Client meeting'.replace('Client meeting', 'Mijozlar bilan uchrashuv')).closest('li')!;
     expect(within(locked).getByText('Locked')).toBeTruthy();
@@ -202,7 +209,7 @@ describe('HomeScreen content', () => {
   });
 
   it('survives 40% longer text: a very long title stays in its row and keeps its full text for assistive technology', () => {
-    render(<HomeScreen {...props({ meetings: labMeetings('long') })} />);
+    render(<HomeScreen {...props({ section: 'meetings', meetings: labMeetings('long') })} />);
     const rows: Element[] = [];
     for (const name of [/^Ongoing/, /^Upcoming/, /^Ended/]) {
       openTab(name);
@@ -320,7 +327,6 @@ describe('join by code or link', () => {
   it('a protected meeting row hands over to the passcode field; an open one joins directly', async () => {
     const onJoin = vi.fn(async () => undefined);
     render(<HomeScreen {...props({ onJoin })} />);
-    openTab(/^Upcoming/);
     const protectedRow = screen.getByText('Loyiha taqdimoti').closest('li')!;
     fireEvent.click(within(protectedRow).getByRole('button', { name: /Join: Loyiha taqdimoti/ }));
     expect(onJoin).not.toHaveBeenCalled();
@@ -328,12 +334,22 @@ describe('join by code or link', () => {
     await act(raf);
     expect(document.activeElement).toBe(joinForm().querySelector('input[type=password]'));
     expect(screen.getByText('This meeting is protected by a passcode. Enter it to continue.')).toBeTruthy();
-    openTab(/^Ongoing/);
     const openRow = screen.getByText('Haftalik yig‘ilish').closest('li')!;
     await act(async () => {
       fireEvent.click(within(openRow).getByRole('button', { name: /Join: Haftalik/ }));
     });
     expect(onJoin).toHaveBeenCalledTimes(1);
+  });
+  it('on the Meetings page a protected row goes home and asks for the passcode there', async () => {
+    const onJoin = vi.fn(async () => undefined);
+    history.replaceState({}, '', '/app/meetings');
+    const { rerender } = render(<HomeScreen {...props({ section: 'meetings', onJoin })} />);
+    openTab(/^Upcoming/);
+    fireEvent.click(within(screen.getByText('Loyiha taqdimoti').closest('li')!).getByRole('button', { name: /Join: Loyiha taqdimoti/ }));
+    expect(location.pathname).toBe('/app');
+    rerender(<HomeScreen {...props({ section: 'home', onJoin })} />);
+    expect(codeInput().value).toMatch(/^\d{3} \d{4} \d+$/);
+    expect(onJoin).not.toHaveBeenCalled();
   });
 });
 

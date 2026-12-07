@@ -12,6 +12,7 @@ import { CHECKS, resultOf, rmsLevel } from '../pages/DevicesPage';
 import { bindBoardsToUser, createBoard, deleteBoard, listBoards, loadBoard, renameBoard, saveBoard, type BoardStore } from '../pages/boards-store';
 import { ToastProvider } from '../ui';
 import { onLinkClick, pathFor, sectionFromPath, SECTIONS } from './nav';
+import { sectionTitle } from './AppShell';
 import { LAB_NOW, labMeetings } from '../home/HomeLab';
 
 afterEach(() => {
@@ -324,5 +325,28 @@ describe('personal boards store (device only)', () => {
     } finally {
       bindBoardsToUser(null, s);
     }
+  });
+});
+
+describe('phone tab bar and page titles', () => {
+  it('the tab bar is links built from the side panel list (same words); New sits in the middle; Profile is in More', () => {
+    render(<HomeScreen {...homeProps({ section: 'profile' })} />);
+    const tab = (id: string) => screen.getByTestId(`tab-${id}`);
+    expect(['home', 'meetings', 'settings'].map((id) => [tab(id).tagName, tab(id).getAttribute('href'), tab(id).textContent])).toEqual([
+      ['A', '/app', 'Home'],
+      ['A', '/app/meetings', 'Meetings'],
+      ['A', '/app/settings', 'Settings'],
+    ]);
+    expect(tab('settings').getAttribute('aria-current')).toBe('page');
+    expect(tab('new').getAttribute('aria-label')).toBe('New meeting');
+    fireEvent.click(tab('more'));
+    expect(screen.getByTestId('more-profile').getAttribute('href')).toBe('/app/profile');
+  });
+  it('each section names the browser tab', () => {
+    expect(sectionTitle('en', 'meetings')).toBe('Meetings - DavraBox');
+    expect(sectionTitle('en', 'appearance')).toBe('Settings - DavraBox');
+    expect(sectionTitle('en', 'whiteboards')).toBe('Library - DavraBox');
+    render(<HomeScreen {...homeProps({ section: 'recordings' })} />);
+    expect(document.title).toBe('Library - DavraBox');
   });
 });

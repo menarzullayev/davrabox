@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import {
   Avatar,
@@ -15,6 +15,7 @@ import {
   IconPlus,
   IconSettings,
   IconShieldCheck,
+  IconUser,
   IconCalendar,
   Logo,
   type IconComponent,
@@ -23,7 +24,8 @@ import {
 import { AppearanceControls } from '../home/AppearanceControls';
 import { OrgSwitcherSlot } from './OrgSwitcher';
 import { openAssistant } from '../help/AssistantLauncher';
-import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
+import { onLinkClick, pathFor, type AppSection } from './nav';
+import { ButtonLink } from '../landing/ButtonLink';
 
 /** Where the admin console puts its section list: inside the left panel, under "Admin" (owner decision 1). */
 export const ShellSlot = createContext<{ inShell: boolean; adminNav: HTMLElement | null }>({ inShell: false, adminNav: null });
@@ -68,6 +70,16 @@ const MAIN: Item[] = [
   { id: 'settings', label: 'shSettings', icon: IconSettings, testId: 'nav-settings' },
 ];
 
+// The phone tab bar: these sections of MAIN (same words), with "New meeting" between the second and third; the rest sit in More.
+const TABBAR: AppSection[] = ['home', 'meetings', 'settings'];
+
+/** The browser tab's title for a section: "<section> - DavraBox", the word the side panel uses for it. */
+export function sectionTitle(lang: Lang, current: AppSection | 'admin'): string {
+  const label: Key =
+    current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome');
+  return `${t(lang, label)} - DavraBox`;
+}
+
 function NavLink({ href, label, icon: Icon, current, testId, onClick, sub }: { href: string; label: string; icon: IconComponent; current: boolean; testId: string; onClick?: () => void; sub?: boolean }) {
   return (
     <a
@@ -97,8 +109,20 @@ export function AppShell(props: AppShellProps) {
   const [more, setMore] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false); // a stray tap on the icon must not end the session (decision 40)
   // Settings has four tabs (Profile, Meeting, Devices, Appearance) and the Library two: the one panel item stays lit for each.
+  // A new section is a new page for assistive technology: its title in the browser tab, and focus moves to its content
+  // (not on the first render: the page has just loaded and the browser already starts at the top).
+  const first = useRef(true);
+  useEffect(() => {
+    document.title = sectionTitle(lang, current);
+  }, [lang, current]);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    document.getElementById('hm-main')?.focus({ preventScroll: true });
+  }, [current]);
   const isCurrent = (id: AppSection) => current === id || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
-  const tabCurrent = isCurrent;
 
   return (
     <ShellSlot.Provider value={{ inShell: true, adminNav: slot }}>
@@ -181,19 +205,32 @@ export function AppShell(props: AppShellProps) {
         </div>
 
         {/* Phones: the bottom tab bar (every style; liquid-glass makes it its floating glass bar). */}
+        {/* Built from the same list and words as the side panel; the tabs are real links (open in a new tab, Back works). */}
         <nav className="hm-tabbar" aria-label={t(lang, 'hTabs')}>
-          <Button variant="ghost" className="hm-tabbar__item" icon={<IconHome />} data-testid="tab-home" aria-current={current === 'home' ? 'page' : undefined} onClick={() => navigate(pathFor('home'))}>
-            {t(lang, 'shHome')}
-          </Button>
-          <Button variant="ghost" className="hm-tabbar__item" icon={<IconCalendar />} data-testid="tab-meetings" aria-current={current === 'meetings' ? 'page' : undefined} onClick={() => navigate(pathFor('meetings'))}>
-            {t(lang, 'hTabMeetings')}
-          </Button>
-          <Button variant="ghost" className="hm-tabbar__item hm-tabbar__new" icon={<IconPlus />} data-testid="tab-new" onClick={props.onNew}>
-            {t(lang, 'hTabNew')}
-          </Button>
-          <Button variant="ghost" className="hm-tabbar__item" icon={<IconSettings />} data-testid="tab-settings" aria-current={tabCurrent('settings') ? 'page' : undefined} onClick={() => navigate(pathFor('settings'))}>
-            {t(lang, 'hSettings')}
-          </Button>
+          {TABBAR.map((id, i) => {
+            const it = MAIN.find((m) => m.id === id)!;
+            const link = (
+              <ButtonLink
+                key={id}
+                variant="ghost"
+                className="hm-tabbar__item"
+                href={pathFor(id)}
+                aria-current={isCurrent(id) ? 'page' : undefined}
+                data-testid={`tab-${id}`}
+                onClick={(e) => onLinkClick(e, pathFor(id))}
+              >
+                <it.icon />
+                {t(lang, it.label)}
+              </ButtonLink>
+            );
+            // "New meeting" sits in the middle of the bar: short word on screen, the full name for screen readers.
+            return i === 2 ? [
+              <Button key="new" variant="ghost" className="hm-tabbar__item hm-tabbar__new" icon={<IconPlus />} data-testid="tab-new" aria-label={t(lang, 'newMeeting')} onClick={props.onNew}>
+                {t(lang, 'hTabNew')}
+              </Button>,
+              link,
+            ] : link;
+          })}
           <Button variant="ghost" className="hm-tabbar__item" icon={<IconMore />} data-testid="tab-more" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>
             {t(lang, 'shMore')}
           </Button>
@@ -218,6 +255,9 @@ export function AppShell(props: AppShellProps) {
           <ul className="sh-more" data-testid="more-sheet">
             <li>
               <NavLink href={pathFor('recordings')} label={t(lang, 'shLibrary')} icon={IconBook} current={current === 'recordings' || current === 'whiteboards'} testId="more-library" onClick={() => setMore(false)} />
+            </li>
+            <li>
+              <NavLink href={pathFor('profile')} label={t(lang, 'shProfile')} icon={IconUser} current={current === 'profile'} testId="more-profile" onClick={() => setMore(false)} />
             </li>
             <li>
               <NavLink href={pathFor('devices')} label={t(lang, 'shDevices')} icon={IconCamera} current={current === 'devices'} testId="more-devices" onClick={() => setMore(false)} />

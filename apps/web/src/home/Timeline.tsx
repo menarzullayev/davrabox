@@ -168,10 +168,12 @@ export interface TimelineViewProps {
   /** The list could not be loaded: an error state with Retry replaces "no meetings yet". */
   failed?: boolean;
   onRetry?: () => void;
+  /** The home screen's short list: what is next as one list, without the Ongoing / Upcoming / Ended tabs. */
+  compact?: boolean;
 }
 
 /** Meetings as a day timeline in three tabs (Ongoing / Upcoming / Ended); inside a tab a rail with a dot per meeting, grouped as before. */
-export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy, onNew, onCalendar, onGuests, onCancel, onEdit, failed, onRetry }: TimelineViewProps) {
+export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy, onNew, onCalendar, onGuests, onCancel, onEdit, failed, onRetry, compact }: TimelineViewProps) {
   const [open, setOpen] = useState<Partial<Record<TimelineGroup, boolean>>>({});
   const [picked, setPicked] = useState<MeetingTab | null>(null);
   if (!timeline) {
@@ -213,7 +215,7 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
           description={tx(lang, 'hEmptyText')}
           action={
             <Button variant="highlight" size="lg" icon={<IconPlus />} data-testid="new-meeting-empty" onClick={onNew}>
-              {tx(lang, 'hNewAction')}
+              {tx(lang, 'newMeeting')}
             </Button>
           }
         />
@@ -221,8 +223,8 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
     );
   }
   const tab = picked ?? defaultTab(timeline);
-  const groups = (tabId: MeetingTab) => {
-    const shown = TAB_GROUPS[tabId].filter((g) => timeline[g].length > 0);
+  const groups = (tabId: MeetingTab, list: readonly TimelineGroup[] = TAB_GROUPS[tabId]) => {
+    const shown = list.filter((g) => timeline[g].length > 0);
     if (shown.length === 0) return <p className="hm-tab-empty" data-testid={`tab-empty-${tabId}`}>{tx(lang, TAB_EMPTY_KEY[tabId])}</p>;
     return (
       <div className="hm-days">
@@ -247,6 +249,7 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
       </div>
     );
   };
+  if (compact) return groups('upcoming', ['now', 'later', 'upcoming', 'recent']);
   return (
     <div className="hm-tabs">
       <Tabs
