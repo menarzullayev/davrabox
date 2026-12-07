@@ -111,10 +111,11 @@ describe('Plan & Limits panel', () => {
     expect(within(screen.getByTestId('plan-participants')).getByText('10')).toBeTruthy();
     expect(within(screen.getByTestId('plan-minutes')).getByText('30 min')).toBeTruthy();
   });
-  it('sits above the meeting list and offers an administrator Upgrade and Contact us (no promo carousel)', () => {
+  it('sits in the side column next to the meeting list and offers an administrator Upgrade and Contact us (no promo carousel)', () => {
     render(<HomeScreen {...props({ trial: trial(), isAdmin: true })} />);
-    const list = screen.getByRole('region', { name: 'Meetings' });
-    expect(list.compareDocumentPosition(screen.getByTestId('plan-panel')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    const aside = screen.getByRole('complementary', { name: 'Personal room and activity' });
+    expect(within(aside).getByTestId('plan-panel')).toBeTruthy();
+    expect(aside.contains(screen.getByRole('region', { name: 'Meetings' }))).toBe(false);
     expect(screen.getByTestId('plan-upgrade').getAttribute('href')).toBe('/#pricing');
     expect(screen.getByTestId('plan-contact').getAttribute('href')).toMatch(/^mailto:/);
   });
@@ -252,9 +253,8 @@ describe('join by code or link', () => {
   it('submits the clean code with the passcode and does not double-submit while busy', async () => {
     let finish: () => void = () => undefined;
     const onJoin = vi.fn(() => new Promise<void>((r) => (finish = r)));
-    render(<HomeScreen {...props({ onJoin })} />);
+    render(<HomeScreen {...props({ onJoin, error: 'errWrongPasscode' })} />);
     fireEvent.change(codeInput(), { target: { value: '308 1234 5678' } });
-    fireEvent.click(screen.getByTestId('join-passcode-toggle'));
     fireEvent.change(joinForm().querySelector('input[type=password]')!, { target: { value: 'secret-1' } });
     fireEvent.submit(joinForm());
     fireEvent.submit(joinForm());
@@ -344,19 +344,20 @@ describe('phone tab bar of the shell (every style; liquid-glass makes it a float
 });
 
 describe('settings menu', () => {
-  it('holds language, appearance and the firewall mode, and reports changes', async () => {
+  it('holds only language and light/dark plus a link to all settings, and reports changes', async () => {
     const p = props();
     render(<HomeScreen {...p} />);
-    expect(screen.queryByTestId('relay-mode')).toBeNull();
     fireEvent.click(screen.getByTestId('settings'));
     const panel = await screen.findByRole('dialog', { name: 'Settings' });
-    pickOption(within(panel).getByLabelText('Language'), 'ru');
+    expect(within(panel).queryByTestId('relay-mode')).toBeNull();
+    expect(within(panel).queryByTestId('style-select')).toBeNull();
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Русский' }));
     expect(p.onLang).toHaveBeenCalledWith('ru');
     fireEvent.click(within(panel).getByRole('radio', { name: 'Light' }));
     expect(p.onTheme).toHaveBeenCalledWith('light');
     expect((within(panel).getByRole('radio', { name: 'Dark' }) as HTMLElement).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(within(panel).getByTestId('relay-mode'));
-    expect(p.onRelayMode).toHaveBeenCalledWith(true);
+    fireEvent.click(within(panel).getByTestId('settings-all'));
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
   });
 
   it('Escape closes it and returns focus to the trigger', async () => {
@@ -418,28 +419,25 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
   beforeEach(() => {
     cleanup();
   });
-  it('home: .home, join form, create dialog, row .code, relay switch', async () => {
+  it('home: .home, join form, create dialog, row .code, settings link', async () => {
     render(<HomeScreen {...props({ lang, meetings: [...(labMeetings('few') ?? []), { id: 'e2e', code: '30099998888', title: 'e2e-title-123', waiting_room: true, locked: false, scheduled_at: null, has_passcode: false, is_host: true }] })} />);
     // waitForSelector('.home') and `.home` count === 1
     expect(document.querySelectorAll('.home')).toHaveLength(1);
-    // form[data-testid=join-form]: one numeric input, exactly one button; the password input appears once the
-    // "I have a passcode" checkbox (data-testid=join-passcode-toggle) is ticked (critic D-13)
+    // form[data-testid=join-form]: one numeric input, exactly one button; the password input appears only once the
+    // server answers that the meeting needs its passcode (no "I have a passcode" checkbox)
     expect(document.querySelectorAll('[data-testid=join-form]')).toHaveLength(1);
     expect(joinForm().querySelectorAll('input[inputmode=numeric]')).toHaveLength(1);
     expect(joinForm().querySelectorAll('input[type=password]')).toHaveLength(0);
     expect(within(joinForm()).getAllByRole('button')).toHaveLength(1);
-    fireEvent.click(within(joinForm()).getByTestId('join-passcode-toggle'));
-    expect(joinForm().querySelectorAll('input[type=password]')).toHaveLength(1);
-    expect(within(joinForm()).getAllByRole('button')).toHaveLength(1);
+    expect(within(joinForm()).queryByRole('checkbox')).toBeNull();
     // li:has-text(title) .code -> digits of the code only
     const li = [...document.querySelectorAll('li')].filter((x) => x.textContent!.toLowerCase().includes('e2e-title-123'));
     expect(li).toHaveLength(1);
     expect(li[0]!.querySelectorAll('.code')).toHaveLength(1);
     expect(li[0]!.querySelector('.code')!.textContent!.replace(/\D/g, '')).toBe('30099998888');
-    // settings -> [data-testid=relay-mode] (a checkbox: Playwright check()/uncheck())
+    // settings -> [data-testid=settings-all] (the firewall switch lives on the Settings page as st-relay)
     fireEvent.click(screen.getByTestId('settings'));
-    const relay = await screen.findByTestId('relay-mode');
-    expect((relay as HTMLInputElement).type).toBe('checkbox');
+    expect(await screen.findByTestId('settings-all')).toBeTruthy();
     cleanup();
     // new meeting dialog: [data-testid=meeting-title], input[type=password][minlength], [data-testid=waiting-room],
     // and exactly one button named /Create|Yaratish|Создать/ in the whole page, also while the "Get started" card shows
@@ -487,18 +485,11 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
 describe('join card passcode (critic D-13)', () => {
   const passField = () => joinForm().querySelector<HTMLInputElement>('input[type=password]');
 
-  it('hides the passcode field until the user asks for it, then moves focus into it', async () => {
+  it('has no "I have a passcode" checkbox: the field stays hidden until a passcode is needed', () => {
     render(<HomeScreen {...props()} />);
     expect(passField()).toBeNull();
-    const toggle = screen.getByTestId('join-passcode-toggle') as HTMLInputElement;
-    expect(toggle.checked).toBe(false);
-    fireEvent.click(toggle);
-    await act(raf);
-    expect(passField()).not.toBeNull();
-    expect(document.activeElement).toBe(passField());
-    expect(toggle.checked).toBe(true);
-    fireEvent.click(toggle);
-    expect(passField()).toBeNull();
+    expect(screen.queryByTestId('join-passcode-toggle')).toBeNull();
+    expect(within(joinForm()).queryByRole('checkbox')).toBeNull();
   });
 
   it('shows the field when the server answered that a passcode is required or wrong', () => {
@@ -506,21 +497,16 @@ describe('join card passcode (critic D-13)', () => {
     expect(passField()).not.toBeNull();
   });
 
-  it('keeps the keyboard flow: code, passcode checkbox, Join; after ticking it: code, checkbox, passcode, Join', async () => {
+  it('keeps the keyboard flow: code, Join; once a passcode is needed: focus moves into it, then code, passcode, Join', async () => {
     const user = userEvent.setup();
-    render(<HomeScreen {...props()} />);
+    const { rerender } = render(<HomeScreen {...props()} />);
     codeInput().focus();
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByTestId('join-passcode-toggle'));
-    await user.tab();
     expect(document.activeElement).toBe(joinForm().querySelector('button[type=submit]'));
-    screen.getByTestId('join-passcode-toggle').focus();
-    await user.keyboard(' ');
+    rerender(<HomeScreen {...props({ error: 'errWrongPasscode' })} />);
     await act(raf);
     expect(document.activeElement).toBe(passField());
     codeInput().focus();
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByTestId('join-passcode-toggle'));
     await user.tab();
     expect(document.activeElement).toBe(passField());
     await user.tab();

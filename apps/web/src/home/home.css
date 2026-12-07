@@ -8,15 +8,15 @@
 @layer dx {
   /* ---- page shell and header ------------------------------------------------------------------------------- */
   .hm-page {
-    --hm-max: 1120px;
+    --hm-max: 1440px;
     --hm-gutter: clamp(16px, 4vw, 32px);
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
   }
-  @media (min-width: 1920px) { .hm-page { --hm-max: 1280px; } }
-  @media (min-width: 2560px) { .hm-page { --hm-max: 1520px; } }
+  @media (min-width: 1920px) { .hm-page { --hm-max: 1600px; } }
+  @media (min-width: 2560px) { .hm-page { --hm-max: 1840px; } }
 
   .hm-skip {
     position: absolute;
@@ -70,10 +70,26 @@
     outline: none;
   }
 
+  /* ---- home layout: the main column (greeting, join, new meeting, meetings) and a side column on wide screens -- */
+  .hm-main--home { padding-top: var(--space-8); }
+  .hm-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+  .hm-home__main { min-width: 0; }
+  .hm-home__aside { display: grid; gap: var(--space-5); min-width: 0; }
+  .hm-home .hm-home__aside > * { margin: 0; }
+  /* The personal room's actions in the narrow column: one full-width button per row, the same width each. */
+  .hm-home__aside .hm-pr__actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .hm-home__aside .hm-pr__actions .dx-btn { width: 100%; }
+  .hm-home__aside:empty { display: none; }
+  @media (min-width: 1280px) {
+    .hm-home { grid-template-columns: minmax(0, 1fr) minmax(20rem, 23rem); gap: var(--space-6); }
+    .hm-home__aside { position: sticky; top: calc(4rem + var(--space-6)); }
+  }
+  .hm-main--home .hm-timeline { margin-top: var(--space-8); }
+
   /* ---- hero: greeting, join and new meeting ---------------------------------------------------------------- */
   .hm-hero { display: grid; gap: var(--space-1); margin-bottom: var(--space-6); }
   .hm-date { margin: 0; color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
-  .hm-greeting { margin: 0; color: var(--text); font-size: clamp(1.875rem, 1.2rem + 2.4vw, 3rem); line-height: 1.08; font-weight: var(--weight-bold); letter-spacing: -0.025em; text-wrap: balance; overflow-wrap: anywhere; }
+  .hm-greeting { margin: 0; color: var(--text); font-size: clamp(1.75rem, 1.1rem + 1.6vw, 2.5rem); line-height: 1.08; font-weight: var(--weight-bold); letter-spacing: -0.025em; text-wrap: balance; overflow-wrap: anywhere; }
   .hm-error { margin-bottom: var(--space-5); }
 
   .hm-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: stretch; }
@@ -105,7 +121,8 @@
   @container (max-width: 420px) { .hm-join__live:empty { position: absolute; } .hm-join__foot .dx-btn { width: 100%; } .hm-join .dx-input--code { letter-spacing: 0.02em; } }
 
   /* Scales with the card so a full 12-digit code fits on a narrow phone in every density (it was fixed at 2xl before). */
-  .hm-join .dx-input--code { min-height: 56px; font-size: clamp(var(--text-base), 7.6cqi, var(--text-2xl)); }
+  .hm-join .dx-input--code { min-height: 52px; font-size: clamp(var(--text-base), 5.2cqi, var(--text-xl)); letter-spacing: 0.06em; }
+  .hm-join .dx-input--code::placeholder { color: var(--text-subtle); opacity: 1; letter-spacing: 0.06em; }
   .hm-new { display: flex; flex-direction: column; gap: var(--space-4); min-height: 180px; border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); background: var(--accent-soft); }
   .hm-new .hm-card__lead { flex: 1; margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); text-wrap: pretty; }
 

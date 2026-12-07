@@ -24,7 +24,7 @@ for (const f of FILES) {
   for (const m of src.matchAll(/\[data-testid=([^\]\s]+)\]/g)) used.set(m[1], [...(used.get(m[1]) ?? []), f]);
 }
 // Owned by the home / waiting screens (another agent), not by the call screen.
-const HOME_OWNED = new Set(['waiting', 'waiting-room', 'relay-mode']);
+const HOME_OWNED = new Set(['waiting', 'waiting-room', 'settings-all', 'st-relay']);
 // Covered by the checks in section 2.
 const COVERED = new Set(['grid', 'count', 'role-badge', 'lock', 'cohost-toggle', 'chat-toggle', 'chat-input', 'chat-line', 'chat-lines', 'chat-target', 'chat-panel', 'attach', 'file-input', 'file-chip', 'hand', 'reaction', 'noise', 'blur', 'layout', 'join-request', 'reactions', 'more']);
 const reactEmoji = (id) => /^react-/.test(id) || /^layout-/.test(id); // react-<emoji> and layout-<mode> are checked as families below

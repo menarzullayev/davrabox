@@ -19,6 +19,8 @@ export interface AppearanceOverrides {
   onLang?: (l: Lang) => void;
   theme?: ThemeChoice;
   onTheme?: (v: ThemeChoice) => void;
+  /** The quick panel of the signed-in header: language and light/dark only, as two segmented controls (style and density live on the Settings page). */
+  compact?: boolean;
 }
 
 /** The one set of display controls: language, style, theme, density. Shown in the settings panel and in the call's More panel. */
@@ -28,6 +30,25 @@ export function AppearanceFields(o: AppearanceOverrides) {
   const theme = o.theme ?? prefs.theme;
   const onLang = o.onLang ?? prefs.setLang;
   const onTheme = o.onTheme ?? prefs.setTheme;
+  if (o.compact) {
+    return (
+      <>
+        <div className="hm-settings__group">
+          <span className="dx-field__label">{t(lang, 'lang')}</span>
+          <Segmented label={t(lang, 'lang')} value={lang} onChange={onLang} options={LANGS.map((l) => ({ id: l.id, label: l.name }))} />
+        </div>
+        <div className="hm-settings__group">
+          <span className="dx-field__label">{t(lang, 'uiTheme')}</span>
+          <Segmented
+            label={t(lang, 'uiTheme')}
+            value={theme}
+            onChange={onTheme}
+            options={THEMES.map(({ id, key, Icon }) => ({ id, label: (<><Icon size={18} />{t(lang, key)}</>) }))}
+          />
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <Select label={t(lang, 'lang')} value={lang} onChange={(e) => onLang(e.target.value as Lang)}>

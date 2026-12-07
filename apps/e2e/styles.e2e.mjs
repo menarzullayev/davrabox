@@ -63,7 +63,10 @@ try {
   await m1.page.waitForFunction(() => document.documentElement.getAttribute('data-style') === 'terminal', null, { timeout: 15000 }).catch(() => undefined);
   check('a member who never chose gets the organization default style', (await attr(m1.page, 'data-style')) === 'terminal', await attr(m1.page, 'data-style'));
 
+  // The header's quick panel holds language and theme only; the style picker is on the full Settings page.
   await m1.page.getByTestId('settings').click();
+  await m1.page.getByTestId('settings-all').click();
+  await m1.page.waitForSelector('[data-testid=style-select]');
   const options = await listOptions(m1.page, '[data-testid=style-select]');
   check('the style picker offers only the allowed styles', options.join() === 'flat,terminal', options.join());
 

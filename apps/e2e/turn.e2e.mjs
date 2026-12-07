@@ -38,10 +38,13 @@ async function open(username, password, relay) {
   await page.click('#kc-login');
   await page.waitForSelector('.home', { timeout: 30000 });
   if (relay) {
+    // The header's quick panel holds language and theme only; the firewall mode lives on the full Settings page.
     await page.getByTestId('settings').click();
-    await page.getByTestId('relay-mode').check();
+    await page.getByTestId('settings-all').click();
+    await page.getByTestId('st-relay').check();
     check('the firewall mode choice is remembered in the browser', (await page.evaluate(() => localStorage.getItem('relayMode'))) === '1');
-    await page.keyboard.press('Escape'); // close the settings panel: it covers the new-meeting button on a laptop-sized window
+    await page.goto(BASE + '/app');
+    await page.waitForSelector('.home', { timeout: 30000 });
   }
   return { ctx, page };
 }

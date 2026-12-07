@@ -9,6 +9,7 @@ import { LAB_NOW, labMeetings } from '../home/HomeLab';
 import { copyJoinLink } from '../home/Timeline';
 import { createMeetingWithKey } from './create';
 import { generateMeetingKey, loadStoredKey, storeKey } from './keys';
+import { forgetPasscodes } from '../home/link-passcode';
 
 const CODE = '30011112222';
 beforeEach(() => sessionStorage.clear());
@@ -123,6 +124,7 @@ describe('the list', () => {
 describe('copying a link', () => {
   const written: string[] = [];
   beforeEach(() => {
+    forgetPasscodes(); // an earlier test created a meeting with this code, and every new meeting now has a passcode
     written.length = 0;
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (s: string) => void written.push(s) } });
   });

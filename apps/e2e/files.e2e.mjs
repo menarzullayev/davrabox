@@ -35,7 +35,9 @@ const joinByCode = async (page, code, pass) => {
   const form = page.locator('[data-testid=join-form]');
   await form.locator('input[inputmode=numeric]').fill(code);
   if (pass) {
-    await form.locator('[data-testid=join-passcode-toggle]').check(); // the passcode field is hidden until asked for
+    // The passcode field appears once the server answers that the meeting needs its passcode.
+    await form.getByRole('button').click();
+    await form.locator(SECRET).waitFor({ timeout: 10000 });
     await form.locator(SECRET).fill(pass);
   }
   await form.getByRole('button').click();

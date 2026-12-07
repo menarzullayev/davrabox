@@ -142,6 +142,7 @@
 /* Home package blocks (owner decisions 2, 3, 5, 6, 7 of 2026-11-27). Every block is an .hm-card, so each style dresses it. */
 @layer dx {
   .hm-new__buttons { display: grid; gap: var(--space-2); }
+  .hm-settings__more { justify-content: space-between; width: 100%; margin-top: calc(-1 * var(--space-1)); border-top: var(--border-w) solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); }
   .hm-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin-top: var(--space-8); align-items: start; }
   @media (min-width: 960px) { .hm-duo:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
   .hm-duo > .hm-plan { margin-top: 0; }

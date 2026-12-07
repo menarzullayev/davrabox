@@ -24,7 +24,7 @@ export interface NewMeetingDialogProps {
   onClose: () => void;
   /** Resolves with the created meeting; a rejection shows the generic error inside the dialog. */
   onCreate: (data: NewMeetingData) => Promise<Meeting>;
-  onCreated: (m: Meeting, opts?: { calendar?: boolean }) => void;
+  onCreated: (m: Meeting, opts?: { calendar?: boolean; passcode?: string }) => void;
   /** Offer "add to calendar after creating" (calendar integration). */
   calendar?: boolean;
   /** The most the organization allows for guests; the choice is shown only when it is above 'off'. */
@@ -90,7 +90,8 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     setGuests(defaults?.guests && guestMax !== 'off' ? (defaults.guests === 'open' && guestMax !== 'open' ? guestMax : defaults.guests) : defaultGuestMode(guestMax)); // the waiting room when the organization allows guests
     setWaitingRoom(defaults?.waitingRoom ?? true);
     setE2ee(defaults?.e2ee ?? false);
-    if (defaults?.requirePasscode) setPasscode((p) => p || randomPasscode());
+    // Every meeting gets a passcode by default (the person may change it); people with the shared link need not type it.
+    setPasscode((p) => p || randomPasscode());
     setWhen(schedule ? nextSlot(new Date()) : '');
     setWhenBad(false);
     // showModal() focuses the close button first: put the caret in the title field once the dialog is shown.
@@ -117,13 +118,13 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
         ...(guestMax !== 'off' ? { guests: guests === 'open' && guestMax !== 'open' ? guestMax : guests } : {}),
         ...(at ? { scheduledAt: at } : {}),
       });
-      if (passcode && defaults?.embedPasscode) rememberPasscode(m.code, passcode);
+      if (passcode && defaults?.embedPasscode !== false) rememberPasscode(m.code, passcode);
       setTitle('');
       setPasscode('');
       setWaitingRoom(true);
       setE2ee(false);
       setGuests(defaultGuestMode(guestMax));
-      onCreated(m, calendar && addCalendar ? { calendar: true } : undefined);
+      onCreated(m, { ...(calendar && addCalendar ? { calendar: true } : {}), ...(passcode ? { passcode } : {}) });
       setAddCalendar(false);
     } catch {
       setFailed(true);
@@ -182,7 +183,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
           secret
           minLength={6}
           maxLength={64}
-          required={defaults?.requirePasscode === true}
+          required
           autoComplete="new-password"
           hint={tx(lang, 'hNewPasscodeHint')}
           value={passcode}
