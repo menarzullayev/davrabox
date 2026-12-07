@@ -8,6 +8,7 @@ import { formatCode } from './logic';
 import { copyJoinLink } from './Timeline';
 import { tx } from './text';
 import { PhoneFold } from './PhoneFold';
+import { PasscodeReveal } from './PasscodeReveal';
 
 export interface PersonalRoomCardProps {
   lang: Lang;
@@ -103,8 +104,14 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
     toast(ok ? { tone: 'success', title: tx(lang, 'hLinkCopied') } : { tone: 'danger', title: tx(lang, 'hCopyFailed') });
   };
   const copyWithPass = async () => {
-    if (storedPasscode(room.code)) await copy();
-    else setAskPass(true);
+    // The server gives the owner the passcode (rooms whose passcode was set before that: this tab's copy, else ask once).
+    const known = room.passcode || storedPasscode(room.code);
+    if (!known) {
+      setAskPass(true);
+      return;
+    }
+    const ok = await copyJoinLink(location.origin, room.code, known);
+    toast(ok ? { tone: 'success', title: tx(lang, 'hLinkCopied') } : { tone: 'danger', title: tx(lang, 'hCopyFailed') });
   };
   const confirmPass = async (e: FormEvent) => {
     e.preventDefault();
@@ -164,6 +171,11 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
           {tx(lang, room.hasPasscode ? 'prPasscodeOn' : 'prPasscodeOff')}
         </Badge>
       </div>
+      {room.passcode ? (
+        <p className="hm-pr__pass">
+          <PasscodeReveal lang={lang} passcode={room.passcode} testId="pr-pass-view" onCopied={(ok) => toast(ok ? { tone: 'success', title: tx(lang, 'hPasscodeCopied') } : { tone: 'danger', title: tx(lang, 'hCopyFailed') })} />
+        </p>
+      ) : null}
       <div className="hm-pr__actions">
         <Button variant="primary" loading={joining} data-testid="pr-start" onClick={() => void enter()}>
           {tx(lang, 'prStart')}

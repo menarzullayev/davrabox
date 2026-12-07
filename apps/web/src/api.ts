@@ -15,6 +15,9 @@ export interface Meeting {
   /** Set when the host ended the meeting (decision 62); the home list shows it under Ended. */
   ended_at?: string | null;
   has_passcode: boolean;
+  /** The passcode itself: sent only to the meeting's host and co-hosts, and only when the server keeps it recoverably
+   *  (null for meetings created before that, absent on an older API). */
+  passcode?: string | null;
   is_host?: boolean;
   /** End-to-end encrypted meeting (absent on an API that predates the feature: treated as false). */
   e2ee?: boolean;
@@ -97,12 +100,14 @@ export interface RecordingSummary {
   startedBy: string;
 }
 
-/** The person's personal room (owner decision 3, 2026-11-27); the passcode itself is never sent back. */
+/** The person's personal room (owner decision 3, 2026-11-27). */
 export interface PersonalRoom {
   code: string;
   title: string;
   waitingRoom: boolean;
   hasPasscode: boolean;
+  /** The passcode for the owner, when the server keeps it recoverably (null for one set before that; absent on an older API). */
+  passcode?: string | null;
   guests: GuestMode;
 }
 export interface PersonalRoomView {

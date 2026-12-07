@@ -4,14 +4,18 @@ import type { AuthedUser } from '../auth/auth.guard.js';
 import { loadPolicies, type OrgPolicies } from '../admin/policies.js';
 import { withTenant } from '../db/tenant.js';
 import type { GuestMode } from './guest-types.js';
+import { randomUUID } from 'node:crypto';
 import { MeetingError, newCode } from './meetings.service.js';
+import { openPasscode, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
 
-/** The person's own room as the home screen shows it. The passcode itself is never returned (only a hash is stored). */
+/** The person's own room as the home screen shows it (only ever to its owner, who is its host). */
 export interface PersonalRoom {
   code: string;
   title: string;
   waitingRoom: boolean;
   hasPasscode: boolean;
+  /** The passcode itself when it is stored recoverably (null when set before that was stored, or without a key). */
+  passcode: string | null;
   /** The room's guest setting; joins are capped by the organization's policy at every join anyway. */
   guests: GuestMode;
 }
@@ -37,10 +41,9 @@ interface Row {
   title: string;
   waiting_room: boolean;
   has_passcode: boolean;
+  passcode_enc: string | null;
   guest_mode: GuestMode;
 }
-
-const view = (r: Row): PersonalRoom => ({ code: r.code, title: r.title, waitingRoom: r.waiting_room, hasPasscode: r.has_passcode, guests: r.waiting_room ? 'waiting_room' : 'open' });
 
 /**
  * Personal room per member (owner decision 3): a fixed link and number, waiting room on by default, optional passcode,
@@ -48,41 +51,54 @@ const view = (r: Row): PersonalRoom => ({ code: r.code, title: r.title, waitingR
  * meeting row, so join, waiting room, passcode checks, bans and guest joins are the same code paths as for any meeting.
  */
 export class PersonalRoomService {
-  constructor(private readonly pool: Pool) {}
+  constructor(private readonly pool: Pool, private readonly passcodeKey: PasscodeKey | null = null) {}
+
+  private view(r: Row): PersonalRoom {
+    return {
+      code: r.code,
+      title: r.title,
+      waitingRoom: r.waiting_room,
+      hasPasscode: r.has_passcode,
+      passcode: r.has_passcode ? openPasscode(this.passcodeKey, r.id, r.passcode_enc) : null,
+      guests: r.waiting_room ? 'waiting_room' : 'open',
+    };
+  }
 
   async get(user: AuthedUser): Promise<PersonalRoomView> {
     return withTenant(this.pool, user.orgId, async (c) => {
       const policy = await loadPolicies(c);
       const row = await this.row(c, user.userId);
-      return { room: row ? view(row) : null, policy: { requirePasscode: policy.requirePasscode, guestPolicy: policy.guestPolicy } };
+      return { room: row ? this.view(row) : null, policy: { requirePasscode: policy.requirePasscode, guestPolicy: policy.guestPolicy } };
     });
   }
 
   /** Creates the room the first time (idempotent: an existing room is returned unchanged). */
   async ensure(user: AuthedUser, input: { title: string; passcode?: string }): Promise<PersonalRoom> {
     const existing = await withTenant(this.pool, user.orgId, (c) => this.row(c, user.userId));
-    if (existing) return view(existing);
+    if (existing) return this.view(existing);
     const policy = await withTenant(this.pool, user.orgId, (c) => loadPolicies(c));
     if (policy.requirePasscode && !input.passcode) throw new MeetingError(400, 'this organization requires a meeting passcode');
     const hash = input.passcode ? await argon2.hash(input.passcode, { type: argon2.argon2id }) : null;
     // Guests wait in the lobby by default when the organization lets guests in at all.
     const guests: GuestMode = 'waiting_room'; // stored for compatibility; joins derive guests from waiting_room (decision 102)
     for (let attempt = 0; attempt < 5; attempt++) {
+      const id = randomUUID();
+      const enc = input.passcode && this.passcodeKey ? sealPasscode(this.passcodeKey, id, input.passcode) : null;
       try {
         return await withTenant(this.pool, user.orgId, async (c) => {
           await c.query(
-            `INSERT INTO meetings (org_id, code, title, host_user_id, passcode_hash, waiting_room, guest_mode, personal_owner)
-             VALUES ($1, $2, $3, $4, $5, true, $6, $4)`,
-            [user.orgId, newCode(), input.title, user.userId, hash, guests],
+            `INSERT INTO meetings (id, org_id, code, title, host_user_id, passcode_hash, passcode_enc, waiting_room, guest_mode, personal_owner)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8, $5)`,
+            [id, user.orgId, newCode(), input.title, user.userId, hash, enc, guests],
           );
           await this.audit(c, user, 'meeting.personal.create', '');
-          return view((await this.row(c, user.userId))!);
+          return this.view((await this.row(c, user.userId))!);
         });
       } catch (err) {
         const e = err as { code?: string; constraint?: string };
         if (e.code === '23505' && e.constraint === 'meetings_personal_owner_uq') {
           // Two tabs created it at the same time: the other one won.
-          return view((await withTenant(this.pool, user.orgId, (c) => this.row(c, user.userId)))!);
+          return this.view((await withTenant(this.pool, user.orgId, (c) => this.row(c, user.userId)))!);
         }
         if (e.code === '23505') continue; // code collision, retry
         throw err;
@@ -103,6 +119,8 @@ export class PersonalRoomService {
       if (patch.passcode !== undefined) {
         args.push(hash ?? null);
         sets.push(`passcode_hash = $${args.length}`);
+        args.push(typeof patch.passcode === 'string' && this.passcodeKey ? sealPasscode(this.passcodeKey, row.id, patch.passcode) : null);
+        sets.push(`passcode_enc = $${args.length}`);
       }
       if (patch.waitingRoom !== undefined) {
         args.push(patch.waitingRoom);
@@ -115,7 +133,7 @@ export class PersonalRoomService {
           .join(',');
         await this.audit(c, user, 'meeting.personal.update', `${row.code}:${what}`);
       }
-      return view((await this.row(c, user.userId))!);
+      return this.view((await this.row(c, user.userId))!);
     });
   }
 
@@ -133,7 +151,7 @@ export class PersonalRoomService {
           await c.query("DELETE FROM join_requests WHERE meeting_id = $1 AND status = 'pending'", [row.id]);
           await c.query("UPDATE guest_sessions SET status = 'denied', decided_at = now(), decided_by = $2 WHERE meeting_id = $1 AND status = 'pending'", [row.id, user.userId]);
           await this.audit(c, user, 'meeting.personal.regenerate', `${row.code}->${code}`);
-          return view((await this.row(c, user.userId))!);
+          return this.view((await this.row(c, user.userId))!);
         });
       } catch (err) {
         if ((err as { code?: string }).code === '23505') continue;
@@ -145,7 +163,7 @@ export class PersonalRoomService {
 
   private async row(c: PoolClient, userId: string): Promise<Row | null> {
     const r = await c.query(
-      `SELECT id, code, title, waiting_room, (passcode_hash IS NOT NULL) AS has_passcode, guest_mode FROM meetings WHERE personal_owner = $1`,
+      `SELECT id, code, title, waiting_room, (passcode_hash IS NOT NULL) AS has_passcode, passcode_enc, guest_mode FROM meetings WHERE personal_owner = $1`,
       [userId],
     );
     return (r.rows[0] as Row | undefined) ?? null;

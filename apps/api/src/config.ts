@@ -25,6 +25,9 @@ const schema = z.object({
   CLAMAV_HOST: z.string().min(1).optional(),
   CLAMAV_PORT: z.coerce.number().int().default(3310),
   FILE_MASTER_KEY: z.string().min(1).optional(),
+  // Key for the recoverable copy of meeting passcodes (host/co-host "show passcode"): base64 of 32 bytes. Optional: when
+  // unset, a key derived from FILE_MASTER_KEY is used; with neither, passcodes are kept as a hash only.
+  PASSCODE_KEY: z.string().min(1).optional(),
   // Email notifications of "My settings" (lobby, cancelled meeting, new sign-in) go through the same relay as Keycloak's mail
   // (Brevo in production, Mailpit in the dev stack). Without SMTP_HOST no email is sent and the settings page says so.
   SMTP_HOST: z.string().min(1).optional(),

@@ -69,7 +69,7 @@ On the shared host add the overlay: `COMPOSE_EXTRA="-f docker-compose.shared-hos
 Full steps for every secret, what breaks, and the incident checklist: `docs/runbook-secrets.md`. Short form: change the value in `.env`, then `docker compose --env-file .env up -d` (containers using it are recreated). Special cases:
 - `LIVEKIT_API_KEY/SECRET`: update both, restart `livekit` and `api` together; running meetings end.
 - `POSTGRES_PASSWORD`/`APP_DB_PASSWORD`: also run `ALTER ROLE ... PASSWORD` inside Postgres (the init script only runs on an empty data directory).
-- `FILE_MASTER_KEY`: files and meeting recordings already stored are encrypted under the old key; do not change it without re-encrypting them.
+- `FILE_MASTER_KEY`: files and meeting recordings already stored are encrypted under the old key; do not change it without re-encrypting them. The host's "show passcode" copy of meeting passcodes is encrypted under a key derived from it (unless `PASSCODE_KEY` is set): after a change, older meetings show no passcode to their host (joins are unaffected, they check the hash).
 - `ADMIN_API_CLIENT_SECRET`: also update the `davrabox-admin-api` client secret in Keycloak.
 
 ## Probes, rate limits, shutdown

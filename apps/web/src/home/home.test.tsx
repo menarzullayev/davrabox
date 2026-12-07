@@ -225,6 +225,55 @@ describe('HomeScreen content', () => {
   });
 });
 
+describe('the host sees the meeting passcode (stored by the server)', () => {
+  const base = { waiting_room: true, locked: false, scheduled_at: null, created_at: new Date(LAB_NOW.getTime() - 60_000).toISOString(), has_passcode: true } as const;
+  const hosted: Meeting = { ...base, id: 'h', code: '30000000011', title: 'Hosted', is_host: true, passcode: 'k7Q2mZ' };
+  const joined: Meeting = { ...base, id: 'j', code: '30000000012', title: 'Joined', is_host: false };
+  const clipboard = () => {
+    const writeText = vi.fn(async (_s: string) => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    return writeText;
+  };
+  const settings = (embedPasscode: boolean) => ({ load: async () => ({ items: [{ key: 'embedPasscode', value: embedPasscode }] }) }) as unknown as HomeScreenProps['settingsApi'];
+
+  it('is hidden until shown, can be copied, and only appears on meetings the server sent it for', async () => {
+    const writeText = clipboard();
+    render(<HomeScreen {...props({ meetings: [hosted, joined] })} />);
+    const value = screen.getByTestId('row-passcode-30000000011-value');
+    expect(value.textContent).toBe('••••••');
+    fireEvent.click(screen.getByTestId('row-passcode-30000000011-toggle'));
+    expect(value.textContent).toBe('k7Q2mZ');
+    fireEvent.click(screen.getByTestId('row-passcode-30000000011-toggle'));
+    expect(value.textContent).not.toContain('k7Q2mZ');
+    fireEvent.click(screen.getByTestId('row-passcode-30000000011-copy'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('k7Q2mZ'));
+    // Someone else's protected meeting: the "Passcode" chip only, no value and no controls.
+    const other = screen.getByText('Joined').closest('li')!;
+    expect(other.querySelector('[data-testid^=row-passcode]')).toBeNull();
+    expect(within(other).getByText('Passcode')).toBeTruthy();
+  });
+
+  it('"Copy link" carries it in the fragment after a reload (nothing remembered in the tab)', async () => {
+    const writeText = clipboard();
+    render(<HomeScreen {...props({ meetings: [hosted] })} />);
+    fireEvent.click(within(screen.getByText('Hosted').closest('li')!).getByRole('button', { name: 'Copy link' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(String(writeText.mock.calls[0]![0])).toMatch(/\/j\/30000000011#pwd=k7Q2mZ$/);
+  });
+
+  it('"Copy link" leaves it out when "Put the passcode in the link" is off', async () => {
+    const writeText = clipboard();
+    const settingsApi = settings(false);
+    render(<HomeScreen {...props({ meetings: [hosted], settingsApi })} />);
+    await act(async () => {
+      await raf();
+    });
+    fireEvent.click(within(screen.getByText('Hosted').closest('li')!).getByRole('button', { name: 'Copy link' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(String(writeText.mock.calls[0]![0])).toMatch(/\/j\/30000000011$/);
+  });
+});
+
 describe('join by code or link', () => {
   it('validates as you type and turns a pasted link into its code', () => {
     render(<HomeScreen {...props()} />);
