@@ -60,6 +60,15 @@ export default function HelpPage() {
             <IconSearch size={20} className="hp-search__icon" />
           </form>
           {results ? <SearchResults lang={lang} hits={results.map((h) => h.id)} /> : null}
+          {/* Every topic one tap away, so the guides and the question groups need no scrolling to find. */}
+          <nav className="hp-jump" aria-label={tx(lang, 'hpJump')} data-testid="help-jump">
+            <a href="#guides">{tx(lang, 'hpGuidesTitle')}</a>
+            {HELP.categories.map((c) => (
+              <a key={c.id} href={`#hp-cat-${c.id}`}>
+                {c[lang]}
+              </a>
+            ))}
+          </nav>
         </section>
 
         <section className="ln-section" id="guides" aria-labelledby="hp-guides-h">
@@ -87,6 +96,7 @@ export default function HelpPage() {
           <h2 className="ln-h2" id="hp-faq-h">
             {tx(lang, 'hpFaqTitle')}
           </h2>
+          <div className="hp-cats">
           {HELP.categories.map((c) => (
             <section key={c.id} className="hp-cat" aria-labelledby={`hp-cat-${c.id}`}>
               <h3 className="hp-cat__title" id={`hp-cat-${c.id}`}>
@@ -104,6 +114,7 @@ export default function HelpPage() {
               </div>
             </section>
           ))}
+          </div>
         </section>
 
         <section className="ln-cta hp-contact" aria-labelledby="hp-contact-h">

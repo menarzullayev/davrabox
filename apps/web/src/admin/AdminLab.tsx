@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { ToastProvider } from '../ui';
 import { isLang, isTheme, setPref, usePrefs } from '../prefs';
 import { AdminApp } from './AdminApp';
+import { AppShell } from '../shell/AppShell';
 import type { AdminClient, AdminUser, AuditEntry, Department, Page, Policies } from './client';
 
 // /lab/admin: the admin console with fake data (no backend, no sign-in), for the landing demo clip recorded by
@@ -72,7 +73,7 @@ export default function AdminLab() {
     if (isLang(l)) setPref('lang', l, { persist: false });
     if (isTheme(th)) setPref('theme', th, { persist: false });
   }, [q]);
-  const { lang } = usePrefs();
+  const { lang, theme: th } = usePrefs();
   const client = useMemo(fakeClient, []);
   const user = useMemo(() => ({ profile: { sub: 'u0', name: NAMES[0], email: USERS[0]!.email } }) as unknown as User, []);
   // The real app gets its data layer from AppWithData; sections such as the pending invitations need it here too.
@@ -80,7 +81,14 @@ export default function AdminLab() {
   return (
     <QueryClientProvider client={queries}>
       <ToastProvider dismissLabel={t(lang, 'uiDismiss')} regionLabel={t(lang, 'hToasts')}>
-        <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} />
+        {q.get('shell') === '1' ? (
+          // ?shell=1: the console as the signed-in app shows it, inside the shell's side panel.
+          <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current="admin" isAdmin who={NAMES[0]!} whoId="u0" onSignOut={() => undefined} onNew={() => undefined}>
+            <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} />
+          </AppShell>
+        ) : (
+          <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} />
+        )}
       </ToastProvider>
     </QueryClientProvider>
   );
