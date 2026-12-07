@@ -304,6 +304,7 @@ function HomeBody(props: HomeScreenProps) {
         ) : null}
 
         {/* Quick actions (owner decision 2): New meeting, Join with the inline code field, Schedule. */}
+        <div className="hm-actions-box">
         <div className="hm-actions">
           <JoinCard ref={joinCard} lang={lang} initialCode={props.initialCode} initialPasscode={props.initialPasscode} onJoin={onJoin} passcodeNeeded={props.error === 'errWrongPasscode'} />
           <section className="hm-card hm-new" aria-labelledby="hm-new-h">
@@ -320,6 +321,7 @@ function HomeBody(props: HomeScreenProps) {
               </Button>
             </div>
           </section>
+        </div>
         </div>
 
         <section className="hm-timeline" aria-labelledby="hm-meetings-h">

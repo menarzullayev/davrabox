@@ -74,11 +74,13 @@
   .hm-main--home { padding-top: var(--space-8); }
   .hm-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-items: start; }
   .hm-home__main { min-width: 0; }
-  .hm-home__aside { display: grid; gap: var(--space-5); min-width: 0; }
+  .hm-home__aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-width: 0; }
   .hm-home .hm-home__aside > * { margin: 0; }
   /* The personal room's actions in the narrow column: one full-width button per row, the same width each. */
-  .hm-home__aside .hm-pr__actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .hm-home__aside .hm-pr__actions .dx-btn { width: 100%; }
+  /* "Enter" across the card; "Copy link" and the "more" menu under it. */
+  .hm-home__aside .hm-pr__actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+  .hm-home__aside .hm-pr__actions > .dx-btn:first-child { grid-column: 1 / -1; }
+  .hm-home__aside .hm-pr__actions .dx-btn { min-width: 0; }
   .hm-home__aside:empty { display: none; }
   @media (min-width: 1280px) {
     .hm-home { grid-template-columns: minmax(0, 1fr) minmax(20rem, 23rem); gap: var(--space-6); }
@@ -92,15 +94,18 @@
   .hm-greeting { margin: 0; color: var(--text); font-size: clamp(1.75rem, 1.1rem + 1.6vw, 2.5rem); line-height: 1.08; font-weight: var(--weight-bold); letter-spacing: -0.025em; text-wrap: balance; overflow-wrap: anywhere; }
   .hm-error { margin-bottom: var(--space-5); }
 
+  /* The cards sit side by side only when the column really has room for both (a container query: the side panel and the
+     right-hand column both take width away, so the window width alone misled at 1280–1500px). Otherwise they stack and
+     the two new-meeting buttons go side by side. */
+  .hm-actions-box { container-type: inline-size; }
   .hm-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: stretch; }
-  /* Side by side from tablet width up, so "Start a meeting" stays on the first screen of a small window too. */
-  @media (min-width: 640px) { .hm-actions { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); } }
-  /* Tablets and small laptops (the side panel takes ~14rem): the new-meeting column got too narrow and its buttons ran past
-     the card (820px, owner report 2026-12-07). Stack the two cards there and put the two buttons side by side instead. */
-  @media (min-width: 640px) and (max-width: 1099px) {
-    .hm-actions { grid-template-columns: minmax(0, 1fr); }
-    .hm-new { min-height: 0; }
-    .hm-new__buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .hm-new { min-height: 0; }
+  .hm-new__buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  @container (max-width: 22.5rem) { .hm-new__buttons { grid-template-columns: minmax(0, 1fr); } }
+  @container (min-width: 51.25rem) {
+    .hm-actions { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+    .hm-new { min-height: 11.25rem; }
+    .hm-new__buttons { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   }
   .hm-new__buttons .dx-btn { min-width: 0; }
   .hm-new__buttons .dx-btn__label { min-width: 0; white-space: normal; text-align: center; }
@@ -132,7 +137,7 @@
   /* Scales with the card so a full 12-digit code fits on a narrow phone in every density (it was fixed at 2xl before). */
   .hm-join .dx-input--code { min-height: 52px; font-size: clamp(var(--text-base), 5.2cqi, var(--text-xl)); letter-spacing: 0.06em; }
   .hm-join .dx-input--code::placeholder { color: var(--text-subtle); opacity: 1; letter-spacing: 0.06em; }
-  .hm-new { display: flex; flex-direction: column; gap: var(--space-4); min-height: 180px; border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); background: var(--accent-soft); }
+  .hm-new { display: flex; flex-direction: column; gap: var(--space-4); border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); background: var(--accent-soft); }
   .hm-new .hm-card__lead { flex: 1; margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); text-wrap: pretty; }
 
   /* Phones: the titles, the field label and the buttons say the same, so the leads go and the meeting tabs fit the first screen. */
