@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import type { Reaction } from '../signals';
-import { Alert, ConnectingRing } from '../ui';
+import { Alert, Button, ConnectingRing } from '../ui';
 // ui.css first: call.css overrides some .dx-btn values with equal specificity, so it must come later in the bundle.
 import '../ui/ui.css';
 import './call.css';
@@ -24,6 +24,9 @@ export interface CallViewProps {
   clock?: { startedAt?: string; endsAt?: string };
   /** False until the room is connected: the stage shows the connecting ring. */
   connected: boolean;
+  /** The first connection failed: Retry and Leave are offered instead of the ring. */
+  connectFailed?: boolean;
+  onRetryConnect?: () => void;
   reconnecting: boolean;
   quality: Quality;
   error: string | null;
@@ -146,7 +149,17 @@ export function CallView(p: CallViewProps) {
           />
           {!p.connected ? (
             <div className="dv-connecting">
-              <ConnectingRing label={t(lang, 'uiConnecting')} />
+              {p.connectFailed ? (
+                <div className="dv-connect-failed" role="alert">
+                  <p>{t(lang, 'clConnectFailed')}</p>
+                  <div className="dv-connect-failed__actions">
+                    <Button variant="primary" onClick={p.onRetryConnect} data-testid="connect-retry">{t(lang, 'clRetry')}</Button>
+                    <Button variant="secondary" onClick={p.onLeave}>{t(lang, 'leave')}</Button>
+                  </div>
+                </div>
+              ) : (
+                <ConnectingRing label={t(lang, 'uiConnecting')} />
+              )}
             </div>
           ) : null}
           <div className="dv-notices">

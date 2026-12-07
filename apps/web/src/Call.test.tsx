@@ -52,6 +52,8 @@ vi.mock('livekit-client', async () => {
       Reconnected: 'reconnected',
       Disconnected: 'disconnected',
       RoomMetadataChanged: 'roomMetadataChanged',
+      LocalTrackPublished: 'localTrackPublished',
+      LocalTrackUnpublished: 'localTrackUnpublished',
     },
     Track: { Source: { Camera: 'camera', Microphone: 'microphone', ScreenShare: 'screen_share' } },
     ConnectionQuality: { Excellent: 'excellent', Good: 'good', Poor: 'poor', Lost: 'lost', Unknown: 'unknown' },
@@ -142,12 +144,12 @@ describe('Call: initial microphone state (guests choose it on the pre-join scree
     expect(screen.getByTestId('mic').textContent).toMatch(/turn off/);
   });
 
-  it('when the device cannot be opened the button shows muted and the person is told why', async () => {
+  it('when the microphone cannot be opened its button shows muted, the person is told why, and the camera still starts', async () => {
     h.failMedia = true;
     mountWith({ mic: true, cam: true });
     await flush();
     await waitFor(() => expect(screen.getByTestId('mic').hasAttribute('data-off')).toBe(true));
-    expect(screen.getByTestId('cam').hasAttribute('data-off')).toBe(true);
+    expect(screen.getByTestId('cam').hasAttribute('data-off')).toBe(false);
     expect(document.body.textContent).toMatch(/camera|microphone/i);
   });
 });
@@ -248,16 +250,16 @@ describe('Call with a fake room', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('a room closed by the host tells the screen behind that the meeting was ended; a plain disconnect does not', async () => {
+  it('a room closed by the host tells the screen behind that the meeting was ended; leaving on purpose says nothing', async () => {
     const onLeave = mount();
     await flush();
     act(() => void room().emit('disconnected', 5));
-    expect(onLeave).toHaveBeenCalledWith({ ended: true });
+    expect(onLeave).toHaveBeenCalledWith({ notice: 'meetingEndedByHost' });
     cleanup();
     const again = mount();
     await flush();
     act(() => void room().emit('disconnected', 1));
-    expect(again).toHaveBeenCalledWith(undefined);
+    expect(again).toHaveBeenCalledWith({ notice: null });
   });
 
   it('adds and removes participants as tiles and keeps join order (yourself first)', async () => {
@@ -512,7 +514,24 @@ describe('Call with a fake room', () => {
     h.failConnect = true;
     mount();
     await flush();
-    await waitFor(() => expect(document.querySelector('.error')).toBeTruthy());
+    // No endless ring: the person is told and can try again.
+    await waitFor(() => expect(screen.getByTestId('connect-retry')).toBeTruthy());
+    const before = h.rooms.length;
+    h.failConnect = false;
+    fireEvent.click(screen.getByTestId('connect-retry'));
+    await flush();
+    expect(h.rooms.length).toBeGreaterThan(before);
+    await waitFor(() => expect(screen.queryByTestId('connect-retry')).toBeNull());
+  });
+
+  it('"You are sharing" follows the real screen share, also when the browser Stop sharing bar ends it', async () => {
+    mount();
+    await flush();
+    const r = h.rooms[h.rooms.length - 1]!;
+    act(() => void r.emit('localTrackPublished', { source: 'screen_share' }));
+    expect(screen.getByText('You are sharing your screen')).toBeTruthy();
+    act(() => void r.emit('localTrackUnpublished', { source: 'screen_share' }));
+    expect(screen.queryByText('You are sharing your screen')).toBeNull();
   });
 
   it('remembers the chosen layout in the browser', async () => {

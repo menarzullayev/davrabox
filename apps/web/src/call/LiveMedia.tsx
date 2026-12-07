@@ -16,7 +16,7 @@ export function crossOrientation(videoW: number, videoH: number, boxW: number, b
 
 /**
  * The only place where a LiveKit track meets a DOM element. It renders the `<video>` of a participant's camera or
- * screen (when there is something to show) and, for remote participants, the `<audio>` that plays their microphone.
+ * screen (when there is something to show) and, for remote participants, the `<audio>` that plays their microphone (or the sound shared with a screen).
  * The presentational tile decides everything else (avatar fallback, labels, layout).
  */
 export function LiveMedia({ p, kind, local }: { p: Participant; kind: 'camera' | 'share'; local: boolean }) {
@@ -54,7 +54,9 @@ export function LiveMedia({ p, kind, local }: { p: Participant; kind: 'camera' |
   }, [kind, showVideo, track]);
 
   // Remote audio must be attached to an element to play.
-  const audioTrack = kind === 'camera' && !local ? (p.getTrackPublication(Track.Source.Microphone)?.track as RemoteTrack | undefined) : undefined;
+  // The camera tile plays the microphone; the shared-screen tile plays the tab or system sound shared with it.
+  const audioSource = kind === 'camera' ? Track.Source.Microphone : Track.Source.ScreenShareAudio;
+  const audioTrack = !local ? (p.getTrackPublication(audioSource)?.track as RemoteTrack | undefined) : undefined;
   useEffect(() => {
     const el = audioRef.current;
     if (el && audioTrack) {
@@ -67,7 +69,7 @@ export function LiveMedia({ p, kind, local }: { p: Participant; kind: 'camera' |
   return (
     <>
       {showVideo ? <video ref={videoRef} className={kind === 'share' || wholeFrame ? 'fit-contain' : undefined} data-mirror={mirrored ? '' : undefined} autoPlay playsInline muted={local} /> : null}
-      {kind === 'camera' && !local ? <audio ref={audioRef} autoPlay /> : null}
+      {!local ? <audio ref={audioRef} autoPlay /> : null}
     </>
   );
 }

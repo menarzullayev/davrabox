@@ -2,6 +2,9 @@
 // by the Record type below and by i18n.test.ts. Placeholders ({name}, {n}) are filled by fmt() in ./announcer.ts.
 export const callUz = {
   clStage: 'Uchrashuv ishtirokchilari',
+  clConnectFailed: 'Uchrashuvga ulanib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.',
+  clRetry: 'Qayta urinish',
+  clShareFailed: 'Ekranni ulashib bo‘lmadi: brauzer yoki qurilma buni qo‘llamaydi yoki ruxsat bermadi',
   clControls: 'Uchrashuv boshqaruvi',
   clParticipants: 'Ishtirokchilar',
   clSecure: 'Xavfsiz',
@@ -92,6 +95,9 @@ export const callUz = {
 export type CallKey = keyof typeof callUz;
 
 export const callRu: Record<CallKey, string> = {
+  clConnectFailed: 'Не удалось подключиться к встрече. Проверьте интернет и попробуйте снова.',
+  clRetry: 'Повторить',
+  clShareFailed: 'Не удалось показать экран: браузер или устройство это не поддерживает либо не разрешило',
   clStage: 'Участники встречи',
   clControls: 'Управление встречей',
   clParticipants: 'Участники',
@@ -181,6 +187,9 @@ export const callRu: Record<CallKey, string> = {
 };
 
 export const callEn: Record<CallKey, string> = {
+  clConnectFailed: 'Could not connect to the meeting. Check your connection and try again.',
+  clRetry: 'Try again',
+  clShareFailed: 'Could not share the screen: the browser or device does not support it or did not allow it',
   clStage: 'Meeting participants',
   clControls: 'Meeting controls',
   clParticipants: 'Participants',

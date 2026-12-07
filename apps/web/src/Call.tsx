@@ -7,8 +7,9 @@ import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/acti
 import { copyJoinLink } from './home/copyLink';
 import { formatCode } from './home/logic';
 import { fileErrorKey } from './call/fileErrors';
+import { leaveNotice } from './call/disconnect';
 import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
-import { t, type Lang } from './i18n';
+import { t, type Key, type Lang } from './i18n';
 import { ApiError, api, type GuestMode, type JoinedResult } from './api';
 import { MAX_FILE_BYTES, cleanChatText, decode, encode, parseRoomRecording, parseRoomSpotlight, type Reaction, type Signal } from './signals';
 import { applyCameraFx, cameraFxSupport, type BgMode } from './call/effects/camera-fx';
@@ -86,7 +87,8 @@ export function Call({
   getToken: () => Promise<string>;
   lang: Lang;
   /** `ended` is set when the host closed the meeting for everyone (the room was deleted). */
-  onLeave: (info?: { ended?: boolean }) => void;
+  /** `notice`: what to tell the person on the next screen when the room closed without them pressing Leave. */
+  onLeave: (info?: { notice?: Key | null }) => void;
   /** Joined without an account: no member-only calls (role, requests, files, recording) are made and none of their controls shown. */
   guest?: boolean;
   /** What the person chose on the pre-join screen; absent = microphone and camera on. */
@@ -98,6 +100,9 @@ export function Call({
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [connected, setConnected] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  // A failed first connection shows Retry instead of an endless ring; each Retry is a new attempt of the room effect.
+  const [connectFailed, setConnectFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false); // the browser may refuse to play sound after a reload until a tap
   const [quality, setQuality] = useState<Quality>('unknown');
   const [mic, setMic] = useState(initialMedia?.mic ?? true);
@@ -117,6 +122,10 @@ export function Call({
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [draft, setDraft] = useState('');
   const [target, setTarget] = useState(''); // '' = everyone, otherwise a participant identity
+  // A private chat whose person left goes back to everyone: nothing is sent to someone who is no longer here.
+  useEffect(() => {
+    if (target && !participants.some((p) => !p.isLocal && p.identity === target)) setTarget('');
+  }, [target, participants]);
   const [unread, setUnread] = useState(0);
   const [hands, setHands] = useState<Record<string, boolean>>({});
   // Job title and department of the other members (owner decision 5): asked once per person, never for guests to see.
@@ -265,7 +274,7 @@ export function Call({
     // unmounts and remounts this effect in development; the discarded room's disconnect must be ignored.
     let cancelled = false;
     const onDisconnected = (reason?: DisconnectReason) => {
-      if (!cancelled) onLeave(reason === DisconnectReason.ROOM_DELETED ? { ended: true } : undefined);
+      if (!cancelled) onLeave({ notice: leaveNotice(reason) });
     };
     const onGone = (p: RemoteParticipant) => {
       sync();
@@ -321,9 +330,12 @@ export function Call({
       .on(RoomEvent.DataReceived, onData)
       .on(RoomEvent.LocalTrackPublished, (pub) => {
         if (pub.source === Track.Source.Camera && pub.track) bgCamera.set(pub.track, pauseCameraInBackground(pub.track));
+        if (pub.source === Track.Source.ScreenShare) setSharing(true);
       })
       .on(RoomEvent.LocalTrackUnpublished, (pub) => {
         if (pub.track) bgCamera.get(pub.track)?.();
+        // Also when sharing ends outside the app (the browser's own "Stop sharing" bar, a closed window).
+        if (pub.source === Track.Source.ScreenShare) setSharing(false);
       })
       .on(RoomEvent.RoomMetadataChanged, (metadata: string) => {
         setRecOn(parseRoomRecording(metadata));
@@ -387,21 +399,26 @@ export function Call({
         const start = startMedia(pol, { mic: initialMedia?.mic ?? true, cam: initialMedia?.cam ?? true }, { host: join.isHost, manager: join.isHost });
         setMic(start.mic);
         setCam(start.cam);
+        // Microphone and camera start separately: a refused or busy camera must not also silence a working microphone.
         try {
           await room.localParticipant.setMicrophoneEnabled(start.mic);
-          await room.localParticipant.setCameraEnabled(start.cam);
           const v = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack.getSettings().noiseSuppression;
           setNoiseOn(typeof v === 'boolean' ? v : null);
         } catch (e) {
           setError(mediaErrorText(lang, undefined, e));
           setMic(false);
+        }
+        try {
+          await room.localParticipant.setCameraEnabled(start.cam);
+        } catch (e) {
+          setError(mediaErrorText(lang, undefined, e));
           setCam(false);
         }
         sync();
         startCallService(); // Android app: microphone and camera keep working with the screen off (decision 123)
       } catch {
         // An aborted attempt of a discarded room (React StrictMode remount) is not an error for the user.
-        if (!cancelled) setError(t(lang, 'errGeneric'));
+        if (!cancelled) setConnectFailed(true);
       }
     })();
     return () => {
@@ -411,7 +428,7 @@ export function Call({
       void room.disconnect().finally(() => e2ee?.dispose());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [join.token, e2eeKey, e2eeMod]);
+  }, [join.token, e2eeKey, e2eeMod, attempt]);
 
   // Role follows promotions and demotions while connected; managers also poll the waiting room and co-host list.
   useEffect(() => {
@@ -559,8 +576,10 @@ export function Call({
     try {
       await room.localParticipant.setScreenShareEnabled(!sharing, { audio: true });
       setSharing(!sharing);
-    } catch {
-      /* user cancelled the picker */
+    } catch (e) {
+      // Closing the picker is a choice, not an error; anything else (not supported, blocked by policy) is said.
+      const name = e instanceof Error ? e.name : '';
+      if (name !== 'NotAllowedError' && name !== 'AbortError') setError(t(lang, 'clShareFailed'));
     }
   };
   /** True once the room took the message; false (with the error shown) when it did not. */
@@ -824,6 +843,11 @@ export function Call({
       lang={lang}
       title={join.title}
       connected={connected}
+      connectFailed={connectFailed}
+      onRetryConnect={() => {
+        setConnectFailed(false);
+        setAttempt((n) => n + 1);
+      }}
       reconnecting={reconnecting}
       quality={quality}
       clock={{ startedAt: join.startedAt, endsAt: join.endsAt }}

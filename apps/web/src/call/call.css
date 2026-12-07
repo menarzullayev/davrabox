@@ -316,6 +316,9 @@
   }
 
   .dv-connecting { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--bg); }
+  .dv-connect-failed { display: grid; justify-items: center; gap: var(--space-4); max-width: 24rem; padding: var(--space-5); text-align: center; color: var(--text); }
+  .dv-connect-failed > p { margin: 0; line-height: var(--leading-base); }
+  .dv-connect-failed__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 
   /* ---- notices and waiting-room requests ------------------------------------------------------------------- */
   .dv-notices {
