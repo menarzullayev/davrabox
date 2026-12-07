@@ -48,7 +48,7 @@ export function labMeetings(state: string): Meeting[] | null {
         meeting('Haftalik yig‘ilish', { scheduled_at: at(0, 14, 0), is_host: true }),
         meeting('Mijozlar bilan uchrashuv', { scheduled_at: at(0, 15, 30), locked: true }),
         meeting('Loyiha taqdimoti', { scheduled_at: at(0, 16, 30), has_passcode: true }),
-        meeting('Xavfsizlik auditi', { scheduled_at: at(0, 17, 15), has_passcode: true, is_host: true }),
+        meeting('Xavfsizlik auditi', { scheduled_at: at(0, 17, 15), has_passcode: true, passcode: '482915', is_host: true }),
         meeting('Retrospektiva', { scheduled_at: at(0, 18, 0) }),
         meeting('Oylik hisobot', { scheduled_at: at(1, 10, 0), is_host: true }),
         meeting('Yangi xodimlar bilan tanishuv', { scheduled_at: at(2, 12, 0) }),

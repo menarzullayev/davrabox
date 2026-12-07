@@ -215,6 +215,12 @@
   .hm-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .hm-row .code { color: var(--text-muted); font-size: var(--text-sm); letter-spacing: 0.04em; }
   .hm-row__chip { display: inline-flex; align-items: center; gap: 4px; }
+  /* The host's passcode: hidden until shown, with a copy button. */
+  .hm-pass { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+  .hm-pass__label { color: var(--text-muted); }
+  .hm-pass__value { font-weight: 600; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+  .hm-pass .dx-btn--icon { flex: none; }
+  .hm-pr__pass { margin: var(--space-2) 0 0; }
   .hm-row__actions { display: flex; flex: none; align-items: center; gap: var(--space-2); }
 
   @media (max-width: 559px) {

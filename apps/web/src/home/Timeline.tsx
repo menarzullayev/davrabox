@@ -7,6 +7,7 @@ import type { Key, Lang } from '../i18n';
 import { TAB_GROUPS, TAB_ORDER, createdLabel, defaultTab, formatClock, formatCode, joinLink, tabSize, timelineSize, type MeetingTab, type Timeline, type TimelineGroup, type TimelineMeeting } from './logic';
 import { dayNames, tx } from './text';
 import { buildShareLink, loadStoredKey } from '../e2ee/keys';
+import { PasscodeReveal } from './PasscodeReveal';
 
 const TAB_KEY: Record<MeetingTab, Key> = { ongoing: 'hTabOngoing', upcoming: 'hTabUpcoming', ended: 'hTabEnded' };
 const TAB_EMPTY_KEY: Record<MeetingTab, Key> = { ongoing: 'hTabEmptyOngoing', upcoming: 'hTabEmptyUpcoming', ended: 'hTabEmptyEnded' };
@@ -65,7 +66,9 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
           </p>
           <div className="hm-row__meta">
             <span className="code dx-tabular">{formatCode(m.code)}</span>
-            {m.has_passcode ? (
+            {m.passcode ? (
+              <PasscodeReveal lang={lang} passcode={m.passcode} testId={`row-passcode-${m.code}`} />
+            ) : m.has_passcode ? (
               <span className="hm-row__chip">
                 <IconShield size={14} />
                 {tx(lang, 'hHasPasscode')}

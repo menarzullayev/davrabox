@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import argon2 from 'argon2';
 import type { Pool, PoolClient } from 'pg';
 import { AccessToken, RoomServiceClient, TrackSource, TrackType } from 'livekit-server-sdk';
@@ -16,6 +16,7 @@ import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, publishSources, roomPolicy, type MeetingPolicyHooks } from './meeting-policy.js';
 import { mergeRoomMetadata } from './room-metadata.js';
 import type { Effective } from '../settings/catalog.js';
+import { openPasscode, passcodeKeyFrom, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
 
 export class MeetingError extends Error {
   /** `extra`: machine-readable details for the client (a code, the organization's join notice). */
@@ -55,12 +56,32 @@ export interface WaitingResult {
 }
 export type JoinResult = JoinedResult | WaitingResult;
 
+/** A row of the meetings list (GET /v1/meetings). */
+export interface ListedMeeting {
+  id: string;
+  code: string;
+  title: string;
+  waiting_room: boolean;
+  locked: boolean;
+  scheduled_at: Date | null;
+  created_at: Date;
+  ended_at: Date | null;
+  e2ee: boolean;
+  guest_mode: GuestMode;
+  is_host: boolean;
+  is_cohost: boolean;
+  has_passcode: boolean;
+  /** The plain passcode for the meeting's host and co-hosts when it is stored recoverably; null otherwise. */
+  passcode: string | null;
+}
+
 interface MeetingRow {
   id: string;
   code: string;
   title: string;
   host_user_id: string;
   passcode_hash: string | null;
+  passcode_enc: string | null;
   locked: boolean;
   waiting_room: boolean;
   e2ee: boolean;
@@ -91,6 +112,8 @@ export class MeetingsService {
   private readonly rooms: RoomServiceClient;
   private readonly trial: TrialLimits;
   private readonly testLimiter: RateLimiter;
+  /** Encrypts the recoverable copy of passcodes (null: hash only). */
+  private readonly passcodeKey: PasscodeKey | null;
   /** Set by the application module: the "Recent activity" tracker closes the run when the host ends the meeting. */
   onEnded: ((orgId: string, meetingId: string) => Promise<void>) | null = null;
   /** Set by the application module: the person's picture id goes into the join token, so everyone in the call sees it. */
@@ -113,6 +136,13 @@ export class MeetingsService {
     this.limiter = rate.limiter({ name: 'join', max: 5, windowMs: 15 * 60 * 1000 });
     this.rooms = new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET, livekitClientOptions());
     this.trial = new TrialLimits(pool);
+    this.passcodeKey = passcodeKeyFrom(cfg);
+  }
+
+  /** The plain passcode of a meeting for its host or a co-host; null for everybody else (org admins included). */
+  private passcodeFor(userId: string, m: { id: string; host_user_id: string; is_cohost?: boolean; passcode_enc: string | null }): string | null {
+    if (m.host_user_id !== userId && !m.is_cohost) return null;
+    return openPasscode(this.passcodeKey, m.id, m.passcode_enc);
   }
 
   async create(user: AuthedUser, input: CreateMeetingInput) {
@@ -133,17 +163,20 @@ export class MeetingsService {
     const passcodeHash = input.passcode ? await argon2.hash(input.passcode, { type: argon2.argon2id }) : null;
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = newCode();
+      const id = randomUUID();
+      const passcodeEnc = input.passcode && this.passcodeKey ? sealPasscode(this.passcodeKey, id, input.passcode) : null;
       try {
         return await withTenant(this.pool, user.orgId, async (c) => {
           const r = await c.query(
-            `INSERT INTO meetings (org_id, code, title, host_user_id, passcode_hash, scheduled_at, waiting_room, e2ee, guest_mode)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            `INSERT INTO meetings (id, org_id, code, title, host_user_id, passcode_hash, passcode_enc, scheduled_at, waiting_room, e2ee, guest_mode)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
              RETURNING id, code, title, waiting_room, locked, scheduled_at, created_at, e2ee, guest_mode, (passcode_hash IS NOT NULL) AS has_passcode`,
-            [user.orgId, code, input.title, user.userId, passcodeHash, input.scheduledAt ?? null, waitingRoom, e2ee, guests],
+            [id, user.orgId, code, input.title, user.userId, passcodeHash, passcodeEnc, input.scheduledAt ?? null, waitingRoom, e2ee, guests],
           );
           await this.audit(c, user, 'meeting.create', code);
           meetingsCreated.inc();
-          return r.rows[0];
+          // The creator is the host: the passcode they chose comes back, as it does in the list afterwards.
+          return { ...r.rows[0], passcode: input.passcode ?? null };
         });
       } catch (err) {
         if ((err as { code?: string }).code === '23505') continue; // code collision, retry
@@ -159,14 +192,21 @@ export class MeetingsService {
     return { guestPolicy: p.guestPolicy };
   }
 
-  async list(user: AuthedUser) {
+  async list(user: AuthedUser): Promise<ListedMeeting[]> {
     return withTenant(this.pool, user.orgId, async (c) => {
       const r = await c.query(
-        `SELECT id, code, title, waiting_room, locked, scheduled_at, created_at, ended_at, e2ee, guest_mode, host_user_id = $1 AS is_host, (passcode_hash IS NOT NULL) AS has_passcode
-         FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 100`,
+        `SELECT m.id, m.code, m.title, m.waiting_room, m.locked, m.scheduled_at, m.created_at, m.ended_at, m.e2ee, m.guest_mode,
+                m.host_user_id = $1 AS is_host, (m.passcode_hash IS NOT NULL) AS has_passcode, m.host_user_id, m.passcode_enc,
+                EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $1) AS is_cohost
+         FROM meetings m WHERE m.personal_owner IS NULL AND m.cancelled_at IS NULL ORDER BY m.created_at DESC LIMIT 100`,
         [user.userId],
       );
-      return r.rows;
+      // `passcode`: the plain passcode, only on meetings the caller hosts or co-hosts (null elsewhere, and for meetings
+      // created before it was stored). The stored ciphertext and the host id never leave the API.
+      return (r.rows as Array<ListedMeeting & { host_user_id: string; passcode_enc: string | null }>).map((row) => {
+        const { host_user_id: _h, passcode_enc: _e, ...rest } = row;
+        return { ...rest, passcode: this.passcodeFor(user.userId, row) };
+      });
     });
   }
 
@@ -527,11 +567,14 @@ export class MeetingsService {
   }
 
   /** The caller's role in this meeting, so a client can follow promotions and demotions while connected. */
-  async myRole(user: AuthedUser, code: string): Promise<{ role: 'host' | 'cohost' | 'member' }> {
+  async myRole(user: AuthedUser, code: string): Promise<{ role: 'host' | 'cohost' | 'member'; passcode?: string }> {
     return withTenant(this.pool, user.orgId, async (c) => {
       const m = await this.meetingByCode(c, code, user.userId);
-      if (m.host_user_id === user.userId || user.role === 'org_admin') return { role: 'host' as const };
-      return { role: m.is_cohost ? ('cohost' as const) : ('member' as const) };
+      // The passcode goes to the meeting's own host and co-hosts only (not to org admins, who manage without it).
+      const passcode = this.passcodeFor(user.userId, m);
+      const extra = passcode ? { passcode } : {};
+      if (m.host_user_id === user.userId || user.role === 'org_admin') return { role: 'host' as const, ...extra };
+      return { role: m.is_cohost ? ('cohost' as const) : ('member' as const), ...extra };
     });
   }
 
@@ -700,7 +743,7 @@ export class MeetingsService {
   private async meetingByCode(c: PoolClient, code: string, userId: string): Promise<MeetingRow> {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'meeting not found');
     const r = await c.query(
-      `SELECT m.id, m.code, m.title, m.host_user_id, m.passcode_hash, m.locked, m.waiting_room, m.e2ee, m.guest_mode, m.cancelled_at, m.ended_at,
+      `SELECT m.id, m.code, m.title, m.host_user_id, m.passcode_hash, m.passcode_enc, m.locked, m.waiting_room, m.e2ee, m.guest_mode, m.cancelled_at, m.ended_at,
               EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $2) AS is_cohost
        FROM meetings m WHERE m.code = $1`,
       [code, userId],
