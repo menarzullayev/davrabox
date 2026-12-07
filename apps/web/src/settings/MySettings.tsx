@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SettingItem, SettingsView } from '../api';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, IconLock, Select, Skeleton, Switch, TextField, useToast, type ThemeChoice } from '../ui';
+import { Alert, Badge, IconLock, Select, Skeleton, Switch, Tabs, TextField, useToast, type ThemeChoice } from '../ui';
 import { AppearanceFields } from '../home/AppearanceFields';
 
 export interface SettingsApi {
@@ -101,41 +101,51 @@ export function MySettings({ lang, api, theme, onTheme, onLang }: { lang: Lang; 
 
   if (failed) return <Alert tone="danger">{t(lang, 'msSaveFailed')}</Alert>;
   if (!view) return <Skeleton height="12rem" />;
+  const groupBody = (g: (typeof GROUPS)[number], items: SettingItem[]) => (
+    <fieldset key={g} className="ms-group" data-testid={`ms-group-${g}`}>
+      <legend className="pf-sub">{t(lang, `msg_${g}` as Key)}</legend>
+      {g === 'notifications' && !view.mailEnabled ? <Alert tone="info">{t(lang, 'msMailOff')}</Alert> : null}
+      {g === 'appearance' ? (
+        <div className="st-fields">
+          <AppearanceFields lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
+          {items.filter((i) => i.locked).map((i) => (
+            <p key={i.key} className="ms-lock" data-testid={`ms-locked-${i.key}`}>
+              <IconLock size={14} /> {labelOf(lang, i.key)}: {t(lang, 'msLocked')}
+            </p>
+          ))}
+        </div>
+      ) : (
+        items.map((i) => (
+          <div key={i.key} className="ms-item" data-locked={i.locked ? '' : undefined}>
+            <SettingControl lang={lang} item={i} onChange={(v) => void change(i.key, v)} />
+            {i.locked ? (
+              <Badge className="ms-badge" data-testid={`ms-locked-${i.key}`}>
+                <IconLock size={12} /> {t(lang, 'msLocked')}
+              </Badge>
+            ) : null}
+          </div>
+        ))
+      )}
+    </fieldset>
+  );
+  const searching = q.trim() !== '';
   return (
     <section className="hm-card st-card ms" aria-labelledby="ms-h" data-testid="my-settings">
-      <h2 className="hm-card__title" id="ms-h">
-        {t(lang, 'msTitle')}
-      </h2>
-      <p className="hm-card__lead">{t(lang, 'msLead')}</p>
-      <TextField label={t(lang, 'msSearch')} type="search" value={q} onChange={(e) => setQ(e.target.value)} data-testid="ms-search" />
+      <div className="ms-head">
+        <h2 className="hm-card__title" id="ms-h">
+          {t(lang, 'msTitle')}
+        </h2>
+        <TextField label={t(lang, 'msSearch')} type="search" value={q} onChange={(e) => setQ(e.target.value)} data-testid="ms-search" />
+      </div>
       {groups.length === 0 ? <p className="pg-empty" data-testid="ms-empty">{t(lang, 'msNoMatch')}</p> : null}
-      {groups.map(({ g, items }) => (
-        <fieldset key={g} className="ms-group" data-testid={`ms-group-${g}`}>
-          <legend className="pf-sub">{t(lang, `msg_${g}` as Key)}</legend>
-          {g === 'notifications' && !view.mailEnabled ? <Alert tone="info">{t(lang, 'msMailOff')}</Alert> : null}
-          {g === 'appearance' ? (
-            <div className="st-fields">
-              <AppearanceFields lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
-              {items.filter((i) => i.locked).map((i) => (
-                <p key={i.key} className="ms-lock" data-testid={`ms-locked-${i.key}`}>
-                  <IconLock size={14} /> {labelOf(lang, i.key)}: {t(lang, 'msLocked')}
-                </p>
-              ))}
-            </div>
-          ) : (
-            items.map((i) => (
-              <div key={i.key} className="ms-item" data-locked={i.locked ? '' : undefined}>
-                <SettingControl lang={lang} item={i} onChange={(v) => void change(i.key, v)} />
-                {i.locked ? (
-                  <Badge className="ms-badge" data-testid={`ms-locked-${i.key}`}>
-                    <IconLock size={12} /> {t(lang, 'msLocked')}
-                  </Badge>
-                ) : null}
-              </div>
-            ))
-          )}
-        </fieldset>
-      ))}
+      {/* One group at a time, as tabs (like Zoom's settings); a search shows every match across the groups. */}
+      {searching ? (
+        groups.map(({ g, items }) => groupBody(g, items))
+      ) : groups.length > 0 ? (
+        <div className="ms-tabs">
+          <Tabs label={t(lang, 'msTitle')} tabs={groups.map(({ g, items }) => ({ id: g, label: <span data-testid={`ms-tab-${g}`}>{t(lang, `msg_${g}` as Key)}</span>, panel: groupBody(g, items) }))} />
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -54,8 +54,11 @@ describe('home screen banner', () => {
     onJoin: async () => undefined, onCreate: async () => { throw new Error('x'); }, onSignOut: () => undefined,
   };
   it('renders the trial notice when one is given and nothing otherwise', () => {
-    const { rerender } = render(<HomeScreen {...base} banner={{ key: 'lnTrialEnds', n: 2 }} />);
+    // Only an administrator can act on the plan, so only they see the notice (members see nothing about tariffs).
+    const { rerender } = render(<HomeScreen {...base} isAdmin banner={{ key: 'lnTrialEnds', n: 2 }} />);
     expect(screen.getByText('Your free trial ends in less than 2 days.')).toBeTruthy();
+    rerender(<HomeScreen {...base} banner={{ key: 'lnTrialEnds', n: 2 }} />);
+    expect(screen.queryByText(/free trial/)).toBeNull();
     rerender(<HomeScreen {...base} banner={null} />);
     expect(screen.queryByText(/free trial/)).toBeNull();
     rerender(<HomeScreen {...base} />);

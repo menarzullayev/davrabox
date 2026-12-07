@@ -71,6 +71,8 @@
 .stat::before { content: ''; position: absolute; inset: 0 var(--space-4) auto; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), transparent 70%); }
 .stat dt { color: var(--text-muted); font-size: var(--text-sm); }
 .stat dd { margin: var(--space-2) 0 0; font-size: var(--text-2xl); line-height: 1.2; font-weight: var(--weight-semibold); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+/* Names (organization, slug) are text, not counters: a calmer size that keeps a long name on one or two lines. */
+.stat--text dd { font-size: var(--text-lg); line-height: var(--leading-lg); overflow-wrap: break-word; }
 .toolbar { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin: 0 0 var(--space-4); }
 .toolbar .grow { flex: 1 1 260px; }
 .row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
