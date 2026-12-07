@@ -3,11 +3,11 @@
 // After a clean-up run `pnpm --filter @davrabox/web design-lint:update` to lock the improvement in.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { breakpoints } from '@davrabox/design-tokens';
-import { countFile, scanAll, type FileCounts } from './scan';
+import { countFile, scanAll, walk, type FileCounts } from './scan';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const allowed = Object.values(breakpoints);
@@ -38,5 +38,31 @@ describe('design lint (ratchet)', () => {
     } finally {
       rmSync(dir, { recursive: true });
     }
+  });
+});
+
+// Cascade layers: the app's own styles live in `@layer dx`, so the unlayered liquid-glass rules can override them by design.
+// Anything else left unlayered beats the whole kit and leaks across the app (the admin chunk once restyled every dialog).
+describe('cascade layers', () => {
+  const root = join(here, '..');
+  const sheets = walk(root).filter((f) => f.endsWith('.css')).map((f) => ({ name: relative(root, f).split(sep).join('/'), src: readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
+  const UNLAYERED_OK = /^(glass\/|fonts\.css$|admin\/admin\.css$)/;
+
+  it('every stylesheet outside glass/ is in a cascade layer', () => {
+    const loose = sheets.filter((s) => !UNLAYERED_OK.test(s.name) && !/@layer (dx|legacy)\s*\{/.test(s.src)).map((s) => s.name);
+    expect(loose).toEqual([]);
+  });
+
+  it('admin.css (unlayered) only styles the admin root', () => {
+    const admin = sheets.find((s) => s.name === 'admin/admin.css');
+    expect(admin).toBeDefined();
+    const selectors = [...(admin?.src ?? '').matchAll(/([^{}]+)\{/g)].map((m) => (m[1] ?? '').trim()).filter((x) => !x.startsWith('@')).flatMap((x) => x.split(/,(?![^(]*\))/).map((y) => y.trim()));
+    const escaping = selectors.filter((x) => !/^(\.adm(\s|:|$|-)|\.sh \.sh-admin-slot )/.test(x));
+    expect(escaping).toEqual([]);
+  });
+
+  it('no !important outside the reduced-motion rules', () => {
+    const hits = sheets.filter((s) => s.name !== 'ui/ui.css' && s.src.includes('!important')).map((s) => s.name);
+    expect(hits).toEqual([]);
   });
 });

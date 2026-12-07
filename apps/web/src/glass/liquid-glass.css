@@ -132,7 +132,7 @@
 :root[data-style='liquid-glass'] .dx-tab[aria-selected='true'] { background: var(--glass-sheen), var(--surface-1); box-shadow: var(--glass-rim), var(--shadow-1); }
 
 /* Large titles (iOS navigation style). */
-:root[data-style='liquid-glass'] :is(h1, .hm-greeting, .si__statement, .ln-hero__title, .dx-t-h1, .dx-t-display) { letter-spacing: -0.03em; font-weight: var(--weight-bold); }
+:root[data-style='liquid-glass'] :is(h1:not(.pg-title), .hm-greeting, .si__statement, .ln-hero__title, .dx-t-h1, .dx-t-display) { letter-spacing: -0.03em; font-weight: var(--weight-bold); }
 
 /* ---- call screen material --------------------------------------------------------------------------------------- */
 :root[data-style='liquid-glass'] .dv-stagewrap { background: transparent; }
