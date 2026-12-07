@@ -132,7 +132,7 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected }
                 const Icon = ICON[s];
                 return (
                   <li key={s}>
-                    <Button type="button" aria-current={section === s ? 'page' : undefined} data-active={section === s ? '' : undefined} onClick={() => pick(s)}>
+                    <Button type="button" variant="ghost" aria-current={section === s ? 'page' : undefined} data-active={section === s ? '' : undefined} onClick={() => pick(s)}>
                       <Icon size={18} />
                       <span>{t(lang, LABEL[s])}</span>
                     </Button>

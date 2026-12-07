@@ -2,7 +2,7 @@
 // be looked at and screenshotted without a backend or a sign-in. main.tsx only loads this module when
 // import.meta.env.DEV or VITE_HOME_LAB=1 is set, so a normal production build contains neither this file nor its data.
 //   /lab/home                      index of the states
-//   /lab/home?screen=home&state=few|many|long|empty|loading|error|passcode&lang=uz|ru|en&theme=dark|light
+//   /lab/home?screen=home&state=few|many|long|empty|loading|error|passcode|onboard&lang=uz|ru|en&theme=dark|light
 //   /lab/home?screen=signin|waiting|loading|prejoin
 import { useMemo, useState } from 'react';
 import type { Meeting } from '../api';
@@ -166,6 +166,11 @@ export default function HomeLab() {
       now={LAB_NOW}
       homeApi={LAB_API}
       section={(SECTIONS as readonly string[]).includes(q.get('section') ?? '') ? (q.get('section') as AppSection) : 'home'}
+      onboarding={
+        state === 'onboard'
+          ? { steps: [{ id: 'devices', done: false }, { id: 'invite', done: false }, { id: 'meeting', done: true }, { id: 'guests', done: false }, { id: 'email', done: true }], dismissed: false, emailVerified: true, canSendVerification: true }
+          : null
+      }
       trial={state === 'trial' ? { trial: true, expired: false, endsAt: '2026-11-25T10:00:00Z', maxParticipants: 10, maxMinutes: 40 } : null}
       banner={state === 'trial' ? { key: 'lnTrialEnds', n: 2 } : null}
     />

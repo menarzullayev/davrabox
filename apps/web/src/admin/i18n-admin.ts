@@ -7,7 +7,7 @@ export const adminUz = {
   admNav: 'Bo‘limlar',
   admOverview: 'Umumiy ko‘rinish',
   admUsers: 'Foydalanuvchilar',
-  admDepartments: 'Bo‘limlar (departamentlar)',
+  admDepartments: 'Bo‘limlar',
   admPolicies: 'Siyosatlar',
   admAudit: 'Audit jurnali',
   admNoAccessTitle: 'Ruxsat yo‘q',

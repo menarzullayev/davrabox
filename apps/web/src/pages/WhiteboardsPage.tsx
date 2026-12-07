@@ -1,7 +1,7 @@
 import { Suspense, lazy, useState, type FormEvent } from 'react';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
-import { Alert, Button, Dialog, IconChevronLeft, IconEdit, IconPlus, IconTrash, TextField } from '../ui';
+import { Alert, Button, Dialog, EmptyState, IconChevronLeft, IconEdit, IconPlus, IconTrash, TextField } from '../ui';
 import { tx } from '../home/text';
 import { createBoard, deleteBoard, listBoards, renameBoard, type BoardMeta } from './boards-store';
 import { dateText } from '../ui/dates';
@@ -83,9 +83,9 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
       </header>
       {failed ? <Alert tone="danger">{tx(lang, 'bdSaveFailed')}</Alert> : null}
       {boards.length === 0 ? (
-        <p className="pg-empty" data-testid="bd-empty">
-          {tx(lang, 'bdEmpty')}
-        </p>
+        <div data-testid="bd-empty">
+          <EmptyState as="h2" title={tx(lang, 'bdEmpty')} description={tx(lang, 'bdEmptyHint')} />
+        </div>
       ) : (
         <ul className="pg-list">
           {boards.map((b) => (
