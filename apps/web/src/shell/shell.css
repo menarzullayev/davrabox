@@ -37,13 +37,13 @@
   }
   .sh-list, .sh-more { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
   .sh-nav { display: grid; gap: var(--space-2); }
-  .sh-new.dx-btn { justify-content: flex-start; width: 100%; min-height: 2.75rem; padding-inline: var(--space-3); }
+  .sh-new.dx-btn { justify-content: flex-start; width: 100%; min-height: 2.5rem; padding-inline: var(--space-3); }
   .sh-list--foot { padding-top: var(--space-2); border-top: var(--border-w) solid var(--border); }
   .sh-link {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 2.75rem;
+    min-height: 2.5rem;
     padding: 0 var(--space-3);
     border-radius: var(--radius-lg);
     color: var(--text-muted);
@@ -56,9 +56,14 @@
   .sh-link:is([aria-current='page'], [aria-current='true']) { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
   .sh-link:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   .sh-link > svg { flex: none; }
-  .sh-link--sub { min-height: 2.5rem; padding-inline-start: var(--space-8); }
+  .sh-link--sub { min-height: 2.25rem; padding-inline-start: var(--space-8); }
   .sh-link--sub > svg { width: 1.125rem; height: 1.125rem; }
   .sh-link__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 40px rows with a mouse; touch screens keep 44px targets. */
+  @media (pointer: coarse) {
+    .sh-link, .sh-new.dx-btn { min-height: var(--target-coarse); }
+    .sh-link--sub { min-height: 2.5rem; }
+  }
 
   /* The admin console's section list sits under "Admin" (its own .adm-nav, rendered here through a portal). */
   /* In the console the panel is its section list: a back link, a small title, then the sections as plain rows
@@ -135,8 +140,8 @@
   }
 
   /* ---- shared page parts of the sections ------------------------------------------------------------------------- */
-  .pg-head { display: grid; gap: var(--space-1); margin-bottom: var(--space-6); }
-  .pg-title { margin: 0; color: var(--text); font-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.25rem); line-height: 1.15; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
+  .pg-head { display: grid; gap: var(--space-1); margin-bottom: var(--space-5); }
+  .pg-title { margin: 0; color: var(--text); font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.875rem); line-height: 1.2; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
   .pg-lead { margin: 0; max-width: 60ch; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
   .pg-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 
