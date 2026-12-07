@@ -40,7 +40,7 @@ async function adminPolicy(admin, { all, allowed, def }) {
     if (!(await allBox.isChecked())) await allBox.check();
   } else {
     if (await allBox.isChecked()) await allBox.uncheck();
-    const ids = ['dashboard', 'swiss', 'flat', 'material', 'editorial', 'neobrutalism', 'terminal', 'glassmorphism', 'neumorphism', 'claymorphism', 'aurora', 'skeuomorphism', 'liquid-glass'];
+    const ids = ['dashboard', 'swiss', 'flat', 'material', 'editorial', 'glassmorphism', 'neumorphism', 'aurora', 'skeuomorphism', 'liquid-glass'];
     // Tick the wanted ones first: the form never lets the last allowed style be unticked.
     for (const id of [...ids.filter((i) => allowed.includes(i)), ...ids.filter((i) => !allowed.includes(i))]) {
       const box = admin.page.getByTestId(`style-allow-${id}`);
@@ -56,12 +56,12 @@ const member = await createUser(); // a new member each run: someone who never c
 let admin;
 try {
   admin = await login('admin.demo', '/admin');
-  await adminPolicy(admin, { all: false, allowed: ['flat', 'terminal'], def: 'terminal' });
+  await adminPolicy(admin, { all: false, allowed: ['flat', 'editorial'], def: 'editorial' });
   check('the admin allows two styles and makes one the default', true);
 
   const m1 = await login(member.username, '/app', member.password);
-  await m1.page.waitForFunction(() => document.documentElement.getAttribute('data-style') === 'terminal', null, { timeout: 15000 }).catch(() => undefined);
-  check('a member who never chose gets the organization default style', (await attr(m1.page, 'data-style')) === 'terminal', await attr(m1.page, 'data-style'));
+  await m1.page.waitForFunction(() => document.documentElement.getAttribute('data-style') === 'editorial', null, { timeout: 15000 }).catch(() => undefined);
+  check('a member who never chose gets the organization default style', (await attr(m1.page, 'data-style')) === 'editorial', await attr(m1.page, 'data-style'));
 
   // The header's quick panel holds language and theme only; the style picker is on the full Settings page.
   await m1.page.getByTestId('settings').click();
@@ -80,10 +80,10 @@ try {
   check('the choice follows the person into a fresh browser (stored on the server)', (await attr(m2.page, 'data-style')) === 'flat', await attr(m2.page, 'data-style'));
 
   // The organization narrows the list: the stored style is no longer allowed, the default takes over.
-  await adminPolicy(admin, { all: false, allowed: ['terminal'], def: 'terminal' });
+  await adminPolicy(admin, { all: false, allowed: ['editorial'], def: 'editorial' });
   const m3 = await login(member.username, '/app', member.password);
-  await m3.page.waitForFunction(() => document.documentElement.getAttribute('data-style') === 'terminal', null, { timeout: 15000 }).catch(() => undefined);
-  check('when the organization stops allowing a style, a fresh sign-in falls back to its default', (await attr(m3.page, 'data-style')) === 'terminal', await attr(m3.page, 'data-style'));
+  await m3.page.waitForFunction(() => document.documentElement.getAttribute('data-style') === 'editorial', null, { timeout: 15000 }).catch(() => undefined);
+  check('when the organization stops allowing a style, a fresh sign-in falls back to its default', (await attr(m3.page, 'data-style')) === 'editorial', await attr(m3.page, 'data-style'));
 } catch (e) {
   check('unexpected error', false, String(e));
 } finally {

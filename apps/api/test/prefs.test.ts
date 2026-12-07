@@ -90,8 +90,8 @@ describe('stored preferences', () => {
     const empty = await svc.get(a1);
     expect(empty.prefs).toEqual({ lang: null, theme: null, style: null, density: null });
     expect(empty.org).toEqual({ defaultStyle: 'dashboard', defaultDensity: 'comfortable', allowedStyles: null });
-    const set = await svc.set(a1, { lang: 'ru', theme: 'light', style: 'terminal', density: 'compact' });
-    expect(set.prefs).toEqual({ lang: 'ru', theme: 'light', style: 'terminal', density: 'compact' });
+    const set = await svc.set(a1, { lang: 'ru', theme: 'light', style: 'editorial', density: 'compact' });
+    expect(set.prefs).toEqual({ lang: 'ru', theme: 'light', style: 'editorial', density: 'compact' });
     expect((await svc.get(a2)).prefs.style).toBeNull(); // another person of the same organization
     expect((await svc.get(b1)).prefs.style).toBeNull(); // another organization
   });
@@ -113,8 +113,8 @@ describe('stored preferences', () => {
   it('a style outside the allowed list is refused (403) and nothing is stored', async () => {
     await setPolicy(a2, ['flat', 'swiss'], 'flat');
     await svc.set(a2, { style: 'flat' });
-    await expect(svc.set(a2, { style: 'neobrutalism' })).rejects.toBeInstanceOf(PrefsError);
-    await expect(svc.set(a2, { style: 'neobrutalism' })).rejects.toMatchObject({ status: 403 });
+    await expect(svc.set(a2, { style: 'aurora' })).rejects.toBeInstanceOf(PrefsError);
+    await expect(svc.set(a2, { style: 'aurora' })).rejects.toMatchObject({ status: 403 });
     expect((await svc.get(a2)).prefs.style).toBe('flat');
     expect((await svc.set(a2, { style: 'swiss', density: 'spacious' })).prefs).toMatchObject({ style: 'swiss', density: 'spacious' });
   });

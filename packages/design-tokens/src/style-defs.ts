@@ -5,7 +5,6 @@
 import type { StyleDef } from './tokens.js';
 
 const noShadow = { shadow1: 'none', shadow2: 'none', shadow3: 'none' } as const;
-const MONO = "ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Liberation Mono', monospace";
 const SERIF = "Georgia, 'Times New Roman', 'Noto Serif', serif";
 const sharp = { radiusXs: '0px', radiusSm: '0px', radiusMd: '0px', radiusLg: '0px', radiusXl: '0px' } as const;
 
@@ -61,37 +60,6 @@ export const styleDefs = {
     },
   },
 
-  /** Thick borders, hard offset shadows, sharp corners, loud accent. */
-  neobrutalism: {
-    vars: { ...sharp, borderW: '3px' },
-    modeVars: {
-      dark: { shadow1: '3px 3px 0 #eef0fc', shadow2: '5px 5px 0 #eef0fc', shadow3: '8px 8px 0 #eef0fc' },
-      light: { shadow1: '3px 3px 0 #111111', shadow2: '5px 5px 0 #111111', shadow3: '8px 8px 0 #111111' },
-    },
-    colours: {
-      dark: { border: '#eef0fc', borderStrong: '#eef0fc' },
-      light: {
-        bg: '#fff4d6', surface1: '#ffffff', surface2: '#ffffff', surface3: '#ffe9a8', border: '#111111', borderStrong: '#111111',
-        accent: '#1d4ed8', accentHover: '#1e40af', accentActive: '#1e3a8a', accentSoft: '#dbe6ff', textOnAccent: '#ffffff', focusRing: '#2f6bff',
-      },
-    },
-  },
-
-  /** Monospace, sharp, phosphor green on black. */
-  terminal: {
-    vars: { ...sharp, ...noShadow, fontSans: MONO, fontHeading: MONO },
-    colours: {
-      dark: {
-        bg: '#000000', surface1: '#050a05', surface2: '#0a140a', surface3: '#102010', text: '#d6ffd6', textMuted: '#a6e0a6', textSubtle: '#8cc58c',
-        border: '#1f4d1f', borderStrong: '#3fa03f', focusRing: '#7dffa0', accent: '#33ff66', accentHover: '#66ff8c', accentActive: '#22cc4f', accentSoft: '#0d3318', textOnAccent: '#001a08',
-      },
-      light: {
-        bg: '#f2f7f2', surface1: '#ffffff', surface2: '#f7fbf7', surface3: '#e6efe6', text: '#0b2e12', textMuted: '#2f5a39', textSubtle: '#3f6a49',
-        border: '#9cc09c', borderStrong: '#2e7a3f', focusRing: '#0a7a2a', accent: '#0a7a2a', accentHover: '#08631f', accentActive: '#065016', accentSoft: '#e3f3e6', textOnAccent: '#ffffff',
-      },
-    },
-  },
-
   /** Frosted surfaces over a soft gradient. */
   glassmorphism: {
     vars: { blur: '16px', radiusLg: '18px', radiusXl: '24px' },
@@ -119,27 +87,6 @@ export const styleDefs = {
     modeVars: {
       dark: { shadow1: '4px 4px 8px #10132a, -4px -4px 8px #262b50', shadow2: '8px 8px 16px #10132a, -8px -8px 16px #262b50', shadow3: '12px 12px 24px #10132a, -12px -12px 24px #262b50' },
       light: { shadow1: '4px 4px 8px #c4c9d8, -4px -4px 8px #ffffff', shadow2: '8px 8px 16px #c4c9d8, -8px -8px 16px #ffffff', shadow3: '12px 12px 24px #c4c9d8, -12px -12px 24px #ffffff' },
-    },
-  },
-
-  /** Puffy, rounded, dimensional surfaces in candy colours. */
-  claymorphism: {
-    vars: { radiusSm: '12px', radiusMd: '16px', radiusLg: '22px', radiusXl: '28px', borderW: '2px' },
-    modeVars: {
-      dark: {
-        shadow1: 'inset -3px -3px 6px rgba(0, 0, 0, 0.3), inset 3px 3px 6px rgba(255, 255, 255, 0.08), 3px 5px 10px rgba(0, 0, 0, 0.4)',
-        shadow2: 'inset -4px -4px 8px rgba(0, 0, 0, 0.3), inset 4px 4px 8px rgba(255, 255, 255, 0.1), 6px 8px 16px rgba(0, 0, 0, 0.45)',
-        shadow3: 'inset -6px -6px 12px rgba(0, 0, 0, 0.3), inset 6px 6px 12px rgba(255, 255, 255, 0.1), 10px 14px 28px rgba(0, 0, 0, 0.5)',
-      },
-      light: {
-        shadow1: 'inset -3px -3px 6px rgba(120, 80, 140, 0.16), inset 3px 3px 6px rgba(255, 255, 255, 0.9), 3px 5px 10px rgba(120, 80, 140, 0.2)',
-        shadow2: 'inset -4px -4px 8px rgba(120, 80, 140, 0.16), inset 4px 4px 8px rgba(255, 255, 255, 0.9), 6px 8px 16px rgba(120, 80, 140, 0.24)',
-        shadow3: 'inset -6px -6px 12px rgba(120, 80, 140, 0.16), inset 6px 6px 12px rgba(255, 255, 255, 0.9), 10px 14px 28px rgba(120, 80, 140, 0.28)',
-      },
-    },
-    colours: {
-      dark: { bg: '#1f1530', surface1: '#2a1c40', surface2: '#34244f', surface3: '#402e5f', border: '#5a4380', borderStrong: '#9a80c4' },
-      light: { bg: '#fdeef6', surface1: '#fff5fa', surface2: '#ffffff', surface3: '#f7dcec', border: '#ecc3dc' },
     },
   },
 

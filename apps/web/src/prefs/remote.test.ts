@@ -29,11 +29,11 @@ const tick = async (ms = 700) => {
 
 describe('server preferences sync', () => {
   it('applies what the person chose on another device and the organization rules', async () => {
-    vi.spyOn(api, 'getPrefs').mockResolvedValue(view({ prefs: { lang: 'ru', theme: 'light', style: 'terminal', density: 'compact' }, org: { defaultStyle: 'flat', defaultDensity: 'comfortable', allowedStyles: ['flat', 'terminal'] } }));
+    vi.spyOn(api, 'getPrefs').mockResolvedValue(view({ prefs: { lang: 'ru', theme: 'light', style: 'editorial', density: 'compact' }, org: { defaultStyle: 'flat', defaultDensity: 'comfortable', allowedStyles: ['flat', 'editorial'] } }));
     const stop = await startPrefsSync(async () => 't');
-    expect(getPrefs()).toMatchObject({ lang: 'ru', theme: 'light', style: 'terminal', density: 'compact' });
-    expect(localStorage.getItem('style')).toBe('terminal'); // remembered locally too
-    expect(getOrgPolicy().allowedStyles).toEqual(['flat', 'terminal']);
+    expect(getPrefs()).toMatchObject({ lang: 'ru', theme: 'light', style: 'editorial', density: 'compact' });
+    expect(localStorage.getItem('style')).toBe('editorial'); // remembered locally too
+    expect(getOrgPolicy().allowedStyles).toEqual(['flat', 'editorial']);
     stop();
   });
 
@@ -86,7 +86,7 @@ describe('server preferences sync', () => {
     vi.spyOn(api, 'getPrefs').mockResolvedValue(view({ org: { defaultStyle: 'flat', defaultDensity: 'comfortable', allowedStyles: null } }));
     vi.spyOn(api, 'putPrefs').mockRejectedValue({ status: 403 });
     const stop = await startPrefsSync(async () => 't');
-    setPref('style', 'neobrutalism');
+    setPref('style', 'aurora');
     await tick();
     expect(getPrefs().style).toBe('flat');
     stop();
