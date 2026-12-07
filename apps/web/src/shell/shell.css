@@ -190,7 +190,8 @@
   @media (forced-colors: active) { .dvp-meter { border: var(--border-w) solid CanvasText; } .dvp-meter > span { forced-color-adjust: none; background: Highlight; } }
 
   /* Settings page */
-  .st-card { display: grid; gap: var(--space-4); }
+  /* A size container: the profile and settings grids pick their columns from the card's width, never widen it. */
+  .st-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); container: st / inline-size; }
   .st-fields { display: grid; gap: var(--space-4); max-width: 32rem; }
   .st-link { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; }
   .st-link:hover { background: var(--surface-2); }

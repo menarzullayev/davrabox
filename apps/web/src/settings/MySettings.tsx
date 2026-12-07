@@ -135,7 +135,7 @@ export function MySettings({ lang, api, theme, onTheme, onLang }: { lang: Lang; 
         <h2 className="hm-card__title" id="ms-h">
           {t(lang, 'msTitle')}
         </h2>
-        <TextField label={t(lang, 'msSearch')} type="search" value={q} onChange={(e) => setQ(e.target.value)} data-testid="ms-search" />
+        <TextField label={t(lang, 'msSearch')} placeholder={t(lang, 'msSearch')} type="search" value={q} onChange={(e) => setQ(e.target.value)} data-testid="ms-search" />
       </div>
       {groups.length === 0 ? <p className="pg-empty" data-testid="ms-empty">{t(lang, 'msNoMatch')}</p> : null}
       {/* One group at a time, as tabs (like Zoom's settings); a search shows every match across the groups. */}

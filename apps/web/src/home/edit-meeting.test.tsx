@@ -103,3 +103,14 @@ describe('edit and remove from the home screen', () => {
     await waitFor(() => expect(onCancelMeeting).toHaveBeenCalledWith('30033334444'));
   });
 });
+
+describe('untimed group', () => {
+  it('a group where no meeting has a start drops the clock column and rail; a timed one keeps them', () => {
+    const { container, unmount } = render(<HomeScreen {...props({ meetings: [ended] })} />);
+    expect(container.querySelector('.hm-list[data-untimed]')).not.toBeNull();
+    unmount();
+    const timed = render(<HomeScreen {...props({ meetings: [upcoming] })} />);
+    expect(timed.container.querySelector('.hm-list')).not.toBeNull();
+    expect(timed.container.querySelector('.hm-list[data-untimed]')).toBeNull();
+  });
+});

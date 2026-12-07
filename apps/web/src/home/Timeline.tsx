@@ -211,7 +211,7 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
               {tx(lang, GROUP_KEY[g])}
               <span className="hm-group__count dx-tabular">{timeline[g].length}</span>
             </h3>
-            <ul className="hm-list">
+            <ul className="hm-list" data-untimed={timeline[g].every((m) => !m.start) ? '' : undefined}>
               {(open[g] || timeline[g].length <= GROUP_CAP ? timeline[g] : timeline[g].slice(0, GROUP_CAP)).map((m) => (
                 <MeetingRow key={m.id} lang={lang} m={m} group={g} now={now} busy={joiningCode === m.code} onJoin={onJoin} onCopy={onCopy} onCalendar={onCalendar} onGuests={onGuests} onCancel={onCancel} onEdit={onEdit} />
               ))}
