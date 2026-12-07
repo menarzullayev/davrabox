@@ -26,7 +26,7 @@ function LinkResult({ issued, onDone }: { issued: IssuedInvitation; onDone: () =
   const mail = issued.email;
   const mailNote = !mail.requested ? '' : mail.sent ? tf(lang, 'admInviteMailSent', { email: issued.invitation.email }) : t(lang, mail.reason === 'mail_failed' ? 'admInviteMailFailed' : 'admInviteMailOff');
   return (
-    <Modal title={t(lang, 'admInviteLinkReady')} onClose={onDone}>
+    <Modal title={t(lang, 'admInviteLinkReady')} onClose={onDone} escape={copied}>
       <p className="muted">{issued.invitation.email}</p>
       <div className="warn" role="note">{t(lang, 'admInviteLinkWarn')}</div>
       <div className="row">

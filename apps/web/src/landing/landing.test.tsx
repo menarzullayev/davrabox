@@ -83,6 +83,15 @@ describe('landing page', () => {
     expect(navigate).toHaveBeenCalledWith('/app?join=30812345678');
   });
 
+  it('a pasted E2EE share link keeps its key and passcode, and nothing else', () => {
+    const { navigate } = renderLanding('en');
+    const key = 'A'.repeat(43);
+    const form = document.querySelector('[data-testid=landing-join]') as HTMLFormElement;
+    fireEvent.change(within(form).getByRole('textbox'), { target: { value: `https://davrabox.example.test/j/30812345678#k=${key}&pwd=p%20w&x=1` } });
+    fireEvent.submit(form);
+    expect(navigate).toHaveBeenCalledWith(`/app?join=30812345678#k=${key}&pwd=p%20w`);
+  });
+
   it('refuses a short or malformed code, explains why, and does not navigate', () => {
     const { navigate } = renderLanding('en');
     const form = document.querySelector('[data-testid=landing-join]') as HTMLFormElement;

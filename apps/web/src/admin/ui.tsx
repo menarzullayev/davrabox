@@ -9,6 +9,8 @@ export interface AdminCtxValue {
   lang: Lang;
   /** Converts a failure to a message key; a 403 switches the whole console to the "no access" page. */
   report: (e: unknown, ctx?: ErrorContext) => Key;
+  /** The signed-in administrator's email: their own row cannot be demoted or disabled (the API refuses it too). */
+  me?: string;
 }
 
 export const AdminCtx = createContext<AdminCtxValue | null>(null);
@@ -31,8 +33,11 @@ export function tf(lang: Lang, key: Key, values: Record<string, string | number>
   return fmt(t(lang, key), values);
 }
 
-/** Native modal dialog: focus trap, Escape and inert background come from the platform. */
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+/**
+ * Native modal dialog: focus trap, Escape and inert background come from the platform. `escape={false}` makes Escape do
+ * nothing (a secret shown once must not vanish on a stray key; a request in flight must not be abandoned).
+ */
+export function Modal({ title, onClose, children, wide, escape = true }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; escape?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -49,7 +54,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        if (escape) onClose();
       }}
     >
       <div className="dx-dialog__head">
@@ -72,7 +77,7 @@ export function ConfirmDialog({ title, message, confirmLabel, danger, busy, erro
 }) {
   const { lang } = useAdmin();
   return (
-    <Modal title={title} onClose={onCancel}>
+    <Modal title={title} onClose={onCancel} escape={!busy}>
       <p>{message}</p>
       {error && <div className="error" role="alert">{error}</div>}
       <div className="modal-actions">

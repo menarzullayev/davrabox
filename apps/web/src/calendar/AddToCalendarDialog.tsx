@@ -7,6 +7,15 @@ import { calendarApi, type CalendarApi, type ProviderStatus } from './calendarAp
 import { buildEventBody, calendarErrorKey, defaultStart, toLocalInput, type CalProvider } from './logic';
 import './calendar.css';
 
+function isHttpsUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export interface AddToCalendarDialogProps {
   lang: Lang;
   token: string;
@@ -77,6 +86,8 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
     setErrKey(null);
     try {
       const { url } = await api.start(token, provider);
+      // Only ever leave for an https consent page: a javascript: or http: address from a bad response is refused.
+      if (!isHttpsUrl(url)) throw new ApiError(502, 'bad calendar consent url');
       navigate(url);
     } catch (e) {
       setErrKey(calendarErrorKey(e instanceof ApiError ? e.status : 0));

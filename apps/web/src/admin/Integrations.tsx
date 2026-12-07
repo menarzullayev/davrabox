@@ -34,7 +34,7 @@ function SecretDialog({ title, secret, onDone }: { title: string; secret: string
     }
   };
   return (
-    <Modal title={title} onClose={onDone}>
+    <Modal title={title} onClose={onDone} escape={copied}>
       <div className="warn" role="alert">{t(lang, 'admIntSecretWarn')}</div>
       <div className="row">
         <input ref={field} readOnly aria-label={title} data-testid="int-secret" value={secret} className="code pw" autoComplete="off" spellCheck={false} onFocus={(e) => e.currentTarget.select()} />

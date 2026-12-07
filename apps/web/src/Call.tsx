@@ -563,16 +563,19 @@ export function Call({
       /* user cancelled the picker */
     }
   };
-  const send = async (s: Signal, opts?: { to?: string; topic?: string }) => {
-    if (!room) return;
+  /** True once the room took the message; false (with the error shown) when it did not. */
+  const send = async (s: Signal, opts?: { to?: string; topic?: string }): Promise<boolean> => {
+    if (!room) return false;
     try {
       await room.localParticipant.publishData(encode(s), {
         reliable: true,
         topic: opts?.topic,
         destinationIdentities: opts?.to ? [opts.to] : undefined,
       });
+      return true;
     } catch {
       setError(t(lang, 'errGeneric'));
+      return false;
     }
   };
   const sendChat = async (e: React.FormEvent) => {
@@ -587,7 +590,8 @@ export function Call({
     const toName = target ? participants.find((p) => p.identity === target)?.name || target : undefined;
     const sig: Signal = { t: 'chat', text, i: crypto.randomUUID() };
     seenMsg.current.add(sig.i!);
-    await send(sig, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+    // A message the room did not take is not shown as sent: the draft stays so it can be sent again.
+    if (!(await send(sig, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' }))) return;
     persistChat(sig, target || undefined);
     setLines((l) => [...l.slice(-199), { id: ++lineId.current, from: t(lang, 'you'), text, mine: true, to: toName, priv: Boolean(target) }]);
     setDraft('');
@@ -670,7 +674,7 @@ export function Call({
       const up = await api.uploadFile(await getToken(), code, file);
       const sig: Signal = { t: 'file', id: up.id, name: up.name, size: up.size, i: crypto.randomUUID() };
       seenMsg.current.add(sig.i!);
-      await send(sig, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' });
+      if (!(await send(sig, target ? { to: target, topic: 'chat-private' } : { topic: 'chat' }))) return;
       persistChat(sig, target || undefined);
       const toName = target ? participants.find((p) => p.identity === target)?.name || target : undefined;
       setLines((l) => [...l.slice(-199), { id: ++lineId.current, from: t(lang, 'you'), text: '', mine: true, to: toName, priv: Boolean(target), file: up }]);
@@ -755,11 +759,14 @@ export function Call({
       setError(t(lang, 'clRecErrGeneric'));
     }
   };
-  const hostCall = async (fn: (token: string) => Promise<unknown>) => {
+  /** True when the call succeeded; false with the error shown. */
+  const hostCall = async (fn: (token: string) => Promise<unknown>): Promise<boolean> => {
     try {
       await fn(await getToken());
+      return true;
     } catch {
       setError(t(lang, 'errGeneric'));
+      return false;
     }
   };
 
@@ -1142,7 +1149,8 @@ export function Call({
               data-testid="end-for-all"
               onClick={() => {
                 setLeaveAsk(false);
-                void hostCall((tk) => api.endMeeting(tk, code)).finally(onLeave);
+                // Leave only once the meeting really ended: on failure the host stays, sees the error and can try again.
+                void hostCall((tk) => api.endMeeting(tk, code)).then((ok) => ok && onLeave());
               }}
             >
               {t(lang, 'endForAll')}

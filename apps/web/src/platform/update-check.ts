@@ -1,6 +1,7 @@
 // A page that stays open (the Android app above all) keeps running the build it loaded until it reloads. When the person
 // comes back to it after a while and a newer build is deployed, it reloads, unless something must not be interrupted: a
-// call or the pre-join step (they hold updates) or an open dialog (a form may be half filled).
+// call, the pre-join step or an open board (they hold updates), an open dialog or a focused text field (a form may be half
+// filled).
 
 const ENTRY = /\/assets\/index-[\w-]+\.js/;
 let holds = 0;
@@ -36,9 +37,18 @@ export async function deployedBuild(fetchFn: typeof fetch = fetch): Promise<stri
   }
 }
 
+/** A text field the person is typing in: a reload would throw away what they wrote. */
+function typing(doc: Pick<Document, 'activeElement'>): boolean {
+  const el = doc.activeElement as HTMLElement | null;
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  if (el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'color', 'file'].includes((el as HTMLInputElement).type);
+}
+
 /** Whether a reload would interrupt something now. */
-export function busy(doc: Pick<Document, 'querySelector'> = document): boolean {
-  return holds > 0 || doc.querySelector('dialog[open]') !== null;
+export function busy(doc: Pick<Document, 'querySelector' | 'activeElement'> = document): boolean {
+  return holds > 0 || doc.querySelector('dialog[open]') !== null || typing(doc);
 }
 
 export interface UpdateWatchDeps {

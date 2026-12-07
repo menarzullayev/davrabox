@@ -100,7 +100,10 @@ export function Encryption() {
     }
   };
 
+  // Re-wrapping touches the key of every file and recording: it is confirmed first.
+  const [rewrapAsk, setRewrapAsk] = useState<'customer' | 'platform' | null>(null);
   const rewrap = async (target: 'customer' | 'platform') => {
+    setRewrapAsk(null);
     setBusy(true);
     setErr(null);
     setNotice(tf(lang, 'admEncRewrapRunning', { done: 0 }));
@@ -168,8 +171,8 @@ export function Encryption() {
           <p className="muted">{t(lang, 'admEncRewrapHint')}</p>
           <div className="toolbar">
             <Button type="button" onClick={() => void test()} disabled={busy}>{t(lang, 'admEncTest')}</Button>
-            <Button type="button" onClick={() => void rewrap('customer')} disabled={busy}>{t(lang, 'admEncRewrapTo')}</Button>
-            <Button type="button" onClick={() => void rewrap('platform')} disabled={busy}>{t(lang, 'admEncRewrapBack')}</Button>
+            <Button type="button" onClick={() => setRewrapAsk('customer')} disabled={busy}>{t(lang, 'admEncRewrapTo')}</Button>
+            <Button type="button" onClick={() => setRewrapAsk('platform')} disabled={busy}>{t(lang, 'admEncRewrapBack')}</Button>
             <Button type="button" onClick={() => setEditing(true)} disabled={busy}>{t(lang, 'admEncReplace')}</Button>
             <Button type="button" className="danger" variant="danger" onClick={() => { setRemErr(null); setRemoving(true); }} disabled={busy}>{t(lang, 'admEncRemove')}</Button>
           </div>
@@ -184,6 +187,17 @@ export function Encryption() {
             setNotice(t(lang, 'admEncSaved'));
             void load();
           }}
+        />
+      )}
+      {rewrapAsk && (
+        <ConfirmDialog
+          title={t(lang, rewrapAsk === 'customer' ? 'admEncRewrapTo' : 'admEncRewrapBack')}
+          message={tf(lang, 'admEncRewrapConfirm', { files: view?.wrapped?.files ?? 0, recordings: view?.wrapped?.recordings ?? 0 })}
+          confirmLabel={t(lang, 'admConfirm')}
+          busy={busy}
+          error={null}
+          onConfirm={() => void rewrap(rewrapAsk)}
+          onCancel={() => setRewrapAsk(null)}
         />
       )}
       {removing && (

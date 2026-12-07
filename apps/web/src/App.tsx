@@ -17,7 +17,8 @@ import { Call } from './Call';
 import { t, type Key, type Lang } from './i18n';
 import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
 import { FRESH, keys } from './data/freshness';
-import { activeOrg, setActiveOrg } from './platform/org';
+import { activeOrg, bindOrgToUser, setActiveOrg } from './platform/org';
+import { bindBoardsToUser } from './pages/boards-store';
 import { clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './session/activeCall';
 import { HomeScreen } from './home/HomeScreen';
 import { OrgSetupScreen } from './home/OrgSetup';
@@ -115,6 +116,9 @@ export function App() {
   // the organisation's API calls (they would answer 401 and end the session).
   // An account without an organisation of its own is still fine once it has joined one by invitation (decision 94): the chosen
   // organisation (X-Org) then stands in for the token's.
+  // Browser-kept choices (organisation, personal boards) belong to the account signed in now, not to the previous one.
+  bindOrgToUser(user?.profile.sub);
+  bindBoardsToUser(user?.profile.sub);
   const orgless = needsOrganization(user?.access_token) && !activeOrg();
   const token = user && !orgless ? user.access_token : '';
   const homeApi = useMemo(() => homeApiFor(freshToken), []);

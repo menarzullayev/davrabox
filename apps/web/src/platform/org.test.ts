@@ -1,10 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { activeOrg, installOrgHeader, needsOrgHeader, setActiveOrg } from './org';
+import { activeOrg, bindOrgToUser, installOrgHeader, needsOrgHeader, setActiveOrg } from './org';
 
 afterEach(() => localStorage.clear());
 
 describe('active organisation', () => {
+  it('belongs to the account that chose it: another account on this browser starts from its own', () => {
+    setActiveOrg('acme-team');
+    bindOrgToUser('user-a'); // first time: the choice stays with whoever is signed in now
+    expect(activeOrg()).toBe('acme-team');
+    bindOrgToUser('user-a');
+    expect(activeOrg()).toBe('acme-team');
+    bindOrgToUser('user-b');
+    expect(activeOrg()).toBeNull();
+    bindOrgToUser(undefined); // signed out: nothing changes
+    expect(localStorage.getItem('davra.org.for')).toBe('user-b');
+  });
+
   it('remembers a valid slug and ignores anything else', () => {
     expect(activeOrg()).toBeNull();
     setActiveOrg('acme-team');

@@ -1,5 +1,5 @@
 // A personal whiteboard (Excalidraw, MIT) loaded only when a board is opened (a separate chunk, like the in-meeting board).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Excalidraw, exportToBlob, exportToSvg, restoreElements } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import type { Lang } from '../i18n';
@@ -7,6 +7,7 @@ import { Button, IconDownload } from '../ui';
 import { fileBase, saveBlob, stamp } from '../call/download';
 import { tx } from '../home/text';
 import { loadBoard, saveBoard } from './boards-store';
+import { holdUpdates } from '../platform/update-check';
 
 // Fonts come from our own origin (copied by scripts/prepare-assets.mjs); never from a CDN.
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = '/excalidraw/';
@@ -26,26 +27,40 @@ export default function PersonalBoard({ lang, id, name }: { lang: Lang; id: stri
   const last = useRef<string>('');
   const initial = useMemo(() => ({ elements: restoreElements(loadBoard(id) as never, null), scrollToContent: true }), [id]);
 
-  useEffect(
-    () => () => {
-      if (timer.current) window.clearTimeout(timer.current);
-    },
-    [],
-  );
+  // Writes the drawing still waiting for its 800 ms pause. Runs on leave too ("Back", closing the tab), so the last
+  // strokes are never lost.
+  const pending = useRef<string | null>(null);
+  const flush = useCallback(() => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+    const json = pending.current;
+    pending.current = null;
+    if (json === null) return;
+    try {
+      saveBoard(id, JSON.parse(json) as unknown[]);
+      setState('saved');
+    } catch {
+      setState('failed');
+    }
+  }, [id]);
+
+  useEffect(() => {
+    const release = holdUpdates(); // a new build must not reload the page under an open drawing
+    window.addEventListener('pagehide', flush);
+    return () => {
+      release();
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [flush]);
 
   const onChange = (els: readonly unknown[]) => {
     const json = JSON.stringify(els);
     if (json === last.current) return; // pointer moves and selection changes do not touch the drawing
     last.current = json;
+    pending.current = json;
     if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      try {
-        saveBoard(id, JSON.parse(json) as unknown[]);
-        setState('saved');
-      } catch {
-        setState('failed');
-      }
-    }, 800);
+    timer.current = window.setTimeout(flush, 800);
   };
 
   const download = async (kind: 'png' | 'svg') => {

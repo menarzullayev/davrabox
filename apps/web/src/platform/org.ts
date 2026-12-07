@@ -23,6 +23,25 @@ export function setActiveOrg(slug: string | null): void {
   }
 }
 
+const FOR_KEY = 'davra.org.for';
+
+/**
+ * The chosen organisation belongs to the account that chose it: when another account signs in on this browser it starts
+ * from its own home organisation (otherwise an account without one would skip the set-up screen and fail every call).
+ */
+export function bindOrgToUser(sub: string | null | undefined): void {
+  if (!sub) return;
+  try {
+    const prev = localStorage.getItem(FOR_KEY);
+    if (prev === sub) return;
+    // No owner recorded yet (a browser from before this rule): the choice stays with the person signed in now.
+    if (prev !== null) localStorage.removeItem(KEY);
+    localStorage.setItem(FOR_KEY, sub);
+  } catch {
+    /* storage unavailable: nothing was remembered either */
+  }
+}
+
 /** Only calls that need an organisation: signed-in API paths. Guests, public pages and other origins never get the header. */
 export function needsOrgHeader(url: string, hasBearer: boolean): boolean {
   return hasBearer && url.startsWith('/api/v1/') && !url.startsWith('/api/v1/guest') && !url.startsWith('/api/v1/public/');
