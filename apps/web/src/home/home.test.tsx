@@ -578,9 +578,10 @@ describe('changing a meeting\'s guests from the home screen', () => {
     const onSetGuests = vi.fn(async () => undefined);
     const meetings = labMeetings('few')!.map((m) => ({ ...m, is_host: true, guest_mode: 'off' as const }));
     render(<HomeScreen {...props({ meetings, guestMax: 'waiting_room', onSetGuests })} />);
-    const buttons = screen.getAllByTestId('guests-row');
-    expect(buttons.length).toBeGreaterThan(0); // one per hosted row in the open tab
-    fireEvent.click(buttons[0]!);
+    const menus = screen.getAllByTestId('row-more');
+    expect(menus.length).toBeGreaterThan(0); // one per hosted row in the open tab
+    fireEvent.click(menus[0]!);
+    fireEvent.click(screen.getByTestId('guests-row'));
     pickOption('guests-edit', 'waiting_room');
     fireEvent.click(screen.getByTestId('guests-save'));
     await waitFor(() => expect(onSetGuests).toHaveBeenCalledWith(expect.stringMatching(/^\d{11,12}$/), 'waiting_room'));

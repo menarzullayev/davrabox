@@ -143,6 +143,8 @@ export default function HomeLab() {
   return (
     <HomeScreen
       lang={lang}
+      onCancelMeeting={async () => undefined}
+      onEditMeeting={async () => undefined}
       onLang={changeLang}
       theme={theme}
       onTheme={changeTheme}

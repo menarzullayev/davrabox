@@ -152,6 +152,7 @@ describe('personal room card', () => {
     wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={onJoin} />);
     fireEvent.click(await screen.findByTestId('pr-start'));
     expect(onJoin).toHaveBeenCalledWith('41234567890');
+    fireEvent.click(screen.getByTestId('pr-more'));
     fireEvent.click(screen.getByTestId('pr-regenerate'));
     expect(api.regeneratePersonalRoom).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByTestId('pr-regenerate-confirm'));
@@ -181,6 +182,7 @@ describe('personal room link with the passcode (decision 99)', () => {
     const writeText = withClipboard();
     const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: { ...protectedRoom, code: '44444444444' }, policy: { requirePasscode: false, guestPolicy: 'off' as const } })) });
     wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={vi.fn(async () => undefined)} />);
+    fireEvent.click(await screen.findByTestId('pr-more'));
     fireEvent.click(await screen.findByTestId('pr-copy-pass'));
     const dlg = await screen.findByRole('dialog', { name: 'Link with the passcode' });
     fireEvent.change(within(dlg).getByTestId('pr-copy-pass-input'), { target: { value: '123456' } });
@@ -207,6 +209,7 @@ describe('personal room link with the passcode (decision 99)', () => {
     expect(value.textContent).not.toContain('roomPass9');
     fireEvent.click(screen.getByTestId('pr-pass-view-toggle'));
     expect(value.textContent).toBe('roomPass9');
+    fireEvent.click(screen.getByTestId('pr-more'));
     fireEvent.click(screen.getByTestId('pr-copy-pass'));
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -216,7 +219,9 @@ describe('personal room link with the passcode (decision 99)', () => {
     const api = fakeApi({ personalRoom: vi.fn(async () => ({ room: ROOM, policy: { requirePasscode: false, guestPolicy: 'off' as const } })) });
     wrap(<PersonalRoomCard lang="en" api={api} name="A" onJoin={vi.fn(async () => undefined)} />);
     await screen.findByTestId('pr-copy');
+    fireEvent.click(screen.getByTestId('pr-more'));
     expect(screen.queryByTestId('pr-copy-pass')).toBeNull();
+    expect(screen.getByTestId('pr-regenerate')).toBeTruthy();
   });
 });
 

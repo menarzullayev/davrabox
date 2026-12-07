@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { GuestMode, Meeting, OnboardingView, TrialStatus } from '../api';
 import { GetStarted, VerifyReminder } from './GetStarted';
 import { MeetingGuestsDialog } from './MeetingGuestsDialog';
+import { EditMeetingDialog } from './EditMeetingDialog';
+import type { MeetingEdit } from '../api';
 import { t, type Key, type Lang } from '../i18n';
 import { Alert, Button, Dialog, IconCalendar, IconClock, IconPlus, ToastProvider, useToast, type ThemeChoice } from '../ui';
 import { JoinCard, type JoinCardHandle } from './JoinCard';
@@ -87,6 +89,8 @@ export interface HomeScreenProps {
   settingsApi?: SettingsApi;
   /** Host: cancel a meeting (the list reloads afterwards). */
   onCancelMeeting?: (code: string) => Promise<void>;
+  /** Host: "Edit meeting" (title, time, passcode, waiting room); the list reloads afterwards. */
+  onEditMeeting?: (code: string, patch: MeetingEdit) => Promise<void>;
   /** A passcode carried by the join link. */
   initialPasscode?: string;
 }
@@ -139,6 +143,7 @@ function HomeBody(props: HomeScreenProps) {
   }, [props.settingsApi, dialog]);
   const [cancelFor, setCancelFor] = useState<TimelineMeeting | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [editFor, setEditFor] = useState<TimelineMeeting | null>(null);
   const newMeeting = useCallback(async () => {
     if (my['personalRoomInstant'] === true && props.homeApi) {
       try {
@@ -159,6 +164,8 @@ function HomeBody(props: HomeScreenProps) {
   const showReminder = Boolean(ob && !ob.emailVerified && !showCard && !reminderClosed && props.email);
 
   const timeline = useMemo(() => (meetings ? groupMeetings(meetings, clock) : null), [meetings, clock]);
+  // An ended meeting is "removed from the list"; an upcoming one is "cancelled" (same server action, clearer words).
+  const cancelEnded = Boolean(cancelFor && (cancelFor.ended_at || timeline?.recent.includes(cancelFor) || timeline?.earlier.includes(cancelFor)));
   const plan = planSummary(props.trial, clock);
   const name = firstName(props.profile);
   const greeting = tx(lang, GREETING[greetingSlot(clock)]);
@@ -203,6 +210,7 @@ function HomeBody(props: HomeScreenProps) {
       onCalendar={props.calendarToken ? setCalendarFor : undefined}
       onGuests={props.onSetGuests && props.guestMax && props.guestMax !== 'off' ? setGuestsFor : undefined}
       onCancel={props.onCancelMeeting ? setCancelFor : undefined}
+      onEdit={props.onEditMeeting ? setEditFor : undefined}
     />
   );
   const relay = { value: props.relayMode, onChange: props.onRelayMode };
@@ -296,6 +304,7 @@ function HomeBody(props: HomeScreenProps) {
         ) : null}
 
         {/* Quick actions (owner decision 2): New meeting, Join with the inline code field, Schedule. */}
+        <div className="hm-actions-box">
         <div className="hm-actions">
           <JoinCard ref={joinCard} lang={lang} initialCode={props.initialCode} initialPasscode={props.initialPasscode} onJoin={onJoin} passcodeNeeded={props.error === 'errWrongPasscode'} />
           <section className="hm-card hm-new" aria-labelledby="hm-new-h">
@@ -312,6 +321,7 @@ function HomeBody(props: HomeScreenProps) {
               </Button>
             </div>
           </section>
+        </div>
         </div>
 
         <section className="hm-timeline" aria-labelledby="hm-meetings-h">
@@ -393,7 +403,7 @@ function HomeBody(props: HomeScreenProps) {
         open={cancelFor !== null}
         onClose={() => setCancelFor(null)}
         closeLabel={t(lang, 'uiClose')}
-        title={tx(lang, 'tlCancelTitle')}
+        title={tx(lang, cancelEnded ? 'tlDeleteTitle' : 'tlCancelTitle')}
         footer={
           <>
             <Button variant="ghost" onClick={() => setCancelFor(null)}>
@@ -410,7 +420,7 @@ function HomeBody(props: HomeScreenProps) {
                 props
                   .onCancelMeeting(m.code)
                   .then(
-                    () => toast({ tone: 'success', title: tx(lang, 'tlCancelDone') }),
+                    () => toast({ tone: 'success', title: tx(lang, cancelEnded ? 'tlDeleteDone' : 'tlCancelDone') }),
                     () => toast({ tone: 'danger', title: t(lang, 'errGeneric') }),
                   )
                   .finally(() => {
@@ -419,13 +429,24 @@ function HomeBody(props: HomeScreenProps) {
                   });
               }}
             >
-              {tx(lang, 'tlCancel')}
+              {tx(lang, cancelEnded ? 'tlDelete' : 'tlCancel')}
             </Button>
           </>
         }
       >
-        <p className="hm-new__lead">{tx(lang, 'tlCancelBody', { title: cancelFor?.title ?? '' })}</p>
+        <p className="hm-new__lead">{tx(lang, cancelEnded ? 'tlDeleteBody' : 'tlCancelBody', { title: cancelFor?.title ?? '' })}</p>
       </Dialog>
+      {props.onEditMeeting ? (
+        <EditMeetingDialog
+          lang={lang}
+          meeting={editFor}
+          onClose={() => setEditFor(null)}
+          onSave={async (code, patch) => {
+            await props.onEditMeeting!(code, patch);
+            toast({ tone: 'success', title: tx(lang, 'edDone') });
+          }}
+        />
+      ) : null}
       {props.onSetGuests ? <MeetingGuestsDialog lang={lang} meeting={guestsFor} max={props.guestMax ?? 'off'} onSave={props.onSetGuests} onClose={() => setGuestsFor(null)} /> : null}
       {props.calendarToken ? <AddToCalendarDialog lang={lang} token={props.calendarToken} meeting={calendarFor} onClose={() => setCalendarFor(null)} /> : null}
     </AppShell>

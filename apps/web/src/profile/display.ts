@@ -1,3 +1,4 @@
+import { dateText as langDateText } from '../ui/dates';
 // The person's display choices from the profile (owner decision 2): time zone, date and time format. Defaults come from the
 // browser (null = the device's own zone, the product's 24-hour clock and the language's date order). One small store, read by
 // the formatting helpers, so every screen shows times the same way.
@@ -58,7 +59,7 @@ export function clock(d: Date, c: DisplayChoices = current): string {
 export function dateText(d: Date, lang: string, c: DisplayChoices = current): string {
   if (!c.dateFormat) {
     try {
-      return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', ...(c.timeZone ? { timeZone: c.timeZone } : {}) }).format(d);
+      return langDateText(lang, d, c.timeZone ? { timeZone: c.timeZone } : {});
     } catch {
       return d.toISOString().slice(0, 10);
     }

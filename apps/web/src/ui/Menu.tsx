@@ -7,6 +7,8 @@ export interface MenuItem {
   icon?: ReactNode;
   tone?: 'danger';
   disabled?: boolean;
+  /** For tests and the browser e2e suite. */
+  testId?: string;
   /** Draws a divider above this item. */
   separatorBefore?: boolean;
   onSelect: () => void;
@@ -130,6 +132,7 @@ export function Menu({ items, align = 'start', trigger }: MenuProps) {
                 type="button"
                 role="menuitem"
                 className="dx-menu__item"
+                data-testid={it.testId}
                 data-tone={it.tone}
                 tabIndex={-1}
                 aria-disabled={it.disabled || undefined}

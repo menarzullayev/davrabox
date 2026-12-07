@@ -24,6 +24,14 @@ export interface Meeting {
   guest_mode?: GuestMode;
 }
 
+/** "Edit meeting": only the fields that change; `scheduledAt: null` makes it an instant meeting. */
+export interface MeetingEdit {
+  title?: string;
+  scheduledAt?: string | null;
+  waitingRoom?: boolean;
+  passcode?: string | null;
+}
+
 export interface JoinedResult {
   status: 'joined';
   token: string;
@@ -410,6 +418,8 @@ export const api = {
   saveMySettings: (token: string, patch: Record<string, unknown>) => call<SettingsView>(token, '/v1/me/settings', { method: 'PUT', body: patch }),
   orgSettings: (token: string) => call<SettingsView>(token, '/v1/admin/settings'),
   saveOrgSettings: (token: string, patch: Record<string, unknown>) => call<SettingsView>(token, '/v1/admin/settings', { method: 'PUT', body: patch }),
+  editMeeting: (token: string, code: string, patch: MeetingEdit) =>
+    call<{ code: string; title: string; scheduled_at: string | null; waiting_room: boolean; has_passcode: boolean; passcode: string | null }>(token, `/v1/meetings/${enc(code)}/details`, { method: 'PATCH', body: patch }),
   cancelMeeting: (token: string, code: string) => call<{ cancelled: true }>(token, `/v1/meetings/${enc(code)}`, { method: 'DELETE' }),
   rename: (token: string, code: string, name: string) => call<{ name: string }>(token, `/v1/meetings/${enc(code)}/rename`, { method: 'POST', body: { name } }),
   requestStatus: (token: string, code: string, id: string) =>

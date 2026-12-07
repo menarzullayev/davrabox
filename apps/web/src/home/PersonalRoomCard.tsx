@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { PersonalRoom, PersonalRoomView } from '../api';
 import { t, type Lang } from '../i18n';
-import { Alert, Badge, Button, Checkbox, Dialog, IconCopy, IconLock, IconRefresh, IconSettings, IconUnlock, IconUsers, Skeleton, Switch, TextField, useToast } from '../ui';
+import { Alert, Badge, Button, Checkbox, Dialog, IconButton, IconCopy, IconLock, IconMore, IconRefresh, IconSettings, IconUnlock, IconUsers, Menu, Skeleton, Switch, TextField, useToast, type MenuItem } from '../ui';
 import type { HomeApi } from './homeApi';
 import { rememberPasscode, storedPasscode } from './link-passcode';
 import { formatCode } from './logic';
@@ -143,6 +143,12 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
     }
   };
 
+  // One primary action and one copy button; the rarer ones live in "more" so the card stays small.
+  const more: MenuItem[] = [
+    ...(room.hasPasscode ? [{ id: 'copy-pass', label: tx(lang, 'prCopyPass'), icon: <IconLock size={16} />, testId: 'pr-copy-pass', onSelect: () => void copyWithPass() }] : []),
+    { id: 'regen', label: tx(lang, 'prRegenerate'), icon: <IconRefresh size={16} />, testId: 'pr-regenerate', separatorBefore: room.hasPasscode, onSelect: () => setConfirmRegen(true) },
+  ];
+
   return (
     <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
       <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold" extra={<strong className="dx-tabular">{formatCode(room.code)}</strong>}>
@@ -183,14 +189,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
         <Button variant="secondary" icon={<IconCopy size={18} />} data-testid="pr-copy" onClick={() => void copy()}>
           {tx(lang, 'prCopy')}
         </Button>
-        {room.hasPasscode ? (
-          <Button variant="secondary" icon={<IconLock size={18} />} data-testid="pr-copy-pass" onClick={() => void copyWithPass()}>
-            {tx(lang, 'prCopyPass')}
-          </Button>
-        ) : null}
-        <Button variant="ghost" icon={<IconRefresh size={18} />} data-testid="pr-regenerate" onClick={() => setConfirmRegen(true)}>
-          {tx(lang, 'prRegenerate')}
-        </Button>
+        <Menu align="end" items={more} trigger={(p) => <IconButton {...p} label={tx(lang, 'prMore')} icon={<IconMore />} data-testid="pr-more" />} />
       </div>
       </PhoneFold>
 

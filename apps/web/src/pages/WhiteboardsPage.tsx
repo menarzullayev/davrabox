@@ -4,12 +4,13 @@ import { t } from '../i18n';
 import { Alert, Button, Dialog, IconChevronLeft, IconEdit, IconPlus, IconTrash, TextField } from '../ui';
 import { tx } from '../home/text';
 import { createBoard, deleteBoard, listBoards, renameBoard, type BoardMeta } from './boards-store';
+import { dateText } from '../ui/dates';
 
 const PersonalBoard = lazy(() => import('./PersonalBoard'));
 
 function when(lang: Lang, ms: number): string {
   try {
-    return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms));
+    return dateText(lang, new Date(ms), { time: true, shortYear: true });
   } catch {
     return new Date(ms).toISOString();
   }

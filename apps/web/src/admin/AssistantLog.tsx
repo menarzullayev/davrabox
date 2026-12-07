@@ -3,8 +3,9 @@ import { t, type Key } from '../i18n';
 import { Button } from '../ui';
 import type { AssistantConversation, AssistantMessage, AssistantUsage } from './client';
 import { ConfirmDialog, ErrorBox, Modal, TableWrap, tf, useAdmin } from './ui';
+import { dateText } from '../ui/dates';
 
-const when = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'uz' ? 'uz-Latn' : lang, { dateStyle: 'medium', timeStyle: 'short' });
+const when = (iso: string, lang: string) => dateText(lang, new Date(iso), { time: true });
 
 /**
  * Platform owner only (decision 5d): the stored conversations of the public help assistant, today's model spend, and

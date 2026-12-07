@@ -107,6 +107,22 @@ export function newCode(): string {
   return String(randomInt(1, 10)) + String(randomInt(0, 10 ** 10)).padStart(10, '0');
 }
 
+/** What "Edit meeting" may change; `scheduledAt: null` makes it an instant meeting, `passcode: null` removes the passcode. */
+export interface MeetingEdit {
+  title?: string;
+  scheduledAt?: string | null;
+  waitingRoom?: boolean;
+  passcode?: string | null;
+}
+export interface EditedMeeting {
+  code: string;
+  title: string;
+  scheduled_at: Date | null;
+  waiting_room: boolean;
+  has_passcode: boolean;
+  passcode: string | null;
+}
+
 export class MeetingsService {
   private readonly limiter: RateLimiter;
   private readonly rooms: RoomServiceClient;
@@ -387,6 +403,55 @@ export class MeetingsService {
     if ('refused' in out && out.refused === 409) throw new MeetingError(409, 'end-to-end encryption cannot be changed after the meeting is created');
     if ('refused' in out && out.refused === 'policy') throw new MeetingError(400, 'this organization does not allow that guest setting');
     throw new MeetingError(400, 'only the guest setting can be changed');
+  }
+
+  /**
+   * Edits a meeting after it was created (Zoom's "Edit meeting"): title, start time, passcode and waiting room. Host or
+   * organization admin only; a cancelled meeting cannot be edited. A passcode cannot be removed while the organization or
+   * the host's own settings require one. The passcode is stored like at creation (argon2 hash plus the sealed copy).
+   */
+  async edit(user: AuthedUser, code: string, patch: MeetingEdit): Promise<EditedMeeting> {
+    const meeting = await this.managedMeeting(user, code);
+    if (!(meeting.host_user_id === user.userId || user.role === 'org_admin')) throw new MeetingError(403, 'only the host can edit a meeting');
+    if (meeting.cancelled_at) throw new MeetingError(409, 'this meeting was cancelled');
+    if (patch.passcode === null) {
+      const policy = await withTenant(this.pool, user.orgId, (c) => loadPolicies(c));
+      if (policy.requirePasscode) throw new MeetingError(400, 'this organization requires a meeting passcode');
+      const mine = await this.hostSettings(user.orgId, meeting.host_user_id);
+      if (mine?.['requirePasscode'] === true) throw new MeetingError(400, 'your settings require a meeting passcode', { code: 'passcode_required' });
+    }
+    const sets: string[] = [];
+    const vals: unknown[] = [];
+    const set = (col: string, v: unknown) => {
+      vals.push(v);
+      sets.push(col + ' = $' + vals.length);
+    };
+    if (patch.title !== undefined) set('title', patch.title);
+    if (patch.scheduledAt !== undefined) set('scheduled_at', patch.scheduledAt);
+    if (patch.waitingRoom !== undefined) set('waiting_room', patch.waitingRoom);
+    if (patch.passcode !== undefined) {
+      set('passcode_hash', patch.passcode === null ? null : await argon2.hash(patch.passcode, { type: argon2.argon2id }));
+      set('passcode_enc', patch.passcode !== null && this.passcodeKey ? sealPasscode(this.passcodeKey, meeting.id, patch.passcode) : null);
+    }
+    if (sets.length === 0) throw new MeetingError(400, 'nothing to change');
+    vals.push(meeting.id);
+    return withTenant(this.pool, user.orgId, async (c) => {
+      const r = await c.query(
+        'UPDATE meetings SET ' + sets.join(', ') + ' WHERE id = $' + vals.length +
+          ' RETURNING id, code, title, scheduled_at, waiting_room, host_user_id, passcode_enc, (passcode_hash IS NOT NULL) AS has_passcode',
+        vals,
+      );
+      await this.audit(c, user, 'meeting.edit', code + ':' + Object.keys(patch).sort().join(','));
+      const row = r.rows[0] as { id: string; code: string; title: string; scheduled_at: Date | null; waiting_room: boolean; host_user_id: string; passcode_enc: string | null; has_passcode: boolean };
+      return {
+        code: row.code,
+        title: row.title,
+        scheduled_at: row.scheduled_at,
+        waiting_room: row.waiting_room,
+        has_passcode: row.has_passcode,
+        passcode: this.passcodeFor(user.userId, { ...row, is_cohost: meeting.is_cohost }),
+      };
+    });
   }
 
   async setLocked(user: AuthedUser, code: string, locked: boolean) {
