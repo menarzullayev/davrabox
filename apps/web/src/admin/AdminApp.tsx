@@ -28,6 +28,12 @@ const orgSettingsApi = {
 
 const SECTIONS = ['overview', 'users', 'departments', 'policies', 'audit', 'integrations', 'encryption', 'privacy', 'settings', 'assistant'] as const;
 type Section = (typeof SECTIONS)[number];
+/** The menu in three short groups (owner request: clearer than one long list). Every section is in exactly one. */
+export const GROUPS = [
+  { label: 'admGroupOrg', sections: ['overview', 'users', 'departments'] },
+  { label: 'admGroupSecurity', sections: ['policies', 'encryption', 'privacy', 'audit'] },
+  { label: 'admGroupSetup', sections: ['settings', 'integrations', 'assistant'] },
+] as const satisfies ReadonlyArray<{ label: string; sections: readonly Section[] }>;
 const ICON = {
   overview: IconLayoutGrid,
   users: IconUsers,
@@ -125,22 +131,29 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected }
     );
   }
 
+  const item = (s: Section) => {
+    const Icon = ICON[s];
+    return (
+      <li key={s}>
+        <Button type="button" variant="ghost" aria-current={section === s ? 'page' : undefined} data-active={section === s ? '' : undefined} onClick={() => pick(s)}>
+          <Icon size={18} />
+          <span>{t(lang, LABEL[s])}</span>
+        </Button>
+      </li>
+    );
+  };
+  const visible = GROUPS.map((g) => ({ ...g, items: g.sections.filter((s) => (sections as readonly Section[]).includes(s)) })).filter((g) => g.items.length > 0);
   const nav = (
-          <nav aria-label={t(lang, 'admNav')} className="adm-nav">
-            <ul>
-              {sections.map((s) => {
-                const Icon = ICON[s];
-                return (
-                  <li key={s}>
-                    <Button type="button" variant="ghost" aria-current={section === s ? 'page' : undefined} data-active={section === s ? '' : undefined} onClick={() => pick(s)}>
-                      <Icon size={18} />
-                      <span>{t(lang, LABEL[s])}</span>
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+    <nav aria-label={t(lang, 'admNav')} className="adm-nav">
+      {visible.map((g) => (
+        <div className="adm-nav__group" key={g.label}>
+          <p className="adm-nav__title" id={`adm-g-${g.label}`}>
+            {t(lang, g.label)}
+          </p>
+          <ul aria-labelledby={`adm-g-${g.label}`}>{g.items.map(item)}</ul>
+        </div>
+      ))}
+    </nav>
   );
   const content = (
           <div className="adm-content">
@@ -164,10 +177,14 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected }
           {shell.adminNav ? createPortal(nav, shell.adminNav) : null}
           <div className="adm-picker" data-testid="admin-section-picker">
             <Select label={t(lang, 'admNav')} value={section} onChange={(e) => pick(e.target.value as Section)}>
-              {sections.map((s) => (
-                <option key={s} value={s}>
-                  {t(lang, LABEL[s])}
-                </option>
+              {visible.map((g) => (
+                <optgroup key={g.label} label={t(lang, g.label)}>
+                  {g.items.map((s) => (
+                    <option key={s} value={s}>
+                      {t(lang, LABEL[s])}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </Select>
           </div>

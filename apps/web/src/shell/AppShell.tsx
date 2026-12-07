@@ -144,12 +144,19 @@ export function AppShell(props: AppShellProps) {
               </nav>
             ) : (
             <nav className="sh-nav" aria-label={t(lang, 'shNav')}>
+              {/* The one action every page needs, always in the same place (the rail shows its icon only). */}
+              <Button variant="primary" size="sm" className="sh-new" icon={<IconPlus size={18} />} onClick={props.onNew} data-testid="nav-new" title={t(lang, 'newMeeting')}>
+                <span className="sh-link__label">{t(lang, 'newMeeting')}</span>
+              </Button>
               <ul className="sh-list">
                 {MAIN.map((it) => (
                   <li key={it.id}>
                     <NavLink href={pathFor(it.id)} label={t(lang, it.label)} icon={it.icon} current={isCurrent(it.id)} testId={it.testId} sub={it.sub} />
                   </li>
                 ))}
+              </ul>
+              {/* Help and the admin console are not daily work: their own group under a divider. */}
+              <ul className="sh-list sh-list--foot">
                 {props.isAdmin ? (
                   <li className="sh-admin">
                     <a
