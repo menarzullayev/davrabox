@@ -1,6 +1,7 @@
 import { ApiError } from '../api';
 import type { Key } from '../i18n';
 import type { AuditFilters, Page } from './client';
+import { dateText } from '../ui/dates';
 
 /** Replaces `{name}`-style placeholders; unknown placeholders stay untouched. */
 export function fmt(template: string, values: Record<string, string | number>): string {
@@ -91,7 +92,7 @@ export function formatTimestamp(iso: string, locale: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   try {
-    return d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+    return dateText(locale, d, { time: true });
   } catch {
     return d.toLocaleString();
   }

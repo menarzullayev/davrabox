@@ -2,7 +2,7 @@ import { copyJoinLink } from './copyLink';
 export { copyJoinLink }; // kept here for the existing imports
 
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, EmptyState, Tabs, IconButton, IconX, IconCalendar, IconCheck, IconLink, IconLock, IconPlus, IconShield, IconUsers, Skeleton } from '../ui';
+import { Badge, Button, EmptyState, Menu, Tabs, IconButton, IconCalendar, IconCheck, IconEdit, IconLink, IconLock, IconMore, IconPlus, IconShield, IconTrash, IconUsers, IconX, Skeleton, type MenuItem } from '../ui';
 import type { Key, Lang } from '../i18n';
 import { TAB_GROUPS, TAB_ORDER, createdLabel, defaultTab, formatClock, formatCode, joinLink, tabSize, timelineSize, type MeetingTab, type Timeline, type TimelineGroup, type TimelineMeeting } from './logic';
 import { dayNames, tx } from './text';
@@ -38,9 +38,33 @@ export interface MeetingRowProps {
   onGuests?: (m: TimelineMeeting) => void;
   /** Host: cancel a meeting (it can no longer be joined). */
   onCancel?: (m: TimelineMeeting) => void;
+  /** Host: "Edit meeting" (title, time, passcode, waiting room). */
+  onEdit?: (m: TimelineMeeting) => void;
 }
 
-function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onGuests, onCancel }: MeetingRowProps) {
+/** The host's actions of a row, folded into one "more" menu so a row shows only Copy link and Join (like Zoom). */
+export function rowMenuItems(lang: Lang, m: TimelineMeeting, group: TimelineGroup, a: Pick<MeetingRowProps, 'onCalendar' | 'onGuests' | 'onCancel' | 'onEdit'>): MenuItem[] {
+  if (!m.is_host) return [];
+  const items: MenuItem[] = [];
+  const ended = Boolean(m.ended_at) || group === 'recent' || group === 'earlier';
+  if (a.onEdit && !ended) items.push({ id: 'edit', testId: 'edit-row', label: tx(lang, 'rowEdit'), icon: <IconEdit size={18} />, onSelect: () => a.onEdit!(m) });
+  if (a.onCalendar && !ended) items.push({ id: 'cal', testId: 'cal-row', label: tx(lang, 'calActionAria', { title: m.title }), icon: <IconCalendar size={18} />, onSelect: () => a.onCalendar!(m) });
+  if (a.onGuests && !ended) items.push({ id: 'guests', testId: 'guests-row', label: tx(lang, 'hEditGuestsAria', { title: m.title }), icon: <IconUsers size={18} />, onSelect: () => a.onGuests!(m) });
+  if (a.onCancel && group !== 'now') {
+    items.push({
+      id: 'cancel',
+      testId: 'cancel-row',
+      label: tx(lang, ended ? 'tlDelete' : 'tlCancel'),
+      icon: ended ? <IconTrash size={18} /> : <IconX size={18} />,
+      tone: 'danger',
+      separatorBefore: items.length > 0,
+      onSelect: () => a.onCancel!(m),
+    });
+  }
+  return items;
+}
+
+function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onGuests, onCancel, onEdit }: MeetingRowProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -53,6 +77,7 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
   };
 
   const created = m.start ? null : createdLabel(m.created, now, dayNames(lang).months);
+  const menu = rowMenuItems(lang, m, group, { onCalendar, onGuests, onCancel, onEdit });
   return (
     <li className="hm-row" data-group={group}>
       <div className="hm-row__time dx-tabular">{m.start ? formatClock(m.start) : <span className="hm-row__notime">{tx(lang, 'hNoTime')}</span>}</div>
@@ -100,17 +125,19 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
           </div>
         </div>
         <div className="hm-row__actions">
-          {onCalendar && m.is_host ? (
-            <IconButton label={tx(lang, 'calActionAria', { title: m.title })} icon={<IconCalendar />} data-testid="cal-row" onClick={() => onCalendar(m)} />
-          ) : null}
-          {onGuests && m.is_host ? <IconButton label={tx(lang, 'hEditGuestsAria', { title: m.title })} icon={<IconUsers />} data-testid="guests-row" onClick={() => onGuests(m)} /> : null}
-          {onCancel && m.is_host && group !== 'now' ? <IconButton label={`${tx(lang, 'tlCancel')}: ${m.title}`} icon={<IconX />} data-testid="cancel-row" onClick={() => onCancel(m)} /> : null}
           <IconButton label={tx(lang, copied ? 'hLinkCopied' : 'hCopyLink')} icon={copied ? <IconCheck /> : <IconLink />} onClick={() => void copy()} />
           {m.ended_at ? null : (
             <Button variant={group === 'now' ? 'primary' : 'secondary'} size="sm" loading={busy} aria-label={tx(lang, 'hJoinRowAria', { title: m.title })} onClick={() => onJoin(m)}>
               {tx(lang, 'join')}
             </Button>
           )}
+          {menu.length > 0 ? (
+            <Menu
+              align="end"
+              items={menu}
+              trigger={(p) => <IconButton {...p} label={tx(lang, 'rowMore', { title: m.title })} icon={<IconMore />} data-testid="row-more" />}
+            />
+          ) : null}
         </div>
       </div>
     </li>
@@ -129,10 +156,11 @@ export interface TimelineViewProps {
   onCalendar?: (m: TimelineMeeting) => void;
   onGuests?: (m: TimelineMeeting) => void;
   onCancel?: (m: TimelineMeeting) => void;
+  onEdit?: (m: TimelineMeeting) => void;
 }
 
 /** Meetings as a day timeline in three tabs (Ongoing / Upcoming / Ended); inside a tab a rail with a dot per meeting, grouped as before. */
-export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy, onNew, onCalendar, onGuests, onCancel }: TimelineViewProps) {
+export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy, onNew, onCalendar, onGuests, onCancel, onEdit }: TimelineViewProps) {
   const [open, setOpen] = useState<Partial<Record<TimelineGroup, boolean>>>({});
   const [picked, setPicked] = useState<MeetingTab | null>(null);
   if (!timeline) {
@@ -177,7 +205,7 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
             </h3>
             <ul className="hm-list">
               {(open[g] || timeline[g].length <= GROUP_CAP ? timeline[g] : timeline[g].slice(0, GROUP_CAP)).map((m) => (
-                <MeetingRow key={m.id} lang={lang} m={m} group={g} now={now} busy={joiningCode === m.code} onJoin={onJoin} onCopy={onCopy} onCalendar={onCalendar} onGuests={onGuests} onCancel={onCancel} />
+                <MeetingRow key={m.id} lang={lang} m={m} group={g} now={now} busy={joiningCode === m.code} onJoin={onJoin} onCopy={onCopy} onCalendar={onCalendar} onGuests={onGuests} onCancel={onCancel} onEdit={onEdit} />
               ))}
             </ul>
             {timeline[g].length > GROUP_CAP ? (

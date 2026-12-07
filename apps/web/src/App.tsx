@@ -605,6 +605,10 @@ export function App() {
         await api.cancelMeeting(token, code);
         await refresh();
       }}
+      onEditMeeting={async (code, patch) => {
+        await api.editMeeting(token, code, patch);
+        await refresh();
+      }}
       sid={typeof user.profile.sid === 'string' ? user.profile.sid : undefined}
       avatarUrl={avatarUrl}
       onAvatarChange={setAvatarUrl}

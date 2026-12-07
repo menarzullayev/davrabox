@@ -134,13 +134,23 @@ function homeProps(over: Partial<HomeScreenProps> = {}): HomeScreenProps {
 
 describe('home integration', () => {
   it('shows the calendar action only on rows the user hosts, and only when a token is given', () => {
+    // The host's row actions sit in the row's "more" menu: open each one and count the calendar entries.
+    const calEntries = () => {
+      let n = 0;
+      for (const more of screen.queryAllByTestId('row-more')) {
+        fireEvent.click(more);
+        n += screen.queryAllByTestId('cal-row').length;
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+      }
+      return n;
+    };
     const { unmount } = render(<HomeScreen {...homeProps()} />);
-    expect(screen.queryAllByTestId('cal-row')).toHaveLength(0);
+    expect(calEntries()).toBe(0);
     unmount();
     render(<HomeScreen {...homeProps({ calendarToken: 'tok' })} />);
-    const hosted = (labMeetings('few') ?? []).filter((m) => m.is_host).length;
-    expect(hosted).toBeGreaterThan(0);
-    expect(screen.getAllByTestId('cal-row')).toHaveLength(hosted);
+    expect((labMeetings('few') ?? []).some((m) => m.is_host)).toBe(true);
+    expect(calEntries()).toBeGreaterThan(0);
+    expect(calEntries()).toBe(screen.queryAllByTestId('row-more').length);
   });
 
   it('reports the OAuth result once and cleans the address bar', async () => {

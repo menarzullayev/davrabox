@@ -14,6 +14,15 @@ const createSchema = z.object({
   e2ee: z.boolean().optional(),
   guests: z.enum(['off', 'waiting_room', 'open']).optional(),
 }).strict(); // strict: a client that ever sent an E2EE meeting key here fails loudly instead of the server silently dropping it
+const editSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).refine(noControl).optional(),
+    scheduledAt: z.string().datetime().nullable().optional(),
+    waitingRoom: z.boolean().optional(),
+    passcode: z.string().min(6).max(64).refine(noControl).nullable().optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0);
 const joinSchema = z.object({ passcode: z.string().max(64).refine(noControl).optional(), acceptDisclaimer: z.literal(true).optional() });
 const renameSchema = z.object({ name: z.string().trim().min(1).max(60).refine(noControl) }).strict();
 const lockSchema = z.object({ locked: z.boolean() });
@@ -68,6 +77,14 @@ export class MeetingsController {
   update(@Req() req: Req, @Param('code') code: string, @Body() body: unknown) {
     if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new HttpException('invalid input', 400);
     return wrap(this.svc.update(req.user, code, body as Record<string, unknown>));
+  }
+
+  /** "Edit meeting" (host or organization admin): title, start time, passcode, waiting room. */
+  @Patch(':code/details')
+  edit(@Req() req: Req, @Param('code') code: string, @Body() body: unknown) {
+    const parsed = editSchema.safeParse(body);
+    if (!parsed.success) throw new HttpException('invalid input', 400);
+    return wrap(this.svc.edit(req.user, code, parsed.data));
   }
 
   /** Cancels a meeting (host or organization admin): it can no longer be joined. */

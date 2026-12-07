@@ -5,6 +5,7 @@ import { Button, IconButton } from './Button';
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconError } from './icons';
 import { useBackLayer } from '../platform/back';
 import { Popover, useEscapeLayer } from './Popover';
+import { dateText, monthYearText, weekdayShort } from './dates';
 
 /** `YYYY-MM-DDTHH:mm` (local time), the same text a datetime-local input uses; '' is "not set". */
 export interface DateTimeParts {
@@ -96,14 +97,13 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
   useEscapeLayer(open && narrow);
   useBackLayer(open && narrow, () => close());
 
-  const monthName = useMemo(() => new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(new Date(view.y, view.m - 1, 1)), [lang, view]);
+  const monthName = useMemo(() => monthYearText(lang, new Date(view.y, view.m - 1, 1)), [lang, view]);
   const weekdays = useMemo(() => {
-    const f = new Intl.DateTimeFormat(lang, { weekday: 'short' });
-    return Array.from({ length: 7 }, (_, i) => f.format(new Date(2024, 0, 1 + i))); // 2024-01-01 is a Monday
+    return Array.from({ length: 7 }, (_, i) => weekdayShort(lang, new Date(2024, 0, 1 + i))); // 2024-01-01 is a Monday
   }, [lang]);
   const shown = useMemo(() => {
     if (!parsed) return t(lang, 'dtEmpty');
-    return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(parsed.y, parsed.m - 1, parsed.d, parsed.h, parsed.min));
+    return dateText(lang, new Date(parsed.y, parsed.m - 1, parsed.d, parsed.h, parsed.min), { time: true });
   }, [parsed, lang]);
 
   const commit = (p: DateTimeParts) => onChange({ target: { value: formatDateTime(p) } });
@@ -202,7 +202,7 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
                         tabIndex={d === focusDay ? 0 : -1}
                         aria-pressed={parsed?.y === view.y && parsed.m === view.m && parsed.d === d}
                         aria-current={today.getFullYear() === view.y && today.getMonth() + 1 === view.m && today.getDate() === d ? 'date' : undefined}
-                        aria-label={new Intl.DateTimeFormat(lang, { dateStyle: 'full' }).format(new Date(view.y, view.m - 1, d))}
+                        aria-label={dateText(lang, new Date(view.y, view.m - 1, d), { weekday: true })}
                         onClick={() => pickDay(d)}
                       >
                         {d}

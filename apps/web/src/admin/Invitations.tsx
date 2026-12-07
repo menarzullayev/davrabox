@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { Badge, Button, Checkbox, TextField } from '../ui';
 import type { Invitation, IssuedInvitation } from './client';
 import { ConfirmDialog, ErrorBox, Modal, Status, tf, useAdmin } from './ui';
+import { dateText } from '../ui/dates';
 
 // Invite links (owner decisions 25-31, 2026-12-02): the link is shown once when it is made, email is optional and off by
 // default, and "New link" replaces a lost link (only a hash of the token is stored, so an old link cannot be shown again).
@@ -78,7 +79,7 @@ export function InviteDialog({ onClose, onIssued }: { onClose: () => void; onIss
   );
 }
 
-const fmtDate = (iso: string, lang: string) => new Date(iso).toLocaleDateString(lang === 'uz' ? 'uz-UZ' : lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDate = (iso: string, lang: string) => dateText(lang === 'en' ? 'en-GB' : lang, new Date(iso));
 
 /** Invitations that were sent and not used yet. Hidden while there are none. */
 export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
