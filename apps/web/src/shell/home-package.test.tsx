@@ -9,7 +9,7 @@ import { RecentActivity, formatDuration } from '../home/RecentActivity';
 import { nextSlot, scheduledIso } from '../home/NewMeetingDialog';
 import { RecordingsPage } from '../pages/RecordingsPage';
 import { CHECKS, resultOf, rmsLevel } from '../pages/DevicesPage';
-import { createBoard, deleteBoard, listBoards, loadBoard, renameBoard, saveBoard, type BoardStore } from '../pages/boards-store';
+import { bindBoardsToUser, createBoard, deleteBoard, listBoards, loadBoard, renameBoard, saveBoard, type BoardStore } from '../pages/boards-store';
 import { ToastProvider } from '../ui';
 import { onLinkClick, pathFor, sectionFromPath, SECTIONS } from './nav';
 import { LAB_NOW, labMeetings } from '../home/HomeLab';
@@ -303,5 +303,21 @@ describe('personal boards store (device only)', () => {
     expect(listBoards(s)).toEqual([]);
     expect(loadBoard('../../x', s)).toEqual([]);
     expect(() => saveBoard('../x', [], 1, s)).toThrow();
+  });
+  it('each account sees only its own boards; boards from before move to the first account that signs in', () => {
+    const s = mem();
+    const old = createBoard('Old', 1, s); // unscoped, as stored before lists were per account
+    try {
+      bindBoardsToUser('user-a', s);
+      expect(listBoards(s).map((x) => x.id)).toEqual([old.id]);
+      expect(s.getItem('davra.boards')).toBeNull();
+      createBoard('A only', 2, s);
+      bindBoardsToUser('user-b', s);
+      expect(listBoards(s)).toEqual([]);
+      bindBoardsToUser('user-a', s);
+      expect(listBoards(s).map((x) => x.name)).toEqual(['A only', 'Old']);
+    } finally {
+      bindBoardsToUser(null, s);
+    }
   });
 });

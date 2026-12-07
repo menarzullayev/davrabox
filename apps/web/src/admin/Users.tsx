@@ -38,7 +38,7 @@ function TempPasswordDialog({ email, password, onDone }: { email: string; passwo
     }
   };
   return (
-    <Modal title={t(lang, 'admTempPwTitle')} onClose={onDone}>
+    <Modal title={t(lang, 'admTempPwTitle')} onClose={onDone} escape={copied}>
       <p className="muted">{email}</p>
       <div className="warn" role="alert">{t(lang, 'admTempPwWarn')}</div>
       <div className="row">
@@ -98,12 +98,17 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
   );
 }
 
-function EditDialog({ user, depts, onClose, onSaved }: { user: AdminUser; depts: Department[]; onClose: () => void; onSaved: (u: AdminUser) => void }) {
+/** What the API says when a role or status change is refused (yourself, or the last administrator). */
+const USER_CHANGE_ERRORS = { badRequest: 'admErrSelf', conflict: 'admErrLastAdmin' } as const;
+
+function EditDialog({ user, depts, self, onClose, onSaved }: { user: AdminUser; depts: Department[]; self: boolean; onClose: () => void; onSaved: (u: AdminUser) => void }) {
   const { client, lang, report } = useAdmin();
   const [role, setRole] = useState<Role>(user.role);
   const [dept, setDept] = useState(user.department?.id ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // A role change grants or removes control of the whole organisation: it is confirmed once more before saving.
+  const [confirming, setConfirming] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const patch: { role?: Role; departmentId?: string | null } = {};
@@ -113,27 +118,42 @@ function EditDialog({ user, depts, onClose, onSaved }: { user: AdminUser; depts:
       onClose();
       return;
     }
+    if (patch.role && !confirming) {
+      setConfirming(true);
+      return;
+    }
     setBusy(true);
     setErr(null);
     try {
       onSaved(await client.updateUser(user.id, patch));
     } catch (x) {
-      setErr(t(lang, report(x)));
+      setErr(t(lang, report(x, USER_CHANGE_ERRORS)));
       setBusy(false);
     }
   };
+  const who = user.displayName || user.email;
   return (
-    <Modal title={`${t(lang, 'admEdit')}: ${user.email}`} onClose={onClose}>
+    <Modal title={`${t(lang, 'admEdit')}: ${user.email}`} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
-        <Select label={t(lang, 'admRole')} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+        <Select
+          label={t(lang, 'admRole')}
+          value={role}
+          disabled={self}
+          hint={self ? t(lang, 'admSelfRow') : undefined}
+          onChange={(e) => {
+            setRole(e.target.value as Role);
+            setConfirming(false);
+          }}
+        >
             <option value="member">{roleLabel(lang, 'member')}</option>
             <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>
           </Select>
         <DeptSelect id="eu-dept" label={t(lang, 'admDepartment')} value={dept} onChange={setDept} depts={depts} />
+        {confirming && <div className="warn" role="alert">{tf(lang, role === 'org_admin' ? 'admConfirmMakeAdmin' : 'admConfirmMakeMember', { name: who })}</div>}
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="primary" variant="primary" disabled={busy}>{t(lang, 'admSave')}</Button>
+          <Button type="submit" className="primary" variant="primary" disabled={busy}>{t(lang, confirming ? 'admConfirm' : 'admSave')}</Button>
         </div>
       </form>
     </Modal>
@@ -141,7 +161,8 @@ function EditDialog({ user, depts, onClose, onSaved }: { user: AdminUser; depts:
 }
 
 export function Users() {
-  const { client, lang, report } = useAdmin();
+  const { client, lang, report, me } = useAdmin();
+  const isMe = (u: AdminUser) => Boolean(me) && u.email.toLowerCase() === me;
   const [state, setState] = useState<PagedState<AdminUser>>({ items: [], next: null });
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -206,7 +227,7 @@ export function Users() {
       setNotice(tf(lang, 'admUserUpdated', { name: name(u) }));
       setToggling(null);
     } catch (e) {
-      setToggleErr(t(lang, report(e)));
+      setToggleErr(t(lang, report(e, USER_CHANGE_ERRORS)));
     } finally {
       setToggleBusy(false);
     }
@@ -266,9 +287,11 @@ export function Users() {
                 <td data-label={t(lang, 'admStatus')}><Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge></td>
                 <td className="actions">
                   <Button onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
-                  <Button onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
-                    {t(lang, u.disabled ? 'admEnable' : 'admDisable')}
-                  </Button>
+                  {!isMe(u) && (
+                    <Button variant={u.disabled ? undefined : 'danger'} onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
+                      {t(lang, u.disabled ? 'admEnable' : 'admDisable')}
+                    </Button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -296,6 +319,7 @@ export function Users() {
         <EditDialog
           user={editing}
           depts={depts}
+          self={isMe(editing)}
           onClose={() => setEditing(null)}
           onSaved={(u) => {
             replaceUser(u);

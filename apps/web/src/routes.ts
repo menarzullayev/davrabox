@@ -52,7 +52,7 @@ export function appUrl(path = ''): string {
  * What of a link's fragment survives the redirect: the E2EE key and the passcode, each rebuilt from its validated value, so nothing
  * else rides along (decision 60: the short link `/j/<code>#k=<key>&pwd=<passcode>`).
  */
-function withKey(hash: string | undefined): string {
+export function joinFragment(hash: string | undefined): string {
   const key = hash ? parseKeyFromHash(hash) : null;
   const pwd = hash ? passcodeFromLocation('', hash) : null;
   const parts = [key ? `k=${key}` : '', pwd ? `pwd=${encodeURIComponent(pwd)}` : ''].filter(Boolean);
@@ -68,7 +68,7 @@ function withKey(hash: string | undefined): string {
 export function legacyJoinRedirect(loc: { pathname: string; search: string; hash?: string }): string | null {
   const p = trim(loc.pathname);
   const m = /^\/j\/([^/]+)$/.exec(p);
-  const keep = withKey(loc.hash);
+  const keep = joinFragment(loc.hash);
   if (m) return CODE.test(m[1]!) ? appUrl(`?join=${m[1]}`) + keep : null;
   if (p !== '') return null;
   const q = new URLSearchParams(loc.search);

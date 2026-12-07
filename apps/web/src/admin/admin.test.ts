@@ -178,6 +178,8 @@ describe('adminErrorKey', () => {
     expect(adminErrorKey(new ApiError(404))).toBe('errNotFound');
     expect(adminErrorKey(new ApiError(409))).toBe('admErrConflict');
     expect(adminErrorKey(new ApiError(409), { conflict: 'admErrDeptHasUsers' })).toBe('admErrDeptHasUsers');
+    expect(adminErrorKey(new ApiError(400))).toBe('admErrBadRequest');
+    expect(adminErrorKey(new ApiError(400), { badRequest: 'admErrSelf' })).toBe('admErrSelf');
     expect(adminErrorKey(new ApiError(429))).toBe('errTooMany');
     expect(adminErrorKey(new ApiError(503))).toBe('admErrUnavailable');
     expect(adminErrorKey(new ApiError(500))).toBe('errGeneric');

@@ -11,6 +11,8 @@ export function fmt(template: string, values: Record<string, string | number>): 
 export interface ErrorContext {
   /** Message key used for HTTP 409 in this operation (e.g. "department has users"). */
   conflict?: Key;
+  /** Message key used for HTTP 400 in this operation, when the API refuses it for a known reason. */
+  badRequest?: Key;
 }
 
 /** Maps an API failure to a user-facing message key. Never exposes server internals except 400 validation text. */
@@ -18,7 +20,7 @@ export function adminErrorKey(e: unknown, ctx: ErrorContext = {}): Key {
   if (e instanceof ApiError) {
     switch (e.status) {
       case 400:
-        return 'admErrBadRequest';
+        return ctx.badRequest ?? 'admErrBadRequest';
       case 403:
         return 'admErrForbidden';
       case 404:

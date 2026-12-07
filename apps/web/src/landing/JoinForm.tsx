@@ -3,7 +3,7 @@ import type { Key, Lang } from '../i18n';
 import { tx } from '../home/text';
 import { formatCode, parseJoinInput, type JoinParse } from '../home/logic';
 import { Button, TextField } from '../ui';
-import { appUrl } from '../routes';
+import { appUrl, joinFragment } from '../routes';
 
 function problem(p: JoinParse): Key | null {
   switch (p.status) {
@@ -39,7 +39,9 @@ export function JoinForm({ lang, navigate, testId }: JoinFormProps) {
       return;
     }
     setError(null);
-    navigate(appUrl(`?join=${parsed.code}`));
+    // A pasted share link carries the E2EE key and passcode after the #: keep them, or the meeting cannot be opened.
+    const hash = value.indexOf('#');
+    navigate(appUrl(`?join=${parsed.code}`) + joinFragment(hash >= 0 ? value.slice(hash) : undefined));
   };
 
   return (

@@ -77,4 +77,21 @@ describe('update check', () => {
     await flush();
     expect(s.reload).not.toHaveBeenCalled();
   });
+
+  it('never reloads while the person is typing in a text field', async () => {
+    const s = setup('/assets/index-NEW2.js');
+    document.body.innerHTML = '<textarea></textarea><input type="checkbox">';
+    document.querySelector('textarea')!.focus();
+    flip('hidden');
+    s.advance(120_000);
+    flip('visible');
+    await flush();
+    expect(s.reload).not.toHaveBeenCalled();
+    (document.querySelector('input') as HTMLInputElement).focus(); // a checkbox holds nothing typed
+    flip('hidden');
+    s.advance(120_000);
+    flip('visible');
+    await flush();
+    expect(s.reload).toHaveBeenCalledOnce();
+  });
 });

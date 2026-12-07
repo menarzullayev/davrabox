@@ -8,7 +8,11 @@ export interface BoardMeta {
   updatedAt: number;
 }
 
-const INDEX = 'davra.boards';
+const LEGACY_INDEX = 'davra.boards';
+const OWNER_RE = /^[A-Za-z0-9_-]{1,64}$/;
+let owner: string | null = null;
+/** Each account on this browser sees only its own list (a shared computer); null keeps the old unscoped list (tests). */
+const INDEX = () => (owner ? `${LEGACY_INDEX}.${owner}` : LEGACY_INDEX);
 const KEY = (id: string) => `davra.board.${id}`;
 const ID_RE = /^[a-z0-9]{8,32}$/;
 
@@ -26,9 +30,28 @@ function store(): BoardStore | null {
   }
 }
 
+/**
+ * Binds the board list to the signed-in account. Boards made before lists were per account move to the first account that
+ * signs in here (in practice the person who drew them), so they are neither lost nor shown to the next person.
+ */
+export function bindBoardsToUser(sub: string | null | undefined, s: BoardStore | null = store()): void {
+  const next = sub && OWNER_RE.test(sub) ? sub : null;
+  if (next === owner && next !== null) return; // already bound (App calls this on every render)
+  owner = next;
+  if (!owner || !s) return;
+  try {
+    const legacy = s.getItem(LEGACY_INDEX);
+    if (legacy === null) return;
+    if (s.getItem(INDEX()) === null) s.setItem(INDEX(), legacy);
+    s.removeItem(LEGACY_INDEX);
+  } catch {
+    /* storage unavailable or full: the old list stays where it is */
+  }
+}
+
 export function listBoards(s: BoardStore | null = store()): BoardMeta[] {
   try {
-    const raw = s?.getItem(INDEX);
+    const raw = s?.getItem(INDEX());
     const v: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(v)) return [];
     return v
@@ -40,7 +63,7 @@ export function listBoards(s: BoardStore | null = store()): BoardMeta[] {
 }
 
 function writeIndex(s: BoardStore, list: BoardMeta[]): void {
-  s.setItem(INDEX, JSON.stringify(list));
+  s.setItem(INDEX(), JSON.stringify(list));
 }
 
 function newId(): string {
