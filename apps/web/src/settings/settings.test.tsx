@@ -36,12 +36,21 @@ describe('My settings page', () => {
     expect(screen.getByTestId('ms-group-security')).toBeTruthy();
     expect(screen.getByTestId('ms-locked-requirePasscode').textContent).toContain('Locked by your organization');
     expect((screen.getByTestId('set-requirePasscode') as HTMLInputElement).disabled).toBe(true);
-    // One group at a time, as tabs: the others render when their tab is chosen.
-    expect(screen.queryByTestId('ms-group-notifications')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }));
+    // Every group is a section of its own on the page (no tabs inside the Settings tabs).
+    expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.getByText('Email is not set up on this server yet: notifications are not sent.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }));
     expect(screen.getByTestId('ms-locked-theme')).toBeTruthy();
+  });
+  it('`only` limits the groups; one group has no search box', async () => {
+    const { unmount } = wrap(<MySettings lang="en" api={{ load: async () => VIEW, save: vi.fn() }} theme="dark" onTheme={vi.fn()} onLang={vi.fn()} only={['security', 'notifications']} />);
+    await screen.findByTestId('my-settings');
+    expect(screen.getByTestId('ms-group-security')).toBeTruthy();
+    expect(screen.queryByTestId('ms-group-appearance')).toBeNull();
+    unmount();
+    wrap(<MySettings lang="en" api={{ load: async () => VIEW, save: vi.fn() }} theme="dark" onTheme={vi.fn()} onLang={vi.fn()} only={['appearance']} title="Appearance" />);
+    await screen.findByTestId('my-settings');
+    expect(screen.getByTestId('ms-group-appearance')).toBeTruthy();
+    expect(screen.queryByTestId('ms-search')).toBeNull();
   });
   it('search filters by label and hint, in the person’s language', async () => {
     wrap(<MySettings lang="en" api={{ load: async () => VIEW, save: vi.fn() }} theme="dark" onTheme={vi.fn()} onLang={vi.fn()} />);

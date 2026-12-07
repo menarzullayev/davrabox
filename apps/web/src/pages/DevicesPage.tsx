@@ -8,6 +8,7 @@ import { holdUpdates } from '../platform/update-check';
 import { nextCameraId, readMirror, shouldMirror, writeMirror } from '../platform/camera';
 import type { HomeApi } from '../home/homeApi';
 import { tx } from '../home/text';
+import { SettingsHead } from './SettingsHead';
 
 type Kind = 'videoinput' | 'audioinput' | 'audiooutput';
 type Result = 'pending' | 'running' | 'pass' | 'warn' | 'fail' | 'skipped';
@@ -297,13 +298,16 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
 
   return (
     <main id="hm-main" className="home hm-main dv-page" tabIndex={-1} data-testid="devices-page">
-      <header className="pg-head">
-        <h1 className="pg-title">{tx(lang, 'dvTitle')}</h1>
-        <p className="pg-lead">{tx(lang, 'dvLead')}</p>
-        <a className="dvp-help" href="/help#guide-devices" target="_blank" rel="noopener">
-          {tx(lang, 'asCameraHelp')}
-        </a>
-      </header>
+      <SettingsHead
+        lang={lang}
+        tab="devices"
+        lead={tx(lang, 'dvLead')}
+        aside={
+          <a className="dvp-help" href="/help#guide-devices" target="_blank" rel="noopener">
+            {tx(lang, 'asCameraHelp')}
+          </a>
+        }
+      />
       {problem ? (
         <div className="hm-error">
           <Alert tone="warning">

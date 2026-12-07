@@ -27,7 +27,7 @@ import { PRICING_HREF } from './PlanPanel';
 import { DevicesPage } from '../pages/DevicesPage';
 import { RecordingsPage } from '../pages/RecordingsPage';
 import { WhiteboardsPage } from '../pages/WhiteboardsPage';
-import { SettingsPage } from '../pages/SettingsPage';
+import { AppearancePage, SettingsPage } from '../pages/SettingsPage';
 import { ProfilePage } from '../profile/ProfilePage';
 import type { ProfileApi } from '../profile/profileApi';
 import type { SettingsApi } from '../settings/MySettings';
@@ -253,6 +253,8 @@ function HomeBody(props: HomeScreenProps) {
     page = <WhiteboardsPage lang={lang} />;
   } else if (section === 'settings') {
     page = <SettingsPage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={relay} settingsApi={props.settingsApi} />;
+  } else if (section === 'appearance') {
+    page = <AppearancePage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} settingsApi={props.settingsApi} />;
   } else if (section === 'profile' && props.profileApi) {
     page = <ProfilePage lang={lang} api={props.profileApi} sid={props.sid} onSignedOutEverywhere={props.onSignedOutEverywhere ?? props.onSignOut} onAvatarChange={props.onAvatarChange} />;
   } else if (section === 'devices' && props.homeApi) {

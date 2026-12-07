@@ -150,7 +150,7 @@ export function isAdminPath(pathname: string): boolean {
 }
 
 /** The pages a sign-in may come back to (a fixed list, so the stored value can never send anyone elsewhere). */
-const RETURN_PATHS = ['/admin', '/app/meetings', '/app/recordings', '/app/whiteboards', '/app/settings', '/app/devices', '/app/profile'];
+const RETURN_PATHS = ['/admin', '/app/meetings', '/app/recordings', '/app/whiteboards', '/app/settings', '/app/devices', '/app/profile', '/app/appearance'];
 
 /**
  * Remembers where the person was headed across the Keycloak redirect (which always returns to /app): the admin console or

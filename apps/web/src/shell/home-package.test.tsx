@@ -81,17 +81,22 @@ describe('left panel', () => {
     const { rerender } = render(<HomeScreen {...homeProps({ section: 'meetings' })} />);
     const nav = screen.getByRole('navigation', { name: 'Main menu' });
     const names = within(nav).getAllByRole('link').map((a) => a.textContent);
-    expect(names).toEqual(['Home', 'Meetings', 'Library', 'Settings', 'Profile', 'Help']);
+    expect(names).toEqual(['Home', 'Meetings', 'Library', 'Settings', 'Help']);
     expect(within(nav).getByTestId('nav-meetings').getAttribute('aria-current')).toBe('page');
     rerender(<HomeScreen {...homeProps({ section: 'meetings', isAdmin: true })} />);
-    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Meetings', 'Library', 'Settings', 'Profile', 'Admin', 'Help']);
+    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Meetings', 'Library', 'Settings', 'Admin', 'Help']);
   });
   it('each section renders its page', async () => {
     const { rerender } = render(<HomeScreen {...homeProps({ section: 'meetings' })} />);
     expect(screen.getByTestId('meetings-page')).toBeTruthy();
     rerender(<HomeScreen {...homeProps({ section: 'settings' })} />);
     expect(screen.getByTestId('settings-page')).toBeTruthy();
-    expect(screen.getByTestId('st-devices').getAttribute('href')).toBe('/app/devices');
+    // Settings is one page with four link tabs; the panel keeps "Settings" lit on each of them.
+    expect(['profile', 'settings', 'devices', 'appearance'].map((id) => screen.getByTestId(`st-tab-${id}`).getAttribute('href'))).toEqual(['/app/profile', '/app/settings', '/app/devices', '/app/appearance']);
+    expect(screen.getByTestId('st-tab-settings').getAttribute('aria-current')).toBe('page');
+    rerender(<HomeScreen {...homeProps({ section: 'appearance' })} />);
+    expect(screen.getByTestId('appearance-page')).toBeTruthy();
+    expect(screen.getByTestId('nav-settings').getAttribute('aria-current')).toBe('page');
     rerender(<HomeScreen {...homeProps({ section: 'whiteboards' })} />);
     expect(screen.getByTestId('whiteboards-page')).toBeTruthy();
     rerender(<HomeScreen {...homeProps({ section: 'recordings' })} />);

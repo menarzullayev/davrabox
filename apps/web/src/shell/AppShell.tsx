@@ -15,7 +15,6 @@ import {
   IconPlus,
   IconSettings,
   IconShieldCheck,
-  IconUser,
   IconCalendar,
   Logo,
   type IconComponent,
@@ -67,7 +66,6 @@ const MAIN: Item[] = [
   // Recordings and whiteboards are one Library (owner request); its tabs switch between the two addresses.
   { id: 'recordings', label: 'shLibrary', icon: IconBook, testId: 'nav-library' },
   { id: 'settings', label: 'shSettings', icon: IconSettings, testId: 'nav-settings' },
-  { id: 'profile', label: 'shProfile', icon: IconUser, testId: 'nav-profile', sub: true },
 ];
 
 function NavLink({ href, label, icon: Icon, current, testId, onClick, sub }: { href: string; label: string; icon: IconComponent; current: boolean; testId: string; onClick?: () => void; sub?: boolean }) {
@@ -98,9 +96,9 @@ export function AppShell(props: AppShellProps) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [more, setMore] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false); // a stray tap on the icon must not end the session (decision 40)
-  const isCurrent = (id: AppSection) => current === id || (id === 'settings' && current === 'devices') || (id === 'recordings' && current === 'whiteboards');
-  // The phone tab bar has no Profile tab: Settings stays lit there.
-  const tabCurrent = (id: AppSection) => isCurrent(id) || (id === 'settings' && current === 'profile');
+  // Settings has four tabs (Profile, Meeting, Devices, Appearance) and the Library two: the one panel item stays lit for each.
+  const isCurrent = (id: AppSection) => current === id || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
+  const tabCurrent = isCurrent;
 
   return (
     <ShellSlot.Provider value={{ inShell: true, adminNav: slot }}>

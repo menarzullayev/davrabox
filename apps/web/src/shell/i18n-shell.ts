@@ -160,6 +160,11 @@ export const shellUz = {
   stAppearance: 'Ko‘rinish',
   stConnection: 'Ulanish',
   stDevicesLead: 'Kamera, mikrofon va tarmoqni tekshiring.',
+  stTabs: 'Sozlamalar bo‘limlari',
+  stTabProfile: 'Profil',
+  stTabMeeting: 'Uchrashuv',
+  stTabDevices: 'Qurilmalar',
+  stTabLook: 'Ko‘rinish',
 } as const;
 
 export type ShellKey = keyof typeof shellUz;
@@ -323,6 +328,11 @@ export const shellRu: Record<ShellKey, string> = {
   stAppearance: 'Внешний вид',
   stConnection: 'Подключение',
   stDevicesLead: 'Проверьте камеру, микрофон и сеть.',
+  stTabs: 'Разделы настроек',
+  stTabProfile: 'Профиль',
+  stTabMeeting: 'Встречи',
+  stTabDevices: 'Устройства',
+  stTabLook: 'Вид',
 };
 
 export const shellEn: Record<ShellKey, string> = {
@@ -484,4 +494,9 @@ export const shellEn: Record<ShellKey, string> = {
   stAppearance: 'Appearance',
   stConnection: 'Connection',
   stDevicesLead: 'Check your camera, microphone and network.',
+  stTabs: 'Settings sections',
+  stTabProfile: 'Profile',
+  stTabMeeting: 'Meetings',
+  stTabDevices: 'Devices',
+  stTabLook: 'Appearance',
 };
