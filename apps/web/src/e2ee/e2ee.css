@@ -23,7 +23,6 @@
   .e2ee-link { display: grid; gap: var(--space-3); }
   .e2ee-link__lead { margin: 0; line-height: 1.5; }
   .e2ee-link__row { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); align-items: end; }
-  .e2ee-link__input { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-xs); }
 
   /* Green only once encryption is confirmed; while it starts the badge stays neutral and pulses, so it never claims too early. */
   .dv-e2ee { color: var(--text-muted); border-color: var(--border); font-weight: var(--weight-semibold); }

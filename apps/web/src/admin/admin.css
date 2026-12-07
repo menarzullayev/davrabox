@@ -2,8 +2,6 @@
    Unlayered (like the glass rules it must outrank), so every rule is scoped to the admin root `.adm` (or the `.adm-*`
    names): nothing here may restyle the rest of the app once the lazy admin chunk has loaded. Plain controls are styled
    with :not([class*=dx-]) to leave the UI kit's own components (Button, Select, Segmented, Tabs, Menu) alone. */
-.adm .btn-link { color: var(--accent); text-decoration: underline; padding: 0.3rem 0.2rem; }
-.adm .btn-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* ---- shell ------------------------------------------------------------------------------------------------ */
 .adm { min-height: 100vh; background: var(--bg); color: var(--text); }
@@ -91,7 +89,6 @@
 .adm .stat dt { color: var(--text-muted); font-size: var(--text-sm); }
 .adm .stat dd { margin: var(--space-1) 0 0; font-size: var(--text-xl); line-height: 1.2; font-weight: var(--weight-semibold); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 /* Names (organization, slug) are text, not counters: a calmer size that keeps a long name on one or two lines. */
-.adm .stat--text dd { font-size: var(--text-lg); line-height: var(--leading-lg); overflow-wrap: break-word; }
 .adm .toolbar { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin: 0 0 var(--space-4); }
 .adm .toolbar .grow { flex: 1 1 260px; }
 .adm .row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
@@ -240,7 +237,6 @@
 .adm fieldset.checks { border: var(--border-w) solid var(--border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); margin: 0; min-width: 0; }
 .adm fieldset.checks legend { color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); padding: 0 var(--space-1); }
 .adm .wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; }
-.adm .inline-label { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--text-muted); font-size: var(--text-sm); }
 
 /* ---- encryption keys (BYOK) ------------------------------------------------------------------------------ */
 .adm .kv { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); }

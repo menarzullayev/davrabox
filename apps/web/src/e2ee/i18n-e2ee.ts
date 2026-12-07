@@ -15,7 +15,6 @@ export const e2eeUz = {
   e2eeLinkLabel: 'To‘liq havola (kalit bilan)',
   e2eeLinkCopy: 'Havolani nusxalash',
   e2eeLinkCopied: 'Nusxalandi',
-  e2eeLinkNoKey: 'Bu brauzerda uchrashuv kaliti yo‘q, shuning uchun havola kalitsiz nusxalandi. Kalitli havolani uchrashuvni yaratgan kishidan so‘rang.',
   e2eeLinkClose: 'Tayyor',
   e2eeGateTitle: 'Bu uchrashuv shifrlangan',
   e2eeGateBody:
@@ -44,7 +43,6 @@ export const e2eeRu: Record<keyof typeof e2eeUz, string> = {
   e2eeLinkLabel: 'Полная ссылка (с ключом)',
   e2eeLinkCopy: 'Копировать ссылку',
   e2eeLinkCopied: 'Скопировано',
-  e2eeLinkNoKey: 'В этом браузере нет ключа встречи, поэтому ссылка скопирована без ключа. Попросите ссылку с ключом у создателя встречи.',
   e2eeLinkClose: 'Готово',
   e2eeGateTitle: 'Эта встреча зашифрована',
   e2eeGateBody:
@@ -73,7 +71,6 @@ export const e2eeEn: Record<keyof typeof e2eeUz, string> = {
   e2eeLinkLabel: 'Full link (with the key)',
   e2eeLinkCopy: 'Copy link',
   e2eeLinkCopied: 'Copied',
-  e2eeLinkNoKey: 'This browser does not hold the meeting key, so the link was copied without it. Ask the person who created the meeting for the link with the key.',
   e2eeLinkClose: 'Done',
   e2eeGateTitle: 'This meeting is encrypted',
   e2eeGateBody:

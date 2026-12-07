@@ -49,7 +49,7 @@
   :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item:hover { background: var(--glass-pressed); color: var(--accent); }
   /* Header buttons become round glass buttons. They all stay (the shared test ids must work in every style and width);
      the tab bar repeats the common ones within thumb reach. */
-  :root[data-style='liquid-glass'] .hm-header :is(.hm-admin, .hm-signout, .dx-btn--icon) {
+  :root[data-style='liquid-glass'] .hm-header :is(.hm-signout, .dx-btn--icon) {
     width: 2.75rem;
     min-width: 2.75rem;
     height: 2.75rem;

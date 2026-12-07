@@ -29,9 +29,7 @@
   .sg-sub { margin: var(--space-8) 0 var(--space-3); font-size: var(--text-sm); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
   .sg-sub:first-child { margin-top: 0; }
   .sg-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
-  .sg-grid--wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
   .sg-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-  .sg-row--top { align-items: flex-start; }
   .sg-stack { display: grid; gap: var(--space-4); }
   .sg-panel { padding: var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
   .sg-mono { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); }

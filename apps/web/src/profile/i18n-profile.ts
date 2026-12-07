@@ -2,7 +2,6 @@
 // enforced by the Record type below and by i18n.test.ts.
 export const profileUz = {
   shProfile: 'Profil',
-  pfTitle: 'Profil',
   pfVisibility: 'Uchrashuv ishtirokchilari (mehmonlar ham) ismingiz va rasmingizni ko‘radi. Tashkilotingiz a’zolari lavozim va bo‘limni ham ko‘radi. Email va telefonni faqat tashkilot administratorlari ko‘radi.',
   pfPrivacyLink: 'Maxfiylik siyosati',
   pfManagedName: 'Ism va email kirish hisobingizdan olinadi.',
@@ -83,15 +82,12 @@ export const profileUz = {
   pfCalNotConfigured: 'Hali sozlanmagan',
   pfCalDisconnected: 'Kalendar uzildi',
   pfCalFailed: 'Kalendarni ulab bo‘lmadi. Qaytadan urinib ko‘ring.',
-  pfOpenProfile: 'Profil',
-  pfOpenProfileLead: 'Rasm, lavozim, xavfsizlik va kalendar.',
 } as const;
 
 export type ProfileKey = keyof typeof profileUz;
 
 export const profileRu: Record<ProfileKey, string> = {
   shProfile: 'Профиль',
-  pfTitle: 'Профиль',
   pfVisibility: 'Участники встреч (и гости) видят ваше имя и фото. Сотрудники вашей организации видят также должность и отдел. Email и телефон видят только администраторы организации.',
   pfPrivacyLink: 'Политика конфиденциальности',
   pfManagedName: 'Имя и email берутся из вашей учётной записи для входа.',
@@ -172,13 +168,10 @@ export const profileRu: Record<ProfileKey, string> = {
   pfCalNotConfigured: 'Ещё не настроен',
   pfCalDisconnected: 'Календарь отключён',
   pfCalFailed: 'Не удалось подключить календарь. Попробуйте ещё раз.',
-  pfOpenProfile: 'Профиль',
-  pfOpenProfileLead: 'Фото, должность, безопасность и календарь.',
 };
 
 export const profileEn: Record<ProfileKey, string> = {
   shProfile: 'Profile',
-  pfTitle: 'Profile',
   pfVisibility: 'Meeting participants (guests too) see your name and picture. Members of your organisation also see your job title and department. Only organisation admins also see your email and phone.',
   pfPrivacyLink: 'Privacy policy',
   pfManagedName: 'Your name and email come from your sign-in account.',
@@ -259,6 +252,4 @@ export const profileEn: Record<ProfileKey, string> = {
   pfCalNotConfigured: 'Not set up yet',
   pfCalDisconnected: 'Calendar disconnected',
   pfCalFailed: 'Could not connect the calendar. Please try again.',
-  pfOpenProfile: 'Profile',
-  pfOpenProfileLead: 'Picture, job title, security and calendar.',
 };

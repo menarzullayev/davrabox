@@ -25,11 +25,7 @@ export const shellUz = {
   shMoreTitle: 'Boshqa bo‘limlar',
   shDevices: 'Qurilmalarni tekshirish',
 
-  qkTitle: 'Tezkor amallar',
-  qkNew: 'Yangi uchrashuv',
-  qkNewHint: 'Hozir boshlash',
   qkSchedule: 'Rejalashtirish',
-  qkScheduleHint: 'Sana va vaqtni tanlang',
   schedTitle: 'Uchrashuvni rejalashtirish',
   schedWhen: 'Sana va vaqt',
   schedWhenHint: 'Mahalliy vaqtingiz bo‘yicha',
@@ -73,7 +69,6 @@ export const shellUz = {
 
   raTitle: 'So‘nggi faoliyat',
   raEmpty: 'Tugagan uchrashuvlar shu yerda ko‘rinadi.',
-  raDuration: 'Davomiyligi: {d}',
   raPeople: '{n} ishtirokchi',
   raGuests: 'mehmonlar: {n}',
   raFiles: '{n} fayl',
@@ -87,9 +82,7 @@ export const shellUz = {
 
   plUpgrade: 'Tarifni oshirish',
   plContact: 'Biz bilan bog‘laning',
-  plRemindTitle: 'Sinov muddati tugashiga oz qoldi',
 
-  dvTitle: 'Qurilmalarni tekshirish',
   dvLead: 'Kamera, mikrofon, karnay va media serverga ulanishni uchrashuvdan oldin tekshiring.',
   dvCamera: 'Kamera',
   dvMic: 'Mikrofon',
@@ -128,8 +121,6 @@ export const shellUz = {
   dvDone: 'Tekshiruvni yakunlash',
   dvPermission: 'Kamera va mikrofonga ruxsat bering, so‘ng sahifani yangilang.',
 
-  rcTitle: 'Yozuvlar',
-  rcLead: 'Siz boshqaradigan uchrashuvlarning tayyor yozuvlari.',
   rcOff: 'Bu serverda uchrashuvlarni yozib olish hozircha o‘chirilgan. Yoqilganda yozuvlar shu yerda paydo bo‘ladi.',
   rcEmpty: 'Hali yozuv yo‘q.',
   rcDownload: 'Yuklab olish',
@@ -137,7 +128,6 @@ export const shellUz = {
   rcLoadFailed: 'Yozuvlarni yuklab bo‘lmadi.',
   rcDownloadFailed: 'Yozuvni yuklab olib bo‘lmadi. Qayta urinib ko‘ring.',
 
-  bdTitle: 'Doskalar',
   bdLead: 'Shaxsiy doskalaringiz faqat shu qurilmada saqlanadi va serverga yuborilmaydi. Uchrashuvdagi doska vaqtinchalik.',
   bdNew: 'Yangi doska',
   bdEmpty: 'Hali doska yo‘q.',
@@ -159,7 +149,6 @@ export const shellUz = {
   stTitle: 'Sozlamalar',
   stAppearance: 'Ko‘rinish',
   stConnection: 'Ulanish',
-  stDevicesLead: 'Kamera, mikrofon va tarmoqni tekshiring.',
   stTabs: 'Sozlamalar bo‘limlari',
   stTabProfile: 'Profil',
   stTabMeeting: 'Uchrashuv',
@@ -193,11 +182,7 @@ export const shellRu: Record<ShellKey, string> = {
   shMoreTitle: 'Другие разделы',
   shDevices: 'Проверка устройств',
 
-  qkTitle: 'Быстрые действия',
-  qkNew: 'Новая встреча',
-  qkNewHint: 'Начать сейчас',
   qkSchedule: 'Запланировать',
-  qkScheduleHint: 'Выберите дату и время',
   schedTitle: 'Запланировать встречу',
   schedWhen: 'Дата и время',
   schedWhenHint: 'По вашему местному времени',
@@ -241,7 +226,6 @@ export const shellRu: Record<ShellKey, string> = {
 
   raTitle: 'Недавняя активность',
   raEmpty: 'Здесь появятся завершённые встречи.',
-  raDuration: 'Длительность: {d}',
   raPeople: 'Участников: {n}',
   raGuests: 'гостей: {n}',
   raFiles: 'Файлов: {n}',
@@ -255,9 +239,7 @@ export const shellRu: Record<ShellKey, string> = {
 
   plUpgrade: 'Повысить тариф',
   plContact: 'Связаться с нами',
-  plRemindTitle: 'Пробный период скоро закончится',
 
-  dvTitle: 'Проверка устройств',
   dvLead: 'Проверьте камеру, микрофон, динамик и подключение к медиасерверу до встречи.',
   dvCamera: 'Камера',
   dvMic: 'Микрофон',
@@ -296,8 +278,6 @@ export const shellRu: Record<ShellKey, string> = {
   dvDone: 'Завершить проверку',
   dvPermission: 'Разрешите доступ к камере и микрофону, затем обновите страницу.',
 
-  rcTitle: 'Записи',
-  rcLead: 'Готовые записи встреч, которыми вы управляете.',
   rcOff: 'Запись встреч на этом сервере пока выключена. Когда её включат, записи появятся здесь.',
   rcEmpty: 'Записей пока нет.',
   rcDownload: 'Скачать',
@@ -305,7 +285,6 @@ export const shellRu: Record<ShellKey, string> = {
   rcLoadFailed: 'Не удалось загрузить записи.',
   rcDownloadFailed: 'Не удалось скачать запись. Попробуйте ещё раз.',
 
-  bdTitle: 'Доски',
   bdLead: 'Личные доски хранятся только на этом устройстве и не отправляются на сервер. Доска во встрече временная.',
   bdNew: 'Новая доска',
   bdEmpty: 'Досок пока нет.',
@@ -327,7 +306,6 @@ export const shellRu: Record<ShellKey, string> = {
   stTitle: 'Настройки',
   stAppearance: 'Внешний вид',
   stConnection: 'Подключение',
-  stDevicesLead: 'Проверьте камеру, микрофон и сеть.',
   stTabs: 'Разделы настроек',
   stTabProfile: 'Профиль',
   stTabMeeting: 'Встречи',
@@ -359,11 +337,7 @@ export const shellEn: Record<ShellKey, string> = {
   shMoreTitle: 'More sections',
   shDevices: 'Test your devices',
 
-  qkTitle: 'Quick actions',
-  qkNew: 'New meeting',
-  qkNewHint: 'Start now',
   qkSchedule: 'Schedule',
-  qkScheduleHint: 'Pick a date and time',
   schedTitle: 'Schedule a meeting',
   schedWhen: 'Date and time',
   schedWhenHint: 'In your local time',
@@ -407,7 +381,6 @@ export const shellEn: Record<ShellKey, string> = {
 
   raTitle: 'Recent activity',
   raEmpty: 'Ended meetings will appear here.',
-  raDuration: 'Duration: {d}',
   raPeople: 'Participants: {n}',
   raGuests: 'guests: {n}',
   raFiles: 'Files: {n}',
@@ -421,9 +394,7 @@ export const shellEn: Record<ShellKey, string> = {
 
   plUpgrade: 'Upgrade',
   plContact: 'Contact us',
-  plRemindTitle: 'Your trial ends soon',
 
-  dvTitle: 'Test your devices',
   dvLead: 'Check your camera, microphone, speaker and the connection to the media server before a meeting.',
   dvCamera: 'Camera',
   dvMic: 'Microphone',
@@ -462,8 +433,6 @@ export const shellEn: Record<ShellKey, string> = {
   dvDone: 'Finish the check',
   dvPermission: 'Allow the camera and microphone, then reload the page.',
 
-  rcTitle: 'Recordings',
-  rcLead: 'Finished recordings of the meetings you manage.',
   rcOff: 'Meeting recording is switched off on this server for now. Once it is on, recordings appear here.',
   rcEmpty: 'No recordings yet.',
   rcDownload: 'Download',
@@ -471,7 +440,6 @@ export const shellEn: Record<ShellKey, string> = {
   rcLoadFailed: 'Could not load the recordings.',
   rcDownloadFailed: 'Could not download the recording. Try again.',
 
-  bdTitle: 'Whiteboards',
   bdLead: 'Your own boards are kept on this device only and never sent to the server. The board in a meeting is temporary.',
   bdNew: 'New board',
   bdEmpty: 'No boards yet.',
@@ -493,7 +461,6 @@ export const shellEn: Record<ShellKey, string> = {
   stTitle: 'Settings',
   stAppearance: 'Appearance',
   stConnection: 'Connection',
-  stDevicesLead: 'Check your camera, microphone and network.',
   stTabs: 'Settings sections',
   stTabProfile: 'Profile',
   stTabMeeting: 'Meetings',

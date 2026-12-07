@@ -1,7 +1,6 @@
 // Strings of the "Add to calendar" feature. Merged into the main dictionaries by one spread line each in ../i18n.ts;
 // key parity between the languages is enforced by the Record type below and by i18n.test.ts.
 export const calUz = {
-  calAction: 'Kalendarga qo‘shish',
   calActionAria: 'Kalendarga qo‘shish: {title}',
   calTitle: 'Kalendarga qo‘shish',
   calLead: 'Uchrashuv kalendaringizda tadbir sifatida paydo bo‘ladi: havola va kod tadbir matniga yoziladi.',
@@ -12,7 +11,6 @@ export const calUz = {
   calConnect: 'Ulash: {provider}',
   calConnectLead: 'Avval kalendaringizni ulang. DavraBox faqat tadbir yaratadi va boshqa narsalarni o‘qimaydi.',
   calDisconnect: 'Uzish',
-  calDisconnected: 'Kalendar uzildi',
   calStart: 'Boshlanishi',
   calDuration: 'Davomiyligi',
   calMinutes: '{n} daqiqa',
@@ -41,7 +39,6 @@ export const calUz = {
 export type CalKey = keyof typeof calUz;
 
 export const calRu: Record<CalKey, string> = {
-  calAction: 'Добавить в календарь',
   calActionAria: 'Добавить в календарь: {title}',
   calTitle: 'Добавить в календарь',
   calLead: 'Встреча появится в вашем календаре как событие: ссылка и код будут в описании.',
@@ -52,7 +49,6 @@ export const calRu: Record<CalKey, string> = {
   calConnect: 'Подключить: {provider}',
   calConnectLead: 'Сначала подключите календарь. DavraBox только создаёт события и больше ничего не читает.',
   calDisconnect: 'Отключить',
-  calDisconnected: 'Календарь отключён',
   calStart: 'Начало',
   calDuration: 'Длительность',
   calMinutes: '{n} мин',
@@ -79,7 +75,6 @@ export const calRu: Record<CalKey, string> = {
 };
 
 export const calEn: Record<CalKey, string> = {
-  calAction: 'Add to calendar',
   calActionAria: 'Add to calendar: {title}',
   calTitle: 'Add to calendar',
   calLead: 'The meeting appears in your calendar as an event; the join link and code go into its description.',
@@ -90,7 +85,6 @@ export const calEn: Record<CalKey, string> = {
   calConnect: 'Connect {provider}',
   calConnectLead: 'Connect your calendar first. DavraBox only creates events and reads nothing else.',
   calDisconnect: 'Disconnect',
-  calDisconnected: 'Calendar disconnected',
   calStart: 'Starts',
   calDuration: 'Duration',
   calMinutes: '{n} min',

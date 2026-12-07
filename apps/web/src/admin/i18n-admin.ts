@@ -1,7 +1,6 @@
 // Admin console strings. Merged into the main dictionaries in ../i18n.ts; key parity is enforced by the Record type
 // below and by i18n.test.ts.
 export const adminUz = {
-  admLink: 'Admin',
   admTitle: 'Administrator paneli',
   admBack: 'Bosh sahifaga qaytish',
   admNav: 'Boshqaruv menyusi',
@@ -19,7 +18,6 @@ export const adminUz = {
   admRetry: 'Qayta urinish',
   admLoadMore: 'Yana yuklash',
   admNoItems: 'Hozircha yozuvlar yo‘q',
-  admOrg: 'Tashkilot',
   admSlug: 'Qisqa nom (slug)',
   admUserCount: 'Foydalanuvchilar soni',
   admSeats: 'Litsenziyalar (o‘rinlar)',
@@ -67,7 +65,6 @@ export const adminUz = {
   admDisable: 'O‘chirish',
   admEnable: 'Yoqish',
   admSave: 'Saqlash',
-  admClose: 'Yopish',
   admTempPwTitle: 'Vaqtinchalik parol',
   admTempPwWarn: 'Bu parol faqat BIR MARTA ko‘rsatiladi. Hozir nusxa oling va foydalanuvchiga xavfsiz yo‘l bilan yetkazing. Dialog yopilgach u yo‘qoladi.',
   admTempPwCopy: 'Nusxa olish',
@@ -139,7 +136,6 @@ export const adminUz = {
 export type AdminKey = keyof typeof adminUz;
 
 export const adminRu: Record<AdminKey, string> = {
-  admLink: 'Админ',
   admTitle: 'Панель администратора',
   admBack: 'Вернуться на главную',
   admNav: 'Разделы',
@@ -157,7 +153,6 @@ export const adminRu: Record<AdminKey, string> = {
   admRetry: 'Повторить',
   admLoadMore: 'Загрузить ещё',
   admNoItems: 'Записей пока нет',
-  admOrg: 'Организация',
   admSlug: 'Короткое имя (slug)',
   admUserCount: 'Пользователей',
   admSeats: 'Лицензии (места)',
@@ -205,7 +200,6 @@ export const adminRu: Record<AdminKey, string> = {
   admDisable: 'Отключить',
   admEnable: 'Включить',
   admSave: 'Сохранить',
-  admClose: 'Закрыть',
   admTempPwTitle: 'Временный пароль',
   admTempPwWarn: 'Этот пароль показывается ТОЛЬКО ОДИН РАЗ. Скопируйте его сейчас и передайте пользователю безопасным способом. После закрытия окна он исчезнет.',
   admTempPwCopy: 'Копировать',
@@ -275,7 +269,6 @@ export const adminRu: Record<AdminKey, string> = {
 };
 
 export const adminEn: Record<AdminKey, string> = {
-  admLink: 'Admin',
   admTitle: 'Admin console',
   admBack: 'Back to home',
   admNav: 'Sections',
@@ -293,7 +286,6 @@ export const adminEn: Record<AdminKey, string> = {
   admRetry: 'Retry',
   admLoadMore: 'Load more',
   admNoItems: 'No records yet',
-  admOrg: 'Organisation',
   admSlug: 'Short name (slug)',
   admUserCount: 'Users',
   admSeats: 'Seats',
@@ -341,7 +333,6 @@ export const adminEn: Record<AdminKey, string> = {
   admDisable: 'Disable',
   admEnable: 'Enable',
   admSave: 'Save',
-  admClose: 'Close',
   admTempPwTitle: 'Temporary password',
   admTempPwWarn: 'This password is shown ONLY ONCE. Copy it now and hand it to the user through a secure channel. It disappears when this dialog closes.',
   admTempPwCopy: 'Copy',
