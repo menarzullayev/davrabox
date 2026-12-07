@@ -52,6 +52,7 @@ vi.mock('livekit-client', async () => {
       Reconnected: 'reconnected',
       Disconnected: 'disconnected',
       RoomMetadataChanged: 'roomMetadataChanged',
+      ParticipantAttributesChanged: 'participantAttributesChanged',
       LocalTrackPublished: 'localTrackPublished',
       LocalTrackUnpublished: 'localTrackUnpublished',
     },
@@ -664,5 +665,22 @@ describe('Call as a member with a guest in the waiting room', () => {
     mount();
     await flush();
     await waitFor(() => expect(screen.getByTestId('join-request').textContent).toContain('Waiting Wendy (guest)'));
+  });
+});
+
+describe('Call role check', () => {
+  it('re-checks the role at once when the server marks a promotion on the local participant', async () => {
+    (api.me as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'member' });
+    mount();
+    await flush();
+    await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
+    await waitFor(() => expect(api.me).toHaveBeenCalled());
+    const before = (api.me as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+    (api.me as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'cohost' });
+    const room = lkRoom() as unknown as { localParticipant: unknown; emit(e: string, ...a: unknown[]): boolean };
+    await act(async () => { room.emit('participantAttributesChanged', { role: 'cohost' }, room.localParticipant); });
+    await waitFor(() => expect((api.me as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before + 1));
+    await waitFor(() => expect(api.listRequests).toHaveBeenCalled());
+    (api.me as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'host' });
   });
 });

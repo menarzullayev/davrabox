@@ -72,6 +72,9 @@ export function avatarOf(attrs: Record<string, string> | undefined): string | nu
 }
 const MEMBER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** How often a plain member re-checks its role; promotions arrive at once through the participant's `role` attribute. */
+const MEMBER_ROLE_CHECK_MS = 30_000;
+
 export function Call({
   join,
   code,
@@ -151,6 +154,9 @@ export function Call({
   myHandRef.current = myHand;
   const [noiseOn, setNoiseOn] = useState<boolean | null>(null); // as reported by the live microphone track
   const [role, setRole] = useState<'host' | 'cohost' | 'member'>(join.isHost ? 'host' : 'member');
+  const roleRef = useRef(role);
+  roleRef.current = role;
+  const roleCheckRef = useRef<(() => void) | null>(null);
   const [cohostIds, setCohostIds] = useState<string[]>([]);
   const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
   // Camera effects (virtual background, blur, low light): the choice is remembered on this device and re-applied to every new camera track.
@@ -430,7 +436,8 @@ export function Call({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [join.token, e2eeKey, e2eeMod, attempt]);
 
-  // Role follows promotions and demotions while connected; managers also poll the waiting room and co-host list.
+  // Role follows promotions and demotions: the server sets the `role` attribute on the participant, so a change is picked up
+  // at once and members only re-check every 30 s as a safety net. Managers keep the 3 s poll: join requests have no push.
   useEffect(() => {
     if (guest) return;
     let stop = false;
@@ -454,13 +461,32 @@ export function Call({
         /* transient: try again on the next tick */
       }
     };
-    void tick();
-    const id = setInterval(() => { if (document.visibilityState !== 'hidden') void tick(); }, FRESH.live.refetchInterval);
+    roleCheckRef.current = () => void tick();
+    let id: ReturnType<typeof setTimeout> | undefined;
+    const next = () => {
+      id = setTimeout(async () => {
+        if (document.visibilityState !== 'hidden') await tick();
+        if (!stop) next();
+      }, roleRef.current === 'member' ? MEMBER_ROLE_CHECK_MS : FRESH.live.refetchInterval);
+    };
+    void tick().then(() => { if (!stop) next(); });
     return () => {
       stop = true;
-      clearInterval(id);
+      clearTimeout(id);
+      roleCheckRef.current = null;
     };
   }, [code, getToken, guest]);
+
+  // The server marks a promotion or demotion on the participant itself: check the role at once instead of waiting.
+  useEffect(() => {
+    const room = connected ? roomRef.current : null;
+    if (!room) return;
+    const onAttrs = (changed: Record<string, string>, p: Participant) => {
+      if (p === room.localParticipant && 'role' in changed) roleCheckRef.current?.();
+    };
+    room.on(RoomEvent.ParticipantAttributesChanged, onAttrs);
+    return () => void room.off(RoomEvent.ParticipantAttributesChanged, onAttrs);
+  }, [connected]);
 
   // Whether recording is available here and whether this meeting is end-to-end encrypted (the record button depends on it).
   useEffect(() => {
