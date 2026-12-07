@@ -53,12 +53,11 @@
   }
   /* Phones: four 44px buttons and the logo share the row; on the narrowest ones the logo is the mark alone. */
   .hm-header { container-type: inline-size; }
-  @media (max-width: 640px) { .hm-header__in { gap: var(--space-1); } }
+  @media (max-width: 639px) { .hm-header__in { gap: var(--space-1); } }
   @container (max-width: 22.4rem) { .hm-header__in > [role='img'] > svg + svg { display: none; } }
   .hm-spacer { flex: 1; }
   .hm-who { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 240px; margin-inline-end: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); }
   .hm-who__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hm-admin:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
   .hm-main {
     box-sizing: border-box;
@@ -126,7 +125,6 @@
   .hm-join::before { content: ''; position: absolute; inset: 0 var(--space-6) auto; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), transparent 70%); }
   .hm-join__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-5); }
   @container (min-width: 580px) { .hm-join__form { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; } }
-  .hm-join__pass { grid-column: 1 / -1; justify-self: start; margin-top: calc(-1 * var(--space-2)); }
   .hm-join__foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); }
   .hm-join__live { flex: 1 1 200px; min-height: 1.25rem; }
   /* Nothing to announce: take no room (the region stays in the page for screen readers), so the checkbox and Join sit close together. */
@@ -141,7 +139,7 @@
   .hm-new .hm-card__lead { flex: 1; margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); text-wrap: pretty; }
 
   /* Phones: the titles, the field label and the buttons say the same, so the leads go and the meeting tabs fit the first screen. */
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     .hm-join > .hm-card__lead, .hm-new > .hm-card__lead { display: none; }
     .hm-actions { gap: var(--space-4); }
     .hm-new { min-height: 0; }
@@ -164,7 +162,7 @@
   .hm-plan__item dt { width: 0; min-width: 100%; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hm-plan__item dd { margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); font-weight: var(--weight-semibold); white-space: nowrap; }
   /* Phones: one row of bare figures. */
-  @media (max-width: 640px) {
+  @media (max-width: 639px) {
     .hm-card.hm-plan { padding: var(--space-4); }
     .hm-plan .hm-card__title { font-size: var(--text-base); line-height: var(--leading-base); }
     .hm-plan__list { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: var(--space-3); margin-top: var(--space-3); }
@@ -172,7 +170,7 @@
     .hm-plan__item dd { margin-top: 0; font-size: var(--text-base); line-height: var(--leading-base); }
   }
   .hm-timeline { margin-top: var(--space-12); }
-  @media (max-width: 640px) { .hm-timeline { margin-top: var(--space-6); } }
+  @media (max-width: 639px) { .hm-timeline { margin-top: var(--space-6); } }
   .hm-section { margin: 0 0 var(--space-4); color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
   /* "All meetings (n)" under the home screen's short list. */
   .hm-all { display: inline-flex; align-items: center; min-height: 2.5rem; margin-top: var(--space-2); color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold); text-decoration: none; }
@@ -245,10 +243,9 @@
     .hm-row__time { font-size: var(--text-xs); }
     .hm-row__card { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: var(--space-3); }
     .hm-row__actions { justify-content: flex-end; }
-    .hm-signout__label,
-    .hm-admin__label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .hm-signout__label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* Icon only here; the attribute outranks the size rule of the button itself. */
-    .dx-btn.hm-signout[data-size='sm'], .dx-btn.hm-admin[data-size='sm'] { --btn-px: 0; flex: none; }
+    .dx-btn.hm-signout[data-size='sm'] { --btn-px: 0; flex: none; }
   }
   @media (max-width: 719px) { .hm-who__name { display: none; } }
   @media (max-width: 479px) { .hm-who { display: none; } }
@@ -257,7 +254,6 @@
   .hm-skeletons { display: grid; gap: var(--space-3); }
   .hm-skeleton-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-4); align-items: center; }
   .hm-empty { border: 1px dashed var(--border-strong); border-radius: var(--radius-xl); background: var(--surface-1); }
-  .hm-footer { margin-top: var(--space-12); color: var(--text-subtle); font-size: var(--text-xs); line-height: var(--leading-xs); letter-spacing: 0.08em; text-align: center; }
 
   /* The phone tab bar is part of the signed-in shell now (shell/shell.css), in every style. */
 
@@ -323,7 +319,6 @@
   .pj__actions { display: grid; gap: var(--space-2); width: min(calc(100vw - 32px), 420px); }
   .si__hint { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .si__err { margin: 0; color: var(--danger-fg); font-size: var(--text-sm); line-height: var(--leading-sm); }
-  .si__or { margin: var(--space-3) 0 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .si__new { display: inline-flex; align-items: center; justify-content: center; justify-self: center; min-height: 48px; padding: var(--space-2) var(--space-3); color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold); text-decoration: none; border-radius: var(--radius-md); }
   .si__new:hover { text-decoration: underline; }
   .si__new:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -361,18 +356,15 @@
   .hm-wait__code strong { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-semibold); letter-spacing: 0.06em; }
 
   @media (prefers-reduced-motion: reduce) {
-    .hm-row__card,
-    .hm-seg__btn { transition: none; }
+    .hm-row__card { transition: none; }
   }
   @media (forced-colors: active) {
     .hm-card,
     .hm-row__card,
     .si__card,
-    .hm-seg,
     .hm-wait__code { border: 1px solid CanvasText; }
     .hm-row__dot { forced-color-adjust: none; border-color: Highlight; background: Canvas; }
     .hm-row[data-group='now'] .hm-row__dot { background: Highlight; }
-    .hm-seg__btn[aria-checked='true'] { outline: 2px solid Highlight; }
   }
 }
 

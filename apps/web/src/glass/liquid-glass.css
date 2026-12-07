@@ -24,7 +24,7 @@
 /* ---- materials ------------------------------------------------------------------------------------------------ */
 :root[data-style='liquid-glass'] :is(
     .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .si__tools .dx-btn--icon,
-    .lg-chrome, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__help, .hm-tabbar
+    .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__help, .hm-tabbar
   ) {
   border-color: transparent;
   background: var(--glass-sheen), var(--glass-clear);
@@ -209,7 +209,7 @@
 /* Reduced transparency (and more contrast): solid surfaces, no blur, no refraction. The runtime also switches to CSS mode. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root[data-style='liquid-glass'] :is(
-      .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .lg-chrome, .lg-glass,
+      .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .lg-glass,
       .dx-dialog, .dx-popover, .dx-sheet, .dv-drawer, .dv-requests, .dv-notice, .dx-toasts > *, .lg-panel,
       .hm-card, .hm-row__card, .si__card, .dx-card, .ln-su__card, .dv-stage .label, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__help, .pj__actions, .hm-tabbar, .si__card
     ) {

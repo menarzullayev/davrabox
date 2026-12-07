@@ -56,13 +56,10 @@
   .sh-link:is([aria-current='page'], [aria-current='true']) { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
   .sh-link:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   .sh-link > svg { flex: none; }
-  .sh-link--sub { min-height: 2.25rem; padding-inline-start: var(--space-8); }
-  .sh-link--sub > svg { width: 1.125rem; height: 1.125rem; }
   .sh-link__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 40px rows with a mouse; touch screens keep 44px targets. */
   @media (pointer: coarse) {
     .sh-link, .sh-new.dx-btn { min-height: var(--target-coarse); }
-    .sh-link--sub { min-height: 2.5rem; }
   }
 
   /* The admin console's section list sits under "Admin" (its own .adm-nav, rendered here through a portal). */
@@ -86,21 +83,15 @@
     /* Only the side panel becomes a rail: the phone "More" sheet keeps its names (they were hidden there too). */
     .sh:not([data-section='admin']) .sh-panel .sh-link { justify-content: center; padding: 0; }
     .sh:not([data-section='admin']) .sh-panel .sh-new.dx-btn { justify-content: center; padding: 0; }
-    .sh:not([data-section='admin']) .sh-panel .sh-link--sub { padding: 0; }
     .sh:not([data-section='admin']) .sh-panel .sh-link__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
 
-  /* Phones: no panel (the tab bar takes over); in the admin console the panel becomes a strip of its sections. */
+  /* Phones: no panel (the tab bar takes over; the admin console picks its section from .adm-picker). */
   .hm-tabbar { display: none; }
   @media (max-width: 639px) {
     .sh-body { display: block; width: auto; margin: 0; }
     .sh .hm-main { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
     .sh-panel { display: none; }
-    .sh-panel[data-admin] { position: sticky; top: 4rem; z-index: var(--z-sticky); display: none; /* sections come from the picker (.adm-picker) */ margin: 0; padding: var(--space-2) var(--hm-gutter); border: 0; border-bottom: var(--border-w) solid var(--border); border-radius: 0; max-height: none; overflow-x: auto; }
-    .sh-panel[data-admin] .sh-nav { display: none; }
-    .sh-panel[data-admin] .sh-admin-slot { border: 0; padding: 0; }
-    .sh-panel[data-admin] .sh-admin-slot .adm-nav ul { display: flex; gap: var(--space-1); }
-    .sh-panel[data-admin] .sh-admin-slot .adm-nav .dx-btn { width: auto; white-space: nowrap; }
     .sh .adm--embedded { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
 
     .hm-tabbar {
@@ -207,9 +198,6 @@
 /* Home package blocks (owner decisions 2, 3, 5, 6, 7 of 2026-11-27). Every block is an .hm-card, so each style dresses it. */
 @layer dx {
   .hm-settings__more { justify-content: space-between; width: 100%; margin-top: calc(-1 * var(--space-1)); border-top: var(--border-w) solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); }
-  .hm-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin-top: var(--space-8); align-items: start; }
-  @media (min-width: 960px) { .hm-duo:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
-  .hm-duo > .hm-plan { margin-top: 0; }
   .hm-plan__foot { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 
   .hm-pr { display: grid; gap: var(--space-3); }
@@ -256,12 +244,6 @@
   /* A size container: the profile and settings grids pick their columns from the card's width, never widen it. */
   .st-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); container: st / inline-size; }
   .st-fields { display: grid; gap: var(--space-4); max-width: 32rem; }
-  .st-link { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; }
-  .st-link:hover { background: var(--surface-2); }
-  .st-link:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
-  .st-link__body { display: grid; flex: 1; gap: var(--space-1); min-width: 0; }
-  .st-link__title { font-weight: var(--weight-semibold); }
-  .st-link__text { color: var(--text-muted); font-size: var(--text-sm); }
 
   /* Personal whiteboard */
   .pb-board { display: grid; gap: var(--space-3); }

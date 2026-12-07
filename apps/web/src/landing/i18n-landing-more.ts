@@ -96,7 +96,6 @@ export const lnMoreUz = {
   lnPriceEnt4: 'O‘z media-serveringizda yozib olish',
   lnPriceEnt5: 'Joriy qilish va sozlashda yordam',
   lnPriceContact: 'Biz bilan bog‘laning',
-  lnPriceRecommended: 'Ko‘pchilik tanlovi',
   lnPriceLimits: 'Business va Enterprise chegaralari (ishtirokchilar, hisoblar, saqlash muddatlari) shartnomada belgilanadi.',
   lnPriceMailSubject: 'DavraBox tarifi',
 
@@ -223,7 +222,6 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnPriceEnt4: 'Запись на вашем медиасервере',
   lnPriceEnt5: 'Помощь с внедрением и настройкой',
   lnPriceContact: 'Связаться с нами',
-  lnPriceRecommended: 'Выбор большинства',
   lnPriceLimits: 'Лимиты Business и Enterprise (участники, аккаунты, сроки хранения) указываются в договоре.',
   lnPriceMailSubject: 'Тариф DavraBox',
 
@@ -350,7 +348,6 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnPriceEnt4: 'Recording on your own media server',
   lnPriceEnt5: 'Help with roll-out and setup',
   lnPriceContact: 'Contact us',
-  lnPriceRecommended: 'Most chosen',
   lnPriceLimits: 'Business and Enterprise limits (participants, accounts, retention periods) are set in the agreement.',
   lnPriceMailSubject: 'DavraBox plan',
 

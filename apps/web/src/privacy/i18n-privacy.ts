@@ -6,8 +6,6 @@ export const privacyUz = {
   privLinkPrivacy: 'Maxfiylik',
   privLinkTerms: 'Shartlar',
   privBackHome: 'DavraBox bosh sahifasi',
-  privLangLabel: 'Til',
-  privNavSections: 'Sahifa bo‘limlari',
   admPrivacy: 'Maxfiylik',
   admPrivIntro:
     'Foydalanuvchining shaxsiy ma’lumotlarini fayl ko‘rinishida yuklab oling yoki hisobini o‘chiring. O‘chirishda ism va elektron pochta neytral belgi bilan almashtiriladi, kirish hisobi, foydalanuvchi yuklagan fayllar va yozuvlar o‘chiriladi, API kalitlari bekor qilinadi. Audit jurnali saqlanadi, lekin endi shaxsga ishora qilmaydi. Amal qaytarilmaydi.',
@@ -32,8 +30,6 @@ export const privacyRu: Record<keyof typeof privacyUz, string> = {
   privLinkPrivacy: 'Конфиденциальность',
   privLinkTerms: 'Условия',
   privBackHome: 'На главную DavraBox',
-  privLangLabel: 'Язык',
-  privNavSections: 'Разделы страницы',
   admPrivacy: 'Конфиденциальность',
   admPrivIntro:
     'Выгрузите персональные данные пользователя файлом или удалите его аккаунт. При удалении имя и адрес заменяются нейтральной меткой, аккаунт для входа, загруженные пользователем файлы и записи удаляются, ключи API отзываются. Журнал аудита сохраняется, но больше не указывает на человека. Действие необратимо.',
@@ -58,8 +54,6 @@ export const privacyEn: Record<keyof typeof privacyUz, string> = {
   privLinkPrivacy: 'Privacy',
   privLinkTerms: 'Terms',
   privBackHome: 'DavraBox home',
-  privLangLabel: 'Language',
-  privNavSections: 'Page sections',
   admPrivacy: 'Privacy',
   admPrivIntro:
     'Download a person\'s personal data as a file, or erase their account. Erasing replaces the name and e-mail address with a neutral label, deletes the sign-in account and the files and recordings the person uploaded, and revokes their API keys. The audit log is kept but no longer points to the person. This cannot be undone.',

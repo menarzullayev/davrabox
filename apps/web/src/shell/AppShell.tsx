@@ -57,8 +57,6 @@ interface Item {
   label: Key;
   icon: IconComponent;
   testId: string;
-  /** Shown indented under the item before it (Profile under Settings, owner decision 1 of the profile package). */
-  sub?: boolean;
 }
 
 // Only real sections (decision 1): Home, Meetings, Recordings, Whiteboards, Settings; Admin for admins; Help.
@@ -80,10 +78,10 @@ export function sectionTitle(lang: Lang, current: AppSection | 'admin'): string 
   return `${t(lang, label)} - DavraBox`;
 }
 
-function NavLink({ href, label, icon: Icon, current, testId, onClick, sub }: { href: string; label: string; icon: IconComponent; current: boolean; testId: string; onClick?: () => void; sub?: boolean }) {
+function NavLink({ href, label, icon: Icon, current, testId, onClick }: { href: string; label: string; icon: IconComponent; current: boolean; testId: string; onClick?: () => void }) {
   return (
     <a
-      className={sub ? 'sh-link sh-link--sub' : 'sh-link'}
+      className="sh-link"
       href={href}
       aria-current={current ? 'page' : undefined}
       data-testid={testId}
@@ -172,7 +170,7 @@ export function AppShell(props: AppShellProps) {
               <ul className="sh-list">
                 {MAIN.map((it) => (
                   <li key={it.id}>
-                    <NavLink href={pathFor(it.id)} label={t(lang, it.label)} icon={it.icon} current={isCurrent(it.id)} testId={it.testId} sub={it.sub} />
+                    <NavLink href={pathFor(it.id)} label={t(lang, it.label)} icon={it.icon} current={isCurrent(it.id)} testId={it.testId} />
                   </li>
                 ))}
               </ul>

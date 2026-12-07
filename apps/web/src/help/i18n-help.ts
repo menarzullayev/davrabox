@@ -16,7 +16,6 @@ export const helpUz = {
   hpContactTitle: 'Javob topmadingizmi?',
   hpContactText: 'Yordamchi botdan so‘rang yoki bizga yozing. Tashkilot hisobidan foydalansangiz, avval administratoringizga murojaat qiling.',
   hpContactMail: 'hello@davrabox.uz manziliga yozish',
-  hpBackHome: 'Bosh sahifa',
   hpStep: '{n}-qadam',
 
   asOpen: 'Yordamchidan so‘rash',
@@ -63,7 +62,6 @@ export const helpRu: Record<HelpKey, string> = {
   hpContactTitle: 'Не нашли ответ?',
   hpContactText: 'Спросите чат-помощника или напишите нам. Если вы пользуетесь аккаунтом организации, сначала обратитесь к своему администратору.',
   hpContactMail: 'Написать на hello@davrabox.uz',
-  hpBackHome: 'Главная',
   hpStep: 'Шаг {n}',
 
   asOpen: 'Спросить помощника',
@@ -108,7 +106,6 @@ export const helpEn: Record<HelpKey, string> = {
   hpContactTitle: 'Did not find the answer?',
   hpContactText: 'Ask the help assistant or write to us. If you use an organisation account, ask your administrator first.',
   hpContactMail: 'Write to hello@davrabox.uz',
-  hpBackHome: 'Home',
   hpStep: 'Step {n}',
 
   asOpen: 'Ask the assistant',

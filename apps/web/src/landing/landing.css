@@ -39,15 +39,9 @@
   /* Touch screens: the logo link and the footer links get a finger-sized hit area. */
   @media (pointer: coarse) { .ln-brand { min-height: var(--target-coarse); } .ln-footer a { display: inline-flex; align-items: center; min-height: var(--target-coarse); } }
   .ln-brand:focus-visible,
-  .ln-nav a:focus-visible,
   .ln-hero__have a:focus-visible,
   .ln-footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-  .ln-nav { display: none; gap: var(--space-1); margin-inline-start: var(--space-6); }
-  .ln-nav a { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: none; }
-  .ln-nav a:hover { color: var(--text); background: var(--surface-3); }
   /* The section links need the full width: below it they wrapped onto two lines and pushed "Start free" off the edge. */
-  @media (min-width: 1280px) { .ln-nav { display: flex; } }
-  .ln-nav a { white-space: nowrap; }
   .ln-header__in > * { flex-shrink: 0; }
   .ln-header__in > .ln-spacer { flex-shrink: 1; }
   .ln-spacer { flex: 1; }
@@ -128,7 +122,6 @@
     .ln-footer__links { flex: none; align-self: stretch; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-4); }
     .ln-footer__rights { padding-top: var(--space-2); }
   }
-  .ln-footer__soon { color: var(--text-subtle); }
   .ln-footer__rights { color: var(--text-subtle); font-size: var(--text-xs); }
 
   /* ---- sign-up page ----------------------------------------------------------------------------------------- */
