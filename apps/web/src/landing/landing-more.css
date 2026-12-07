@@ -56,7 +56,8 @@
     @keyframes ln-sheet-in { from { transform: translateX(100%); } to { transform: none; } }
   }
   /* Phones: the header keeps the logo, the menu button and "Start free"; sign-in lives in the sheet's flow instead. */
-  @media (max-width: 479px) { .ln-header__in .dx-appearance { display: none; } }
+  /* The theme/settings icons also leave the phone header: with "Open app" they pushed it past 360px. */
+  @media (max-width: 479px) { .ln-header__in .dx-appearance, .ln-header__in > .dx-tip { display: none; } }
 
   /* ---- hero ease chips ---------------------------------------------------------------------------------------- */
   .ln-ease { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }

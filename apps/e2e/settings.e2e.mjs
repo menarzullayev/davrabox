@@ -67,18 +67,23 @@ try {
   // 1. My settings
   await host.page.getByTestId('nav-settings').click();
   await host.page.getByTestId('my-settings').waitFor();
-  const groups = await host.page.locator('[data-testid^=ms-group-]').count();
-  check('My settings shows the five groups (recording hidden while recording is off here or shown when on)', groups >= 5, String(groups));
+  // One group at a time, as tabs (data-testid=ms-tab-<group>); a search lists every match across the groups.
+  const groups = await host.page.locator('[data-testid^=ms-tab-]').count();
+  check('My settings shows the five groups as tabs (recording hidden while recording is off here or shown when on)', groups >= 5, String(groups));
+  const openGroup = (p, g) => p.getByTestId(`ms-tab-${g}`).click();
   await host.page.getByTestId('ms-search').fill('lobby');
   check('search narrows the list', (await host.page.locator('[data-testid^=ms-group-]').count()) === 1);
   await host.page.getByTestId('ms-search').fill('');
+  await openGroup(host.page, 'meeting');
   await pickOption(host.page, '[data-testid=set-chat]', 'host');
   await host.page.getByText('Saved').first().waitFor({ timeout: 10000 });
-  for (const k of ['muteOnJoin', 'rename', 'emailLobby']) {
+  for (const [k, g] of [['muteOnJoin', 'scheduling'], ['rename', 'meeting'], ['emailLobby', 'notifications']]) {
+    await openGroup(host.page, g);
     const sw = host.page.getByTestId(`set-${k}`);
     if (!(await sw.isChecked())) await sw.click();
     await host.page.waitForTimeout(400);
   }
+  await openGroup(host.page, 'scheduling');
   const jbh = host.page.getByTestId('set-joinBeforeHost');
   if (await jbh.isChecked()) await jbh.click();
   await host.page.waitForTimeout(800);
@@ -96,6 +101,7 @@ try {
   await admin.page.getByText('Saved').first().waitFor({ timeout: 10000 });
   await host.page.reload({ waitUntil: 'domcontentloaded' });
   await host.page.getByTestId('my-settings').waitFor();
+  await openGroup(host.page, 'meeting');
   check('a locked setting shows the lock and cannot be switched', (await host.page.getByTestId('ms-locked-reactions').isVisible()) && (await host.page.getByTestId('set-reactions').isDisabled()));
   const refused = await apiCall(host.page, 'PUT', '/api/v1/me/settings', { reactions: true });
   check('the server refuses a change of a locked setting', refused.status === 403, String(refused.status));

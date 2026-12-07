@@ -62,6 +62,8 @@
   .sh-admin-slot .adm-nav { position: static; inset: auto; width: auto; padding: 0; border: 0; background: none; box-shadow: none; }
   .sh-admin-slot .adm-nav ul { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
   .sh-admin-slot .adm-nav .dx-btn { justify-content: flex-start; width: 100%; min-height: 2.5rem; font-size: var(--text-sm); }
+  /* Long section names ("Bo'limlar (departamentlar)") wrap inside the panel instead of running past its edge. */
+  @media (min-width: 640px) { .sh-admin-slot .adm-nav .dx-btn { height: auto; padding-block: var(--space-2); text-align: start; white-space: normal; } .sh-admin-slot .adm-nav .dx-btn .dx-btn__label { min-width: 0; white-space: normal; overflow-wrap: anywhere; } }
   .sh .adm--embedded { min-height: 0; padding: var(--space-8) 0 var(--space-10); }
   .sh .adm--embedded .adm-content { min-width: 0; }
 

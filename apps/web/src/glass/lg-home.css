@@ -63,7 +63,7 @@
   :root[data-style='liquid-glass'] .hm-main { padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
   :root[data-style='liquid-glass'] .hm-greeting { font-size: var(--text-3xl); line-height: var(--leading-3xl); }
   /* Meeting tabs: three equal segments that fit the narrow capsule. */
-  :root[data-style='liquid-glass'] .hm-tabs .dx-tab { min-width: 0; padding-inline: var(--space-1); font-size: var(--text-xs); }
+  :root[data-style='liquid-glass'] .hm-tabs .dx-tab { min-width: 0; padding-inline: var(--space-1); font-size: var(--text-xs); white-space: normal; flex-wrap: wrap; justify-content: center; text-align: center; line-height: 1.2; }
   :root[data-style='liquid-glass'] .hm-tabs .hm-tab__count { padding: 0 var(--space-1); }
   :root[data-style='liquid-glass'] .dx-toasts { bottom: calc(env(safe-area-inset-bottom, 0rem) + 5.5rem); }
 }

@@ -103,7 +103,7 @@ describe('meeting tabs', () => {
 describe('Plan & Limits panel', () => {
   const trial = (over = {}) => ({ trial: true, expired: false, endsAt: new Date(LAB_NOW.getTime() + 4 * 86_400_000).toISOString(), maxParticipants: 10, maxMinutes: 30, ...over });
   it('shows days left and the trial limits for a trial organization', () => {
-    render(<HomeScreen {...props({ trial: trial() })} />);
+    render(<HomeScreen {...props({ trial: trial(), isAdmin: true })} />);
     const panel = screen.getByTestId('plan-panel');
     expect(within(panel).getByRole('heading', { level: 2 }).textContent).toBe('Plan & Limits');
     expect(within(panel).getByText('Free trial')).toBeTruthy();
@@ -119,14 +119,14 @@ describe('Plan & Limits panel', () => {
     expect(screen.getByTestId('plan-upgrade').getAttribute('href')).toBe('/#pricing');
     expect(screen.getByTestId('plan-contact').getAttribute('href')).toMatch(/^mailto:/);
   });
-  it('shows a member the limits but neither Upgrade nor Contact us (decision 34)', () => {
-    render(<HomeScreen {...props({ trial: trial(), isAdmin: false })} />);
-    expect(screen.getByTestId('plan-panel')).toBeTruthy();
+  it('shows a member nothing about plans: no panel, no trial banner, no Upgrade', () => {
+    render(<HomeScreen {...props({ trial: trial(), isAdmin: false, banner: { key: 'lnTrialEnds', n: 3 } })} />);
+    expect(screen.queryByTestId('plan-panel')).toBeNull();
+    expect(screen.queryByTestId('trial-reminder')).toBeNull();
     expect(screen.queryByTestId('plan-upgrade')).toBeNull();
-    expect(screen.queryByTestId('plan-contact')).toBeNull();
   });
   it('says the trial ended and omits limits the API did not send', () => {
-    render(<HomeScreen {...props({ trial: trial({ endsAt: new Date(LAB_NOW.getTime() - 1000).toISOString(), expired: true, maxMinutes: null }) })} />);
+    render(<HomeScreen {...props({ isAdmin: true, trial: trial({ endsAt: new Date(LAB_NOW.getTime() - 1000).toISOString(), expired: true, maxMinutes: null }) })} />);
     expect(within(screen.getByTestId('plan-panel')).getByText('Trial ended')).toBeTruthy();
     expect(screen.queryByTestId('plan-minutes')).toBeNull();
   });
@@ -137,10 +137,10 @@ describe('Plan & Limits panel', () => {
     expect(screen.queryByTestId('plan-panel')).toBeNull();
   });
   it('speaks Uzbek and Russian too', () => {
-    const { rerender } = render(<HomeScreen {...props({ lang: 'uz', trial: trial() })} />);
+    const { rerender } = render(<HomeScreen {...props({ lang: 'uz', isAdmin: true, trial: trial() })} />);
     expect(within(screen.getByTestId('plan-panel')).getByRole('heading').textContent).toBe('Reja va cheklovlar');
     expect(within(screen.getByTestId('plan-participants')).getByText('10')).toBeTruthy();
-    rerender(<HomeScreen {...props({ lang: 'ru', trial: trial() })} />);
+    rerender(<HomeScreen {...props({ lang: 'ru', isAdmin: true, trial: trial() })} />);
     expect(within(screen.getByTestId('plan-minutes')).getByText('30 мин')).toBeTruthy();
   });
 });

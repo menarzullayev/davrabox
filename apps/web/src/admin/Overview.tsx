@@ -30,8 +30,8 @@ export function Overview() {
       {!data && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
       {data && (
         <dl className="stats">
-          <div className="stat"><dt>{t(lang, 'admOrg')}</dt><dd>{data.org.name}</dd></div>
-          <div className="stat"><dt>{t(lang, 'admSlug')}</dt><dd className="code">{data.org.slug}</dd></div>
+          <div className="stat stat--text"><dt>{t(lang, 'admOrg')}</dt><dd>{data.org.name}</dd></div>
+          <div className="stat stat--text"><dt>{t(lang, 'admSlug')}</dt><dd className="code">{data.org.slug}</dd></div>
           <div className="stat"><dt>{t(lang, 'admUserCount')}</dt><dd>{data.users}</dd></div>
           <div className="stat">
             <dt>{t(lang, 'admSeats')}</dt>
