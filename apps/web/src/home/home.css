@@ -157,10 +157,12 @@
   /* ---- timeline ----------------------------------------------------------------------------------------------- */
   .hm-plan { margin-top: var(--space-8); }
   .hm-plan__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
-  .hm-plan__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-4); margin: var(--space-4) 0 0; }
-  .hm-plan__item { min-width: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-2); }
-  .hm-plan__item dt { color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); }
-  .hm-plan__item dd { margin: var(--space-1) 0 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
+  /* One row of small figures at every width: three stacked tiles made a narrow side card very tall. */
+  .hm-plan__list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: var(--space-2); margin: var(--space-3) 0 0; }
+  .hm-plan__item { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); }
+  /* The figure decides the column width (never wraps, "40 daqiqa" broke in two); a longer label is cut instead. */
+  .hm-plan__item dt { width: 0; min-width: 100%; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hm-plan__item dd { margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); font-weight: var(--weight-semibold); white-space: nowrap; }
   /* Phones: one row of bare figures. */
   @media (max-width: 640px) {
     .hm-card.hm-plan { padding: var(--space-4); }
@@ -204,6 +206,9 @@
   .hm-row[data-group='now'] .hm-row__dot { border-color: var(--gold); background: var(--gold); box-shadow: var(--glow-gold); }
   .hm-row[data-group='earlier'] .hm-row__dot { border-color: var(--border-strong); }
   .hm-row[data-group='earlier'] .hm-row__time { color: var(--text-muted); }
+  /* A group where no meeting has a start time: no clock column, no rail, just the cards. */
+  .hm-list[data-untimed] .hm-row { grid-template-columns: minmax(0, 1fr); }
+  .hm-list[data-untimed] :is(.hm-row__time, .hm-row__rail) { display: none; }
 
   .hm-row__card {
     display: flex;

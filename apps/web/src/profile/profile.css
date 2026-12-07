@@ -7,7 +7,10 @@
   .pf-head__body { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 14rem; }
   .pf-head__name { margin: 0; color: var(--text); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
   .pf-head__email { margin: 0; color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
-  .pf-form { display: grid; gap: var(--space-4); max-width: 32rem; }
+  /* Two fields a row where there is room: six full-width rows made the card long. */
+  .pf-form { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-5); max-width: 48rem; }
+  @container st (min-width: 30rem) { .pf-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pf-form > .pg-actions { grid-column: 1 / -1; }
   .pf-sub { margin: var(--space-4) 0 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
   .pf-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; }
   .pf-stack { align-items: flex-start; }
@@ -23,9 +26,20 @@
 
 /* "My settings" and the admin "Meeting settings" (settings package). */
 @layer dx {
-  .ms { display: grid; gap: var(--space-4); }
-  .ms-group { display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
-  .ms-item { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); }
+  .ms { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  /* Title and search share one line; the search keeps its label for readers and shows it as a placeholder. */
+  .ms-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .ms-head > .dx-field { flex: 0 1 18rem; }
+  .ms-head .dx-field__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ms-group { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+  /* My settings: the items sit two a row where there is room. */
+  .ms:not(.ms--admin) .ms-group { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  @container st (min-width: 40rem) { .ms:not(.ms--admin) .ms-group { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container st (min-width: 62rem) { .ms:not(.ms--admin) .ms-group { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .ms:not(.ms--admin) .ms-group > :is(legend, .dx-alert, .st-fields) { grid-column: 1 / -1; }
+  /* The open tab already names the group. */
+  .ms-tabs .ms-group > legend { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ms-item { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); }
   .ms-item[data-locked] { opacity: 0.85; }
   .ms-item--admin { grid-template-columns: minmax(0, 1fr); }
   @media (min-width: 960px) { .ms-item--admin { grid-template-columns: minmax(0, 1fr) auto; align-items: start; } }
