@@ -155,6 +155,12 @@
   .lb-tab:hover { color: var(--text); }
   .lb-tab[aria-current='page'] { background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-1); }
   .lb-tab:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
+  /* Phones: the tabs share the row equally and drop their icons, so all of them (Settings has four) are visible at once. */
+  @media (max-width: 479px) {
+    .lb-tabs { width: 100%; }
+    .lb-tab { flex: 1 1 0; justify-content: center; min-width: 0; padding-inline: var(--space-2); }
+    .lb-tab svg { display: none; }
+  }
   .lb-note { margin: 0 0 var(--space-4); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
 
   .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }

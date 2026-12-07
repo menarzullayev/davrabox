@@ -42,7 +42,7 @@ export function isHelpPath(pathname: string): boolean {
 }
 
 /** The addresses under /app the application has (its sections and the two public pages); anything else is "not found". */
-const APP_PAGES = ['', 'meetings', 'recordings', 'whiteboards', 'settings', 'devices', 'profile', 'signup', 'join-org'];
+const APP_PAGES = ['', 'meetings', 'recordings', 'whiteboards', 'settings', 'devices', 'profile', 'appearance', 'signup', 'join-org'];
 
 /**
  * Whether the site has a page at this address. Unknown addresses get the "not found" page instead of the application

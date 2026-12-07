@@ -8,6 +8,7 @@ import { Alert, Avatar, Badge, Button, Combobox, Dialog, IconCalendar, IconKey, 
 import { tx } from '../home/text';
 import { linkProvider, startKcAction, type KcAction } from '../auth';
 import { pathFor } from '../shell/nav';
+import { SettingsHead } from '../pages/SettingsHead';
 import { AvatarEditor, pickImage } from './AvatarEditor';
 import { dateTimeText, deviceTimeZone, setDisplay } from './display';
 import type { ProfileApi } from './profileApi';
@@ -57,9 +58,7 @@ export function ProfilePage(props: ProfilePageProps) {
 
   return (
     <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="profile-page">
-      <header className="pg-head">
-        <h1 className="pg-title">{tx(lang, 'pfTitle')}</h1>
-      </header>
+      <SettingsHead lang={lang} tab="profile" />
       <div className="pg-stack">
         <div data-testid="pf-visibility">
           <Alert tone="info">

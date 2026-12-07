@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
-import { IconCamera, IconChevronRight, Switch, type ThemeChoice } from '../ui';
+import { Switch, type ThemeChoice } from '../ui';
 import { AppearanceFields } from '../home/AppearanceFields';
 import { tx } from '../home/text';
-import { onLinkClick, pathFor } from '../shell/nav';
-import { MySettings, type SettingsApi } from '../settings/MySettings';
+import { GROUPS, MySettings, type SettingsApi } from '../settings/MySettings';
+import { SettingsHead } from './SettingsHead';
 
 export interface SettingsPageProps {
   lang: Lang;
@@ -12,23 +11,38 @@ export interface SettingsPageProps {
   theme: ThemeChoice;
   onTheme: (v: ThemeChoice) => void;
   relay: { value: boolean; onChange: (v: boolean) => void };
-  /** More groups (profile, my settings) are added by later packages. */
-  children?: ReactNode;
   /** "My settings" (server-side settings with organization locks). */
   settingsApi?: SettingsApi;
 }
 
-/** The "Settings" section: appearance, the firewall (relay-only) mode and the device check. */
-export function SettingsPage({ lang, onLang, theme, onTheme, relay, children, settingsApi }: SettingsPageProps) {
+const MEETING_GROUPS = GROUPS.filter((g) => g !== 'appearance');
+
+/** Settings → Meeting: the person's meeting settings (grouped, searchable) and the connection (relay-only) mode. */
+export function SettingsPage({ lang, onLang, theme, onTheme, relay, settingsApi }: SettingsPageProps) {
   return (
     <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="settings-page">
-      <header className="pg-head">
-        <h1 className="pg-title">{tx(lang, 'stTitle')}</h1>
-      </header>
+      <SettingsHead lang={lang} tab="settings" />
       <div className="pg-stack">
-        {children}
+        {settingsApi ? <MySettings lang={lang} api={settingsApi} theme={theme} onTheme={onTheme} onLang={onLang} only={MEETING_GROUPS} /> : null}
+        <section className="hm-card st-card" aria-labelledby="st-conn-h">
+          <h2 className="hm-card__title" id="st-conn-h">
+            {tx(lang, 'stConnection')}
+          </h2>
+          <Switch label={t(lang, 'relayMode')} hint={t(lang, 'relayHint')} checked={relay.value} data-testid="st-relay" onChange={(e) => relay.onChange(e.target.checked)} />
+        </section>
+      </div>
+    </main>
+  );
+}
+
+/** Settings → Appearance: language, theme and style (with the organization's locks when the server reports them). */
+export function AppearancePage({ lang, onLang, theme, onTheme, settingsApi }: Omit<SettingsPageProps, 'relay'>) {
+  return (
+    <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="appearance-page">
+      <SettingsHead lang={lang} tab="appearance" />
+      <div className="pg-stack">
         {settingsApi ? (
-          <MySettings lang={lang} api={settingsApi} theme={theme} onTheme={onTheme} onLang={onLang} />
+          <MySettings lang={lang} api={settingsApi} theme={theme} onTheme={onTheme} onLang={onLang} only={['appearance']} title={tx(lang, 'stAppearance')} />
         ) : (
           <section className="hm-card st-card" aria-labelledby="st-look-h">
             <h2 className="hm-card__title" id="st-look-h">
@@ -39,20 +53,6 @@ export function SettingsPage({ lang, onLang, theme, onTheme, relay, children, se
             </div>
           </section>
         )}
-        <section className="hm-card st-card" aria-labelledby="st-conn-h">
-          <h2 className="hm-card__title" id="st-conn-h">
-            {tx(lang, 'stConnection')}
-          </h2>
-          <Switch label={t(lang, 'relayMode')} hint={t(lang, 'relayHint')} checked={relay.value} data-testid="st-relay" onChange={(e) => relay.onChange(e.target.checked)} />
-          <a className="st-link" href={pathFor('devices')} data-testid="st-devices" onClick={(e) => onLinkClick(e, pathFor('devices'))}>
-            <IconCamera size={20} />
-            <span className="st-link__body">
-              <span className="st-link__title">{tx(lang, 'shDevices')}</span>
-              <span className="st-link__text">{tx(lang, 'stDevicesLead')}</span>
-            </span>
-            <IconChevronRight size={18} />
-          </a>
-        </section>
       </div>
     </main>
   );
