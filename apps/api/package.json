@@ -22,7 +22,7 @@
     "@sentry/node": "11.21.0",
     "argon2": "^0.45.2",
     "ioredis": "^6.1.0",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "livekit-server-sdk": "^2.9.0",
     "nodemailer": "10.6.1",
     "pg": "^8.13.1",
