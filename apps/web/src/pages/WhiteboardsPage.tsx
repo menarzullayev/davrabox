@@ -1,7 +1,8 @@
 import { Suspense, lazy, useState, type FormEvent } from 'react';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
-import { Alert, Button, Dialog, EmptyState, IconChevronLeft, IconEdit, IconPlus, IconTrash, TextField } from '../ui';
+import { Alert, Button, Dialog, IconChevronLeft, IconEdit, IconPlus, IconTrash, IconWhiteboard, TextField } from '../ui';
+import { LibraryHead } from './LibraryHead';
 import { tx } from '../home/text';
 import { createBoard, deleteBoard, listBoards, renameBoard, type BoardMeta } from './boards-store';
 import { dateText } from '../ui/dates';
@@ -69,33 +70,39 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
 
   return (
     <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="whiteboards-page">
-      <header className="pg-head">
-        <h1 className="pg-title">{tx(lang, 'bdTitle')}</h1>
-        <p className="pg-lead">{tx(lang, 'bdLead')}</p>
-        <div className="pg-actions">
+      <LibraryHead
+        lang={lang}
+        tab="whiteboards"
+        action={
           <Button variant="primary" icon={<IconPlus size={18} />} data-testid="bd-new" onClick={() => {
             setName('');
             setNaming({ mode: 'new' });
           }}>
             {tx(lang, 'bdNew')}
           </Button>
-        </div>
-      </header>
+        }
+      />
+      <p className="lb-note">{tx(lang, 'bdLead')}</p>
       {failed ? <Alert tone="danger">{tx(lang, 'bdSaveFailed')}</Alert> : null}
       {boards.length === 0 ? (
-        <div data-testid="bd-empty">
-          <EmptyState as="h2" title={tx(lang, 'bdEmpty')} description={tx(lang, 'bdEmptyHint')} />
-        </div>
+        <section className="lb-state" data-testid="bd-empty" aria-labelledby="bd-empty-h">
+          <span className="lb-state__icon" aria-hidden="true"><IconWhiteboard size={28} /></span>
+          <h2 className="lb-state__title" id="bd-empty-h">{tx(lang, 'bdEmpty')}</h2>
+          <p className="lb-state__text">{tx(lang, 'bdEmptyHint')}</p>
+        </section>
       ) : (
-        <ul className="pg-list">
+        <ul className="lb-grid">
           {boards.map((b) => (
-            <li key={b.id} className="pg-item" data-testid="bd-item">
-              <div className="pg-item__main">
-                <p className="pg-item__title">{b.name}</p>
-                <p className="pg-item__meta">{tx(lang, 'bdUpdated', { when: when(lang, b.updatedAt) })}</p>
+            <li key={b.id} className="lb-card" data-testid="bd-item">
+              <div className="lb-card__thumb" aria-hidden="true">
+                <IconWhiteboard size={28} />
               </div>
-              <div className="pg-item__actions">
-                <Button variant="secondary" size="sm" data-testid="bd-open" onClick={() => setOpen(b)}>
+              <div className="lb-card__body">
+                <p className="lb-card__title" title={b.name}>{b.name}</p>
+                <p className="lb-card__meta">{tx(lang, 'bdUpdated', { when: when(lang, b.updatedAt) })}</p>
+              </div>
+              <div className="lb-card__actions">
+                <Button variant="secondary" size="sm" data-testid="bd-open" aria-label={`${tx(lang, 'bdOpen')}: ${b.name}`} onClick={() => setOpen(b)}>
                   {tx(lang, 'bdOpen')}
                 </Button>
                 <Button variant="ghost" size="sm" icon={<IconEdit size={16} />} aria-label={`${tx(lang, 'bdRename')}: ${b.name}`} onClick={() => {

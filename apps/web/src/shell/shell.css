@@ -139,6 +139,47 @@
   .pg-title { margin: 0; color: var(--text); font-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.25rem); line-height: 1.15; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
   .pg-lead { margin: 0; max-width: 60ch; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
   .pg-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+
+  /* ---- Library (recordings + whiteboards) ---------------------------------------------------------------------- */
+  .lb-head { gap: var(--space-4); margin-bottom: var(--space-5); }
+  .lb-head__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-4); }
+  .lb-head__text { display: grid; gap: var(--space-1); min-width: 0; }
+  .lb-head__action { flex: none; }
+  .lb-tabs { display: flex; gap: var(--space-1); max-width: 100%; overflow-x: auto; padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface-2); justify-self: start; scrollbar-width: none; }
+  .lb-tab { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: 2.5rem; padding: 0 var(--space-4); border-radius: var(--radius-pill); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); text-decoration: none; transition: background-color var(--dur-1) var(--ease-standard), color var(--dur-1) var(--ease-standard); }
+  .lb-tab:hover { color: var(--text); }
+  .lb-tab[aria-current='page'] { background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-1); }
+  .lb-tab:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
+  .lb-note { margin: 0 0 var(--space-4); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
+
+  .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .lb-card { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; overflow: hidden; border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); transition: border-color var(--dur-1) var(--ease-standard); }
+  .lb-card:hover { border-color: var(--border-strong); }
+  .lb-card__thumb { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; margin: 0; padding: 0; border: 0; border-bottom: var(--border-w) solid var(--border); background: radial-gradient(120% 120% at 20% 0%, var(--accent-soft), transparent 60%), var(--surface-2); color: var(--accent); }
+  .lb-card__badge { position: absolute; inset: auto var(--space-2) var(--space-2) auto; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--surface-1); color: var(--text); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-semibold); }
+  .lb-card__body { display: grid; align-content: start; gap: var(--space-1); min-width: 0; padding: var(--space-3) var(--space-4) 0; }
+  .lb-card__title { margin: 0; overflow: hidden; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); font-weight: var(--weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+  .lb-card__meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
+  .lb-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-4) var(--space-4); }
+  .lb-card__actions > :first-child { margin-inline-end: auto; }
+  /* Phones: a row per item, the preview a small square on the left (full-width previews made each item a screen tall). */
+  @media (max-width: 639px) {
+    .lb-grid { gap: var(--space-2); }
+    .lb-card { grid-template-columns: 4.5rem minmax(0, 1fr); grid-template-rows: auto auto; }
+    .lb-card__thumb { grid-row: 1 / span 2; aspect-ratio: auto; border-bottom: 0; border-inline-end: var(--border-w) solid var(--border); }
+    .lb-card__badge { inset: auto auto var(--space-1) 50%; transform: translateX(-50%); }
+    .lb-card__body { padding: var(--space-3) var(--space-3) 0; }
+    .lb-card__actions { padding: var(--space-2) var(--space-3) var(--space-3); }
+  }
+
+  /* An empty or switched-off Library tab: a calm card in the middle of the page, with what to do next. */
+  .lb-state { display: grid; justify-items: center; gap: var(--space-2); max-width: 34rem; margin: var(--space-6) auto 0; padding: var(--space-8) var(--space-6); border: var(--border-w) dashed var(--border-strong); border-radius: var(--radius-xl); text-align: center; }
+  .lb-state__icon { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-bottom: var(--space-2); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
+  .lb-state__title { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
+  .lb-state__text { margin: 0; max-width: 28rem; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
+  .lb-how { display: grid; gap: var(--space-2); width: 100%; margin: var(--space-3) 0 0; padding: 0; list-style: none; text-align: start; }
+  .lb-how li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); }
+  .lb-how__n { display: grid; flex: none; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: var(--radius-pill); background: var(--accent); color: var(--text-on-accent); font-weight: var(--weight-bold); font-size: var(--text-xs); }
   .pg-stack { display: grid; gap: var(--space-6); }
   .pg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
   .pg-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }

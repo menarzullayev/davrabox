@@ -5,6 +5,7 @@ import {
   Button,
   IconChat,
   Dialog,
+  IconBook,
   IconCamera,
   IconChevronLeft,
   IconHelp,
@@ -12,12 +13,10 @@ import {
   IconLogout,
   IconMore,
   IconPlus,
-  IconRecord,
   IconSettings,
   IconShieldCheck,
   IconUser,
   IconCalendar,
-  IconWhiteboard,
   Logo,
   type IconComponent,
   type ThemeChoice,
@@ -65,8 +64,8 @@ interface Item {
 const MAIN: Item[] = [
   { id: 'home', label: 'shHome', icon: IconHome, testId: 'nav-home' },
   { id: 'meetings', label: 'shMeetings', icon: IconCalendar, testId: 'nav-meetings' },
-  { id: 'recordings', label: 'shRecordings', icon: IconRecord, testId: 'nav-recordings' },
-  { id: 'whiteboards', label: 'shWhiteboards', icon: IconWhiteboard, testId: 'nav-whiteboards' },
+  // Recordings and whiteboards are one Library (owner request); its tabs switch between the two addresses.
+  { id: 'recordings', label: 'shLibrary', icon: IconBook, testId: 'nav-library' },
   { id: 'settings', label: 'shSettings', icon: IconSettings, testId: 'nav-settings' },
   { id: 'profile', label: 'shProfile', icon: IconUser, testId: 'nav-profile', sub: true },
 ];
@@ -99,7 +98,7 @@ export function AppShell(props: AppShellProps) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [more, setMore] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false); // a stray tap on the icon must not end the session (decision 40)
-  const isCurrent = (id: AppSection) => current === id || (id === 'settings' && current === 'devices');
+  const isCurrent = (id: AppSection) => current === id || (id === 'settings' && current === 'devices') || (id === 'recordings' && current === 'whiteboards');
   // The phone tab bar has no Profile tab: Settings stays lit there.
   const tabCurrent = (id: AppSection) => isCurrent(id) || (id === 'settings' && current === 'profile');
 
@@ -220,10 +219,7 @@ export function AppShell(props: AppShellProps) {
         <Dialog open={more} onClose={() => setMore(false)} closeLabel={t(lang, 'uiClose')} title={t(lang, 'shMoreTitle')}>
           <ul className="sh-more" data-testid="more-sheet">
             <li>
-              <NavLink href={pathFor('recordings')} label={t(lang, 'shRecordings')} icon={IconRecord} current={current === 'recordings'} testId="more-recordings" onClick={() => setMore(false)} />
-            </li>
-            <li>
-              <NavLink href={pathFor('whiteboards')} label={t(lang, 'shWhiteboards')} icon={IconWhiteboard} current={current === 'whiteboards'} testId="more-whiteboards" onClick={() => setMore(false)} />
+              <NavLink href={pathFor('recordings')} label={t(lang, 'shLibrary')} icon={IconBook} current={current === 'recordings' || current === 'whiteboards'} testId="more-library" onClick={() => setMore(false)} />
             </li>
             <li>
               <NavLink href={pathFor('devices')} label={t(lang, 'shDevices')} icon={IconCamera} current={current === 'devices'} testId="more-devices" onClick={() => setMore(false)} />
