@@ -134,7 +134,7 @@ export default function HomeLab() {
   const changeLang = (l: Lang) => setPref('lang', l, { persist: false });
   const changeTheme = (v: ThemeChoice) => setPref('theme', v, { persist: false });
 
-  if (screen === 'signin') return <SignInScreen lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} onSignIn={() => undefined} />;
+  if (screen === 'signin') return <SignInScreen lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} onSignIn={() => undefined} onGuestJoin={async () => undefined} />;
   if (screen === 'loading') return <LoadingScreen lang={lang} />;
   if (screen === 'prejoin') return <PreJoin lang={lang} title="Haftalik yig‘ilish" onJoin={() => undefined} onCancel={() => undefined} />;
   if (screen === 'waiting') return <WaitingView lang={lang} code="30812345678" onCancel={() => undefined} />;
