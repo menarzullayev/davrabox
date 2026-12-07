@@ -19,12 +19,15 @@ export function Tooltip({ content, children, delay = 400, side = 'top' }: Toolti
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pop = useRef<HTMLSpanElement | null>(null);
   const [shift, setShift] = useState(0);
+  // The side actually used: a bubble that has no room above (a button at the top of the window) opens below, and back.
+  const [placed, setPlaced] = useState(side);
 
   useEffect(() => () => clearTimeout(timer.current), []);
   // Keep the bubble inside the screen: a button at the edge of a phone would otherwise push it off.
   useLayoutEffect(() => {
     if (!open) {
       setShift(0);
+      setPlaced(side);
       return;
     }
     const el = pop.current;
@@ -32,7 +35,8 @@ export function Tooltip({ content, children, delay = 400, side = 'top' }: Toolti
     const r = el.getBoundingClientRect();
     const margin = 8;
     setShift(r.left < margin ? margin - r.left : r.right > window.innerWidth - margin ? window.innerWidth - margin - r.right : 0);
-  }, [open, content]);
+    if (placed === 'top' && r.top < margin) setPlaced('bottom'); // one way only, so a tiny window cannot make it flicker
+  }, [open, content, side, placed]);
 
   const show = (immediate: boolean) => {
     clearTimeout(timer.current);
@@ -54,7 +58,7 @@ export function Tooltip({ content, children, delay = 400, side = 'top' }: Toolti
     <span className="dx-tip" onMouseEnter={() => show(false)} onMouseLeave={hide} onFocus={() => show(true)} onBlur={hide} onKeyDown={onKeyDown}>
       {cloneElement(children, { 'aria-describedby': open ? id : undefined })}
       {open ? (
-        <span ref={pop} className="dx-tip__pop" data-side={side} role="tooltip" id={id} style={shift ? { transform: `translateX(calc(-50% + ${shift}px))` } : undefined}>
+        <span ref={pop} className="dx-tip__pop" data-side={placed} role="tooltip" id={id} style={shift ? { transform: `translateX(calc(-50% + ${shift}px))` } : undefined}>
           <span className="dx-tip__bubble">{content}</span>
         </span>
       ) : null}
