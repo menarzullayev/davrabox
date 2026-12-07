@@ -115,6 +115,41 @@ const LAB_API: HomeApi = {
   connectionTest: async () => Promise.reject(new Error('lab')),
 };
 
+/** "My settings" with the server's catalog defaults, so the settings page shows its real layout in the lab. */
+const LAB_SETTINGS = (() => {
+  type I = import('../api').SettingItem;
+  const b = (key: string, group: I['group'], value: boolean): I => ({ key, group, type: 'bool', value, orgValue: value, locked: false });
+  const c = (key: string, group: I['group'], options: string[], value: string): I => ({ key, group, type: 'choice', options, value, orgValue: value, locked: false });
+  const items: I[] = [
+    b('waitingRoom', 'security', true), b('requirePasscode', 'security', false), c('guestMode', 'security', ['off', 'waiting_room'], 'off'),
+    b('embedPasscode', 'security', true), b('rejoinAfterRemoval', 'security', false), b('e2ee', 'security', false),
+    b('hostVideo', 'scheduling', true), b('participantVideo', 'scheduling', true), b('muteOnJoin', 'scheduling', false), b('joinBeforeHost', 'scheduling', true), b('personalRoomInstant', 'scheduling', false),
+    c('chat', 'meeting', ['off', 'host', 'everyone'], 'everyone'), b('privateChat', 'meeting', true), b('fileSending', 'meeting', true), c('screenShare', 'meeting', ['host', 'all'], 'host'),
+    b('noShareWithGuests', 'meeting', false), b('reactions', 'meeting', true), b('activities', 'meeting', true), b('rename', 'meeting', false), b('joinLeaveSound', 'meeting', false),
+    b('emailLobby', 'notifications', true), b('emailCancelled', 'notifications', true), b('emailNewDevice', 'notifications', true),
+    c('theme', 'appearance', ['system', 'light', 'dark'], 'system'),
+  ];
+  const view = { items, recordingEnabled: false, mailEnabled: true };
+  return { load: async () => view, save: async () => view };
+})();
+
+/** The profile page with a sample person, for the same reason. */
+const LAB_PROFILE: import('../profile/profileApi').ProfileApi = (() => {
+  const profile = {
+    name: 'Alisher Narzullayev', email: 'alisher@example.test', jobTitle: null, departmentId: null, department: null, phone: null,
+    timeZone: 'Asia/Tashkent', dateFormat: null, timeFormat: '24h' as const, avatarUrl: null, departments: [{ id: 'd1', name: 'Moliya' }],
+  };
+  const security = {
+    password: true, totp: [], passkeys: [], links: [], providers: [],
+    sessions: [{ id: 's1', current: true, start: null, lastAccess: null, device: 'Windows', browser: 'Chrome', city: 'Toshkent', country: 'UZ', ip: null }],
+  };
+  return {
+    profile: async () => profile, save: async () => profile, uploadAvatar: async () => ({ avatarUrl: '' }), removeAvatar: async () => undefined,
+    security: async () => security, endSession: async () => undefined, endAllSessions: async () => undefined, unlink: async () => undefined,
+    calendars: async () => [], connectCalendar: async () => ({ url: '' }), disconnectCalendar: async () => undefined,
+  };
+})();
+
 export default function HomeLab() {
   const q = useMemo(() => new URLSearchParams(location.search), []);
   const screen = q.get('screen');
@@ -143,6 +178,8 @@ export default function HomeLab() {
   return (
     <HomeScreen
       lang={lang}
+      settingsApi={LAB_SETTINGS}
+      profileApi={LAB_PROFILE}
       onCancelMeeting={async () => undefined}
       onEditMeeting={async () => undefined}
       onLang={changeLang}
