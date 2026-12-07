@@ -158,11 +158,19 @@ export function loadLang(lang: Lang): Promise<void> {
   if (loaded.has(lang)) return Promise.resolve();
   let p = loading.get(lang);
   if (!p) {
-    p = (lang === 'ru' ? import('./i18n.ru').then((m) => m.ru) : import('./i18n.en').then((m) => m.en)).then(
-      (dict) => {
-        dictionaries[lang] = dict;
-        loaded.add(lang);
-      },
+    // Each language writes its own named slot (never a property chosen by the caller's value).
+    p = (
+      lang === 'ru'
+        ? import('./i18n.ru').then((m) => {
+            dictionaries.ru = m.ru;
+            loaded.add('ru');
+          })
+        : import('./i18n.en').then((m) => {
+            dictionaries.en = m.en;
+            loaded.add('en');
+          })
+    ).then(
+      () => undefined,
       (err: unknown) => {
         loading.delete(lang); // a failed chunk (offline, new deploy) can be tried again
         throw err;
