@@ -3,6 +3,8 @@ import { BootScreen } from './ui/BootScreen';
 import { AppErrorBoundary, NotFound } from './ui/PageProblem';
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
+import { loadLang } from './i18n';
+import { getPrefs } from './prefs/store';
 import { isHelpPath, isJoinOrgPath, isKnownPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyJoinRedirect } from './routes';
 import '@davrabox/design-tokens/tokens.css';
 import './fonts.css';
@@ -71,7 +73,8 @@ watchForUpdates(); // a page left open picks up a new deploy when the person ret
 watchGlass(); // liquid-glass style only: refraction filters and automatic degradation (does nothing in the other styles)
 installKeyboardInset(); // phone browsers that do not resize the layout for the keyboard: sheets read --kb-inset
 
-createRoot(document.getElementById('root')!).render(
+const mount = () =>
+  createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary>
     {isCallLab && CallLab ? (
@@ -120,3 +123,6 @@ createRoot(document.getElementById('root')!).render(
     </AppErrorBoundary>
   </StrictMode>,
 );
+
+// The page's language is loaded before the first paint (Uzbek is built in; Russian and English are their own chunks).
+loadLang(getPrefs().lang).then(mount, mount);

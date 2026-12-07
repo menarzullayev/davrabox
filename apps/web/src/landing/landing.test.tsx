@@ -2,7 +2,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dictionaries, type Lang } from '../i18n';
-import { landingEn, landingRu, landingUz } from './i18n-landing';
+import { landingUz } from './i18n-landing';
+import { landingRu } from './i18n-landing.ru';
+import { landingEn } from './i18n-landing.en';
 import Landing from './Landing';
 import { pickOption } from '../ui/testing';
 

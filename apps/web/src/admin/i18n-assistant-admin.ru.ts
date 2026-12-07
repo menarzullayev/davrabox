@@ -1,0 +1,30 @@
+// Russian strings of i18n-assistant-admin.ts, loaded only when that language is chosen (see loadLang in i18n.ts).
+import type { admAsUz } from './i18n-assistant-admin';
+
+export const admAsRu: Record<keyof typeof admAsUz, string> = {
+  admAssistant: 'Переписка помощника',
+  admAsLead: 'Вопросы к публичному чат-помощнику. Удаляются автоматически через 30 дней; телефоны, почта и номера карт скрыты до сохранения. Видит только владелец платформы.',
+  admAsToday: 'Сегодня (UTC)',
+  admAsLlm: 'Языковая модель',
+  admAsLlmNone: 'нет (только FAQ)',
+  admAsCalls: 'Запросы к модели',
+  admAsCost: 'Расход за сегодня',
+  admAsCap: 'дневной лимит {cap}',
+  admAsEmpty: 'Пока нет разговоров.',
+  admAsWhen: 'Последнее сообщение',
+  admAsLang: 'Язык',
+  admAsPage: 'Страница',
+  admAsCount: 'Сообщений',
+  admAsFirst: 'Первый вопрос',
+  admAsOpen: 'Открыть',
+  admAsDelete: 'Удалить',
+  admAsDeleteTitle: 'Удалить разговор',
+  admAsDeleteText: 'Разговор и все его сообщения будут удалены навсегда. Это нельзя отменить.',
+  admAsMore: 'Загрузить ещё',
+  admAsUser: 'Пользователь',
+  admAsBot: 'Помощник',
+  admAsSrc_faq: 'FAQ',
+  admAsSrc_llm: 'Модель',
+  admAsSrc_fallback: 'Запасной ответ',
+  admAsSrc_refusal: 'Не по теме',
+};

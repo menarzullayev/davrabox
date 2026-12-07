@@ -1,0 +1,30 @@
+// English strings of i18n-assistant-admin.ts, loaded only when that language is chosen (see loadLang in i18n.ts).
+import type { admAsUz } from './i18n-assistant-admin';
+
+export const admAsEn: Record<keyof typeof admAsUz, string> = {
+  admAssistant: 'Assistant conversations',
+  admAsLead: 'Questions asked to the public help assistant. Deleted automatically after 30 days; phone numbers, e-mail addresses and card numbers were masked before storing. Only the platform owner sees this.',
+  admAsToday: 'Today (UTC)',
+  admAsLlm: 'Language model',
+  admAsLlmNone: 'none (FAQ only)',
+  admAsCalls: 'Model requests',
+  admAsCost: 'Spend today',
+  admAsCap: 'daily cap {cap}',
+  admAsEmpty: 'No conversations yet.',
+  admAsWhen: 'Last message',
+  admAsLang: 'Language',
+  admAsPage: 'Page',
+  admAsCount: 'Messages',
+  admAsFirst: 'First question',
+  admAsOpen: 'Open',
+  admAsDelete: 'Delete',
+  admAsDeleteTitle: 'Delete conversation',
+  admAsDeleteText: 'The conversation and all its messages are deleted for good. This cannot be undone.',
+  admAsMore: 'Load more',
+  admAsUser: 'User',
+  admAsBot: 'Assistant',
+  admAsSrc_faq: 'FAQ',
+  admAsSrc_llm: 'Model',
+  admAsSrc_fallback: 'Fallback',
+  admAsSrc_refusal: 'Off-topic',
+};

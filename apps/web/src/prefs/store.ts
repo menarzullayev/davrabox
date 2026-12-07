@@ -2,7 +2,7 @@
 // reading, validating, saving, applying to <html> (lang, data-theme, data-style, data-density, theme-color) and following
 // changes made in another tab all happen here. Screens only read it (usePrefs) and call set().
 import { useSyncExternalStore } from 'react';
-import { detectLang, type Lang } from '../i18n';
+import { detectLang, isLangLoaded, loadLang, type Lang } from '../i18n';
 import { DEFAULTS, isDensity, isLang, isStyle, isTheme, themeColorFor, type DensityId, type StyleId, type ThemeChoice } from './options';
 
 export interface Prefs {
@@ -84,6 +84,11 @@ export function getPrefs(): Prefs {
 export function setPref<K extends Key>(key: K, value: Prefs[K], opts: { persist?: boolean } = {}): void {
   const valid = key === 'lang' ? isLang(value) : key === 'theme' ? isTheme(value) : key === 'style' ? isStyle(value) : isDensity(value);
   if (!valid) return;
+  // Russian and English text are loaded on first use: switch once the words are here (a failed load keeps the language).
+  if (key === 'lang' && !isLangLoaded(value as Lang)) {
+    loadLang(value as Lang).then(() => setPref(key, value, opts), () => undefined);
+    return;
+  }
   const cur = getPrefs();
   if (cur[key] === value) {
     // An explicit choice equal to the detected default is still a choice: remember it (nothing else changes).
@@ -115,6 +120,10 @@ function onStorage(e: StorageEvent): void {
   const next: Prefs[Key] =
     key === 'lang' ? (isLang(v) ? v : detectLang()) : key === 'theme' ? (isTheme(v) ? v : DEFAULTS.theme) : key === 'style' ? (isStyle(v) ? v : DEFAULTS.style) : isDensity(v) ? v : DEFAULTS.density;
   if (next === state[key]) return;
+  if (key === 'lang' && !isLangLoaded(next as Lang)) {
+    loadLang(next as Lang).then(() => onStorage(e), () => undefined);
+    return;
+  }
   state = { ...state, [key]: next };
   apply(state);
   emit();

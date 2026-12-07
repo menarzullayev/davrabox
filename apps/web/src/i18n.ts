@@ -1,19 +1,19 @@
-import { adminEn, adminRu, adminUz } from './admin/i18n-admin';
-import { homeEn, homeRu, homeUz } from './home/i18n-home';
-import { shellEn, shellRu, shellUz } from './shell/i18n-shell';
-import { profileEn, profileRu, profileUz } from './profile/i18n-profile';
-import { settingsEn, settingsRu, settingsUz } from './settings/i18n-settings';
-import { callEn, callRu, callUz } from './call/i18n-call';
-import { featEn, featRu, featUz } from './call/i18n-features';
-import { landingEn, landingRu, landingUz } from './landing/i18n-landing';
-import { integrationsEn, integrationsRu, integrationsUz } from './admin/i18n-integrations';
-import { calEn, calRu, calUz } from './calendar/i18n-calendar';
-import { platformEn, platformRu, platformUz } from './platform/i18n-platform';
-import { byokEn, byokRu, byokUz } from './admin/i18n-byok';
-import { e2eeEn, e2eeRu, e2eeUz } from './e2ee/i18n-e2ee';
-import { privacyEn, privacyRu, privacyUz } from './privacy/i18n-privacy';
-import { helpEn, helpRu, helpUz } from './help/i18n-help';
-import { admAsEn, admAsRu, admAsUz } from './admin/i18n-assistant-admin';
+import { adminUz } from './admin/i18n-admin';
+import { homeUz } from './home/i18n-home';
+import { shellUz } from './shell/i18n-shell';
+import { profileUz } from './profile/i18n-profile';
+import { settingsUz } from './settings/i18n-settings';
+import { callUz } from './call/i18n-call';
+import { featUz } from './call/i18n-features';
+import { landingUz } from './landing/i18n-landing';
+import { integrationsUz } from './admin/i18n-integrations';
+import { calUz } from './calendar/i18n-calendar';
+import { platformUz } from './platform/i18n-platform';
+import { byokUz } from './admin/i18n-byok';
+import { e2eeUz } from './e2ee/i18n-e2ee';
+import { privacyUz } from './privacy/i18n-privacy';
+import { helpUz } from './help/i18n-help';
+import { admAsUz } from './admin/i18n-assistant-admin';
 
 export type Lang = 'uz' | 'ru' | 'en';
 
@@ -141,249 +141,37 @@ const uz = {
 
 export type Key = keyof typeof uz;
 
-const ru: Record<Key, string> = {
-  appName: 'DavraBox',
-  signIn: 'Войти',
-  signOut: 'Выйти',
-  pbNotFoundTitle: 'Такой страницы нет',
-  pbNotFoundBody: 'Ссылка неверна, или страница была перенесена.',
-  pbBrokenTitle: 'Что-то пошло не так',
-  pbBrokenBody: 'Не удалось показать страницу. Перезагрузите её — ваши данные на месте.',
-  pbReload: 'Перезагрузить',
-  pbHome: 'На главную',
-  authSessionEnded: 'Сеанс завершён. Войдите снова, чтобы продолжить.',
-  authSignInFailed: 'Не удалось войти. Проверьте интернет и попробуйте снова.',
-  signingIn: 'Выполняется вход…',
-  meetings: 'Встречи',
-  newMeeting: 'Новая встреча',
-  title: 'Тема',
-  passcode: 'Пароль (необязательно)',
-  create: 'Создать',
-  join: 'Присоединиться',
-  code: 'Код встречи',
-  passcodeRequired: 'Пароль',
-  mic: 'Микрофон',
-  camera: 'Камера',
-  share: 'Показать экран',
-  stopShare: 'Остановить показ',
-  leave: 'Покинуть',
-  you: 'Вы',
-  errWrongPasscode: 'Неверный пароль',
-  errNotFound: 'Встреча не найдена',
-  errLocked: 'Встреча закрыта',
-  errTooMany: 'Слишком много попыток, попробуйте позже',
-  errGeneric: 'Произошла ошибка',
-  errMedia: 'Нет доступа к камере или микрофону',
-  errMediaBusy: 'Не удалось запустить камеру. Закройте другие приложения, которые её используют, и повторите.',
-  errMediaNone: 'Камера или микрофон не найдены. Подключите устройство или войдите без них.',
-  hostBadge: 'Хост',
-  lang: 'Язык',
-  waitingRoom: 'Комната ожидания',
-  cancel: 'Отмена',
-  lockMeeting: 'Закрыть встречу',
-  requests: 'Запросы на вход',
-  admit: 'Впустить',
-  deny: 'Отклонить',
-  muteAudio: 'Выключить звук',
-  removeFromMeeting: 'Удалить из встречи',
-  leaveConfirmTitle: 'Выйти из звонка?',
-  leaveConfirmBody: 'Вы выйдете из звонка.',
-  leaveHostBody: 'Если вы выйдете, остальные продолжат разговор. Если завершить встречу для всех, все участники будут отключены.',
-  endForAll: 'Завершить для всех',
-  meetingEndedByHost: 'Организатор завершил встречу для всех.',
-  callRemoved: 'Организатор удалил вас из встречи.',
-  callDuplicate: 'Вы вошли с этой учётной записью на другом устройстве или в другой вкладке, поэтому здесь подключение закрыто.',
-  callLost: 'Связь со встречей потеряна. Попробуйте войти снова.',
-  leaveStay: 'Остаться',
-  removeConfirmTitle: 'Удалить участника из встречи?',
-  removeConfirmBody: 'Он будет отключён и не сможет вернуться:',
-  errDenied: 'Хост отклонил ваш запрос',
-  errRemoved: 'Вы удалены из этой встречи',
-  chat: 'Чат',
-  chatPlaceholder: 'Напишите сообщение…',
-  send: 'Отправить',
-  toEveryone: 'Всем',
-  privateTag: 'личное',
-  privateTo: 'личное →',
-  raiseHand: 'Поднять руку',
-  lowerHand: 'Опустить руку',
-  reactions: 'Реакции',
-  noiseSuppression: 'Шумоподавление',
-  blurBackground: 'Размыть фон',
-  errBlur: 'Не удалось размыть фон (браузер не поддерживает)',
-  cohostBadge: 'Соорганизатор',
-  makeCohost: 'Назначить соорганизатором',
-  dismissCohost: 'Снять соорганизатора',
-  attach: 'Прикрепить файл',
-  errFilesOff: 'Обмен файлами в этой среде не включён',
-  errFileVirus: 'Файл отклонён антивирусом',
-  errFileScanDown: 'Антивирус сейчас недоступен, файл не сохранён. Попробуйте чуть позже.',
-  attachPhoto: 'Отправить фото',
-  imgOpen: 'Увеличить фото',
-  imgSave: 'Скачать',
-  errFileType: 'Этот тип файлов запрещён',
-  errFileSize: 'Файл слишком большой (до 25 МБ)',
-  relayMode: 'Режим за брандмауэром',
-  relayHint: 'Весь звук и видео идут через TURN-ретранслятор (для сетей, где заблокирован прямой UDP)',
-  ...adminRu,
-  uiClose: 'Закрыть',
-  uiDismiss: 'Закрыть уведомление',
-  uiLoading: 'Загрузка…',
-  uiConnecting: 'Подключение к встрече…',
-  uiOptional: '(необязательно)',
-  uiCopied: 'Скопировано',
-  uiShowPassword: 'Показать пароль',
-  uiHidePassword: 'Скрыть пароль',
-  clAppearance: 'Язык и оформление',
-  dtDone: 'Готово',
-  dtClear: 'Очистить',
-  dtPrev: 'Предыдущий месяц',
-  dtNext: 'Следующий месяц',
-  dtHour: 'Часы',
-  dtMinute: 'Минуты',
-  dtEmpty: 'Не выбрано',
-  uiTheme: 'Оформление',
-  uiThemeDark: 'Тёмная',
-  uiThemeLight: 'Светлая',
-  ...homeRu,
-  ...shellRu,
-  ...profileRu,
-  ...settingsRu,
-  ...callRu,
-  ...featRu,
-  ...landingRu,
-  ...helpRu,
-  ...admAsRu,
-  ...integrationsRu,
-  ...byokRu,
-  ...calRu,
-  ...platformRu,
-  ...e2eeRu,
-  ...privacyRu,
-};
+/**
+ * Uzbek is built in (the default and the source of the key list); Russian and English are separate chunks loaded when that
+ * language is first needed: `loadLang` before the first render (main.tsx) and before a switch (prefs/store.ts). Until then
+ * their slot holds the Uzbek text, so `t` never returns undefined.
+ */
+export const dictionaries: Record<Lang, Record<Key, string>> = { uz, ru: uz, en: uz };
+const loaded = new Set<Lang>(['uz']);
+const loading = new Map<Lang, Promise<void>>();
 
-const en: Record<Key, string> = {
-  appName: 'DavraBox',
-  signIn: 'Sign in',
-  signOut: 'Sign out',
-  pbNotFoundTitle: 'This page does not exist',
-  pbNotFoundBody: 'The link may be wrong, or the page has moved.',
-  pbBrokenTitle: 'Something went wrong',
-  pbBrokenBody: 'The page could not be shown. Reload it — your data is safe.',
-  pbReload: 'Reload',
-  pbHome: 'Go to home',
-  authSessionEnded: 'Your session ended. Sign in again to continue.',
-  authSignInFailed: 'Could not sign in. Check your connection and try again.',
-  signingIn: 'Signing in…',
-  meetings: 'Meetings',
-  newMeeting: 'New meeting',
-  title: 'Title',
-  passcode: 'Passcode (optional)',
-  create: 'Create',
-  join: 'Join',
-  code: 'Meeting code',
-  passcodeRequired: 'Passcode',
-  mic: 'Microphone',
-  camera: 'Camera',
-  share: 'Share screen',
-  stopShare: 'Stop sharing',
-  leave: 'Leave',
-  you: 'You',
-  errWrongPasscode: 'Wrong passcode',
-  errNotFound: 'Meeting not found',
-  errLocked: 'Meeting is locked',
-  errTooMany: 'Too many attempts, try again later',
-  errGeneric: 'Something went wrong',
-  errMedia: 'Camera or microphone access was denied',
-  errMediaBusy: 'The camera could not start. Close other apps that are using it and try again.',
-  errMediaNone: 'No camera or microphone was found. Connect one, or join without them.',
-  hostBadge: 'Host',
-  lang: 'Language',
-  waitingRoom: 'Waiting room',
-  cancel: 'Cancel',
-  lockMeeting: 'Lock meeting',
-  requests: 'Join requests',
-  admit: 'Admit',
-  deny: 'Deny',
-  muteAudio: 'Mute',
-  removeFromMeeting: 'Remove',
-  leaveConfirmTitle: 'Leave the call?',
-  leaveConfirmBody: 'You will leave the call.',
-  leaveHostBody: 'If you leave, the others can carry on. If you end the meeting for everyone, all participants are disconnected.',
-  endForAll: 'End for everyone',
-  meetingEndedByHost: 'The host ended the meeting for everyone.',
-  callRemoved: 'The host removed you from the meeting.',
-  callDuplicate: 'You joined with this account on another device or tab, so this connection was closed.',
-  callLost: 'The connection to the meeting was lost. Try joining again.',
-  leaveStay: 'Stay',
-  removeConfirmTitle: 'Remove this participant?',
-  removeConfirmBody: 'They will be disconnected and cannot rejoin:',
-  errDenied: 'The host declined your request',
-  errRemoved: 'You were removed from this meeting',
-  chat: 'Chat',
-  chatPlaceholder: 'Type a message…',
-  send: 'Send',
-  toEveryone: 'Everyone',
-  privateTag: 'private',
-  privateTo: 'private →',
-  raiseHand: 'Raise hand',
-  lowerHand: 'Lower hand',
-  reactions: 'Reactions',
-  noiseSuppression: 'Noise suppression',
-  blurBackground: 'Blur background',
-  errBlur: 'Could not blur the background (not supported by this browser)',
-  cohostBadge: 'Co-host',
-  makeCohost: 'Make co-host',
-  dismissCohost: 'Remove co-host',
-  attach: 'Attach a file',
-  errFilesOff: 'File sharing is not enabled in this environment',
-  errFileVirus: 'The file was rejected by the antivirus',
-  errFileScanDown: 'The antivirus is not available right now, so the file was not saved. Try again in a moment.',
-  attachPhoto: 'Send a photo',
-  imgOpen: 'Enlarge the picture',
-  imgSave: 'Download',
-  errFileType: 'This file type is not allowed',
-  errFileSize: 'File is too large (up to 25 MB)',
-  relayMode: 'Firewall mode',
-  relayHint: 'All audio and video go through the TURN relay (for networks that block direct UDP)',
-  ...adminEn,
-  uiClose: 'Close',
-  uiDismiss: 'Dismiss message',
-  uiLoading: 'Loading…',
-  uiConnecting: 'Connecting to the meeting…',
-  uiOptional: '(optional)',
-  uiCopied: 'Copied',
-  uiShowPassword: 'Show password',
-  uiHidePassword: 'Hide password',
-  clAppearance: 'Language and appearance',
-  dtDone: 'Done',
-  dtClear: 'Clear',
-  dtPrev: 'Previous month',
-  dtNext: 'Next month',
-  dtHour: 'Hour',
-  dtMinute: 'Minute',
-  dtEmpty: 'Not set',
-  uiTheme: 'Appearance',
-  uiThemeDark: 'Dark',
-  uiThemeLight: 'Light',
-  ...homeEn,
-  ...shellEn,
-  ...profileEn,
-  ...settingsEn,
-  ...callEn,
-  ...featEn,
-  ...landingEn,
-  ...helpEn,
-  ...admAsEn,
-  ...integrationsEn,
-  ...byokEn,
-  ...calEn,
-  ...platformEn,
-  ...e2eeEn,
-  ...privacyEn,
-};
+export function isLangLoaded(lang: Lang): boolean {
+  return loaded.has(lang);
+}
 
-export const dictionaries: Record<Lang, Record<Key, string>> = { uz, ru, en };
+export function loadLang(lang: Lang): Promise<void> {
+  if (loaded.has(lang)) return Promise.resolve();
+  let p = loading.get(lang);
+  if (!p) {
+    p = (lang === 'ru' ? import('./i18n.ru').then((m) => m.ru) : import('./i18n.en').then((m) => m.en)).then(
+      (dict) => {
+        dictionaries[lang] = dict;
+        loaded.add(lang);
+      },
+      (err: unknown) => {
+        loading.delete(lang); // a failed chunk (offline, new deploy) can be tried again
+        throw err;
+      },
+    );
+    loading.set(lang, p);
+  }
+  return p;
+}
 
 export function t(lang: Lang, key: Key): string {
   return dictionaries[lang][key];
