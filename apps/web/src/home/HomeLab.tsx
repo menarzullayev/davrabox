@@ -110,7 +110,23 @@ const LAB_API: HomeApi = {
       { id: 'a2', meetingCode: '41234567890', title: 'Alisher — shaxsiy xona', personal: true, isHost: true, startedAt: '2026-11-22T12:00:00Z', endedAt: '2026-11-22T12:18:00Z', durationSeconds: 18 * 60, participants: 2, guests: 0, peak: 2, files: 0, recordings: 0 },
     ],
   }),
-  myRecordings: async () => ({ enabled: false, items: [] }),
+  // ?rec=on shows sample recordings, ?rec=empty an empty but enabled list; otherwise recording is off (the server default).
+  myRecordings: async () => {
+    const rec = new URLSearchParams(location.search).get('rec');
+    if (rec !== 'on') return { enabled: rec === 'empty', items: [] };
+    const at = (d: number, h: number, mins: number) => {
+      const start = new Date(Date.UTC(2026, 10, 20 + d, h, 0));
+      return { startedAt: start.toISOString(), endedAt: new Date(start.getTime() + mins * 60_000).toISOString() };
+    };
+    return {
+      enabled: true,
+      items: [
+        { id: 'r1', meetingCode: '30008021947', title: 'Haftalik yig‘ilish', ...at(3, 9, 47), sizeBytes: 182_000_000 },
+        { id: 'r2', meetingCode: '41234567890', title: 'Mijoz bilan taqdimot', ...at(2, 14, 32), sizeBytes: 96_000_000 },
+        { id: 'r3', meetingCode: '30032087788', title: 'Dizayn ko‘rib chiqish — yangi bosh sahifa', ...at(1, 11, 18), sizeBytes: 54_000_000 },
+      ],
+    };
+  },
   downloadRecording: async () => new Blob(),
   connectionTest: async () => Promise.reject(new Error('lab')),
 };

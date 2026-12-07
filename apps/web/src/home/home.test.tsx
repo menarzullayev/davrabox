@@ -373,7 +373,7 @@ describe('phone tab bar of the shell (every style; liquid-glass makes it a float
     expect(location.pathname).toBe('/app/settings');
     fireEvent.click(within(bar).getByTestId('tab-more'));
     const sheet = await screen.findByTestId('more-sheet');
-    expect(within(sheet).getByTestId('more-recordings').getAttribute('href')).toBe('/app/recordings');
+    expect(within(sheet).getByTestId('more-library').getAttribute('href')).toBe('/app/recordings');
     expect(within(sheet).getByTestId('more-devices').getAttribute('href')).toBe('/app/devices');
     history.replaceState({}, '', '/app');
   });

@@ -2,11 +2,19 @@ import { useEffect, useState } from 'react';
 import type { MyRecording } from '../api';
 import type { Lang } from '../i18n';
 import { dateTimeText } from '../profile/display';
-import { Alert, Button, IconDownload, Skeleton, useToast } from '../ui';
+import { Alert, Button, IconDownload, IconLock, IconRecord, Skeleton, useToast } from '../ui';
+import { LibraryHead } from './LibraryHead';
 import type { HomeApi } from '../home/homeApi';
 import { formatCode } from '../home/logic';
 import { tx } from '../home/text';
 import { fileBase, saveBlob } from '../call/download';
+
+/** Whole minutes between start and end, when the recording has an end. */
+export function recordingMinutes(r: Pick<MyRecording, 'startedAt' | 'endedAt'>): number | null {
+  if (!r.endedAt) return null;
+  const ms = Date.parse(r.endedAt) - Date.parse(r.startedAt);
+  return Number.isFinite(ms) && ms > 0 ? Math.max(1, Math.round(ms / 60_000)) : null;
+}
 
 /** Date and time in the person's chosen zone and formats (profile). */
 function when(lang: Lang, iso: string): string {
@@ -44,19 +52,41 @@ export function RecordingsPage({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
     }
   };
 
+  const how = (
+    <ol className="lb-how" aria-label={tx(lang, 'rcHowTitle')}>
+      {(['rcHow1', 'rcHow2', 'rcHow3'] as const).map((k, i) => (
+        <li key={k}>
+          <span className="lb-how__n" aria-hidden="true">{i + 1}</span>
+          <span>{tx(lang, k)}</span>
+        </li>
+      ))}
+    </ol>
+  );
   return (
     <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="recordings-page">
-      <header className="pg-head">
-        <h1 className="pg-title">{tx(lang, 'rcTitle')}</h1>
-        <p className="pg-lead">{tx(lang, 'rcLead')}</p>
-      </header>
+      <LibraryHead lang={lang} tab="recordings" />
       {failed ? (
         <Alert tone="danger">{tx(lang, 'rcLoadFailed')}</Alert>
       ) : !data ? (
-        <div className="hm-skeletons" aria-busy="true">
-          <Skeleton height="3.5rem" />
-          <Skeleton height="3.5rem" />
+        <div className="lb-grid" aria-busy="true">
+          <Skeleton height="9rem" />
+          <Skeleton height="9rem" />
+          <Skeleton height="9rem" />
         </div>
+      ) : !data.enabled && data.items.length === 0 ? (
+        // Switched off on the server: say so as the page's state, not as a lone banner over an empty page.
+        <section className="lb-state" data-testid="rc-off" aria-labelledby="rc-off-h">
+          <span className="lb-state__icon" aria-hidden="true"><IconLock size={28} /></span>
+          <h2 className="lb-state__title" id="rc-off-h">{tx(lang, 'rcOffTitle')}</h2>
+          <p className="lb-state__text">{tx(lang, 'rcOff')}</p>
+        </section>
+      ) : data.items.length === 0 ? (
+        <section className="lb-state" data-testid="rc-empty" aria-labelledby="rc-empty-h">
+          <span className="lb-state__icon" aria-hidden="true"><IconRecord size={28} /></span>
+          <h2 className="lb-state__title" id="rc-empty-h">{tx(lang, 'rcEmpty')}</h2>
+          <p className="lb-state__text">{tx(lang, 'rcHowTitle')}</p>
+          {how}
+        </section>
       ) : (
         <div className="pg-stack">
           {!data.enabled ? (
@@ -64,33 +94,32 @@ export function RecordingsPage({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
               <Alert tone="info">{tx(lang, 'rcOff')}</Alert>
             </div>
           ) : null}
-          {data.items.length === 0 ? (
-            data.enabled ? (
-              <p className="pg-empty" data-testid="rc-empty">
-                {tx(lang, 'rcEmpty')}
-              </p>
-            ) : null
-          ) : (
-            <ul className="pg-list">
-              {data.items.map((r) => (
-                <li key={r.id} className="pg-item" data-testid="rc-item">
-                  <div className="pg-item__main">
-                    <p className="pg-item__title">{r.title}</p>
-                    <p className="pg-item__meta">
+          <ul className="lb-grid">
+            {data.items.map((r) => {
+              const mins = recordingMinutes(r);
+              return (
+                <li key={r.id} className="lb-card" data-testid="rc-item">
+                  <div className="lb-card__thumb" aria-hidden="true">
+                    <IconRecord size={28} />
+                    {mins ? <span className="lb-card__badge dx-tabular">{tx(lang, 'rcMinutes', { n: mins })}</span> : null}
+                  </div>
+                  <div className="lb-card__body">
+                    <p className="lb-card__title" title={r.title}>{r.title}</p>
+                    <p className="lb-card__meta">
                       <span>{when(lang, r.startedAt)}</span>
                       {r.sizeBytes ? <span>{tx(lang, 'rcSize', { n: Math.max(1, Math.round(r.sizeBytes / 1_048_576)) })}</span> : null}
-                      <span className="code">{formatCode(r.meetingCode)}</span>
                     </p>
+                    <p className="lb-card__meta code dx-tabular">{formatCode(r.meetingCode)}</p>
                   </div>
-                  <div className="pg-item__actions">
+                  <div className="lb-card__actions">
                     <Button variant="secondary" size="sm" icon={<IconDownload size={16} />} loading={busy === r.id} disabled={!data.enabled} data-testid="rc-download" onClick={() => void download(r)}>
                       {tx(lang, 'rcDownload')}
                     </Button>
                   </div>
                 </li>
-              ))}
-            </ul>
-          )}
+              );
+            })}
+          </ul>
         </div>
       )}
     </main>
