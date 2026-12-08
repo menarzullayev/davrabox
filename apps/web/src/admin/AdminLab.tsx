@@ -59,6 +59,9 @@ function fakeClient(): AdminClient {
     listAudit: async () => page(AUDIT),
     verifyAudit: async () => ({ ok: true, checked: 1000, firstBrokenId: null }),
     assistantOwner: async () => ({ owner: false }),
+    // These two answer with a bare array, not a page.
+    listApiKeys: async () => [],
+    listWebhooks: async () => [],
   };
   return new Proxy({} as AdminClient, {
     get: (_t, prop: string) => known[prop as keyof AdminClient] ?? (async () => (prop.startsWith('list') ? page([]) : {})),

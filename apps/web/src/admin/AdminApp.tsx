@@ -30,9 +30,10 @@ const SECTIONS = ['overview', 'users', 'departments', 'policies', 'audit', 'inte
 type Section = (typeof SECTIONS)[number];
 /** The menu in three short groups (owner request: clearer than one long list). Every section is in exactly one. */
 export const GROUPS = [
-  { label: 'admGroupOrg', sections: ['overview', 'users', 'departments'] },
-  { label: 'admGroupSecurity', sections: ['policies', 'encryption', 'privacy', 'audit'] },
-  { label: 'admGroupSetup', sections: ['settings', 'integrations', 'assistant'] },
+  { label: 'admGroupOrg', sections: ['overview', 'users', 'departments', 'settings'] },
+  { label: 'admGroupSecurity', sections: ['policies', 'audit', 'privacy'] },
+  // Keys and connected systems are the IT department's business, so they wait at the bottom (owner request 2026-12-09).
+  { label: 'admGroupSetup', sections: ['integrations', 'encryption', 'assistant'] },
 ] as const satisfies ReadonlyArray<{ label: string; sections: readonly Section[] }>;
 const ICON = {
   overview: IconLayoutGrid,

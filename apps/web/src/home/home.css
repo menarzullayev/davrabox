@@ -85,7 +85,7 @@
     .hm-home { grid-template-columns: minmax(0, 1fr) minmax(20rem, 23rem); gap: var(--space-6); }
     .hm-home__aside { position: sticky; top: calc(4rem + var(--space-6)); }
   }
-  .hm-main--home .hm-timeline { margin-top: var(--space-8); }
+  .hm-main--home .hm-timeline { margin-top: var(--space-6); }
 
   /* ---- hero: greeting, join and new meeting ---------------------------------------------------------------- */
   .hm-hero { display: grid; gap: var(--space-1); margin-bottom: var(--space-6); }
@@ -138,9 +138,13 @@
   .hm-new { display: flex; flex-direction: column; gap: var(--space-4); border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); background: var(--accent-soft); }
   .hm-new .hm-card__lead { flex: 1; margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); text-wrap: pretty; }
 
-  /* Phones: the titles, the field label and the buttons say the same, so the leads go and the meeting tabs fit the first screen. */
+  /* The titles, the field label and the buttons already say it all, so the leads go on every screen and today's meetings
+     come up into the first screen (owner request 2026-12-09: no needless empty space). */
+  .hm-join > .hm-card__lead, .hm-new > .hm-card__lead { display: none; }
+  .hm-join__form { margin-top: var(--space-4); }
+  .hm-actions { gap: var(--space-4); }
+  @container (min-width: 51.25rem) { .hm-new { min-height: 0; } }
   @media (max-width: 639px) {
-    .hm-join > .hm-card__lead, .hm-new > .hm-card__lead { display: none; }
     .hm-actions { gap: var(--space-4); }
     .hm-new { min-height: 0; }
     .hm-join__form { margin-top: var(--space-3); gap: var(--space-3); }

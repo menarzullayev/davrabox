@@ -24,7 +24,11 @@
   border: 0;
   border-radius: 0;
   background: var(--bg-image), var(--video-bg);
+  /* "Camera off" sits under the top capsules, not mid-screen, so the controls and a device problem never cover it. */
+  align-content: start;
+  padding-top: calc(env(safe-area-inset-top, 0rem) + 7rem);
 }
+:root[data-style='liquid-glass'] .pj__preview > .pj__video { position: absolute; inset: 0; }
 :root[data-style='liquid-glass'] .pj__off {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-pill);

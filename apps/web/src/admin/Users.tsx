@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { Avatar, Badge, Button, Checkbox, TextField, Select } from '../ui';
+import { Avatar, Badge, Button, Checkbox, IconButton, IconDownload, IconLock, IconMore, IconTrash, IconUnlock, Menu, TextField, Select } from '../ui';
 import type { AdminUser, Department, Role, UserListFilters } from './client';
-import { createFlowReducer, formatTimestamp, isForbidden, mergePage, type CreateFlow, type PagedState } from './helpers';
+import { OPEN_INVITE, createFlowReducer, formatTimestamp, isForbidden, mergePage, type CreateFlow, type PagedState } from './helpers';
 import { saveBlob } from './download';
 import { isErased, privacyErrorKey, ERASED_EMAIL } from './privacy-helpers';
 import { EraseDialog } from './Privacy';
@@ -177,7 +177,12 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   const [depts, setDepts] = useState<Department[]>([]);
   const [flow, dispatch] = useReducer(createFlowReducer, undefined, (): CreateFlow => ({ phase: 'closed' }));
   // "Get started > Invite team" links to /admin?invite=1#users: open the invite dialog at once and drop the flag so a reload does not reopen it.
-  const [inviting, setInviting] = useState(() => new URLSearchParams(location.search).has('invite'));
+  const [inviting, setInviting] = useState(() => {
+    // ?invite in the address, or the overview's "Invite a colleague" button (read once, then forgotten).
+    const fromOverview = sessionStorage.getItem(OPEN_INVITE) === '1';
+    sessionStorage.removeItem(OPEN_INVITE);
+    return fromOverview || new URLSearchParams(location.search).has('invite');
+  });
   const [invitesVersion, setInvitesVersion] = useState(0);
   useEffect(() => {
     const p = new URLSearchParams(location.search);
@@ -341,6 +346,8 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           <Button type="submit">{t(lang, 'admSearch')}</Button>
         </form>
         <Button variant="primary" onClick={() => setInviting(true)} data-testid="invite-open">{t(lang, 'admInvite')}</Button>
+        {/* The rarer way in (no e-mail invitation: a one-time password to hand over), named for what it does. */}
+        <Button variant="ghost" onClick={() => dispatch({ type: 'open' })} data-testid="create-user-open">{t(lang, 'admCreateWithPassword')}</Button>
       </div>
       <div className="filters filters--inline" data-testid="user-filters">
         <Select label={t(lang, 'admRole')} value={filters.role ?? ''} onChange={(e) => setFilter('role', e.target.value as Role | '')} data-testid="filter-role">
@@ -372,10 +379,6 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           </Button>
         )}
       </div>
-      <details className="adm-more">
-        <summary>{t(lang, 'admInviteMore')}</summary>
-        <Button onClick={() => dispatch({ type: 'open' })} data-testid="create-user-open">{t(lang, 'admCreateWithPassword')}</Button>
-      </details>
       <Status text={notice} />
       <ErrorBox text={err} />
       <PendingInvitations refreshKey={invitesVersion} />
@@ -403,8 +406,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                   data-testid="pick-all"
                 />
               </th>
-              <th scope="col">{t(lang, 'admEmail')}</th>
-              <th scope="col">{t(lang, 'admName')}</th>
+              <th scope="col">{t(lang, 'admPerson')}</th>
               <th scope="col">{t(lang, 'admRole')}</th>
               <th scope="col">{t(lang, 'admDepartment')}</th>
               <th scope="col">{t(lang, 'admStatus')}</th>
@@ -420,13 +422,16 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                     <Checkbox label={<span className="as-sr">{tf(lang, 'admPickOne', { name: u.email })}</span>} checked={picked.has(u.id)} onChange={() => togglePick(u.id)} />
                   )}
                 </td>
-                <td data-label={t(lang, 'admEmail')}>
+                <td data-label={t(lang, 'admPerson')}>
+                  {/* Name and e-mail in one cell: the table fits a laptop screen without sideways scrolling. */}
                   <span className="who-cell">
-                    <Avatar name={u.displayName || u.email} id={u.id} size={28} decorative />
-                    <span>{u.email}</span>
+                    <Avatar name={u.displayName || u.email} id={u.id} size={32} decorative />
+                    <span className="who-cell__text">
+                      <span className="who-cell__name">{u.displayName || u.email}</span>
+                      {u.displayName ? <span className="who-cell__mail">{u.email}</span> : null}
+                    </span>
                   </span>
                 </td>
-                <td data-label={t(lang, 'admName')}>{u.displayName}</td>
                 <td data-label={t(lang, 'admRole')}><Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{roleLabel(lang, u.role)}</Badge></td>
                 <td data-label={t(lang, 'admDepartment')}>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>
                 <td data-label={t(lang, 'admStatus')}>
@@ -440,22 +445,19 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                   {u.lastActiveAt ? <time dateTime={u.lastActiveAt}>{formatTimestamp(u.lastActiveAt, lang)}</time> : <span className="muted">{t(lang, 'admNever')}</span>}
                 </td>
                 <td className="actions">
+                  {/* One visible button for the everyday job; the rare and risky ones wait in the "more" menu. */}
                   {!isErased(u) && (
                     <>
                       <Button size="sm" onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
-                      {!isMe(u) && (
-                        <Button size="sm" variant={u.disabled ? 'secondary' : 'danger-ghost'} onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
-                          {t(lang, u.disabled ? 'admEnable' : 'admDisable')}
-                        </Button>
-                      )}
-                      <Button size="sm" variant="ghost" loading={exportingId === u.id} onClick={() => void exportData(u)} aria-label={`${t(lang, 'admPrivExport')}: ${u.email}`} data-testid="user-export">
-                        {t(lang, 'admPrivExport')}
-                      </Button>
-                      {!isMe(u) && (
-                        <Button size="sm" variant="danger-ghost" onClick={() => setErasing(u)} aria-label={`${t(lang, 'admPrivErase')}: ${u.email}`} data-testid="user-erase">
-                          {t(lang, 'admPrivErase')}
-                        </Button>
-                      )}
+                      <Menu
+                        align="end"
+                        items={[
+                          ...(isMe(u) ? [] : [{ id: 'toggle', label: t(lang, u.disabled ? 'admEnable' : 'admDisable'), icon: u.disabled ? <IconUnlock size={16} /> : <IconLock size={16} />, tone: u.disabled ? undefined : ('danger' as const), testId: 'user-toggle', onSelect: () => { setToggleErr(null); setToggling(u); } }]),
+                          { id: 'export', label: t(lang, 'admPrivExport'), icon: <IconDownload size={16} />, disabled: exportingId === u.id, testId: 'user-export', onSelect: () => void exportData(u) },
+                          ...(isMe(u) ? [] : [{ id: 'erase', label: t(lang, 'admPrivErase'), icon: <IconTrash size={16} />, tone: 'danger' as const, separatorBefore: true, testId: 'user-erase', onSelect: () => setErasing(u) }]),
+                        ]}
+                        trigger={(p) => <IconButton {...p} label={tf(lang, 'admMoreFor', { name: u.displayName || u.email })} icon={<IconMore />} data-testid="user-more" />}
+                      />
                     </>
                   )}
                 </td>

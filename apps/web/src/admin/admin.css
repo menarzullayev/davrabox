@@ -70,11 +70,10 @@
 
 /* ---- content ---------------------------------------------------------------------------------------------- */
 .adm .sec-title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-semibold); letter-spacing: -0.01em; color: var(--text); margin: 0 0 var(--space-4); }
-.adm .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); margin: 0; }
+.adm .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); margin: 0; }
 .adm .ov-org { display: grid; gap: var(--space-1); margin: 0 0 var(--space-4); padding: var(--space-4) var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
 .adm .ov-org p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .adm .ov-org__name { color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
-.adm .ov-org__slug { font-size: var(--text-sm); line-height: var(--leading-sm); }
 .adm .ov-meter { display: block; inline-size: 100%; block-size: 0.375rem; margin-top: var(--space-3); border: 0; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; -webkit-appearance: none; appearance: none; accent-color: var(--accent); }
 .adm .ov-meter::-webkit-progress-bar { border-radius: inherit; background: var(--surface-3); }
 .adm .ov-meter::-webkit-progress-value { border-radius: inherit; background: var(--accent); }
@@ -107,6 +106,9 @@
 .adm table.data td.actions button + button { margin-left: var(--space-2); }
 .adm .who-cell { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 12rem; }
 .adm .who-cell > :first-child { flex: none; }
+.adm .who-cell__text { display: grid; min-width: 0; line-height: var(--leading-sm); }
+.adm .who-cell__name { font-weight: var(--weight-semibold); color: var(--text); }
+.adm .who-cell__mail { color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 /* ---- forms and plain controls ----------------------------------------------------------------------------- */
 .adm button:not([class*='dx-']):not(.adm-nav button),
@@ -155,7 +157,10 @@
 .adm .warn { background: color-mix(in srgb, var(--warning, var(--gold)) 14%, var(--bg)); border: 1px solid var(--warning, var(--gold)); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
 .adm input.pw { font-size: var(--text-base); letter-spacing: 0.03em; }
 .adm .status { min-height: 1.2rem; color: var(--success); margin: var(--space-1) 0; font-size: var(--text-sm); }
+/* Nothing to say: the live region stays for screen readers but takes no room. */
+.adm .status:empty { min-height: 0; margin: 0; }
 .adm .status-row { min-height: 1.4rem; margin: var(--space-1) 0; display: flex; gap: var(--space-4); flex-wrap: wrap; }
+.adm .status-row:empty { min-height: 0; margin: 0; }
 .adm .status-row .ok { color: var(--success); font-weight: var(--weight-semibold); }
 .adm .status-row .bad { color: var(--danger); font-weight: var(--weight-semibold); }
 .adm .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); align-items: start; margin-bottom: var(--space-4); padding: var(--space-4); background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
@@ -227,7 +232,9 @@
 }
 
 /* Integrations: API keys and webhooks */
-.adm .int-block { margin: 0 0 var(--space-8, 2rem); }
+/* Each integration (API keys, webhooks) is one card with room inside, in every style. */
+.adm .int-block { margin: 0 0 var(--space-5); padding: var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+.adm .int-block > .sub-title { margin-top: 0; }
 .adm .sub-title { font-size: var(--text-lg); font-weight: var(--weight-semibold); color: var(--text); margin: 0 0 var(--space-2); }
 .adm fieldset.checks { border: var(--border-w) solid var(--border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); margin: 0; min-width: 0; }
 .adm fieldset.checks legend { color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); padding: 0 var(--space-1); }
@@ -256,7 +263,8 @@
 }
 
 /* ---- audit 2 (PR4): filters, bulk bar, overview attention list ----------------------------------------------- */
-.adm .filters--inline { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
+/* Filters above a list sit in one plain row, without a box of their own (less empty space). */
+.adm .filters--inline { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; padding: 0; background: none; border: 0; }
 .adm .export-row { align-items: end; gap: var(--space-2); }
 .adm .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); background: var(--surface-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
 .adm .bulk-bar > span { margin-right: auto; font-weight: var(--weight-semibold); }
@@ -264,7 +272,8 @@
 .adm .pol-actions { align-items: center; gap: var(--space-2); }
 .adm .pol-actions > span { margin-right: auto; }
 .adm .ov-attention { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
-.adm .ov-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); list-style: none; padding: 0; margin: var(--space-2) 0 0; }
+.adm .ov-actions { margin-top: var(--space-6); }
+.adm .ov-actions__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .adm .ov-link { color: var(--accent); font-weight: var(--weight-semibold); text-underline-offset: 0.2em; }
 .adm .inv-emails { min-height: 5rem; resize: vertical; font: inherit; }
 .adm .inv-bulk-links { width: 100%; font-size: var(--text-xs); }
@@ -279,3 +288,7 @@
   .adm table.data--cards td.pick { justify-content: flex-start; }
 }
 .adm .audit-presets { grid-column: 1 / -1; flex-wrap: wrap; gap: var(--space-2); }
+.adm .audit-filters { grid-template-columns: minmax(12rem, 22rem) auto; justify-content: start; }
+.adm .audit-more { grid-column: 1 / -1; margin: 0; }
+.adm .audit-more__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); align-items: start; }
+@media (max-width: 639px) { .adm .audit-filters { grid-template-columns: minmax(0, 1fr); } }
