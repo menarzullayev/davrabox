@@ -41,6 +41,61 @@ function LinkResult({ issued, onDone }: { issued: IssuedInvitation; onDone: () =
   );
 }
 
+/** Splits the invite box into addresses: commas, semicolons, spaces or new lines; duplicates dropped, case kept. */
+export function parseEmails(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(/[\s,;]+/)) {
+    const e = raw.trim();
+    if (!e || seen.has(e.toLowerCase())) continue;
+    seen.add(e.toLowerCase());
+    out.push(e);
+  }
+  return out;
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_BULK_INVITES = 50;
+
+/** Results of a multi-address invitation: every link once, with one button that copies them all. */
+function BulkResult({ issued, failed, onDone }: { issued: IssuedInvitation[]; failed: Array<{ email: string; reason: string }>; onDone: () => void }) {
+  const { lang } = useAdmin();
+  const [copied, setCopied] = useState(false);
+  const all = issued.map((i) => `${i.invitation.email}\t${i.link}`).join('\n');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(all);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <Modal title={tf(lang, 'admInviteBulkDone', { n: issued.length })} onClose={onDone} escape={copied || issued.length === 0} wide>
+      {issued.length > 0 && <div className="warn" role="note">{t(lang, 'admInviteLinkWarn')}</div>}
+      {issued.length > 0 && (
+        <textarea className="code inv-bulk-links" readOnly rows={Math.min(10, issued.length + 1)} value={all} aria-label={t(lang, 'admInviteLinkReady')} onFocus={(e) => e.currentTarget.select()} data-testid="invite-bulk-links" />
+      )}
+      {failed.length > 0 && (
+        <div className="error" role="alert">
+          <p>{t(lang, 'admInviteBulkFailed')}</p>
+          <ul>
+            {failed.map((f) => (
+              <li key={f.email}>
+                {f.email} — {f.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Status text={copied ? t(lang, 'admCopied') : ''} />
+      <div className="modal-actions">
+        {issued.length > 0 && <Button type="button" onClick={() => void copy()} data-testid="invite-bulk-copy">{t(lang, 'admInviteCopyAll')}</Button>}
+        <Button type="button" variant="primary" onClick={onDone}>{t(lang, 'admTempPwDone')}</Button>
+      </div>
+    </Modal>
+  );
+}
+
 export function InviteDialog({ onClose, onIssued }: { onClose: () => void; onIssued: () => void }) {
   const { client, lang, report } = useAdmin();
   const [email, setEmail] = useState('');
@@ -48,36 +103,94 @@ export function InviteDialog({ onClose, onIssued }: { onClose: () => void; onIss
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [issued, setIssued] = useState<IssuedInvitation | null>(null);
+  const [bulk, setBulk] = useState<{ issued: IssuedInvitation[]; failed: Array<{ email: string; reason: string }> } | null>(null);
+  const [progress, setProgress] = useState('');
+  const emails = parseEmails(email);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (emails.length === 0) {
+      setErr(t(lang, 'admInviteNoEmail'));
+      return;
+    }
+    const bad = emails.filter((x) => !EMAIL_RE.test(x) || x.length > 254);
+    if (bad.length > 0) {
+      setErr(tf(lang, 'admInviteBadEmail', { list: bad.join(', ') }));
+      return;
+    }
+    if (emails.length > MAX_BULK_INVITES) {
+      setErr(tf(lang, 'admInviteTooMany', { n: MAX_BULK_INVITES }));
+      return;
+    }
     setBusy(true);
     setErr(null);
-    try {
-      const r = await client.createInvitation({ email: email.trim(), sendEmail, lang });
-      setIssued(r);
-      onIssued();
-    } catch (x) {
-      setErr(t(lang, report(x, { conflict: 'admInviteErrConflict' })));
-    } finally {
-      setBusy(false);
+    if (emails.length === 1) {
+      try {
+        const r = await client.createInvitation({ email: emails[0]!, sendEmail, lang });
+        setIssued(r);
+        onIssued();
+      } catch (x) {
+        setErr(t(lang, report(x, { conflict: 'admInviteErrConflict' })));
+      } finally {
+        setBusy(false);
+      }
+      return;
     }
+    // Several addresses: one request each, in order, so one refusal (already a member) does not stop the rest.
+    const ok: IssuedInvitation[] = [];
+    const failed: Array<{ email: string; reason: string }> = [];
+    for (const [n, addr] of emails.entries()) {
+      setProgress(tf(lang, 'admInviteProgress', { n: n + 1, total: emails.length }));
+      try {
+        ok.push(await client.createInvitation({ email: addr, sendEmail, lang }));
+      } catch (x) {
+        failed.push({ email: addr, reason: t(lang, report(x, { conflict: 'admInviteErrConflict' })) });
+      }
+    }
+    setProgress('');
+    setBusy(false);
+    if (ok.length > 0) onIssued();
+    setBulk({ issued: ok, failed });
   };
   if (issued) return <LinkResult issued={issued} onDone={onClose} />;
+  if (bulk) return <BulkResult issued={bulk.issued} failed={bulk.failed} onDone={onClose} />;
   return (
-    <Modal title={t(lang, 'admInvite')} onClose={onClose}>
-      <form onSubmit={(e) => void submit(e)} className="form">
+    <Modal title={t(lang, 'admInvite')} onClose={onClose} escape={!busy}>
+      <form onSubmit={(e) => void submit(e)} className="form" noValidate>
         <p className="muted">{t(lang, 'admInviteIntro')}</p>
-        <TextField label={t(lang, 'admEmail')} type="email" required maxLength={254} autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="invite-email" />
+        <div className="dx-field">
+          <label className="dx-field__label" htmlFor="inv-emails">{t(lang, 'admInviteEmails')}</label>
+          <textarea
+            id="inv-emails"
+            className="dx-input inv-emails"
+            rows={3}
+            maxLength={MAX_BULK_INVITES * 260}
+            autoComplete="off"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            data-testid="invite-email"
+            aria-describedby="inv-emails-hint"
+          />
+          <div className="dx-field__hint" id="inv-emails-hint">
+            {emails.length > 1 ? tf(lang, 'admInviteCount', { n: emails.length }) : t(lang, 'admInviteEmailsHint')}
+          </div>
+        </div>
         <Checkbox label={t(lang, 'admInviteSendEmail')} hint={t(lang, 'admInviteEmailHint')} checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} data-testid="invite-send-email" />
         <ErrorBox text={err} />
+        <Status text={progress} />
         <div className="modal-actions">
-          <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" variant="primary" disabled={busy} data-testid="invite-submit">{t(lang, 'admInviteCreate')}</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
+          <Button type="submit" variant="primary" loading={busy} data-testid="invite-submit">
+            {emails.length > 1 ? tf(lang, 'admInviteCreateN', { n: emails.length }) : t(lang, 'admInviteCreate')}
+          </Button>
         </div>
       </form>
     </Modal>
   );
 }
+
+/** An expired link no longer works anyway, so its warning is milder. */
+const i18nRenewKey = (i: Invitation) => (i.expired ? 'admPendingRenewExpired' : 'admPendingRenewConfirm');
 
 const fmtDate = (iso: string, lang: string) => dateText(lang === 'en' ? 'en-GB' : lang, new Date(iso));
 
@@ -86,6 +199,8 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
   const { client, lang, report } = useAdmin();
   const [issued, setIssued] = useState<IssuedInvitation | null>(null);
   const [revoking, setRevoking] = useState<Invitation | null>(null);
+  // A new link makes the old one stop working: asked first, since the person may already have the old one.
+  const [renewing, setRenewing] = useState<Invitation | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -104,6 +219,7 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
     setErr(null);
     try {
       setIssued(await client.renewInvitation(i.id, { sendEmail: false, lang }));
+      setRenewing(null);
       load();
     } catch (x) {
       setErr(t(lang, report(x)));
@@ -137,18 +253,29 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
             <span className="inv-email">{i.email}</span>
             <span className="inv-meta">{i.expired ? <Badge tone="neutral">{t(lang, 'admPendingExpired')}</Badge> : tf(lang, 'admPendingExpires', { date: fmtDate(i.expiresAt, lang) })}</span>
             <span className="inv-actions">
-              <Button size="sm" onClick={() => void renew(i)} loading={busy === i.id} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>
+              <Button size="sm" onClick={() => { setErr(null); setRenewing(i); }} loading={busy === i.id && !revoking} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>
               <Button size="sm" variant="danger-ghost" onClick={() => { setErr(null); setRevoking(i); }} aria-label={`${t(lang, 'admPendingRevoke')}: ${i.email}`}>{t(lang, 'admPendingRevoke')}</Button>
             </span>
           </li>
         ))}
       </ul>
       {issued && <LinkResult issued={issued} onDone={() => setIssued(null)} />}
+      {renewing && (
+        <ConfirmDialog
+          title={t(lang, 'admPendingNewLink')}
+          message={tf(lang, i18nRenewKey(renewing), { email: renewing.email })}
+          confirmLabel={t(lang, 'admPendingNewLinkGo')}
+          busy={busy === renewing.id}
+          error={err}
+          onConfirm={() => void renew(renewing)}
+          onCancel={() => setRenewing(null)}
+        />
+      )}
       {revoking && (
         <ConfirmDialog
           title={t(lang, 'admPendingRevoke')}
           message={tf(lang, 'admPendingRevokeConfirm', { email: revoking.email })}
-          confirmLabel={t(lang, 'admConfirm')}
+          confirmLabel={t(lang, 'admPendingRevoke')}
           danger
           busy={busy === revoking.id}
           error={err}

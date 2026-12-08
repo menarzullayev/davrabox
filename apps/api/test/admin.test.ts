@@ -185,7 +185,16 @@ describe('access control', () => {
 describe('overview', () => {
   it('returns the documented shape for the caller organization only', async () => {
     const r = await api('GET', '/v1/admin/overview', adminA.token);
-    expect(r.body).toEqual({ org: { name: slugs.a, slug: slugs.a }, users: 3, seatsLimit: null, meetingsLast30d: 0 });
+    expect(r.body).toEqual({
+      org: { name: slugs.a, slug: slugs.a },
+      users: 3,
+      seatsLimit: null,
+      meetingsLast30d: 0,
+      liveMeetings: 0,
+      pendingInvitations: 0,
+      kmsStatus: null,
+      failedWebhooks7d: 0,
+    });
     const b = await api('GET', '/v1/admin/overview', adminB.token);
     expect(b.body.org.slug).toBe(slugs.b);
     expect(b.body.users).toBe(2);
@@ -268,6 +277,28 @@ describe('users: list, search, pagination', () => {
     expect(await ids('plain name')).toEqual([u2.userId]);
     expect(await ids("'; DROP TABLE users;--")).toEqual([]);
     expect((await api('GET', `/v1/admin/users?search=${'x'.repeat(101)}`, adminA.token)).status).toBe(400);
+  });
+
+  it('filters by role, status and department (audit 2, A7) and reports the last audited action', async () => {
+    const org = slugs.a;
+    const tag = `f${sfx}`;
+    const plain = await mkUser(org, `f1-${sfx}`, 'member', `${tag} member`);
+    const boss = await mkUser(org, `f2-${sfx}`, 'org_admin', `${tag} admin`);
+    const off = await mkUser(org, `f3-${sfx}`, 'member', `${tag} off`);
+    await owner.query('UPDATE users SET disabled = true WHERE id = $1', [off.userId]);
+    const dept = (await api('POST', '/v1/admin/departments', adminA.token, { name: `Dept ${tag}` })).body as { id: string };
+    expect((await api('PATCH', `/v1/admin/users/${plain.userId}`, adminA.token, { departmentId: dept.id })).status).toBe(200);
+    const ids = async (q: string) =>
+      ((await api('GET', `/v1/admin/users?search=${tag}&${q}`, adminA.token)).body.items as Array<{ id: string }>).map((i) => i.id).sort();
+    expect(await ids('role=org_admin')).toEqual([boss.userId]);
+    expect(await ids('status=disabled')).toEqual([off.userId]);
+    expect(await ids('status=active&role=member')).toEqual([plain.userId]);
+    expect(await ids(`department=${dept.id}`)).toEqual([plain.userId]);
+    expect(await ids('department=none')).toEqual([boss.userId, off.userId].sort());
+    expect((await api('GET', '/v1/admin/users?role=owner', adminA.token)).status).toBe(400);
+    expect((await api('GET', '/v1/admin/users?department=x', adminA.token)).status).toBe(400);
+    const rows = (await api('GET', `/v1/admin/users?search=${tag}`, adminA.token)).body.items as Array<{ id: string; lastActiveAt: string | null }>;
+    expect(rows.find((r) => r.id === boss.userId)?.lastActiveAt).toBeNull();
   });
 
   it('escapeLike escapes backslash, percent and underscore', () => {

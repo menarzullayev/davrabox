@@ -1,8 +1,9 @@
-import { Button, Combobox, DateTimePicker, TextField } from '../ui';
+import { Button, Combobox, DateTimePicker, Select, TextField } from '../ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import type { AuditEntry, AuditFilters, ExportFormat } from './client';
-import { EMPTY_AUDIT_FORM, formatTimestamp, mergePage, toAuditFilters, type AuditForm, type PagedState } from './helpers';
+import { AUDIT_PRESETS, EMPTY_AUDIT_FORM, formatTimestamp, mergePage, presetRange, toAuditFilters, type AuditForm, type PagedState } from './helpers';
+import { auditActionLabel, auditIsProblem } from './audit-labels';
 import { saveBlob } from './download';
 import { ErrorBox, TableWrap, tf, useAdmin } from './ui';
 
@@ -26,7 +27,7 @@ export function Audit() {
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [exporting, setExporting] = useState(false);
-  const menu = useRef<HTMLDetailsElement>(null);
+  const [format, setFormat] = useState<ExportFormat>('csv');
   const reqId = useRef(0);
 
   const load = useCallback(
@@ -70,8 +71,17 @@ export function Audit() {
     setApplied({});
   };
 
-  const doExport = async (format: ExportFormat) => {
-    if (menu.current) menu.current.open = false;
+  // A quick range fills the form and applies at once (the other filters stay as typed).
+  const preset = (hours: number) => {
+    const next = { ...form, ...presetRange(hours) };
+    setForm(next);
+    const { filters } = toAuditFilters(next);
+    setFormErr(null);
+    setVerifyMsg(null);
+    setApplied(filters);
+  };
+
+  const doExport = async () => {
     setExporting(true);
     setErr(null);
     setNotice('');
@@ -115,6 +125,11 @@ export function Audit() {
         <Combobox label={t(lang, 'admAction')} hint={t(lang, 'admActionHint')} maxLength={100} value={form.action} onChange={set('action')} options={ACTION_HINTS} />
         <TextField label={t(lang, 'admActor')} maxLength={254} value={form.actor} onChange={set('actor')} autoComplete="off" />
         <TextField label={t(lang, 'admTarget')} maxLength={200} value={form.target} onChange={set('target')} autoComplete="off" />
+        <div className="row audit-presets" role="group" aria-label={t(lang, 'admPresetsLabel')}>
+          {AUDIT_PRESETS.map((p) => (
+            <Button key={p.id} type="button" size="sm" variant="secondary" onClick={() => preset(p.hours)} data-testid={`audit-${p.id}`}>{t(lang, p.id)}</Button>
+          ))}
+        </div>
         <div className="row filter-actions">
           <Button type="submit" variant="primary">{t(lang, 'admApply')}</Button>
           <Button type="button" onClick={reset}>{t(lang, 'admReset')}</Button>
@@ -123,14 +138,14 @@ export function Audit() {
       {formErr && <div className="field-error" role="alert">{formErr}</div>}
 
       <div className="toolbar">
-        <details className="menu" ref={menu}>
-          <summary aria-disabled={exporting}>{t(lang, 'admExport')}</summary>
-          <div className="menu-list" role="group" aria-label={t(lang, 'admExport')}>
+        <div className="row export-row">
+          <Select label={t(lang, 'admExportFormat')} value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} data-testid="audit-export-format">
             {FORMATS.map((f) => (
-              <Button key={f.id} type="button" disabled={exporting} onClick={() => void doExport(f.id)}>{f.label}</Button>
+              <option key={f.id} value={f.id}>{f.label}</option>
             ))}
-          </div>
-        </details>
+          </Select>
+          <Button type="button" onClick={() => void doExport()} loading={exporting} data-testid="audit-export">{t(lang, 'admExport')}</Button>
+        </div>
         <Button type="button" onClick={() => void verify()} loading={verifyBusy}>{t(lang, 'admVerify')}</Button>
       </div>
       <div className="status-row" role="status" aria-live="polite">
@@ -154,15 +169,19 @@ export function Audit() {
               <tr key={r.id}>
                 <td><time dateTime={r.at}>{formatTimestamp(r.at, lang)}</time></td>
                 <td>{r.actorEmail ?? (r.actorId ? <span className="code">{r.actorId}</span> : <span className="muted">{t(lang, 'admSystem')}</span>)}</td>
-                <td className="code">{r.action}</td>
-                <td className="code">{r.target ?? ''}</td>
+                <td>
+                  <span className={auditIsProblem(r.action) ? 'bad' : undefined}>{auditActionLabel(r.action, lang)}</span>
+                  <br />
+                  <span className="code muted">{r.action}</span>
+                </td>
+                <td className="code" title={r.target ?? undefined}>{r.target ?? ''}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </TableWrap>
       {loading && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, Object.keys(applied).length > 0 ? 'admNoMatches' : 'admNoItems')}</p>}
       {state.next && !loading && <Button onClick={() => void load(applied, state.next)}>{t(lang, 'admLoadMore')}</Button>}
     </section>
   );

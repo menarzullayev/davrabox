@@ -64,6 +64,23 @@ export function localInputToIso(value: string): string | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
+/** The reverse of localInputToIso for the date pickers: `YYYY-MM-DDTHH:MM` in local wall time. */
+export function toLocalInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** Quick ranges of the audit filter: the last N hours up to now. */
+export const AUDIT_PRESETS = [
+  { id: 'admPreset24h', hours: 24 },
+  { id: 'admPreset7d', hours: 24 * 7 },
+  { id: 'admPreset30d', hours: 24 * 30 },
+] as const;
+
+export function presetRange(hours: number, now: Date = new Date()): { from: string; to: string } {
+  return { from: toLocalInput(new Date(now.getTime() - hours * 3600_000)), to: '' };
+}
+
 export interface AuditForm {
   from: string;
   to: string;

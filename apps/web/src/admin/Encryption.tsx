@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { Badge, Button, TextField } from '../ui';
 import type { KmsView } from './client';
@@ -43,7 +43,7 @@ function KmsDialog({ current, onClose, onSaved }: { current: KmsView | null; onC
     }
   };
   return (
-    <Modal title={t(lang, current ? 'admEncFormTitleEdit' : 'admEncFormTitleNew')} onClose={onClose}>
+    <Modal title={t(lang, current ? 'admEncFormTitleEdit' : 'admEncFormTitleNew')} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form" data-testid="kms-form" autoComplete="off">
         <TextField label={t(lang, 'admEncAddr')} type="url" required maxLength={2048} autoComplete="off" spellCheck={false} value={f.addr} onChange={set('addr')} data-testid="kms-addr" />
         <TextField label={t(lang, 'admEncToken')} type="password" required maxLength={4096} autoComplete="new-password" spellCheck={false} value={f.token} onChange={set('token')} data-testid="kms-token" />
@@ -53,12 +53,39 @@ function KmsDialog({ current, onClose, onSaved }: { current: KmsView | null; onC
         <TextField label={t(lang, 'admEncNamespace')} maxLength={128} autoComplete="off" spellCheck={false} value={f.namespace} onChange={set('namespace')} />
         <ErrorBox text={err} />
         <div className="modal-actions">
-          <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
           <Button type="submit" variant="primary" loading={busy}>{t(lang, 'admEncSave')}</Button>
         </div>
       </form>
     </Modal>
   );
+}
+
+/**
+ * The re-wrap job lives outside the component: switching to another admin section unmounts this one, and the batches must
+ * keep running and still be visible on return. The page asks before closing while it runs.
+ */
+type RewrapJob =
+  | { phase: 'idle' }
+  | { phase: 'running'; target: 'customer' | 'platform'; done: number }
+  | { phase: 'done'; processed: number; failed: number; remaining: number }
+  | { phase: 'error'; error: unknown };
+let job: RewrapJob = { phase: 'idle' };
+const listeners = new Set<() => void>();
+const setJob = (j: RewrapJob) => {
+  job = j;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const guardUnload = (e: BeforeUnloadEvent) => {
+  e.preventDefault();
+};
+/** For tests: forget a finished job. */
+export function resetRewrapJob() {
+  setJob({ phase: 'idle' });
 }
 
 export function Encryption() {
@@ -102,22 +129,31 @@ export function Encryption() {
 
   // Re-wrapping touches the key of every file and recording: it is confirmed first.
   const [rewrapAsk, setRewrapAsk] = useState<'customer' | 'platform' | null>(null);
+  const current = useSyncExternalStore(subscribe, () => job);
+  const rewrapping = current.phase === 'running';
   const rewrap = async (target: 'customer' | 'platform') => {
     setRewrapAsk(null);
-    setBusy(true);
     setErr(null);
-    setNotice(tf(lang, 'admEncRewrapRunning', { done: 0 }));
+    setNotice('');
+    setJob({ phase: 'running', target, done: 0 });
+    window.addEventListener('beforeunload', guardUnload);
     try {
-      const r = await rewrapAll((b) => client.rewrapKms(b), target, (n) => setNotice(tf(lang, 'admEncRewrapRunning', { done: n })));
-      setNotice(tf(lang, 'admEncRewrapDone', { done: r.processed, failed: r.failed, remaining: r.remaining }));
+      const r = await rewrapAll((b) => client.rewrapKms(b), target, (n) => setJob({ phase: 'running', target, done: n }));
+      setJob({ phase: 'done', processed: r.processed, failed: r.failed, remaining: r.remaining });
     } catch (e) {
-      setNotice('');
-      setErr(t(lang, kmsErrorKey(e)));
+      setJob({ phase: 'error', error: e });
     } finally {
-      setBusy(false);
+      window.removeEventListener('beforeunload', guardUnload);
       await load();
     }
   };
+  const jobText =
+    current.phase === 'running'
+      ? tf(lang, 'admEncRewrapRunning', { done: current.done })
+      : current.phase === 'done'
+        ? tf(lang, 'admEncRewrapDone', { done: current.processed, failed: current.failed, remaining: current.remaining })
+        : '';
+  const jobErr = current.phase === 'error' ? t(lang, kmsErrorKey(current.error)) : null;
 
   const remove = async () => {
     setBusy(true);
@@ -138,8 +174,8 @@ export function Encryption() {
     <section aria-labelledby="sec-encryption" data-testid="kms-section">
       <h2 id="sec-encryption" className="sec-title">{t(lang, 'admEncryption')}</h2>
       <p className="muted">{t(lang, 'admEncIntro')}</p>
-      <Status text={notice} />
-      <ErrorBox text={err} />
+      <Status text={notice || jobText} />
+      <ErrorBox text={err ?? jobErr} />
       {view === null && !err && <p className="muted" role="status">{t(lang, 'admEncLoading')}</p>}
       {view !== null && !view.configured && (
         <div className="int-block">
@@ -170,11 +206,11 @@ export function Encryption() {
           <p>{tf(lang, 'admEncWrapped', { files: view.wrapped?.files ?? 0, recordings: view.wrapped?.recordings ?? 0 })}</p>
           <p className="muted">{t(lang, 'admEncRewrapHint')}</p>
           <div className="toolbar">
-            <Button type="button" onClick={() => void test()} disabled={busy}>{t(lang, 'admEncTest')}</Button>
-            <Button type="button" onClick={() => setRewrapAsk('customer')} disabled={busy}>{t(lang, 'admEncRewrapTo')}</Button>
-            <Button type="button" onClick={() => setRewrapAsk('platform')} disabled={busy}>{t(lang, 'admEncRewrapBack')}</Button>
-            <Button type="button" onClick={() => setEditing(true)} disabled={busy}>{t(lang, 'admEncReplace')}</Button>
-            <Button type="button" variant="danger-ghost" onClick={() => { setRemErr(null); setRemoving(true); }} disabled={busy}>{t(lang, 'admEncRemove')}</Button>
+            <Button type="button" onClick={() => void test()} disabled={busy || rewrapping}>{t(lang, 'admEncTest')}</Button>
+            <Button type="button" onClick={() => setRewrapAsk('customer')} disabled={busy || rewrapping}>{t(lang, 'admEncRewrapTo')}</Button>
+            <Button type="button" onClick={() => setRewrapAsk('platform')} disabled={busy || rewrapping}>{t(lang, 'admEncRewrapBack')}</Button>
+            <Button type="button" onClick={() => setEditing(true)} disabled={busy || rewrapping}>{t(lang, 'admEncReplace')}</Button>
+            <Button type="button" variant="danger-ghost" onClick={() => { setRemErr(null); setRemoving(true); }} disabled={busy || rewrapping}>{t(lang, 'admEncRemove')}</Button>
           </div>
         </div>
       )}
@@ -193,8 +229,8 @@ export function Encryption() {
         <ConfirmDialog
           title={t(lang, rewrapAsk === 'customer' ? 'admEncRewrapTo' : 'admEncRewrapBack')}
           message={tf(lang, 'admEncRewrapConfirm', { files: view?.wrapped?.files ?? 0, recordings: view?.wrapped?.recordings ?? 0 })}
-          confirmLabel={t(lang, 'admConfirm')}
-          busy={busy}
+          confirmLabel={t(lang, rewrapAsk === 'customer' ? 'admEncRewrapTo' : 'admEncRewrapBack')}
+          busy={rewrapping}
           error={null}
           onConfirm={() => void rewrap(rewrapAsk)}
           onCancel={() => setRewrapAsk(null)}

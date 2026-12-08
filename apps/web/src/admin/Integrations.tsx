@@ -88,13 +88,13 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
     }
   };
   return (
-    <Modal title={t(lang, 'admIntKeyCreate')} onClose={onClose}>
+    <Modal title={t(lang, 'admIntKeyCreate')} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
         <TextField label={t(lang, 'admIntKeyName')} required maxLength={80} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
         <Checkboxes legend={t(lang, 'admIntKeyScopes')} all={API_KEY_SCOPES} value={scopes} label={(s) => t(lang, scopeLabelKey(s))} onChange={setScopes} />
         <ErrorBox text={err} />
         <div className="modal-actions">
-          <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
           <Button type="submit" variant="primary" loading={busy}>{t(lang, 'create')}</Button>
         </div>
       </form>
@@ -112,6 +112,11 @@ function ApiKeys() {
   const [revoking, setRevoking] = useState<ApiKeyItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [revErr, setRevErr] = useState<string | null>(null);
+  // Revoked keys stay for the record but are folded away, so the working ones are not lost among them.
+  const [showRevoked, setShowRevoked] = useState(false);
+  const active = (items ?? []).filter((k) => !k.revokedAt);
+  const revoked = (items ?? []).filter((k) => k.revokedAt);
+  const rows = showRevoked ? [...active, ...revoked] : active;
 
   const load = useCallback(async () => {
     setErr(null);
@@ -152,8 +157,8 @@ function ApiKeys() {
       <Status text={notice} />
       <ErrorBox text={err} />
       {items === null && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {items !== null && items.length === 0 && <p className="muted">{t(lang, 'admIntKeyNoItems')}</p>}
-      {items !== null && items.length > 0 && (
+      {items !== null && active.length === 0 && <p className="muted">{t(lang, 'admIntKeyNoItems')}</p>}
+      {rows.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
           <table className="data" data-testid="int-keys">
             <thead>
@@ -166,8 +171,8 @@ function ApiKeys() {
               </tr>
             </thead>
             <tbody>
-              {items.map((k) => (
-                <tr key={k.id}>
+              {rows.map((k) => (
+                <tr key={k.id} className={k.revokedAt ? 'is-disabled' : undefined}>
                   <td>{k.name}</td>
                   <td><code className="code">dbx_{k.prefix}_…</code></td>
                   <td>{k.scopes.map((s) => t(lang, scopeLabelKey(s))).join(', ')}</td>
@@ -184,6 +189,11 @@ function ApiKeys() {
             </tbody>
           </table>
         </TableWrap>
+      )}
+      {revoked.length > 0 && (
+        <Button size="sm" variant="ghost" onClick={() => setShowRevoked((v) => !v)} aria-expanded={showRevoked} data-testid="keys-show-revoked">
+          {tf(lang, showRevoked ? 'admIntKeyHideRevoked' : 'admIntKeyShowRevoked', { n: revoked.length })}
+        </Button>
       )}
       {creating && (
         <CreateKeyDialog
@@ -214,10 +224,10 @@ function ApiKeys() {
 
 // ---- Webhooks -------------------------------------------------------------------------------------------------------
 
-function CreateHookDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (h: WebhookItem, secret: string) => void }) {
+function HookDialog({ hook, onClose, onCreated, onSaved }: { hook?: WebhookItem; onClose: () => void; onCreated?: (h: WebhookItem, secret: string) => void; onSaved?: (h: WebhookItem) => void }) {
   const { client, lang } = useAdmin();
-  const [url, setUrl] = useState('https://');
-  const [events, setEvents] = useState<WebhookEvent[]>(['meeting.created']);
+  const [url, setUrl] = useState(hook?.url ?? 'https://');
+  const [events, setEvents] = useState<WebhookEvent[]>(hook?.events ?? ['meeting.created']);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const submit = async (e: React.FormEvent) => {
@@ -230,22 +240,33 @@ function CreateHookDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     setBusy(true);
     setErr(null);
     try {
-      const { secret, ...item } = await client.createWebhook({ url: url.trim(), events });
-      onCreated(item, secret);
+      if (hook) {
+        const patch: { url?: string; events?: WebhookEvent[] } = {};
+        if (url.trim() !== hook.url) patch.url = url.trim();
+        if ([...events].sort().join() !== [...hook.events].sort().join()) patch.events = events;
+        if (Object.keys(patch).length === 0) {
+          onClose();
+          return;
+        }
+        onSaved?.(await client.updateWebhook(hook.id, patch));
+      } else {
+        const { secret, ...item } = await client.createWebhook({ url: url.trim(), events });
+        onCreated?.(item, secret);
+      }
     } catch (x) {
       setErr(t(lang, integrationErrorKey(x, 'hook')));
       setBusy(false);
     }
   };
   return (
-    <Modal title={t(lang, 'admIntHookCreate')} onClose={onClose}>
+    <Modal title={t(lang, hook ? 'admIntHookEdit' : 'admIntHookCreate')} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
         <TextField label={t(lang, 'admIntHookUrl')} type="url" required maxLength={2048} autoComplete="off" spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} />
         <Checkboxes legend={t(lang, 'admIntHookEvents')} all={WEBHOOK_EVENTS} value={events} label={(v) => t(lang, eventLabelKey(v))} onChange={setEvents} />
         <ErrorBox text={err} />
         <div className="modal-actions">
-          <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" variant="primary" loading={busy}>{t(lang, 'create')}</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{t(lang, hook ? 'admSave' : 'create')}</Button>
         </div>
       </form>
     </Modal>
@@ -265,7 +286,23 @@ function DeliveriesDialog({ hook, lang, onClose }: { hook: WebhookItem; lang: La
   const [state, setState] = useState<PagedState<DeliveryItem>>({ items: [], next: null });
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [resending, setResending] = useState<string | null>(null);
+  const [resent, setResent] = useState('');
   const reqId = useRef(0);
+
+  const resend = async (d: DeliveryItem) => {
+    setResending(d.id);
+    setErr(null);
+    try {
+      await client.redeliver(hook.id, d.id);
+      setState((s) => ({ ...s, items: s.items.map((x) => (x.id === d.id ? { ...x, status: 'pending', attempts: 0, lastError: null, nextAttemptAt: new Date().toISOString() } : x)) }));
+      setResent(t(lang, 'admIntDelResent'));
+    } catch (e) {
+      setErr(t(lang, report(e)));
+    } finally {
+      setResending(null);
+    }
+  };
 
   const load = useCallback(
     async (cursor: string | null) => {
@@ -295,6 +332,7 @@ function DeliveriesDialog({ hook, lang, onClose }: { hook: WebhookItem; lang: La
         {(['pending', 'delivered', 'dead'] as const).map((s) => <option key={s} value={s}>{t(lang, deliveryStatusKey(s))}</option>)}
       </Select>
       <ErrorBox text={err} />
+      <Status text={resent} />
       {loading && state.items.length === 0 && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
       {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, 'admIntDelNone')}</p>}
       {state.items.length > 0 && (
@@ -308,17 +346,23 @@ function DeliveriesDialog({ hook, lang, onClose }: { hook: WebhookItem; lang: La
                 <th scope="col">{t(lang, 'admIntDelAttempts')}</th>
                 <th scope="col">{t(lang, 'admIntDelResult')}</th>
                 <th scope="col">{t(lang, 'admIntDelNext')}</th>
+                <th scope="col">{t(lang, 'admActions')}</th>
               </tr>
             </thead>
             <tbody>
               {state.items.map((d) => (
                 <tr key={d.id}>
                   <td>{formatTimestamp(d.createdAt, lang)}</td>
-                  <td>{d.eventType}</td>
+                  <td>{d.eventType === 'webhook.test' ? t(lang, 'admIntHookTestEvent') : d.eventType}</td>
                   <td><Badge tone={STATUS_TONE[d.status]} dot>{t(lang, deliveryStatusKey(d.status))}</Badge></td>
                   <td>{d.attempts}</td>
                   <td>{describeResult(d)}</td>
                   <td>{d.status === 'pending' ? formatTimestamp(d.nextAttemptAt, lang) : ''}</td>
+                  <td className="actions">
+                    {d.status === 'dead' && (
+                      <Button size="sm" loading={resending === d.id} onClick={() => void resend(d)} data-testid="hook-redeliver">{t(lang, 'admIntDelResend')}</Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -344,6 +388,37 @@ function Webhooks() {
   const [busy, setBusy] = useState(false);
   const [delErr, setDelErr] = useState<string | null>(null);
   const [viewing, setViewing] = useState<WebhookItem | null>(null);
+  const [editing, setEditing] = useState<WebhookItem | null>(null);
+  const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const replace = (h: WebhookItem) => setItems((cur) => (cur ?? []).map((x) => (x.id === h.id ? h : x)));
+
+  const sendTest = async (h: WebhookItem) => {
+    setRowBusy(`test:${h.id}`);
+    setErr(null);
+    setNotice('');
+    try {
+      await client.testWebhook(h.id);
+      setNotice(tf(lang, 'admIntHookTestSent', { name: host(h.url) }));
+    } catch (x) {
+      setErr(t(lang, report(x)));
+    } finally {
+      setRowBusy(null);
+    }
+  };
+  const togglePause = async (h: WebhookItem) => {
+    setRowBusy(`pause:${h.id}`);
+    setErr(null);
+    setNotice('');
+    try {
+      const u = await client.updateWebhook(h.id, { paused: !h.paused });
+      replace(u);
+      setNotice(tf(lang, u.paused ? 'admIntHookPausedMsg' : 'admIntHookResumedMsg', { name: host(h.url) }));
+    } catch (x) {
+      setErr(t(lang, report(x)));
+    } finally {
+      setRowBusy(null);
+    }
+  };
 
   const load = useCallback(async () => {
     setErr(null);
@@ -400,6 +475,7 @@ function Webhooks() {
               <tr>
                 <th scope="col">{t(lang, 'admIntHookUrl')}</th>
                 <th scope="col">{t(lang, 'admIntHookEvents')}</th>
+                <th scope="col">{t(lang, 'admStatus')}</th>
                 <th scope="col">{t(lang, 'admCreated')}</th>
                 <th scope="col">{t(lang, 'admActions')}</th>
               </tr>
@@ -409,8 +485,14 @@ function Webhooks() {
                 <tr key={h.id}>
                   <td className="wrap-anywhere">{h.url}</td>
                   <td>{h.events.map((e) => t(lang, eventLabelKey(e))).join(', ')}</td>
+                  <td>
+                    <Badge tone={h.paused ? 'neutral' : 'success'} dot>{t(lang, h.paused ? 'admIntHookPaused' : 'admActive')}</Badge>
+                  </td>
                   <td>{formatTimestamp(h.createdAt, lang)}</td>
                   <td className="actions">
+                    <Button size="sm" loading={rowBusy === `test:${h.id}`} disabled={h.paused} onClick={() => void sendTest(h)} aria-label={`${t(lang, 'admIntHookTest')}: ${host(h.url)}`} data-testid="hook-test">{t(lang, 'admIntHookTest')}</Button>
+                    <Button size="sm" loading={rowBusy === `pause:${h.id}`} onClick={() => void togglePause(h)} aria-label={`${t(lang, h.paused ? 'admIntHookResume' : 'admIntHookPause')}: ${host(h.url)}`} data-testid="hook-pause">{t(lang, h.paused ? 'admIntHookResume' : 'admIntHookPause')}</Button>
+                    <Button size="sm" onClick={() => setEditing(h)} aria-label={`${t(lang, 'admEdit')}: ${host(h.url)}`} data-testid="hook-edit">{t(lang, 'admEdit')}</Button>
                     <Button size="sm" onClick={() => setViewing(h)} aria-label={`${t(lang, 'admIntHookDeliveries')}: ${host(h.url)}`}>{t(lang, 'admIntHookDeliveries')}</Button>
                     <Button size="sm" variant="danger-ghost" onClick={() => { setDelErr(null); setDeleting(h); }} aria-label={`${t(lang, 'admIntHookDelete')}: ${host(h.url)}`}>{t(lang, 'admIntHookDelete')}</Button>
                   </td>
@@ -421,12 +503,23 @@ function Webhooks() {
         </TableWrap>
       )}
       {creating && (
-        <CreateHookDialog
+        <HookDialog
           onClose={() => setCreating(false)}
           onCreated={(h, s) => {
             setCreating(false);
             setSecret(s);
             setItems((cur) => [h, ...(cur ?? [])]);
+          }}
+        />
+      )}
+      {editing && (
+        <HookDialog
+          hook={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(h) => {
+            replace(h);
+            setEditing(null);
+            setNotice(tf(lang, 'admIntHookSaved', { name: host(h.url) }));
           }}
         />
       )}

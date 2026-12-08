@@ -62,7 +62,7 @@ describe('D3 webhook endpoints: management', () => {
     expect(list.text).not.toContain(e.secret);
     expect(list.text).not.toContain(e.secret.slice(6));
     const row = list.body.find((x: { id: string }) => x.id === e.id);
-    expect(Object.keys(row).sort()).toEqual(['createdAt', 'events', 'id', 'url']);
+    expect(Object.keys(row).sort()).toEqual(['createdAt', 'events', 'id', 'paused', 'url']);
     const db = await owner.query('SELECT secret_blob, secret_wrapped_key, row_to_json(webhook_endpoints)::text AS raw FROM webhook_endpoints WHERE id = $1', [e.id]);
     expect(db.rows[0].raw).not.toContain(e.secret.slice(6));
     expect(Buffer.from(db.rows[0].secret_blob).includes(Buffer.from(e.secret))).toBe(false);
@@ -453,5 +453,65 @@ describe('D3 media server (LiveKit) webhook ingestion', () => {
     const foreign = await addEndpoint(adminB, ['meeting.ended']);
     expect((await hook(evt('room_finished', m.id))).status).toBe(200);
     expect(await deliveriesOf(foreign.id)).toHaveLength(0);
+  });
+});
+
+describe('webhook endpoint controls (audit 2, A11): pause, edit, test, redeliver', () => {
+  it('a paused endpoint gets no new events, keeps queued ones waiting, and resumes', async () => {
+    const e = await addEndpoint(adminA, ['meeting.created']);
+    await newMeeting(writeKeyA);
+    const p = await call('PATCH', `/v1/admin/webhooks/${e.id}`, adminA.token, { paused: true });
+    expect(p.status, p.text).toBe(200);
+    expect(p.body.paused).toBe(true);
+    await newMeeting(writeKeyA); // not queued while paused
+    expect(await deliveriesOf(e.id)).toHaveLength(1);
+    await makeDue(e.id);
+    expect(await makeJob().tick()).toBe(0); // the queued one waits
+    expect((await deliveriesOf(e.id))[0].attempts).toBe(0);
+    expect((await call('PATCH', `/v1/admin/webhooks/${e.id}`, adminA.token, { paused: false })).body.paused).toBe(false);
+    await makeDue(e.id);
+    expect(await makeJob().tick()).toBe(1);
+    const actions = (await owner.query("SELECT action FROM audit_log WHERE action IN ('webhook.pause', 'webhook.resume') AND target LIKE $1", [`${e.id}%`])).rows.map((r) => r.action);
+    expect(actions.sort()).toEqual(['webhook.pause', 'webhook.resume']);
+  });
+
+  it('edits the address and events with the same checks as on create', async () => {
+    const e = await addEndpoint(adminA, ['meeting.created']);
+    const next = url('edited');
+    const r = await call('PATCH', `/v1/admin/webhooks/${e.id}`, adminA.token, { url: next, events: ['meeting.ended'] });
+    expect(r.status, r.text).toBe(200);
+    expect(r.body).toMatchObject({ id: e.id, url: next, events: ['meeting.ended'], paused: false });
+    expect((await call('PATCH', `/v1/admin/webhooks/${e.id}`, adminA.token, { url: 'http://hooks.example.com/x' })).status).toBe(400);
+    expect((await call('PATCH', `/v1/admin/webhooks/${e.id}`, adminA.token, {})).status).toBe(400);
+    expect((await call('PATCH', `/v1/admin/webhooks/${e.id}`, adminA.token, { secret: 'x' })).status).toBe(400);
+    expect((await call('PATCH', `/v1/admin/webhooks/${e.id}`, adminB.token, { paused: true })).status).toBe(404);
+    expect((await call('PATCH', `/v1/admin/webhooks/${e.id}`, memberA.token, { paused: true })).status).toBe(403);
+  });
+
+  it('queues a signed test event to that endpoint only', async () => {
+    const e = await addEndpoint(adminA, ['meeting.created']);
+    const other = await addEndpoint(adminA, ['meeting.created']);
+    const r = await call('POST', `/v1/admin/webhooks/${e.id}/test`, adminA.token);
+    expect(r.status, r.text).toBe(202);
+    const rows = await deliveriesOf(e.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].event_type).toBe('webhook.test');
+    expect(JSON.parse(rows[0].body)).toMatchObject({ id: r.body.eventId, type: 'webhook.test', data: { endpointId: e.id } });
+    expect(await deliveriesOf(other.id)).toHaveLength(0);
+    expect((await call('POST', `/v1/admin/webhooks/${e.id}/test`, adminB.token)).status).toBe(404);
+  });
+
+  it('sends a dead letter again with a fresh attempt budget; anything else is refused', async () => {
+    const e = await addEndpoint(adminA, ['meeting.created']);
+    await newMeeting(writeKeyA);
+    const [row] = await deliveriesOf(e.id);
+    const path = `/v1/admin/webhooks/${e.id}/deliveries/${row.id}/redeliver`;
+    expect((await call('POST', path, adminA.token)).status).toBe(409); // still pending
+    await owner.query("UPDATE webhook_deliveries SET status = 'dead', attempts = 8, last_error = 'HTTP 503' WHERE id = $1", [row.id]);
+    expect((await call('POST', path, adminB.token)).status).toBe(404);
+    expect((await call('POST', path, adminA.token)).status).toBe(204);
+    const after = (await deliveriesOf(e.id))[0];
+    expect(after).toMatchObject({ status: 'pending', attempts: 0, last_error: null });
+    expect(await makeJob().tick()).toBe(1);
   });
 });

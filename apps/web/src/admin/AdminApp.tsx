@@ -71,13 +71,18 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected }
   // Inside the signed-in shell the section list lives in the left panel (owner decision 1) and the shell has the header.
   const shell = useShellSlot();
   useEffect(() => {
+    // pushState below gives every section its own history entry, so the browser Back button returns to the previous one.
     const on = () => setSection(sectionFromHash(location.hash));
     window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
+    window.addEventListener('popstate', on);
+    return () => {
+      window.removeEventListener('hashchange', on);
+      window.removeEventListener('popstate', on);
+    };
   }, []);
   const pick = (s: Section) => {
     setSection(s);
-    if (shell.inShell) history.replaceState({}, document.title, `/admin#${s}`);
+    if (shell.inShell && location.hash !== `#${s}`) history.pushState({}, document.title, `/admin#${s}`);
   };
   // `client` is injected only by the admin lab (fake data for the demo clips); the product always talks to the API.
   const client = useMemo(() => injected ?? createAdminClient(freshToken), [injected]);
