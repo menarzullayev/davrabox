@@ -119,21 +119,27 @@ export function Audit() {
   return (
     <section aria-labelledby="sec-audit">
       <h2 id="sec-audit" className="sec-title">{t(lang, 'admAudit')}</h2>
-      <form onSubmit={apply} className="filters" role="search">
-        <DateTimePicker label={t(lang, 'admFrom')} lang={lang} value={form.from} onChange={set('from')} />
-        <DateTimePicker label={t(lang, 'admTo')} lang={lang} value={form.to} onChange={set('to')} />
-        <Combobox label={t(lang, 'admAction')} hint={t(lang, 'admActionHint')} maxLength={100} value={form.action} onChange={set('action')} options={ACTION_HINTS} />
-        <TextField label={t(lang, 'admActor')} maxLength={254} value={form.actor} onChange={set('actor')} autoComplete="off" />
-        <TextField label={t(lang, 'admTarget')} maxLength={200} value={form.target} onChange={set('target')} autoComplete="off" />
+      {/* The common questions first (a period, a person); the exact dates, action and object wait under "More filters". */}
+      <form onSubmit={apply} className="filters audit-filters" role="search">
         <div className="row audit-presets" role="group" aria-label={t(lang, 'admPresetsLabel')}>
           {AUDIT_PRESETS.map((p) => (
             <Button key={p.id} type="button" size="sm" variant="secondary" onClick={() => preset(p.hours)} data-testid={`audit-${p.id}`}>{t(lang, p.id)}</Button>
           ))}
         </div>
+        <TextField label={t(lang, 'admActor')} maxLength={254} value={form.actor} onChange={set('actor')} autoComplete="off" />
         <div className="row filter-actions">
           <Button type="submit" variant="primary">{t(lang, 'admApply')}</Button>
           <Button type="button" onClick={reset}>{t(lang, 'admReset')}</Button>
         </div>
+        <details className="adm-more audit-more" open={Boolean(form.from || form.to || form.action || form.target) || undefined}>
+          <summary>{t(lang, 'admMoreFilters')}</summary>
+          <div className="audit-more__grid">
+            <DateTimePicker label={t(lang, 'admFrom')} lang={lang} value={form.from} onChange={set('from')} />
+            <DateTimePicker label={t(lang, 'admTo')} lang={lang} value={form.to} onChange={set('to')} />
+            <Combobox label={t(lang, 'admAction')} hint={t(lang, 'admActionHint')} maxLength={100} value={form.action} onChange={set('action')} options={ACTION_HINTS} />
+            <TextField label={t(lang, 'admTarget')} maxLength={200} value={form.target} onChange={set('target')} autoComplete="off" />
+          </div>
+        </details>
       </form>
       {formErr && <div className="field-error" role="alert">{formErr}</div>}
 
@@ -170,9 +176,8 @@ export function Audit() {
                 <td><time dateTime={r.at}>{formatTimestamp(r.at, lang)}</time></td>
                 <td>{r.actorEmail ?? (r.actorId ? <span className="code">{r.actorId}</span> : <span className="muted">{t(lang, 'admSystem')}</span>)}</td>
                 <td>
-                  <span className={auditIsProblem(r.action) ? 'bad' : undefined}>{auditActionLabel(r.action, lang)}</span>
-                  <br />
-                  <span className="code muted">{r.action}</span>
+                  {/* The plain-language name; the technical code stays in the tooltip and the export. */}
+                  <span className={auditIsProblem(r.action) ? 'bad' : undefined} title={r.action}>{auditActionLabel(r.action, lang)}</span>
                 </td>
                 <td className="code" title={r.target ?? undefined}>{r.target ?? ''}</td>
               </tr>

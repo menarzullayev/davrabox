@@ -193,3 +193,6 @@ export function consumeReturnPath(store: Pick<Storage, 'getItem' | 'removeItem'>
     return null;
   }
 }
+
+/** Set by the overview's "Invite a colleague" button: the users section opens its invite dialog once on arrival. */
+export const OPEN_INVITE = 'davra.adm.openInvite';

@@ -329,7 +329,7 @@ export function ControlBar(p: ControlBarProps) {
         {!compact && p.recording?.onToggle ? <RecordCtl p={p} showText={showText} /> : null}
         <Ctl
           label={t(lang, 'clMore')}
-          extra={`, ${t(lang, 'clMoreTitle')}${compact ? `, ${t(lang, 'clLayout')}: ${layoutName}` : ''}`}
+          extra={compact ? `, ${t(lang, 'clLayout')}: ${layoutName}` : undefined}
           icon={<IconMore />}
           badge={p.activities ? p.activities.polls + p.activities.qa : 0}
           corner={compact ? <span className="dv-ctl__mode" data-testid="more-mode" aria-hidden="true"><LayoutIcon size={12} /></span> : undefined}

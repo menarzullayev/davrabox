@@ -4,8 +4,8 @@ import type { byokUz } from './i18n-byok';
 export const byokEn: Record<keyof typeof byokUz, string> = {
   admEncryption: 'Encryption keys',
   admEncIntro:
-    'Files and recordings are encrypted, each with its own key. You can have those keys wrapped by your own HashiCorp Vault (Transit) key. If you disable the key in Vault or revoke access, the files and recordings it protects can no longer be read.',
-  admEncPlatform: 'The platform key is in use. No customer key is configured.',
+    'Files and recordings are already encrypted: there is nothing you need to do here. This page is for an IT team that wants to use its own key. If you like, you can have the file keys wrapped by your own HashiCorp Vault (Transit) key. If you disable the key in Vault or revoke access, the files and recordings it protects can no longer be read.',
+  admEncPlatform: 'The DavraBox key is in use: everything is protected. No key of your own is connected.',
   admEncConfigure: 'Connect a Vault key',
   admEncReplace: 'Replace the connection',
   admEncFormTitleNew: 'Connect HashiCorp Vault Transit',

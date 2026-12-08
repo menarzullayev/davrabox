@@ -1,4 +1,5 @@
-import { Button } from '../ui';
+import { Button, ButtonLink, IconPlus, IconSettings, IconShieldCheck, IconUsers } from '../ui';
+import { OPEN_INVITE } from './helpers';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import type { Overview as OverviewData } from './client';
@@ -61,12 +62,9 @@ export function Overview() {
       {!data && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
       {data && (
         <>
-          {/* Who this is (name and slug) is a heading, not a counter; the three figures sit in one row below it. */}
+          {/* The organization's name heads the page; its technical slug stays out of a manager's way. */}
           <div className="ov-org" data-testid="ov-org">
             <p className="ov-org__name">{data.org.name}</p>
-            <p className="ov-org__slug">
-              <span className="muted">{t(lang, 'admSlug')}:</span> <span className="code">{data.org.slug}</span>
-            </p>
           </div>
           <dl className="stats">
             <div className="stat"><dt>{t(lang, 'admUserCount')}</dt><dd>{data.users}</dd></div>
@@ -93,12 +91,18 @@ export function Overview() {
                 </Alert>
               ))
             )}
-            <ul className="ov-links">
-              <li><Go to="users">{t(lang, 'admUsers')}</Go></li>
-              <li><Go to="policies">{t(lang, 'admPolicies')}</Go></li>
-              <li><Go to="audit">{t(lang, 'admAudit')}</Go></li>
-              <li><Go to="integrations">{t(lang, 'admIntegrations')}</Go></li>
-            </ul>
+          </div>
+          {/* The everyday jobs of an administrator, one press away (the menu has the rest). */}
+          <div className="ov-actions" data-testid="ov-actions">
+            <h3 className="sub-title">{t(lang, 'admQuickActions')}</h3>
+            <div className="ov-actions__row">
+              <ButtonLink href="#users" variant="primary" icon={<IconPlus size={16} />} onClick={() => sessionStorage.setItem(OPEN_INVITE, '1')} data-testid="ov-invite">
+                {t(lang, 'admInvite')}
+              </ButtonLink>
+              <ButtonLink href="#users" icon={<IconUsers size={16} />}>{t(lang, 'admUsers')}</ButtonLink>
+              <ButtonLink href="#settings" icon={<IconSettings size={16} />}>{t(lang, 'msAdminTitle')}</ButtonLink>
+              <ButtonLink href="#audit" icon={<IconShieldCheck size={16} />}>{t(lang, 'admAudit')}</ButtonLink>
+            </div>
           </div>
         </>
       )}

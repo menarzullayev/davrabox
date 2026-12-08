@@ -55,7 +55,7 @@ export function Hero({ lang, theme, navigate }: HeroProps) {
               height={HERO_SHOT.height}
               alt={tx(lang, 'lnHeroShotAlt')}
               decoding="async"
-              {...{ fetchpriority: 'high' }}
+              fetchPriority="high"
             />
           </picture>
         </figure>
