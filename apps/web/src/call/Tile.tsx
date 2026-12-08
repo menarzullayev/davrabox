@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
-import { Avatar, IconButton, IconHand, IconMicOff, IconPin, IconShield, IconSpotlight, IconUser, IconVolume, IconX } from '../ui';
+import { Avatar, IconButton, IconHand, IconMicOff, IconPin, IconScreenShare, IconShield, IconSpotlight, IconVolume } from '../ui';
 import { fmt } from './announcer';
 import type { Rect, TileShape, TileSlot } from './layout';
 import { GLIDE_EASING, glideDuration, glideKeyframes, sameRect } from './motion';
+import { PersonMenu } from './PersonMenu';
 import type { ManageActions, ParticipantView } from './types';
 
 export type TileSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -119,6 +120,11 @@ export function ParticipantTile({ p, manage, onPin, ...c }: Common & { p: Partic
           </span>
         ) : null}
         {p.handUp ? <span className="dx-sr-only">✋</span> : null}
+        {p.sharing ? (
+          <span className="mk mk-share">
+            <IconScreenShare size={14} />
+          </span>
+        ) : null}
         {p.isCohost ? (
           <span className="mk mk-cohost">
             <IconShield size={14} />
@@ -158,37 +164,7 @@ export function ParticipantTile({ p, manage, onPin, ...c }: Common & { p: Partic
               onClick={() => onPin(p.id)}
             />
           ) : null}
-          {manage?.onSpotlight ? (
-            <IconButton
-              label={`${p.spotlit ? t(c.lang, 'spotOff') : t(c.lang, 'spotOn')}: ${p.name || p.id}`}
-              icon={<IconSpotlight size={16} />}
-              size="sm"
-              variant="secondary"
-              tooltip={false}
-              tabIndex={-1}
-              aria-pressed={!!p.spotlit}
-              data-testid="spotlight-toggle"
-              onClick={() => manage.onSpotlight?.(p.spotlit ? null : p.id)}
-            />
-          ) : null}
-          {manage?.isHost ? (
-            <IconButton
-              label={`${p.isCohost ? t(c.lang, 'dismissCohost') : t(c.lang, 'makeCohost')}: ${p.name || p.id}`}
-              icon={<IconUser size={16} />}
-              size="sm"
-              variant="secondary"
-              tooltip={false}
-              tabIndex={-1}
-              data-testid="cohost-toggle"
-              onClick={() => manage.onToggleCohost(p.id)}
-            />
-          ) : null}
-          {manage ? (
-            <>
-              <IconButton label={`${t(c.lang, 'muteAudio')}: ${p.name || p.id}`} icon={<IconMicOff size={16} />} size="sm" variant="secondary" tooltip={false} tabIndex={-1} onClick={() => manage.onMute(p.id)} />
-              <IconButton label={`${t(c.lang, 'removeFromMeeting')}: ${p.name || p.id}`} icon={<IconX size={16} />} size="sm" variant="danger" tooltip={false} tabIndex={-1} onClick={() => manage.onRemove(p.id)} />
-            </>
-          ) : null}
+          {manage ? <PersonMenu lang={c.lang} p={p} manage={manage} variant="secondary" testId="tile-menu" tabIndex={-1} /> : null}
         </span>
       ) : null}
     </div>

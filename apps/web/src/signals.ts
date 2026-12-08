@@ -11,7 +11,13 @@ export type Signal =
   | { t: 'chat'; text: string; i?: string }
   | { t: 'hand'; up: boolean }
   | { t: 'react'; e: Reaction }
-  | { t: 'file'; id: string; name: string; size: number; i?: string };
+  | { t: 'file'; id: string; name: string; size: number; i?: string }
+  /** From the host side to one person: "please unmute" or "your hand was lowered". Receivers act on it only when the sender's
+   *  server-written role is host or co-host; it can ask, never switch a microphone on by itself. */
+  | { t: 'ctl'; op: CtlOp };
+
+export const CTL_OPS = ['unmute', 'hand-down'] as const;
+export type CtlOp = (typeof CTL_OPS)[number];
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -79,6 +85,7 @@ export function decode(bytes: Uint8Array): Signal | null {
     return text ? { t: 'chat', text, ...msgId(o.i) } : null;
   }
   if (o.t === 'hand' && typeof o.up === 'boolean') return { t: 'hand', up: o.up };
+  if (o.t === 'ctl' && typeof o.op === 'string' && (CTL_OPS as readonly string[]).includes(o.op)) return { t: 'ctl', op: o.op as CtlOp };
   if (o.t === 'react' && typeof o.e === 'string' && (REACTIONS as readonly string[]).includes(o.e)) {
     return { t: 'react', e: o.e as Reaction };
   }

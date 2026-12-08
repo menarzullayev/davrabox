@@ -68,7 +68,9 @@ try {
     return !!tile && !tile.textContent.includes('🔇') && !!tile.querySelector('audio');
   }, null, { timeout: 30000 }).catch(() => undefined);
   const mutedBefore = (await bTile.locator('.label').innerText()).includes('🔇');
-  await bTile.getByRole('button', { name: /Mute|Ovozni o‘chirish|Выключить звук/ }).click();
+  await bTile.hover();
+  await bTile.getByTestId('tile-menu').click();
+  await host.page.getByTestId('pm-mute').click();
   const mutedAfter = await host.page
     .waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]')[1]?.textContent.includes('🔇'), null, { timeout: 15000 })
     .then(() => true)
@@ -93,7 +95,9 @@ try {
   check('a denied participant is sent back with an error and never enters the call', (await userC.page.locator('.call').count()) === 0);
 
   // Remove B: B's call ends, rejoining is refused.
-  await bTile.getByRole('button', { name: /Remove|Chiqarib yuborish|Удалить из встречи/ }).click();
+  await bTile.hover();
+  await bTile.getByTestId('tile-menu').click();
+  await host.page.getByTestId('pm-remove').click();
   await host.page.getByTestId('remove-confirm').click();
   await userB.page.waitForSelector('.home', { timeout: 30000 });
   check('a removed participant is dropped from the call', (await userB.page.locator('.call').count()) === 0);

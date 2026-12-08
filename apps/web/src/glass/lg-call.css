@@ -6,8 +6,9 @@
 :root[data-style='liquid-glass'] .dv-call {
   --lg-top: calc(env(safe-area-inset-top, 0rem) + 3.5rem);
   --lg-bottom: calc(env(safe-area-inset-bottom, 0rem) + 5.25rem);
-  /* The control bar overlaps the stage by this much, so the glass sits on the video, not beside it. */
-  --lg-overlap: 1.75rem;
+  /* How far the stage reaches under the floating control bar. None: a tile's name or the last ring tile must never be
+     hidden behind the bar (the glass still floats over the background, just not over a person). */
+  --lg-overlap: 0rem;
   grid-template-rows: minmax(0, 1fr);
 }
 :root[data-style='liquid-glass'] .dv-call > :is(.dv-topbar, .dv-main, .dv-controls) { grid-area: 1 / 1; }
@@ -66,7 +67,8 @@
 @media (min-width: 960px) {
   :root[data-style='liquid-glass'] .dv-main.with-chat { grid-template-columns: minmax(0, 1fr) 23.75rem; }
   :root[data-style='liquid-glass'] .dv-drawer {
-    margin: var(--lg-top) var(--space-3) calc(var(--lg-bottom) - var(--lg-overlap)) 0;
+    /* Ends above the floating control bar (never under it: the last rows and the bar's buttons stay reachable). */
+    margin: var(--lg-top) var(--space-3) calc(var(--lg-bottom) + var(--space-1)) 0;
     border: 0;
     border-radius: var(--radius-xl);
     overflow: hidden;
@@ -110,7 +112,7 @@
 
 /* Phones: a tighter top bar and a control capsule that spans the width. */
 @media (max-width: 639px) {
-  :root[data-style='liquid-glass'] .dv-call { --lg-top: calc(env(safe-area-inset-top, 0rem) + 3.25rem); --lg-bottom: calc(env(safe-area-inset-bottom, 0rem) + 4.75rem); --lg-overlap: 1.5rem; }
+  :root[data-style='liquid-glass'] .dv-call { --lg-top: calc(env(safe-area-inset-top, 0rem) + 3.25rem); --lg-bottom: calc(env(safe-area-inset-bottom, 0rem) + 4.75rem); --lg-overlap: 0rem; }
   :root[data-style='liquid-glass'] .dv-call > .dv-topbar { padding-inline: var(--space-2); gap: var(--space-1); }
   :root[data-style='liquid-glass'] .dv-topbar .dv-title { min-width: 0; height: 2.25rem; line-height: 2.25rem; padding: 0 var(--space-3); font-size: var(--text-sm); }
   :root[data-style='liquid-glass'] .dv-topbar :is(.dv-pill, .dv-lock) { height: 2.25rem; min-height: 2.25rem; padding: 0 var(--space-2); }

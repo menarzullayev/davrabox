@@ -2,9 +2,10 @@ import { formatFileSize } from './fileSize';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { MAX_CHAT_LENGTH } from '../signals';
-import { Avatar, Badge, Button, IconButton, IconHand, IconImage, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconSend, IconShield, IconSpotlight, IconUser, IconX, Select } from '../ui';
+import { Avatar, Badge, Button, IconButton, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
 import { fmt } from './announcer';
 import { ChatImage, isPreviewable } from './ChatImage';
+import { PersonMenu } from './PersonMenu';
 import type { ChatLineView, JoinRequestView, ManageActions, ParticipantView } from './types';
 
 export function Drawer({ id, label, title, onClose, lang, testId, children }: { id: string; label: string; title: string; onClose(): void; lang: Lang; testId: string; children: ReactNode }) {
@@ -146,19 +147,55 @@ export interface PeoplePanelProps {
   manage: ManageActions | null;
   onPin?(id: string): void;
   onRenameSelf?(): void;
+  /** Waiting-room requests: answered here while the panel covers the corner card. */
+  requests?: JoinRequestView[];
+  onDecide?(id: string, admit: boolean): void;
   onClose(): void;
 }
 
-/** Roster with state and, for managers, the same mute / remove / co-host actions as the tiles (keyboard friendly list). */
-export function PeoplePanel({ lang, participants, manage, onPin, onRenameSelf, onClose }: PeoplePanelProps) {
+/**
+ * Roster with state and, for the host side, the meeting-wide permissions (who may unmute and share), mute all / lower all
+ * hands, the waiting room, and one actions menu per person (the same menu as on the tiles).
+ */
+export function PeoplePanel({ lang, participants, manage, onPin, onRenameSelf, requests = [], onDecide, onClose }: PeoplePanelProps) {
+  const anyHand = participants.some((p) => p.handUp && !p.local);
   return (
     <Drawer id="dv-people" label={t(lang, 'clPeopleTitle')} title={`${t(lang, 'clPeopleTitle')} (${participants.length})`} onClose={onClose} lang={lang} testId="people-panel">
       <div className="dv-roster-wrap">
-      {manage?.onMuteAll ? (
-        <div className="dv-roster__tools">
-          <Button variant="secondary" size="sm" icon={<IconMicMuteAll size={16} />} onClick={manage.onMuteAll} data-testid="mute-all">
-            {t(lang, 'muteAll')}
-          </Button>
+      {manage ? (
+        <div className="dv-roster__head">
+          {manage.perms && manage.onPerms ? (
+            <fieldset className="dv-perms" data-testid="meeting-perms">
+              <legend>{t(lang, 'hcPermsTitle')}</legend>
+              <Switch label={t(lang, 'hcPermUnmute')} checked={manage.perms.unmute} onChange={(e) => manage.onPerms?.({ unmute: e.target.checked })} data-testid="perm-unmute" />
+              <Switch label={t(lang, 'hcPermShare')} checked={manage.perms.share === 'all'} onChange={(e) => manage.onPerms?.({ share: e.target.checked ? 'all' : 'host' })} data-testid="perm-share" />
+            </fieldset>
+          ) : null}
+          <div className="dv-roster__tools">
+            {manage.onMuteAll ? (
+              <Button variant="secondary" size="sm" icon={<IconMicMuteAll size={16} />} onClick={manage.onMuteAll} data-testid="mute-all">
+                {t(lang, 'muteAll')}
+              </Button>
+            ) : null}
+            {manage.onLowerAllHands && anyHand ? (
+              <Button variant="secondary" size="sm" icon={<IconHand size={16} />} onClick={manage.onLowerAllHands} data-testid="lower-all-hands">
+                {t(lang, 'hcLowerAll')}
+              </Button>
+            ) : null}
+          </div>
+          {requests.length > 0 && onDecide ? (
+            <section className="dv-roster__requests" aria-label={t(lang, 'requests')}>
+              <h3>{t(lang, 'requests')} ({requests.length})</h3>
+              {requests.map((r) => (
+                <div className="dv-request" key={r.id} data-testid="roster-request">
+                  <Avatar name={r.name} id={r.id} size={28} decorative />
+                  <span className="dv-request__name">{r.name}</span>
+                  <Button variant="primary" size="sm" onClick={() => onDecide(r.id, true)}>{t(lang, 'admit')}</Button>
+                  <Button variant="secondary" size="sm" onClick={() => onDecide(r.id, false)}>{t(lang, 'deny')}</Button>
+                </div>
+              ))}
+            </section>
+          ) : null}
         </div>
       ) : null}
       <ul className="dv-roster" aria-label={t(lang, 'clParticipants')}>
@@ -170,10 +207,20 @@ export function PeoplePanel({ lang, participants, manage, onPin, onRenameSelf, o
               {p.subtitle ? <span className="dv-person__sub" data-testid="roster-subtitle">{p.subtitle}</span> : null}
               <span className="dv-person__state">
                 {p.isCohost ? <span><IconShield size={14} />{t(lang, 'cohostBadge')}</span> : null}
-                {p.micMuted ? <span><IconMicOff size={14} />{t(lang, 'clWordMuted')}</span> : null}
-                {p.handUp ? <span><IconHand size={14} />{t(lang, 'clWordHand')}</span> : null}
+                {p.sharing ? <span><IconScreenShare size={14} />{t(lang, 'hcSharing')}</span> : null}
+                {p.micMuted ? <span><IconMicOff size={14} />{p.may && !p.may.mic ? t(lang, 'hcNoTalk') : t(lang, 'clWordMuted')}</span> : null}
+                {manage && p.allowed?.mic && manage.perms?.unmute === false ? <span data-testid="roster-can-talk"><IconMic size={14} />{t(lang, 'hcCanTalk')}</span> : null}
+                {manage && p.allowed?.screen && manage.perms?.share === 'host' ? <span data-testid="roster-can-share"><IconScreenShare size={14} />{t(lang, 'hcCanShare')}</span> : null}
+                {p.handUp ? <span className="dv-person__hand"><IconHand size={14} />{t(lang, 'clWordHand')}</span> : null}
                 {p.spotlit ? <span><IconSpotlight size={14} />{t(lang, 'spotTag')}</span> : p.pinned ? <span><IconPin size={14} />{t(lang, 'pinnedTag')}</span> : null}
               </span>
+              {manage && p.handUp && manage.onAllow && p.may && !p.may.mic ? (
+                <span className="dv-person__cta">
+                  <Button size="sm" variant="primary" icon={<IconMic size={16} />} onClick={() => manage.onAllow?.(p.id, 'mic', true)} data-testid="roster-allow-talk">
+                    {t(lang, 'hcAllowTalk')}
+                  </Button>
+                </span>
+              ) : null}
             </div>
             {p.local && onRenameSelf ? (
               <span className="dv-person__actions">
@@ -187,18 +234,7 @@ export function PeoplePanel({ lang, participants, manage, onPin, onRenameSelf, o
                 {onPin ? (
                   <IconButton label={`${p.pinned ? t(lang, 'pinOff') : t(lang, 'pinOn')}: ${p.name}`} icon={<IconPin size={16} />} size="sm" variant="ghost" tooltip={false} aria-pressed={!!p.pinned} onClick={() => onPin(p.id)} data-testid="roster-pin" />
                 ) : null}
-                {manage?.onSpotlight ? (
-                  <IconButton label={`${p.spotlit ? t(lang, 'spotOff') : t(lang, 'spotOn')}: ${p.name}`} icon={<IconSpotlight size={16} />} size="sm" variant="ghost" tooltip={false} aria-pressed={!!p.spotlit} onClick={() => manage.onSpotlight?.(p.spotlit ? null : p.id)} data-testid="roster-spotlight" />
-                ) : null}
-                {manage?.isHost ? (
-                  <IconButton label={`${p.isCohost ? t(lang, 'dismissCohost') : t(lang, 'makeCohost')}: ${p.name}`} icon={<IconUser size={16} />} size="sm" variant="ghost" tooltip={false} onClick={() => manage.onToggleCohost(p.id)} data-testid="roster-cohost" />
-                ) : null}
-                {manage ? (
-                  <>
-                    <IconButton label={`${t(lang, 'muteAudio')}: ${p.name}`} icon={<IconMicOff size={16} />} size="sm" variant="ghost" tooltip={false} onClick={() => manage.onMute(p.id)} data-testid="roster-mute" />
-                    <IconButton label={`${t(lang, 'removeFromMeeting')}: ${p.name}`} icon={<IconX size={16} />} size="sm" variant="ghost" tooltip={false} onClick={() => manage.onRemove(p.id)} data-testid="roster-remove" />
-                  </>
-                ) : null}
+                {manage ? <PersonMenu lang={lang} p={p} manage={manage} testId="roster-menu" /> : null}
               </span>
             ) : null}
           </li>

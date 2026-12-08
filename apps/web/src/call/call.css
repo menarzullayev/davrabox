@@ -229,11 +229,15 @@
     display: flex;
     gap: 4px;
     opacity: 0;
-    transition: opacity var(--dur-1) var(--ease-standard);
+    /* Hidden actions must not catch clicks meant for the video under them (an invisible button over the picture). */
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--dur-1) var(--ease-standard), visibility 0s linear var(--dur-1);
   }
   .tile[data-shape='circle'] .tile-actions { right: auto; left: 50%; top: 4px; transform: translateX(-50%); }
   .tile:hover .tile-actions,
-  .tile:focus-within .tile-actions { opacity: 1; }
+  .tile:focus-within .tile-actions,
+  .tile-actions:has([aria-expanded='true']) { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
   /* On touch screens the host taps a tile to reveal its actions (focus-within), instead of leaving them over the video. */
   .tile:focus { outline: none; }
   /* Small tiles: the actions cover the tile on hover/focus (two rows of round buttons) instead of sitting on its edge. */
@@ -334,6 +338,8 @@
   }
   .dv-notices > * { pointer-events: auto; }
   .dv-notice { margin: 0; box-shadow: var(--shadow-2); }
+  .dv-share-note .dx-alert__body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+  .dv-share-note__actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
   .dv-requests {
     position: absolute;
     top: 12px;
@@ -490,6 +496,20 @@
     font-weight: var(--weight-bold);
     line-height: 17px;
     text-align: center;
+  }
+  /* Locked by the host side: a small padlock on the icon; the label says why and what to do. */
+  .dv-ctl__lock {
+    position: absolute;
+    right: -0.45rem;
+    bottom: -0.3rem;
+    display: grid;
+    place-items: center;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-3);
+    color: var(--text);
+    box-shadow: 0 0 0 var(--border-w) var(--border-strong);
   }
   /* Narrow screens: the More button carries the current view (the layout button is folded into More there). */
   .dv-ctl__mode {

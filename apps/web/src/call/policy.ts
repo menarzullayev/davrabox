@@ -84,3 +84,60 @@ export function startMedia(p: RoomPolicy, chosen: { mic: boolean; cam: boolean }
   const camAllowed = role.host ? p.hostVideo : role.manager ? true : p.participantVideo;
   return { mic: chosen.mic && (role.manager || !p.muteOnJoin), cam: chosen.cam && camAllowed };
 }
+
+/** The host side's live permissions (server-written room metadata `perm`): see the API's LivePerms. */
+export interface LivePerms {
+  share?: 'host' | 'all';
+  unmute?: boolean;
+  allow?: Record<string, { mic?: boolean; screen?: boolean }>;
+}
+
+export function parseLivePerms(metadata: string | undefined | null): LivePerms {
+  try {
+    const m: unknown = metadata ? JSON.parse(metadata) : null;
+    const v = (m as { perm?: unknown } | null)?.perm;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    const o = v as Record<string, unknown>;
+    const out: LivePerms = {};
+    if (o.share === 'host' || o.share === 'all') out.share = o.share;
+    if (typeof o.unmute === 'boolean') out.unmute = o.unmute;
+    if (o.allow && typeof o.allow === 'object' && !Array.isArray(o.allow)) {
+      const allow: NonNullable<LivePerms['allow']> = {};
+      for (const [id, g] of Object.entries(o.allow as Record<string, unknown>).slice(0, 500)) {
+        if (!g || typeof g !== 'object') continue;
+        const x = g as Record<string, unknown>;
+        allow[id] = { ...(x.mic === true ? { mic: true } : {}), ...(x.screen === true ? { screen: true } : {}) };
+      }
+      out.allow = allow;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** The server-written lock state in the room metadata, or null when it is not there. */
+export function parseRoomLocked(metadata: string | undefined | null): boolean | null {
+  try {
+    const m: unknown = metadata ? JSON.parse(metadata) : null;
+    const v = (m as { locked?: unknown } | null)?.locked;
+    return typeof v === 'boolean' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The meeting-wide rules as the host side sees them: the live choice, else the host's settings. */
+export function effectivePerms(p: RoomPolicy, live: LivePerms, guestsAllowed: boolean): { share: 'host' | 'all'; unmute: boolean } {
+  return {
+    share: live.share ?? (p.screenShare === 'host' || (p.noShareWithGuests && guestsAllowed) ? 'host' : 'all'),
+    unmute: live.unmute !== false,
+  };
+}
+
+/** What a participant who is not on the host side may switch on now: the same rule the server turns into LiveKit grants. */
+export function mayPublish(p: RoomPolicy, live: LivePerms, guestsAllowed: boolean, identity: string): { mic: boolean; screen: boolean } {
+  const rules = effectivePerms(p, live, guestsAllowed);
+  const own = live.allow?.[identity];
+  return { mic: rules.unmute || !!own?.mic, screen: rules.share === 'all' || !!own?.screen };
+}

@@ -120,8 +120,10 @@ try {
 
   // The host removes the guest: out of the call, and the same address cannot come back to this meeting.
   const guestTile = host.page.locator('.tile[data-identity]').filter({ hasText: 'Guest Gulnora' });
-  await guestTile.getByRole('button', { name: /Remove|Chiqarish|Удалить/ }).click();
-  await host.page.getByRole('button', { name: /Remove|Chiqarish|Удалить/ }).last().click();
+  await guestTile.hover();
+  await guestTile.getByTestId('tile-menu').click();
+  await host.page.getByTestId('pm-remove').click();
+  await host.page.getByTestId('remove-confirm').click();
   await g.waitForSelector('[data-testid=signin]', { timeout: 30000 });
   check('the removed guest is back on the first screen', true);
   await g.goto(`${BASE}/app?join=${code}`);

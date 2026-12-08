@@ -12,8 +12,8 @@ import { livekitUrlFor } from './public-url.js';
 import { TrialLimits } from '../signup/trial.guard.js';
 import { MeetingError } from './meetings.service.js';
 import { effectiveGuestMode, GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
-import { checkJoinRules, publishSources, roomPolicy, type MeetingPolicyHooks } from './meeting-policy.js';
-import { mergeRoomMetadata } from './room-metadata.js';
+import { checkJoinRules, parseLivePerms, publishSources, roomPolicy, type MeetingPolicyHooks } from './meeting-policy.js';
+import { mergeRoomMetadata, readRoomMetadata } from './room-metadata.js';
 import argon2 from 'argon2';
 
 export { effectiveGuestMode, GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
@@ -255,7 +255,9 @@ export class GuestService {
     // Written here too: in a meeting that guests open before the host (join before host), the clients would otherwise apply
     // the open defaults (chat, reactions, screen share button) until a member joined (live test 2026-12-04).
     if (policy) await mergeRoomMetadata(this.rooms, meeting.id, { policy }).catch(() => undefined);
-    const sources = policy ? publishSources(policy, false, meeting.guest_mode) : undefined;
+    // The host side's in-meeting choices (who may share / unmute, personal exceptions) apply to guests as well.
+    const live = parseLivePerms((await readRoomMetadata(this.rooms, meeting.id))['perm']);
+    const sources = publishSources(policy ?? roomPolicy({} as never), false, meeting.guest_mode, live, identity);
     const at = new AccessToken(this.cfg.LIVEKIT_API_KEY, this.cfg.LIVEKIT_API_SECRET, {
       identity,
       name,

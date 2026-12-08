@@ -51,20 +51,33 @@ try {
   await host.page.waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]').length >= 2, null, { timeout: 40000 });
 
   check('a plain member has no lock button and no host badge', (await pb.page.getByTestId('lock').count()) === 0 && (await pb.page.getByTestId('role-badge').count()) === 0);
-  check('only the real host sees the co-host button on a tile', (await host.page.getByTestId('cohost-toggle').count()) === 1 && (await pb.page.getByTestId('cohost-toggle').count()) === 0);
+  // The co-host action lives in the tile's actions menu (host only; a member has no menu at all).
+  const cohostItem = async (x) => {
+    const t = x.page.locator('.tile[data-identity]').nth(1);
+    await t.hover();
+    if ((await t.getByTestId('tile-menu').count()) === 0) return null;
+    await t.getByTestId('tile-menu').click();
+    const item = x.page.getByTestId('pm-cohost');
+    if ((await item.count()) === 0) {
+      await x.page.keyboard.press('Escape');
+      return null;
+    }
+    return item;
+  };
+  check('only the real host sees the co-host action on a tile', (await cohostItem(host)) !== null && (await cohostItem(pb)) === null);
 
-  await host.page.getByTestId('cohost-toggle').click();
+  await (await cohostItem(host)).click();
   await pb.page.waitForSelector('[data-testid=lock]', { timeout: 15000 });
   const badge = await pb.page.getByTestId('role-badge').innerText();
   check('promotion reaches the co-host live: lock button and a co-host badge appear', /co-host|соорганизатор/i.test(badge), badge);
-  check('the co-host still cannot appoint co-hosts', (await pb.page.getByTestId('cohost-toggle').count()) === 0);
+  check('the co-host still cannot appoint co-hosts', (await cohostItem(pb)) === null);
 
   await pb.page.getByTestId('lock').click();
   await pb.page.waitForFunction(() => document.querySelector('[data-testid=lock]')?.getAttribute('aria-pressed') === 'true', null, { timeout: 15000 });
   check('the co-host can lock the meeting', true);
   await pb.page.getByTestId('lock').click();
 
-  await host.page.getByTestId('cohost-toggle').click();
+  await (await cohostItem(host)).click();
   const revoked = await pb.page
     .waitForFunction(() => !document.querySelector('[data-testid=lock]'), null, { timeout: 15000 })
     .then(() => true)

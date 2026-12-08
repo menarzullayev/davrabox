@@ -31,7 +31,7 @@ async function status(p: Promise<unknown>): Promise<number> {
     throw e;
   }
 }
-type Claims = { attributes?: Record<string, string>; video: { canUpdateOwnMetadata?: boolean } };
+type Claims = { attributes?: Record<string, string>; video: { canUpdateOwnMetadata?: boolean; canPublishSources?: string[] } };
 const claimsOf = (j: Awaited<ReturnType<MeetingsService['join']>>): Claims => {
   if (j.status !== 'joined') throw new Error('not joined');
   return decodeJwt(j.token) as Claims;
@@ -112,5 +112,55 @@ describe('spotlight', () => {
     const r = await admin.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'meeting.spotlight.clear' AND target = $1", [m.code]);
     expect(r.rows[0].n).toBe(1);
     await rooms.deleteRoom(m.id).catch(() => undefined);
+  });
+});
+
+describe('in-meeting permissions', () => {
+  it('only a manager changes them; they are written to the room and the next join token follows them', async () => {
+    const m = await svc.create(host, { title: 'IC perms', waitingRoom: false });
+    await svc.setCohost(host, m.code, co.userId, true);
+    const hj = await svc.join(host, m.code);
+    if (hj.status !== 'joined') throw new Error('not joined');
+    expect(await status(svc.setMeetingPermissions(member, m.code, { share: 'all' }))).toBe(403);
+    const live = await svc.setMeetingPermissions(co, m.code, { share: 'host', unmute: false });
+    expect(live).toMatchObject({ share: 'host', unmute: false });
+    const [room] = await rooms.listRooms([hj.meetingId]);
+    expect(JSON.parse(room!.metadata).perm).toMatchObject({ share: 'host', unmute: false });
+    // A member joining now may publish the camera only; the host side keeps everything.
+    expect(claimsOf(await svc.join(member, m.code)).video.canPublishSources).toEqual(['camera']);
+    expect(claimsOf(await svc.join(co, m.code)).video.canPublishSources).toBeUndefined();
+    await svc.setMeetingPermissions(host, m.code, { share: 'all', unmute: true });
+    expect(claimsOf(await svc.join(member, m.code)).video.canPublishSources).toBeUndefined();
+    const r = await admin.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'meeting.permissions' AND target LIKE $1", [`${m.code}:%`]);
+    expect(r.rows[0].n).toBe(2);
+  });
+
+  it('a personal exception in the room survives a reconnect; someone who is not in the room cannot be given one', async () => {
+    const m = await svc.create(host, { title: 'IC allow', waitingRoom: false });
+    const j = await svc.join(host, m.code);
+    if (j.status !== 'joined') throw new Error('not joined');
+    await svc.setMeetingPermissions(host, m.code, { share: 'host' });
+    expect(await status(svc.setParticipantPermissions(host, m.code, member.userId, { screen: true }))).toBe(404); // not connected
+    expect(await status(svc.setParticipantPermissions(member, m.code, member.userId, { screen: true }))).toBe(403);
+    // As if the host had allowed this member while connected: the exception is in the room metadata.
+    const [room] = await rooms.listRooms([j.meetingId]);
+    const meta = JSON.parse(room!.metadata || '{}');
+    await rooms.updateRoomMetadata(j.meetingId, JSON.stringify({ ...meta, perm: { ...meta.perm, allow: { [member.userId]: { screen: true } } } }));
+    expect(claimsOf(await svc.join(member, m.code)).video.canPublishSources).toBeUndefined();
+    expect(claimsOf(await svc.join(co, m.code)).video.canPublishSources).toEqual(['camera', 'microphone']);
+  });
+
+  it('the host side learns the lock state when it joins', async () => {
+    const m = await svc.create(host, { title: 'IC lock', waitingRoom: false });
+    await svc.setLocked(host, m.code, true);
+    const j = await svc.join(host, m.code);
+    expect(j.status === 'joined' && j.locked).toBe(true);
+  });
+
+  it('mute takes a kind; a member cannot use it', async () => {
+    const m = await svc.create(host, { title: 'IC mute kinds', waitingRoom: false });
+    await svc.join(host, m.code);
+    expect(await status(svc.muteParticipant(member, m.code, host.userId, 'video'))).toBe(403);
+    expect(await status(svc.muteParticipant(host, m.code, member.userId, 'screen'))).toBe(404); // not connected
   });
 });
