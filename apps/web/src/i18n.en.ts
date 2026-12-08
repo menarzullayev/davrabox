@@ -100,7 +100,7 @@ export const en: Record<Key, string> = {
   errFileType: 'This file type is not allowed',
   errFileSize: 'File is too large (up to 25 MB)',
   relayMode: 'Firewall mode',
-  relayHint: 'All audio and video go through the TURN relay (for networks that block direct UDP)',
+  relayHint: 'Audio and video go fully through the server. Turn on if an office network blocks direct connections.',
   ...adminEn,
   uiClose: 'Close',
   uiDismiss: 'Dismiss message',

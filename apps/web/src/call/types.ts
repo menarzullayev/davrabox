@@ -30,6 +30,8 @@ export interface ParticipantView {
   may?: { mic: boolean; screen: boolean };
   /** A personal exception the host side gave this person ("Allow to talk" / "Allow to share" on them). */
   allowed?: { mic: boolean; screen: boolean };
+  /** The person's connection as LiveKit measures it; the tile marks it only when it is poor or lost. */
+  quality?: Quality;
 }
 
 /** The meeting-wide rules for everyone who is not on the host side (Zoom's "Allow participants to …"). */

@@ -128,7 +128,7 @@ export const homeEn: Record<HomeKey, string> = {
   hPreCamOff: 'Camera is off',
   hPreStarting: 'Starting the camera…',
   hPreMirror: 'Mirror',
-  hPreFlip: 'Flip',
+  hPreFlip: 'Switch camera',
   hPreSkip: 'Do not show this next time',
   hPreJoin: 'Join the meeting',
   hJoinBack: 'Back',

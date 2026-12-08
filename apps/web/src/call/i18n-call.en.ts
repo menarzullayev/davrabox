@@ -89,4 +89,8 @@ export const callEn: Record<CallKey, string> = {
   clRecErrGeneric: 'Could not record the meeting',
   clAnnRecOn: 'Recording started. This meeting is being recorded',
   clAnnRecOff: 'Recording stopped',
+  clRenameEmpty: 'The name cannot be empty',
+  clYouAreMuted: 'You are muted. Turn the microphone on to talk (M key)',
+  clWordPoorNet: 'weak connection',
+  clShortcuts: 'Keyboard shortcuts: M — microphone, V — camera',
 };

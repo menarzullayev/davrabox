@@ -40,6 +40,7 @@ import { applyRoving, handleRovingKey } from './roving';
 import { DeviceBlock, type DevicesControl } from './DeviceBlock';
 import { InviteBlock, type InviteInfo } from './InviteBlock';
 import { IconRecord, RecordingList } from './RecordingBadge';
+import { SHORTCUTS } from './shortcuts';
 import type { PanelId, RecordingView } from './types';
 
 export function useMedia(query: string, initial = false): boolean {
@@ -104,6 +105,12 @@ export interface ControlBarProps {
   pip?: { active: boolean; onToggle(): void };
   /** Polls, Q&A and the whiteboard: panel toggles with an unseen-count badge. */
   activities?: ActivitiesControl;
+  /** The room is not connected yet: everything that needs it is shown unavailable (Leave and the local views still work). */
+  connecting?: boolean;
+  /** The host turned reactions off for this person: the button says so up front instead of refusing after a click. */
+  reactionsOff?: boolean;
+  /** The host turned the chat off for this person: the button still opens it (the host side may write) and says why. */
+  chatOff?: boolean;
 }
 
 export interface ActivitiesControl {
@@ -140,10 +147,12 @@ interface CtlProps {
   corner?: ReactNode;
   /** The label already names the state ("Stop sharing"): show `pressed` visually only, so screen readers don't hear it twice. */
   stateInLabel?: boolean;
+  /** A single-key shortcut: announced with aria-keyshortcuts and shown in the tooltip ("Microphone (M)"). */
+  shortcut?: string;
 }
 
 /** One control bar button: icon, optional visible text, 44 px minimum target, part of the toolbar's roving tabindex. */
-function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, softDisabled, testId, haspopup, expanded, onClick, buttonRef, extra, corner, stateInLabel }: CtlProps) {
+function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, softDisabled, testId, haspopup, expanded, onClick, buttonRef, extra, corner, stateInLabel, shortcut }: CtlProps) {
   const btn = (
     <Button
       ref={buttonRef}
@@ -157,6 +166,7 @@ function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, sof
       aria-expanded={haspopup ? !!expanded : undefined}
       disabled={disabled}
       aria-disabled={softDisabled || undefined}
+      aria-keyshortcuts={shortcut}
       data-testid={testId}
       onClick={onClick}
     >
@@ -172,7 +182,8 @@ function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, sof
       </span>
     </Button>
   );
-  return showText ? btn : <Tooltip content={`${label}${extra ?? ''}`}>{btn}</Tooltip>;
+  if (showText && !shortcut) return btn;
+  return <Tooltip content={`${showText ? label : `${label}${extra ?? ''}`}${shortcut ? ` (${shortcut})` : ''}`}>{btn}</Tooltip>;
 }
 
 function useFocusFirst(open: boolean, ref: React.RefObject<HTMLElement | null>) {
@@ -218,7 +229,7 @@ function RecordCtl({ p, showText }: { p: ControlBarProps; showText: boolean }) {
       showText={showText}
       pressed={r.on}
       stateInLabel
-      softDisabled={r.e2ee || r.busy}
+      softDisabled={r.e2ee || r.busy || p.connecting}
       onClick={() => r.onToggle?.()}
       testId="record"
     />
@@ -230,7 +241,11 @@ export function ControlBar(p: ControlBarProps) {
   const root = useRef<HTMLDivElement>(null);
   const active = useRef<HTMLElement | null>(null);
   const wide = useMedia('(min-width: 1180px)');
+  // Tablets in landscape (960 px and up) get the short visible labels too; below that the buttons are icons with tooltips.
+  const tablet = useMedia('(min-width: 960px)');
   const compact = useMedia('(max-width: 559px)');
+  const showText = wide || tablet;
+  const waitExtra = p.connecting ? `, ${t(lang, 'uiConnecting')}` : '';
 
   // Roving tabindex: re-applied after every render because buttons come and go (disabled, compact mode).
   useLayoutEffect(() => {
@@ -274,39 +289,54 @@ export function ControlBar(p: ControlBarProps) {
         }}
       >
         {p.micLocked && !p.mic ? (
-          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, 'micLockedLabel')}`} icon={<IconMicOff />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={wide} off onClick={p.onMic} testId="mic" />
+          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, 'micLockedLabel')}${waitExtra}`} icon={<IconMicOff />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} off softDisabled={p.connecting} shortcut={SHORTCUTS.mic} onClick={p.onMic} testId="mic" />
         ) : (
-          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, p.mic ? 'clActOff' : 'clActOn')}`} icon={p.mic ? <IconMic /> : <IconMicOff />} showText={wide} off={!p.mic} onClick={p.onMic} testId="mic" />
+          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, p.mic ? 'clActOff' : 'clActOn')}${waitExtra}`} icon={p.mic ? <IconMic /> : <IconMicOff />} showText={showText} off={!p.mic} softDisabled={p.connecting} shortcut={SHORTCUTS.mic} onClick={p.onMic} testId="mic" />
         )}
-        <Ctl label={t(lang, 'camera')} extra={`, ${t(lang, p.cam ? 'clActOff' : 'clActOn')}`} icon={p.cam ? <IconCamera /> : <IconCameraOff />} showText={wide} off={!p.cam} onClick={p.onCam} testId="cam" />
+        <Ctl label={t(lang, 'camera')} extra={`, ${t(lang, p.cam ? 'clActOff' : 'clActOn')}${waitExtra}`} icon={p.cam ? <IconCamera /> : <IconCameraOff />} showText={showText} off={!p.cam} softDisabled={p.connecting} shortcut={SHORTCUTS.cam} onClick={p.onCam} testId="cam" />
         {!compact && p.canShare ? (
           p.shareLocked && !p.sharing ? (
-            <Ctl label={t(lang, 'share')} extra={`, ${t(lang, 'shareLockedLabel')}`} icon={<IconScreenShare />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={wide} onClick={p.onShare} testId="share" />
+            <Ctl label={t(lang, 'share')} extra={`, ${t(lang, 'shareLockedLabel')}${waitExtra}`} icon={<IconScreenShare />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} softDisabled={p.connecting} onClick={p.onShare} testId="share" />
           ) : (
-            <Ctl label={p.sharing ? t(lang, 'stopShare') : t(lang, 'share')} icon={<IconScreenShare />} showText={wide} pressed={p.sharing} stateInLabel onClick={p.onShare} testId="share" />
+            <Ctl label={p.sharing ? t(lang, 'stopShare') : t(lang, 'share')} extra={waitExtra || undefined} icon={<IconScreenShare />} showText={showText} pressed={p.sharing} stateInLabel softDisabled={p.connecting} onClick={p.onShare} testId="share" />
           )
         ) : null}
         <span className="dv-sep" aria-hidden="true" />
-        <Ctl label={p.handUp ? t(lang, 'lowerHand') : t(lang, 'raiseHand')} icon={<IconHand />} showText={wide} pressed={p.handUp} stateInLabel onClick={p.onHand} testId="hand" />
-        <Ctl label={t(lang, 'clReact')} icon={<IconSmile />} showText={wide} haspopup expanded={open === 'react'} onClick={() => toggle('react')} buttonRef={reactBtn} testId="reactions" />
-        <Ctl label={t(lang, 'chat')} icon={<IconChat />} showText={wide} pressed={p.panel === 'chat'} badge={p.unread} onClick={() => p.onPanel(p.panel === 'chat' ? null : 'chat')} testId="chat-toggle" />
+        <Ctl label={p.handUp ? t(lang, 'lowerHand') : t(lang, 'raiseHand')} extra={waitExtra || undefined} icon={<IconHand />} showText={showText} pressed={p.handUp} stateInLabel softDisabled={p.connecting} onClick={p.onHand} testId="hand" />
+        {p.reactionsOff ? (
+          // Turned off by the host: unavailable up front, with the reason in the name and the tooltip.
+          <Ctl label={t(lang, 'clReact')} extra={`, ${t(lang, 'clReactionsOff')}`} icon={<IconSmile />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} softDisabled buttonRef={reactBtn} testId="reactions" />
+        ) : (
+          <Ctl label={t(lang, 'clReact')} extra={waitExtra || undefined} icon={<IconSmile />} showText={showText} haspopup expanded={open === 'react'} softDisabled={p.connecting} onClick={() => toggle('react')} buttonRef={reactBtn} testId="reactions" />
+        )}
+        <Ctl
+          label={t(lang, 'chat')}
+          extra={p.chatOff ? `, ${t(lang, 'clChatOff')}` : undefined}
+          icon={<IconChat />}
+          corner={p.chatOff ? <span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span> : undefined}
+          showText={showText}
+          pressed={p.panel === 'chat'}
+          badge={p.unread}
+          onClick={() => p.onPanel(p.panel === 'chat' ? null : 'chat')}
+          testId="chat-toggle"
+        />
         {!compact ? (
-          <Ctl label={t(lang, 'clPeopleTitle')} icon={<IconUsers />} showText={wide} pressed={p.panel === 'people'} badge={p.waiting} onClick={() => p.onPanel(p.panel === 'people' ? null : 'people')} testId="people-toggle" />
+          <Ctl label={t(lang, 'clPeopleTitle')} icon={<IconUsers />} showText={showText} pressed={p.panel === 'people'} badge={p.waiting} onClick={() => p.onPanel(p.panel === 'people' ? null : 'people')} testId="people-toggle" />
         ) : null}
         {!compact ? (
-          <Ctl label={layoutName} extra={`, ${t(lang, 'clLayout')}`} icon={<LayoutIcon />} showText={wide} haspopup expanded={open === 'layout'} onClick={() => toggle('layout')} buttonRef={layoutBtn} testId="layout" />
+          <Ctl label={layoutName} extra={`, ${t(lang, 'clLayout')}`} icon={<LayoutIcon />} showText={showText} haspopup expanded={open === 'layout'} onClick={() => toggle('layout')} buttonRef={layoutBtn} testId="layout" />
         ) : null}
-        {!compact && p.recording?.onToggle ? <RecordCtl p={p} showText={wide} /> : null}
+        {!compact && p.recording?.onToggle ? <RecordCtl p={p} showText={showText} /> : null}
         <Ctl
           label={t(lang, 'clMore')}
           extra={`, ${t(lang, 'clMoreTitle')}${compact ? `, ${t(lang, 'clLayout')}: ${layoutName}` : ''}`}
           icon={<IconMore />}
           badge={p.activities ? p.activities.polls + p.activities.qa : 0}
           corner={compact ? <span className="dv-ctl__mode" data-testid="more-mode" aria-hidden="true"><LayoutIcon size={12} /></span> : undefined}
-          showText={wide}
+          showText={showText}
           haspopup expanded={open === 'more'} onClick={() => toggle('more')} buttonRef={moreBtn} testId="more" />
         <span className="dv-sep" aria-hidden="true" />
-        <Ctl label={t(lang, 'leave')} icon={<IconPhoneOff />} showText={wide} danger onClick={p.onLeave} testId="leave" />
+        <Ctl label={t(lang, 'leave')} icon={<IconPhoneOff />} showText={showText} danger onClick={p.onLeave} testId="leave" />
       </div>
 
       <Popover open={open === 'react'} anchorRef={reactBtn} onClose={close} role="group" aria-label={t(lang, 'reactions')}>
@@ -352,7 +382,7 @@ export function ControlBar(p: ControlBarProps) {
           {p.invite ? <InviteBlock lang={lang} invite={p.invite} /> : null}
           {p.devices ? <DeviceBlock lang={lang} devices={p.devices} /> : null}
           {compact && p.canShare ? (
-            <Button variant="secondary" icon={p.shareLocked && !p.sharing ? <IconLock size={18} /> : <IconScreenShare size={18} />} fullWidth data-testid="share" data-active={p.sharing ? '' : undefined} onClick={() => { p.onShare(); close(); }}>
+            <Button variant="secondary" icon={p.shareLocked && !p.sharing ? <IconLock size={18} /> : <IconScreenShare size={18} />} fullWidth data-testid="share" data-active={p.sharing ? '' : undefined} aria-disabled={p.connecting || undefined} onClick={() => { p.onShare(); close(); }}>
               {p.sharing ? t(lang, 'stopShare') : p.shareLocked ? t(lang, 'shareLockedLabel') : t(lang, 'share')}
             </Button>
           ) : null}
@@ -369,7 +399,7 @@ export function ControlBar(p: ControlBarProps) {
               fullWidth
               data-testid="record"
               data-active={p.recording.on ? '' : undefined}
-              aria-disabled={p.recording.e2ee || p.recording.busy || undefined}
+              aria-disabled={p.recording.e2ee || p.recording.busy || p.connecting || undefined}
               onClick={() => p.recording?.onToggle?.()}
             >
               {p.recording.on ? t(lang, 'clRecStop') : t(lang, 'clRecStart')}
@@ -452,6 +482,7 @@ export function ControlBar(p: ControlBarProps) {
               />
             ) : null}
           </div>
+          {compact ? null : <p className="dv-pop__note" data-testid="shortcuts-note">{t(lang, 'clShortcuts')}</p>}
           <div className="dv-more__info" data-testid="firewall-info">
             <IconShield size={16} />
             <div>

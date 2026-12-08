@@ -89,4 +89,8 @@ export const callRu: Record<CallKey, string> = {
   clRecErrGeneric: 'Не удалось записать встречу',
   clAnnRecOn: 'Запись началась. Эта встреча записывается',
   clAnnRecOff: 'Запись остановлена',
+  clRenameEmpty: 'Имя не может быть пустым',
+  clYouAreMuted: 'Ваш микрофон выключен. Включите его, чтобы говорить (клавиша M)',
+  clWordPoorNet: 'слабое соединение',
+  clShortcuts: 'Быстрые клавиши: M — микрофон, V — камера',
 };

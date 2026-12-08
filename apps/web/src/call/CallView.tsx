@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import type { Reaction } from '../signals';
 import { Alert, Button, ConnectingRing } from '../ui';
@@ -15,6 +15,7 @@ import { Stage } from './Stage';
 import type { DevicesControl } from './DeviceBlock';
 import type { InviteInfo } from './InviteBlock';
 import { TopBar } from './TopBar';
+import { useCallShortcuts } from './shortcuts';
 import type { JoinRequestView, ManageActions, PanelId, ParticipantView, Quality, RecordingView, Role } from './types';
 
 export interface CallViewProps {
@@ -31,6 +32,8 @@ export interface CallViewProps {
   quality: Quality;
   error: string | null;
   onDismissError(): void;
+  /** The error needs the person's action (a wrong encryption key): it stays until closed instead of fading after a few seconds. */
+  errorPersistent?: boolean;
 
   /** Local participant first, then the others in join order (this order is what keeps the ring stable). */
   participants: ParticipantView[];
@@ -104,7 +107,13 @@ export interface CallViewProps {
   activityPanel?: ReactNode;
   /** Extra notices over the stage (a new poll, for example). */
   notices?: ReactNode;
+  /** The host turned reactions off for this person, or the chat (see ControlBar): shown up front, not after a click. */
+  reactionsOff?: boolean;
+  chatOff?: boolean;
 }
+
+/** How long a passing error stays on the stage before it clears itself (it can be closed sooner). */
+export const ERROR_MS = 8000;
 
 /** The whole call screen as a pure function of its props: no LiveKit, no network. Call.tsx and the lab feed it. */
 export function CallView(p: CallViewProps) {
@@ -128,6 +137,19 @@ export function CallView(p: CallViewProps) {
   }, [p]);
 
   const showHint = resolved.reason !== null && dismissed !== resolved.reason && p.layout === 'davra';
+
+  // M and V switch the microphone and the camera once the room is connected (never while typing).
+  useCallShortcuts(p.connected, { mic: p.onMic, cam: p.onCam });
+
+  // Errors are passing notices: each one clears itself after a few seconds unless it needs the person's action.
+  const { error, errorPersistent, onDismissError } = p;
+  useEffect(() => {
+    if (!error || errorPersistent) return undefined;
+    const id = setTimeout(onDismissError, ERROR_MS);
+    return () => clearTimeout(id);
+    // The callback may be a new function on every render; the timer belongs to the error text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, errorPersistent]);
 
   return (
     <div className="call dv-call" data-panel={p.panel ?? 'none'}>
@@ -197,7 +219,7 @@ export function CallView(p: CallViewProps) {
           {p.manage && p.panel !== 'people' ? <RequestsTray lang={lang} requests={p.requests} onDecide={p.onDecide} /> : null}
           </div>
         </main>
-        {p.panel === 'chat' ? <ChatPanel lang={lang} {...p.chat} others={others} onClose={closePanel} /> : null}
+        {p.panel === 'chat' ? <ChatPanel lang={lang} {...p.chat} blocked={p.chat.blocked ?? (p.connected ? undefined : t(lang, 'uiConnecting'))} others={others} onClose={closePanel} /> : null}
         {p.panel === 'people' ? <PeoplePanel lang={lang} participants={p.participants} manage={p.manage} onPin={p.onPin} onRenameSelf={p.onRenameSelf} requests={p.manage ? p.requests : []} onDecide={p.onDecide} onClose={closePanel} /> : null}
         {p.panel === 'polls' || p.panel === 'qa' || p.panel === 'board' ? p.activityPanel : null}
       </div>
@@ -238,6 +260,9 @@ export function CallView(p: CallViewProps) {
         onLowLight={p.onLowLight}
         pip={p.pip}
         activities={p.activities}
+        connecting={!p.connected}
+        reactionsOff={p.reactionsOff}
+        chatOff={p.chatOff}
       />
       <LiveRegion text={live} />
       <RecordingLive lang={lang} on={!!p.recording?.on} />

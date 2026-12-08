@@ -20,7 +20,7 @@ export interface LandingProps {
 const go = (url: string) => location.assign(url);
 
 /**
- * The public page at "/". One page, no third-party requests, in uz / ru / en. Message: security + convenience (decision 1).
+ * The public page at "/". One page, no ad trackers (only the cookie-free Cloudflare beacon the proxy adds), in uz / ru / en. Message: security + convenience (decision 1).
  * It names every capability as an equal tile, shows only verifiable facts with evidence links (decision 2), real trial
  * limits (decision 3), beta downloads tied to a CI build (decision 4), the help assistant (decision 5) and demo clips
  * (decision 7). It invents no statistics, customers or logos.
@@ -29,7 +29,8 @@ export default function Landing({ navigate = go }: LandingProps) {
   const { lang, setLang, theme, setTheme } = usePrefs('lnPageTitle', 'lnPageDesc');
   useEffect(() => applyLandingSeo(document, location.origin, lang, t(lang, 'appName'), t(lang, 'lnPageDesc')), [lang]);
   const page = useRef<HTMLDivElement>(null);
-  // Phones: the floating "Start free" steps aside while the join form, the trial card or the footer is on screen.
+  // Phones: the floating "Start free" steps aside while a join form (hero or lower block), the trial card or the footer is on
+  // screen: a guest who came with a link must always reach Join (audit 2, U22).
   useEffect(() => {
     const root = page.current;
     if (!root || typeof IntersectionObserver === 'undefined') return;
@@ -38,7 +39,7 @@ export default function Landing({ navigate = go }: LandingProps) {
       for (const e of entries) (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target));
       root.toggleAttribute('data-cta-hidden', seen.size > 0);
     });
-    root.querySelectorAll('.ln-join-block, .ln-cta, .ln-footer').forEach((el) => io.observe(el));
+    root.querySelectorAll('.ln-join, .ln-join-block, .ln-cta, .ln-footer').forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
   return (

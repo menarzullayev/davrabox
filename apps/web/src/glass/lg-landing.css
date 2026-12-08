@@ -26,6 +26,12 @@
     min-height: 3.25rem;
     box-shadow: var(--glass-rim), var(--glass-shadow);
   }
-  :root[data-style='liquid-glass'] .ln-page[data-cta-hidden] .ln-hero__cta > a[href='/app/signup'] { display: none; }
+  /* While a join form, the trial card or the footer is on screen the button goes back to its place in the hero (not hidden:
+     on the first screen it is the only "Start free"). */
+  :root[data-style='liquid-glass'] .ln-page[data-cta-hidden] .ln-hero__cta > a[href='/app/signup'] { position: static; box-shadow: none; }
+  /* A focused join field scrolls clear of the help launcher in the corner. */
+  :root[data-style='liquid-glass'] .ln-join { scroll-margin-bottom: 5rem; }
   :root[data-style='liquid-glass'] .ln-page { padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 5rem); }
+  /* The help launcher sits above the floating "Start free" instead of on top of it (or of the join field). */
+  :root[data-style='liquid-glass'] body:has(.ln-page:not([data-cta-hidden])) .as-launch { bottom: calc(env(safe-area-inset-bottom, 0rem) + var(--space-3) + 4rem); }
 }
