@@ -133,21 +133,15 @@
 .adm dialog.dx-dialog button:not([class*='dx-']) { cursor: pointer; font-weight: var(--weight-semibold); }
 .adm button:not([class*='dx-']):not(.adm-nav button):hover,
 .adm dialog.dx-dialog button:not([class*='dx-']):hover { border-color: var(--border-strong); }
-.adm button.primary:not([class*='dx-']),
-.adm dialog.dx-dialog button.primary:not([class*='dx-']) { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
-.adm button.primary:not([class*='dx-']):hover,
-.adm dialog.dx-dialog button.primary:not([class*='dx-']):hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.adm button.danger:not([class*='dx-']),
-.adm dialog.dx-dialog button.danger:not([class*='dx-']) { background: var(--danger); border-color: var(--danger); color: var(--text-on-danger); }
-.adm button:disabled,
-.adm dialog.dx-dialog button:disabled { opacity: 0.55; cursor: not-allowed; }
+.adm button:not([class*='dx-']):disabled,
+.adm dialog.dx-dialog button:not([class*='dx-']):disabled { opacity: 0.55; cursor: not-allowed; }
 .adm input:focus-visible,
 .adm select:focus-visible,
 .adm button:focus-visible,
 .adm dialog.dx-dialog input:focus-visible,
 .adm dialog.dx-dialog select:focus-visible,
 .adm dialog.dx-dialog button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.adm table.data td.actions button { min-height: 32px; padding: 0 var(--space-3); font-size: var(--text-xs); }
+/* Row actions are <Button size="sm">: 32px on desktop, the 44px touch floor on coarse pointers comes from ui.css. */
 
 .adm .form { display: grid; gap: var(--space-4); }
 .adm .form.narrow { max-width: 480px; }
@@ -227,6 +221,7 @@
   .adm button:not([class*='dx-']),
   .adm dialog.dx-dialog button:not([class*='dx-']),
   .adm table.data td.actions button { min-height: var(--target-coarse); }
+  .sh .sh-admin-slot .adm-nav button.dx-btn { min-height: var(--target-coarse); }
   .adm input:not(.dx-input):not([type='checkbox']):not([type='radio']),
   .adm select:not(.dx-select__control) { min-height: var(--target-coarse); }
 }

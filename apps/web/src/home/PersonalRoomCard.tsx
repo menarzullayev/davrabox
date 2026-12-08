@@ -164,7 +164,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
           </h2>
           <p className="hm-card__lead">{tx(lang, 'prLead')}</p>
         </div>
-        <Button variant="ghost" size="sm" icon={<IconSettings size={18} />} aria-label={tx(lang, 'prEdit')} title={tx(lang, 'prEdit')} data-testid="pr-edit" onClick={() => setEditing(true)} />
+        <IconButton variant="ghost" size="sm" icon={<IconSettings size={18} />} label={tx(lang, 'prEdit')} data-testid="pr-edit" onClick={() => setEditing(true)} />
       </div>
       <p className="hm-pr__number">
         <span className="hm-pr__label">{tx(lang, 'prNumber')}</span>
@@ -188,7 +188,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
         </p>
       ) : null}
       <div className="hm-pr__actions">
-        <Button variant="primary" loading={joining} data-testid="pr-start" onClick={() => void enter()}>
+        <Button variant="secondary" loading={joining} data-testid="pr-start" onClick={() => void enter()}>
           {tx(lang, 'prStart')}
         </Button>
         <Button variant="secondary" icon={<IconCopy size={18} />} data-testid="pr-copy" onClick={() => void copy()}>

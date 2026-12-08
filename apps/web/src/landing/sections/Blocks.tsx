@@ -5,7 +5,7 @@ import {
   IconCalendar, IconCamera, IconChat, IconDownload, IconEye, IconGlobe, IconLink, IconLock, IconSettings, IconShield, IconShieldCheck, IconUser, IconUsers,
   type IconComponent,
 } from '../../ui';
-import { ButtonLink } from '../ButtonLink';
+import { ButtonLink } from '../../ui/ButtonLink';
 import { JoinForm } from '../JoinForm';
 
 interface Props {

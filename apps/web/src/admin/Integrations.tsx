@@ -42,7 +42,7 @@ function SecretDialog({ title, secret, onDone }: { title: string; secret: string
       </div>
       <Status text={copied ? t(lang, 'admCopied') : ''} />
       <div className="modal-actions">
-        <Button type="button" className="primary" variant="primary" onClick={onDone}>{t(lang, 'admIntSecretDone')}</Button>
+        <Button type="button" variant="primary" onClick={onDone}>{t(lang, 'admIntSecretDone')}</Button>
       </div>
     </Modal>
   );
@@ -95,7 +95,7 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="primary" variant="primary" disabled={busy}>{t(lang, 'create')}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{t(lang, 'create')}</Button>
         </div>
       </form>
     </Modal>
@@ -147,7 +147,7 @@ function ApiKeys() {
       <h3 id="sec-int-keys" className="sub-title">{t(lang, 'admIntKeysTitle')}</h3>
       <p className="muted">{t(lang, 'admIntKeysHint')}</p>
       <div className="toolbar">
-        <Button type="button" className="primary" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntKeyCreate')}</Button>
+        <Button type="button" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntKeyCreate')}</Button>
       </div>
       <Status text={notice} />
       <ErrorBox text={err} />
@@ -176,7 +176,7 @@ function ApiKeys() {
                     {k.revokedAt ? (
                       <Badge tone="neutral">{t(lang, 'admIntKeyRevoked')}</Badge>
                     ) : (
-                      <Button onClick={() => { setRevErr(null); setRevoking(k); }} aria-label={`${t(lang, 'admIntKeyRevoke')}: ${k.name}`}>{t(lang, 'admIntKeyRevoke')}</Button>
+                      <Button size="sm" variant="danger-ghost" onClick={() => { setRevErr(null); setRevoking(k); }} aria-label={`${t(lang, 'admIntKeyRevoke')}: ${k.name}`}>{t(lang, 'admIntKeyRevoke')}</Button>
                     )}
                   </td>
                 </tr>
@@ -245,7 +245,7 @@ function CreateHookDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="primary" variant="primary" disabled={busy}>{t(lang, 'create')}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{t(lang, 'create')}</Button>
         </div>
       </form>
     </Modal>
@@ -327,7 +327,7 @@ function DeliveriesDialog({ hook, lang, onClose }: { hook: WebhookItem; lang: La
       )}
       <div className="modal-actions">
         {state.next && <Button type="button" disabled={loading} onClick={() => void load(state.next)}>{t(lang, 'admLoadMore')}</Button>}
-        <Button type="button" className="primary" variant="primary" onClick={onClose}>{t(lang, 'admIntClose')}</Button>
+        <Button type="button" variant="primary" onClick={onClose}>{t(lang, 'admIntClose')}</Button>
       </div>
     </Modal>
   );
@@ -387,7 +387,7 @@ function Webhooks() {
       <h3 id="sec-int-hooks" className="sub-title">{t(lang, 'admIntHooksTitle')}</h3>
       <p className="muted">{t(lang, 'admIntHooksHint')}</p>
       <div className="toolbar">
-        <Button type="button" className="primary" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntHookCreate')}</Button>
+        <Button type="button" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntHookCreate')}</Button>
       </div>
       <Status text={notice} />
       <ErrorBox text={err} />
@@ -411,8 +411,8 @@ function Webhooks() {
                   <td>{h.events.map((e) => t(lang, eventLabelKey(e))).join(', ')}</td>
                   <td>{formatTimestamp(h.createdAt, lang)}</td>
                   <td className="actions">
-                    <Button onClick={() => setViewing(h)} aria-label={`${t(lang, 'admIntHookDeliveries')}: ${host(h.url)}`}>{t(lang, 'admIntHookDeliveries')}</Button>
-                    <Button onClick={() => { setDelErr(null); setDeleting(h); }} aria-label={`${t(lang, 'admIntHookDelete')}: ${host(h.url)}`}>{t(lang, 'admIntHookDelete')}</Button>
+                    <Button size="sm" onClick={() => setViewing(h)} aria-label={`${t(lang, 'admIntHookDeliveries')}: ${host(h.url)}`}>{t(lang, 'admIntHookDeliveries')}</Button>
+                    <Button size="sm" variant="danger-ghost" onClick={() => { setDelErr(null); setDeleting(h); }} aria-label={`${t(lang, 'admIntHookDelete')}: ${host(h.url)}`}>{t(lang, 'admIntHookDelete')}</Button>
                   </td>
                 </tr>
               ))}

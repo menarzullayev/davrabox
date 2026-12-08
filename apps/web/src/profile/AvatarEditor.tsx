@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { t, type Lang } from '../i18n';
-import { Alert, Button, Dialog, IconArrowUp, IconChevronDown, IconChevronLeft, IconChevronRight, IconMinus, IconPlus } from '../ui';
+import { Alert, Button, Dialog, IconArrowUp, IconChevronDown, IconChevronLeft, IconChevronRight, IconMinus, IconPlus, IconButton } from '../ui';
 import { tx } from '../home/text';
 
 /** Side of the uploaded square in pixels (the server accepts 64-1024). */
@@ -176,12 +176,12 @@ export function AvatarEditor({ lang, file, onClose, onSave }: AvatarEditorProps)
           onPointerUp={() => (drag.current = null)}
         />
         <div className="pf-crop__tools">
-          <Button variant="secondary" size="sm" icon={<IconMinus size={16} />} aria-label={tx(lang, 'pfZoomOut')} title={tx(lang, 'pfZoomOut')} onClick={() => zoom(1 / 1.2)} />
-          <Button variant="secondary" size="sm" icon={<IconPlus size={16} />} aria-label={tx(lang, 'pfZoomIn')} title={tx(lang, 'pfZoomIn')} onClick={() => zoom(1.2)} data-testid="pf-zoom-in" />
-          <Button variant="ghost" size="sm" icon={<IconChevronLeft size={16} />} aria-label={tx(lang, 'pfMoveLeft')} title={tx(lang, 'pfMoveLeft')} onClick={() => move(-1, 0)} />
-          <Button variant="ghost" size="sm" icon={<IconArrowUp size={16} />} aria-label={tx(lang, 'pfMoveUp')} title={tx(lang, 'pfMoveUp')} onClick={() => move(0, -1)} />
-          <Button variant="ghost" size="sm" icon={<IconChevronDown size={16} />} aria-label={tx(lang, 'pfMoveDown')} title={tx(lang, 'pfMoveDown')} onClick={() => move(0, 1)} />
-          <Button variant="ghost" size="sm" icon={<IconChevronRight size={16} />} aria-label={tx(lang, 'pfMoveRight')} title={tx(lang, 'pfMoveRight')} onClick={() => move(1, 0)} />
+          <IconButton variant="secondary" size="sm" icon={<IconMinus size={16} />} label={tx(lang, 'pfZoomOut')} onClick={() => zoom(1 / 1.2)} />
+          <IconButton variant="secondary" size="sm" icon={<IconPlus size={16} />} label={tx(lang, 'pfZoomIn')} onClick={() => zoom(1.2)} data-testid="pf-zoom-in" />
+          <IconButton variant="ghost" size="sm" icon={<IconChevronLeft size={16} />} label={tx(lang, 'pfMoveLeft')} onClick={() => move(-1, 0)} />
+          <IconButton variant="ghost" size="sm" icon={<IconArrowUp size={16} />} label={tx(lang, 'pfMoveUp')} onClick={() => move(0, -1)} />
+          <IconButton variant="ghost" size="sm" icon={<IconChevronDown size={16} />} label={tx(lang, 'pfMoveDown')} onClick={() => move(0, 1)} />
+          <IconButton variant="ghost" size="sm" icon={<IconChevronRight size={16} />} label={tx(lang, 'pfMoveRight')} onClick={() => move(1, 0)} />
         </div>
         <p className="pg-item__meta">{tx(lang, 'pfPhotoHint')}</p>
       </div>

@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { detectLang, t, type Lang } from '../i18n';
-import { ButtonLink } from '../landing/ButtonLink';
+import { ButtonLink } from './ButtonLink';
 import { Button } from './Button';
 
 /** A whole-page message with a way out: the 404 page and the "something broke" page share it. */

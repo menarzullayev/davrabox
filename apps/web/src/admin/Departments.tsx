@@ -32,7 +32,7 @@ function RenameDialog({ dept, onClose, onSaved }: { dept: Department; onClose: (
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="primary" variant="primary" disabled={busy}>{t(lang, 'admSave')}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{t(lang, 'admSave')}</Button>
         </div>
       </form>
     </Modal>
@@ -103,7 +103,7 @@ export function Departments() {
       <h2 id="sec-depts" className="sec-title">{t(lang, 'admDepartments')}</h2>
       <form onSubmit={(e) => void create(e)} className="row toolbar">
         <input required maxLength={100} aria-label={t(lang, 'admDeptName')} placeholder={t(lang, 'admDeptName')} value={newName} onChange={(e) => setNewName(e.target.value)} />
-        <Button type="submit" className="primary" variant="primary" disabled={creating}>{t(lang, 'admDeptCreate')}</Button>
+        <Button type="submit" variant="primary" loading={creating}>{t(lang, 'admDeptCreate')}</Button>
       </form>
       <Status text={notice} />
       <ErrorBox text={err} />
@@ -125,8 +125,8 @@ export function Departments() {
                   <td>{d.name}</td>
                   <td>{d.userCount}</td>
                   <td className="actions">
-                    <Button onClick={() => setRenaming(d)} aria-label={`${t(lang, 'admDeptRename')}: ${d.name}`}>{t(lang, 'admDeptRename')}</Button>
-                    <Button onClick={() => { setDelErr(null); setDeleting(d); }} aria-label={`${t(lang, 'admDeptDelete')}: ${d.name}`}>{t(lang, 'admDeptDelete')}</Button>
+                    <Button size="sm" onClick={() => setRenaming(d)} aria-label={`${t(lang, 'admDeptRename')}: ${d.name}`}>{t(lang, 'admDeptRename')}</Button>
+                    <Button size="sm" variant="danger-ghost" onClick={() => { setDelErr(null); setDeleting(d); }} aria-label={`${t(lang, 'admDeptDelete')}: ${d.name}`}>{t(lang, 'admDeptDelete')}</Button>
                   </td>
                 </tr>
               ))}

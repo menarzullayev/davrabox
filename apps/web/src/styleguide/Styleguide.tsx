@@ -355,6 +355,7 @@ function ButtonsSection({ s }: { s: S }) {
     ['secondary', s('btnSecondary')],
     ['ghost', s('btnGhost')],
     ['danger', s('btnDanger')],
+    ['danger-ghost', s('btnDangerGhost')],
     ['highlight', s('btnHighlight')],
   ] as const;
   const states: Array<[string, string, Record<string, unknown>]> = [

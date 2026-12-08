@@ -1,4 +1,4 @@
-import { Badge, IconShieldCheck } from '../ui';
+import { Badge, ButtonLink, IconShieldCheck } from '../ui';
 import type { Lang } from '../i18n';
 import type { PlanSummary } from './logic';
 import { tx } from './text';
@@ -52,12 +52,12 @@ export function PlanPanel({ lang, plan, canManage = true }: { lang: Lang; plan: 
       </dl>
       {canManage ? (
       <div className="hm-plan__foot">
-        <a className="dx-btn" data-variant="highlight" data-size="md" href={PRICING_HREF} data-testid="plan-upgrade">
-          <span className="dx-btn__label">{tx(lang, 'plUpgrade')}</span>
-        </a>
-        <a className="dx-btn" data-variant="ghost" data-size="md" href={`mailto:${CONTACT_EMAIL}`} data-testid="plan-contact">
-          <span className="dx-btn__label">{tx(lang, 'plContact')}</span>
-        </a>
+        <ButtonLink variant="highlight" href={PRICING_HREF} data-testid="plan-upgrade">
+          {tx(lang, 'plUpgrade')}
+        </ButtonLink>
+        <ButtonLink variant="ghost" href={`mailto:${CONTACT_EMAIL}`} data-testid="plan-contact">
+          {tx(lang, 'plContact')}
+        </ButtonLink>
       </div>
       ) : null}
       </PhoneFold>

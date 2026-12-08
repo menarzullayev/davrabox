@@ -7,7 +7,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { breakpoints } from '@davrabox/design-tokens';
-import { countFile, scanAll, walk, type FileCounts } from './scan';
+import { buttonProblems, countFile, scanAll, walk, type FileCounts } from './scan';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const allowed = Object.values(breakpoints);
@@ -64,5 +64,23 @@ describe('cascade layers', () => {
   it('no !important outside the reduced-motion rules', () => {
     const hits = sheets.filter((s) => s.name !== 'ui/ui.css' && s.src.includes('!important')).map((s) => s.name);
     expect(hits).toEqual([]);
+  });
+});
+
+// Buttons: one component, one set of looks. These rules have no baseline — every file passes.
+describe('buttons', () => {
+  const root = join(here, '..');
+  const files = walk(root).filter((f) => f.endsWith('.tsx')).map((f) => relative(root, f).split(sep).join('/'));
+  const problems = files.flatMap((f) => buttonProblems(readFileSync(join(root, f), 'utf8'), /^(ui|styleguide)\//.test(f)).map((p) => `${f}: ${p}`));
+
+  it('variants, IconButton and ButtonLink are used instead of classes and hand-built buttons', () => {
+    expect(problems).toEqual([]);
+  });
+
+  it('the button rules catch what they claim to', () => {
+    const bad = `<Button className="primary" variant="primary">a</Button><Button className={x ? 'danger' : 'primary'}>b</Button><Button icon={<IconX size={16} />} aria-label="x" /><a className="dx-btn" href="/">c</a>`;
+    expect(buttonProblems(bad, false)).toHaveLength(4);
+    const good = `<Button variant="danger-ghost" icon={<IconTrash />}>Delete</Button><IconButton icon={<IconX />} label="Close" /><ButtonLink href="/">Go</ButtonLink>`;
+    expect(buttonProblems(good, false)).toEqual([]);
   });
 });

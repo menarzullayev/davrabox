@@ -156,7 +156,7 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                 {tx(lang, 'hSignInTitle')}
               </h2>
               <p className="si__card-text">{tx(lang, 'hSignInText')}</p>
-              <Button className="primary" variant="primary" size="lg" fullWidth iconEnd={<IconChevronRight size={18} />} onClick={onSignIn}>
+              <Button variant="primary" size="lg" fullWidth iconEnd={<IconChevronRight size={18} />} onClick={onSignIn}>
                 {t(lang, 'signIn')}
               </Button>
               <a className="si__new" href={appUrl('signup')}>

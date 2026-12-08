@@ -195,7 +195,8 @@ describe('ControlBar', () => {
     render(<ControlBar {...bar({ mic: false, cam: false, handUp: true })} />);
     expect(screen.getByRole('button', { name: /Microphone, turn on/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Camera, turn on/ })).toBeTruthy();
-    expect(screen.getByTestId('hand').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /Lower hand/ }).hasAttribute('data-active')).toBe(true);
+    expect(screen.getByTestId('hand').hasAttribute('aria-pressed')).toBe(false);
   });
 
   it('opens the reactions popover with focus inside and closes it after a choice', async () => {
@@ -416,12 +417,12 @@ describe('CallView', () => {
     expect(screen.queryByText(/Davra shows up to 12 people/)).toBeNull();
   });
 
-  it('lists waiting-room requests for managers only, with Admit (.primary) and Deny', () => {
+  it('lists waiting-room requests for managers only, with Admit (primary) and Deny', () => {
     const onDecide = vi.fn();
     const { rerender } = render(<CallView {...view({ requests: [{ id: 'r1', name: 'Nargiza' }], onDecide })} />);
     const card = screen.getByTestId('join-request');
-    fireEvent.click(card.querySelector('button.primary')!);
-    fireEvent.click(card.querySelector('button:not(.primary)')!);
+    fireEvent.click(card.querySelector('button[data-variant="primary"]')!);
+    fireEvent.click(card.querySelector('button:not([data-variant="primary"])')!);
     expect(onDecide).toHaveBeenNthCalledWith(1, 'r1', true);
     expect(onDecide).toHaveBeenNthCalledWith(2, 'r1', false);
     rerender(<CallView {...view({ role: 'member', manage: null, requests: [{ id: 'r1', name: 'Nargiza' }] })} />);

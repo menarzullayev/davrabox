@@ -37,7 +37,7 @@ function EraseDialog({ user, onClose, onDone }: { user: AdminUser; onClose: () =
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="danger" variant="danger" disabled={busy || !confirmMatches(typed, user.email)}>{t(lang, 'admPrivEraseGo')}</Button>
+          <Button type="submit" variant="danger" disabled={busy || !confirmMatches(typed, user.email)}>{t(lang, 'admPrivEraseGo')}</Button>
         </div>
       </form>
     </Modal>
@@ -148,8 +148,8 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
                 <td className="actions">
                   {!isErased(u) && (
                     <>
-                      <Button disabled={busyId === u.id} onClick={() => void exportOne(u)} aria-label={`${t(lang, 'admPrivExport')}: ${u.email}`}>{t(lang, 'admPrivExport')}</Button>
-                      <Button className="danger" variant="danger" onClick={() => setErasing(u)} aria-label={`${t(lang, 'admPrivErase')}: ${u.email}`}>{t(lang, 'admPrivErase')}</Button>
+                      <Button size="sm" loading={busyId === u.id} onClick={() => void exportOne(u)} aria-label={`${t(lang, 'admPrivExport')}: ${u.email}`}>{t(lang, 'admPrivExport')}</Button>
+                      <Button size="sm" variant="danger-ghost" onClick={() => setErasing(u)} aria-label={`${t(lang, 'admPrivErase')}: ${u.email}`}>{t(lang, 'admPrivErase')}</Button>
                     </>
                   )}
                 </td>

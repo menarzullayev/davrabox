@@ -54,7 +54,7 @@ function KmsDialog({ current, onClose, onSaved }: { current: KmsView | null; onC
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="primary" variant="primary" disabled={busy}>{t(lang, 'admEncSave')}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{t(lang, 'admEncSave')}</Button>
         </div>
       </form>
     </Modal>
@@ -145,7 +145,7 @@ export function Encryption() {
         <div className="int-block">
           <p data-testid="kms-platform">{t(lang, 'admEncPlatform')}</p>
           <div className="toolbar">
-            <Button type="button" className="primary" variant="primary" onClick={() => setEditing(true)}>{t(lang, 'admEncConfigure')}</Button>
+            <Button type="button" variant="primary" onClick={() => setEditing(true)}>{t(lang, 'admEncConfigure')}</Button>
           </div>
         </div>
       )}
@@ -174,7 +174,7 @@ export function Encryption() {
             <Button type="button" onClick={() => setRewrapAsk('customer')} disabled={busy}>{t(lang, 'admEncRewrapTo')}</Button>
             <Button type="button" onClick={() => setRewrapAsk('platform')} disabled={busy}>{t(lang, 'admEncRewrapBack')}</Button>
             <Button type="button" onClick={() => setEditing(true)} disabled={busy}>{t(lang, 'admEncReplace')}</Button>
-            <Button type="button" className="danger" variant="danger" onClick={() => { setRemErr(null); setRemoving(true); }} disabled={busy}>{t(lang, 'admEncRemove')}</Button>
+            <Button type="button" variant="danger-ghost" onClick={() => { setRemErr(null); setRemoving(true); }} disabled={busy}>{t(lang, 'admEncRemove')}</Button>
           </div>
         </div>
       )}

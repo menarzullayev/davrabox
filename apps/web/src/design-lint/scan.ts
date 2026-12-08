@@ -54,3 +54,40 @@ export function scanAll(srcDir: string, allowedBreakpoints: readonly number[]): 
   }
   return out;
 }
+
+/** Each `<Button …>` / `<Button … />` opening tag in a component, found by matching braces (attributes hold JSX like `icon={<X />}`). */
+export function buttonTags(src: string): Array<{ tag: string; selfClosing: boolean }> {
+  const out: Array<{ tag: string; selfClosing: boolean }> = [];
+  let i = src.indexOf('<Button');
+  while (i >= 0) {
+    let j = i + 7;
+    let depth = 0;
+    if (/[\s/>]/.test(src[j] ?? '')) {
+      for (; j < src.length; j++) {
+        const c = src[j];
+        if (c === '{') depth++;
+        else if (c === '}') depth--;
+        else if (depth === 0 && src.startsWith('/>', j)) { out.push({ tag: src.slice(i, j + 2), selfClosing: true }); break; }
+        else if (depth === 0 && c === '>') { out.push({ tag: src.slice(i, j + 1), selfClosing: false }); break; }
+      }
+    }
+    i = src.indexOf('<Button', j);
+  }
+  return out;
+}
+
+/**
+ * Button rules with no baseline (every file must pass):
+ * - the look comes from `variant`, never from a `primary`/`danger` class (those classes style nothing since the CSS layers);
+ * - a button with only an icon is an `IconButton` (square, required label, tooltip);
+ * - outside ui/, a link drawn as a button is a `ButtonLink`, not a hand-built `dx-btn` anchor.
+ */
+export function buttonProblems(src: string, inUiKit: boolean): string[] {
+  const out: string[] = [];
+  for (const { tag, selfClosing } of buttonTags(src)) {
+    if (/className=(?:"(?:[^"]*\s)?(?:primary|danger)(?:\s[^"]*)?"|\{[^}]*'(?:primary|danger)'[^}]*\})/.test(tag)) out.push(`variant as a class: ${tag.slice(0, 80)}`);
+    if (selfClosing && /\bicon=/.test(tag)) out.push(`icon-only Button (use IconButton): ${tag.slice(0, 80)}`);
+  }
+  if (!inUiKit && /className=(?:"|\{`)dx-btn\b/.test(src)) out.push('hand-built dx-btn element (use Button or ButtonLink)');
+  return out;
+}
