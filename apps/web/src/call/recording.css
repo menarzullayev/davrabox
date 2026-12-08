@@ -2,26 +2,37 @@
 @layer legacy, dx;
 
 @layer dx {
+  /*
+   * Recording has its own look, apart from "microphone off" (a red-tinted fill): a neutral pill with a red outline and a live,
+   * pulsing dot with a halo. Red marks "live recording" here; the words carry the meaning.
+   */
   .dv-rec {
-    color: var(--danger);
+    color: var(--text);
     border-color: var(--danger);
-    background: var(--danger-soft);
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 var(--border-w) var(--danger);
     font-weight: var(--weight-semibold);
   }
   .dv-rec__dot {
-    width: 8px;
-    height: 8px;
+    width: 0.5rem;
+    height: 0.5rem;
     border-radius: 50%;
     background: var(--danger);
     animation: dv-rec-pulse 1.6s ease-in-out infinite;
   }
-  .dv-rec__text { color: var(--danger); }
+  .dv-rec__text { color: var(--text); }
   @keyframes dv-rec-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--danger-soft); }
+    50% { opacity: 0.55; box-shadow: 0 0 0 0.3rem var(--danger-soft); }
   }
-  .dv-ctl[data-testid='record'][data-active] { background: var(--danger-soft); color: var(--danger); }
-  .dv-ctl[data-testid='record'][data-active] .dv-ctl__text { color: var(--danger); }
+  /* The active record control: outlined with a pulsing dot, never the filled red tint of a muted microphone. */
+  .dv-ctl[data-testid='record'][data-active] { background: transparent; color: var(--text); box-shadow: inset 0 0 0 var(--border-w) var(--danger); }
+  .dv-ctl[data-testid='record'][data-active] .dv-ctl__icon { color: var(--danger); animation: dv-rec-blink 1.6s ease-in-out infinite; }
+  .dv-ctl[data-testid='record'][data-active] .dv-ctl__text { color: var(--text); }
+  @keyframes dv-rec-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
 
   .dv-recs { display: grid; gap: var(--space-2); }
   .dv-recs__title { margin: 0; color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
@@ -42,7 +53,8 @@
   .dv-recs__meta { color: var(--text-muted); }
 
   @media (prefers-reduced-motion: reduce) {
-    .dv-rec__dot { animation: none; }
+    .dv-rec__dot,
+    .dv-ctl[data-testid='record'][data-active] .dv-ctl__icon { animation: none; }
   }
   @media (forced-colors: active) {
     .dv-rec { border: 1px solid CanvasText; }

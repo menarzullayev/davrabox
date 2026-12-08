@@ -23,7 +23,7 @@ export const calUz = {
   calLoading: 'Kalendar holati tekshirilmoqda…',
   calNone: 'Bu serverda kalendar integratsiyasi hali sozlanmagan.',
   calNotConfigured: 'Bu kalendar xizmati serverda sozlanmagan.',
-  calHostOnly: 'Tadbirni faqat uchrashuv hosti yarata oladi.',
+  calHostOnly: 'Tadbirni faqat uchrashuv tashkilotchisi yarata oladi.',
   calReconnect: 'Kalendar ulanishi tugagan yoki ulanmagan. Uni qayta ulang.',
   calBadInput: 'Ma’lumotlar noto‘g‘ri.',
   calBadTime: 'Boshlanish vaqtini va davomiylikni (5 daqiqadan 12 soatgacha) to‘g‘ri kiriting.',

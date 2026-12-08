@@ -211,6 +211,8 @@
   .dv-stage .label-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .dv-stage .label .mk { display: inline-flex; align-items: center; flex: none; }
   .dv-stage .label .mk-muted { color: #ff9aa5; }
+  .dv-stage .label .mk-net rect.on { fill: var(--warning); }
+  .dv-stage .label .mk-net rect.off { fill: currentColor; opacity: 0.35; }
   .dv-stage .label .mk-cohost { color: var(--gold); }
   .dv-stage .label .mk-speaking { color: var(--gold); flex: none; }
   .tile[data-shape='circle'] .label { left: 50%; transform: translateX(-50%); bottom: -6px; max-width: max(94%, 168px); }
@@ -526,6 +528,8 @@
     color: var(--accent);
   }
   .dv-ctl[data-testid='people-toggle'] .dv-ctl__badge { background: var(--gold); color: var(--text-on-gold); }
+  /* Tablet widths show the short labels too: a narrower text column keeps every button on one row. */
+  @media (max-width: 1279px) { .dv-ctl__text { max-width: 6.5em; } }
 
   .dv-reactions { display: flex; gap: var(--space-1); padding: 2px; }
   .dv-emoji {

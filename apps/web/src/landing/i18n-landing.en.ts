@@ -30,8 +30,8 @@ export const landingEn: Record<LandingKey, string> = {
   lnProof2D: 'Every action is chained with a hash, so a change to history shows.',
   lnProof3T: 'Single sign-on',
   lnProof3D: 'Connect your identity provider; people sign in with the account they already have.',
-  lnProof4T: 'No third-party scripts',
-  lnProof4D: 'This page loads nothing from other sites: no trackers, no external fonts.',
+  lnProof4T: 'No ad trackers',
+  lnProof4D: 'No ad trackers and no external fonts on this page. Only Cloudflare’s cookie-free visit statistics.',
 
   lnCapsTitle: 'Everything in one platform',
   lnCapsLead: 'From the meeting itself to integrations: what an organisation needs, in one place.',

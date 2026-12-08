@@ -107,7 +107,7 @@ export const adminUz = {
   admPolGuests: 'Mehmonlar (hisobsiz) — eng ko‘pi bilan',
   admPolGuestsOff: 'Ruxsat yo‘q (standart)',
   admPolGuestsWait: 'Faqat kutish xonasi orqali',
-  admPolGuestsOpen: 'Erkin (host tanlaydi)',
+  admPolGuestsOpen: 'Erkin (tashkilotchi tanlaydi)',
   admPolSave: 'Siyosatlarni saqlash',
   admPolSaved: 'Siyosatlar saqlandi',
   admPolFailed: 'Siyosatlar saqlanmadi',

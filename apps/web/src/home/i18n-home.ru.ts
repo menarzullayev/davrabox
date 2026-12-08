@@ -128,7 +128,7 @@ export const homeRu: Record<HomeKey, string> = {
   hPreCamOff: 'Камера выключена',
   hPreStarting: 'Камера запускается…',
   hPreMirror: 'Зеркало',
-  hPreFlip: 'Сменить',
+  hPreFlip: 'Сменить камеру',
   hPreSkip: 'Больше не показывать',
   hPreJoin: 'Войти во встречу',
   hJoinBack: 'Назад',

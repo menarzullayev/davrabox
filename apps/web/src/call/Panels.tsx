@@ -52,6 +52,8 @@ export interface ChatPanelProps {
   noFiles?: boolean;
   /** The reason there are no files is that the person is a guest, not that the meeting is encrypted. */
   guest?: boolean;
+  /** Why nothing can be sent to the chosen recipient now (the host's chat rule, or still connecting): said up front, Send is off. */
+  blocked?: string;
   onClose(): void;
 }
 
@@ -106,13 +108,23 @@ export function ChatPanel(p: ChatPanelProps) {
           </div>
         ))}
       </div>
-      <form onSubmit={p.onSend} className="chat-form dv-form">
+      <form
+        onSubmit={(e) => {
+          if (p.blocked) {
+            e.preventDefault();
+            return;
+          }
+          p.onSend(e);
+        }}
+        className="chat-form dv-form"
+      >
         <Select label={t(lang, 'clChatTo')} value={p.target} onChange={(e) => p.onTarget(e.target.value)} data-testid="chat-target">
           <option value="">{t(lang, 'toEveryone')}</option>
           {p.others.map((o) => (
             <option key={o.id} value={o.id}>{o.name}</option>
           ))}
         </Select>
+        {p.blocked ? <p className="dv-empty" data-testid="chat-blocked" role="status">{p.blocked}</p> : null}
         {p.noFiles ? <p className="dv-empty" data-testid="e2ee-nofiles">{t(lang, p.guest ? 'hGuestNoFiles' : 'e2eeNoFiles')}</p> : null}
         <div className="dv-form__row">
           {p.noFiles ? null : (
@@ -134,7 +146,7 @@ export function ChatPanel(p: ChatPanelProps) {
             data-testid="chat-input"
             autoComplete="off"
           />
-          <IconButton label={t(lang, 'send')} icon={<IconSend size={18} />} variant="primary" tooltip={false} type="submit" />
+          <IconButton label={t(lang, 'send')} icon={<IconSend size={18} />} variant="primary" tooltip={false} type="submit" disabled={!!p.blocked} data-testid="chat-send" />
         </div>
       </form>
     </Drawer>

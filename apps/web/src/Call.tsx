@@ -26,7 +26,9 @@ import { useBoard } from './call/board/useBoard';
 import { BoardPanel } from './call/board/BoardPanel';
 import { fileBase, saveBlob, stamp } from './call/download';
 import { CallView } from './call/CallView';
-import { Alert, Button, Dialog, TextField } from './ui';
+import { Alert, Button, Dialog } from './ui';
+import { RenameDialog } from './call/RenameDialog';
+import { useTalkingWhileMuted } from './call/mutedTalk';
 import { LiveMedia } from './call/LiveMedia';
 import { loadLayout, saveLayout } from './call/prefs';
 import type { LayoutMode } from './call/layout';
@@ -55,12 +57,14 @@ function useParticipantEvents(participants: Participant[]): void {
     const refresh = () => bump();
     for (const p of participants) {
       p.on('trackSubscribed', refresh).on('trackUnsubscribed', refresh).on('trackMuted', refresh).on('trackUnmuted', refresh)
-        .on('localTrackPublished', refresh).on('localTrackUnpublished', refresh).on('isSpeakingChanged', refresh);
+        .on('localTrackPublished', refresh).on('localTrackUnpublished', refresh).on('isSpeakingChanged', refresh)
+        .on('connectionQualityChanged', refresh);
     }
     return () => {
       for (const p of participants) {
         p.off('trackSubscribed', refresh).off('trackUnsubscribed', refresh).off('trackMuted', refresh).off('trackUnmuted', refresh)
-          .off('localTrackPublished', refresh).off('localTrackUnpublished', refresh).off('isSpeakingChanged', refresh);
+          .off('localTrackPublished', refresh).off('localTrackUnpublished', refresh).off('isSpeakingChanged', refresh)
+          .off('connectionQualityChanged', refresh);
       }
     };
   }, [participants]);
@@ -642,6 +646,8 @@ export function Call({
   const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'));
   const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'), persistState('board'));
   restoreRef.current = { act: activity.restore, board: board.restore };
+  // "You are muted" when the person talks with the microphone off (measured locally on the open, muted track).
+  const [mutedTalk, hideMutedTalk] = useTalkingWhileMuted(liveRoom?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack, !mic);
 
   const room = roomRef.current;
   if (join.e2ee && (!e2eeKey || e2eeUnsupported)) {
@@ -959,6 +965,7 @@ export function Call({
     name: (p.name || p.identity) + (p.identity.startsWith('guest:') ? ` (${t(lang, 'hGuestLabel')})` : ''),
     local: i === 0,
     speaking: p.isSpeaking,
+    ...(i !== 0 && QUALITY[p.connectionQuality] ? { quality: QUALITY[p.connectionQuality] } : {}),
     micMuted: p.getTrackPublication(Track.Source.Microphone)?.isMuted !== false,
     camOn: (() => {
       const c = p.getTrackPublication(Track.Source.Camera);
@@ -1014,6 +1021,11 @@ export function Call({
     { sharerId: sharerLk?.identity, speakerId, spotlightId, pinnedId },
   );
   const pipFeatured = participants.find((x) => x.identity === pipFeaturedId && !x.isLocal) ?? participants.find((x) => !x.isLocal) ?? null;
+  // The host's chat and reaction rules, as the sender sees them: the controls say so before anything is tried.
+  const chatTargetManager = target ? ['host', 'cohost'].includes(room?.remoteParticipants.get(target)?.attributes?.['role'] ?? '') : false;
+  const chatBlocked = maySend(policy, 'chat', { manager: manages }, target ? { manager: chatTargetManager } : undefined)
+    ? undefined
+    : t(lang, policy.chat === 'off' ? 'clChatOff' : target ? 'clPrivateOff' : 'clChatHostOnly');
   let relay = false;
   try {
     relay = localStorage.getItem('relayMode') === '1';
@@ -1037,6 +1049,9 @@ export function Call({
       clock={{ startedAt: join.startedAt, endsAt: join.endsAt }}
       error={error}
       onDismissError={() => setError(null)}
+      errorPersistent={error === t(lang, 'e2eeWrongKey')}
+      reactionsOff={!maySend(policy, 'reaction', { manager: manages })}
+      chatOff={!manages && policy.chat === 'off'}
       participants={views}
       speakerId={speakerId}
       sharer={sharer}
@@ -1087,6 +1102,11 @@ export function Call({
             </Alert>
           ) : null}
           {notice ? <Alert tone="info" className="dv-notice" onDismiss={() => setNotice(null)} dismissLabel={t(lang, 'uiDismiss')}>{notice}</Alert> : null}
+          {mutedTalk ? (
+            <Alert tone="info" className="dv-notice" onDismiss={hideMutedTalk} dismissLabel={t(lang, 'uiDismiss')}>
+              <span data-testid="muted-talk">{t(lang, 'clYouAreMuted')}</span>
+            </Alert>
+          ) : null}
           {askUnmute && !mic ? (
             <Alert tone="info" className="dv-notice dv-share-note" onDismiss={() => setAskUnmute(false)} dismissLabel={t(lang, 'uiDismiss')}>
               <span data-testid="ask-unmute">{t(lang, 'nAskUnmute')}</span>
@@ -1172,7 +1192,7 @@ export function Call({
         ) : null
       }
       unread={unread}
-      chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: join.e2ee === true || guest, guest, fetchBlob: async (f) => api.downloadFile(await getToken(), code, f.id) }}
+      chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: join.e2ee === true || guest, guest, blocked: chatBlocked, fetchBlob: async (f) => api.downloadFile(await getToken(), code, f.id) }}
       layout={layout}
       onLayout={setLayout}
       invite={
@@ -1327,35 +1347,21 @@ export function Call({
     >
       <p>{t(lang, 'clRecConfirmBody')}</p>
     </Dialog>
-    <Dialog
+    <RenameDialog
+      lang={lang}
       open={renameOpen}
+      initial={renameText}
       onClose={() => setRenameOpen(false)}
-      title={t(lang, 'clRename')}
-      closeLabel={t(lang, 'cancel')}
-      footer={
-        <>
-          <Button variant="secondary" onClick={() => setRenameOpen(false)}>{t(lang, 'cancel')}</Button>
-          <Button
-            variant="primary"
-            data-testid="rename-save"
-            onClick={() => {
-              setRenameOpen(false);
-              void (async () => {
-                try {
-                  await api.rename(await getToken(), code, renameText);
-                } catch (e) {
-                  setError(e instanceof ApiError && e.code === 'rename_off' ? t(lang, 'clRename') : t(lang, 'errGeneric'));
-                }
-              })();
-            }}
-          >
-            {t(lang, 'admSave')}
-          </Button>
-        </>
-      }
-    >
-      <TextField label={t(lang, 'clRenameLabel')} maxLength={60} value={renameText} onChange={(e) => setRenameText(e.target.value)} data-testid="rename-input" />
-    </Dialog>
+      onSave={(name) => {
+        void (async () => {
+          try {
+            await api.rename(await getToken(), code, name);
+          } catch (e) {
+            setError(e instanceof ApiError && e.code === 'rename_off' ? t(lang, 'clRename') : t(lang, 'errGeneric'));
+          }
+        })();
+      }}
+    />
     <Dialog
       open={leaveAsk}
       onClose={() => setLeaveAsk(false)}

@@ -58,6 +58,22 @@ function boxStyle(rect: Rect): CSSProperties {
   };
 }
 
+/** Someone else's connection is poor or lost (your own is in the top bar). */
+export function weakNet(p: ParticipantView): boolean {
+  return !p.local && (p.quality === 'poor' || p.quality === 'lost');
+}
+
+/** One lit bar out of three: the "weak signal" mark on a tile. Decorative; the tile's name says it in words. */
+function WeakSignal() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 18 16" aria-hidden="true" focusable="false">
+      <rect x="0.5" y="11" width="4.5" height="4" rx="1.2" className="on" />
+      <rect x="6.5" y="6.5" width="4.5" height="8.5" rx="1.2" className="off" />
+      <rect x="12.5" y="2" width="4.5" height="13" rx="1.2" className="off" />
+    </svg>
+  );
+}
+
 /** Plain-language state of a tile for the group's accessible name (colour is never the only cue). */
 export function tileDescription(p: ParticipantView, lang: Lang): string {
   const parts = [p.name + (p.local ? ` (${t(lang, 'you')})` : '')];
@@ -65,6 +81,7 @@ export function tileDescription(p: ParticipantView, lang: Lang): string {
   if (p.micMuted) parts.push(t(lang, 'clWordMuted'));
   if (!p.camOn) parts.push(t(lang, 'clWordCamOff'));
   if (p.handUp) parts.push(t(lang, 'clWordHand'));
+  if (weakNet(p)) parts.push(t(lang, 'clWordPoorNet'));
   if (p.isCohost) parts.push(t(lang, 'cohostBadge'));
   if (p.spotlit) parts.push(t(lang, 'spotTag'));
   else if (p.pinned) parts.push(t(lang, 'pinnedTag'));
@@ -120,6 +137,11 @@ export function ParticipantTile({ p, manage, onPin, ...c }: Common & { p: Partic
           </span>
         ) : null}
         {p.handUp ? <span className="dx-sr-only">✋</span> : null}
+        {weakNet(p) ? (
+          <span className="mk mk-net" data-testid="tile-weak-net" title={t(c.lang, 'clWordPoorNet')}>
+            <WeakSignal />
+          </span>
+        ) : null}
         {p.sharing ? (
           <span className="mk mk-share">
             <IconScreenShare size={14} />

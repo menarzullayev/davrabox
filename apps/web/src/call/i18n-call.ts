@@ -88,6 +88,10 @@ export const callUz = {
   clRecErrGeneric: 'Yozib olish amalga oshmadi',
   clAnnRecOn: 'Yozib olish boshlandi. Bu uchrashuv yozib olinmoqda',
   clAnnRecOff: 'Yozib olish to‘xtadi',
+  clRenameEmpty: 'Ism bo‘sh bo‘lmasligi kerak',
+  clYouAreMuted: 'Mikrofoningiz o‘chiq. Gapirish uchun uni yoqing (M tugmasi)',
+  clWordPoorNet: 'internet sust',
+  clShortcuts: 'Tezkor tugmalar: M — mikrofon, V — kamera',
 } as const;
 
 export type CallKey = keyof typeof callUz;

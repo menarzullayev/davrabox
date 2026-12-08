@@ -65,7 +65,7 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnTrust5D: 'Какие атаки проверялись и что было найдено, описано открыто.',
   lnTrust5L: 'Отчёт о тестах',
   lnTrust6T: 'Быстрая и лёгкая страница',
-  lnTrust6D: 'Результаты замеров Lighthouse и отсутствие сторонних скриптов на странице.',
+  lnTrust6D: 'Результаты замеров Lighthouse: скорость, доступность и безопасность.',
   lnTrust6L: 'Результаты замеров',
   lnTrustExternal: 'откроется на GitHub',
 

@@ -40,7 +40,7 @@ export const lnMoreUz = {
   lnDemo1T: 'Bir bosishda qo‘shilish',
   lnDemo1D: 'Kodni kiriting, kamera va mikrofonni tekshiring, uchrashuvga kiring.',
   lnDemo2T: 'Kutish xonasi',
-  lnDemo2D: 'Kim kirishini host hal qiladi: kiritish yoki rad etish bir bosishda.',
+  lnDemo2D: 'Kim kirishini tashkilotchi hal qiladi: kiritish yoki rad etish bir bosishda.',
   lnDemo3T: 'Ekran ulashish',
   lnDemo3D: 'Taqdimotni butun ekran, oyna yoki brauzer yorlig‘i bilan ko‘rsating.',
   lnDemo4T: 'Boshqaruv konsoli',
@@ -66,7 +66,7 @@ export const lnMoreUz = {
   lnTrust5D: 'Qaysi hujumlar sinab ko‘rilgani va nima topilgani ochiq yozilgan.',
   lnTrust5L: 'Sinov hisoboti',
   lnTrust6T: 'Tez va yengil sahifa',
-  lnTrust6D: 'Lighthouse o‘lchovlari natijalari va sahifada uchinchi tomon skriptlari yo‘qligi.',
+  lnTrust6D: 'Lighthouse o‘lchovlari natijalari: tezlik, qulaylik va xavfsizlik.',
   lnTrust6L: 'O‘lchov natijalari',
   lnTrustExternal: 'GitHub’da ochiladi',
 

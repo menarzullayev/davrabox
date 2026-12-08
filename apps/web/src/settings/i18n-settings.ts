@@ -108,7 +108,7 @@ export const settingsUz = {
   jnHostAbsentStatus: 'Har bir necha soniyada tekshirilmoqda…',
   jnHostAbsentTitle: 'Tashkilotchini kutish',
   errCancelled: 'Bu uchrashuv bekor qilingan',
-  errEnded: 'Bu uchrashuv tugagan. Hostdan yangi havola so‘rang.',
+  errEnded: 'Bu uchrashuv tugagan. Tashkilotchidan yangi havola so‘rang.',
   errGuestNotFound: 'Uchrashuv topilmadi yoki mehmonlarga ruxsat yo‘q. Tashkilot hisobi bilan kiring.',
   reconnecting: 'Qayta ulanmoqda…',
   audioTap: 'Ovozni yoqish uchun bosing',
