@@ -160,13 +160,17 @@ describe('home integration', () => {
     expect(window.location.search).toBe('?join=12345678901');
   });
 
-  it('the create dialog offers "add to calendar" only with the integration on', async () => {
+  it('the schedule dialog offers "add to calendar" only with the integration on (a meeting started now needs no event)', async () => {
     const { unmount } = render(<HomeScreen {...homeProps()} />);
-    fireEvent.click(screen.getByTestId('new-meeting'));
+    fireEvent.click(screen.getByTestId('schedule-meeting'));
     expect(screen.queryByTestId('cal-after-create')).toBeNull();
     unmount();
-    render(<HomeScreen {...homeProps({ calendarToken: 'tok' })} />);
+    const r = render(<HomeScreen {...homeProps({ calendarToken: 'tok' })} />);
     fireEvent.click(screen.getByTestId('new-meeting'));
+    expect(screen.queryByTestId('cal-after-create')).toBeNull();
+    r.unmount();
+    render(<HomeScreen {...homeProps({ calendarToken: 'tok' })} />);
+    fireEvent.click(screen.getByTestId('schedule-meeting'));
     expect(screen.getByTestId('cal-after-create')).toBeTruthy();
   });
 });

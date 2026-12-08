@@ -9,7 +9,7 @@ import { RecentActivity, formatDuration } from '../home/RecentActivity';
 import { nextSlot, scheduledIso } from '../home/NewMeetingDialog';
 import { RecordingsPage } from '../pages/RecordingsPage';
 import { CHECKS, resultOf, rmsLevel } from '../pages/DevicesPage';
-import { bindBoardsToUser, createBoard, deleteBoard, listBoards, loadBoard, renameBoard, saveBoard, type BoardStore } from '../pages/boards-store';
+import { bindBoardsToUser, createBoard, deleteBoard, listBoards, loadBoard, removeBoard, renameBoard, restoreBoard, saveBoard, type BoardStore } from '../pages/boards-store';
 import { ToastProvider } from '../ui';
 import { onLinkClick, pathFor, sectionFromPath, SECTIONS } from './nav';
 import { sectionTitle } from './AppShell';
@@ -289,6 +289,18 @@ describe('personal boards store (device only)', () => {
     const m = new Map<string, string>();
     return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
   };
+  it('a deleted board comes back whole with Undo (same id, name and drawing)', () => {
+    const s = mem();
+    const a = createBoard('Plan', 1, s);
+    saveBoard(a.id, [{ id: 'e1' }], 2, s);
+    const snap = removeBoard(a.id, s)!;
+    expect(listBoards(s)).toEqual([]);
+    expect(loadBoard(a.id, s)).toEqual([]);
+    restoreBoard(snap, s);
+    expect(listBoards(s).map((x) => [x.id, x.name])).toEqual([[a.id, 'Plan']]);
+    expect(loadBoard(a.id, s)).toEqual([{ id: 'e1' }]);
+    expect(removeBoard('ffffffffffffffff', s)).toBeNull();
+  });
   it('create, save, rename, list newest first, delete', () => {
     const s = mem();
     const a = createBoard('Plan', 1, s);

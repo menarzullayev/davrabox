@@ -137,6 +137,8 @@ export const shellEn: Record<ShellKey, string> = {
   bdRename: 'Rename',
   bdName: 'Board name',
   bdDelete: 'Delete',
+  bdDeleted: '“{name}” deleted',
+  bdUndo: 'Undo',
   bdDeleteConfirm: 'Delete “{name}”? This cannot be undone.',
   bdBack: 'All boards',
   bdSaved: 'Saved on this device',

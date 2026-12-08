@@ -125,6 +125,10 @@ export function Call({
   const inflight = useRef(new Set<string>());
   const [guestMode, setGuestMode] = useState<GuestMode | undefined>(join.guestMode);
   const [requests, setRequests] = useState<import('./api').JoinRequest[]>([]);
+  // The waiting list as last seen, and the requests this tab answered: one that vanishes without an answer from here
+  // (the person cancelled, or another co-host decided) is said once, so the host does not wonder where they went.
+  const lastRequests = useRef<import('./api').JoinRequest[]>([]);
+  const decidedHere = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   // After a reload the open panel and the pinned tile come back from the marker of this tab (decisions 72, 78).
   const [restored] = useState<ActiveCall | null>(() => {
@@ -517,6 +521,10 @@ export function Call({
         if (me.role !== 'member') {
           const [list, co] = await Promise.all([api.listRequests(tk, code), api.cohosts(tk, code)]);
           if (!stop) {
+            const gone = lastRequests.current.filter((r) => !list.some((x) => x.id === r.id) && !decidedHere.current.has(r.id));
+            if (gone.length === 1) setNotice(fmt(t(lang, 'nLeftWaiting'), { name: gone[0]!.display_name }));
+            else if (gone.length > 1) setNotice(fmt(t(lang, 'nLeftWaitingMany'), { n: gone.length }));
+            lastRequests.current = list;
             setRequests(list);
             setCohostIds(co);
           }
@@ -1041,7 +1049,10 @@ export function Call({
       locked={locked}
       onLock={manages ? () => void hostCall((tk) => api.lock(tk, code, !locked).then((r) => setLocked(r.locked)), 'lock') : undefined}
       requests={requests.map((r) => ({ id: r.id, name: (r.display_name || r.email || '') + (r.guest ? ` (${t(lang, 'hGuestLabel')})` : '') }))}
-      onDecide={(id, admit) => void hostCall((tk) => api.decide(tk, code, id, admit).then(() => setRequests((x) => x.filter((y) => y.id !== id))))}
+      onDecide={(id, admit) => {
+        decidedHere.current.add(id);
+        void hostCall((tk) => api.decide(tk, code, id, admit).then(() => setRequests((x) => x.filter((y) => y.id !== id))));
+      }}
       mic={mic}
       cam={cam}
       sharing={sharing}

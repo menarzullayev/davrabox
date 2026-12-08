@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpException, Inject, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, HttpException, Inject, Param, Post, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { noControl } from '../common/text.js';
 import { RateLimitService } from '../rate-limit/service.js';
@@ -59,5 +59,12 @@ export class GuestController {
   requestStatus(@Req() req: Req, @Param('id') id: string, @Headers('authorization') authorization?: string) {
     if (!authorization?.startsWith('Bearer ')) throw new HttpException('unauthorized', 401);
     return wrap(this.svc.requestStatus(authorization.slice(7), id, { ipKey: this.rate.clientKey(req), requestHost: hostOf(req) }));
+  }
+
+  /** The waiting guest pressed "Cancel": the host's waiting list drops them. */
+  @Delete('requests/:id')
+  withdraw(@Param('id') id: string, @Headers('authorization') authorization?: string) {
+    if (!authorization?.startsWith('Bearer ')) throw new HttpException('unauthorized', 401);
+    return wrap(this.svc.withdraw(authorization.slice(7), id));
   }
 }

@@ -53,6 +53,8 @@ export interface GuestWaiting {
   status: 'waiting';
   requestId: string;
   guestToken: string;
+  /** The meeting's title, for the waiting screen (the guest already passed the passcode). */
+  title: string;
 }
 export type GuestJoinResult = GuestJoined | GuestWaiting;
 
@@ -152,7 +154,8 @@ export class GuestService {
     // "Join before host" off: guests wait outside until the host side is connected.
     const hs = this.hooks ? await this.hooks.hostSettings(loc.org_id, meeting.host_user_id) : null;
     if (hs?.['joinBeforeHost'] === false && !(await this.hostPresent(loc.org_id, meeting))) {
-      throw new MeetingError(409, 'the host has not started this meeting yet', { code: 'host_absent' });
+      // The title only when no passcode guards it (this check runs before the passcode one).
+      throw new MeetingError(409, 'the host has not started this meeting yet', { code: 'host_absent', ...(meeting.passcode_hash ? {} : { title: meeting.title }) });
     }
 
     if (meeting.passcode_hash) {
@@ -178,7 +181,7 @@ export class GuestService {
     const guestToken = await this.signSession(session, loc.meeting_id, loc.org_id);
     if (mode === 'waiting_room') {
       void this.hooks?.lobby(loc.org_id, loc.meeting_id, name).catch(() => undefined);
-      return { status: 'waiting', requestId: session, guestToken };
+      return { status: 'waiting', requestId: session, guestToken, title: meeting.title };
     }
     return this.issue(session, name, loc.org_id, meeting, guestToken, ctx.requestHost);
   }
@@ -204,6 +207,20 @@ export class GuestService {
     if (res.meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
     if (res.meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     return this.issue(requestId, res.row.display_name, claims.org, res.meeting, guestToken, ctx.requestHost);
+  }
+
+  /**
+   * The waiting guest left: the session is closed (marked denied, the only closed state the table has) so the host's list
+   * drops it. Only a pending session of this guest token changes; an admitted or joined one is left alone.
+   */
+  async withdraw(guestToken: string, requestId: string): Promise<{ ok: true }> {
+    if (!UUID_RE.test(requestId)) throw new MeetingError(404, 'not found');
+    const claims = await this.verifySession(guestToken);
+    if (claims.sid !== requestId) throw new MeetingError(404, 'not found');
+    await withTenant(this.pool, claims.org, (c) =>
+      c.query("UPDATE guest_sessions SET status = 'denied' WHERE id = $1 AND meeting_id = $2 AND status = 'pending'", [requestId, claims.mid]),
+    );
+    return { ok: true };
   }
 
   // --- helpers -----------------------------------------------------------------------------------------------

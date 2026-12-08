@@ -9,6 +9,7 @@ import { nextCameraId, readMirror, shouldMirror, writeMirror } from '../platform
 import type { HomeApi } from '../home/homeApi';
 import { tx } from '../home/text';
 import { SettingsHead } from './SettingsHead';
+import { readSkipPreJoin, writeSkipPreJoin } from '../home/PreJoin';
 
 type Kind = 'videoinput' | 'audioinput' | 'audiooutput';
 type Result = 'pending' | 'running' | 'pass' | 'warn' | 'fail' | 'skipped';
@@ -94,6 +95,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   const [cam, setCam] = useState('');
   const [mic, setMic] = useState('');
   const [out, setOut] = useState('');
+  const [preJoin, setPreJoin] = useState(() => !readSkipPreJoin());
   const [camOk, setCamOk] = useState<boolean | null>(null);
   const [micOk, setMicOk] = useState<boolean | null>(null);
   const [level, setLevel] = useState(0);
@@ -319,6 +321,11 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
         </div>
       ) : null}
       <div className="dvp-grid">
+        {/* The pre-join check can be turned off from its own screen ("Do not show again"); this brings it back. */}
+        <section className="hm-card dvp-card dvp-wide" aria-labelledby="dv-pre-h">
+          <h2 className="hm-card__title dvp-h" id="dv-pre-h">{tx(lang, 'dvPreTitle')}</h2>
+          <Switch label={tx(lang, 'dvPreShow')} hint={tx(lang, 'dvPreShowHint')} checked={preJoin} data-testid="dv-prejoin" onChange={(e) => { setPreJoin(e.target.checked); writeSkipPreJoin(!e.target.checked); }} />
+        </section>
         <section className="hm-card dvp-card" aria-labelledby="dv-cam-h">
           <h2 className="hm-card__title dvp-h" id="dv-cam-h">
             <IconCamera size={20} />

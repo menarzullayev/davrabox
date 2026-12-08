@@ -73,6 +73,10 @@ describe('editPatch', () => {
     expect(editPatch(tm(upcoming), { ...base, scheduled: false })).toEqual({ scheduledAt: null });
     expect(editPatch(tm(upcoming), { ...base, waitingRoom: false, passcode: 'NEW-PASS-1' })).toEqual({ waitingRoom: false, passcode: 'NEW-PASS-1' });
   });
+  it('"Remove passcode" sends null, only when the meeting has one', () => {
+    expect(editPatch(tm({ ...upcoming, has_passcode: true }), { ...base, removePasscode: true })).toEqual({ passcode: null });
+    expect(editPatch(tm({ ...upcoming, has_passcode: false, passcode: null }), { ...base, passcode: '', removePasscode: true })).toEqual({});
+  });
   it('an empty passcode field keeps the passcode (older meetings do not show it)', () => {
     expect(editPatch(tm({ ...upcoming, passcode: null }), { ...base, passcode: '' })).toEqual({});
   });

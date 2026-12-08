@@ -20,7 +20,7 @@ export function readSkipPreJoin(): boolean {
     return false;
   }
 }
-function writeSkipPreJoin(on: boolean): void {
+export function writeSkipPreJoin(on: boolean): void {
   try {
     if (on) localStorage.setItem(SKIP_PREJOIN_KEY, '1');
     else localStorage.removeItem(SKIP_PREJOIN_KEY);
@@ -91,10 +91,15 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
   const [opening, setOpening] = useState(true); // until the devices have answered: the switches show the person's choice, not a false "off" (decision 45)
   const camId = useRef<string | undefined>(undefined);
   const [skip, setSkip] = useState(readSkipPreJoin());
+  /** Bumped by "Try again" after a camera or microphone problem: the preview asks for the devices once more. */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => holdUpdates(), []);
 
   useEffect(() => {
     let stopped = false;
+    setOpening(true);
+    setProblem(null);
+    streamRef.current?.getTracks().forEach((t) => t.stop());
     void openPreview().then(({ stream, failed, error }) => {
       if (stopped) {
         stream?.getTracks().forEach((t) => t.stop());
@@ -108,6 +113,11 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
         setProblem(mediaErrorText(lang, undefined, error));
         setMic(false);
         setCam(false);
+      } else if (attempt > 0) {
+        // Back after a fix: the person's own choice comes back (it was switched off only because nothing worked).
+        const c = readMediaChoice();
+        setMic(c.mic);
+        setCam(c.cam);
       }
       if (videoRef.current && stream) videoRef.current.srcObject = stream;
       const vt = stream?.getVideoTracks()[0];
@@ -122,7 +132,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
       streamRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     streamRef.current?.getVideoTracks().forEach((t) => (t.enabled = cam));
@@ -175,7 +185,14 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
         <video ref={videoRef} autoPlay muted playsInline className={cam && hasCam ? 'pj__video' : 'pj__video pj__video--off'} data-mirror={shouldMirror(facing, mirror) ? '' : undefined} data-testid="prejoin-video" />
         {opening ? <p className="pj__off" role="status">{tx(lang, 'hPreStarting')}</p> : !(cam && hasCam) ? <p className="pj__off">{tx(lang, 'hPreCamOff')}</p> : null}
       </div>
-      {problem ? <p className="pj__problem" role="alert">{problem}</p> : null}
+      {problem ? (
+        <div className="pj__problem" role="alert">
+          <p>{problem}</p>
+          <Button variant="secondary" size="sm" icon={<IconRefresh size={16} />} onClick={() => setAttempt((n) => n + 1)} data-testid="prejoin-retry">
+            {tx(lang, 'hRetry')}
+          </Button>
+        </div>
+      ) : null}
       <div className="pj__toggles">
         <Switch label={tx(lang, 'hPreMic')} checked={mic && (hasMic || opening)} disabled={opening || !hasMic} data-testid="prejoin-mic" onChange={(e) => {
           setMic(e.target.checked);
@@ -207,7 +224,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
       {/* Checkbox puts className on the input itself, so the layout class sits on a wrapper. */}
       {!test ? (
         <div className="pj__skip">
-          <Checkbox label={tx(lang, 'hPreSkip')} checked={skip} data-testid="prejoin-skip" onChange={(e) => setSkip(e.target.checked)} />
+          <Checkbox label={tx(lang, 'hPreSkip')} hint={tx(lang, 'hPreSkipHint')} checked={skip} data-testid="prejoin-skip" onChange={(e) => setSkip(e.target.checked)} />
         </div>
       ) : null}
       <div className="pj__actions">

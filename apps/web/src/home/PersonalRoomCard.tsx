@@ -105,7 +105,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
   }
 
   const copy = async () => {
-    const ok = await copyJoinLink(location.origin, room.code);
+    const ok = await copyJoinLink(location.origin, room.code, null); // plain link: never the passcode
     toast(ok ? { tone: 'success', title: tx(lang, 'hLinkCopied') } : { tone: 'danger', title: tx(lang, 'hCopyFailed') });
   };
   const copyWithPass = async () => {
@@ -124,7 +124,8 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
     rememberPasscode(room.code, askValue);
     setAskValue('');
     setAskPass(false);
-    await copy();
+    const ok = await copyJoinLink(location.origin, room.code, askValue);
+    toast(ok ? { tone: 'success', title: tx(lang, 'hLinkCopied') } : { tone: 'danger', title: tx(lang, 'hCopyFailed') });
   };
   const enter = async () => {
     setJoining(true);
@@ -260,6 +261,7 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [passBad, setPassBad] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -267,11 +269,17 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
     setPass('');
     setRemove(false);
     setFailed(false);
+    setPassBad(false);
   }, [open, room]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    if (!remove && pass.length > 0 && pass.length < 6) {
+      setPassBad(true);
+      document.getElementById('pr-pass')?.focus();
+      return;
+    }
     const patch: { passcode?: string | null; waitingRoom?: boolean } = {};
     if (waiting !== room.waitingRoom) patch.waitingRoom = waiting;
     if (pass) patch.passcode = pass;
@@ -303,7 +311,7 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
       title={tx(lang, 'prEdit')}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
             {t(lang, 'cancel')}
           </Button>
           <Button variant="primary" type="submit" form={FORM} loading={busy} data-testid="pr-save">
@@ -312,20 +320,24 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
         </>
       }
     >
-      <form id={FORM} className="hm-new__form" onSubmit={(e) => void submit(e)}>
+      <form id={FORM} className="hm-new__form" noValidate onSubmit={(e) => void submit(e)}>
         {failed ? <Alert tone="danger">{tx(lang, 'prSaveFailed')}</Alert> : null}
         <Switch label={tx(lang, 'prWaiting')} hint={tx(lang, 'hNewWaitingHint')} checked={waiting} data-testid="pr-waiting" onChange={(e) => setWaiting(e.target.checked)} />
         <TextField
+          id="pr-pass"
           label={tx(lang, 'prPasscode')}
           secret
-          minLength={6}
           maxLength={64}
+          error={passBad ? tx(lang, 'hPassShort') : undefined}
           autoComplete="new-password"
           hint={policy.requirePasscode ? tx(lang, 'prPasscodeRequired') : room.hasPasscode ? tx(lang, 'prPasscodeKeep') : tx(lang, 'prPasscodeHint')}
           value={pass}
           disabled={remove}
           data-testid="pr-passcode"
-          onChange={(e) => setPass(e.target.value)}
+          onChange={(e) => {
+            setPass(e.target.value);
+            setPassBad(false);
+          }}
         />
         {room.hasPasscode && !policy.requirePasscode ? <Checkbox label={tx(lang, 'prPasscodeRemove')} checked={remove} data-testid="pr-passcode-remove" onChange={(e) => setRemove(e.target.checked)} /> : null}
         <p className="hm-card__lead">{tx(lang, 'prGuestsNote')}</p>

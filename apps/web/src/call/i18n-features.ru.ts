@@ -116,6 +116,8 @@ export const featRu: Record<FeatKey, string> = {
   nShareStopped: 'Организатор остановил вашу демонстрацию экрана',
   nHandLowered: 'Организатор опустил вашу руку',
   nNowCohost: 'Теперь вы соорганизатор: можете управлять участниками',
+  nLeftWaiting: '{name} больше не в зале ожидания',
+  nLeftWaitingMany: 'Больше не в зале ожидания: {n}',
   nNoLongerCohost: 'Вы больше не соорганизатор',
   nCamOffByHost: 'Организатор выключил вашу камеру',
   micLockedLabel: 'Микрофон закрыт — поднимите руку, чтобы говорить',

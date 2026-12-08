@@ -266,14 +266,17 @@ export function ReconnectingScreen({ lang }: { lang: Lang }) {
 export interface WaitingViewProps {
   lang: Lang;
   code: string;
+  /** The meeting's name (shown above the code when known). */
+  title?: string;
   onCancel: () => void;
 }
 
 /** Waiting-room screen: the connecting ring with calm copy and a way out. Polling lives in <Waiting>. */
-export function WaitingView({ lang, code, onCancel }: WaitingViewProps) {
+export function WaitingView({ lang, code, title, onCancel }: WaitingViewProps) {
   return (
     <main className="hm-center hm-wait" data-testid="waiting">
       <h1 className="hm-wait__title">{tx(lang, 'hWaitTitle')}</h1>
+      {title ? <p className="hm-wait__meeting" data-testid="waiting-title">{title}</p> : null}
       <ConnectingRing label={tx(lang, 'hWaitStatus')} size={176} />
       <p className="hm-wait__text">{tx(lang, 'hWaitText')}</p>
       <p className="hm-wait__code">

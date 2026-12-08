@@ -116,6 +116,8 @@ export const featEn: Record<FeatKey, string> = {
   nShareStopped: 'The host stopped your screen share',
   nHandLowered: 'The host lowered your hand',
   nNowCohost: 'You are now a co-host: you can manage participants',
+  nLeftWaiting: '{name} is no longer in the waiting room',
+  nLeftWaitingMany: '{n} people are no longer in the waiting room',
   nNoLongerCohost: 'You are no longer a co-host',
   nCamOffByHost: 'The host turned off your camera',
   micLockedLabel: 'Microphone closed — raise your hand to talk',

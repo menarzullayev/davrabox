@@ -249,3 +249,4 @@
   .pb-board { display: grid; gap: var(--space-3); }
   .pb-canvas { block-size: min(70dvh, 46rem); min-block-size: 22rem; border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 }
+@media (min-width: 960px) { .dvp-grid > .dvp-wide { grid-column: 1 / -1; } }

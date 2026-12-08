@@ -222,10 +222,17 @@ describe('created_at on unscheduled meetings', () => {
     expect(groupMeetings([{ ...mk('x', null), created_at: 'garbage' }], NOW).recent[0]?.created).toBeNull();
   });
   it('lists unscheduled meetings newest created first and keeps API order without created_at', () => {
-    const a = { ...mk('a', null), created_at: made('2026-11-20T10:00:00Z').toISOString() };
-    const b = { ...mk('b', null), created_at: made('2026-11-22T10:00:00Z').toISOString() };
+    const a = { ...mk('a', null), created_at: new Date(NOW.getTime() - 5 * 3_600_000).toISOString() };
+    const b = { ...mk('b', null), created_at: new Date(NOW.getTime() - 3_600_000).toISOString() };
     expect(groupMeetings([a, b], NOW).recent.map((m) => m.title)).toEqual(['b', 'a']);
     expect(groupMeetings([mk('p', null), mk('q', null)], NOW).recent.map((m) => m.title)).toEqual(['p', 'q']);
+  });
+  it('moves an unscheduled meeting created more than a day ago out of Ongoing, to the past ones (still joinable)', () => {
+    const old = { ...mk('old', null), created_at: made('2026-11-20T10:00:00Z').toISOString() };
+    const fresh = { ...mk('fresh', null), created_at: new Date(NOW.getTime() - 23 * 3_600_000).toISOString() };
+    const g = groupMeetings([old, fresh], NOW);
+    expect(g.recent.map((m) => m.title)).toEqual(['fresh']);
+    expect(g.earlier.map((m) => m.title)).toEqual(['old']);
   });
 });
 

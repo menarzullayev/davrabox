@@ -137,6 +137,8 @@ export const shellRu: Record<ShellKey, string> = {
   bdRename: 'Переименовать',
   bdName: 'Название доски',
   bdDelete: 'Удалить',
+  bdDeleted: '«{name}» удалена',
+  bdUndo: 'Вернуть',
   bdDeleteConfirm: 'Удалить «{name}»? Это нельзя отменить.',
   bdBack: 'Список досок',
   bdSaved: 'Сохранено на этом устройстве',

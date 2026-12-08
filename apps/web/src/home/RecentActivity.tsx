@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ActivityItem } from '../api';
 import type { Lang } from '../i18n';
 import { dateTimeText } from '../profile/display';
-import { Badge, IconClock, IconPaperclip, IconRecord, IconUsers, Skeleton } from '../ui';
+import { Badge, Button, IconClock, IconPaperclip, IconRecord, IconUsers, Skeleton } from '../ui';
 import type { HomeApi } from './homeApi';
 import { formatCode } from './logic';
 import { tx } from './text';
@@ -27,8 +27,10 @@ function when(lang: Lang, iso: string): string {
 export function RecentActivity({ lang, api }: { lang: Lang; api: Pick<HomeApi, 'recentActivity'> }) {
   const [items, setItems] = useState<ActivityItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    setFailed(false);
     api.recentActivity().then(
       (r) => live && setItems(r.items),
       () => live && setFailed(true),
@@ -36,7 +38,7 @@ export function RecentActivity({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api, attempt]);
 
   return (
     <section className="hm-card hm-ra" aria-labelledby="hm-ra-h" data-testid="recent-activity" aria-busy={!items && !failed ? 'true' : undefined}>
@@ -44,7 +46,12 @@ export function RecentActivity({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
         {tx(lang, 'raTitle')}
       </h2>
       {failed ? (
-        <p className="pg-empty">{tx(lang, 'raLoadFailed')}</p>
+        <div className="pg-empty">
+          <p>{tx(lang, 'raLoadFailed')}</p>
+          <Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)} data-testid="ra-retry">
+            {tx(lang, 'hRetry')}
+          </Button>
+        </div>
       ) : !items ? (
         <div className="hm-skeletons">
           <Skeleton height="3rem" />

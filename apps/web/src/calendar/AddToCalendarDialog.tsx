@@ -141,8 +141,9 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
       title={tx(lang, 'calTitle')}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
-            {t(lang, 'cancel')}
+          {/* After the event is made there is nothing to cancel: the one button closes the dialog. */}
+          <Button variant={eventUrl ? 'primary' : 'ghost'} disabled={busy} data-testid="cal-close" onClick={onClose}>
+            {eventUrl ? t(lang, 'uiClose') : t(lang, 'cancel')}
           </Button>
           {canCreate ? (
             <Button variant="primary" type="submit" form={FORM_ID} loading={busy} data-testid="cal-create">

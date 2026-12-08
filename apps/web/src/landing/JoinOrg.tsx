@@ -156,9 +156,13 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
     }
   };
 
+  // Which answer is being sent (its button spins, the other waits); declining asks once more first.
+  const [answering, setAnswering] = useState<'accept' | 'decline' | null>(null);
+  const [confirmDecline, setConfirmDecline] = useState(false);
   const answer = async (what: 'accept' | 'decline') => {
     if (busy.current || !account) return;
     busy.current = true;
+    setAnswering(what);
     setError(null);
     try {
       const r = await deps.post(`/v1/me/invitations/${what}`, { token: token.current }, account.token);
@@ -181,6 +185,8 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
       setError('lnSuErrUnavailable');
     } finally {
       busy.current = false;
+      setAnswering(null);
+      setConfirmDecline(false);
     }
   };
   const wrongAccount = Boolean(account && invite && account.email.toLowerCase() !== invite.email.toLowerCase());
@@ -223,12 +229,22 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
                   {error || wrongAccount ? (
                     <Alert tone="danger">{tx(lang, wrongAccount ? 'lnJoWrongEmail' : error!, { email: invite?.email ?? '' })}</Alert>
                   ) : null}
-                  {account && !wrongAccount ? (
+                  {account && !wrongAccount && confirmDecline ? (
+                    <div className="ln-su__actions" role="group" aria-labelledby="jo-decline-q">
+                      <p className="ln-su__status" id="jo-decline-q">{tx(lang, 'lnJoDeclineAsk', { org: invite?.orgName ?? '' })}</p>
+                      <Button variant="danger" size="lg" fullWidth loading={answering === 'decline'} onClick={() => void answer('decline')} data-testid="jo-decline-confirm">
+                        {tx(lang, 'lnJoDeclineYes')}
+                      </Button>
+                      <Button variant="secondary" size="lg" fullWidth disabled={answering !== null} onClick={() => setConfirmDecline(false)} data-testid="jo-decline-back">
+                        {tx(lang, 'lnJoDeclineBack')}
+                      </Button>
+                    </div>
+                  ) : account && !wrongAccount ? (
                     <div className="ln-su__actions">
-                      <Button variant="primary" size="lg" fullWidth onClick={() => void answer('accept')} data-testid="jo-accept">
+                      <Button variant="primary" size="lg" fullWidth loading={answering === 'accept'} disabled={answering === 'decline'} onClick={() => void answer('accept')} data-testid="jo-accept">
                         {tx(lang, 'lnJoAccept')}
                       </Button>
-                      <Button variant="secondary" size="lg" fullWidth onClick={() => void answer('decline')} data-testid="jo-decline">
+                      <Button variant="secondary" size="lg" fullWidth disabled={answering !== null} onClick={() => setConfirmDecline(true)} data-testid="jo-decline">
                         {tx(lang, 'lnJoDecline')}
                       </Button>
                     </div>
