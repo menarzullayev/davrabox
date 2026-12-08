@@ -9,6 +9,7 @@ import { Alert, Button, ButtonLink, Dialog, IconCalendar, IconClock, IconPlus, T
 import { JoinCard, type JoinCardHandle } from './JoinCard';
 import { NewMeetingDialog, type NewMeetingData } from './NewMeetingDialog';
 import { TimelineView, copyJoinLink } from './Timeline';
+import { keyMissing } from './copyLink';
 import { PlanPanel } from './PlanPanel';
 import { displayName, firstName, formatCode, formatDay, greetingSlot, groupMeetings, planSummary, previewTimeline, type ProfileLike, type TimelineMeeting } from './logic';
 import { dayNames, tx } from './text';
@@ -148,8 +149,12 @@ function HomeBody(props: HomeScreenProps) {
   const [cancelFor, setCancelFor] = useState<TimelineMeeting | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [editFor, setEditFor] = useState<TimelineMeeting | null>(null);
+  // "New meeting" straight into the personal room takes a request and a join: the button shows it is working meanwhile.
+  const [newBusy, setNewBusy] = useState(false);
   const newMeeting = useCallback(async () => {
     if (my['personalRoomInstant'] === true && props.homeApi) {
+      if (newBusy) return;
+      setNewBusy(true);
       try {
         const v = await props.homeApi.personalRoom();
         if (v.room) {
@@ -158,10 +163,12 @@ function HomeBody(props: HomeScreenProps) {
         }
       } catch {
         /* fall back to the form */
+      } finally {
+        setNewBusy(false);
       }
     }
     setDialog('new');
-  }, [my, props.homeApi, onJoin]);
+  }, [my, props.homeApi, onJoin, newBusy]);
   const ob = props.onboarding;
   // The card shows until it is closed or every step is done; the email reminder takes over when the card is gone.
   const showCard = Boolean(ob && !ob.dismissed && ob.steps.some((s) => !s.done));
@@ -209,6 +216,10 @@ function HomeBody(props: HomeScreenProps) {
 
   const copyRow = useCallback(
     async (m: TimelineMeeting) => {
+      if (keyMissing(m.code, m.e2ee)) {
+        toast({ tone: 'warning', title: tx(lang, 'hLinkNoKey'), description: tx(lang, 'hLinkNoKeyHint') });
+        return false;
+      }
       // The host's passcode from the server goes into the link (`#pwd=`) when "Put the passcode in the link" is on.
       const ok = await copyJoinLink(location.origin, m.code, my['embedPasscode'] !== false ? m.passcode : null);
       toast(ok ? { tone: 'success', title: tx(lang, 'hLinkCopied') } : { tone: 'danger', title: tx(lang, 'hCopyFailed') });
@@ -249,7 +260,7 @@ function HomeBody(props: HomeScreenProps) {
           titleId="hm-meetings-h"
           actions={
             <div className="pg-actions">
-              <Button variant="primary" icon={<IconPlus size={18} />} data-testid="meetings-new" onClick={() => void newMeeting()}>
+              <Button variant="primary" icon={<IconPlus size={18} />} data-testid="meetings-new" loading={newBusy} onClick={() => void newMeeting()}>
                 {t(lang, 'newMeeting')}
               </Button>
               <Button variant="secondary" icon={<IconClock size={18} />} data-testid="meetings-schedule" onClick={() => setDialog('schedule')}>
@@ -341,7 +352,7 @@ function HomeBody(props: HomeScreenProps) {
             </h2>
             <p className="hm-card__lead">{tx(lang, 'hNewLead')}</p>
             <div className="hm-new__buttons">
-              <Button variant="highlight" size="lg" fullWidth icon={<IconPlus />} data-testid="new-meeting" onClick={() => void newMeeting()}>
+              <Button variant="highlight" size="lg" fullWidth icon={<IconPlus />} data-testid="new-meeting" loading={newBusy} onClick={() => void newMeeting()}>
                 {t(lang, 'newMeeting')}
               </Button>
               <Button variant="secondary" size="lg" fullWidth icon={<IconCalendar />} data-testid="schedule-meeting" onClick={() => setDialog('schedule')}>
@@ -419,9 +430,16 @@ function HomeBody(props: HomeScreenProps) {
         calendar={Boolean(props.calendarToken)}
         guestMax={props.guestMax}
         isAdmin={props.isAdmin}
+        defaultTitle={name ? tx(lang, 'hQuickTitleOf', { name }) : undefined}
         onCreated={(m, opts) => {
           const scheduled = dialog === 'schedule';
           setDialog(null);
+          // "Start now": straight into the meeting (the call screen has the invite link, the E2EE key included).
+          if (opts?.start) {
+            setJoiningCode(m.code);
+            void onJoin(m.code, opts.passcode).finally(() => setJoiningCode(null));
+            return;
+          }
           if (m.e2ee) {
             // The host's tab holds the key (made at creation): show the full link once so it can be shared.
             const key = loadStoredKey(m.code);
@@ -439,8 +457,9 @@ function HomeBody(props: HomeScreenProps) {
         title={tx(lang, cancelEnded ? 'tlDeleteTitle' : 'tlCancelTitle')}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setCancelFor(null)}>
-              {t(lang, 'cancel')}
+            {/* Not "Cancel": next to "Cancel meeting" two cancels read as the same action. */}
+            <Button variant="ghost" disabled={cancelBusy} data-testid="cancel-keep" onClick={() => setCancelFor(null)}>
+              {tx(lang, 'tlKeep')}
             </Button>
             <Button
               variant="danger"
@@ -473,6 +492,7 @@ function HomeBody(props: HomeScreenProps) {
         <EditMeetingDialog
           lang={lang}
           meeting={editFor}
+          passRequired={my['requirePasscode'] === true}
           onClose={() => setEditFor(null)}
           onSave={async (code, patch) => {
             await props.onEditMeeting!(code, patch);

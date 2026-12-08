@@ -92,6 +92,30 @@ export function deleteBoard(id: string, s: BoardStore | null = store()): void {
   writeIndex(s, listBoards(s).filter((b) => b.id !== id));
 }
 
+/** What a deleted board was, so "Undo" can put it back. */
+export interface BoardSnapshot {
+  meta: BoardMeta;
+  scene: string;
+}
+
+/** Deletes a board and returns what it was (null when it was not there); the caller may offer restoreBoard() for a while. */
+export function removeBoard(id: string, s: BoardStore | null = store()): BoardSnapshot | null {
+  if (!s) return null;
+  const meta = listBoards(s).find((b) => b.id === id);
+  if (!meta) return null;
+  const scene = s.getItem(KEY(id)) ?? '[]';
+  deleteBoard(id, s);
+  return { meta, scene };
+}
+
+/** Puts a deleted board back (same id, name and drawing). Throws when the storage is unavailable or full. */
+export function restoreBoard(snap: BoardSnapshot, s: BoardStore | null = store()): void {
+  if (!s) throw new Error('storage unavailable');
+  if (!ID_RE.test(snap.meta.id)) throw new Error('bad id');
+  s.setItem(KEY(snap.meta.id), snap.scene);
+  writeIndex(s, [snap.meta, ...listBoards(s).filter((b) => b.id !== snap.meta.id)]);
+}
+
 export function loadBoard(id: string, s: BoardStore | null = store()): unknown[] {
   try {
     if (!ID_RE.test(id)) return [];

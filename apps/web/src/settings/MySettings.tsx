@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SettingItem, SettingsView } from '../api';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, IconLock, Select, Skeleton, Switch, TextField, useToast, type ThemeChoice } from '../ui';
+import { Alert, Badge, Button, IconLock, IconRefresh, Select, Skeleton, Switch, TextField, useToast, type ThemeChoice } from '../ui';
 import { AppearanceFields } from '../home/AppearanceFields';
 
 export interface SettingsApi {
@@ -48,25 +48,62 @@ export function SettingControl({ lang, item, onChange, disabled }: { lang: Lang;
       </Select>
     );
   }
-  if (item.type === 'int') {
-    return (
-      <TextField
-        label={label}
-        hint={hint}
-        type="number"
-        min={item.min}
-        max={item.max}
-        value={String(item.value)}
-        disabled={off}
-        data-testid={`set-${item.key}`}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (Number.isInteger(n) && n >= (item.min ?? 0) && n <= (item.max ?? Infinity)) onChange(n);
-        }}
-      />
-    );
-  }
+  if (item.type === 'int') return <IntSetting label={label} hint={hint} item={item} disabled={off} onChange={onChange} lang={lang} />;
   return null;
+}
+
+/**
+ * A number setting is typed freely (it may be emptied on the way from 90 to 30) and saved once: when the field is left or
+ * Enter is pressed, and only when the value is a whole number inside the range; otherwise the field says what is allowed.
+ */
+function IntSetting({ lang, label, hint, item, disabled, onChange }: { lang: Lang; label: string; hint: string; item: SettingItem; disabled?: boolean; onChange: (v: unknown) => void }) {
+  const [text, setText] = useState(String(item.value));
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    setText(String(item.value));
+    setBad(false);
+  }, [item.value]);
+  const min = item.min ?? 0;
+  const max = item.max ?? Number.MAX_SAFE_INTEGER;
+  const commit = () => {
+    if (text === String(item.value)) return;
+    const n = Number(text);
+    if (text.trim() === '' || !Number.isInteger(n) || n < min || n > max) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
+    onChange(n);
+  };
+  return (
+    <TextField
+      label={label}
+      hint={hint}
+      type="number"
+      inputMode="numeric"
+      min={item.min}
+      max={item.max}
+      value={text}
+      disabled={disabled}
+      error={bad ? fill(t(lang, 'msRange'), { min, max }) : undefined}
+      data-testid={`set-${item.key}`}
+      onChange={(e) => {
+        setText(e.target.value);
+        setBad(false);
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        }
+      }}
+    />
+  );
+}
+
+function fill(s: string, vars: Record<string, string | number>): string {
+  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
 /**
@@ -80,9 +117,11 @@ export function MySettings({ lang, api, theme, onTheme, onLang, only = GROUPS, t
   const [view, setView] = useState<SettingsView | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState('');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setFailed(false);
     api.load().then(setView, () => setFailed(true));
-  }, [api]);
+  }, [api, attempt]);
 
   const change = async (key: string, value: unknown) => {
     if (!view) return;
@@ -102,7 +141,14 @@ export function MySettings({ lang, api, theme, onTheme, onLang, only = GROUPS, t
     return only.map((g) => ({ g, items: view.items.filter((i) => i.group === g && matches(lang, i, q)) })).filter((x) => x.items.length > 0 || (x.g === 'appearance' && !q.trim()));
   }, [view, lang, q, only]);
 
-  if (failed) return <Alert tone="danger">{t(lang, 'msSaveFailed')}</Alert>;
+  if (failed)
+    return (
+      <Alert tone="danger" title={t(lang, 'msLoadFailed')}>
+        <Button size="sm" variant="secondary" icon={<IconRefresh size={16} />} onClick={() => setAttempt((n) => n + 1)} data-testid="ms-retry">
+          {t(lang, 'hRetry')}
+        </Button>
+      </Alert>
+    );
   if (!view) return <Skeleton height="12rem" />;
   const groupBody = (g: (typeof GROUPS)[number], items: SettingItem[]) => (
     <fieldset key={g} className="ms-group" data-testid={`ms-group-${g}`}>

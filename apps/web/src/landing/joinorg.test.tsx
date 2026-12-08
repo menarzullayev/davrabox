@@ -150,6 +150,8 @@ describe('an invited email that already has an account (decisions 88-90)', () =>
     const { post } = setupExisting({ token: 'acct-token', email: 'new@acme.example' }, { status: 200, body: { ok: true } });
     await screen.findByTestId('join-existing');
     fireEvent.click(screen.getByTestId('jo-decline'));
+    expect(post).not.toHaveBeenCalledWith('/v1/me/invitations/decline', expect.anything(), expect.anything()); // asks first
+    fireEvent.click(await screen.findByTestId('jo-decline-confirm'));
     expect(await screen.findByTestId('join-declined')).toBeTruthy();
     expect(post).toHaveBeenLastCalledWith('/v1/me/invitations/decline', { token: TOKEN }, 'acct-token');
   });

@@ -29,7 +29,7 @@ export function JoinNotice({ lang, text, onAccept, onCancel }: { lang: Lang; tex
 }
 
 /** "Join before host" is off and nobody of the host side is there yet: wait and try again every few seconds. */
-export function HostWait({ lang, onRetry, onCancel, everyMs = 5000 }: { lang: Lang; onRetry: () => void; onCancel: () => void; everyMs?: number }) {
+export function HostWait({ lang, title, onRetry, onCancel, everyMs = 5000 }: { lang: Lang; title?: string; onRetry: () => void; onCancel: () => void; everyMs?: number }) {
   useEffect(() => {
     const id = setInterval(onRetry, everyMs);
     return () => clearInterval(id);
@@ -37,6 +37,7 @@ export function HostWait({ lang, onRetry, onCancel, everyMs = 5000 }: { lang: La
   return (
     <main className="hm-center hm-wait" data-testid="host-wait">
       <h1 className="hm-wait__title">{t(lang, 'jnHostAbsentTitle')}</h1>
+      {title ? <p className="hm-wait__meeting" data-testid="host-wait-title">{title}</p> : null}
       <ConnectingRing label={t(lang, 'jnHostAbsentStatus')} size={176} />
       <p className="hm-wait__text">{t(lang, 'jnHostAbsent')}</p>
       <Button variant="secondary" size="lg" onClick={onCancel} data-testid="host-wait-cancel">

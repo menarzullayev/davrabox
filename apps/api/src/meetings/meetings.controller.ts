@@ -125,6 +125,12 @@ export class MeetingsController {
     return wrap(this.svc.requestStatus(req.user, code, id, hostOf(req)));
   }
 
+  /** The waiting person cancels their own request. */
+  @Delete(':code/requests/:id')
+  withdrawRequest(@Req() req: Req, @Param('code') code: string, @Param('id') id: string) {
+    return wrap(this.svc.withdrawRequest(req.user, code, id));
+  }
+
   @Get(':code/requests')
   listRequests(@Req() req: Req, @Param('code') code: string) {
     return wrap(this.svc.listRequests(req.user, code));

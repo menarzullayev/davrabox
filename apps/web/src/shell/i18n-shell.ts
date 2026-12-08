@@ -137,6 +137,8 @@ export const shellUz = {
   bdRename: 'Nomini o‘zgartirish',
   bdName: 'Doska nomi',
   bdDelete: 'O‘chirish',
+  bdDeleted: '«{name}» o‘chirildi',
+  bdUndo: 'Qaytarish',
   bdDeleteConfirm: '“{name}” o‘chirilsinmi? Buni qaytarib bo‘lmaydi.',
   bdBack: 'Doskalar ro‘yxati',
   bdSaved: 'Shu qurilmada saqlandi',

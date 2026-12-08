@@ -4,7 +4,7 @@ export { copyJoinLink }; // kept here for the existing imports
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, EmptyState, Menu, Tabs, IconButton, IconCalendar, IconCheck, IconEdit, IconLink, IconLock, IconMore, IconPlus, IconShield, IconTrash, IconUsers, IconX, Skeleton, type MenuItem } from '../ui';
 import type { Key, Lang } from '../i18n';
-import { TAB_GROUPS, TAB_ORDER, createdLabel, defaultTab, formatClock, formatCode, joinLink, tabSize, timelineSize, type MeetingTab, type Timeline, type TimelineGroup, type TimelineMeeting } from './logic';
+import { TAB_GROUPS, TAB_ORDER, createdLabel, defaultTab, displayZone, formatClock, shortDate, formatCode, joinLink, tabSize, timelineSize, type MeetingTab, type Timeline, type TimelineGroup, type TimelineMeeting } from './logic';
 import { dayNames, tx } from './text';
 import { buildShareLink, loadStoredKey } from '../e2ee/keys';
 import { PasscodeReveal } from './PasscodeReveal';
@@ -81,7 +81,11 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
   return (
     <li className="hm-row" data-group={group}>
       <div className="hm-row__time dx-tabular">{m.start ? (
-          formatClock(m.start)
+          <>
+            {/* Groups that span days (later days, the past) need the date too, not only the clock. */}
+            {group === 'upcoming' || group === 'earlier' ? <span className="hm-row__date" data-testid="row-date">{shortDate(m.start)}</span> : null}
+            {formatClock(m.start)}
+          </>
         ) : (
           // No start time: a quiet dash (the words wrapped onto two lines in the narrow time column); readers still hear them.
           <span className="hm-row__notime" title={tx(lang, 'hNoTime')}>
@@ -267,6 +271,7 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
           panel: groups(id),
         }))}
       />
+      <p className="hm-zone" data-testid="hm-zone">{tx(lang, 'hTimeZone', { zone: displayZone() })}</p>
     </div>
   );
 }

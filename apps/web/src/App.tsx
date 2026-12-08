@@ -46,6 +46,20 @@ function withMedia(v: { result: JoinedResult; code: string; media?: MediaChoice 
   return readSkipPreJoin() ? { ...v, media: readMediaChoice() } : v;
 }
 
+/**
+ * Let in from the waiting room: straight into the call with the switches the person last used. The pre-join check after
+ * minutes of waiting made them wait a second time (and the host saw an admitted person who never arrived).
+ */
+function admittedMedia(v: { result: JoinedResult; code: string }): { result: JoinedResult; code: string; media: MediaChoice } {
+  return { ...v, media: readMediaChoice() };
+}
+
+/** The meeting title the API sent with a "host has not started" refusal (absent when a passcode guards it). */
+function titleOf(e: ApiError): string | undefined {
+  const v = e.extra?.['title'];
+  return typeof v === 'string' && v ? v : undefined;
+}
+
 export function App() {
   const { lang, theme, setLang: changeLang, setTheme: changeTheme } = usePrefs();
   const [user, setUser] = useState<User | null>(null);
@@ -81,12 +95,12 @@ export function App() {
   const [err, setErr] = useState<Key | null>(null);
   // Organization join rules (settings package): the notice to accept, and waiting while the host has not started.
   const [notice, setNotice] = useState<{ text: string; retry: () => void } | null>(null);
-  const [hostWait, setHostWait] = useState<{ retry: () => void } | null>(null);
+  const [hostWait, setHostWait] = useState<{ retry: () => void; title?: string } | null>(null);
   const [joined, setJoined] = useState<{ result: JoinedResult; code: string; media?: MediaChoice } | null>(null);
-  const [waiting, setWaiting] = useState<{ code: string; requestId: string } | null>(null);
+  const [waiting, setWaiting] = useState<{ code: string; requestId: string; title?: string } | null>(null);
   // Guest (no account) state: a joined call or a waiting request with its own session token.
   const [guestJoined, setGuestJoined] = useState<{ result: JoinedResult; code: string; media?: MediaChoice } | null>(null);
-  const [guestWaiting, setGuestWaiting] = useState<{ code: string; requestId: string; guestToken: string } | null>(null);
+  const [guestWaiting, setGuestWaiting] = useState<{ code: string; requestId: string; guestToken: string; title?: string } | null>(null);
   const guestGetToken = useCallback(async () => guestJoined?.result.guestToken ?? '', [guestJoined]);
   // Set when the host ended the call for everyone; shown once on the screen the person lands on.
   const [ended, setEnded] = useState<Key | null>(null);
@@ -245,14 +259,14 @@ export function App() {
       }
       setPendingCode('');
       if (res.status === 'joined') setJoined(withMedia({ result: res, code: clean }));
-      else setWaiting({ code: clean, requestId: res.requestId });
+      else setWaiting({ code: clean, requestId: res.requestId, ...(res.title ? { title: res.title } : {}) });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'disclaimer') {
         setNotice({ text: String(e.extra?.['disclaimer'] ?? ''), retry: () => void doJoin(clean, p, true) });
         return;
       }
       if (e instanceof ApiError && e.code === 'host_absent') {
-        setHostWait({ retry: () => void doJoin(clean, p, accepted) });
+        setHostWait({ retry: () => void doJoin(clean, p, accepted), title: titleOf(e) });
         return;
       }
       setHostWait(null);
@@ -295,7 +309,7 @@ export function App() {
         return;
       }
       if (e instanceof ApiError && e.code === 'host_absent') {
-        setHostWait({ retry: () => void doGuestJoin(clean, name, passcode, accepted).catch(() => undefined) });
+        setHostWait({ retry: () => void doGuestJoin(clean, name, passcode, accepted).catch(() => undefined), title: titleOf(e) });
         return;
       }
       setHostWait(null);
@@ -308,7 +322,7 @@ export function App() {
     }
     setPendingCode('');
     if (res.status === 'joined') setGuestJoined(withMedia({ result: res, code: clean }));
-    else setGuestWaiting({ code: clean, requestId: res.requestId, guestToken: res.guestToken });
+    else setGuestWaiting({ code: clean, requestId: res.requestId, guestToken: res.guestToken, ...(res.title ? { title: res.title } : {}) });
   };
 
   // Reload (F5) or a restored Chrome tab: go back to the call, the waiting room or the pre-join screen this tab was in
@@ -432,7 +446,7 @@ export function App() {
   if (loading) return <LoadingScreen lang={lang} />;
   if (restoring) return <ReconnectingScreen lang={lang} />;
 
-  if (hostWait && !joined && !guestJoined) return <HostWait lang={lang} onRetry={hostWait.retry} onCancel={() => setHostWait(null)} />;
+  if (hostWait && !joined && !guestJoined) return <HostWait lang={lang} title={hostWait.title} onRetry={hostWait.retry} onCancel={() => setHostWait(null)} />;
   const noticeDialog = (
     <JoinNotice
       lang={lang}
@@ -457,13 +471,18 @@ export function App() {
       <Waiting
         lang={lang}
         code={guestWaiting.code}
+        title={guestWaiting.title}
         requestId={guestWaiting.requestId}
         guestToken={guestWaiting.guestToken}
         onAdmitted={(r) => {
-          setGuestJoined(withMedia({ result: r, code: guestWaiting.code }));
+          setGuestJoined(admittedMedia({ result: r, code: guestWaiting.code }));
           setGuestWaiting(null);
         }}
-        onFailed={() => setGuestWaiting(null)}
+        onFailed={(e) => {
+          // Say why (declined, removed, the meeting ended) on the screen the guest lands on, not a silent return.
+          setAuthNotice(errorKey(e));
+          setGuestWaiting(null);
+        }}
         onCancel={() => setGuestWaiting(null)}
       />
     );
@@ -577,9 +596,10 @@ export function App() {
       <Waiting
         lang={lang}
         code={waiting.code}
+        title={waiting.title}
         requestId={waiting.requestId}
         onAdmitted={(r) => {
-          setJoined(withMedia({ result: r, code: waiting.code }));
+          setJoined(admittedMedia({ result: r, code: waiting.code }));
           setWaiting(null);
         }}
         onFailed={(e) => {

@@ -16,8 +16,8 @@ function pickerValue(d: Date): string {
 
 /** Only what the person changed goes to the server (an empty patch closes the dialog without a request). */
 export function editPatch(
-  m: Pick<TimelineMeeting, 'title' | 'start' | 'waiting_room' | 'passcode'>,
-  f: { title: string; scheduled: boolean; whenIso: string | null; waitingRoom: boolean; passcode: string },
+  m: Pick<TimelineMeeting, 'title' | 'start' | 'waiting_room' | 'passcode' | 'has_passcode'>,
+  f: { title: string; scheduled: boolean; whenIso: string | null; waitingRoom: boolean; passcode: string; removePasscode?: boolean },
 ): MeetingEdit {
   const out: MeetingEdit = {};
   const title = f.title.trim();
@@ -26,7 +26,9 @@ export function editPatch(
   const after = f.scheduled ? f.whenIso : null;
   if (after !== before && (after !== null || before !== null)) out.scheduledAt = after;
   if (f.waitingRoom !== m.waiting_room) out.waitingRoom = f.waitingRoom;
-  if (f.passcode && f.passcode !== (m.passcode ?? '')) out.passcode = f.passcode;
+  if (f.removePasscode) {
+    if (m.has_passcode) out.passcode = null; // "Remove passcode": anyone with the link joins without one
+  } else if (f.passcode && f.passcode !== (m.passcode ?? '')) out.passcode = f.passcode;
   return out;
 }
 
@@ -36,18 +38,23 @@ export interface EditMeetingDialogProps {
   meeting: TimelineMeeting | null;
   onSave: (code: string, patch: MeetingEdit) => Promise<void>;
   onClose: () => void;
+  /** "Require a passcode" is on in the person's settings: the passcode cannot be removed. */
+  passRequired?: boolean;
 }
 
 /** "Edit meeting" (like Zoom): title, start time, passcode and waiting room of a meeting the person hosts. */
-export function EditMeetingDialog({ lang, meeting, onSave, onClose }: EditMeetingDialogProps) {
+export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired = false }: EditMeetingDialogProps) {
   const [title, setTitle] = useState('');
   const [scheduled, setScheduled] = useState(false);
   const [when, setWhen] = useState('');
   const [whenBad, setWhenBad] = useState(false);
   const [waitingRoom, setWaitingRoom] = useState(true);
   const [passcode, setPasscode] = useState('');
+  const [removePass, setRemovePass] = useState(false);
+  const [titleBad, setTitleBad] = useState(false);
+  const [passBad, setPassBad] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<null | 'generic' | 'passcode'>(null);
 
   useEffect(() => {
     if (!meeting) return;
@@ -57,7 +64,10 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose }: EditMeetin
     setWhenBad(false);
     setWaitingRoom(meeting.waiting_room);
     setPasscode(meeting.passcode ?? '');
-    setFailed(false);
+    setRemovePass(false);
+    setTitleBad(false);
+    setPassBad(false);
+    setFailed(null);
   }, [meeting]);
 
   const submit = async (e: FormEvent) => {
@@ -66,22 +76,29 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose }: EditMeetin
     // An unchanged start time is kept even when it has passed (renaming a meeting that already started is fine).
     const unchanged = meeting.start !== null && when === pickerValue(meeting.start);
     const whenIso = !scheduled ? null : unchanged ? meeting.start!.toISOString() : scheduledIso(when, new Date());
-    if (scheduled && !whenIso) {
-      setWhenBad(true);
+    // The form does its own checks (noValidate): the browser's bubbles were in the browser's language and hid the hints.
+    const tBad = !title.trim();
+    const pBad = !removePass && passcode.length > 0 && passcode.length < 6;
+    setTitleBad(tBad);
+    setPassBad(pBad);
+    if (scheduled && !whenIso) setWhenBad(true);
+    if (tBad || pBad || (scheduled && !whenIso)) {
+      document.getElementById(tBad ? 'hm-edit-title' : pBad ? 'hm-edit-pass' : 'hm-edit-title')?.focus();
       return;
     }
-    const patch = editPatch(meeting, { title, scheduled, whenIso, waitingRoom, passcode });
+    const patch = editPatch(meeting, { title, scheduled, whenIso, waitingRoom, passcode, removePasscode: removePass });
     if (Object.keys(patch).length === 0) {
       onClose();
       return;
     }
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await onSave(meeting.code, patch);
       onClose();
-    } catch {
-      setFailed(true);
+    } catch (err) {
+      // The organization (or the person's own settings) may require a passcode: say that instead of "Something went wrong".
+      setFailed(patch.passcode === null && /passcode/i.test(String((err as Error)?.message ?? '')) ? 'passcode' : 'generic');
     } finally {
       setBusy(false);
     }
@@ -95,7 +112,7 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose }: EditMeetin
       title={tx(lang, 'edTitle')}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
             {t(lang, 'cancel')}
           </Button>
           <Button variant="primary" type="submit" form={FORM_ID} loading={busy} data-testid="edit-save">
@@ -104,9 +121,20 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose }: EditMeetin
         </>
       }
     >
-      <form id={FORM_ID} className="hm-new__form" onSubmit={(e) => void submit(e)}>
-        {failed ? <Alert tone="danger">{t(lang, 'errGeneric')}</Alert> : null}
-        <TextField label={t(lang, 'title')} required maxLength={200} data-testid="edit-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <form id={FORM_ID} className="hm-new__form" noValidate onSubmit={(e) => void submit(e)}>
+        {failed ? <Alert tone="danger">{failed === 'passcode' ? tx(lang, 'hPassRequired') : t(lang, 'errGeneric')}</Alert> : null}
+        <TextField
+          id="hm-edit-title"
+          label={t(lang, 'title')}
+          maxLength={200}
+          data-testid="edit-title"
+          value={title}
+          error={titleBad ? tx(lang, 'edTitleRequired') : undefined}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setTitleBad(false);
+          }}
+        />
         <Switch label={tx(lang, 'edScheduled')} checked={scheduled} data-testid="edit-scheduled" onChange={(e) => setScheduled(e.target.checked)} />
         {scheduled ? (
           <DateTimePicker
@@ -122,22 +150,39 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose }: EditMeetin
             }}
           />
         ) : null}
-        <div className="hm-edit__pass">
-          <TextField
-            label={t(lang, 'passcode')}
-            secret
-            minLength={6}
-            maxLength={64}
-            autoComplete="new-password"
-            hint={tx(lang, meeting?.passcode ? 'edPassHint' : 'edPassHintUnknown')}
-            value={passcode}
-            data-testid="edit-passcode"
-            onChange={(e) => setPasscode(e.target.value)}
-          />
-          <Button variant="ghost" size="sm" data-testid="edit-passcode-new" onClick={() => setPasscode(randomPasscode())}>
-            {tx(lang, 'edPassNew')}
-          </Button>
-        </div>
+        {removePass ? (
+          <Alert tone="warning" title={tx(lang, 'edPassRemoved')}>
+            <Button variant="ghost" size="sm" data-testid="edit-passcode-keep" onClick={() => setRemovePass(false)}>
+              {tx(lang, 'edPassKeep')}
+            </Button>
+          </Alert>
+        ) : (
+          <div className="hm-edit__pass">
+            <TextField
+              id="hm-edit-pass"
+              label={t(lang, 'passcode')}
+              secret
+              maxLength={64}
+              autoComplete="new-password"
+              hint={tx(lang, meeting?.passcode ? 'edPassHint' : 'edPassHintUnknown')}
+              error={passBad ? tx(lang, 'hPassShort') : undefined}
+              value={passcode}
+              data-testid="edit-passcode"
+              onChange={(e) => {
+                setPasscode(e.target.value);
+                setPassBad(false);
+              }}
+            />
+            <Button variant="ghost" size="sm" data-testid="edit-passcode-new" onClick={() => setPasscode(randomPasscode())}>
+              {tx(lang, 'edPassNew')}
+            </Button>
+            {meeting?.has_passcode && !passRequired ? (
+              <Button variant="ghost" size="sm" data-testid="edit-passcode-remove" onClick={() => setRemovePass(true)}>
+                {tx(lang, 'edPassRemove')}
+              </Button>
+            ) : null}
+          </div>
+        )}
         <Switch label={t(lang, 'waitingRoom')} hint={tx(lang, 'hNewWaitingHint')} checked={waitingRoom} data-testid="edit-waiting" onChange={(e) => setWaitingRoom(e.target.checked)} />
       </form>
     </Dialog>

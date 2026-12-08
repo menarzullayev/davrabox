@@ -76,7 +76,7 @@ describe('the new-meeting dialog', () => {
     await openDialog();
     fireEvent.change(screen.getByTestId('meeting-title'), { target: { value: 'Board' } });
     fireEvent.click(screen.getByTestId('e2ee-toggle'));
-    fireEvent.submit(document.getElementById('hm-new-form')!);
+    fireEvent.click(screen.getByTestId('new-meeting-submit')); // "Create" (not "Start now"): the link to send comes first
     await waitFor(() => expect(onCreate.mock.calls[0]![0]).toMatchObject({ title: 'Board', e2ee: true }));
     const field = (await screen.findByTestId('e2ee-link')) as HTMLInputElement;
     expect(field.value).toBe(`${location.origin}/j/${CODE}#k=${key}`);

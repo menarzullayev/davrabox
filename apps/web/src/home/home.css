@@ -351,6 +351,7 @@
   .hm-center { box-sizing: border-box; display: grid; place-content: safe center; justify-items: center; gap: var(--space-4); min-height: 100vh; min-height: 100dvh; padding: var(--space-8) var(--space-4); text-align: center; }
   .hm-wait { background: radial-gradient(ellipse 70% 50% at 50% 34%, var(--accent-soft), transparent 70%); }
   .hm-wait__title { max-width: 22ch; margin: 0 0 var(--space-2); color: var(--text); font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.375rem); line-height: 1.15; font-weight: var(--weight-bold); letter-spacing: -0.02em; text-wrap: balance; }
+  .hm-wait__meeting { max-width: 40ch; margin: 0 0 var(--space-2); color: var(--text); font-size: var(--text-lg); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
   .hm-wait__text { max-width: 46ch; margin: 0; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
   .hm-wait__code { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: var(--space-2) 0 var(--space-4); padding: var(--space-2) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-pill); background: var(--surface-1); color: var(--text-muted); font-size: var(--text-sm); }
   .hm-wait__code strong { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-semibold); letter-spacing: 0.06em; }
@@ -435,4 +436,9 @@
     .hm-gs__bar > span { forced-color-adjust: none; background: Highlight; }
     .hm-gs__mark { border: var(--border-w) solid CanvasText; }
   }
+}
+
+@layer dx {
+  .hm-row__date { display: block; color: var(--text-muted); font-size: var(--text-xs); font-weight: var(--weight-regular); }
+  .hm-zone { margin: var(--space-3) 0 0; color: var(--text-muted); font-size: var(--text-xs); }
 }

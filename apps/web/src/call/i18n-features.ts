@@ -116,6 +116,8 @@ export const featUz = {
   nShareStopped: 'Host ekran ulashishingizni to‘xtatdi',
   nHandLowered: 'Host qo‘lingizni tushirdi',
   nNowCohost: 'Siz endi yordamchi hostsiz: ishtirokchilarni boshqara olasiz',
+  nLeftWaiting: '{name} endi kutish zalida emas',
+  nLeftWaitingMany: '{n} kishi endi kutish zalida emas',
   nNoLongerCohost: 'Siz endi yordamchi host emassiz',
   nCamOffByHost: 'Host kamerangizni o‘chirdi',
   micLockedLabel: 'Mikrofon yopiq — gapirish uchun qo‘l ko‘taring',

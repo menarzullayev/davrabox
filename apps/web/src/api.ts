@@ -83,8 +83,9 @@ export interface HistoryItem {
   payload: string;
   at: string;
 }
-export type JoinResult = JoinedResult | { status: 'waiting'; requestId: string };
-export type GuestJoinResult = JoinedResult | { status: 'waiting'; requestId: string; guestToken: string };
+// `title`: the meeting's name for the waiting screen (absent on an older API).
+export type JoinResult = JoinedResult | { status: 'waiting'; requestId: string; title?: string };
+export type GuestJoinResult = JoinedResult | { status: 'waiting'; requestId: string; guestToken: string; title?: string };
 
 export interface JoinRequest {
   id: string;
@@ -426,6 +427,9 @@ export const api = {
   rename: (token: string, code: string, name: string) => call<{ name: string }>(token, `/v1/meetings/${enc(code)}/rename`, { method: 'POST', body: { name } }),
   requestStatus: (token: string, code: string, id: string) =>
     call<JoinedResult | { status: 'waiting' }>(token, `/v1/meetings/${enc(code)}/requests/${enc(id)}`),
+  /** The waiting person cancels their own request, so the host stops seeing them as waiting. */
+  withdrawRequest: (token: string, code: string, id: string) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/requests/${enc(id)}`, { method: 'DELETE' }),
+  guestWithdraw: (guestToken: string, id: string) => guestCall<{ ok: true }>(`/v1/guest/requests/${enc(id)}`, { method: 'DELETE', bearer: guestToken }),
   listRequests: (token: string, code: string) => call<JoinRequest[]>(token, `/v1/meetings/${enc(code)}/requests`),
   decide: (token: string, code: string, id: string, admit: boolean) =>
     call<{ status: string }>(token, `/v1/meetings/${enc(code)}/requests/${enc(id)}/${admit ? 'admit' : 'deny'}`, { method: 'POST', body: {} }),

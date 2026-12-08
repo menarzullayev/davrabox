@@ -59,8 +59,9 @@ describe('created label on rows without a schedule', () => {
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Ongoing/);
     expect(label('Fresh')).toBe('Created just now');
     expect(label('Today')).toBe('Created 09:05');
-    expect(label('Old')).toBe('Created 20 November, 15:24');
     expect(label('Legacy')).toBeUndefined();
+    openTab(/^Ended/); // more than a day old and never scheduled: no longer "ongoing"
+    expect(label('Old')).toBe('Created 20 November, 15:24');
     openTab(/^Upcoming/);
     expect(label('Planned')).toBeUndefined();
   });
@@ -362,9 +363,33 @@ describe('new meeting dialog', () => {
     fireEvent.change(within(dlg).getByTestId('meeting-title'), { target: { value: 'Planning' } });
     fireEvent.change(dlg.querySelector('input[type=password]')!, { target: { value: 'abcdef1' } });
     fireEvent.click(within(dlg).getByTestId('waiting-room'));
-    fireEvent.submit(dlg.querySelector('form')!);
+    fireEvent.click(within(dlg).getByTestId('new-meeting-submit')); // "Create": made for later, the dialog says so
     await waitFor(() => expect(onCreate).toHaveBeenCalledWith({ title: 'Planning', passcode: 'abcdef1', waitingRoom: false, e2ee: false }));
     await waitFor(() => expect(screen.getByText('Meeting created')).toBeTruthy());
+  });
+
+  it('"Start now" (the main button, Enter) creates the meeting with an automatic title and joins it at once', async () => {
+    const onCreate = vi.fn(props().onCreate);
+    const onJoin = vi.fn(async () => undefined);
+    render(<HomeScreen {...props({ onCreate, onJoin })} />);
+    fireEvent.click(screen.getByTestId('new-meeting'));
+    const dlg = await screen.findByRole('dialog', { name: 'New meeting' });
+    fireEvent.submit(dlg.querySelector('form')!);
+    await waitFor(() => expect(onCreate).toHaveBeenCalled());
+    expect((onCreate.mock.calls[0] as unknown as [{ title: string }])[0].title).toMatch(/meeting/i);
+    await waitFor(() => expect(onJoin).toHaveBeenCalled());
+  });
+
+  it('checks the passcode itself (no browser bubbles): too short says so and nothing is created', async () => {
+    const onCreate = vi.fn(props().onCreate);
+    render(<HomeScreen {...props({ onCreate })} />);
+    fireEvent.click(screen.getByTestId('new-meeting'));
+    const dlg = await screen.findByRole('dialog', { name: 'New meeting' });
+    expect(dlg.querySelector('form')!.noValidate).toBe(true);
+    fireEvent.change(dlg.querySelector('input[type=password]')!, { target: { value: 'abc' } });
+    fireEvent.click(within(dlg).getByTestId('new-meeting-submit'));
+    await waitFor(() => expect(dlg.querySelector('input[type=password]')!.getAttribute('aria-invalid')).toBe('true'));
+    expect(onCreate).not.toHaveBeenCalled();
   });
 
   it('shows an error inside the dialog when creating fails and keeps the form', async () => {
@@ -516,7 +541,8 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     expect((screen.getByTestId('waiting-room') as HTMLInputElement).checked).toBe(true);
     const createButtons = screen.getAllByRole('button', { name: /Create|Yaratish|Создать/ });
     expect(createButtons).toHaveLength(1);
-    expect(createButtons[0]!.getAttribute('type')).toBe('submit');
+    // The scripts' "Create" makes the meeting without joining it (the main button, "Start now", joins at once).
+    expect(createButtons[0]!.getAttribute('data-testid')).toBe('new-meeting-submit');
     // nothing else on the page may match the create regex (strict mode)
     expect([...document.querySelectorAll('button')].filter((b) => /Create|Yaratish|Создать/.test(b.textContent ?? '')).length).toBe(1);
   });

@@ -1,4 +1,4 @@
-import { clock, getDisplay } from '../profile/display';
+import { clock, deviceTimeZone, getDisplay } from '../profile/display';
 // Pure logic of the home screens (no React, no DOM): join-code parsing and validation, grouping meetings on a day
 // timeline with an injected clock, greeting and name extraction, time/date formatting driven by the dictionaries.
 import type { Meeting } from '../api';
@@ -75,6 +75,9 @@ export type TimelineGroup = keyof Timeline;
 export const GROUP_ORDER: readonly TimelineGroup[] = ['now', 'later', 'upcoming', 'recent', 'earlier'];
 
 /** A meeting counts as "now" from its start until this long after it (the API has no end time). */
+/** An unscheduled meeting created longer ago than this is no longer "ongoing": it moves to the past ones (still joinable). */
+export const RECENT_UNSCHEDULED_H = 24;
+
 export const NOW_WINDOW_MIN = 60;
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -89,7 +92,8 @@ function parseStart(v: string | null): Date | null {
  * Groups meetings for the home timeline. `now` is injected so the result is deterministic.
  *  - now: started within the last hour; later: starts later today; upcoming: starts on a later day;
  *  - earlier: started more than an hour ago (latest first); recent: not scheduled (newest created first; the order
- *    the API gave is kept for meetings without created_at).
+ *    the API gave is kept for meetings without created_at); one created more than RECENT_UNSCHEDULED_H hours ago goes
+ *    to earlier, so the Ongoing tab is not filled with old links.
  */
 export function groupMeetings(meetings: readonly Meeting[], now: Date, windowMin = NOW_WINDOW_MIN): Timeline {
   const out: Timeline = { now: [], later: [], upcoming: [], recent: [], earlier: [] };
@@ -98,7 +102,7 @@ export function groupMeetings(meetings: readonly Meeting[], now: Date, windowMin
     const start = parseStart(m.scheduled_at);
     const row: TimelineMeeting = { ...m, start, created: parseStart(m.created_at ?? null) };
     if (m.ended_at) out.earlier.push(row); // ended by the host (decision 62), whether or not it was scheduled
-    else if (!start) out.recent.push(row);
+    else if (!start) (row.created && now.getTime() - row.created.getTime() > RECENT_UNSCHEDULED_H * 3_600_000 ? out.earlier : out.recent).push(row);
     else if (start.getTime() > now.getTime()) (sameDay(start, now) ? out.later : out.upcoming).push(row);
     else if (now.getTime() - start.getTime() < windowMs) out.now.push(row);
     else out.earlier.push(row);
@@ -216,6 +220,20 @@ export function formatClock(d: Date): string {
   const c = getDisplay();
   if (!c.timeZone && c.timeFormat !== '12h') return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   return clock(d, c);
+}
+
+/** "27.11" (or "11/27" for the month-first choice): the short date shown above the clock in day-spanning groups. */
+export function shortDate(d: Date): string {
+  const c = getDisplay();
+  const f = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', ...(c.timeZone ? { timeZone: c.timeZone } : {}) });
+  const p: Record<string, string> = {};
+  for (const x of f.formatToParts(d)) p[x.type] = x.value;
+  return c.dateFormat === 'mdy' ? `${p['month']}/${p['day']}` : `${p['day']}.${p['month']}`;
+}
+
+/** The zone the lists show times in: the profile's choice, else the device's own. */
+export function displayZone(): string {
+  return getDisplay().timeZone || deviceTimeZone();
 }
 
 export interface DayNames {

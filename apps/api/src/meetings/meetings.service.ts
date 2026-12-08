@@ -58,6 +58,8 @@ export type MuteKind = 'audio' | 'video' | 'screen';
 export interface WaitingResult {
   status: 'waiting';
   requestId: string;
+  /** The meeting's title, so the waiting screen can say which meeting this is (the person already passed the passcode). */
+  title: string;
 }
 export type JoinResult = JoinedResult | WaitingResult;
 
@@ -286,7 +288,8 @@ export class MeetingsService {
     if (!manages) {
       const hs = await this.hostSettings(user.orgId, meeting.host_user_id);
       if (hs?.['joinBeforeHost'] === false && !(await this.hostPresent(user.orgId, meeting))) {
-        throw new MeetingError(409, 'the host has not started this meeting yet', { code: 'host_absent' });
+        // The title (after the passcode check above) lets the waiting screen say which meeting this is.
+        throw new MeetingError(409, 'the host has not started this meeting yet', { code: 'host_absent', title: meeting.title });
       }
     }
 
@@ -302,7 +305,7 @@ export class MeetingsService {
       });
       if (state.created) void this.hooks?.lobby(user.orgId, meeting.id, user.name).catch(() => undefined);
       if (state.status === 'denied') throw new MeetingError(403, 'the host declined your request');
-      if (state.status === 'pending') return { status: 'waiting', requestId: state.id };
+      if (state.status === 'pending') return { status: 'waiting', requestId: state.id, title: meeting.title };
       // admitted earlier: fall through and issue a token
     }
     return this.issueToken(user, meeting, manages, requestHost);
@@ -328,6 +331,16 @@ export class MeetingsService {
     if (found.status === 'denied') throw new MeetingError(403, 'the host declined your request');
     if (found.meeting.locked && !this.canManage(user, found.meeting)) throw new MeetingError(403, 'meeting is locked');
     return this.issueToken(user, found.meeting, false, requestHost);
+  }
+
+  /** The waiting person left ("Cancel" on the waiting screen): the request goes, so the host no longer sees them as waiting. */
+  async withdrawRequest(user: AuthedUser, code: string, requestId: string): Promise<{ ok: true }> {
+    if (!CODE_RE.test(code) || !UUID_RE.test(requestId)) throw new MeetingError(404, 'not found');
+    await withTenant(this.pool, user.orgId, async (c) => {
+      const meeting = await this.meetingByCode(c, code, user.userId);
+      await c.query("DELETE FROM join_requests WHERE id = $1 AND meeting_id = $2 AND user_id = $3 AND status = 'pending'", [requestId, meeting.id, user.userId]);
+    });
+    return { ok: true };
   }
 
   async listRequests(user: AuthedUser, code: string) {

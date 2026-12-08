@@ -24,7 +24,9 @@ export interface NewMeetingDialogProps {
   onClose: () => void;
   /** Resolves with the created meeting; a rejection shows the generic error inside the dialog. */
   onCreate: (data: NewMeetingData) => Promise<Meeting>;
-  onCreated: (m: Meeting, opts?: { calendar?: boolean; passcode?: string }) => void;
+  onCreated: (m: Meeting, opts?: { calendar?: boolean; passcode?: string; start?: boolean }) => void;
+  /** The title used when the field is left empty ("Quick meeting"): starting now needs no typing. */
+  defaultTitle?: string;
   /** Offer "add to calendar after creating" (calendar integration). */
   calendar?: boolean;
   /** The most the organization allows for guests; the choice is shown only when it is above 'off'. */
@@ -63,7 +65,16 @@ export function randomPasscode(): string {
   return Array.from(a, (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
 }
 
-export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', isAdmin = false, schedule = false, defaults }: NewMeetingDialogProps) {
+/** The time zone the picked time is read in (the browser's), shown next to the time so nobody guesses. */
+export function localZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', isAdmin = false, schedule = false, defaults, defaultTitle }: NewMeetingDialogProps) {
   const [title, setTitle] = useState('');
   const [passcode, setPasscode] = useState('');
   const [waitingRoom, setWaitingRoom] = useState(true);
@@ -90,8 +101,9 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     setGuests(defaults?.guests && guestMax !== 'off' ? (defaults.guests === 'open' && guestMax !== 'open' ? guestMax : defaults.guests) : defaultGuestMode(guestMax)); // the waiting room when the organization allows guests
     setWaitingRoom(defaults?.waitingRoom ?? true);
     setE2ee(defaults?.e2ee ?? false);
-    // Every meeting gets a passcode by default (the person may change it); people with the shared link need not type it.
-    setPasscode((p) => p || randomPasscode());
+    // A passcode follows "Require a passcode" (My settings, or the organization's policy that locks it): filled in when it is
+    // required (the person may change it), empty and optional otherwise. People with the shared link never type it.
+    setPasscode(defaults?.requirePasscode ? randomPasscode() : '');
     setWhen(schedule ? nextSlot(new Date()) : '');
     setWhenBad(false);
     // showModal() focuses the close button first: put the caret in the title field once the dialog is shown.
@@ -99,9 +111,18 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     return () => cancelAnimationFrame(raf);
   }, [open, schedule]);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const passRequired = defaults?.requirePasscode === true;
+  const passBad = passcode.length > 0 && passcode.length < 6;
+  const [passTouched, setPassTouched] = useState(false);
+  /** `start`: create and go straight into the meeting (the default); otherwise only create it (it waits in the list). */
+  const submit = async (e: FormEvent | null, start = !schedule) => {
+    e?.preventDefault();
     if (busy) return;
+    if ((passRequired && !passcode) || passBad) {
+      setPassTouched(true);
+      document.getElementById('hm-new-pass')?.focus();
+      return;
+    }
     const at = schedule ? scheduledIso(when, new Date()) : null;
     if (schedule && !at) {
       setWhenBad(true);
@@ -111,7 +132,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     setFailed(false);
     try {
       const m = await onCreate({
-        title: title.trim(),
+        title: title.trim() || defaultTitle || tx(lang, 'hQuickTitle'),
         passcode: passcode || undefined,
         waitingRoom,
         e2ee,
@@ -124,7 +145,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
       setWaitingRoom(true);
       setE2ee(false);
       setGuests(defaultGuestMode(guestMax));
-      onCreated(m, { ...(calendar && addCalendar ? { calendar: true } : {}), ...(passcode ? { passcode } : {}) });
+      onCreated(m, { ...(calendar && addCalendar ? { calendar: true } : {}), ...(passcode ? { passcode } : {}), ...(start ? { start: true } : {}) });
       setAddCalendar(false);
     } catch {
       setFailed(true);
@@ -141,23 +162,36 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
       title={tx(lang, schedule ? 'schedTitle' : 'hNewTitle')}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t(lang, 'cancel')}
           </Button>
-          <Button variant="primary" type="submit" form={FORM_ID} loading={busy} data-testid="new-meeting-submit">
-            {schedule ? tx(lang, 'schedCreate') : t(lang, 'create')}
-          </Button>
+          {schedule ? (
+            <Button variant="primary" type="submit" form={FORM_ID} loading={busy} data-testid="new-meeting-submit">
+              {tx(lang, 'schedCreate')}
+            </Button>
+          ) : (
+            <>
+              {/* Create only: the meeting waits in the list (to send the link first). */}
+              <Button variant="secondary" disabled={busy} data-testid="new-meeting-submit" onClick={() => void submit(null, false)}>
+                {tx(lang, 'hCreateOnly')}
+              </Button>
+              <Button variant="primary" type="submit" form={FORM_ID} loading={busy} data-testid="new-meeting-start">
+                {tx(lang, 'hStartNow')}
+              </Button>
+            </>
+          )}
         </>
       }
     >
-      <form id={FORM_ID} className="hm-new__form" onSubmit={(e) => void submit(e)}>
+      {/* noValidate: our own messages in the person's language instead of the browser's bubbles. */}
+      <form id={FORM_ID} className="hm-new__form" noValidate onSubmit={(e) => void submit(e)}>
         <p className="hm-new__lead">{tx(lang, 'hNewLead')}</p>
         {failed ? <Alert tone="danger">{t(lang, 'errGeneric')}</Alert> : null}
         {schedule ? (
           <DateTimePicker
             lang={lang}
             label={tx(lang, 'schedWhen')}
-            hint={tx(lang, 'schedWhenHint')}
+            hint={`${tx(lang, 'schedWhenHint')} ${tx(lang, 'hTimeZone', { zone: localZone() })}`}
             error={whenBad ? tx(lang, 'schedPast') : undefined}
             required
             value={when}
@@ -171,23 +205,26 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
         <TextField
           label={t(lang, 'title')}
           id="hm-new-title"
-          required
           maxLength={200}
           data-testid="meeting-title"
-          placeholder={tx(lang, 'hNewTitlePlaceholder')}
+          hint={schedule ? undefined : tx(lang, 'hTitleOptional')}
+          placeholder={defaultTitle || tx(lang, 'hQuickTitle')}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
         <TextField
-          label={t(lang, 'passcode')}
+          label={passRequired ? tx(lang, 'hPassLabel') : t(lang, 'passcode')}
+          id="hm-new-pass"
           secret
-          minLength={6}
+          minLength={6} /* a marker for the e2e scripts; the form checks the length itself (noValidate) */
           maxLength={64}
-          required
           autoComplete="new-password"
-          hint={tx(lang, 'hNewPasscodeHint')}
+          data-testid="new-passcode"
+          hint={tx(lang, passRequired ? 'hNewPasscodeHint' : 'hNewPasscodeOptHint')}
+          error={passTouched && passRequired && !passcode ? tx(lang, 'hPassRequired') : passTouched && passBad ? tx(lang, 'hPassShort') : undefined}
           value={passcode}
           onChange={(e) => setPasscode(e.target.value)}
+          onBlur={() => setPassTouched(true)}
         />
         <Switch
           label={t(lang, 'waitingRoom')}
@@ -209,7 +246,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
             ) : null}
           </p>
         ) : null}
-        {calendar ? <Checkbox label={tx(lang, 'calAfterCreate')} checked={addCalendar} data-testid="cal-after-create" onChange={(e) => setAddCalendar(e.target.checked)} /> : null}
+        {calendar && schedule ? <Checkbox label={tx(lang, 'calAfterCreate')} checked={addCalendar} data-testid="cal-after-create" onChange={(e) => setAddCalendar(e.target.checked)} /> : null}
       </form>
     </Dialog>
   );
