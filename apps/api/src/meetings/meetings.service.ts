@@ -569,11 +569,10 @@ export class MeetingsService {
     if (patch.unmute !== undefined) live.unmute = patch.unmute;
     // Back to "everyone may share / unmute": the personal exceptions of that kind have nothing left to grant.
     if (live.allow && (patch.share === 'all' || patch.unmute === true)) {
-      for (const [id, g] of Object.entries(live.allow)) {
-        const next = { ...(patch.unmute === true ? {} : g.mic ? { mic: true } : {}), ...(patch.share === 'all' ? {} : g.screen ? { screen: true } : {}) };
-        if (next.mic || next.screen) live.allow[id] = next;
-        else delete live.allow[id];
-      }
+      const kept = Object.entries(live.allow)
+        .map(([id, g]) => [id, { ...(patch.unmute === true ? {} : g.mic ? { mic: true } : {}), ...(patch.share === 'all' ? {} : g.screen ? { screen: true } : {}) }] as const)
+        .filter(([, g]) => g.mic || g.screen);
+      live.allow = Object.fromEntries(kept);
     }
     try {
       await this.mergeRoomMetadata(meeting.id, { perm: live });
@@ -605,13 +604,14 @@ export class MeetingsService {
       throw new MeetingError(404, 'participant not found');
     }
     const live = parseLivePerms((await readRoomMetadata(this.rooms, meeting.id))['perm']);
-    const allow = { ...(live.allow ?? {}) };
-    const cur = { ...(allow[identity] ?? {}) };
+    // A Map, not an object keyed by the identity: no property name ever comes from the request.
+    const allow = new Map(Object.entries(live.allow ?? {}));
+    const cur = { ...(allow.get(identity) ?? {}) };
     if (patch.mic !== undefined) cur.mic = patch.mic || undefined;
     if (patch.screen !== undefined) cur.screen = patch.screen || undefined;
-    if (cur.mic || cur.screen) allow[identity] = { ...(cur.mic ? { mic: true } : {}), ...(cur.screen ? { screen: true } : {}) };
-    else delete allow[identity];
-    live.allow = allow;
+    if (cur.mic || cur.screen) allow.set(identity, { ...(cur.mic ? { mic: true } : {}), ...(cur.screen ? { screen: true } : {}) });
+    else allow.delete(identity);
+    live.allow = Object.fromEntries(allow);
     try {
       await this.mergeRoomMetadata(meeting.id, { perm: live });
     } catch {
@@ -624,7 +624,7 @@ export class MeetingsService {
     if (patch.screen === false && left && !left.includes(TrackSource.SCREEN_SHARE)) await this.stopTracks(meeting.id, identity, 'screen').catch(() => undefined);
     const what = [patch.mic !== undefined ? `mic=${patch.mic}` : '', patch.screen !== undefined ? `screen=${patch.screen}` : ''].filter(Boolean).join(',');
     await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, 'meeting.participant.permissions', `${code}:${identity}:${what}`));
-    return { mic: Boolean(allow[identity]?.mic), screen: Boolean(allow[identity]?.screen) };
+    return { mic: Boolean(allow.get(identity)?.mic), screen: Boolean(allow.get(identity)?.screen) };
   }
 
   /** The meeting rules the grants are computed from: the host's settings, or the open defaults when settings are not wired. */
