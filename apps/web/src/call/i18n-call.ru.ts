@@ -93,4 +93,10 @@ export const callRu: Record<CallKey, string> = {
   clYouAreMuted: 'Ваш микрофон выключен. Включите его, чтобы говорить (клавиша M)',
   clWordPoorNet: 'слабое соединение',
   clShortcuts: 'Быстрые клавиши: M — микрофон, V — камера',
+  clInviteText: 'Присоединяйтесь к встрече',
+  clInviteTelegram: 'Отправить в Telegram',
+  clInviteShare: 'Отправить через другое приложение',
+  clReadyTitle: 'Встреча началась',
+  clReadyLead: 'Отправьте ссылку коллегам: они подключатся одним нажатием.',
+  clInvitePeople: 'Пригласить участников',
 };

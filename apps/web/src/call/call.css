@@ -415,6 +415,34 @@
   .dv-limit[data-state='urgent'], .dv-limit[data-state='over'] { background: var(--danger-soft, var(--surface-2)); color: var(--danger-fg, var(--danger)); border-color: var(--danger, var(--border)); font-weight: var(--weight-semibold); }
   /* Invite people and Devices in the More menu (decisions 57, 58). */
   .dv-invite { display: grid; gap: var(--space-2); }
+  /* "Your meeting has started": a card at the stage's top-left while the starter is alone (owner request 2026-12-09). */
+  .dv-ready {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+    z-index: 19;
+    box-sizing: border-box;
+    width: min(21rem, calc(100% - 2 * var(--space-3)));
+    max-height: calc(100% - 2 * var(--space-3));
+    overflow: auto;
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    color: var(--text);
+    box-shadow: var(--shadow-2);
+  }
+  .dv-ready__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .dv-ready__title { margin: 0; font-size: var(--text-lg); line-height: var(--leading-sm); font-weight: var(--weight-semibold); }
+  .dv-ready__lead { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
+  .dv-ready .dv-invite--compact .dv-pop__note { margin: 0; }
+  /* Phones: the card sits across the top so the tiles stay visible under it. */
+  @media (max-width: 639px) { .dv-ready { left: 50%; transform: translateX(-50%); width: calc(100% - 2 * var(--space-3)); } }
+  .dv-roster__invite { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); }
+  .dv-roster__invite > summary { cursor: pointer; font-weight: var(--weight-semibold); padding-block: var(--space-1); }
+  .dv-roster__invite[open] > summary { margin-bottom: var(--space-2); }
   .dv-devices { display: grid; gap: var(--space-2); }
   .dv-devices__body { display: grid; gap: var(--space-3); padding-block: var(--space-2); }
   /* Phones: the top bar is full, so only the trial countdown (the part that matters) stays. */

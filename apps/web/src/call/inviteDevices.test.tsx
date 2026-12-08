@@ -10,7 +10,7 @@ describe('InviteBlock (decision 57)', () => {
   it('shows the code and copies the link or the code, saying whether it worked', async () => {
     const copyLink = vi.fn(async () => true);
     const copyCode = vi.fn(async () => false);
-    render(<InviteBlock lang="en" invite={{ code: '764 0668 6468', copyLink, copyCode }} />);
+    render(<InviteBlock lang="en" invite={{ code: '764 0668 6468', link: () => 'https://x.test/j/76406686468', copyLink, copyCode }} />);
     expect(screen.getByTestId('invite-code').textContent).toBe('764 0668 6468');
     fireEvent.click(screen.getByTestId('invite-copy-link'));
     await waitFor(() => expect(screen.getByTestId('invite-status').textContent).toBe('Copied'));

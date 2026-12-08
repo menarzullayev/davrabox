@@ -8,9 +8,19 @@ import { storedPasscode, withPasscode } from './link-passcode';
  * tab); null: no passcode in the link at all ("Copy link" without the passcode, or "Put the passcode in the link" off).
  */
 export async function copyJoinLink(origin: string, code: string, passcode?: string | null): Promise<boolean> {
+  return copyText(fullJoinLink(origin, code, passcode));
+}
+
+/** The join link exactly as "Copy link" copies it (key and passcode in the fragment when this tab holds them), to share it. */
+export function fullJoinLink(origin: string, code: string, passcode?: string | null): string {
   // An encrypted meeting's link carries its key after the #, when this tab holds it (the creator's or a joiner's tab).
   const key = loadStoredKey(code);
-  return copyText(withPasscode(key ? buildShareLink(origin, code, key) : joinLink(origin, code), passcode === undefined ? storedPasscode(code) : passcode));
+  return withPasscode(key ? buildShareLink(origin, code, key) : joinLink(origin, code), passcode === undefined ? storedPasscode(code) : passcode);
+}
+
+/** Telegram's own "share to a chat" page for a link and a line of text (opens the app or web.telegram.org). */
+export function telegramShareUrl(link: string, text: string): string {
+  return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
 }
 
 /**

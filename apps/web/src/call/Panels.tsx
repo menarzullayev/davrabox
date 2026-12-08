@@ -5,6 +5,7 @@ import { MAX_CHAT_LENGTH } from '../signals';
 import { Avatar, Badge, Button, IconButton, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
 import { fmt } from './announcer';
 import { ChatImage, isPreviewable } from './ChatImage';
+import { InviteBlock, type InviteInfo } from './InviteBlock';
 import { PersonMenu } from './PersonMenu';
 import type { ChatLineView, JoinRequestView, ManageActions, ParticipantView } from './types';
 
@@ -156,6 +157,8 @@ export function ChatPanel(p: ChatPanelProps) {
 export interface PeoplePanelProps {
   lang: Lang;
   participants: ParticipantView[];
+  /** Invite people (absent for guests): the link, Telegram and the code, folded at the top of the list. */
+  invite?: InviteInfo;
   manage: ManageActions | null;
   onPin?(id: string): void;
   onRenameSelf?(): void;
@@ -169,11 +172,18 @@ export interface PeoplePanelProps {
  * Roster with state and, for the host side, the meeting-wide permissions (who may unmute and share), mute all / lower all
  * hands, the waiting room, and one actions menu per person (the same menu as on the tiles).
  */
-export function PeoplePanel({ lang, participants, manage, onPin, onRenameSelf, requests = [], onDecide, onClose }: PeoplePanelProps) {
+export function PeoplePanel({ lang, participants, invite, manage, onPin, onRenameSelf, requests = [], onDecide, onClose }: PeoplePanelProps) {
   const anyHand = participants.some((p) => p.handUp && !p.local);
   return (
     <Drawer id="dv-people" label={t(lang, 'clPeopleTitle')} title={`${t(lang, 'clPeopleTitle')} (${participants.length})`} onClose={onClose} lang={lang} testId="people-panel">
       <div className="dv-roster-wrap">
+      {/* Inviting someone is the first thing people look for in this list (owner request 2026-12-09). */}
+      {invite ? (
+        <details className="dv-roster__invite" data-testid="people-invite">
+          <summary>{t(lang, 'clInvitePeople')}</summary>
+          <InviteBlock lang={lang} invite={invite} compact />
+        </details>
+      ) : null}
       {manage ? (
         <div className="dv-roster__head">
           {manage.perms && manage.onPerms ? (

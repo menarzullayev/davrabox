@@ -210,6 +210,7 @@ export const homeUz = {
   edPassRemoved: 'Saqlansa, uchrashuvga parolsiz kiriladi.',
   edPassKeep: 'Parolni qoldirish',
   tlKeep: 'Ortga',
+  hNewWithOptions: 'Boshqa parametrlar bilan',
 } as const;
 
 export type HomeKey = keyof typeof homeUz;

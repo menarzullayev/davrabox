@@ -354,6 +354,29 @@ describe('join by code or link', () => {
   });
 });
 
+describe('new meeting, at once (owner request 2026-12-09)', () => {
+  it('"New meeting" asks nothing: it creates with the saved defaults and goes straight in through onStart', async () => {
+    const onCreate = vi.fn(props().onCreate);
+    const onJoin = vi.fn(async () => undefined);
+    const onStart = vi.fn(async () => undefined);
+    render(<HomeScreen {...props({ onCreate, onJoin, onStart })} />);
+    fireEvent.click(screen.getByTestId('start-now'));
+    await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const data = (onCreate.mock.calls[0] as unknown as [{ title: string; passcode?: string; waitingRoom: boolean; e2ee: boolean }])[0];
+    expect(data.title).toMatch(/meeting/i);
+    expect(data.passcode).toBeUndefined();
+    expect(data.e2ee).toBe(false);
+    expect(onJoin).not.toHaveBeenCalled();
+  });
+
+  it('"More options" still opens the full form', async () => {
+    render(<HomeScreen {...props()} />);
+    fireEvent.click(screen.getByTestId('new-meeting'));
+    expect(await screen.findByRole('dialog', { name: 'New meeting' })).toBeTruthy();
+  });
+});
+
 describe('new meeting dialog', () => {
   it('collects title, passcode and the waiting-room switch and creates the meeting', async () => {
     const onCreate = vi.fn(props().onCreate);
@@ -404,12 +427,14 @@ describe('new meeting dialog', () => {
 });
 
 describe('phone tab bar of the shell (every style; liquid-glass makes it a floating capsule)', () => {
-  it('New opens the new-meeting dialog, Settings goes to the settings page, More lists the other sections', async () => {
+  it('New starts a meeting at once, Settings goes to the settings page, More lists the other sections', async () => {
     history.replaceState({}, '', '/app');
-    render(<HomeScreen {...props()} />);
+    const onCreate = vi.fn(props().onCreate);
+    render(<HomeScreen {...props({ onCreate })} />);
     const bar = screen.getByRole('navigation', { name: 'Sections' });
     fireEvent.click(within(bar).getByTestId('tab-new'));
-    expect(await screen.findByRole('dialog', { name: 'New meeting' })).toBeTruthy();
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: 'New meeting' })).toBeNull();
     fireEvent.click(within(bar).getByTestId('tab-settings'));
     expect(location.pathname).toBe('/app/settings');
     fireEvent.click(within(bar).getByTestId('tab-more'));

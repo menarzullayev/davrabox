@@ -92,6 +92,12 @@ export const callUz = {
   clYouAreMuted: 'Mikrofoningiz o‘chiq. Gapirish uchun uni yoqing (M tugmasi)',
   clWordPoorNet: 'internet sust',
   clShortcuts: 'Tezkor tugmalar: M — mikrofon, V — kamera',
+  clInviteText: 'Uchrashuvga qo‘shiling',
+  clInviteTelegram: 'Telegram orqali yuborish',
+  clInviteShare: 'Boshqa ilova orqali yuborish',
+  clReadyTitle: 'Uchrashuv boshlandi',
+  clReadyLead: 'Havolani hamkasblaringizga yuboring: ular bir bosishda qo‘shiladi.',
+  clInvitePeople: 'Odam taklif qilish',
 } as const;
 
 export type CallKey = keyof typeof callUz;

@@ -149,6 +149,7 @@ export default function CallLab() {
         lang={lang}
         title="Choraklik hisobot yig‘ilishi"
         connected={connected}
+        invite={{ code: '308 1234 5678', title: 'Choraklik hisobot', link: () => `${location.origin}/j/30812345678`, copyLink: async () => true, copyCode: async () => true }}
         reconnecting={q.get('reconnecting') === '1'}
         quality={quality}
         error={error}

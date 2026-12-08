@@ -122,10 +122,11 @@ describe('home screen: card and reminder', () => {
     expect(screen.queryByTestId('verify-reminder')).toBeNull();
   });
 
-  it('the "create a meeting" step opens the new-meeting dialog of the home screen', () => {
-    render(<HomeScreen {...base({ onboarding: view() })} />);
+  it('the "create a meeting" step starts a meeting at once, like "New meeting"', async () => {
+    const onCreate = vi.fn(base().onCreate);
+    render(<HomeScreen {...base({ onboarding: view(), onCreate })} />);
     fireEvent.click(screen.getByTestId('gs-action-meeting'));
-    expect(screen.getByTestId('meeting-title')).toBeTruthy();
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
   });
 
   it('after the card is closed, an unverified address still gets the reminder, which can be closed for this visit', async () => {

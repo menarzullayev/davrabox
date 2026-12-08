@@ -93,4 +93,10 @@ export const callEn: Record<CallKey, string> = {
   clYouAreMuted: 'You are muted. Turn the microphone on to talk (M key)',
   clWordPoorNet: 'weak connection',
   clShortcuts: 'Keyboard shortcuts: M — microphone, V — camera',
+  clInviteText: 'Join the meeting',
+  clInviteTelegram: 'Send via Telegram',
+  clInviteShare: 'Send with another app',
+  clReadyTitle: 'Your meeting has started',
+  clReadyLead: 'Send the link to your colleagues: they join with one tap.',
+  clInvitePeople: 'Invite people',
 };

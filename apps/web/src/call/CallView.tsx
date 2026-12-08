@@ -13,7 +13,7 @@ import { ChatPanel, PeoplePanel, RequestsTray, type ChatPanelProps } from './Pan
 import { RecordingLive } from './RecordingBadge';
 import { Stage } from './Stage';
 import type { DevicesControl } from './DeviceBlock';
-import type { InviteInfo } from './InviteBlock';
+import { ReadyCard, type InviteInfo } from './InviteBlock';
 import { TopBar } from './TopBar';
 import { useCallShortcuts } from './shortcuts';
 import type { JoinRequestView, ManageActions, PanelId, ParticipantView, Quality, RecordingView, Role } from './types';
@@ -137,6 +137,9 @@ export function CallView(p: CallViewProps) {
   }, [p]);
 
   const showHint = resolved.reason !== null && dismissed !== resolved.reason && p.layout === 'davra';
+  // "Your meeting has started" with the invite, while this person is alone in the connected room (closed for good once closed).
+  const [readyClosed, setReadyClosed] = useState(false);
+  const showReady = Boolean(p.invite) && p.connected && p.participants.length <= 1 && !readyClosed;
 
   // M and V switch the microphone and the camera once the room is connected (never while typing).
   useCallShortcuts(p.connected, { mic: p.onMic, cam: p.onCam });
@@ -216,11 +219,12 @@ export function CallView(p: CallViewProps) {
             ) : null}
             {p.notices}
           </div>
+          {showReady && p.invite ? <ReadyCard lang={lang} invite={p.invite} onClose={() => setReadyClosed(true)} /> : null}
           {p.manage && p.panel !== 'people' ? <RequestsTray lang={lang} requests={p.requests} onDecide={p.onDecide} /> : null}
           </div>
         </main>
         {p.panel === 'chat' ? <ChatPanel lang={lang} {...p.chat} blocked={p.chat.blocked ?? (p.connected ? undefined : t(lang, 'uiConnecting'))} others={others} onClose={closePanel} /> : null}
-        {p.panel === 'people' ? <PeoplePanel lang={lang} participants={p.participants} manage={p.manage} onPin={p.onPin} onRenameSelf={p.onRenameSelf} requests={p.manage ? p.requests : []} onDecide={p.onDecide} onClose={closePanel} /> : null}
+        {p.panel === 'people' ? <PeoplePanel lang={lang} participants={p.participants} invite={p.invite} manage={p.manage} onPin={p.onPin} onRenameSelf={p.onRenameSelf} requests={p.manage ? p.requests : []} onDecide={p.onDecide} onClose={closePanel} /> : null}
         {p.panel === 'polls' || p.panel === 'qa' || p.panel === 'board' ? p.activityPanel : null}
       </div>
       <ControlBar
