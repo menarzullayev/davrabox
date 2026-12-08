@@ -445,7 +445,7 @@ describe('Call with a fake room', () => {
     await flush();
     await waitFor(() => expect(screen.getByTestId('join-request')).toBeTruthy());
     expect(screen.getByTestId('join-request').textContent).toContain('Nargiza Boboqulova');
-    fireEvent.click(screen.getByTestId('join-request').querySelector('button.primary')!);
+    fireEvent.click(screen.getByTestId('join-request').querySelector('button[data-variant="primary"]')!);
     await flush();
     expect(api.decide).toHaveBeenCalledWith('jwt', '12345678901', 'r1', true);
     await waitFor(() => expect(screen.queryByTestId('join-request')).toBeNull());

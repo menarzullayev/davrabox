@@ -5,7 +5,7 @@ import { MeetingGuestsDialog } from './MeetingGuestsDialog';
 import { EditMeetingDialog } from './EditMeetingDialog';
 import type { MeetingEdit } from '../api';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Button, Dialog, IconCalendar, IconClock, IconPlus, ToastProvider, useToast, type ThemeChoice } from '../ui';
+import { Alert, Button, ButtonLink, Dialog, IconCalendar, IconClock, IconPlus, ToastProvider, useToast, type ThemeChoice } from '../ui';
 import { JoinCard, type JoinCardHandle } from './JoinCard';
 import { NewMeetingDialog, type NewMeetingData } from './NewMeetingDialog';
 import { TimelineView, copyJoinLink } from './Timeline';
@@ -313,9 +313,9 @@ function HomeBody(props: HomeScreenProps) {
             <Alert tone="info" className="ln-trial">
               <span className="hm-verify">
                 <span>{tx(lang, props.banner.key, props.banner.n === undefined ? undefined : { n: props.banner.n })}</span>
-                <a className="dx-btn" data-variant="ghost" data-size="sm" href={PRICING_HREF} data-testid="trial-upgrade">
-                  <span className="dx-btn__label">{tx(lang, 'plUpgrade')}</span>
-                </a>
+                <ButtonLink variant="secondary" size="sm" href={PRICING_HREF} data-testid="trial-upgrade">
+                  {tx(lang, 'plUpgrade')}
+                </ButtonLink>
               </span>
             </Alert>
           </div>

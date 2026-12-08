@@ -114,7 +114,7 @@ describe('record control', () => {
     expect(screen.getByTestId('record').textContent).toContain('Record');
     rerender(<ControlBar {...bar({ recording: rec({ onToggle, on: true }) })} />);
     expect(screen.getByTestId('record').textContent).toContain('Stop recording');
-    expect(screen.getByTestId('record').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('record').hasAttribute('data-active')).toBe(true);
   });
 
   it('in an E2EE meeting it is unavailable, still focusable, explains why, and does nothing when activated', () => {

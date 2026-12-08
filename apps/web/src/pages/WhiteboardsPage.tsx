@@ -1,7 +1,7 @@
 import { Suspense, lazy, useState, type FormEvent } from 'react';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
-import { Alert, Button, Dialog, IconEdit, IconPlus, IconTrash, IconWhiteboard, TextField } from '../ui';
+import { Alert, Button, Dialog, IconEdit, IconPlus, IconTrash, IconWhiteboard, TextField, IconButton } from '../ui';
 import { LibraryHead } from './LibraryHead';
 import { PageHead } from './PageHead';
 import { tx } from '../home/text';
@@ -108,11 +108,11 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
                 <Button variant="secondary" size="sm" data-testid="bd-open" aria-label={`${tx(lang, 'bdOpen')}: ${b.name}`} onClick={() => setOpen(b)}>
                   {tx(lang, 'bdOpen')}
                 </Button>
-                <Button variant="ghost" size="sm" icon={<IconEdit size={16} />} aria-label={`${tx(lang, 'bdRename')}: ${b.name}`} onClick={() => {
+                <IconButton variant="ghost" size="sm" icon={<IconEdit size={16} />} label={`${tx(lang, 'bdRename')}: ${b.name}`} onClick={() => {
                   setName(b.name);
                   setNaming({ mode: 'rename', board: b });
                 }} />
-                <Button variant="ghost" size="sm" icon={<IconTrash size={16} />} aria-label={`${tx(lang, 'bdDelete')}: ${b.name}`} data-testid="bd-delete" onClick={() => setRemoving(b)} />
+                <IconButton variant="danger-ghost" size="sm" icon={<IconTrash size={16} />} label={`${tx(lang, 'bdDelete')}: ${b.name}`} data-testid="bd-delete" onClick={() => setRemoving(b)} />
               </div>
             </li>
           ))}

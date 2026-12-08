@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { t, type Lang } from '../../i18n';
-import { Badge, Button, Checkbox, IconArrowUp, IconCheck, IconDownload, IconEye, IconEyeOff, IconPlus, IconTrash, IconX, Segmented, Switch, TextField } from '../../ui';
+import { Badge, Button, Checkbox, IconArrowUp, IconCheck, IconDownload, IconEye, IconEyeOff, IconPlus, IconTrash, IconX, Segmented, Switch, TextField, IconButton } from '../../ui';
 import { fmt } from '../announcer';
 import { Drawer } from '../Panels';
 import { MAX_OPTIONS, POLL_OPT_MAX, POLL_Q_MAX, QA_TEXT_MAX, newId, type Poll, type PollDef, type QaOp, type Question } from './protocol';
@@ -115,7 +115,7 @@ function PollForm({ lang, onCreate }: { lang: Lang; onCreate(def: PollDef): void
             data-testid="poll-option"
           />
           {opts.length > 2 ? (
-            <Button variant="ghost" size="sm" icon={<IconX size={16} />} aria-label={`${t(lang, 'pollRemoveOption')} ${i + 1}`} onClick={() => setOpts((cur) => cur.filter((_, k) => k !== i))} />
+            <IconButton variant="ghost" size="sm" icon={<IconX size={16} />} label={`${t(lang, 'pollRemoveOption')} ${i + 1}`} onClick={() => setOpts((cur) => cur.filter((_, k) => k !== i))} />
           ) : null}
         </div>
       ))}
@@ -270,7 +270,7 @@ export function QaPanel(p: QaPanelProps) {
                         <Button variant="ghost" size="sm" icon={q.hidden ? <IconEye size={16} /> : <IconEyeOff size={16} />} onClick={() => p.onMod(q.id, q.hidden ? 'unhide' : 'hide')} data-testid="qa-hide">
                           {t(lang, q.hidden ? 'qaUnhide' : 'qaHide')}
                         </Button>
-                        <Button variant="ghost" size="sm" icon={<IconTrash size={16} />} onClick={() => p.onMod(q.id, 'delete')} data-testid="qa-delete">
+                        <Button variant="danger-ghost" size="sm" icon={<IconTrash size={16} />} onClick={() => p.onMod(q.id, 'delete')} data-testid="qa-delete">
                           {t(lang, 'qaDelete')}
                         </Button>
                       </div>

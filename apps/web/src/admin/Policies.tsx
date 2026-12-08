@@ -112,7 +112,7 @@ export function Policies() {
           {fieldErr && <div id="max-err" className="field-error" role="alert">{fieldErr}</div>}
           <ErrorBox text={saveErr} />
           <div className="row">
-            <Button type="submit" className="primary" variant="primary" disabled={busy}>{busy ? t(lang, 'admSaving') : t(lang, 'admPolSave')}</Button>
+            <Button type="submit" variant="primary" loading={busy}>{t(lang, 'admPolSave')}</Button>
           </div>
         </form>
       )}

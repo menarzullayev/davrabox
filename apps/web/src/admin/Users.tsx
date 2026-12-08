@@ -47,7 +47,7 @@ function TempPasswordDialog({ email, password, onDone }: { email: string; passwo
       </div>
       <Status text={copied ? t(lang, 'admCopied') : ''} />
       <div className="modal-actions">
-        <Button type="button" className="primary" variant="primary" onClick={onDone}>{t(lang, 'admTempPwDone')}</Button>
+        <Button type="button" variant="primary" onClick={onDone}>{t(lang, 'admTempPwDone')}</Button>
       </div>
     </Modal>
   );
@@ -91,7 +91,7 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="primary" variant="primary" disabled={busy}>{t(lang, 'create')}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{t(lang, 'create')}</Button>
         </div>
       </form>
     </Modal>
@@ -153,7 +153,7 @@ function EditDialog({ user, depts, self, onClose, onSaved }: { user: AdminUser; 
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="primary" variant="primary" disabled={busy}>{t(lang, confirming ? 'admConfirm' : 'admSave')}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{t(lang, confirming ? 'admConfirm' : 'admSave')}</Button>
         </div>
       </form>
     </Modal>
@@ -250,7 +250,7 @@ export function Users() {
           <input type="search" aria-label={t(lang, 'admSearch')} placeholder={t(lang, 'admSearchPh')} maxLength={100} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
           <Button type="submit">{t(lang, 'admSearch')}</Button>
         </form>
-        <Button className="primary" variant="primary" onClick={() => setInviting(true)} data-testid="invite-open">{t(lang, 'admInvite')}</Button>
+        <Button variant="primary" onClick={() => setInviting(true)} data-testid="invite-open">{t(lang, 'admInvite')}</Button>
       </div>
       <details className="adm-more">
         <summary>{t(lang, 'admInviteMore')}</summary>
@@ -286,9 +286,9 @@ export function Users() {
                 <td data-label={t(lang, 'admDepartment')}>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>
                 <td data-label={t(lang, 'admStatus')}><Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge></td>
                 <td className="actions">
-                  <Button onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
+                  <Button size="sm" onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
                   {!isMe(u) && (
-                    <Button variant={u.disabled ? undefined : 'danger'} onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
+                    <Button size="sm" variant={u.disabled ? 'secondary' : 'danger-ghost'} onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
                       {t(lang, u.disabled ? 'admEnable' : 'admDisable')}
                     </Button>
                   )}

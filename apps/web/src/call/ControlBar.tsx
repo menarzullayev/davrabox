@@ -133,10 +133,12 @@ interface CtlProps {
   extra?: string;
   /** A small decorative mark on the icon (the More button shows the current view on narrow screens). */
   corner?: ReactNode;
+  /** The label already names the state ("Stop sharing"): show `pressed` visually only, so screen readers don't hear it twice. */
+  stateInLabel?: boolean;
 }
 
 /** One control bar button: icon, optional visible text, 44 px minimum target, part of the toolbar's roving tabindex. */
-function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, softDisabled, testId, haspopup, expanded, onClick, buttonRef, extra, corner }: CtlProps) {
+function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, softDisabled, testId, haspopup, expanded, onClick, buttonRef, extra, corner, stateInLabel }: CtlProps) {
   const btn = (
     <Button
       ref={buttonRef}
@@ -145,7 +147,7 @@ function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, sof
       data-roving=""
       data-off={off ? '' : undefined}
       data-active={pressed ? '' : undefined}
-      aria-pressed={pressed}
+      aria-pressed={stateInLabel ? undefined : pressed}
       aria-haspopup={haspopup ? 'true' : undefined}
       aria-expanded={haspopup ? !!expanded : undefined}
       disabled={disabled}
@@ -210,6 +212,7 @@ function RecordCtl({ p, showText }: { p: ControlBarProps; showText: boolean }) {
       icon={<IconRecord />}
       showText={showText}
       pressed={r.on}
+      stateInLabel
       softDisabled={r.e2ee || r.busy}
       onClick={() => r.onToggle?.()}
       testId="record"
@@ -268,10 +271,10 @@ export function ControlBar(p: ControlBarProps) {
         <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, p.mic ? 'clActOff' : 'clActOn')}`} icon={p.mic ? <IconMic /> : <IconMicOff />} showText={wide} off={!p.mic} onClick={p.onMic} testId="mic" />
         <Ctl label={t(lang, 'camera')} extra={`, ${t(lang, p.cam ? 'clActOff' : 'clActOn')}`} icon={p.cam ? <IconCamera /> : <IconCameraOff />} showText={wide} off={!p.cam} onClick={p.onCam} testId="cam" />
         {!compact && p.canShare ? (
-          <Ctl label={p.sharing ? t(lang, 'stopShare') : t(lang, 'share')} icon={<IconScreenShare />} showText={wide} pressed={p.sharing} onClick={p.onShare} testId="share" />
+          <Ctl label={p.sharing ? t(lang, 'stopShare') : t(lang, 'share')} icon={<IconScreenShare />} showText={wide} pressed={p.sharing} stateInLabel onClick={p.onShare} testId="share" />
         ) : null}
         <span className="dv-sep" aria-hidden="true" />
-        <Ctl label={p.handUp ? t(lang, 'lowerHand') : t(lang, 'raiseHand')} icon={<IconHand />} showText={wide} pressed={p.handUp} onClick={p.onHand} testId="hand" />
+        <Ctl label={p.handUp ? t(lang, 'lowerHand') : t(lang, 'raiseHand')} icon={<IconHand />} showText={wide} pressed={p.handUp} stateInLabel onClick={p.onHand} testId="hand" />
         <Ctl label={t(lang, 'clReact')} icon={<IconSmile />} showText={wide} haspopup expanded={open === 'react'} onClick={() => toggle('react')} buttonRef={reactBtn} testId="reactions" />
         <Ctl label={t(lang, 'chat')} icon={<IconChat />} showText={wide} pressed={p.panel === 'chat'} badge={p.unread} onClick={() => p.onPanel(p.panel === 'chat' ? null : 'chat')} testId="chat-toggle" />
         {!compact ? (
@@ -336,7 +339,7 @@ export function ControlBar(p: ControlBarProps) {
           {p.invite ? <InviteBlock lang={lang} invite={p.invite} /> : null}
           {p.devices ? <DeviceBlock lang={lang} devices={p.devices} /> : null}
           {compact && p.canShare ? (
-            <Button variant="secondary" icon={<IconScreenShare size={18} />} fullWidth data-testid="share" aria-pressed={p.sharing} onClick={() => { p.onShare(); close(); }}>
+            <Button variant="secondary" icon={<IconScreenShare size={18} />} fullWidth data-testid="share" data-active={p.sharing ? '' : undefined} onClick={() => { p.onShare(); close(); }}>
               {p.sharing ? t(lang, 'stopShare') : t(lang, 'share')}
             </Button>
           ) : null}
@@ -352,7 +355,7 @@ export function ControlBar(p: ControlBarProps) {
               icon={<IconRecord size={18} />}
               fullWidth
               data-testid="record"
-              aria-pressed={p.recording.on}
+              data-active={p.recording.on ? '' : undefined}
               aria-disabled={p.recording.e2ee || p.recording.busy || undefined}
               onClick={() => p.recording?.onToggle?.()}
             >

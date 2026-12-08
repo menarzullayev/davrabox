@@ -25,7 +25,7 @@ import { AppearanceControls } from '../home/AppearanceControls';
 import { OrgSwitcherSlot } from './OrgSwitcher';
 import { openAssistant } from '../help/AssistantLauncher';
 import { onLinkClick, pathFor, type AppSection } from './nav';
-import { ButtonLink } from '../landing/ButtonLink';
+import { ButtonLink } from '../ui/ButtonLink';
 
 /** Where the admin console puts its section list: inside the left panel, under "Admin" (owner decision 1). */
 export const ShellSlot = createContext<{ inShell: boolean; adminNav: HTMLElement | null }>({ inShell: false, adminNav: null });

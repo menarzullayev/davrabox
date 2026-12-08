@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Key, Lang } from '../i18n';
 import { t } from '../i18n';
 import type { OnboardingStepId, OnboardingView } from '../api';
-import { Alert, Button, IconCamera, IconCheck, IconChevronRight, IconMail, IconPlus, IconShield, IconUsers, IconX, Spinner } from '../ui';
+import { Alert, Button, IconCamera, IconCheck, IconChevronRight, IconMail, IconPlus, IconShield, IconUsers, IconX, Spinner, IconButton, ButtonLink } from '../ui';
 import { tx } from './text';
 
 const STEP: Record<OnboardingStepId, { title: Key; text: Key; action: Key; icon: typeof IconCamera }> = {
@@ -60,15 +60,15 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
     const href = STEP_LINK[id];
     if (href) {
       return (
-        <a className="dx-btn hm-gs__btn" data-variant="primary" data-size="md" href={href} data-testid={`gs-action-${id}`}>
-          <span className="dx-btn__label">{tx(lang, meta.action)}</span>
-        </a>
+        <ButtonLink className="hm-gs__btn" variant="secondary" href={href} data-testid={`gs-action-${id}`}>
+          {tx(lang, meta.action)}
+        </ButtonLink>
       );
     }
     if (id === 'email' && !view.canSendVerification) return null;
     return (
       <Button
-        variant="primary"
+        variant="secondary"
         size="md"
         className="hm-gs__btn"
         loading={id === 'email' && sending}
@@ -125,7 +125,7 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
             {tx(lang, 'obProgress', { done, total })}
           </p>
         </div>
-        <Button variant="ghost" size="sm" icon={<IconX size={18} />} onClick={onDismiss} aria-label={tx(lang, 'obDismiss')} title={tx(lang, 'obDismiss')} data-testid="gs-dismiss" />
+        <IconButton variant="ghost" size="sm" icon={<IconX size={18} />} onClick={onDismiss} label={tx(lang, 'obDismiss')} data-testid="gs-dismiss" />
       </div>
       <div className="hm-gs__bar" role="progressbar" aria-label={tx(lang, 'obTitle')} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
         <span style={{ inlineSize: `${total ? (done / total) * 100 : 0}%` }} />

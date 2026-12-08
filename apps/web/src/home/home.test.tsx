@@ -521,11 +521,11 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     expect([...document.querySelectorAll('button')].filter((b) => /Create|Yaratish|Создать/.test(b.textContent ?? '')).length).toBe(1);
   });
 
-  it('sign-in: exactly one button named /Sign in|Kirish|Войти/ with class primary; sign out is a button on home', () => {
+  it('sign-in: exactly one button named /Sign in|Kirish|Войти/ with the primary variant; sign out is a button on home', () => {
     render(<SignInScreen lang={lang} onLang={vi.fn()} theme="dark" onTheme={vi.fn()} onSignIn={vi.fn()} />);
     const b = screen.getAllByRole('button', { name: /Sign in|Kirish|Войти/ });
     expect(b).toHaveLength(1);
-    expect(b[0]!.classList.contains('primary')).toBe(true);
+    expect(b[0]!.getAttribute('data-variant')).toBe('primary');
     cleanup();
     render(<HomeScreen {...props({ lang })} />);
     expect(screen.getAllByRole('button', { name: /Sign out|Chiqish|Выйти/ })).toHaveLength(1);

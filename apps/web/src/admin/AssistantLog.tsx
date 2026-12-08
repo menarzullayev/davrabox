@@ -111,7 +111,7 @@ export function AssistantLog() {
                   <td className="as-first">{c.firstQuestion}</td>
                   <td className="as-actions">
                     <Button size="sm" onClick={() => void show(c)}>{t(lang, 'admAsOpen')}</Button>
-                    <Button size="sm" variant="ghost" className="danger" onClick={() => setDel(c)}>{t(lang, 'admAsDelete')}</Button>
+                    <Button size="sm" variant="danger-ghost" onClick={() => setDel(c)}>{t(lang, 'admAsDelete')}</Button>
                   </td>
                 </tr>
               ))}

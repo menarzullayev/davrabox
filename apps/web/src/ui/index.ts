@@ -1,6 +1,7 @@
 // DavraBox UI kit. Import components from here; styles come from ./ui.css (loaded once in main.tsx).
 export * from './icons';
 export { Button, IconButton, type ButtonProps, type IconButtonProps, type ButtonVariant, type ButtonSize } from './Button';
+export { ButtonLink, type ButtonLinkProps } from './ButtonLink';
 export { TextField, Checkbox, Switch, type TextFieldProps, type CheckboxProps, type SwitchProps } from './fields';
 export { Select, readOptions, stepOption, typeAheadIndex, type SelectProps, type SelectOption, type SelectChangeEvent } from './Select';
 export { Badge, Kbd, type BadgeProps, type Tone } from './Badge';

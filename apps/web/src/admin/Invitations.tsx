@@ -35,7 +35,7 @@ function LinkResult({ issued, onDone }: { issued: IssuedInvitation; onDone: () =
       </div>
       <Status text={copied ? t(lang, 'admCopied') : mailNote} />
       <div className="modal-actions">
-        <Button type="button" className="primary" variant="primary" onClick={onDone}>{t(lang, 'admTempPwDone')}</Button>
+        <Button type="button" variant="primary" onClick={onDone}>{t(lang, 'admTempPwDone')}</Button>
       </div>
     </Modal>
   );
@@ -72,7 +72,7 @@ export function InviteDialog({ onClose, onIssued }: { onClose: () => void; onIss
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" className="primary" variant="primary" disabled={busy} data-testid="invite-submit">{t(lang, 'admInviteCreate')}</Button>
+          <Button type="submit" variant="primary" disabled={busy} data-testid="invite-submit">{t(lang, 'admInviteCreate')}</Button>
         </div>
       </form>
     </Modal>
@@ -137,8 +137,8 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
             <span className="inv-email">{i.email}</span>
             <span className="inv-meta">{i.expired ? <Badge tone="neutral">{t(lang, 'admPendingExpired')}</Badge> : tf(lang, 'admPendingExpires', { date: fmtDate(i.expiresAt, lang) })}</span>
             <span className="inv-actions">
-              <Button onClick={() => void renew(i)} disabled={busy === i.id} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>
-              <Button onClick={() => { setErr(null); setRevoking(i); }} aria-label={`${t(lang, 'admPendingRevoke')}: ${i.email}`}>{t(lang, 'admPendingRevoke')}</Button>
+              <Button size="sm" onClick={() => void renew(i)} loading={busy === i.id} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>
+              <Button size="sm" variant="danger-ghost" onClick={() => { setErr(null); setRevoking(i); }} aria-label={`${t(lang, 'admPendingRevoke')}: ${i.email}`}>{t(lang, 'admPendingRevoke')}</Button>
             </span>
           </li>
         ))}

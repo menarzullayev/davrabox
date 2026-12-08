@@ -219,7 +219,7 @@ export function RequestsTray({ lang, requests, onDecide }: { lang: Lang; request
         <div className="request dv-request" key={r.id} data-testid="join-request">
           <Avatar name={r.name} id={r.id} size={32} decorative />
           <span className="dv-request__name">{r.name}</span>
-          <Button className="primary" variant="primary" size="sm" onClick={() => onDecide(r.id, true)}>{t(lang, 'admit')}</Button>
+          <Button variant="primary" size="sm" onClick={() => onDecide(r.id, true)}>{t(lang, 'admit')}</Button>
           <Button variant="secondary" size="sm" onClick={() => onDecide(r.id, false)}>{t(lang, 'deny')}</Button>
         </div>
       ))}

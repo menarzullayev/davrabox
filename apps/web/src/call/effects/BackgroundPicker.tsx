@@ -1,5 +1,5 @@
 import { t, type Lang } from '../../i18n';
-import { Button, Dialog, IconBlur, IconImage, IconTrash, IconUpload, IconX } from '../../ui';
+import { Button, Dialog, IconBlur, IconImage, IconTrash, IconUpload, IconX, IconButton } from '../../ui';
 import { fmt } from '../announcer';
 import { BUILT_IN_BACKGROUNDS, builtInThumb, type BgChoice } from './backgrounds';
 
@@ -69,12 +69,12 @@ export function BackgroundPicker(p: BackgroundPickerProps) {
                 icon={<IconImage size={18} />}
                 disabled={off}
               />
-              <Button
-                variant="ghost"
+              <IconButton
+                variant="danger-ghost"
                 size="sm"
                 className="dv-bg__remove"
                 icon={<IconTrash size={16} />}
-                aria-label={`${t(lang, 'fxRemove')}: ${fmt(t(lang, 'fxCustom'), { n: i + 1 })}`}
+                label={`${t(lang, 'fxRemove')}: ${fmt(t(lang, 'fxCustom'), { n: i + 1 })}`}
                 data-testid="bg-custom-remove"
                 onClick={() => p.onRemoveCustom(c.id)}
               />

@@ -2,7 +2,7 @@ import { tx } from '../../home/text';
 import { AppearanceControls } from '../../home/AppearanceControls';
 import type { Lang } from '../../i18n';
 import { Logo, type ThemeChoice } from '../../ui';
-import { ButtonLink } from '../ButtonLink';
+import { ButtonLink } from '../../ui/ButtonLink';
 import { hasLiveSession } from '../session';
 import { MegaMenu, MenuSheet } from './MegaMenu';
 

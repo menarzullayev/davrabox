@@ -116,7 +116,7 @@ export function Audit() {
         <TextField label={t(lang, 'admActor')} maxLength={254} value={form.actor} onChange={set('actor')} autoComplete="off" />
         <TextField label={t(lang, 'admTarget')} maxLength={200} value={form.target} onChange={set('target')} autoComplete="off" />
         <div className="row filter-actions">
-          <Button type="submit" className="primary" variant="primary">{t(lang, 'admApply')}</Button>
+          <Button type="submit" variant="primary">{t(lang, 'admApply')}</Button>
           <Button type="button" onClick={reset}>{t(lang, 'admReset')}</Button>
         </div>
       </form>
@@ -131,7 +131,7 @@ export function Audit() {
             ))}
           </div>
         </details>
-        <Button type="button" onClick={() => void verify()} disabled={verifyBusy}>{verifyBusy ? t(lang, 'admVerifying') : t(lang, 'admVerify')}</Button>
+        <Button type="button" onClick={() => void verify()} loading={verifyBusy}>{t(lang, 'admVerify')}</Button>
       </div>
       <div className="status-row" role="status" aria-live="polite">
         {verifyMsg && <span className={verifyMsg.ok ? 'ok' : 'bad'}>{verifyMsg.text}</span>}

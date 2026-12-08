@@ -5,7 +5,7 @@ import {
   Button, IconBook, IconCheck, IconCopy, IconDownload, IconGlobe, IconLock, IconMonitor, IconPause, IconPlay, IconShieldCheck, IconSmartphone, IconUsers, IconWarning,
   type IconComponent,
 } from '../../ui';
-import { ButtonLink } from '../ButtonLink';
+import { ButtonLink } from '../../ui/ButtonLink';
 import { CONTACT_EMAIL } from './Footer';
 import { MANIFEST_URL, parseManifest, sizeMb, type DownloadItem, type Platform } from '../downloads';
 import { REPO_URL, docUrl } from '../menu';

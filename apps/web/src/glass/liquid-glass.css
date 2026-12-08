@@ -69,6 +69,19 @@
   background: var(--glass-sheen), var(--glass-clear);
   box-shadow: var(--glass-rim);
 }
+/* A toggle that is on (the toolbar's .dv-ctl has its own look in lg-call.css). Same reading as ui.css: accent tint + ring. */
+:root[data-style='liquid-glass'] .dx-btn:is([data-variant='secondary'], [data-variant='ghost']):is([aria-pressed='true'], [data-active]):not(.dv-ctl) {
+  border-color: var(--accent);
+  background: var(--glass-sheen), var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 var(--border-w) var(--accent), var(--glass-rim);
+}
+/* Disabled reads flat here too: no glass fill or rim, dashed edge (ui.css does the same for the other styles). */
+:root[data-style='liquid-glass'] .dx-btn[data-variant='secondary']:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
 :root[data-style='liquid-glass'] .dx-btn[data-variant='primary'],
 :root[data-style='liquid-glass'] .dx-btn[data-variant='highlight'],
 :root[data-style='liquid-glass'] .dx-btn[data-variant='danger'] {

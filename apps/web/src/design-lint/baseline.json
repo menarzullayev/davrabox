@@ -2,7 +2,7 @@
  "admin/admin.css": {
   "colours": 0,
   "offBreakpoints": 2,
-  "literalPx": 35,
+  "literalPx": 32,
   "rawControls": 0
  },
  "admin/Departments.tsx": {
@@ -86,7 +86,7 @@
  "home/home.css": {
   "colours": 0,
   "offBreakpoints": 5,
-  "literalPx": 77,
+  "literalPx": 74,
   "rawControls": 0
  },
  "landing/landing.css": {
@@ -110,7 +110,7 @@
  "styleguide/styleguide.css": {
   "colours": 4,
   "offBreakpoints": 1,
-  "literalPx": 36,
+  "literalPx": 35,
   "rawControls": 0
  },
  "styleguide/Styleguide.tsx": {

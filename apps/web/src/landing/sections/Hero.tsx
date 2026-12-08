@@ -1,7 +1,7 @@
 import { tx } from '../../home/text';
 import type { Lang } from '../../i18n';
 import { Davra, IconCheck, IconChevronRight, type ThemeChoice } from '../../ui';
-import { ButtonLink } from '../ButtonLink';
+import { ButtonLink } from '../../ui/ButtonLink';
 import { JoinForm } from '../JoinForm';
 
 export interface HeroProps {

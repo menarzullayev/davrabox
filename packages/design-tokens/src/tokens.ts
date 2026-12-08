@@ -313,7 +313,8 @@ const scaled = (k: number, controlH: string): Record<string, string> => ({
   controlH,
 });
 export const densities: Record<DensityId, Readonly<Record<string, string>>> = {
-  compact: scaled(0.75, '32px'),
+  // 36px, not 32: `sm` buttons are 32px, and the default size must stay visibly larger than the small one.
+  compact: scaled(0.75, '36px'),
   comfortable: {},
   spacious: scaled(1.25, '48px'),
 };
