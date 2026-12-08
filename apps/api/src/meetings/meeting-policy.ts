@@ -51,13 +51,60 @@ export function roomPolicy(e: Effective): RoomPolicy {
 }
 
 /**
- * The media a participant may publish (LiveKit grant). Screen sharing is left out for non-managers when the host allows it to
- * the host side only, or when guests may be in the meeting and the host turned sharing off for that case.
+ * Permissions the host side changes during a meeting (room metadata key "perm", written only by this server). They win over
+ * the host's settings for this meeting, and a person's own exception wins over both, so a reconnect keeps what the host
+ * decided:
+ * - share: who may share the screen ("host": the host side only; "all": everyone);
+ * - unmute: false = participants cannot turn their microphone on by themselves (Zoom's "Allow participants to unmute");
+ * - allow: per participant exceptions ("allowed to talk" / "allowed to share") granted by the host side.
  */
-export function publishSources(p: RoomPolicy, manages: boolean, guestMode: string): TrackSource[] | undefined {
+export interface LivePerms {
+  share?: 'host' | 'all';
+  unmute?: boolean;
+  allow?: Record<string, { mic?: boolean; screen?: boolean }>;
+}
+
+const IDENTITY_KEY = /^[A-Za-z0-9:_-]{1,80}$/;
+
+/** Reads the "perm" key of the room metadata; anything malformed is dropped (the metadata is server-written, but be strict). */
+export function parseLivePerms(v: unknown): LivePerms {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
+  const o = v as Record<string, unknown>;
+  const out: LivePerms = {};
+  if (o['share'] === 'host' || o['share'] === 'all') out.share = o['share'];
+  if (typeof o['unmute'] === 'boolean') out.unmute = o['unmute'];
+  if (typeof o['allow'] === 'object' && o['allow'] !== null && !Array.isArray(o['allow'])) {
+    const allow: NonNullable<LivePerms['allow']> = {};
+    for (const [id, g] of Object.entries(o['allow'] as Record<string, unknown>)) {
+      if (!IDENTITY_KEY.test(id) || typeof g !== 'object' || g === null) continue;
+      const e = g as Record<string, unknown>;
+      const entry: { mic?: boolean; screen?: boolean } = {};
+      if (e['mic'] === true) entry.mic = true;
+      if (e['screen'] === true) entry.screen = true;
+      if (entry.mic || entry.screen) allow[id] = entry;
+    }
+    if (Object.keys(allow).length) out.allow = allow;
+  }
+  return out;
+}
+
+/**
+ * The media a participant may publish (LiveKit grant, so LiveKit enforces it). The host side keeps everything. Otherwise:
+ * screen sharing is left out when it is for the host side only (the live choice, else the host's setting, else "no sharing
+ * when guests may join"), the microphone when the host turned "participants may unmute" off — unless the host allowed this
+ * person to share or to talk.
+ */
+export function publishSources(p: RoomPolicy, manages: boolean, guestMode: string, live: LivePerms = {}, identity?: string): TrackSource[] | undefined {
   if (manages) return undefined;
-  const noShare = p.screenShare === 'host' || (p.noShareWithGuests && guestMode !== 'off');
-  return noShare ? [TrackSource.CAMERA, TrackSource.MICROPHONE] : undefined;
+  const own = identity ? live.allow?.[identity] : undefined;
+  const shareRule = live.share ?? (p.screenShare === 'host' || (p.noShareWithGuests && guestMode !== 'off') ? 'host' : 'all');
+  const noShare = shareRule === 'host' && !own?.screen;
+  const noMic = live.unmute === false && !own?.mic;
+  if (!noShare && !noMic) return undefined;
+  const sources = [TrackSource.CAMERA];
+  if (!noMic) sources.push(TrackSource.MICROPHONE);
+  if (!noShare) sources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
+  return sources;
 }
 
 // Data messages (chat, reactions, raised hand, polls, Q&A, whiteboard) share one LiveKit data permission, and the raised hand

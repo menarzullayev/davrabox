@@ -19,6 +19,25 @@ export interface ParticipantView {
   avatarUrl?: string;
   /** Job title and department, for members of the same organization only (owner decision 5). */
   subtitle?: string;
+  /** Joined without an account (cannot be made a co-host). */
+  guest?: boolean;
+  /** Publishing a screen share right now. */
+  sharing?: boolean;
+  /**
+   * What the person may switch on now, from the server-written permissions (shown to the host side only). Absent for the
+   * host side itself: they are never restricted.
+   */
+  may?: { mic: boolean; screen: boolean };
+  /** A personal exception the host side gave this person ("Allow to talk" / "Allow to share" on them). */
+  allowed?: { mic: boolean; screen: boolean };
+}
+
+/** The meeting-wide rules for everyone who is not on the host side (Zoom's "Allow participants to …"). */
+export interface MeetingPerms {
+  /** Who may share the screen. */
+  share: 'host' | 'all';
+  /** Participants may unmute themselves. */
+  unmute: boolean;
 }
 
 export interface ChatLineView {
@@ -71,4 +90,15 @@ export interface ManageActions {
   onSpotlight?(id: string | null): void;
   /** Mute everyone except the host side (asks first). */
   onMuteAll?(): void;
+  onStopVideo?(id: string): void;
+  onStopShare?(id: string): void;
+  /** Personal exception: allow (or take back) talking or screen sharing for one person. */
+  onAllow?(id: string, what: 'mic' | 'screen', allow: boolean): void;
+  /** Ask one person to unmute (they decide; nobody's microphone is switched on remotely). */
+  onAskUnmute?(id: string): void;
+  onLowerHand?(id: string): void;
+  onLowerAllHands?(): void;
+  /** The meeting-wide rules and how to change them. */
+  perms?: MeetingPerms;
+  onPerms?(patch: Partial<MeetingPerms>): void;
 }

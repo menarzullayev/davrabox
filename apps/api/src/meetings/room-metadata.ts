@@ -21,3 +21,14 @@ export async function mergeRoomMetadata(rooms: Pick<RoomServiceClient, 'listRoom
   }
   await rooms.updateRoomMetadata(room, JSON.stringify(meta));
 }
+
+/** The room metadata JSON as an object ({} when the room does not exist or the metadata is not a JSON object). */
+export async function readRoomMetadata(rooms: Pick<RoomServiceClient, 'listRooms'>, room: string): Promise<Record<string, unknown>> {
+  try {
+    const [existing] = await rooms.listRooms([room]);
+    const parsed: unknown = existing?.metadata ? JSON.parse(existing.metadata) : {};
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}

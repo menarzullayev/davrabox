@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia, type RoomPolicy } from './call/policy';
+import { OPEN_POLICY, accepts, effectivePerms, mayPublish, maySend, parseLivePerms, parseRoomLocked, parseRoomPolicy, startMedia, type LivePerms, type RoomPolicy } from './call/policy';
+import { ShareDialog, displayMediaOptions, type ShareChoice } from './call/ShareDialog';
 import { chime } from './call/chime';
 import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored } from './call/history';
 import { FRESH } from './data/freshness';
@@ -111,7 +112,17 @@ export function Call({
   const [mic, setMic] = useState(initialMedia?.mic ?? true);
   const [cam, setCam] = useState(initialMedia?.cam ?? true);
   const [sharing, setSharing] = useState(false);
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState(join.locked ?? false);
+  // The host side's live permissions (room metadata) and what this person may publish now (their LiveKit grant).
+  const [livePerm, setLivePerm] = useState<LivePerms>({});
+  const [myPub, setMyPub] = useState({ mic: true, screen: true });
+  const [shareAsk, setShareAsk] = useState<ShareChoice | null>(null);
+  const [shareSurface, setShareSurface] = useState<string | null>(null);
+  const [askUnmute, setAskUnmute] = useState(false);
+  /** Set while this person switches their own microphone or camera: a mute seen then is theirs, not the host's. */
+  const selfMuting = useRef(false);
+  /** Host actions in flight, by key: a second click while the first is on its way does nothing. */
+  const inflight = useRef(new Set<string>());
   const [guestMode, setGuestMode] = useState<GuestMode | undefined>(join.guestMode);
   const [requests, setRequests] = useState<import('./api').JoinRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -276,6 +287,11 @@ export function Call({
         });
     }
     const sync = () => setParticipants([room.localParticipant, ...Array.from(room.remoteParticipants.values())]);
+    // LiveKit grant -> what may be switched on (an empty list means every source; 2 = microphone, 3 = screen share).
+    const pubOf = (perm?: { canPublishSources?: unknown[] }) => {
+      const src = (perm?.canPublishSources ?? []) as number[];
+      return { mic: src.length === 0 || src.includes(2), screen: src.length === 0 || src.includes(3) };
+    };
     // Only a disconnect of the room that is still current may leave the call. React StrictMode mounts,
     // unmounts and remounts this effect in development; the discarded room's disconnect must be ignored.
     let cancelled = false;
@@ -302,6 +318,17 @@ export function Call({
       const priv = topic === 'chat-private';
       if (sig.t === 'chat' && !accepts(pol, priv ? 'private' : 'chat', from, me)) return;
       if (sig.t === 'file' && !accepts(pol, priv ? 'private' : 'chat', from, me, true)) return;
+      if (sig.t === 'ctl') {
+        // Only the host side may ask; the role comes from the server-written attribute, never from the message.
+        if (!from.manager) return;
+        if (sig.op === 'unmute') setAskUnmute(true);
+        else if (myHandRef.current) {
+          setMyHand(false);
+          void room.localParticipant.publishData(encode({ t: 'hand', up: false }), { reliable: true }).catch(() => undefined);
+          setNotice(t(lang, 'nHandLowered'));
+        }
+        return;
+      }
       if (sig.t !== 'chat' && sig.t !== 'file' && sig.t !== 'hand' && !accepts(pol, 'reaction', from, me)) return;
       if ((sig.t === 'chat' || sig.t === 'file') && sig.i) {
         if (seenMsg.current.has(sig.i)) return; // already shown (from the history)
@@ -347,6 +374,33 @@ export function Call({
         setRecOn(parseRoomRecording(metadata));
         setSpotlightId(parseRoomSpotlight(metadata));
         setPolicy(parseRoomPolicy(metadata));
+        setLivePerm(parseLivePerms(metadata));
+        const lk = parseRoomLocked(metadata);
+        if (lk !== null) setLocked(lk);
+      })
+      .on(RoomEvent.ParticipantPermissionsChanged, (prev, p) => {
+        if (p !== room.localParticipant) return;
+        const before = pubOf(prev);
+        const now = pubOf(p.permissions);
+        setMyPub(now);
+        if (managesRef.current) return;
+        if (!before.mic && now.mic) setNotice(t(lang, 'nCanTalk'));
+        else if (before.mic && !now.mic) setNotice(t(lang, 'nNoTalk'));
+        else if (!before.screen && now.screen) setNotice(t(lang, 'nCanShare'));
+      })
+      // The host side muted this person (or stopped their share): the buttons follow and the person is told why.
+      .on(RoomEvent.TrackMuted, (pub, p) => {
+        if (p !== room.localParticipant || selfMuting.current) return;
+        if (pub.source === Track.Source.Microphone) {
+          setMic(false);
+          setNotice(t(lang, 'nMutedByHost'));
+        } else if (pub.source === Track.Source.Camera && document.visibilityState === 'visible') {
+          setCam(false);
+          setNotice(t(lang, 'nCamOffByHost'));
+        } else if (pub.source === Track.Source.ScreenShare) {
+          void room.localParticipant.setScreenShareEnabled(false).catch(() => undefined);
+          setNotice(t(lang, 'nShareStopped'));
+        }
       })
       .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
         // Keep the last person who spoke featured instead of flipping back when everyone is silent.
@@ -400,9 +454,16 @@ export function Call({
         setSpotlightId(parseRoomSpotlight(room.metadata));
         const pol = parseRoomPolicy(room.metadata);
         setPolicy(pol);
+        setLivePerm(parseLivePerms(room.metadata));
+        {
+          const lk = parseRoomLocked(room.metadata);
+          if (lk !== null) setLocked(lk);
+        }
+        setMyPub(pubOf(room.localParticipant.permissions));
         sync();
         // Start state from the host's settings (mute on entry, video off); the server mutes the same at its first sight.
         const start = startMedia(pol, { mic: initialMedia?.mic ?? true, cam: initialMedia?.cam ?? true }, { host: join.isHost, manager: join.isHost });
+        if (!pubOf(room.localParticipant.permissions).mic) start.mic = false; // the host side closed the microphones
         setMic(start.mic);
         setCam(start.cam);
         // Microphone and camera start separately: a refused or busy camera must not also silence a working microphone.
@@ -441,11 +502,17 @@ export function Call({
   useEffect(() => {
     if (guest) return;
     let stop = false;
+    let seen = false;
     const tick = async () => {
       try {
         const tk = await getToken();
         const me = await api.me(tk, code);
         if (stop) return;
+        // A promotion or demotion after joining is said once (Zoom: "You are now a co-host").
+        if (seen && me.role !== roleRef.current && roleRef.current !== 'host' && me.role !== 'host') {
+          setNotice(t(lang, me.role === 'cohost' ? 'nNowCohost' : 'nNoLongerCohost'));
+        }
+        seen = true;
         setRole(me.role);
         if (me.role !== 'member') {
           const [list, co] = await Promise.all([api.listRequests(tk, code), api.cohosts(tk, code)]);
@@ -584,7 +651,15 @@ export function Call({
     );
   }
   const toggle = async (kind: 'mic' | 'cam') => {
-    if (!room) return;
+    if (!room || inflight.current.has(kind)) return;
+    // Microphones closed by the host side: the button raises the hand instead (Zoom's "Ask to speak").
+    if (kind === 'mic' && !mic && !myPub.mic && !manages) {
+      if (!myHand) void toggleHand();
+      setNotice(t(lang, 'nNoTalk'));
+      return;
+    }
+    inflight.current.add(kind);
+    selfMuting.current = true;
     try {
       if (kind === 'mic') {
         await room.localParticipant.setMicrophoneEnabled(!mic);
@@ -595,17 +670,55 @@ export function Call({
       }
     } catch (e) {
       setError(mediaErrorText(lang, undefined, e));
+    } finally {
+      selfMuting.current = false;
+      inflight.current.delete(kind);
     }
   };
   const toggleShare = async () => {
     if (!room) return;
+    if (sharing) {
+      await room.localParticipant.setScreenShareEnabled(false).catch(() => undefined);
+      setSharing(false);
+      setShareSurface(null);
+      return;
+    }
+    if (!manages && !myPub.screen) {
+      setNotice(t(lang, 'nNoShare'));
+      return;
+    }
+    // One share at a time (as in Zoom): the host side can stop the other one from the person's menu.
+    const other = participants.find((x) => !x.isLocal && x.getTrackPublication(Track.Source.ScreenShare));
+    if (other) {
+      setError(fmt(t(lang, 'shBusy'), { name: other.name || other.identity }));
+      return;
+    }
+    setShareAsk('browser');
+  };
+  /** Opens the browser's picker for the chosen kind and publishes the result (replacing a running share). */
+  const startShare = async (choice: ShareChoice) => {
+    setShareAsk(null);
+    if (!room || inflight.current.has('share')) return;
+    inflight.current.add('share');
+    let stream: MediaStream | null = null;
     try {
-      await room.localParticipant.setScreenShareEnabled(!sharing, { audio: true });
-      setSharing(!sharing);
+      stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(choice));
+      const video = stream.getVideoTracks()[0];
+      const audio = stream.getAudioTracks()[0];
+      if (!video) throw new Error('no video');
+      if (choice !== 'monitor') video.contentHint = 'detail';
+      if (room.localParticipant.getTrackPublication(Track.Source.ScreenShare)) await room.localParticipant.setScreenShareEnabled(false);
+      await room.localParticipant.publishTrack(video, { source: Track.Source.ScreenShare, name: 'screen' });
+      if (audio) await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio, name: 'screen-audio' });
+      setSharing(true);
+      setShareSurface((video.getSettings() as { displaySurface?: string }).displaySurface ?? choice);
     } catch (e) {
+      stream?.getTracks().forEach((tr) => tr.stop());
       // Closing the picker is a choice, not an error; anything else (not supported, blocked by policy) is said.
       const name = e instanceof Error ? e.name : '';
       if (name !== 'NotAllowedError' && name !== 'AbortError') setError(t(lang, 'clShareFailed'));
+    } finally {
+      inflight.current.delete('share');
     }
   };
   /** True once the room took the message; false (with the error shown) when it did not. */
@@ -805,19 +918,36 @@ export function Call({
     }
   };
   /** True when the call succeeded; false with the error shown. */
-  const hostCall = async (fn: (token: string) => Promise<unknown>): Promise<boolean> => {
+  const hostCall = async (fn: (token: string) => Promise<unknown>, key?: string): Promise<boolean> => {
+    if (key && inflight.current.has(key)) return false;
+    if (key) inflight.current.add(key);
     try {
       await fn(await getToken());
       return true;
     } catch {
       setError(t(lang, 'errGeneric'));
       return false;
+    } finally {
+      if (key) inflight.current.delete(key);
     }
+  };
+  const lowerHand = (id: string) => {
+    void send({ t: 'ctl', op: 'hand-down' }, { to: id });
+    setHands((h) => ({ ...h, [id]: false }));
   };
 
   // Plain props for the presentational layer. Local participant first: that order is the stable ring order.
+  const guestsAllowed = guestMode !== undefined && guestMode !== 'off';
   const views: ParticipantView[] = participants.map((p, i) => ({
     id: p.identity,
+    guest: p.identity.startsWith('guest:'),
+    sharing: !!p.getTrackPublication(Track.Source.ScreenShare),
+    ...(manages && i !== 0 && !isManagerRole(p.attributes?.role)
+      ? {
+          may: mayPublish(policy, livePerm, guestsAllowed, p.identity),
+          allowed: { mic: !!livePerm.allow?.[p.identity]?.mic, screen: !!livePerm.allow?.[p.identity]?.screen },
+        }
+      : {}),
     name: (p.name || p.identity) + (p.identity.startsWith('guest:') ? ` (${t(lang, 'hGuestLabel')})` : ''),
     local: i === 0,
     speaking: p.isSpeaking,
@@ -839,9 +969,29 @@ export function Call({
   const manage: ManageActions | null = manages
     ? {
         isHost: role === 'host',
-        onMute: (id) => void hostCall((tk) => api.mute(tk, code, id)),
+        onMute: (id) => void hostCall((tk) => api.mute(tk, code, id), `mute:${id}`),
+        onStopVideo: (id) => void hostCall((tk) => api.mute(tk, code, id, 'video'), `video:${id}`),
+        onStopShare: (id) => void hostCall((tk) => api.mute(tk, code, id, 'screen'), `screen:${id}`),
+        onAllow: (id, what, allow) =>
+          void hostCall(
+            (tk) =>
+              api.setParticipantPermissions(tk, code, id, { [what]: allow }).then((r) =>
+                setLivePerm((l) => {
+                  const rest = { ...(l.allow ?? {}) };
+                  if (r.mic || r.screen) rest[id] = { ...(r.mic ? { mic: true } : {}), ...(r.screen ? { screen: true } : {}) };
+                  else delete rest[id];
+                  return { ...l, allow: rest };
+                }),
+              ),
+            `allow:${id}`,
+          ),
+        onAskUnmute: (id) => void send({ t: 'ctl', op: 'unmute' }, { to: id }),
+        onLowerHand: lowerHand,
+        onLowerAllHands: () => Object.entries(hands).forEach(([id, up]) => up && lowerHand(id)),
+        perms: effectivePerms(policy, livePerm, guestsAllowed),
+        onPerms: (patch) => void hostCall((tk) => api.setPermissions(tk, code, patch).then((r) => setLivePerm((l) => ({ ...l, ...r }))), 'perms'),
         onRemove: (id) => setRemoveTarget({ id, name: views.find((v) => v.id === id)?.name || id }),
-        onToggleCohost: (id) => void hostCall((tk) => api.setCohost(tk, code, id, !cohostIds.includes(id)).then(() => setCohostIds((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])))),
+        onToggleCohost: (id) => void hostCall((tk) => api.setCohost(tk, code, id, !cohostIds.includes(id)).then(() => setCohostIds((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))), `cohost:${id}`),
         onSpotlight: (id) => void hostCall((tk) => api.spotlight(tk, code, id).then((r) => setSpotlightId(r.spotlight))),
         onMuteAll: () => setMuteAllAsk(true),
       }
@@ -889,13 +1039,17 @@ export function Call({
       role={role}
       manage={manage}
       locked={locked}
-      onLock={manages ? () => void hostCall((tk) => api.lock(tk, code, !locked).then((r) => setLocked(r.locked))) : undefined}
+      onLock={manages ? () => void hostCall((tk) => api.lock(tk, code, !locked).then((r) => setLocked(r.locked)), 'lock') : undefined}
       requests={requests.map((r) => ({ id: r.id, name: (r.display_name || r.email || '') + (r.guest ? ` (${t(lang, 'hGuestLabel')})` : '') }))}
       onDecide={(id, admit) => void hostCall((tk) => api.decide(tk, code, id, admit).then(() => setRequests((x) => x.filter((y) => y.id !== id))))}
       mic={mic}
       cam={cam}
       sharing={sharing}
-      canShare={typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function' && (manages || policy.screenShare !== 'host')}
+      canShare={typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function'}
+      micLocked={!manages && !myPub.mic}
+      shareLocked={!manages && !myPub.screen}
+      shareSurface={shareSurface}
+      onShareInstead={() => setShareAsk('window')}
       handUp={myHand}
       noiseOn={noiseOn}
       blurOn={fx.bg === 'blur'}
@@ -922,6 +1076,12 @@ export function Call({
             </Alert>
           ) : null}
           {notice ? <Alert tone="info" className="dv-notice" onDismiss={() => setNotice(null)} dismissLabel={t(lang, 'uiDismiss')}>{notice}</Alert> : null}
+          {askUnmute && !mic ? (
+            <Alert tone="info" className="dv-notice dv-share-note" onDismiss={() => setAskUnmute(false)} dismissLabel={t(lang, 'uiDismiss')}>
+              <span data-testid="ask-unmute">{t(lang, 'nAskUnmute')}</span>
+              <Button size="sm" variant="primary" data-testid="ask-unmute-yes" onClick={() => { setAskUnmute(false); void toggle('mic'); }}>{t(lang, 'nUnmuteNow')}</Button>
+            </Alert>
+          ) : null}
           {activity.lastPoll && panel !== 'polls' ? (
             <Alert tone="info" className="dv-notice" onDismiss={activity.clearLastPoll} dismissLabel={t(lang, 'uiDismiss')}>
               <span data-testid="poll-notice">{fmt(t(lang, 'annPoll'), { q: activity.lastPoll.q })}</span>{' '}
@@ -1047,6 +1207,7 @@ export function Call({
         onDownload: (id) => void saveRecording(id),
       }}
     />
+    <ShareDialog lang={lang} open={shareAsk !== null} initial={shareAsk ?? 'browser'} onClose={() => setShareAsk(null)} onStart={(c) => void startShare(c)} />
     <BackgroundPicker
       lang={lang}
       open={bgOpen}

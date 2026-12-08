@@ -460,19 +460,26 @@ describe('Call with a fake room', () => {
     expect(api.lock).toHaveBeenCalledWith('jwt', '12345678901', true);
     const r = lkRoom();
     const a = new Fake('a', 'Aziz Karimov');
+    // A live microphone, so the menu offers Mute (a muted person gets "Ask to unmute" instead).
+    (a as unknown as { getTrackPublication: (s: string) => unknown }).getTrackPublication = (src: string) => (src === 'microphone' ? { isMuted: false } : undefined);
     act(() => {
       r.remoteParticipants.set('a', a);
       r.emit('participantConnected', a);
     });
-    const tile = document.querySelector('.tile[data-identity="a"]') as HTMLElement;
-    fireEvent.click(within(tile).getByRole('button', { name: /^Mute/ }));
+    const tile = () => document.querySelector('.tile[data-identity="a"]') as HTMLElement;
+    const pick = (id: string) => {
+      fireEvent.click(within(tile()).getByTestId('tile-menu'));
+      fireEvent.click(screen.getByTestId(id));
+    };
+    pick('pm-mute');
     await flush();
     expect(api.mute).toHaveBeenCalledWith('jwt', '12345678901', 'a');
-    fireEvent.click(within(tile).getByTestId('cohost-toggle'));
+    pick('pm-cohost');
     await flush();
     expect(api.setCohost).toHaveBeenCalledWith('jwt', '12345678901', 'a', true);
-    await waitFor(() => expect(within(document.querySelector('.tile[data-identity="a"]') as HTMLElement).getByTestId('cohost-toggle').getAttribute('aria-label')).toMatch(/^Remove co-host/));
-    fireEvent.click(within(tile).getByRole('button', { name: /^Remove(?! co-host)/ }));
+    fireEvent.click(within(tile()).getByTestId('tile-menu'));
+    await waitFor(() => expect(screen.getByTestId('pm-cohost').textContent).toMatch(/^Remove co-host/));
+    fireEvent.click(screen.getByTestId('pm-remove'));
     await flush();
     expect(api.remove).not.toHaveBeenCalled(); // asks for confirmation first
     fireEvent.click(screen.getByTestId('remove-confirm'));

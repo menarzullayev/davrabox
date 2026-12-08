@@ -13,8 +13,8 @@ import { livekitUrlFor } from './public-url.js';
 import { loadPolicies } from '../admin/policies.js';
 import { TrialLimits } from '../signup/trial.guard.js';
 import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
-import { checkJoinRules, publishSources, roomPolicy, type MeetingPolicyHooks } from './meeting-policy.js';
-import { mergeRoomMetadata } from './room-metadata.js';
+import { checkJoinRules, parseLivePerms, publishSources, roomPolicy, type LivePerms, type MeetingPolicyHooks, type RoomPolicy } from './meeting-policy.js';
+import { mergeRoomMetadata, readRoomMetadata } from './room-metadata.js';
 import type { Effective } from '../settings/catalog.js';
 import { openPasscode, passcodeKeyFrom, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
 
@@ -49,7 +49,12 @@ export interface JoinedResult {
   startedAt?: string;
   /** Trial organizations only: when the room is closed (opened + the time limit). The call screen warns before it. */
   endsAt?: string;
+  /** Host side only: whether the meeting is locked now (the lock button shows the real state after a reload). */
+  locked?: boolean;
 }
+
+/** What the host side may mute on someone else: their microphone, their camera or their screen share. */
+export type MuteKind = 'audio' | 'video' | 'screen';
 export interface WaitingResult {
   status: 'waiting';
   requestId: string;
@@ -460,6 +465,10 @@ export class MeetingsService {
       this.mustManage(user, meeting);
       await c.query('UPDATE meetings SET locked = $1 WHERE id = $2', [locked, meeting.id]);
       await this.audit(c, user, locked ? 'meeting.lock' : 'meeting.unlock', code);
+      return { meetingId: meeting.id };
+    }).then(async ({ meetingId }) => {
+      // Every host-side screen follows at once (room metadata), not only the one that pressed the button.
+      await this.mergeRoomMetadata(meetingId, { locked }).catch(() => undefined);
       return { locked };
     });
   }
@@ -483,20 +492,36 @@ export class MeetingsService {
     return { ended: true };
   }
 
-  /** Mutes every published microphone track of a participant. The participant can unmute themselves later. */
-  async muteParticipant(user: AuthedUser, code: string, identity: string) {
+  /**
+   * Mutes a participant's microphone (default), camera or screen share. The person can turn it on again unless the host
+   * side took that right away (setMeetingPermissions / setParticipantPermissions). Audited.
+   */
+  async muteParticipant(user: AuthedUser, code: string, identity: string, kind: MuteKind = 'audio') {
     const meeting = await this.managedMeeting(user, code);
     if (!isParticipantIdentity(identity)) throw new MeetingError(404, 'participant not found');
+    const muted = await this.stopTracks(meeting.id, identity, kind);
+    if (muted === null) throw new MeetingError(404, 'participant not found');
+    await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, kind === 'audio' ? 'meeting.mute' : `meeting.mute.${kind}`, `${code}:${identity}`));
+    return { muted };
+  }
+
+  /** Mutes one kind of a participant's published tracks; null when the participant is not in the room. Not audited. */
+  private async stopTracks(room: string, identity: string, kind: MuteKind): Promise<number | null> {
     let participant;
     try {
-      participant = await this.rooms.getParticipant(meeting.id, identity);
+      participant = await this.rooms.getParticipant(room, identity);
     } catch {
-      throw new MeetingError(404, 'participant not found');
+      return null;
     }
-    const audio = participant.tracks.filter((t) => t.type === TrackType.AUDIO && !t.muted);
-    for (const t of audio) await this.rooms.mutePublishedTrack(meeting.id, identity, t.sid, true);
-    await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, 'meeting.mute', `${code}:${identity}`));
-    return { muted: audio.length };
+    const pick = (t: (typeof participant.tracks)[number]): boolean =>
+      kind === 'audio'
+        ? t.type === TrackType.AUDIO && t.source !== TrackSource.SCREEN_SHARE_AUDIO
+        : kind === 'video'
+          ? t.type === TrackType.VIDEO && t.source !== TrackSource.SCREEN_SHARE
+          : t.source === TrackSource.SCREEN_SHARE || t.source === TrackSource.SCREEN_SHARE_AUDIO;
+    const tracks = participant.tracks.filter((t) => pick(t) && !t.muted);
+    for (const t of tracks) await this.rooms.mutePublishedTrack(room, identity, t.sid, true);
+    return tracks.length;
   }
 
   /**
@@ -529,6 +554,117 @@ export class MeetingsService {
     }
     await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, 'meeting.mute_all', code));
     return { muted };
+  }
+
+  /**
+   * In-meeting permissions for everyone who is not on the host side (Zoom's "Allow participants to: unmute themselves /
+   * share screen"). Written to the room metadata (so late joiners and reconnects get them) and applied at once to the
+   * LiveKit grants of everyone present: LiveKit then refuses — and stops — a microphone or a screen share that is no longer
+   * allowed. Audited.
+   */
+  async setMeetingPermissions(user: AuthedUser, code: string, patch: { share?: 'host' | 'all'; unmute?: boolean }): Promise<LivePerms> {
+    const meeting = await this.managedMeeting(user, code);
+    const live = parseLivePerms((await readRoomMetadata(this.rooms, meeting.id))['perm']);
+    if (patch.share) live.share = patch.share;
+    if (patch.unmute !== undefined) live.unmute = patch.unmute;
+    // Back to "everyone may share / unmute": the personal exceptions of that kind have nothing left to grant.
+    if (live.allow && (patch.share === 'all' || patch.unmute === true)) {
+      const kept = Object.entries(live.allow)
+        .map(([id, g]) => [id, { ...(patch.unmute === true ? {} : g.mic ? { mic: true } : {}), ...(patch.share === 'all' ? {} : g.screen ? { screen: true } : {}) }] as const)
+        .filter(([, g]) => g.mic || g.screen);
+      live.allow = Object.fromEntries(kept);
+    }
+    try {
+      await this.mergeRoomMetadata(meeting.id, { perm: live });
+    } catch {
+      throw new MeetingError(409, 'the meeting is not running');
+    }
+    const grants = await this.applyPermissions(user.orgId, meeting, live);
+    // "Host only" sharing stops the shares that are running now (Zoom does the same); a microphone stays as it is.
+    if (patch.share === 'host') {
+      for (const [id, sources] of grants) {
+        if (sources && !sources.includes(TrackSource.SCREEN_SHARE)) await this.stopTracks(meeting.id, id, 'screen').catch(() => undefined);
+      }
+    }
+    const what = [patch.share ? `share=${patch.share}` : '', patch.unmute !== undefined ? `unmute=${patch.unmute}` : ''].filter(Boolean).join(',');
+    await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, 'meeting.permissions', `${code}:${what}`));
+    return live;
+  }
+
+  /**
+   * One participant's exception (Zoom's "Allow to talk" / "Allow to share" on a person): true grants it although the
+   * meeting-wide rule says no, false takes it back. Applied at once and kept for reconnects. Audited.
+   */
+  async setParticipantPermissions(user: AuthedUser, code: string, identity: string, patch: { mic?: boolean; screen?: boolean }): Promise<{ mic: boolean; screen: boolean }> {
+    if (!isParticipantIdentity(identity)) throw new MeetingError(404, 'participant not found');
+    const meeting = await this.managedMeeting(user, code);
+    try {
+      await this.rooms.getParticipant(meeting.id, identity);
+    } catch {
+      throw new MeetingError(404, 'participant not found');
+    }
+    const live = parseLivePerms((await readRoomMetadata(this.rooms, meeting.id))['perm']);
+    // A Map, not an object keyed by the identity: no property name ever comes from the request.
+    const allow = new Map(Object.entries(live.allow ?? {}));
+    const cur = { ...(allow.get(identity) ?? {}) };
+    if (patch.mic !== undefined) cur.mic = patch.mic || undefined;
+    if (patch.screen !== undefined) cur.screen = patch.screen || undefined;
+    if (cur.mic || cur.screen) allow.set(identity, { ...(cur.mic ? { mic: true } : {}), ...(cur.screen ? { screen: true } : {}) });
+    else allow.delete(identity);
+    live.allow = Object.fromEntries(allow);
+    try {
+      await this.mergeRoomMetadata(meeting.id, { perm: live });
+    } catch {
+      throw new MeetingError(409, 'the meeting is not running');
+    }
+    const grants = await this.applyPermissions(user.orgId, meeting, live, identity);
+    // Taking a right away also stops what is running now, but only when the meeting-wide rule does not allow it anyway.
+    const left = grants.get(identity);
+    if (patch.mic === false && left && !left.includes(TrackSource.MICROPHONE)) await this.stopTracks(meeting.id, identity, 'audio').catch(() => undefined);
+    if (patch.screen === false && left && !left.includes(TrackSource.SCREEN_SHARE)) await this.stopTracks(meeting.id, identity, 'screen').catch(() => undefined);
+    const what = [patch.mic !== undefined ? `mic=${patch.mic}` : '', patch.screen !== undefined ? `screen=${patch.screen}` : ''].filter(Boolean).join(',');
+    await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, 'meeting.participant.permissions', `${code}:${identity}:${what}`));
+    return { mic: Boolean(allow.get(identity)?.mic), screen: Boolean(allow.get(identity)?.screen) };
+  }
+
+  /** The meeting rules the grants are computed from: the host's settings, or the open defaults when settings are not wired. */
+  private async meetingPolicy(orgId: string, meeting: MeetingRow): Promise<RoomPolicy> {
+    const hs = await this.hostSettings(orgId, meeting.host_user_id);
+    return roomPolicy(hs ?? ({} as Effective));
+  }
+
+  /**
+   * Re-computes the publish grant of everyone present (or of one identity) from the rules, the live permissions and their
+   * role attribute (written only by this server: host / cohost / member / guest). Best effort per person: someone who left
+   * meanwhile is skipped.
+   */
+  private async applyPermissions(orgId: string, meeting: MeetingRow, live: LivePerms, only?: string): Promise<Map<string, TrackSource[] | undefined>> {
+    const out = new Map<string, TrackSource[] | undefined>();
+    const policy = await this.meetingPolicy(orgId, meeting);
+    let present: Awaited<ReturnType<RoomServiceClient['listParticipants']>> = [];
+    try {
+      present = await this.rooms.listParticipants(meeting.id);
+    } catch {
+      return out; // no running room: the next join token carries the rules
+    }
+    for (const p of present) {
+      if (!isParticipantIdentity(p.identity) || (only && p.identity !== only)) continue;
+      const role = p.attributes?.['role'];
+      const manages = role === 'host' || role === 'cohost';
+      const sources = publishSources(policy, manages, meeting.guest_mode, live, p.identity);
+      out.set(p.identity, sources);
+      await this.setGrant(meeting.id, p.identity, sources);
+    }
+    return out;
+  }
+
+  /** Replaces a connected participant's publish grant (all other rights stay as the join token gave them). */
+  private async setGrant(room: string, identity: string, sources: TrackSource[] | undefined): Promise<void> {
+    await this.rooms
+      .updateParticipant(room, identity, {
+        permission: { canSubscribe: true, canPublish: true, canPublishData: true, canUpdateMetadata: false, canPublishSources: sources ?? [] },
+      })
+      .catch(() => undefined);
   }
 
   /**
@@ -680,6 +816,13 @@ export class MeetingsService {
         await this.rooms.updateParticipant(meetingId, identity, { attributes: { role: grant ? 'cohost' : 'member' } });
       } catch {
         /* not connected right now */
+      }
+      // A co-host may share and unmute whatever the meeting rule says; a revoked one falls back to the participants' rule.
+      const m = await this.managedMeeting(user, code).catch(() => null);
+      if (m) {
+        const live = parseLivePerms((await readRoomMetadata(this.rooms, m.id))['perm']);
+        const policy = await this.meetingPolicy(user.orgId, m);
+        await this.setGrant(m.id, identity, publishSources(policy, grant, m.guest_mode, live, identity));
       }
       return { cohost: grant };
     });
@@ -862,7 +1005,9 @@ export class MeetingsService {
     const hs = await this.hostSettings(user.orgId, meeting.host_user_id);
     const policy = hs ? roomPolicy(hs) : null;
     if (policy) await this.mergeRoomMetadata(meeting.id, { policy }).catch(() => undefined);
-    const sources = policy ? publishSources(policy, manages, meeting.guest_mode) : undefined;
+    // What the host side changed during this meeting (who may share, unmute, personal exceptions) wins over the settings.
+    const live = parseLivePerms((await readRoomMetadata(this.rooms, meeting.id))['perm']);
+    const sources = publishSources(policy ?? roomPolicy({} as Effective), manages, meeting.guest_mode, live, user.userId);
     if (hs?.['autoRecord'] === true && meeting.host_user_id === user.userId && !meeting.e2ee) void this.onHostJoined?.(user, meeting.code).catch(() => undefined);
     const at = new AccessToken(this.cfg.LIVEKIT_API_KEY, this.cfg.LIVEKIT_API_SECRET, {
       identity: user.userId,
@@ -884,6 +1029,6 @@ export class MeetingsService {
     });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
     // The host side also gets the meeting's guest setting, so the call screen can show and change it.
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(startedAt ? { startedAt } : {}), ...(endsAt ? { endsAt } : {}), ...(manages ? { guestMode: meeting.guest_mode } : {}) };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(startedAt ? { startedAt } : {}), ...(endsAt ? { endsAt } : {}), ...(manages ? { guestMode: meeting.guest_mode, locked: meeting.locked } : {}) };
   }
 }

@@ -15,6 +15,7 @@ import {
   IconLayoutGrid,
   IconLayoutRing,
   IconLayoutSpeaker,
+  IconLock,
   IconMic,
   IconMicOff,
   IconMore,
@@ -60,6 +61,10 @@ export interface ControlBarProps {
   cam: boolean;
   sharing: boolean;
   canShare: boolean;
+  /** The host side closed the microphones and gave this person no exception: the button explains and asks instead. */
+  micLocked?: boolean;
+  /** Sharing is for the host side only here (and this person has no exception). */
+  shareLocked?: boolean;
   handUp: boolean;
   panel: PanelId;
   unread: number;
@@ -268,10 +273,18 @@ export function ControlBar(p: ControlBarProps) {
           if (root.current) handleRovingKey(root.current, e);
         }}
       >
-        <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, p.mic ? 'clActOff' : 'clActOn')}`} icon={p.mic ? <IconMic /> : <IconMicOff />} showText={wide} off={!p.mic} onClick={p.onMic} testId="mic" />
+        {p.micLocked && !p.mic ? (
+          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, 'micLockedLabel')}`} icon={<IconMicOff />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={wide} off onClick={p.onMic} testId="mic" />
+        ) : (
+          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, p.mic ? 'clActOff' : 'clActOn')}`} icon={p.mic ? <IconMic /> : <IconMicOff />} showText={wide} off={!p.mic} onClick={p.onMic} testId="mic" />
+        )}
         <Ctl label={t(lang, 'camera')} extra={`, ${t(lang, p.cam ? 'clActOff' : 'clActOn')}`} icon={p.cam ? <IconCamera /> : <IconCameraOff />} showText={wide} off={!p.cam} onClick={p.onCam} testId="cam" />
         {!compact && p.canShare ? (
-          <Ctl label={p.sharing ? t(lang, 'stopShare') : t(lang, 'share')} icon={<IconScreenShare />} showText={wide} pressed={p.sharing} stateInLabel onClick={p.onShare} testId="share" />
+          p.shareLocked && !p.sharing ? (
+            <Ctl label={t(lang, 'share')} extra={`, ${t(lang, 'shareLockedLabel')}`} icon={<IconScreenShare />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={wide} onClick={p.onShare} testId="share" />
+          ) : (
+            <Ctl label={p.sharing ? t(lang, 'stopShare') : t(lang, 'share')} icon={<IconScreenShare />} showText={wide} pressed={p.sharing} stateInLabel onClick={p.onShare} testId="share" />
+          )
         ) : null}
         <span className="dv-sep" aria-hidden="true" />
         <Ctl label={p.handUp ? t(lang, 'lowerHand') : t(lang, 'raiseHand')} icon={<IconHand />} showText={wide} pressed={p.handUp} stateInLabel onClick={p.onHand} testId="hand" />
@@ -339,8 +352,8 @@ export function ControlBar(p: ControlBarProps) {
           {p.invite ? <InviteBlock lang={lang} invite={p.invite} /> : null}
           {p.devices ? <DeviceBlock lang={lang} devices={p.devices} /> : null}
           {compact && p.canShare ? (
-            <Button variant="secondary" icon={<IconScreenShare size={18} />} fullWidth data-testid="share" data-active={p.sharing ? '' : undefined} onClick={() => { p.onShare(); close(); }}>
-              {p.sharing ? t(lang, 'stopShare') : t(lang, 'share')}
+            <Button variant="secondary" icon={p.shareLocked && !p.sharing ? <IconLock size={18} /> : <IconScreenShare size={18} />} fullWidth data-testid="share" data-active={p.sharing ? '' : undefined} onClick={() => { p.onShare(); close(); }}>
+              {p.sharing ? t(lang, 'stopShare') : p.shareLocked ? t(lang, 'shareLockedLabel') : t(lang, 'share')}
             </Button>
           ) : null}
           {compact ? (

@@ -47,6 +47,8 @@ export interface JoinedResult {
   endsAt?: string;
   /** The meeting's guest setting; sent to the host side only (the call screen can change it). */
   guestMode?: GuestMode;
+  /** Whether the meeting is locked; sent to the host side only. */
+  locked?: boolean;
   /** Set when the person joined as a guest (no account). */
   guest?: boolean;
   guestToken?: string;
@@ -438,8 +440,15 @@ export const api = {
   cohosts: (token: string, code: string) => call<string[]>(token, `/v1/meetings/${enc(code)}/cohosts`),
   setCohost: (token: string, code: string, identity: string, grant: boolean) =>
     call<{ cohost: boolean }>(token, `/v1/meetings/${enc(code)}/cohosts/${enc(identity)}/${grant ? 'grant' : 'revoke'}`, { method: 'POST', body: {} }),
-  mute: (token: string, code: string, identity: string) =>
-    call<{ muted: number }>(token, `/v1/meetings/${enc(code)}/participants/${enc(identity)}/mute`, { method: 'POST', body: {} }),
+  /** Mutes a participant's microphone (default), camera or screen share. */
+  mute: (token: string, code: string, identity: string, kind: 'audio' | 'video' | 'screen' = 'audio') =>
+    call<{ muted: number }>(token, `/v1/meetings/${enc(code)}/participants/${enc(identity)}/mute`, { method: 'POST', body: kind === 'audio' ? {} : { kind } }),
+  /** Meeting-wide rules for participants: who may share the screen, whether they may unmute themselves. */
+  setPermissions: (token: string, code: string, patch: { share?: 'host' | 'all'; unmute?: boolean }) =>
+    call<{ share?: 'host' | 'all'; unmute?: boolean }>(token, `/v1/meetings/${enc(code)}/permissions`, { method: 'POST', body: patch }),
+  /** One person's exception ("Allow to talk", "Allow to share"), or taking it back. */
+  setParticipantPermissions: (token: string, code: string, identity: string, patch: { mic?: boolean; screen?: boolean }) =>
+    call<{ mic: boolean; screen: boolean }>(token, `/v1/meetings/${enc(code)}/participants/${enc(identity)}/permissions`, { method: 'POST', body: patch }),
   remove: (token: string, code: string, identity: string) =>
     call<{ removed: boolean }>(token, `/v1/meetings/${enc(code)}/participants/${enc(identity)}/remove`, { method: 'POST', body: {} }),
   activity: (token: string, code: string, event: string) => call<{ recorded: true }>(token, `/v1/meetings/${enc(code)}/activity`, { method: 'POST', body: { event } }),

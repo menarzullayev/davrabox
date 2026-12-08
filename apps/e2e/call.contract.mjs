@@ -26,7 +26,7 @@ for (const f of FILES) {
 // Owned by the home / waiting screens (another agent), not by the call screen.
 const HOME_OWNED = new Set(['waiting', 'waiting-room', 'settings-all', 'st-relay']);
 // Covered by the checks in section 2.
-const COVERED = new Set(['grid', 'count', 'role-badge', 'lock', 'cohost-toggle', 'chat-toggle', 'chat-input', 'chat-line', 'chat-lines', 'chat-target', 'chat-panel', 'attach', 'file-input', 'file-chip', 'hand', 'reaction', 'noise', 'blur', 'layout', 'join-request', 'reactions', 'more']);
+const COVERED = new Set(['grid', 'count', 'role-badge', 'lock', 'tile-menu', 'chat-toggle', 'chat-input', 'chat-line', 'chat-lines', 'chat-target', 'chat-panel', 'attach', 'file-input', 'file-chip', 'hand', 'reaction', 'noise', 'blur', 'layout', 'join-request', 'reactions', 'more']);
 const reactEmoji = (id) => /^react-/.test(id) || /^layout-/.test(id); // react-<emoji> and layout-<mode> are checked as families below
 
 let failed = 0;
@@ -70,8 +70,9 @@ const YOU = /\((You|Siz|Вы)\)/;
   check('a reaction is a [data-testid=reaction] whose text is exactly the emoji', (await page.locator(tid('reaction')).first().textContent()) === '🎉');
   check('the host badge: one .badge with data-testid=role-badge', (await count(page, '.badge')) === 1 && /Host/i.test(await text(page, tid('role-badge'))));
   check('the host has the lock toggle with aria-pressed', ['true', 'false'].includes(await page.locator(tid('lock')).getAttribute('aria-pressed')));
-  check('the host sees one co-host toggle per remote tile', (await count(page, tid('cohost-toggle'))) === 3);
-  check('Mute and Remove are buttons found by accessible name inside a remote tile', (await tile(1).getByRole('button', { name: /Mute/ }).count()) === 1 && (await tile(1).getByRole('button', { name: /Remove/ }).count()) === 1);
+  check('the host sees one actions menu per remote tile', (await count(page, tid('tile-menu'))) === 3);
+  const items = await menuItems(page, 1);
+  check('the menu of a remote tile offers Mute, co-host and Remove by accessible name', items.some((x) => /^Mute/.test(x)) && items.some((x) => /co-host/i.test(x)) && items.some((x) => /^Remove/.test(x)), items.join('|'));
   check('the local tile has no host actions', (await tile(0).getByRole('button').count()) === 0);
   check('the control bar test ids exist: hand, chat-toggle, layout', (await count(page, tid('hand'))) === 1 && (await count(page, tid('chat-toggle'))) === 1 && (await count(page, tid('layout'))) === 1);
   check('the tile of a camera-on participant holds a <video> inside .tile', (await count(page, '.tile[data-identity] video')) >= 1);
@@ -116,18 +117,25 @@ const YOU = /\((You|Siz|Вы)\)/;
 {
   // Plain member: no manager controls, no badge.
   const { ctx, page } = await open('n=3&role=member&requests=2');
-  check('a member has no lock, no role badge, no .badge, no co-host toggle, no requests', (await count(page, tid('lock'))) === 0 && (await count(page, tid('role-badge'))) === 0 && (await count(page, '.badge')) === 0 && (await count(page, tid('cohost-toggle'))) === 0 && (await count(page, tid('join-request'))) === 0);
+  check('a member has no lock, no role badge, no .badge, no co-host toggle, no requests', (await count(page, tid('lock'))) === 0 && (await count(page, tid('role-badge'))) === 0 && (await count(page, '.badge')) === 0 && (await count(page, tid('tile-menu'))) === 0 && (await count(page, tid('join-request'))) === 0);
   check('a member has no Mute or Remove buttons on tiles', (await count(page, '.tile[data-identity] .tile-actions')) === 0);
   await ctx.close();
 }
 {
   // Co-host: lock and badge, but no co-host toggle.
   const { ctx, page } = await open('n=3&role=cohost');
-  check('a co-host has the lock and a co-host badge but cannot appoint co-hosts', (await count(page, tid('lock'))) === 1 && /co-host/i.test(await text(page, tid('role-badge'))) && (await count(page, tid('cohost-toggle'))) === 0 && (await tile0Actions(page)) > 0);
+  const items = await menuItems(page, 1);
+  check('a co-host has the lock and a co-host badge but cannot appoint co-hosts', (await count(page, tid('lock'))) === 1 && /co-host/i.test(await text(page, tid('role-badge'))) && !items.some((x) => /co-host/i.test(x)) && items.some((x) => /^Mute/.test(x)), items.join('|'));
   await ctx.close();
 }
-async function tile0Actions(page) {
-  return page.locator('.tile[data-identity]').nth(1).getByRole('button', { name: /Mute/ }).count();
+/** Opens the actions menu of the i-th tile and returns the item labels (the menu is closed again). */
+async function menuItems(page, i) {
+  const t = page.locator('.tile[data-identity]').nth(i);
+  await t.hover();
+  await t.getByTestId('tile-menu').click();
+  const items = await page.getByRole('menuitem').allInnerTexts();
+  await page.keyboard.press('Escape');
+  return items.map((x) => x.trim());
 }
 {
   // View switch, More panel (noise, blur) and the reactions popover are reachable the way the e2e files do it.

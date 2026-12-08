@@ -146,7 +146,8 @@ describe('pin and spotlight on tiles and in the roster', () => {
     const onSpotlight = vi.fn();
     const manage: ManageActions = { isHost: true, onMute: vi.fn(), onRemove: vi.fn(), onToggleCohost: vi.fn(), onSpotlight };
     render(<ParticipantTile p={person(2, { spotlit: true })} manage={manage} onPin={vi.fn()} {...base} />);
-    fireEvent.click(screen.getByTestId('spotlight-toggle'));
+    fireEvent.click(screen.getByTestId('tile-menu'));
+    fireEvent.click(screen.getByTestId('pm-spotlight'));
     expect(onSpotlight).toHaveBeenCalledWith(null);
     expect(tileDescription(person(2, { spotlit: true }), 'en')).toContain('spotlight');
     expect(tileDescription(person(2, { pinned: true }), 'en')).toContain('pinned');
@@ -159,11 +160,13 @@ describe('pin and spotlight on tiles and in the roster', () => {
     fireEvent.click(screen.getByTestId('mute-all'));
     expect(onMuteAll).toHaveBeenCalled();
     expect(screen.getAllByTestId('roster-pin')).toHaveLength(1);
-    expect(screen.getAllByTestId('roster-spotlight')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('roster-menu'));
+    expect(screen.getByTestId('pm-spotlight')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     unmount();
     render(<PeoplePanel lang="en" participants={[person(0), person(1)]} manage={null} onPin={vi.fn()} onClose={() => {}} />);
     expect(screen.queryByTestId('mute-all')).toBeNull();
     expect(screen.getAllByTestId('roster-pin')).toHaveLength(1);
-    expect(screen.queryByTestId('roster-mute')).toBeNull();
+    expect(screen.queryByTestId('roster-menu')).toBeNull();
   });
 });

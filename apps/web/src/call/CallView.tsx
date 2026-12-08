@@ -51,6 +51,13 @@ export interface CallViewProps {
   cam: boolean;
   sharing: boolean;
   canShare: boolean;
+  /** See ControlBar: the host side took these rights away (a padlock and an explanation instead of a silent refusal). */
+  micLocked?: boolean;
+  shareLocked?: boolean;
+  /** What the browser is sharing (from the track settings): the whole screen gets a notifications warning. */
+  shareSurface?: string | null;
+  /** Re-opens the picker limited to a window or tab (from the whole-screen warning). */
+  onShareInstead?(): void;
   handUp: boolean;
   noiseOn: boolean | null;
   blurOn: boolean;
@@ -169,14 +176,29 @@ export function CallView(p: CallViewProps) {
               </Alert>
             ) : null}
             {p.reconnecting ? <Alert tone="warning" className="dv-notice">{t(lang, 'clReconnecting')}</Alert> : null}
-            {p.sharing ? <Alert tone="info" className="dv-notice">{t(lang, 'clYouShare')}</Alert> : null}
+            {p.sharing && p.shareSurface === 'monitor' ? (
+              <Alert tone="warning" className="dv-notice dv-share-note">
+                <span data-testid="share-monitor-warning">{t(lang, 'shMonitorWarn')}</span>
+                <span className="dv-share-note__actions">
+                  {p.onShareInstead ? <Button size="sm" variant="primary" onClick={p.onShareInstead} data-testid="share-instead">{t(lang, 'shSwitch')}</Button> : null}
+                  <Button size="sm" variant="danger" onClick={p.onShare} data-testid="share-stop">{t(lang, 'shStop')}</Button>
+                </span>
+              </Alert>
+            ) : p.sharing ? (
+              <Alert tone="info" className="dv-notice dv-share-note">
+                <span data-testid="share-note">{t(lang, 'clYouShare')}</span>
+                <span className="dv-share-note__actions">
+                  <Button size="sm" variant="danger" onClick={p.onShare} data-testid="share-stop">{t(lang, 'shStop')}</Button>
+                </span>
+              </Alert>
+            ) : null}
             {p.notices}
           </div>
           {p.manage && p.panel !== 'people' ? <RequestsTray lang={lang} requests={p.requests} onDecide={p.onDecide} /> : null}
           </div>
         </main>
         {p.panel === 'chat' ? <ChatPanel lang={lang} {...p.chat} others={others} onClose={closePanel} /> : null}
-        {p.panel === 'people' ? <PeoplePanel lang={lang} participants={p.participants} manage={p.manage} onPin={p.onPin} onRenameSelf={p.onRenameSelf} onClose={closePanel} /> : null}
+        {p.panel === 'people' ? <PeoplePanel lang={lang} participants={p.participants} manage={p.manage} onPin={p.onPin} onRenameSelf={p.onRenameSelf} requests={p.manage ? p.requests : []} onDecide={p.onDecide} onClose={closePanel} /> : null}
         {p.panel === 'polls' || p.panel === 'qa' || p.panel === 'board' ? p.activityPanel : null}
       </div>
       <ControlBar
@@ -185,6 +207,8 @@ export function CallView(p: CallViewProps) {
         cam={p.cam}
         sharing={p.sharing}
         canShare={p.canShare}
+        micLocked={p.micLocked}
+        shareLocked={p.shareLocked}
         handUp={p.handUp}
         panel={p.panel}
         unread={p.unread}

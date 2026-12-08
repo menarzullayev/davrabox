@@ -27,6 +27,15 @@ const joinSchema = z.object({ passcode: z.string().max(64).refine(noControl).opt
 const renameSchema = z.object({ name: z.string().trim().min(1).max(60).refine(noControl) }).strict();
 const lockSchema = z.object({ locked: z.boolean() });
 const spotlightSchema = z.object({ identity: z.string().max(80).nullable() }).strict();
+const muteSchema = z.object({ kind: z.enum(['audio', 'video', 'screen']).optional() }).strict();
+const meetingPermsSchema = z
+  .object({ share: z.enum(['host', 'all']).optional(), unmute: z.boolean().optional() })
+  .strict()
+  .refine((v) => v.share !== undefined || v.unmute !== undefined);
+const participantPermsSchema = z
+  .object({ mic: z.boolean().optional(), screen: z.boolean().optional() })
+  .strict()
+  .refine((v) => v.mic !== undefined || v.screen !== undefined);
 const activitySchema = z.object({ event: z.enum(ACTIVITY_EVENTS) }).strict();
 
 type Req = { user: AuthedUser; headers: Record<string, string | string[] | undefined> };
@@ -150,8 +159,26 @@ export class MeetingsController {
 
   @Post(':code/participants/:identity/mute')
   @HttpCode(200)
-  mute(@Req() req: Req, @Param('code') code: string, @Param('identity') identity: string) {
-    return wrap(this.svc.muteParticipant(req.user, code, identity));
+  mute(@Req() req: Req, @Param('code') code: string, @Param('identity') identity: string, @Body() body: unknown) {
+    const parsed = muteSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new HttpException('invalid input', 400);
+    return wrap(this.svc.muteParticipant(req.user, code, identity, parsed.data.kind));
+  }
+
+  @Post(':code/permissions')
+  @HttpCode(200)
+  permissions(@Req() req: Req, @Param('code') code: string, @Body() body: unknown) {
+    const parsed = meetingPermsSchema.safeParse(body);
+    if (!parsed.success) throw new HttpException('invalid input', 400);
+    return wrap(this.svc.setMeetingPermissions(req.user, code, parsed.data));
+  }
+
+  @Post(':code/participants/:identity/permissions')
+  @HttpCode(200)
+  participantPermissions(@Req() req: Req, @Param('code') code: string, @Param('identity') identity: string, @Body() body: unknown) {
+    const parsed = participantPermsSchema.safeParse(body);
+    if (!parsed.success) throw new HttpException('invalid input', 400);
+    return wrap(this.svc.setParticipantPermissions(req.user, code, identity, parsed.data));
   }
 
   @Post(':code/mute-all')

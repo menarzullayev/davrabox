@@ -112,12 +112,14 @@ try {
   // ---- spotlight (server-set, everyone) --------------------------------------------------------------------------------
   const memTileOnHost = host.page.locator(`.tile[data-identity="${memId}"]`);
   await memTileOnHost.hover();
-  await memTileOnHost.getByTestId('spotlight-toggle').click();
+  await memTileOnHost.getByTestId('tile-menu').click();
+  await host.page.getByTestId('pm-spotlight').click();
   check('spotlight: the host sees the member spotlighted', await until(() => host.page.waitForSelector(`.tile.spotlit[data-identity="${memId}"]`, { timeout: 10000 })));
   check('spotlight: the member sees themselves spotlighted (room metadata)', await until(() => mem.page.waitForSelector(`.tile.spotlit[data-identity="${memId}"]`, { timeout: 10000 })));
-  check('the member has no spotlight control', (await mem.page.getByTestId('spotlight-toggle').count()) === 0);
+  check('the member has no actions menu (no spotlight control)', (await mem.page.getByTestId('tile-menu').count()) === 0);
   await memTileOnHost.hover();
-  await memTileOnHost.getByTestId('spotlight-toggle').click();
+  await memTileOnHost.getByTestId('tile-menu').click();
+  await host.page.getByTestId('pm-spotlight').click();
   check('spotlight cleared for everyone', await until(() => mem.page.waitForFunction(() => !document.querySelector('.tile.spotlit'), null, { timeout: 10000 })));
 
   // ---- mute all ---------------------------------------------------------------------------------------------------------

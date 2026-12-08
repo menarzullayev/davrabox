@@ -5,7 +5,8 @@ import { isLang, isTheme, setPref, usePrefs } from '../../prefs';
 import { Select } from '../../ui';
 import { CallView } from '../CallView';
 import { RING_MAX, type LayoutMode } from '../layout';
-import type { ChatLineView, ManageActions, PanelId, ParticipantView, Quality, Role } from '../types';
+import type { ChatLineView, ManageActions, MeetingPerms, PanelId, ParticipantView, Quality, Role } from '../types';
+import { ShareDialog, type ShareChoice } from '../ShareDialog';
 import { FakeVideo } from './FakeMedia';
 import './lab.css';
 
@@ -62,6 +63,10 @@ export default function CallLab() {
   const [cam, setCam] = useState(q.get('cam') !== '0');
   const [myHand, setMyHand] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [surface, setSurface] = useState<ShareChoice | null>(null);
+  const [shareAsk, setShareAsk] = useState<ShareChoice | null>(null);
+  const [perms, setPerms] = useState<MeetingPerms>({ share: q.get('share') === 'all' ? 'all' : 'host', unmute: q.get('unmute') !== '0' });
+  const [allow, setAllow] = useState<Record<string, { mic?: boolean; screen?: boolean }>>({});
   const [noiseOn, setNoiseOn] = useState<boolean | null>(true);
   const [blurOn, setBlurOn] = useState(false);
   const [sim, setSim] = useState(q.get('sim') === '1');
@@ -101,8 +106,14 @@ export default function CallLab() {
         handUp: i === 0 ? myHand : hands.includes(i),
         reaction: reactions[i] ?? null,
         isCohost: cohosts.includes(i),
+        ...(i > 0 && !cohosts.includes(i)
+          ? {
+              may: { mic: perms.unmute || !!allow[`p${i}`]?.mic, screen: perms.share === 'all' || !!allow[`p${i}`]?.screen },
+              allowed: { mic: !!allow[`p${i}`]?.mic, screen: !!allow[`p${i}`]?.screen },
+            }
+          : {}),
       })),
-    [n, speakerId, mic, cam, muted, camOff, myHand, hands, reactions, cohosts, q],
+    [n, speakerId, mic, cam, muted, camOff, myHand, hands, reactions, cohosts, q, perms, allow],
   );
   const sharerIdx = share ? Math.min(Math.max(1, n > 1 ? 1 : 0), n - 1) : sharing ? 0 : -1;
   const sharer = sharerIdx >= 0 ? (participants[sharerIdx] ?? null) : null;
@@ -116,6 +127,16 @@ export default function CallLab() {
           onMute: (id) => setMuted((m) => [...m, Number(id.slice(1))]),
           onRemove: () => setN((x) => Math.max(1, x - 1)),
           onToggleCohost: (id) => setCohosts((c) => (c.includes(Number(id.slice(1))) ? c.filter((x) => x !== Number(id.slice(1))) : [...c, Number(id.slice(1))])),
+          onSpotlight: () => undefined,
+          onMuteAll: () => setMuted(Array.from({ length: n }, (_, i) => i).filter((i) => i > 0)),
+          onStopVideo: (id) => setCamOff((c) => [...c, Number(id.slice(1))]),
+          onStopShare: () => undefined,
+          onAllow: (id, what, on) => setAllow((a) => ({ ...a, [id]: { ...a[id], [what]: on } })),
+          onAskUnmute: () => undefined,
+          onLowerHand: (id) => setHands((h) => h.filter((x) => x !== Number(id.slice(1)))),
+          onLowerAllHands: () => setHands([]),
+          perms,
+          onPerms: (patch) => setPerms((x) => ({ ...x, ...patch })),
         };
   const react = (e: Reaction) => {
     setReactions((r) => ({ ...r, 0: e }));
@@ -146,13 +167,17 @@ export default function CallLab() {
         cam={cam}
         sharing={sharing}
         canShare
+        micLocked={q.get('micLocked') === '1'}
+        shareLocked={q.get('shareLocked') === '1'}
+        shareSurface={surface}
+        onShareInstead={() => setShareAsk('window')}
         handUp={myHand}
         noiseOn={noiseOn}
         blurOn={blurOn}
         relay={q.get('relay') === '1'}
         onMic={() => setMic((m) => !m)}
         onCam={() => setCam((c) => !c)}
-        onShare={() => setSharing((s) => !s)}
+        onShare={() => (sharing ? (setSharing(false), setSurface(null)) : setShareAsk('browser'))}
         onHand={() => setMyHand((h) => !h)}
         onReact={react}
         onNoise={() => setNoiseOn((x) => !(x ?? true))}
@@ -232,6 +257,7 @@ export default function CallLab() {
           </div>
         </details>
       )}
+      <ShareDialog lang={lang} open={shareAsk !== null} initial={shareAsk ?? 'browser'} onClose={() => setShareAsk(null)} onStart={(c) => { setShareAsk(null); setSharing(true); setSurface(c); }} />
     </>
   );
 }

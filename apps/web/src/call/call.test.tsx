@@ -69,16 +69,23 @@ describe('Tile', () => {
   it('shows manager actions on remote tiles only, by accessible name', () => {
     const { rerender } = render(<ParticipantTile p={person(1)} {...base} />);
     const tile = document.querySelector('.tile') as HTMLElement;
-    fireEvent.click(within(tile).getByRole('button', { name: 'Mute: Aziz Karimov' }));
-    fireEvent.click(within(tile).getByRole('button', { name: 'Remove: Aziz Karimov' }));
-    fireEvent.click(within(tile).getByTestId('cohost-toggle'));
+    // One actions menu per person (named after them) instead of a row of small icons over the video.
+    const pick = (id: string) => {
+      fireEvent.click(within(tile).getByRole('button', { name: 'Actions for Aziz Karimov' }));
+      fireEvent.click(screen.getByTestId(id));
+    };
+    pick('pm-mute');
+    pick('pm-remove');
+    pick('pm-cohost');
     expect(manage.onMute).toHaveBeenCalledWith('p1');
     expect(manage.onRemove).toHaveBeenCalledWith('p1');
     expect(manage.onToggleCohost).toHaveBeenCalledWith('p1');
     rerender(<ParticipantTile p={person(0)} {...base} />);
     expect(document.querySelectorAll('.tile-actions').length).toBe(0);
     rerender(<ParticipantTile p={person(1)} {...base} manage={{ ...manage, isHost: false }} />);
-    expect(screen.queryByTestId('cohost-toggle')).toBeNull(); // a co-host cannot appoint co-hosts
+    fireEvent.click(screen.getByTestId('tile-menu'));
+    expect(screen.queryByTestId('pm-cohost')).toBeNull(); // a co-host cannot appoint co-hosts
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     rerender(<ParticipantTile p={person(1)} {...base} manage={null} />);
     expect(document.querySelectorAll('.tile-actions').length).toBe(0);
   });
@@ -460,8 +467,10 @@ describe('CallView', () => {
     expect(within(rows[0]!).queryAllByRole('button')).toHaveLength(0);
     expect(rows[1]!.textContent).toContain('muted');
     expect(rows[1]!.textContent).toContain('hand raised');
-    fireEvent.click(within(rows[1]!).getByRole('button', { name: /^Mute: Aziz Karimov/ }));
-    expect(m.onMute).toHaveBeenCalledWith('p1');
+    // p1 is muted: the menu offers to ask them to unmute (when that action exists), p2 is not: it offers Mute.
+    fireEvent.click(within(rows[2]!).getByTestId('roster-menu'));
+    fireEvent.click(screen.getByTestId('pm-mute'));
+    expect(m.onMute).toHaveBeenCalledWith('p2');
   });
 });
 
