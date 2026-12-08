@@ -215,6 +215,7 @@ describe('users: list, search, pagination', () => {
       department: null,
       disabled: false,
       createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      lastActiveAt: null,
     });
   });
 
@@ -282,9 +283,9 @@ describe('users: list, search, pagination', () => {
   it('filters by role, status and department (audit 2, A7) and reports the last audited action', async () => {
     const org = slugs.a;
     const tag = `f${sfx}`;
-    const plain = await mkUser(org, `f1-${sfx}`, 'member', `${tag} member`);
-    const boss = await mkUser(org, `f2-${sfx}`, 'org_admin', `${tag} admin`);
-    const off = await mkUser(org, `f3-${sfx}`, 'member', `${tag} off`);
+    const plain = await mkUser(org, `flt1-${sfx}`, 'member', `${tag} member`);
+    const boss = await mkUser(org, `flt2-${sfx}`, 'org_admin', `${tag} admin`);
+    const off = await mkUser(org, `flt3-${sfx}`, 'member', `${tag} off`);
     await owner.query('UPDATE users SET disabled = true WHERE id = $1', [off.userId]);
     const dept = (await api('POST', '/v1/admin/departments', adminA.token, { name: `Dept ${tag}` })).body as { id: string };
     expect((await api('PATCH', `/v1/admin/users/${plain.userId}`, adminA.token, { departmentId: dept.id })).status).toBe(200);
