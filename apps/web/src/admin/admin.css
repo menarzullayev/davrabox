@@ -254,3 +254,28 @@
 @media (max-width: 639px) {
   .adm-picker { display: block; margin-bottom: var(--space-4); }
 }
+
+/* ---- audit 2 (PR4): filters, bulk bar, overview attention list ----------------------------------------------- */
+.adm .filters--inline { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
+.adm .export-row { align-items: end; gap: var(--space-2); }
+.adm .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); background: var(--surface-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
+.adm .bulk-bar > span { margin-right: auto; font-weight: var(--weight-semibold); }
+.adm table.data th.pick, .adm table.data td.pick { min-width: 0; width: 2.5rem; padding-right: 0; }
+.adm .pol-actions { align-items: center; gap: var(--space-2); }
+.adm .pol-actions > span { margin-right: auto; }
+.adm .ov-attention { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
+.adm .ov-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); list-style: none; padding: 0; margin: var(--space-2) 0 0; }
+.adm .ov-link { color: var(--accent); font-weight: var(--weight-semibold); text-underline-offset: 0.2em; }
+.adm .inv-emails { min-height: 5rem; resize: vertical; font: inherit; }
+.adm .inv-bulk-links { width: 100%; font-size: var(--text-xs); }
+
+/* Phones: tables that are not cards keep their actions in view; the column sticks to the right edge while the rest scrolls. */
+@media (max-width: 639px) {
+  .adm table.data:not(.data--cards):has(td.actions) th:last-child,
+  .adm table.data:not(.data--cards) td.actions { position: sticky; right: 0; background: var(--surface-1); box-shadow: -0.5rem 0 0.5rem -0.5rem color-mix(in srgb, var(--text) 25%, transparent); }
+  .adm table.data:not(.data--cards):has(td.actions) th:last-child { background: var(--surface-2); }
+  .adm table.data--cards td.actions { flex-wrap: wrap; white-space: normal; gap: var(--space-2); }
+  .adm table.data--cards td.actions button + button { margin-left: 0; }
+  .adm table.data--cards td.pick { justify-content: flex-start; }
+}
+.adm .audit-presets { grid-column: 1 / -1; flex-wrap: wrap; gap: var(--space-2); }

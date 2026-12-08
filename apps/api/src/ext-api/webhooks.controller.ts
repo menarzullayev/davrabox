@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpException, Inject, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpException, Inject, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { noControl } from '../common/text.js';
 import { AuthGuard, type AuthedUser } from '../auth/auth.guard.js';
@@ -14,6 +14,16 @@ const createSchema = z
   })
   .strict()
   .refine((v) => new Set(v.events).size === v.events.length, 'duplicate event');
+
+const updateSchema = z
+  .object({
+    url: z.string().max(2048).optional(),
+    events: z.array(z.enum(WEBHOOK_EVENTS)).min(1).max(WEBHOOK_EVENTS.length).optional(),
+    paused: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => v.url !== undefined || v.events !== undefined || v.paused !== undefined, 'nothing to change')
+  .refine((v) => !v.events || new Set(v.events).size === v.events.length, 'duplicate event');
 
 const deliveriesQuery = z
   .object({
@@ -47,6 +57,27 @@ export class WebhooksController {
   @HttpCode(204)
   async remove(@Req() req: Request, @Param('id') id: string) {
     await wrapExt(this.hooks.remove(req.user, id));
+  }
+
+  @Patch(':id')
+  update(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    const parsed = updateSchema.safeParse(body);
+    if (!parsed.success) throw new HttpException('invalid input', 400);
+    return wrapExt(this.hooks.update(req.user, id, parsed.data));
+  }
+
+  /** Queues a signed test event to this endpoint only. */
+  @Post(':id/test')
+  @HttpCode(202)
+  test(@Req() req: Request, @Param('id') id: string) {
+    return wrapExt(this.hooks.sendTest(req.user, id));
+  }
+
+  /** Sends a dead letter again. */
+  @Post(':id/deliveries/:deliveryId/redeliver')
+  @HttpCode(204)
+  async redeliver(@Req() req: Request, @Param('id') id: string, @Param('deliveryId') deliveryId: string) {
+    await wrapExt(this.hooks.redeliver(req.user, id, deliveryId));
   }
 
   /** Delivery log; `?status=dead` shows the dead letters. */

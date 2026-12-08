@@ -18,10 +18,16 @@ export interface UserItem {
   department: { id: string; name: string } | null;
   disabled: boolean;
   createdAt: string;
+  /** The person's latest audited action (sign-in, meeting, change), or null when there is none. */
+  lastActiveAt: string | null;
 }
 
 export interface ListUsersInput {
   search?: string;
+  role?: OrgRole;
+  status?: 'active' | 'disabled';
+  /** A department id, or 'none' for people without one. */
+  department?: string;
   limit: number;
   cursor?: string;
 }
@@ -44,6 +50,7 @@ const NOT_CONFIGURED = 'identity provider admin access is not configured';
 
 const USER_SELECT = `
   SELECT u.id, u.email, u.display_name, u.role, u.disabled, u.created_at, d.id AS dept_id, d.name AS dept_name,
+         (SELECT max(a.created_at) FROM audit_log a WHERE a.actor_id = u.id) AS last_active_at,
          to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_ts
   FROM users u LEFT JOIN departments d ON d.id = u.department_id`;
 
@@ -56,6 +63,7 @@ interface UserRow {
   created_at: Date;
   dept_id: string | null;
   dept_name: string | null;
+  last_active_at: Date | null;
   cursor_ts: string;
 }
 
@@ -68,6 +76,7 @@ function toItem(r: UserRow): UserItem {
     department: r.dept_id ? { id: r.dept_id, name: r.dept_name ?? '' } : null,
     disabled: r.disabled,
     createdAt: r.created_at.toISOString(),
+    lastActiveAt: r.last_active_at ? r.last_active_at.toISOString() : null,
   };
 }
 
@@ -130,11 +139,25 @@ export class AdminService {
       const users = await c.query('SELECT count(*)::int AS n FROM users WHERE NOT disabled');
       const lim = await c.query('SELECT seats_limit FROM org_licenses');
       const meetings = await c.query("SELECT count(*)::int AS n FROM meetings WHERE created_at > now() - interval '30 days'");
+      // What needs a look today (audit 2, A2): meetings running now, invitations not used yet, the customer key's state,
+      // and webhook deliveries that gave up in the last week.
+      const attention = await c.query(
+        `SELECT
+           (SELECT count(DISTINCT meeting_id)::int FROM meeting_sessions WHERE ended_at IS NULL AND started_at > now() - interval '24 hours') AS live,
+           (SELECT count(*)::int FROM org_invitations WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()) AS invites,
+           (SELECT status FROM org_kms) AS kms,
+           (SELECT count(*)::int FROM webhook_deliveries WHERE status = 'dead' AND created_at > now() - interval '7 days') AS dead`,
+      );
+      const a = attention.rows[0] as { live: number; invites: number; kms: string | null; dead: number };
       return {
         org: { name: org.rows[0].name as string, slug: org.rows[0].slug as string },
         users: users.rows[0].n as number,
         seatsLimit: (lim.rows[0]?.seats_limit ?? null) as number | null,
         meetingsLast30d: meetings.rows[0].n as number,
+        liveMeetings: a.live,
+        pendingInvitations: a.invites,
+        kmsStatus: a.kms as 'unknown' | 'ok' | 'denied' | 'unreachable' | null,
+        failedWebhooks7d: a.dead,
       };
     });
   }
@@ -149,9 +172,20 @@ export class AdminService {
         `${USER_SELECT}
          WHERE ($1::text IS NULL OR u.email ILIKE $1 ESCAPE '\\' OR u.display_name ILIKE $1 ESCAPE '\\')
            AND ($2::timestamptz IS NULL OR (u.created_at, u.id) < ($2::timestamptz, $3::uuid))
+           AND ($5::text IS NULL OR u.role = $5)
+           AND ($6::boolean IS NULL OR u.disabled = $6)
+           AND ($7::text IS NULL OR ($7 = 'none' AND u.department_id IS NULL) OR u.department_id::text = $7)
          ORDER BY u.created_at DESC, u.id DESC
          LIMIT $4`,
-        [like, cur?.ts ?? null, cur?.id ?? null, input.limit + 1],
+        [
+          like,
+          cur?.ts ?? null,
+          cur?.id ?? null,
+          input.limit + 1,
+          input.role ?? null,
+          input.status === undefined ? null : input.status === 'disabled',
+          input.department ?? null,
+        ],
       );
       const rows = r.rows as UserRow[];
       const page = rows.slice(0, input.limit);

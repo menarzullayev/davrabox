@@ -26,12 +26,12 @@ function RenameDialog({ dept, onClose, onSaved }: { dept: Department; onClose: (
     }
   };
   return (
-    <Modal title={`${t(lang, 'admDeptRename')}: ${dept.name}`} onClose={onClose}>
+    <Modal title={`${t(lang, 'admDeptRename')}: ${dept.name}`} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
         <TextField label={t(lang, 'admDeptName')} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         <ErrorBox text={err} />
         <div className="modal-actions">
-          <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
           <Button type="submit" variant="primary" loading={busy}>{t(lang, 'admSave')}</Button>
         </div>
       </form>
@@ -145,7 +145,25 @@ export function Departments() {
           }}
         />
       )}
-      {deleting && (
+      {deleting && deleting.userCount > 0 && (
+        <Modal title={t(lang, 'admDeptDelete')} onClose={() => setDeleting(null)}>
+          <p data-testid="dept-not-empty">{tf(lang, 'admDeptNotEmpty', { name: deleting.name, n: deleting.userCount })}</p>
+          <div className="modal-actions">
+            <Button type="button" onClick={() => setDeleting(null)}>{t(lang, 'admIntClose')}</Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setDeleting(null);
+                location.hash = 'users';
+              }}
+            >
+              {t(lang, 'admDeptOpenUsers')}
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {deleting && deleting.userCount === 0 && (
         <ConfirmDialog
           title={t(lang, 'admDeptDelete')}
           message={tf(lang, 'admDeptConfirmDelete', { name: deleting.name })}

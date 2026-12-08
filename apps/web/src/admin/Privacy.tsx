@@ -10,7 +10,7 @@ import { ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 const PAGE = 25;
 
 /** Typed confirmation: the button stays disabled until the exact e-mail address of the account has been typed. */
-function EraseDialog({ user, onClose, onDone }: { user: AdminUser; onClose: () => void; onDone: () => void }) {
+export function EraseDialog({ user, onClose, onDone }: { user: AdminUser; onClose: () => void; onDone: () => void }) {
   const { client, lang, report } = useAdmin();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,14 +30,14 @@ function EraseDialog({ user, onClose, onDone }: { user: AdminUser; onClose: () =
     }
   };
   return (
-    <Modal title={tf(lang, 'admPrivEraseTitle', { name })} onClose={onClose}>
+    <Modal title={tf(lang, 'admPrivEraseTitle', { name })} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
         <p>{t(lang, 'admPrivEraseBody')}</p>
         <TextField label={tf(lang, 'admPrivEraseType', { email: user.email })} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} maxLength={320} autoFocus />
         <ErrorBox text={err} />
         <div className="modal-actions">
-          <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" variant="danger" disabled={busy || !confirmMatches(typed, user.email)}>{t(lang, 'admPrivEraseGo')}</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
+          <Button type="submit" variant="danger" loading={busy} disabled={!confirmMatches(typed, user.email)}>{t(lang, 'admPrivEraseGo')}</Button>
         </div>
       </form>
     </Modal>
@@ -101,6 +101,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
     <section aria-labelledby="sec-privacy">
       <h2 id="sec-privacy" className="sec-title">{t(lang, 'admPrivacy')}</h2>
       <p className="muted">{t(lang, 'admPrivIntro')}</p>
+      <p className="muted">{t(lang, 'admPrivAlsoUsers')}</p>
       <div className="toolbar">
         <form
           role="search"
@@ -112,7 +113,15 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
             else setSearch(q);
           }}
         >
-          <input type="search" aria-label={t(lang, 'admSearch')} placeholder={t(lang, 'admSearchPh')} maxLength={100} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+          <input
+            type="search"
+            aria-label={t(lang, 'admSearch')} placeholder={t(lang, 'admSearchPh')} maxLength={100} value={searchInput}
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              // Clearing the box (or its × button) shows everyone again without another press of Search.
+              if (e.target.value.trim() === '' && search !== '') setSearch('');
+            }}
+          />
           <Button type="submit">{t(lang, 'admSearch')}</Button>
         </form>
       </div>
@@ -159,7 +168,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
         </table>
       </TableWrap>
       {loading && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, search ? 'admNoMatches' : 'admNoItems')}</p>}
       {state.next && !loading && <Button onClick={() => void load(search, state.next)}>{t(lang, 'admLoadMore')}</Button>}
       {erasing && (
         <EraseDialog

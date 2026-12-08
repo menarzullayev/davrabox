@@ -52,7 +52,7 @@ const page = <T,>(items: T[]): Page<T> => ({ items, next: null });
 /** Answers the calls the console makes while browsing; anything else resolves to an empty value. */
 function fakeClient(): AdminClient {
   const known: Partial<Record<keyof AdminClient, (...a: never[]) => Promise<unknown>>> = {
-    overview: async () => ({ org: { name: 'Namuna MChJ', slug: 'namuna' }, users: USERS.length, seatsLimit: 25, meetingsLast30d: 42 }),
+    overview: async () => ({ org: { name: 'Namuna MChJ', slug: 'namuna' }, users: USERS.length, seatsLimit: 25, meetingsLast30d: 42, liveMeetings: 2, pendingInvitations: 3, kmsStatus: null, failedWebhooks7d: 1 }),
     listUsers: async () => page(USERS),
     listDepartments: async () => DEPTS,
     getPolicies: async () => POLICIES,

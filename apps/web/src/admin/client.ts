@@ -25,12 +25,26 @@ export interface AdminUser {
   department: { id: string; name: string } | null;
   disabled: boolean;
   createdAt: string;
+  /** Latest audited action of the person; null when none (older servers leave it out). */
+  lastActiveAt?: string | null;
+}
+export interface UserListFilters {
+  search?: string;
+  role?: Role;
+  status?: 'active' | 'disabled';
+  /** A department id, or 'none'. */
+  department?: string;
 }
 export interface Overview {
   org: { name: string; slug: string };
   users: number;
   seatsLimit: number | null;
   meetingsLast30d: number;
+  /** "Needs a look" figures; older servers leave them out. */
+  liveMeetings?: number;
+  pendingInvitations?: number;
+  kmsStatus?: 'unknown' | 'ok' | 'denied' | 'unreachable' | null;
+  failedWebhooks7d?: number;
 }
 export interface Department {
   id: string;
@@ -100,6 +114,8 @@ export interface WebhookItem {
   url: string;
   events: WebhookEvent[];
   createdAt: string;
+  /** Paused: no new events; queued ones wait. Older servers leave it out. */
+  paused?: boolean;
 }
 export interface DeliveryItem {
   id: string;
@@ -217,8 +233,10 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn: Fetc
 
   return {
     overview: () => call<Overview>('/v1/admin/overview'),
-    listUsers: (p: { search?: string; limit?: number; cursor?: string | null }) =>
-      call<Page<AdminUser>>(`/v1/admin/users${buildQuery({ search: p.search?.trim(), limit: p.limit, cursor: p.cursor })}`),
+    listUsers: (p: UserListFilters & { limit?: number; cursor?: string | null }) =>
+      call<Page<AdminUser>>(
+        `/v1/admin/users${buildQuery({ search: p.search?.trim(), role: p.role, status: p.status, department: p.department, limit: p.limit, cursor: p.cursor })}`,
+      ),
     createUser: (body: NewUser) => call<{ user: AdminUser; temporaryPassword: string }>('/v1/admin/users', { method: 'POST', body }),
     listInvitations: () => call<{ items: Invitation[] }>('/v1/admin/invitations'),
     createInvitation: (body: { email: string; sendEmail: boolean; lang: Lang }) => call<IssuedInvitation>('/v1/admin/invitations', { method: 'POST', body }),
@@ -236,8 +254,11 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn: Fetc
         `/v1/admin/audit${buildQuery({ from: f.from, to: f.to, action: f.action?.trim(), actor: f.actor?.trim(), target: f.target?.trim(), limit: f.limit, cursor: f.cursor })}`,
       ),
     /** Downloads through fetch so the Authorization header is sent; the caller saves the blob. */
-    async exportAudit(format: ExportFormat, f: Pick<AuditFilters, 'from' | 'to' | 'action'>): Promise<{ blob: Blob; filename: string }> {
-      const res = await raw(`/v1/admin/audit/export${buildQuery({ format, from: f.from, to: f.to, action: f.action?.trim() })}`);
+    // Every filter of the list goes to the export too: the file must hold exactly the rows the admin is looking at.
+    async exportAudit(format: ExportFormat, f: AuditFilters): Promise<{ blob: Blob; filename: string }> {
+      const res = await raw(
+        `/v1/admin/audit/export${buildQuery({ format, from: f.from, to: f.to, action: f.action?.trim(), actor: f.actor?.trim(), target: f.target?.trim() })}`,
+      );
       const blob = await res.blob();
       return { blob, filename: filenameFromDisposition(res.headers.get('Content-Disposition'), `audit.${EXPORT_EXT[format]}`) };
     },
@@ -256,6 +277,10 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn: Fetc
     listWebhooks: () => call<WebhookItem[]>('/v1/admin/webhooks'),
     createWebhook: (body: { url: string; events: WebhookEvent[] }) => call<WebhookItem & { secret: string }>('/v1/admin/webhooks', { method: 'POST', body }),
     deleteWebhook: (id: string) => call<void>(`/v1/admin/webhooks/${enc(id)}`, { method: 'DELETE' }),
+    updateWebhook: (id: string, body: { url?: string; events?: WebhookEvent[]; paused?: boolean }) =>
+      call<WebhookItem>(`/v1/admin/webhooks/${enc(id)}`, { method: 'PATCH', body }),
+    testWebhook: (id: string) => call<{ eventId: string }>(`/v1/admin/webhooks/${enc(id)}/test`, { method: 'POST' }),
+    redeliver: (id: string, deliveryId: string) => call<void>(`/v1/admin/webhooks/${enc(id)}/deliveries/${enc(deliveryId)}/redeliver`, { method: 'POST' }),
     listDeliveries: (id: string, p: { status?: DeliveryStatus; limit?: number; cursor?: string | null }) =>
       call<Page<DeliveryItem>>(`/v1/admin/webhooks/${enc(id)}/deliveries${buildQuery({ status: p.status, limit: p.limit, cursor: p.cursor })}`),
     // Encryption keys (BYOK). The token goes out in putKms only and is never returned by the server.

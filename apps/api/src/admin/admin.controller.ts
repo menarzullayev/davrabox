@@ -58,6 +58,9 @@ const updateUserSchema = z
   .refine((v) => Object.keys(v).length > 0, 'empty update');
 const listSchema = z.object({
   search: z.string().trim().max(100).refine(noControl).optional(),
+  role: z.enum(['org_admin', 'member']).optional(),
+  status: z.enum(['active', 'disabled']).optional(),
+  department: z.union([z.literal('none'), z.string().uuid()]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().max(200).refine(noControl).optional(),
 });

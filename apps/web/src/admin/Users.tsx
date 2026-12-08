@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { Avatar, Badge, Button, TextField, Select } from '../ui';
-import type { AdminUser, Department, Role } from './client';
-import { createFlowReducer, mergePage, type CreateFlow, type PagedState } from './helpers';
+import { Avatar, Badge, Button, Checkbox, TextField, Select } from '../ui';
+import type { AdminUser, Department, Role, UserListFilters } from './client';
+import { createFlowReducer, formatTimestamp, isForbidden, mergePage, type CreateFlow, type PagedState } from './helpers';
+import { saveBlob } from './download';
+import { isErased, privacyErrorKey, ERASED_EMAIL } from './privacy-helpers';
+import { EraseDialog } from './Privacy';
 import { InviteDialog, PendingInvitations } from './Invitations';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
@@ -77,7 +80,7 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
     }
   };
   return (
-    <Modal title={t(lang, 'admCreateUser')} onClose={onClose}>
+    <Modal title={t(lang, 'admCreateUser')} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
         <p className="muted">{t(lang, 'admInviteHint')}</p>
         <TextField label={t(lang, 'admEmail')} type="email" required maxLength={254} autoComplete="off" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
@@ -90,7 +93,7 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
         <DeptSelect id="cu-dept" label={t(lang, 'admDepartment')} value={f.departmentId} onChange={(v) => setF({ ...f, departmentId: v })} depts={depts} />
         <ErrorBox text={err} />
         <div className="modal-actions">
-          <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
           <Button type="submit" variant="primary" loading={busy}>{t(lang, 'create')}</Button>
         </div>
       </form>
@@ -152,20 +155,22 @@ function EditDialog({ user, depts, self, onClose, onSaved }: { user: AdminUser; 
         {confirming && <div className="warn" role="alert">{tf(lang, role === 'org_admin' ? 'admConfirmMakeAdmin' : 'admConfirmMakeMember', { name: who })}</div>}
         <ErrorBox text={err} />
         <div className="modal-actions">
-          <Button type="button" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" variant="primary" loading={busy}>{t(lang, confirming ? 'admConfirm' : 'admSave')}</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
+          <Button type="submit" variant="primary" loading={busy}>
+            {confirming ? t(lang, role === 'org_admin' ? 'admMakeAdminGo' : 'admMakeMemberGo') : t(lang, 'admSave')}
+          </Button>
         </div>
       </form>
     </Modal>
   );
 }
 
-export function Users() {
+export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: string) => void } = {}) {
   const { client, lang, report, me } = useAdmin();
   const isMe = (u: AdminUser) => Boolean(me) && u.email.toLowerCase() === me;
   const [state, setState] = useState<PagedState<AdminUser>>({ items: [], next: null });
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<UserListFilters>({});
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -185,17 +190,26 @@ export function Users() {
   const [toggling, setToggling] = useState<AdminUser | null>(null);
   const [toggleBusy, setToggleBusy] = useState(false);
   const [toggleErr, setToggleErr] = useState<string | null>(null);
+  const [erasing, setErasing] = useState<AdminUser | null>(null);
+  const [exportingId, setExportingId] = useState<string | null>(null);
+  // Bulk actions work on the ticked rows of the loaded pages.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState<null | { kind: 'disable' | 'enable' } | { kind: 'move'; dept: string }>(null);
+  const [bulkDept, setBulkDept] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkErr, setBulkErr] = useState<string | null>(null);
   const reqId = useRef(0);
 
   const load = useCallback(
-    async (q: string, cursor: string | null) => {
+    async (f: UserListFilters, cursor: string | null) => {
       const id = ++reqId.current;
       setLoading(true);
       setErr(null);
       try {
-        const page = await client.listUsers({ search: q, limit: PAGE, cursor });
+        const page = await client.listUsers({ ...f, limit: PAGE, cursor });
         if (id !== reqId.current) return; // a newer search superseded this one
         setState((prev) => mergePage(prev, page, cursor !== null));
+        if (cursor === null) setPicked(new Set());
       } catch (e) {
         if (id === reqId.current) setErr(t(lang, report(e)));
       } finally {
@@ -206,13 +220,22 @@ export function Users() {
   );
 
   useEffect(() => {
-    void load(search, null);
+    void load(filters, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, client]);
+  }, [filters, client]);
 
   useEffect(() => {
     client.listDepartments().then(setDepts).catch(() => setDepts([]));
   }, [client]);
+
+  const setFilter = <K extends keyof UserListFilters>(k: K, v: UserListFilters[K] | '') =>
+    setFilters((f) => {
+      const next = { ...f };
+      if (v === '' || v === undefined) delete next[k];
+      else next[k] = v as UserListFilters[K];
+      return next;
+    });
+  const filtered = Object.keys(filters).length > 0;
 
   const name = (u: AdminUser) => u.displayName || u.email;
   const replaceUser = (u: AdminUser) => setState((s) => ({ ...s, items: s.items.map((x) => (x.id === u.id ? u : x)) }));
@@ -233,6 +256,62 @@ export function Users() {
     }
   };
 
+  const exportData = async (u: AdminUser) => {
+    setExportingId(u.id);
+    setErr(null);
+    setNotice('');
+    try {
+      const { blob, filename } = await client.exportUserData(u.id);
+      save(blob, filename);
+      setNotice(tf(lang, 'admPrivExportDone', { name: name(u) }));
+    } catch (e) {
+      setErr(t(lang, isForbidden(e) ? report(e) : privacyErrorKey(e)));
+    } finally {
+      setExportingId(null);
+    }
+  };
+
+  // Rows a bulk action may touch: never yourself, never an erased account.
+  const selectable = (u: AdminUser) => !isMe(u) && !isErased(u);
+  const pickedUsers = state.items.filter((u) => picked.has(u.id));
+  const allPicked = state.items.some(selectable) && state.items.filter(selectable).every((u) => picked.has(u.id));
+  const togglePick = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  const runBulk = async () => {
+    if (!bulk) return;
+    setBulkBusy(true);
+    setBulkErr(null);
+    let done = 0;
+    const failed: string[] = [];
+    for (const u of pickedUsers) {
+      try {
+        const patch = bulk.kind === 'move' ? { departmentId: bulk.dept || null } : { disabled: bulk.kind === 'disable' };
+        replaceUser(await client.updateUser(u.id, patch));
+        done++;
+      } catch (e) {
+        if (isForbidden(e)) {
+          report(e);
+          break;
+        }
+        failed.push(u.email);
+      }
+    }
+    setBulkBusy(false);
+    if (failed.length > 0) {
+      setBulkErr(tf(lang, 'admBulkPartial', { done, failed: failed.join(', ') }));
+      return;
+    }
+    setNotice(tf(lang, 'admBulkDone', { n: done }));
+    setPicked(new Set());
+    setBulk(null);
+  };
+
   return (
     <section aria-labelledby="sec-users">
       <h2 id="sec-users" className="sec-title">{t(lang, 'admUsers')}</h2>
@@ -243,14 +322,55 @@ export function Users() {
           onSubmit={(e) => {
             e.preventDefault();
             const q = searchInput.trim();
-            if (q === search) void load(q, null);
-            else setSearch(q);
+            if (q === (filters.search ?? '')) void load(filters, null);
+            else setFilter('search', q);
           }}
         >
-          <input type="search" aria-label={t(lang, 'admSearch')} placeholder={t(lang, 'admSearchPh')} maxLength={100} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+          <input
+            type="search"
+            aria-label={t(lang, 'admSearch')}
+            placeholder={t(lang, 'admSearchPh')}
+            maxLength={100}
+            value={searchInput}
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              // Clearing the box (or its × button) shows everyone again without another press of Search.
+              if (e.target.value.trim() === '' && filters.search) setFilter('search', '');
+            }}
+          />
           <Button type="submit">{t(lang, 'admSearch')}</Button>
         </form>
         <Button variant="primary" onClick={() => setInviting(true)} data-testid="invite-open">{t(lang, 'admInvite')}</Button>
+      </div>
+      <div className="filters filters--inline" data-testid="user-filters">
+        <Select label={t(lang, 'admRole')} value={filters.role ?? ''} onChange={(e) => setFilter('role', e.target.value as Role | '')} data-testid="filter-role">
+          <option value="">{t(lang, 'admAll')}</option>
+          <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>
+          <option value="member">{roleLabel(lang, 'member')}</option>
+        </Select>
+        <Select label={t(lang, 'admStatus')} value={filters.status ?? ''} onChange={(e) => setFilter('status', e.target.value as 'active' | 'disabled' | '')} data-testid="filter-status">
+          <option value="">{t(lang, 'admAll')}</option>
+          <option value="active">{t(lang, 'admActive')}</option>
+          <option value="disabled">{t(lang, 'admDisabled')}</option>
+        </Select>
+        <Select label={t(lang, 'admDepartment')} value={filters.department ?? ''} onChange={(e) => setFilter('department', e.target.value)} data-testid="filter-dept">
+          <option value="">{t(lang, 'admAll')}</option>
+          <option value="none">{t(lang, 'admNoDepartment')}</option>
+          {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </Select>
+        {filtered && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setSearchInput('');
+              setFilters({});
+            }}
+            data-testid="filter-clear"
+          >
+            {t(lang, 'admReset')}
+          </Button>
+        )}
       </div>
       <details className="adm-more">
         <summary>{t(lang, 'admInviteMore')}</summary>
@@ -260,21 +380,46 @@ export function Users() {
       <ErrorBox text={err} />
       <PendingInvitations refreshKey={invitesVersion} />
 
+      {pickedUsers.length > 0 && (
+        <div className="bulk-bar" role="region" aria-label={t(lang, 'admBulkLabel')} data-testid="bulk-bar">
+          <span>{tf(lang, 'admBulkPicked', { n: pickedUsers.length })}</span>
+          <Button size="sm" onClick={() => { setBulkErr(null); setBulk({ kind: 'disable' }); }} variant="danger-ghost" data-testid="bulk-disable">{t(lang, 'admDisable')}</Button>
+          <Button size="sm" onClick={() => { setBulkErr(null); setBulk({ kind: 'enable' }); }} data-testid="bulk-enable">{t(lang, 'admEnable')}</Button>
+          <Button size="sm" onClick={() => { setBulkErr(null); setBulkDept(''); setBulk({ kind: 'move', dept: '' }); }} data-testid="bulk-move">{t(lang, 'admBulkMove')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>{t(lang, 'admBulkClear')}</Button>
+        </div>
+      )}
+
       <TableWrap label={t(lang, 'admTableScroll')}>
         <table className="data data--cards">
           <thead>
             <tr>
+              <th scope="col" className="pick">
+                <Checkbox
+                  label={<span className="as-sr">{t(lang, 'admPickAll')}</span>}
+                  checked={allPicked}
+                  indeterminate={!allPicked && pickedUsers.length > 0}
+                  onChange={() => setPicked(allPicked ? new Set() : new Set(state.items.filter(selectable).map((u) => u.id)))}
+                  data-testid="pick-all"
+                />
+              </th>
               <th scope="col">{t(lang, 'admEmail')}</th>
               <th scope="col">{t(lang, 'admName')}</th>
               <th scope="col">{t(lang, 'admRole')}</th>
               <th scope="col">{t(lang, 'admDepartment')}</th>
               <th scope="col">{t(lang, 'admStatus')}</th>
+              <th scope="col">{t(lang, 'admLastActive')}</th>
               <th scope="col">{t(lang, 'admActions')}</th>
             </tr>
           </thead>
           <tbody>
             {state.items.map((u) => (
               <tr key={u.id} className={u.disabled ? 'is-disabled' : undefined}>
+                <td className="pick">
+                  {selectable(u) && (
+                    <Checkbox label={<span className="as-sr">{tf(lang, 'admPickOne', { name: u.email })}</span>} checked={picked.has(u.id)} onChange={() => togglePick(u.id)} />
+                  )}
+                </td>
                 <td data-label={t(lang, 'admEmail')}>
                   <span className="who-cell">
                     <Avatar name={u.displayName || u.email} id={u.id} size={28} decorative />
@@ -284,13 +429,34 @@ export function Users() {
                 <td data-label={t(lang, 'admName')}>{u.displayName}</td>
                 <td data-label={t(lang, 'admRole')}><Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{roleLabel(lang, u.role)}</Badge></td>
                 <td data-label={t(lang, 'admDepartment')}>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>
-                <td data-label={t(lang, 'admStatus')}><Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge></td>
+                <td data-label={t(lang, 'admStatus')}>
+                  {isErased(u) ? (
+                    <Badge tone="neutral">{t(lang, 'admPrivErased')}</Badge>
+                  ) : (
+                    <Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge>
+                  )}
+                </td>
+                <td data-label={t(lang, 'admLastActive')}>
+                  {u.lastActiveAt ? <time dateTime={u.lastActiveAt}>{formatTimestamp(u.lastActiveAt, lang)}</time> : <span className="muted">{t(lang, 'admNever')}</span>}
+                </td>
                 <td className="actions">
-                  <Button size="sm" onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
-                  {!isMe(u) && (
-                    <Button size="sm" variant={u.disabled ? 'secondary' : 'danger-ghost'} onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
-                      {t(lang, u.disabled ? 'admEnable' : 'admDisable')}
-                    </Button>
+                  {!isErased(u) && (
+                    <>
+                      <Button size="sm" onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
+                      {!isMe(u) && (
+                        <Button size="sm" variant={u.disabled ? 'secondary' : 'danger-ghost'} onClick={() => { setToggleErr(null); setToggling(u); }} aria-label={`${t(lang, u.disabled ? 'admEnable' : 'admDisable')}: ${u.email}`}>
+                          {t(lang, u.disabled ? 'admEnable' : 'admDisable')}
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" loading={exportingId === u.id} onClick={() => void exportData(u)} aria-label={`${t(lang, 'admPrivExport')}: ${u.email}`} data-testid="user-export">
+                        {t(lang, 'admPrivExport')}
+                      </Button>
+                      {!isMe(u) && (
+                        <Button size="sm" variant="danger-ghost" onClick={() => setErasing(u)} aria-label={`${t(lang, 'admPrivErase')}: ${u.email}`} data-testid="user-erase">
+                          {t(lang, 'admPrivErase')}
+                        </Button>
+                      )}
+                    </>
                   )}
                 </td>
               </tr>
@@ -299,8 +465,8 @@ export function Users() {
         </table>
       </TableWrap>
       {loading && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
-      {state.next && !loading && <Button onClick={() => void load(search, state.next)}>{t(lang, 'admLoadMore')}</Button>}
+      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, filtered ? 'admNoMatches' : 'admNoItems')}</p>}
+      {state.next && !loading && <Button onClick={() => void load(filters, state.next)}>{t(lang, 'admLoadMore')}</Button>}
 
       {inviting && <InviteDialog onClose={() => setInviting(false)} onIssued={() => setInvitesVersion((v) => v + 1)} />}
       {flow.phase === 'form' && (
@@ -332,13 +498,65 @@ export function Users() {
         <ConfirmDialog
           title={t(lang, toggling.disabled ? 'admEnable' : 'admDisable')}
           message={tf(lang, toggling.disabled ? 'admConfirmEnable' : 'admConfirmDisable', { name: toggling.email })}
-          confirmLabel={t(lang, 'admConfirm')}
+          confirmLabel={t(lang, toggling.disabled ? 'admEnable' : 'admDisable')}
           danger={!toggling.disabled}
           busy={toggleBusy}
           error={toggleErr}
           onConfirm={() => void confirmToggle()}
           onCancel={() => setToggling(null)}
         />
+      )}
+      {erasing && (
+        <EraseDialog
+          user={erasing}
+          onClose={() => setErasing(null)}
+          onDone={() => {
+            const done = erasing;
+            replaceUser({ ...done, email: ERASED_EMAIL, displayName: 'Erased user', disabled: true, role: 'member', department: null });
+            setNotice(tf(lang, 'admPrivEraseDone', { name: name(done) }));
+            setErasing(null);
+          }}
+        />
+      )}
+      {bulk && bulk.kind !== 'move' && (
+        <ConfirmDialog
+          title={t(lang, bulk.kind === 'disable' ? 'admDisable' : 'admEnable')}
+          message={tf(lang, bulk.kind === 'disable' ? 'admBulkConfirmDisable' : 'admBulkConfirmEnable', { n: pickedUsers.length })}
+          confirmLabel={tf(lang, bulk.kind === 'disable' ? 'admBulkDisableGo' : 'admBulkEnableGo', { n: pickedUsers.length })}
+          danger={bulk.kind === 'disable'}
+          busy={bulkBusy}
+          error={bulkErr}
+          onConfirm={() => void runBulk()}
+          onCancel={() => setBulk(null)}
+        />
+      )}
+      {bulk && bulk.kind === 'move' && (
+        <Modal title={t(lang, 'admBulkMove')} onClose={() => setBulk(null)} escape={!bulkBusy}>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void runBulk();
+            }}
+          >
+            <p>{tf(lang, 'admBulkPicked', { n: pickedUsers.length })}</p>
+            <DeptSelect
+              id="bulk-dept"
+              label={t(lang, 'admDepartment')}
+              value={bulkDept}
+              onChange={(v) => {
+                setBulkDept(v);
+                setBulk({ kind: 'move', dept: v });
+              }}
+              depts={depts}
+            />
+            <ErrorBox text={bulkErr} />
+            <div className="modal-actions">
+              <Button type="button" onClick={() => setBulk(null)} disabled={bulkBusy}>{t(lang, 'cancel')}</Button>
+              <Button type="submit" variant="primary" loading={bulkBusy} data-testid="bulk-move-go">{t(lang, 'admBulkMoveGo')}</Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </section>
   );

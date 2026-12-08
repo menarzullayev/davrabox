@@ -19,6 +19,8 @@ export interface EndpointItem {
   url: string;
   events: WebhookEvent[];
   createdAt: string;
+  /** Paused endpoints get no new events; queued ones wait until it resumes. */
+  paused: boolean;
 }
 export interface DeliveryItem {
   id: string;
@@ -38,6 +40,7 @@ interface EndpointRow {
   url: string;
   events: WebhookEvent[];
   created_at: Date;
+  paused_at: Date | null;
 }
 interface DeliveryRow {
   id: string;
@@ -53,7 +56,8 @@ interface DeliveryRow {
   cursor_ts: string;
 }
 
-const toEndpoint = (r: EndpointRow): EndpointItem => ({ id: r.id, url: r.url, events: r.events, createdAt: r.created_at.toISOString() });
+const toEndpoint = (r: EndpointRow): EndpointItem => ({ id: r.id, url: r.url, events: r.events, createdAt: r.created_at.toISOString(), paused: r.paused_at !== null });
+const ENDPOINT_COLS = 'id, url, events, created_at, paused_at';
 const toDelivery = (r: DeliveryRow): DeliveryItem => ({
   id: r.id,
   eventId: r.event_id,
@@ -127,7 +131,7 @@ export class WebhooksService {
       try {
         const r = await c.query(
           `INSERT INTO webhook_endpoints (id, org_id, url, events, secret_blob, secret_wrapped_key, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, url, events, created_at`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${ENDPOINT_COLS}`,
           [id, user.orgId, url.toString(), input.events, blob, wrappedKey, user.userId],
         );
         await audit(c, user, 'webhook.create', `${id} ${url.hostname}`);
@@ -141,7 +145,7 @@ export class WebhooksService {
 
   list(user: AuthedUser): Promise<EndpointItem[]> {
     return withTenant(this.pool, user.orgId, async (c) => {
-      const r = await c.query('SELECT id, url, events, created_at FROM webhook_endpoints ORDER BY created_at DESC, id DESC');
+      const r = await c.query(`SELECT ${ENDPOINT_COLS} FROM webhook_endpoints ORDER BY created_at DESC, id DESC`);
       return (r.rows as EndpointRow[]).map(toEndpoint);
     });
   }
@@ -152,6 +156,72 @@ export class WebhooksService {
       const r = await c.query('DELETE FROM webhook_endpoints WHERE id = $1 RETURNING url', [id]); // RLS: own organization only
       if (!r.rowCount) throw new ExtError(404, 'webhook endpoint not found');
       await audit(c, user, 'webhook.delete', `${id} ${new URL(r.rows[0].url as string).hostname}`);
+    });
+  }
+
+  /** Changes the address, the events or the paused state. A new address passes the same public-HTTPS check as on create. */
+  async update(user: AuthedUser, id: string, input: { url?: string; events?: WebhookEvent[]; paused?: boolean }): Promise<EndpointItem> {
+    if (!UUID_RE.test(id)) throw new ExtError(404, 'webhook endpoint not found');
+    let url: string | null = null;
+    if (input.url !== undefined) {
+      try {
+        url = (await resolvePublicHttpsUrl(input.url, this.resolver)).url.toString();
+      } catch (e) {
+        if (e instanceof UrlRejectedError) throw new ExtError(400, e.message);
+        throw e;
+      }
+    }
+    return withTenant(this.pool, user.orgId, async (c) => {
+      try {
+        const r = await c.query(
+          `UPDATE webhook_endpoints SET
+              url       = COALESCE($2, url),
+              events    = COALESCE($3::text[], events),
+              paused_at = CASE WHEN $4::boolean IS NULL THEN paused_at WHEN $4 THEN COALESCE(paused_at, now()) ELSE NULL END
+            WHERE id = $1 RETURNING ${ENDPOINT_COLS}`,
+          [id, url, input.events ?? null, input.paused ?? null],
+        );
+        if (!r.rowCount) throw new ExtError(404, 'webhook endpoint not found');
+        const row = r.rows[0] as EndpointRow;
+        const what = input.paused === true ? 'webhook.pause' : input.paused === false ? 'webhook.resume' : 'webhook.update';
+        await audit(c, user, what, `${id} ${new URL(row.url).hostname}`);
+        return toEndpoint(row);
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505') throw new ExtError(409, 'this URL is already registered');
+        throw e;
+      }
+    });
+  }
+
+  /** Queues a signed `webhook.test` event to this endpoint only, so the receiver can be checked end to end. */
+  async sendTest(user: AuthedUser, id: string): Promise<{ eventId: string }> {
+    if (!UUID_RE.test(id)) throw new ExtError(404, 'webhook endpoint not found');
+    const eventId = randomUUID();
+    const body = JSON.stringify({ id: eventId, type: 'webhook.test', createdAt: new Date().toISOString(), data: { endpointId: id } });
+    return withTenant(this.pool, user.orgId, async (c) => {
+      const ep = await c.query('SELECT url FROM webhook_endpoints WHERE id = $1', [id]);
+      if (!ep.rowCount) throw new ExtError(404, 'webhook endpoint not found');
+      await c.query('INSERT INTO webhook_deliveries (org_id, endpoint_id, event_id, event_type, body) VALUES ($1, $2, $3, $4, $5)', [
+        user.orgId,
+        id,
+        eventId,
+        'webhook.test',
+        body,
+      ]);
+      await audit(c, user, 'webhook.test', `${id} ${new URL(ep.rows[0].url as string).hostname}`);
+      return { eventId };
+    });
+  }
+
+  /** Sends a dead letter again with a fresh attempt budget. */
+  async redeliver(user: AuthedUser, id: string, deliveryId: string): Promise<void> {
+    if (!UUID_RE.test(id) || !UUID_RE.test(deliveryId)) throw new ExtError(404, 'delivery not found');
+    await withTenant(this.pool, user.orgId, async (c) => {
+      const d = await c.query('SELECT 1 FROM webhook_deliveries WHERE id = $1 AND endpoint_id = $2', [deliveryId, id]);
+      if (!d.rowCount) throw new ExtError(404, 'delivery not found');
+      const r = await c.query('SELECT webhook_redeliver($1, $2) AS ok', [user.orgId, deliveryId]);
+      if (r.rows[0].ok !== true) throw new ExtError(409, 'only a failed delivery can be sent again');
+      await audit(c, user, 'webhook.redeliver', `${id} ${deliveryId}`);
     });
   }
 
