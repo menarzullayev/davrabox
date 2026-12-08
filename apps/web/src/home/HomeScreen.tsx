@@ -5,9 +5,11 @@ import { MeetingGuestsDialog } from './MeetingGuestsDialog';
 import { EditMeetingDialog } from './EditMeetingDialog';
 import type { MeetingEdit } from '../api';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Button, ButtonLink, Dialog, IconCalendar, IconClock, IconPlus, ToastProvider, useToast, type ThemeChoice } from '../ui';
+import { Alert, Button, ButtonLink, Dialog, IconCalendar, IconClock, IconPlus, IconSettings, ToastProvider, useToast, type ThemeChoice } from '../ui';
 import { JoinCard, type JoinCardHandle } from './JoinCard';
-import { NewMeetingDialog, type NewMeetingData } from './NewMeetingDialog';
+import { NewMeetingDialog, randomPasscode, type NewMeetingData } from './NewMeetingDialog';
+import { defaultGuestMode } from './GuestModeSelect';
+import { rememberPasscode } from './link-passcode';
 import { TimelineView, copyJoinLink } from './Timeline';
 import { keyMissing } from './copyLink';
 import { PlanPanel } from './PlanPanel';
@@ -53,6 +55,8 @@ export interface HomeScreenProps {
   /** Code carried by ?join= or kept across the sign-in redirect. */
   initialCode: string;
   onJoin: (code: string, passcode?: string) => Promise<void>;
+  /** "New meeting": into the meeting at once, skipping the camera check (absent: the same as onJoin). */
+  onStart?: (code: string, passcode?: string) => Promise<void>;
   onCreate: (data: NewMeetingData) => Promise<Meeting>;
   onSignOut: () => void;
   /** Free-trial notice ("ends in less than N days"); omitted or null for paid organizations. */
@@ -135,7 +139,7 @@ function HomeBody(props: HomeScreenProps) {
   // "New" from the tab bar of another screen (the admin console) lands here as /app#new.
   useEffect(() => {
     if (location.hash === '#new') {
-      setDialog('new');
+      setStartPending(true);
       history.replaceState({}, document.title, location.pathname);
     }
   }, []);
@@ -151,6 +155,38 @@ function HomeBody(props: HomeScreenProps) {
   const [editFor, setEditFor] = useState<TimelineMeeting | null>(null);
   // "New meeting" straight into the personal room takes a request and a join: the button shows it is working meanwhile.
   const [newBusy, setNewBusy] = useState(false);
+  // "New" from another screen (/app#new) starts a meeting once this screen is up.
+  const [startPending, setStartPending] = useState(false);
+  // "New meeting" (owner request 2026-12-09, as in Zoom): no form and no questions. The meeting is made with the person's saved
+  // defaults (a passcode only when their settings or the organization require one, and then inside the link) and they land
+  // in it; the call screen offers the link to copy or send. "Schedule" keeps the full form.
+  const startNow = useCallback(async () => {
+    if (newBusy) return;
+    setNewBusy(true);
+    try {
+      const guestMax = props.guestMax ?? 'off';
+      const saved = typeof my['guestMode'] === 'string' ? (my['guestMode'] as GuestMode) : undefined;
+      const guests = saved && guestMax !== 'off' ? (saved === 'open' && guestMax !== 'open' ? guestMax : saved) : defaultGuestMode(guestMax);
+      const passcode = my['requirePasscode'] === true ? randomPasscode() : undefined;
+      const who = firstName(props.profile);
+      const m = await onCreate({
+        title: who ? tx(lang, 'hQuickTitleOf', { name: who }) : tx(lang, 'hQuickTitle'),
+        ...(passcode ? { passcode } : {}),
+        waitingRoom: typeof my['waitingRoom'] === 'boolean' ? (my['waitingRoom'] as boolean) : true,
+        e2ee: my['e2ee'] === true,
+        ...(guestMax !== 'off' ? { guests } : {}),
+      });
+      if (passcode && my['embedPasscode'] !== false) rememberPasscode(m.code, passcode);
+      setJoiningCode(m.code);
+      await (props.onStart ?? onJoin)(m.code, passcode);
+    } catch {
+      toast({ tone: 'danger', title: t(lang, 'errGeneric') });
+    } finally {
+      setJoiningCode(null);
+      setNewBusy(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [my, newBusy, onCreate, onJoin, props.onStart, props.guestMax, props.profile, lang]);
   const newMeeting = useCallback(async () => {
     if (my['personalRoomInstant'] === true && props.homeApi) {
       if (newBusy) return;
@@ -167,8 +203,13 @@ function HomeBody(props: HomeScreenProps) {
         setNewBusy(false);
       }
     }
-    setDialog('new');
-  }, [my, props.homeApi, onJoin, newBusy]);
+    await startNow();
+  }, [my, props.homeApi, onJoin, newBusy, startNow]);
+  useEffect(() => {
+    if (!startPending) return;
+    setStartPending(false);
+    void newMeeting();
+  }, [startPending, newMeeting]);
   const ob = props.onboarding;
   // The card shows until it is closed or every step is done; the email reminder takes over when the card is gone.
   const showCard = Boolean(ob && !ob.dismissed && ob.steps.some((s) => !s.done));
@@ -352,13 +393,18 @@ function HomeBody(props: HomeScreenProps) {
             </h2>
             <p className="hm-card__lead">{tx(lang, 'hNewLead')}</p>
             <div className="hm-new__buttons">
-              <Button variant="highlight" size="lg" fullWidth icon={<IconPlus />} data-testid="new-meeting" loading={newBusy} onClick={() => void newMeeting()}>
+              {/* Starts at once, no questions (owner request 2026-12-09); the link is offered inside the meeting. */}
+              <Button variant="highlight" size="lg" fullWidth icon={<IconPlus />} data-testid="start-now" loading={newBusy} onClick={() => void newMeeting()}>
                 {t(lang, 'newMeeting')}
               </Button>
               <Button variant="secondary" size="lg" fullWidth icon={<IconCalendar />} data-testid="schedule-meeting" onClick={() => setDialog('schedule')}>
                 {tx(lang, 'qkSchedule')}
               </Button>
             </div>
+            {/* The full form (title, passcode, waiting room, encryption, "create for later") for those who want it. */}
+            <Button variant="ghost" size="sm" className="hm-new__options" icon={<IconSettings size={16} />} data-testid="new-meeting" onClick={() => setDialog('new')}>
+              {tx(lang, 'hNewWithOptions')}
+            </Button>
           </section>
         </div>
         </div>

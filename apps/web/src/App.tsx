@@ -82,6 +82,9 @@ export function App() {
       const q = new URLSearchParams(location.search).get('join');
       if (q && /^[0-9]{11,12}$/.test(q)) {
         sessionStorage.setItem('pendingJoin', q);
+        // Opening a meeting link means "take me to that meeting" (owner request 2026-12-09): a signed-in person goes straight
+        // on to the camera and microphone check, and someone who signs in first goes on there right after the sign-in.
+        sessionStorage.setItem('autoJoin', '1');
         history.replaceState({}, document.title, location.pathname);
       }
       return sessionStorage.getItem('pendingJoin') ?? '';
@@ -244,7 +247,8 @@ export function App() {
   };
 
   const lastPass = useRef<string | undefined>(undefined);
-  const doJoin = async (c: string, p?: string, accepted = false) => {
+  /** `direct`: "New meeting" by its host, straight into the call with the last microphone and camera choice (no camera check). */
+  const doJoin = async (c: string, p?: string, accepted = false, direct = false) => {
     lastPass.current = p || undefined;
     setErr(null);
     setEnded(null);
@@ -258,15 +262,15 @@ export function App() {
         /* ignore */
       }
       setPendingCode('');
-      if (res.status === 'joined') setJoined(withMedia({ result: res, code: clean }));
+      if (res.status === 'joined') setJoined(direct ? admittedMedia({ result: res, code: clean }) : withMedia({ result: res, code: clean }));
       else setWaiting({ code: clean, requestId: res.requestId, ...(res.title ? { title: res.title } : {}) });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'disclaimer') {
-        setNotice({ text: String(e.extra?.['disclaimer'] ?? ''), retry: () => void doJoin(clean, p, true) });
+        setNotice({ text: String(e.extra?.['disclaimer'] ?? ''), retry: () => void doJoin(clean, p, true, direct) });
         return;
       }
       if (e instanceof ApiError && e.code === 'host_absent') {
-        setHostWait({ retry: () => void doJoin(clean, p, accepted), title: titleOf(e) });
+        setHostWait({ retry: () => void doJoin(clean, p, accepted, direct), title: titleOf(e) });
         return;
       }
       setHostWait(null);
@@ -634,6 +638,7 @@ export function App() {
       onDismissError={() => setErr(null)}
       initialCode={pendingCode}
       onJoin={doJoin}
+      onStart={(c, p) => doJoin(c, p, false, true)}
       onCreate={doCreate}
       onSetGuests={async (code, mode) => {
         await api.setGuests(token, code, mode);

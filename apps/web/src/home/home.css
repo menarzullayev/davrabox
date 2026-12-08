@@ -107,6 +107,7 @@
     .hm-new__buttons { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   }
   .hm-new__buttons .dx-btn { min-width: 0; }
+  .hm-new__options { justify-self: start; align-self: flex-start; margin-top: calc(-1 * var(--space-2)); color: var(--text-muted); }
   .hm-new__buttons .dx-btn__label { min-width: 0; white-space: normal; text-align: center; }
 
   .hm-card {

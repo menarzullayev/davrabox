@@ -209,4 +209,5 @@ export const homeRu: Record<HomeKey, string> = {
   edPassRemoved: 'После сохранения во встречу можно будет войти без пароля.',
   edPassKeep: 'Оставить пароль',
   tlKeep: 'Назад',
+  hNewWithOptions: 'Другие параметры',
 };

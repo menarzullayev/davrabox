@@ -5,7 +5,7 @@ import { chime } from './call/chime';
 import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored } from './call/history';
 import { FRESH } from './data/freshness';
 import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/activeCall';
-import { copyJoinLink } from './home/copyLink';
+import { copyJoinLink, fullJoinLink } from './home/copyLink';
 import { formatCode } from './home/logic';
 import { fileErrorKey } from './call/fileErrors';
 import { leaveNotice } from './call/disconnect';
@@ -1200,6 +1200,8 @@ export function Call({
           ? undefined
           : {
               code: formatCode(code),
+              title: join.title,
+              link: () => fullJoinLink(location.origin, code),
               copyLink: () => copyJoinLink(location.origin, code),
               copyCode: async () => {
                 try {

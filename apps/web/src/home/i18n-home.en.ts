@@ -209,4 +209,5 @@ export const homeEn: Record<HomeKey, string> = {
   edPassRemoved: 'After saving, the meeting can be joined without a passcode.',
   edPassKeep: 'Keep the passcode',
   tlKeep: 'Go back',
+  hNewWithOptions: 'More options',
 };
