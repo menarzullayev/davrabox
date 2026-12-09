@@ -360,18 +360,15 @@ describe('CallView', () => {
     expect(screen.getByTestId('call-live').getAttribute('aria-live')).toBe('polite');
   });
 
-  it('shows the role badge only to managers, with exactly one .badge, and the lock toggle with aria-pressed', () => {
+  it('shows no role badge (owner request 2026-12-09) and gives managers the lock toggle with aria-pressed', () => {
     const { rerender } = render(<CallView {...view()} />);
-    expect(document.querySelectorAll('.badge')).toHaveLength(1);
-    expect(screen.getByTestId('role-badge').textContent).toBe('Host');
+    expect(screen.queryByTestId('role-badge')).toBeNull();
     expect(screen.getByTestId('lock').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('lock').textContent).toBe('Lock meeting');
     rerender(<CallView {...view({ role: 'cohost', locked: true })} />);
-    expect(screen.getByTestId('role-badge').textContent).toBe('Co-host');
     expect(screen.getByTestId('lock').getAttribute('aria-pressed')).toBe('true');
     rerender(<CallView {...view({ role: 'member', manage: null, onLock: undefined })} />);
-    expect(document.querySelectorAll('.badge')).toHaveLength(0);
     expect(screen.queryByTestId('lock')).toBeNull();
-    expect(screen.queryByTestId('role-badge')).toBeNull();
   });
 
   it('shows the participant count', () => {

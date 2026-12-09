@@ -28,15 +28,16 @@ export function MeetingClock({ lang, startedAt, endsAt }: MeetingClockProps) {
   const state = left === null ? 'ok' : limitState(left);
   return (
     <>
-      <span className="dv-pill dv-clock" data-testid="clock" role="timer" aria-label={`${t(lang, 'clElapsed')}: ${formatClock(now - start)}`}>
+      {/* One pill: the time so far, and for a trial the time left beside it (owner request 2026-12-09: fewer things on top). */}
+      <span className="dv-pill dv-clock" data-state={state}>
         <IconClock size={16} />
-        <span className="dx-tabular">{formatClock(now - start)}</span>
+        <span className="dx-tabular" data-testid="clock" role="timer" aria-label={`${t(lang, 'clElapsed')}: ${formatClock(now - start)}`}>{formatClock(now - start)}</span>
+        {left !== null ? (
+          <span className="dv-limit" data-testid="time-left" data-state={state}>
+            <span className="dx-tabular">{state === 'over' ? t(lang, 'clTimeOver') : fmt(t(lang, 'clTimeLeft'), { time: formatClock(left) })}</span>
+          </span>
+        ) : null}
       </span>
-      {left !== null ? (
-        <span className="dv-pill dv-limit" data-testid="time-left" data-state={state}>
-          <span className="dx-tabular">{state === 'over' ? t(lang, 'clTimeOver') : fmt(t(lang, 'clTimeLeft'), { time: formatClock(left) })}</span>
-        </span>
-      ) : null}
       {/* Only the two warnings are announced, once each; the ticking numbers are not. */}
       <span className="dx-sr-only" role="status" aria-live="polite" data-testid="time-announce">
         {state === 'ok' ? '' : t(lang, LIMIT_KEY[state])}

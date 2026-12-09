@@ -1,5 +1,5 @@
 import { t, type Lang } from '../i18n';
-import { Badge, Button, IconLock, IconShieldCheck, IconUnlock, IconUsers, LogoMark } from '../ui';
+import { Button, IconLock, IconShieldCheck, IconUnlock, IconUsers, LogoMark } from '../ui';
 import { MeetingClock } from './MeetingClock';
 import { RecordingBadge } from './RecordingBadge';
 import '../e2ee/e2ee.css';
@@ -61,28 +61,24 @@ export function TopBar({ lang, title, count, role, locked, onLock, quality, reco
             <span className="dx-sr-only" role="status" aria-live="polite" data-testid="e2ee-status">{e2ee.on ? t(lang, 'e2eeAnnOn') : ''}</span>
           </span>
         ) : null}
-        {manages ? (
-          <Badge tone="gold" className="badge dv-role" data-testid="role-badge">
-            {role === 'cohost' ? t(lang, 'cohostBadge') : t(lang, 'hostBadge')}
-          </Badge>
-        ) : null}
+        {/* No role badge (owner request 2026-12-09): the host tools themselves show who manages the meeting. */}
         {manages && onLock ? (
           <Button
-            className="dv-lock"
+            className="dv-lock dv-lock--icon"
             size="sm"
             variant={locked ? 'highlight' : 'secondary'}
             icon={locked ? <IconLock size={16} /> : <IconUnlock size={16} />}
             aria-pressed={locked}
+            title={t(lang, 'lockMeeting')}
             data-testid="lock"
             onClick={onLock}
           >
-            <span className="dv-lock__text">{t(lang, 'lockMeeting')}</span>
+            <span className="dx-sr-only">{t(lang, 'lockMeeting')}</span>
           </Button>
         ) : null}
-        <span className="dv-pill dv-secure">
+        <span className="dv-pill dv-secure" title={t(lang, 'clSecureHint')}>
           <IconShieldCheck size={16} />
-          <span className="dv-pill__text">{t(lang, 'clSecure')}</span>
-          <span className="dx-sr-only">: {t(lang, 'clSecureHint')}</span>
+          <span className="dx-sr-only">{t(lang, 'clSecure')}: {t(lang, 'clSecureHint')}</span>
         </span>
         <QualityMeter lang={lang} quality={quality} />
         <span className="dv-pill dv-count" role="group" aria-label={`${t(lang, 'clParticipants')}: ${count}`}>

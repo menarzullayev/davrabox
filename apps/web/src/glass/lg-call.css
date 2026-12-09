@@ -45,6 +45,7 @@
 :root[data-style='liquid-glass'][data-glass='refract'] .dv-topbar .dv-title { backdrop-filter: var(--lg-refract, ) blur(var(--glass-refract-blur)) saturate(var(--glass-sat)); }
 :root[data-style='liquid-glass'] .dv-topbar .dv-top-right { margin-inline-start: auto; }
 :root[data-style='liquid-glass'] .dv-topbar :is(.dv-pill, .dv-lock) { height: 2.5rem; min-height: 2.5rem; padding: 0 var(--space-3); border-radius: var(--radius-pill); }
+:root[data-style='liquid-glass'] .dv-topbar :is(.dv-lock--icon, .dv-secure, .dv-quality) { width: 2.5rem; padding: 0; justify-content: center; }
 :root[data-style='liquid-glass'] .dv-topbar .dv-pill__text { color: var(--text); }
 
 /* ---- stage: everything between the bars, the bottom edge under the floating control bar ---------------------- */
@@ -61,6 +62,12 @@
 :root[data-style='liquid-glass'] .dv-controls .dv-toolbar { pointer-events: auto; }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { min-width: 3.25rem; min-height: 3.25rem; }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='danger'] { min-width: 4rem; }
+/* Inside the capsule the controls have no ring of their own: one calm row, a tint only on hover, when open or when on. */
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'] { border-color: transparent; background: transparent; box-shadow: none; }
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary']:is(:hover:not(:disabled), [aria-expanded='true']) { background: var(--glass-pressed); }
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-active] { background: var(--accent-soft); }
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-off] { background: var(--danger-soft); }
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { border-radius: var(--radius-lg); }
 
 /* ---- chat and people ---------------------------------------------------------------------------------------- */
 /* Wide screens: a floating inset glass panel beside the stage. */

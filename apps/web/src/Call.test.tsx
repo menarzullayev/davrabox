@@ -228,7 +228,7 @@ describe('Call with a fake room', () => {
     await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
     expect(room().connect).toHaveBeenCalledWith('wss://x', 'tok', undefined);
     expect(document.querySelectorAll('.grid .tile[data-identity]')).toHaveLength(1);
-    expect(screen.getByTestId('role-badge').textContent).toBe('Host');
+    expect(screen.getByTestId('lock')).toBeTruthy(); // host tools, no role badge
     expect(screen.getByTestId('count').textContent).toBe('1');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Weekly sync');
   });
@@ -502,8 +502,7 @@ describe('Call with a fake room', () => {
     (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'cohost' });
     render(<Call join={{ ...join, isHost: false }} code="1" getToken={async () => 'jwt'} lang="en" onLeave={vi.fn()} />);
     await flush();
-    await waitFor(() => expect(screen.getByTestId('role-badge').textContent).toBe('Co-host'));
-    expect(screen.getByTestId('lock')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('lock')).toBeTruthy());
     (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'host' });
   });
 
@@ -630,7 +629,7 @@ describe('recording in the call', () => {
   it('shows no record control when recording is not available on the server', async () => {
     mount();
     await flush();
-    await waitFor(() => expect(screen.getByTestId('role-badge')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('lock')).toBeTruthy());
     expect(screen.queryByTestId('record')).toBeNull();
   });
 });
