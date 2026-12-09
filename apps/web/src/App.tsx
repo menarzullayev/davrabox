@@ -94,7 +94,7 @@ export function App() {
   });
   // A passcode in the join link ("put the passcode in the link"), offered in the join form.
   // Read before the join parameter is dropped from the address bar; kept in memory only (never in browser storage).
-  const [pendingPwd] = useState(() => LINK_PASSCODE ?? '');
+  const [pendingPwd, setPendingPwd] = useState(() => LINK_PASSCODE ?? '');
   const [err, setErr] = useState<Key | null>(null);
   // Organization join rules (settings package): the notice to accept, and waiting while the host has not started.
   const [notice, setNotice] = useState<{ text: string; retry: () => void } | null>(null);
@@ -115,8 +115,10 @@ export function App() {
   const section = sectionFromPath(loc.path);
 
   useEffect(() => {
-    currentUser()
+    // A link's passcode rides through the sign-in round trip in the OIDC state (removed when the sign-in completes).
+    currentUser({ beforeSilent: () => rememberReturnPath(location.pathname), urlState: LINK_PASSCODE ?? undefined })
       .then((u) => {
+        if (u?.url_state && !LINK_PASSCODE) setPendingPwd(u.url_state);
         // The Keycloak redirect always lands on /app: go back to the page the person was headed to (admin or a section).
         const headed = u ? consumeReturnPath() : null;
         if (headed) navigate(headed, { replace: true });
@@ -505,7 +507,7 @@ export function App() {
         onSignIn={() => {
           rememberReturnPath(location.pathname);
           setAuthNotice(null);
-          signIn({ lang }).catch(() => setAuthNotice('authSignInFailed'));
+          signIn({ lang, urlState: pendingPwd || undefined }).catch(() => setAuthNotice('authSignInFailed'));
         }}
         initialCode={pendingCode}
         onGuestJoin={doGuestJoin}
@@ -518,7 +520,7 @@ export function App() {
           }
           rememberReturnPath(location.pathname);
           setAuthNotice(null);
-          signIn({ lang }).catch(() => setAuthNotice('authSignInFailed'));
+          signIn({ lang, urlState: pendingPwd || undefined }).catch(() => setAuthNotice('authSignInFailed'));
         }}
       />
       </>

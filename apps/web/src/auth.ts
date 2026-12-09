@@ -28,8 +28,9 @@ export const manager = new UserManager({
  * Starts the sign-in redirect in the language the user already sees in the app (saved choice, else the device language), so the
  * identity provider's page does not fall back to its own default. `ui_locales` is the standard OIDC parameter Keycloak reads.
  */
-export function signIn(opts: { lang?: Lang; loginHint?: string; idpHint?: 'google' | 'microsoft' } = {}): Promise<void> {
+export function signIn(opts: { lang?: Lang; loginHint?: string; idpHint?: 'google' | 'microsoft'; urlState?: string } = {}): Promise<void> {
   return manager.signinRedirect({
+    ...(opts.urlState ? { url_state: opts.urlState } : {}),
     ...(opts.loginHint ? { login_hint: opts.loginHint } : {}),
     // kc_idp_hint skips Keycloak's own form and goes straight to Google / Microsoft (sign-up page buttons, decision 4).
     extraQueryParams: { ui_locales: opts.lang ?? detectLang(), ...(opts.idpHint ? { kc_idp_hint: opts.idpHint } : {}) },
@@ -100,22 +101,88 @@ export async function freshToken(): Promise<string> {
   return u.access_token;
 }
 
+/**
+ * "This browser has signed in before" (no token, just a flag in localStorage). The tokens stay per tab (sessionStorage), so
+ * a new tab or a reopened browser has none; with this flag the app asks the identity provider once, without any page
+ * (prompt=none), and the person is back in at once while the identity provider's session lasts. Cleared on sign-out.
+ */
+export const SSO_HINT = 'davra.signedIn';
+/** Set in the tab for the one silent attempt, so a refused or failed attempt never loops. */
+export const SSO_TRIED = 'davra.ssoTried';
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+function safeLocal(): Store | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remembers (or forgets) that this browser has a signed-in account. */
+export function rememberSignedIn(on: boolean, store: Store | undefined = safeLocal()): void {
+  try {
+    if (on) store?.setItem(SSO_HINT, '1');
+    else store?.removeItem(SSO_HINT);
+  } catch {
+    /* storage unavailable: the sign-in button still works */
+  }
+}
+
+/** True once per tab when this browser signed in before: try the silent sign-in now. Marks the attempt as made. */
+export function takeSilentAttempt(local: Store | undefined = safeLocal(), session: Store | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage): boolean {
+  try {
+    if (!local || !session || local.getItem(SSO_HINT) !== '1' || session.getItem(SSO_TRIED) === '1') return false;
+    session.setItem(SSO_TRIED, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Identity-provider answers to prompt=none that only mean "a person has to sign in": the sign-in screen, no error notice. */
+export function isSilentRefusal(e: unknown): boolean {
+  const code = (e as { error?: unknown } | null)?.error;
+  return typeof code === 'string' && /^(login_required|interaction_required|consent_required|account_selection_required)$/.test(code);
+}
+
+manager.events.addUserLoaded(() => rememberSignedIn(true));
+manager.events.addUserUnloaded(() => rememberSignedIn(false));
+
 let pending: Promise<User | null> | null = null;
 
 /**
- * Completes the redirect callback if present and returns the current user, if any.
+ * Completes the redirect callback if present and returns the current user, if any. With no stored user in a browser that
+ * signed in before, starts the silent sign-in instead (the page leaves; the returned promise does not settle).
+ * `beforeSilent` runs first (remember where the person was headed); `urlState` travels through the round trip.
  * Single-flight: an authorization code is one-time, so a second concurrent call
  * (React StrictMode runs effects twice in development) must reuse the first result.
  */
-export function currentUser(): Promise<User | null> {
+export function currentUser(opts: { beforeSilent?: () => void; urlState?: string } = {}): Promise<User | null> {
   pending ??= (async () => {
     const params = new URLSearchParams(location.search);
-    if (params.has('code') && params.has('state')) {
-      const user = await manager.signinRedirectCallback();
-      history.replaceState({}, document.title, location.pathname); // drop code/state from the URL
-      return user;
+    if (params.has('state') && (params.has('code') || params.has('error'))) {
+      try {
+        const user = await manager.signinRedirectCallback();
+        rememberSignedIn(true);
+        return user;
+      } catch (e) {
+        // The silent attempt found no session at the identity provider: show the sign-in screen as on a first visit.
+        if (isSilentRefusal(e)) {
+          rememberSignedIn(false);
+          return null;
+        }
+        throw e;
+      } finally {
+        history.replaceState({}, document.title, location.pathname); // drop code/state from the URL
+      }
     }
-    return restoreUser(manager);
+    const user = await restoreUser(manager);
+    if (user || !takeSilentAttempt()) return user;
+    opts.beforeSilent?.();
+    await manager.signinRedirect({ prompt: 'none', extraQueryParams: { ui_locales: detectLang() }, ...(opts.urlState ? { url_state: opts.urlState } : {}) });
+    return new Promise<User | null>(() => undefined); // the browser is on its way to the identity provider
   })();
   return pending;
 }
