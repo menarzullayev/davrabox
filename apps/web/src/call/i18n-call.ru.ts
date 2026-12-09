@@ -99,4 +99,5 @@ export const callRu: Record<CallKey, string> = {
   clReadyTitle: 'Встреча началась',
   clReadyLead: 'Отправьте ссылку коллегам: они подключатся одним нажатием.',
   clInvitePeople: 'Пригласить участников',
+  clChatEmptyHint: 'Напишите первое сообщение — его увидят все.',
 };

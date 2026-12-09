@@ -99,4 +99,5 @@ export const callEn: Record<CallKey, string> = {
   clReadyTitle: 'Your meeting has started',
   clReadyLead: 'Send the link to your colleagues: they join with one tap.',
   clInvitePeople: 'Invite people',
+  clChatEmptyHint: 'Write the first message — everyone will see it.',
 };

@@ -98,6 +98,7 @@ export const callUz = {
   clReadyTitle: 'Uchrashuv boshlandi',
   clReadyLead: 'Havolani hamkasblaringizga yuboring: ular bir bosishda qo‘shiladi.',
   clInvitePeople: 'Odam taklif qilish',
+  clChatEmptyHint: 'Birinchi xabarni yozing — uni hamma ko‘radi.',
 } as const;
 
 export type CallKey = keyof typeof callUz;

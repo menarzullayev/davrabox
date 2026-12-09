@@ -2,7 +2,7 @@ import { formatFileSize } from './fileSize';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { MAX_CHAT_LENGTH } from '../signals';
-import { Avatar, Badge, Button, IconButton, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
+import { Avatar, Badge, Button, IconButton, IconChat, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
 import { fmt } from './announcer';
 import { ChatImage, isPreviewable } from './ChatImage';
 import { InviteBlock, type InviteInfo } from './InviteBlock';
@@ -84,10 +84,16 @@ export function ChatPanel(p: ChatPanelProps) {
     <Drawer id="dv-chat" label={t(lang, 'chat')} title={t(lang, 'chat')} onClose={p.onClose} lang={lang} testId="chat-panel">
       {/* role=log without aria-live: new lines are announced by the debounced live region, not line by line. */}
       <div className="chat-lines dv-lines" data-testid="chat-lines" ref={list} onScroll={(e) => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }} role="log" aria-live="off" tabIndex={0} aria-label={t(lang, 'chat')}>
-        {p.lines.length === 0 ? <p className="dv-empty">{t(lang, 'clChatEmpty')}</p> : null}
+        {p.lines.length === 0 ? (
+          <div className="dv-chat-empty">
+            <span className="dv-chat-empty__icon" aria-hidden="true"><IconChat size={22} /></span>
+            <p className="dv-empty">{t(lang, 'clChatEmpty')}</p>
+            <p className="dv-chat-empty__hint">{t(lang, 'clChatEmptyHint')}</p>
+          </div>
+        ) : null}
         {p.lines.map((l) => (
           <div className={`chat-line dv-line${l.mine ? ' mine' : ''}`} key={l.id} data-testid="chat-line">
-            <Avatar name={l.from} size={28} decorative />
+            {l.mine ? null : <Avatar name={l.from} size={28} decorative />}
             <div className="dv-line__body">
               <div className="dv-line__meta">
                 <strong>{l.from}</strong>
@@ -119,21 +125,23 @@ export function ChatPanel(p: ChatPanelProps) {
         }}
         className="chat-form dv-form"
       >
-        <Select label={t(lang, 'clChatTo')} value={p.target} onChange={(e) => p.onTarget(e.target.value)} data-testid="chat-target">
-          <option value="">{t(lang, 'toEveryone')}</option>
-          {p.others.map((o) => (
-            <option key={o.id} value={o.id}>{o.name}</option>
-          ))}
-        </Select>
+        <div className="dv-form__to">
+          <Select label={t(lang, 'clChatTo')} value={p.target} onChange={(e) => p.onTarget(e.target.value)} data-testid="chat-target">
+            <option value="">{t(lang, 'toEveryone')}</option>
+            {p.others.map((o) => (
+              <option key={o.id} value={o.id}>{o.name}</option>
+            ))}
+          </Select>
+        </div>
         {p.blocked ? <p className="dv-empty" data-testid="chat-blocked" role="status">{p.blocked}</p> : null}
         {p.noFiles ? <p className="dv-empty" data-testid="e2ee-nofiles">{t(lang, p.guest ? 'hGuestNoFiles' : 'e2eeNoFiles')}</p> : null}
         <div className="dv-form__row">
           {p.noFiles ? null : (
             <>
               <input ref={fileInput} type="file" hidden onChange={(e) => { p.onAttach(e.target.files?.[0]); e.target.value = ''; }} data-testid="file-input" />
-              <IconButton label={t(lang, 'attach')} icon={<IconPaperclip size={18} />} variant="secondary" tooltip={false} onClick={() => pick('')} data-testid="attach" />
+              <IconButton label={t(lang, 'attach')} icon={<IconPaperclip size={18} />} variant="ghost" tooltip={false} onClick={() => pick('')} data-testid="attach" />
               {/* On a phone this opens the gallery or the camera straight away (decision 53): the same hidden input, limited to pictures. */}
-              <IconButton label={t(lang, 'attachPhoto')} icon={<IconImage size={18} />} variant="secondary" tooltip={false} onClick={() => pick('image/*')} data-testid="attach-photo" />
+              <IconButton label={t(lang, 'attachPhoto')} icon={<IconImage size={18} />} variant="ghost" tooltip={false} onClick={() => pick('image/*')} data-testid="attach-photo" />
             </>
           )}
           <input

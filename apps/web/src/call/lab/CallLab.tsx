@@ -149,6 +149,10 @@ export default function CallLab() {
         lang={lang}
         title="Choraklik hisobot yig‘ilishi"
         connected={connected}
+        activities={{ polls: 1, qa: 0, board: false }}
+        onBackground={() => undefined}
+        pip={{ active: false, onToggle: () => undefined }}
+        devices={{ list: async (k) => (k === 'audioinput' ? [{ id: 'm', label: 'Mikrofon (USB)' }] : k === 'videoinput' ? [{ id: 'c', label: 'HD kamera' }] : [{ id: 's', label: 'Karnay' }]), active: () => undefined, pick: async () => undefined, canPickSpeaker: true }}
         invite={{ code: '308 1234 5678', title: 'Choraklik hisobot', link: () => `${location.origin}/j/30812345678`, copyLink: async () => true, copyCode: async () => true }}
         reconnecting={q.get('reconnecting') === '1'}
         quality={quality}
