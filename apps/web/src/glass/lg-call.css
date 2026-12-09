@@ -61,6 +61,12 @@
 :root[data-style='liquid-glass'] .dv-controls .dv-toolbar { pointer-events: auto; }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { min-width: 3.25rem; min-height: 3.25rem; }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='danger'] { min-width: 4rem; }
+/* Inside the capsule the controls have no ring of their own: one calm row, a tint only on hover, when open or when on. */
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'] { border-color: transparent; background: transparent; box-shadow: none; }
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary']:is(:hover:not(:disabled), [aria-expanded='true']) { background: var(--glass-pressed); }
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-active] { background: var(--accent-soft); }
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-off] { background: var(--danger-soft); }
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { border-radius: var(--radius-lg); }
 
 /* ---- chat and people ---------------------------------------------------------------------------------------- */
 /* Wide screens: a floating inset glass panel beside the stage. */

@@ -579,6 +579,16 @@
   .dv-ctl[data-testid='people-toggle'] .dv-ctl__badge { background: var(--gold); color: var(--text-on-gold); }
   /* Tablet widths show the short labels too: a narrower text column keeps every button on one row. */
   @media (max-width: 1279px) { .dv-ctl__text { max-width: 6.5em; } }
+  /* Computers: every control the same width (icon above, its name below), Leave a little wider (owner request 2026-12-09). */
+  @media (min-width: 640px) {
+    .dv-toolbar .dv-ctl { flex: none; width: 4.75rem; min-width: 4.75rem; --btn-px: 0; }
+    .dv-toolbar .dv-ctl .dv-ctl__text { max-width: 100%; }
+    .dv-toolbar .dv-ctl[data-variant='danger'] { width: 5.5rem; min-width: 5.5rem; }
+  }
+  @media (min-width: 640px) and (max-width: 1279px) {
+    .dv-toolbar .dv-ctl { width: 4rem; min-width: 4rem; }
+    .dv-toolbar .dv-ctl[data-variant='danger'] { width: 4.75rem; min-width: 4.75rem; }
+  }
 
   .dv-reactions { display: flex; gap: var(--space-1); padding: 2px; }
   .dv-emoji {

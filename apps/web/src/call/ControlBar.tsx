@@ -294,6 +294,7 @@ export function ControlBar(p: ControlBarProps) {
           <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, p.mic ? 'clActOff' : 'clActOn')}${waitExtra}`} icon={p.mic ? <IconMic /> : <IconMicOff />} showText={showText} off={!p.mic} softDisabled={p.connecting} shortcut={SHORTCUTS.mic} onClick={p.onMic} testId="mic" />
         )}
         <Ctl label={t(lang, 'camera')} extra={`, ${t(lang, p.cam ? 'clActOff' : 'clActOn')}${waitExtra}`} icon={p.cam ? <IconCamera /> : <IconCameraOff />} showText={showText} off={!p.cam} softDisabled={p.connecting} shortcut={SHORTCUTS.cam} onClick={p.onCam} testId="cam" />
+        <span className="dv-sep" aria-hidden="true" />
         {!compact && p.canShare ? (
           p.shareLocked && !p.sharing ? (
             <Ctl label={t(lang, 'share')} extra={`, ${t(lang, 'shareLockedLabel')}${waitExtra}`} icon={<IconScreenShare />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} softDisabled={p.connecting} onClick={p.onShare} testId="share" />
@@ -301,7 +302,6 @@ export function ControlBar(p: ControlBarProps) {
             <Ctl label={p.sharing ? t(lang, 'stopShare') : t(lang, 'share')} extra={waitExtra || undefined} icon={<IconScreenShare />} showText={showText} pressed={p.sharing} stateInLabel softDisabled={p.connecting} onClick={p.onShare} testId="share" />
           )
         ) : null}
-        <span className="dv-sep" aria-hidden="true" />
         <Ctl label={p.handUp ? t(lang, 'lowerHand') : t(lang, 'raiseHand')} extra={waitExtra || undefined} icon={<IconHand />} showText={showText} pressed={p.handUp} stateInLabel softDisabled={p.connecting} onClick={p.onHand} testId="hand" />
         {p.reactionsOff ? (
           // Turned off by the host: unavailable up front, with the reason in the name and the tooltip.
