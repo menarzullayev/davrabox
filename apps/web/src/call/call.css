@@ -95,6 +95,7 @@
   .dv-quality rect.off { fill: var(--border-strong); opacity: 0.45; }
   .dv-role { font-weight: var(--weight-semibold); }
   .dv-lock { min-height: 32px; }
+  .dv-lock--icon.dx-btn { padding-inline: 0; min-width: 2.25rem; justify-content: center; }
   /* Touch screens (tablets too, not only phones): a finger-sized lock button. */
   @media (pointer: coarse) { .dv-topbar .dv-lock.dx-btn[data-size='sm'] { min-width: var(--target-coarse); height: var(--target-coarse); min-height: var(--target-coarse); } }
 
@@ -420,8 +421,11 @@
   .dv-file .muted { color: var(--text-muted); white-space: nowrap; }
   /* Meeting timer and trial time left in the top bar (decision 56). */
   .dv-clock .dx-tabular, .dv-limit .dx-tabular { font-variant-numeric: tabular-nums; }
-  .dv-limit[data-state='warn'] { background: var(--warning-soft, var(--accent-soft)); color: var(--warning-fg, var(--text)); border-color: var(--warning, var(--border)); }
-  .dv-limit[data-state='urgent'], .dv-limit[data-state='over'] { background: var(--danger-soft, var(--surface-2)); color: var(--danger-fg, var(--danger)); border-color: var(--danger, var(--border)); font-weight: var(--weight-semibold); }
+  /* The time left sits inside the clock pill after a thin divider; the whole pill turns amber, then red. */
+  .dv-clock .dv-limit { display: inline-flex; align-items: center; margin-inline-start: var(--space-1); padding-inline-start: var(--space-2); border-inline-start: var(--border-w) solid var(--border); color: var(--text-muted); }
+  .dv-clock[data-state='warn'] { background: var(--warning-soft, var(--accent-soft)); color: var(--warning-fg, var(--text)); border-color: var(--warning, var(--border)); }
+  .dv-clock:is([data-state='urgent'], [data-state='over']) { background: var(--danger-soft, var(--surface-2)); color: var(--danger-fg, var(--danger)); border-color: var(--danger, var(--border)); font-weight: var(--weight-semibold); }
+  .dv-clock:not([data-state='ok']) .dv-limit { color: inherit; }
   /* Invite people and Devices in the More menu (decisions 57, 58). */
   .dv-invite { display: grid; gap: var(--space-2); }
   /* "Your meeting has started": its own slim row above the stage while the starter is alone, never over the video. */
@@ -458,7 +462,8 @@
   .dv-devices { display: grid; gap: var(--space-2); }
   .dv-devices__body { display: grid; gap: var(--space-3); padding-block: var(--space-2); }
   /* Phones: the top bar is full, so only the trial countdown (the part that matters) stays. */
-  @media (max-width: 479px) { .dv-clock { display: none; } }
+  /* Small phones: only the time left (a trial), else no clock at all. */
+  @media (max-width: 479px) { .dv-clock:not(:has(.dv-limit)) { display: none; } .dv-clock:has(.dv-limit) > :is(svg, [role='timer']) { display: none; } .dv-clock .dv-limit { margin: 0; padding: 0; border: 0; } }
   /* A shared picture in the chat (decision 53): a button around the thumbnail; the enlarged one sits in a dialog. */
   .chat-img { display: block; padding: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: none; cursor: zoom-in; overflow: hidden; max-width: 100%; }
   .chat-img img { display: block; max-width: 100%; max-height: 14rem; object-fit: cover; }
@@ -582,12 +587,14 @@
   /* Computers: every control the same width (icon above, its name below), Leave a little wider (owner request 2026-12-09). */
   @media (min-width: 640px) {
     .dv-toolbar .dv-ctl { flex: none; width: 4.75rem; min-width: 4.75rem; --btn-px: 0; }
-    .dv-toolbar .dv-ctl .dv-ctl__text { max-width: 100%; }
+    .dv-toolbar .dv-ctl .dx-btn__label { max-width: 100%; min-width: 0; }
+    .dv-toolbar .dv-ctl .dv-ctl__text { max-width: 100%; padding-inline: var(--space-1); box-sizing: border-box; }
     .dv-toolbar .dv-ctl[data-variant='danger'] { width: 5.5rem; min-width: 5.5rem; }
   }
+  /* Narrower screens: names are never cut; each control is as wide as its name, at least 4rem. */
   @media (min-width: 640px) and (max-width: 1279px) {
-    .dv-toolbar .dv-ctl { width: 4rem; min-width: 4rem; }
-    .dv-toolbar .dv-ctl[data-variant='danger'] { width: 4.75rem; min-width: 4.75rem; }
+    .dv-toolbar .dv-ctl { width: auto; min-width: 4rem; --btn-px: var(--space-1); }
+    .dv-toolbar .dv-ctl[data-variant='danger'] { width: auto; min-width: 4.75rem; }
   }
 
   .dv-reactions { display: flex; gap: var(--space-1); padding: 2px; }

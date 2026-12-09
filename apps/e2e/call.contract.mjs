@@ -125,7 +125,7 @@ const YOU = /\((You|Siz|Вы)\)/;
   // Co-host: lock and badge, but no co-host toggle.
   const { ctx, page } = await open('n=3&role=cohost');
   const items = await menuItems(page, 1);
-  check('a co-host has the lock and a co-host badge but cannot appoint co-hosts', (await count(page, tid('lock'))) === 1 && /co-host/i.test(await text(page, tid('role-badge'))) && !items.some((x) => /co-host/i.test(x)) && items.some((x) => /^Mute/.test(x)), items.join('|'));
+  check('a co-host has the lock but cannot appoint co-hosts (no role badge: owner request 2026-12-09)', (await count(page, tid('lock'))) === 1 && (await count(page, tid('role-badge'))) === 0 && !items.some((x) => /co-host/i.test(x)) && items.some((x) => /^Mute/.test(x)), items.join('|'));
   await ctx.close();
 }
 /** Opens the actions menu of the i-th tile and returns the item labels (the menu is closed again). */
