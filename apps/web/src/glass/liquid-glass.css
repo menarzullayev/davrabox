@@ -96,6 +96,8 @@
 }
 :root[data-style='liquid-glass'] :is(.dx-input, .dx-select__control):focus-visible { box-shadow: inset 0 0 0 calc(var(--border-w) * 2) var(--focus-ring); }
 :root[data-style='liquid-glass'] .dx-input[aria-invalid='true'] { box-shadow: inset 0 0 0 calc(var(--border-w) * 2) var(--danger); }
+/* The chat field sits inside a rounded row that shows the focus itself. */
+:root[data-style='liquid-glass'] .dv-form__row .dx-input:focus-visible { box-shadow: none; }
 :root[data-style='liquid-glass'] :is(.dx-seg, .dv-seg) { border-color: transparent; border-radius: var(--radius-pill); background: var(--surface-3); }
 :root[data-style='liquid-glass'] :is(.dx-seg__btn, .dv-seg__face) { border-radius: var(--radius-pill); }
 :root[data-style='liquid-glass'] .dx-seg__btn:is([aria-checked='true'], [aria-pressed='true']),

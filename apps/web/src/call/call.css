@@ -389,6 +389,15 @@
   .dv-line__meta strong { color: var(--text); }
   .dv-line .tag { margin: 0; }
   .dv-line .chat-text { color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* Chat, easier to read (owner request 2026-12-09): an empty state in the middle, own messages on the right. */
+  .dv-lines:has(> .dv-chat-empty) { align-content: center; }
+  .dv-chat-empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; }
+  .dv-chat-empty__icon { display: inline-grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+  .dv-chat-empty .dv-empty { padding: 0; color: var(--text); font-weight: var(--weight-semibold); }
+  .dv-chat-empty__hint { margin: 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); max-width: 16rem; }
+  .dv-line.mine { grid-template-columns: minmax(0, 1fr); justify-items: end; }
+  .dv-line.mine .dv-line__body { max-width: 85%; border-radius: var(--radius-lg) var(--space-1) var(--radius-lg) var(--radius-lg); }
+  .dv-line:not(.mine) .dv-line__body { justify-self: start; max-width: 100%; }
   .dv-file {
     display: inline-flex;
     align-items: center;
@@ -415,31 +424,34 @@
   .dv-limit[data-state='urgent'], .dv-limit[data-state='over'] { background: var(--danger-soft, var(--surface-2)); color: var(--danger-fg, var(--danger)); border-color: var(--danger, var(--border)); font-weight: var(--weight-semibold); }
   /* Invite people and Devices in the More menu (decisions 57, 58). */
   .dv-invite { display: grid; gap: var(--space-2); }
-  /* "Your meeting has started": a card at the stage's top-left while the starter is alone (owner request 2026-12-09). */
+  /* "Your meeting has started": its own slim row above the stage while the starter is alone, never over the video. */
   .dv-ready {
-    position: absolute;
-    top: var(--space-3);
-    left: var(--space-3);
-    z-index: 19;
+    flex: none;
     box-sizing: border-box;
-    width: min(21rem, calc(100% - 2 * var(--space-3)));
-    max-height: calc(100% - 2 * var(--space-3));
-    overflow: auto;
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-2) var(--space-3) 0;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
     border: var(--border-w) solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface-2);
     color: var(--text);
-    box-shadow: var(--shadow-2);
   }
-  .dv-ready__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-  .dv-ready__title { margin: 0; font-size: var(--text-lg); line-height: var(--leading-sm); font-weight: var(--weight-semibold); }
+  .dv-ready { flex-wrap: wrap; row-gap: var(--space-2); }
+  .dv-ready__text { flex: 1 1 14rem; min-width: 0; display: grid; gap: var(--space-1); }
+  .dv-ready__title { margin: 0; font-size: var(--text-md, var(--text-base)); line-height: var(--leading-sm); font-weight: var(--weight-semibold); }
   .dv-ready__lead { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
-  .dv-ready .dv-invite--compact .dv-pop__note { margin: 0; }
-  /* Phones: the card sits across the top so the tiles stay visible under it. */
-  @media (max-width: 639px) { .dv-ready { left: 50%; transform: translateX(-50%); width: calc(100% - 2 * var(--space-3)); } }
+  .dv-ready .dv-invite--compact { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+  .dv-ready .dv-invite--compact .dv-pop__note { margin: 0; white-space: nowrap; }
+  /* Phones: text above, the code and the button below it. */
+  @media (max-width: 639px) {
+    .dv-ready { position: relative; padding: var(--space-3); }
+    .dv-ready__text { flex-basis: 100%; padding-inline-end: var(--space-8, 2.5rem); }
+    .dv-ready__lead { display: none; }
+    .dv-ready > .dx-tip { position: absolute; top: var(--space-1); right: var(--space-1); }
+    .dv-ready .dv-invite--compact { order: 2; flex: 1 1 100%; justify-content: space-between; flex-wrap: wrap; }
+  }
   .dv-roster__invite { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); }
   .dv-roster__invite > summary { cursor: pointer; font-weight: var(--weight-semibold); padding-block: var(--space-1); }
   .dv-roster__invite[open] > summary { margin-bottom: var(--space-2); }
@@ -456,6 +468,15 @@
   /* Attach, Photo, the message box and Send on one line (the message box takes what is left; a fourth item used to wrap to a second row). */
   .dv-form__row { display: flex; align-items: center; gap: var(--space-2); }
   .dv-form__row .dx-input { flex: 1 1 auto; min-width: 0; }
+  /* "To" on one short row; the attach buttons, the text and Send in one rounded field. */
+  .dv-form__to .dx-field { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2); }
+  .dv-form__to .dx-field__label { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
+  .dv-form__row { gap: var(--space-1); padding: var(--space-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-pill, 999rem); background: var(--surface-1); }
+  .dv-form__row:focus-within { border-color: var(--focus-ring); }
+  .dv-form .dv-form__row .dx-input,
+  .dv-form .dv-form__row .dx-input:hover,
+  .dv-form .dv-form__row .dx-input:focus,
+  .dv-form .dv-form__row .dx-input:focus-visible { border-color: transparent; background: transparent; box-shadow: none; outline: none; padding-inline: var(--space-2); }
   .dv-form input[hidden] { display: none; }
 
   .dv-roster { display: grid; align-content: start; gap: 2px; margin: 0; padding: var(--space-2); list-style: none; overflow: auto; }
@@ -613,6 +634,16 @@
   .dv-more__lbl { display: inline-flex; align-items: center; gap: var(--space-2); }
   .dv-more__info { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); border: var(--border-w) solid var(--border); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); }
   .dv-more__info strong { display: block; color: var(--text); font-weight: var(--weight-semibold); }
+  /* The More menu, compact (owner request 2026-12-09): wider on a computer, tools in two columns, the invite on one row. */
+  .dv-pop.dv-more { gap: var(--space-2); }
+  @media (min-width: 640px) { .dv-pop.dv-more { width: min(26rem, calc(100vw - 2rem)); } }
+  .dv-more__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dv-more .dv-more__appearance { padding-top: var(--space-1); }
+  .dv-more .dv-more__appearance-title { min-height: 2.25rem; }
+  .dv-more .dv-devices:not([open]) { gap: 0; }
+  .dv-more .dv-invite--compact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: var(--border-w) solid var(--border); }
+  .dv-more .dv-invite--compact .dv-pop__note { margin: 0; }
+  .dv-more .dv-devices.dv-more__appearance[open] > .dv-more__appearance-title svg { transform: rotate(180deg); }
 
   /* ---- motion ---------------------------------------------------------------------------------------------- */
   @keyframes dv-in { from { opacity: 0; } to { opacity: 1; } }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t, type Lang } from '../i18n';
-import { Alert, Select } from '../ui';
+import { Alert, IconChevronDown, Select } from '../ui';
 
 export type DeviceKind = 'audioinput' | 'videoinput' | 'audiooutput';
 
@@ -57,8 +57,11 @@ export function DeviceBlock({ lang, devices }: { lang: Lang; devices: DevicesCon
     ) : null;
   if (!lists.audioinput.length && !lists.videoinput.length && !lists.audiooutput.length) return null;
   return (
-    <details className="dv-devices" data-testid="devices">
-      <summary className="dv-more__appearance-title">{t(lang, 'clDevTitle')}</summary>
+    <details className="dv-devices dv-more__appearance" data-testid="devices">
+      <summary className="dv-more__appearance-title">
+        <span>{t(lang, 'clDevTitle')}</span>
+        <IconChevronDown size={18} />
+      </summary>
       <div className="dv-devices__body">
         {row('audioinput', t(lang, 'clDevMic'), 'dev-mic')}
         {row('videoinput', t(lang, 'clDevCam'), 'dev-cam')}

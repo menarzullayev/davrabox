@@ -167,6 +167,7 @@ export function CallView(p: CallViewProps) {
               </Alert>
             </div>
           ) : null}
+          {showReady && p.invite ? <ReadyCard lang={lang} invite={p.invite} onClose={() => setReadyClosed(true)} /> : null}
           <div className="dv-stagebox">
           <Stage
             lang={lang}
@@ -219,7 +220,6 @@ export function CallView(p: CallViewProps) {
             ) : null}
             {p.notices}
           </div>
-          {showReady && p.invite ? <ReadyCard lang={lang} invite={p.invite} onClose={() => setReadyClosed(true)} /> : null}
           {p.manage && p.panel !== 'people' ? <RequestsTray lang={lang} requests={p.requests} onDecide={p.onDecide} /> : null}
           </div>
         </main>

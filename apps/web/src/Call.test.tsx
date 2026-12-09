@@ -58,6 +58,7 @@ vi.mock('livekit-client', async () => {
     },
     Track: { Source: { Camera: 'camera', Microphone: 'microphone', ScreenShare: 'screen_share' } },
     ConnectionQuality: { Excellent: 'excellent', Good: 'good', Poor: 'poor', Lost: 'lost', Unknown: 'unknown' },
+    VideoPresets: Object.fromEntries(['h180', 'h360', 'h720', 'h1080'].map((k) => [k, { resolution: { width: 1, height: Number(k.slice(1)) } }])),
     __FakeParticipant: FakeParticipant,
     DisconnectReason: { CLIENT_INITIATED: 1, ROOM_DELETED: 5 },
   };

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { telegramShareUrl } from '../home/copyLink';
 import { InviteBlock, ReadyCard, type InviteInfo } from './InviteBlock';
@@ -17,22 +17,22 @@ describe('sending the meeting link from inside the call (owner request 2026-12-0
     expect(u.searchParams.get('text')).toBe('Join the meeting: Planning');
   });
 
-  it('"Send via Telegram" opens Telegram on the press, and the key never sits in the page', () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    const { container } = render(<InviteBlock lang="en" invite={invite()} />);
+  it('offers one button only: copy the link; the key never sits in the page', async () => {
+    const inv = invite();
+    const { container } = render(<InviteBlock lang="en" invite={inv} />);
     expect(container.innerHTML).not.toContain('SECRETKEY');
-    fireEvent.click(screen.getByTestId('invite-telegram'));
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(String(open.mock.calls[0]![0])).toContain(encodeURIComponent(LINK));
-    open.mockRestore();
+    expect(screen.queryByTestId('invite-telegram')).toBeNull();
+    expect(screen.queryByTestId('invite-share')).toBeNull();
+    expect(container.querySelectorAll('button')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('invite-copy-link'));
+    await waitFor(() => expect(inv.copyLink).toHaveBeenCalledTimes(1));
   });
 
-  it('the "meeting has started" card offers copy and Telegram, and closes', () => {
+  it('the "meeting has started" row offers copy, and closes', () => {
     const onClose = vi.fn();
     render(<ReadyCard lang="en" invite={invite()} onClose={onClose} />);
     expect(screen.getByRole('heading', { name: 'Your meeting has started' })).toBeTruthy();
     expect(screen.getByTestId('invite-copy-link')).toBeTruthy();
-    expect(screen.getByTestId('invite-telegram')).toBeTruthy();
     fireEvent.click(screen.getByTestId('ready-close'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });

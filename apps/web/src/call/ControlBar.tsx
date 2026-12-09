@@ -379,8 +379,7 @@ export function ControlBar(p: ControlBarProps) {
 
       <Popover open={open === 'more'} anchorRef={moreBtn} onClose={close} align="end" role="group" aria-label={t(lang, 'clMoreTitle')} sheet={{ title: t(lang, 'clMoreTitle'), closeLabel: t(lang, 'uiClose') }}>
         <div ref={moreBox} className="dv-pop dv-more">
-          {p.invite ? <InviteBlock lang={lang} invite={p.invite} /> : null}
-          {p.devices ? <DeviceBlock lang={lang} devices={p.devices} /> : null}
+          {p.invite ? <InviteBlock lang={lang} invite={p.invite} compact /> : null}
           {compact && p.canShare ? (
             <Button variant="secondary" icon={p.shareLocked && !p.sharing ? <IconLock size={18} /> : <IconScreenShare size={18} />} fullWidth data-testid="share" data-active={p.sharing ? '' : undefined} aria-disabled={p.connecting || undefined} onClick={() => { p.onShare(); close(); }}>
               {p.sharing ? t(lang, 'stopShare') : p.shareLocked ? t(lang, 'shareLockedLabel') : t(lang, 'share')}
@@ -408,47 +407,32 @@ export function ControlBar(p: ControlBarProps) {
           ) : null}
           {compact ? <LayoutSwitch lang={lang} value={p.layout} onChange={(m) => p.onLayout(m)} name="dv-layout-m" /> : null}
           {compact && p.fallback ? <p className="dv-pop__note">{t(lang, hintKey(p.fallback))}</p> : null}
-          {p.recording?.onToggle ? (
-            <>
-              {p.recording.e2ee ? <p className="dv-pop__note" data-testid="rec-e2ee-note">{t(lang, 'clRecE2ee')}</p> : <p className="dv-pop__note">{t(lang, 'clRecConsentNote')}</p>}
-              <RecordingList lang={lang} items={p.recording.items ?? []} onDownload={p.recording.onDownload} />
-            </>
-          ) : null}
-          {p.guests ? <GuestModeSelect lang={lang} value={p.guests.value} max={p.guests.max} onChange={(m) => p.guests?.onChange(m)} testId="more-guests" /> : null}
-          <details className="dv-more__appearance" data-testid="more-appearance" onToggle={() => window.dispatchEvent(new Event('resize'))}>
-            <summary className="dv-more__appearance-title">
-              <span>{t(lang, 'clAppearance')}</span>
-              <IconChevronDown size={18} />
-            </summary>
-            <div className="dv-more__appearance-body">
-              <AppearanceFields lang={lang} />
-            </div>
-          </details>
-          {p.activities ? (
-            <div className="dv-more__acts">
-              <Button variant="secondary" icon={<IconPoll size={18} />} fullWidth data-testid="polls-toggle" aria-pressed={p.panel === 'polls'} onClick={() => { p.onPanel(p.panel === 'polls' ? null : 'polls'); close(); }}>
-                {t(lang, 'pollTitle')}
-                {p.activities.polls ? <span className="dv-more__count" data-testid="polls-badge">{p.activities.polls}</span> : null}
-              </Button>
-              <Button variant="secondary" icon={<IconQuestion size={18} />} fullWidth data-testid="qa-toggle" aria-pressed={p.panel === 'qa'} onClick={() => { p.onPanel(p.panel === 'qa' ? null : 'qa'); close(); }}>
-                {t(lang, 'qaTitle')}
-                {p.activities.qa ? <span className="dv-more__count" data-testid="qa-badge">{p.activities.qa}</span> : null}
-              </Button>
-              <Button variant="secondary" icon={<IconWhiteboard size={18} />} fullWidth data-testid="board-toggle" aria-pressed={p.panel === 'board'} onClick={() => { p.onPanel(p.panel === 'board' ? null : 'board'); close(); }}>
-                {t(lang, 'wbTitle')}
-                {p.activities.board ? <span className="dv-more__dot" aria-hidden="true" /> : null}
-              </Button>
-            </div>
-          ) : null}
-          {p.onBackground || p.pip ? (
-            <div className="dv-more__acts">
+          {p.activities || p.onBackground || p.pip ? (
+            // One two-column grid of the call's tools, so the menu stays short (owner request 2026-12-09).
+            <div className="dv-more__acts dv-more__grid">
+              {p.activities ? (
+                <>
+                  <Button variant="secondary" size="sm" icon={<IconPoll size={18} />} fullWidth data-testid="polls-toggle" aria-pressed={p.panel === 'polls'} onClick={() => { p.onPanel(p.panel === 'polls' ? null : 'polls'); close(); }}>
+                    {t(lang, 'pollTitle')}
+                    {p.activities.polls ? <span className="dv-more__count" data-testid="polls-badge">{p.activities.polls}</span> : null}
+                  </Button>
+                  <Button variant="secondary" size="sm" icon={<IconQuestion size={18} />} fullWidth data-testid="qa-toggle" aria-pressed={p.panel === 'qa'} onClick={() => { p.onPanel(p.panel === 'qa' ? null : 'qa'); close(); }}>
+                    {t(lang, 'qaTitle')}
+                    {p.activities.qa ? <span className="dv-more__count" data-testid="qa-badge">{p.activities.qa}</span> : null}
+                  </Button>
+                  <Button variant="secondary" size="sm" icon={<IconWhiteboard size={18} />} fullWidth data-testid="board-toggle" aria-pressed={p.panel === 'board'} onClick={() => { p.onPanel(p.panel === 'board' ? null : 'board'); close(); }}>
+                    {t(lang, 'wbTitle')}
+                    {p.activities.board ? <span className="dv-more__dot" aria-hidden="true" /> : null}
+                  </Button>
+                </>
+              ) : null}
               {p.onBackground ? (
-                <Button variant="secondary" icon={<IconImage size={18} />} fullWidth data-testid="bg-open" disabled={!p.cam} onClick={() => { close(); p.onBackground?.(); }}>
+                <Button variant="secondary" size="sm" icon={<IconImage size={18} />} fullWidth data-testid="bg-open" disabled={!p.cam} onClick={() => { close(); p.onBackground?.(); }}>
                   {t(lang, 'fxBackground')}
                 </Button>
               ) : null}
               {p.pip ? (
-                <Button variant="secondary" icon={<IconPip size={18} />} fullWidth data-testid="pip" aria-pressed={p.pip.active} onClick={() => { close(); p.pip?.onToggle(); }}>
+                <Button variant="secondary" size="sm" icon={<IconPip size={18} />} fullWidth data-testid="pip" aria-pressed={p.pip.active} onClick={() => { close(); p.pip?.onToggle(); }}>
                   {t(lang, 'pip')}
                 </Button>
               ) : null}
@@ -482,6 +466,23 @@ export function ControlBar(p: ControlBarProps) {
               />
             ) : null}
           </div>
+          {p.devices ? <DeviceBlock lang={lang} devices={p.devices} /> : null}
+          <details className="dv-more__appearance" data-testid="more-appearance" onToggle={() => window.dispatchEvent(new Event('resize'))}>
+            <summary className="dv-more__appearance-title">
+              <span>{t(lang, 'clAppearance')}</span>
+              <IconChevronDown size={18} />
+            </summary>
+            <div className="dv-more__appearance-body">
+              <AppearanceFields lang={lang} />
+            </div>
+          </details>
+          {p.recording?.onToggle ? (
+            <>
+              {p.recording.e2ee ? <p className="dv-pop__note" data-testid="rec-e2ee-note">{t(lang, 'clRecE2ee')}</p> : <p className="dv-pop__note">{t(lang, 'clRecConsentNote')}</p>}
+              <RecordingList lang={lang} items={p.recording.items ?? []} onDownload={p.recording.onDownload} />
+            </>
+          ) : null}
+          {p.guests ? <GuestModeSelect lang={lang} value={p.guests.value} max={p.guests.max} onChange={(m) => p.guests?.onChange(m)} testId="more-guests" /> : null}
           {compact ? null : <p className="dv-pop__note" data-testid="shortcuts-note">{t(lang, 'clShortcuts')}</p>}
           <div className="dv-more__info" data-testid="firewall-info">
             <IconShield size={16} />

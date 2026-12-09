@@ -9,7 +9,7 @@ import { copyJoinLink, fullJoinLink } from './home/copyLink';
 import { formatCode } from './home/logic';
 import { fileErrorKey } from './call/fileErrors';
 import { leaveNotice } from './call/disconnect';
-import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
+import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, VideoPresets, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
 import { t, type Key, type Lang } from './i18n';
 import { ApiError, api, type GuestMode, type JoinedResult } from './api';
 import { MAX_FILE_BYTES, cleanChatText, decode, encode, parseRoomRecording, parseRoomSpotlight, type Reaction, type Signal } from './signals';
@@ -50,6 +50,8 @@ const QUALITY: Record<string, Quality> = {
   [ConnectionQuality.Lost]: 'lost',
 };
 
+/** Desktop browsers send the camera in Full HD; phones (coarse pointer) stay at 720p to keep them cool and the battery up. */
+const CAMERA_HD = typeof matchMedia === 'function' && !matchMedia('(pointer: coarse)').matches;
 /** Re-renders the call screen when a participant's tracks, mute state or speaking state change. */
 function useParticipantEvents(participants: Participant[]): void {
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -273,6 +275,13 @@ export function Call({
         adaptiveStream: true,
         dynacast: true,
         audioCaptureDefaults: { noiseSuppression: true, echoCancellation: true, autoGainControl: true },
+        // A sharper camera (owner request 2026-12-09): Full HD where the camera offers it (720p on phones, which run hot),
+        // sent at up to 2.5 Mbit/s; the 360p and 720p layers keep small tiles and weak links smooth.
+        videoCaptureDefaults: { resolution: (CAMERA_HD ? VideoPresets.h1080 : VideoPresets.h720).resolution },
+        publishDefaults: {
+          videoEncoding: CAMERA_HD ? { maxBitrate: 2_500_000, maxFramerate: 30 } : { maxBitrate: 1_700_000, maxFramerate: 30 },
+          videoSimulcastLayers: CAMERA_HD ? [VideoPresets.h360, VideoPresets.h720] : [VideoPresets.h180, VideoPresets.h360],
+        },
         ...(e2ee?.options ?? {}),
       });
     } catch {
