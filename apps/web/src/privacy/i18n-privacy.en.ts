@@ -8,7 +8,7 @@ export const privacyEn: Record<keyof typeof privacyUz, string> = {
   privBackHome: 'SamMeet home',
   admPrivacy: 'Privacy',
   admPrivIntro:
-    'Download a person\'s personal data as a file, or erase their account. Erasing replaces the name and e-mail address with a neutral label, deletes the sign-in account and the files and recordings the person uploaded, and revokes their API keys. The audit log is kept but no longer points to the person. This cannot be undone.',
+    'Download a person’s data as a file, or erase their account for good. The same actions are in Users.',
   admPrivExport: 'Export data',
   admPrivErase: 'Erase',
   admPrivErased: 'Erased',

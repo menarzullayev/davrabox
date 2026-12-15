@@ -173,12 +173,12 @@ export function Encryption() {
   return (
     <section aria-labelledby="sec-encryption" data-testid="kms-section">
       <h2 id="sec-encryption" className="sec-title">{t(lang, 'admEncryption')}</h2>
-      <p className="muted">{t(lang, 'admEncIntro')}</p>
+      <p className="muted sec-lead">{t(lang, 'admEncIntro')}</p>
       <Status text={notice || jobText} />
       <ErrorBox text={err ?? jobErr} />
       {view === null && !err && <p className="muted" role="status">{t(lang, 'admEncLoading')}</p>}
       {view !== null && !view.configured && (
-        <div className="int-block">
+        <div className="int-block int-block--row">
           <p data-testid="kms-platform">{t(lang, 'admEncPlatform')}</p>
           <div className="toolbar">
             <Button type="button" variant="primary" onClick={() => setEditing(true)}>{t(lang, 'admEncConfigure')}</Button>
@@ -203,8 +203,10 @@ export function Encryption() {
               </>
             )}
           </dl>
-          <p>{tf(lang, 'admEncWrapped', { files: view.wrapped?.files ?? 0, recordings: view.wrapped?.recordings ?? 0 })}</p>
-          <p className="muted">{t(lang, 'admEncRewrapHint')}</p>
+          <p className="enc-wrapped">
+            {tf(lang, 'admEncWrapped', { files: view.wrapped?.files ?? 0, recordings: view.wrapped?.recordings ?? 0 })}
+            <span className="hint">{t(lang, 'admEncRewrapHint')}</span>
+          </p>
           <div className="toolbar">
             <Button type="button" onClick={() => void test()} disabled={busy || rewrapping}>{t(lang, 'admEncTest')}</Button>
             <Button type="button" onClick={() => setRewrapAsk('customer')} disabled={busy || rewrapping}>{t(lang, 'admEncRewrapTo')}</Button>

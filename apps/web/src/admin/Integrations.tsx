@@ -149,11 +149,14 @@ function ApiKeys() {
 
   return (
     <section aria-labelledby="sec-int-keys" className="int-block">
-      <h3 id="sec-int-keys" className="sub-title">{t(lang, 'admIntKeysTitle')}</h3>
-      <p className="muted">{t(lang, 'admIntKeysHint')}</p>
-      <div className="toolbar">
-        <Button type="button" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntKeyCreate')}</Button>
+      {/* Title and the block's main action share one line. */}
+      <div className="sec-head">
+        <h3 id="sec-int-keys" className="sub-title">{t(lang, 'admIntKeysTitle')}</h3>
+        <div className="toolbar">
+          <Button type="button" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntKeyCreate')}</Button>
+        </div>
       </div>
+      <p className="muted sec-lead">{t(lang, 'admIntKeysHint')}</p>
       <Status text={notice} />
       <ErrorBox text={err} />
       {items === null && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
@@ -459,11 +462,14 @@ function Webhooks() {
 
   return (
     <section aria-labelledby="sec-int-hooks" className="int-block">
-      <h3 id="sec-int-hooks" className="sub-title">{t(lang, 'admIntHooksTitle')}</h3>
-      <p className="muted">{t(lang, 'admIntHooksHint')}</p>
-      <div className="toolbar">
-        <Button type="button" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntHookCreate')}</Button>
+      {/* Title and the block's main action share one line. */}
+      <div className="sec-head">
+        <h3 id="sec-int-hooks" className="sub-title">{t(lang, 'admIntHooksTitle')}</h3>
+        <div className="toolbar">
+          <Button type="button" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntHookCreate')}</Button>
+        </div>
       </div>
+      <p className="muted sec-lead">{t(lang, 'admIntHooksHint')}</p>
       <Status text={notice} />
       <ErrorBox text={err} />
       {items === null && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
