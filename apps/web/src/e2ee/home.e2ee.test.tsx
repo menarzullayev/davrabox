@@ -50,7 +50,7 @@ describe('the new-meeting dialog', () => {
     await openDialog();
     const toggle = screen.getByTestId('e2ee-toggle') as HTMLInputElement;
     expect(toggle.checked).toBe(false);
-    expect(screen.getByText(/Recording and file sharing are turned off/)).toBeTruthy();
+    expect(screen.getByText(/File sharing is turned off/)).toBeTruthy();
     expect(screen.getByText(/cannot be changed later/)).toBeTruthy();
   });
 
