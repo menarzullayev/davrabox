@@ -10,7 +10,7 @@ import { currentUser, freshToken, manager, renewAfterRefusal, signIn, takeReturn
 import { profileApiFor } from './profile/profileApi';
 import { setDisplay } from './profile/display';
 import { HostWait, JoinNotice } from './settings/JoinRules';
-import { passcodeFromLocation } from './home/link-passcode';
+import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
 import { ApiError } from './api';
 import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
 import { Call } from './Call';
@@ -93,7 +93,8 @@ export function App() {
     }
   });
   // A passcode in the join link ("put the passcode in the link"), offered in the join form.
-  // Read before the join parameter is dropped from the address bar; kept in memory only (never in browser storage).
+  // Read before the join parameter is dropped from the address bar; kept in memory, except while a sign-in redirect is away:
+  // then it is sealed in this tab and its key rides in the OIDC state (carryPasscode, a split secret).
   const [pendingPwd, setPendingPwd] = useState(() => LINK_PASSCODE ?? '');
   const [err, setErr] = useState<Key | null>(null);
   // Organization join rules (settings package): the notice to accept, and waiting while the host has not started.
@@ -115,10 +116,19 @@ export function App() {
   const section = sectionFromPath(loc.path);
 
   useEffect(() => {
-    // A link's passcode rides through the sign-in round trip in the OIDC state (removed when the sign-in completes).
-    currentUser({ beforeSilent: () => rememberReturnPath(location.pathname), urlState: LINK_PASSCODE ?? undefined })
-      .then((u) => {
-        if (u?.url_state && !LINK_PASSCODE) setPendingPwd(u.url_state);
+    // A link's passcode crosses the sign-in round trip as a split secret: sealed in this tab, its key in the OIDC state (a
+    // query parameter the servers see, useless without the tab's ciphertext).
+    currentUser({
+      beforeSilent: () => {
+        rememberReturnPath(location.pathname);
+        return carryPasscode(LINK_PASSCODE);
+      },
+    })
+      .then(async (u) => {
+        if (u?.url_state && !LINK_PASSCODE) {
+          const carried = await takeCarriedPasscode(u.url_state);
+          if (carried) setPendingPwd(carried);
+        }
         // The Keycloak redirect always lands on /app: go back to the page the person was headed to (admin or a section).
         const headed = u ? consumeReturnPath() : null;
         if (headed) navigate(headed, { replace: true });
@@ -507,7 +517,7 @@ export function App() {
         onSignIn={() => {
           rememberReturnPath(location.pathname);
           setAuthNotice(null);
-          signIn({ lang, urlState: pendingPwd || undefined }).catch(() => setAuthNotice('authSignInFailed'));
+          void carryPasscode(pendingPwd).then((urlState) => signIn({ lang, urlState }).catch(() => setAuthNotice('authSignInFailed')));
         }}
         initialCode={pendingCode}
         onGuestJoin={doGuestJoin}
@@ -520,7 +530,7 @@ export function App() {
           }
           rememberReturnPath(location.pathname);
           setAuthNotice(null);
-          signIn({ lang, urlState: pendingPwd || undefined }).catch(() => setAuthNotice('authSignInFailed'));
+          void carryPasscode(pendingPwd).then((urlState) => signIn({ lang, urlState }).catch(() => setAuthNotice('authSignInFailed')));
         }}
       />
       </>

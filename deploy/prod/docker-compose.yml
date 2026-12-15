@@ -67,8 +67,10 @@ services:
     image: ghcr.io/${GHCR_OWNER:-menarzullayev}/davrabox-api:${DAVRA_TAG:?set DAVRA_TAG}
     environment:
       NODE_ENV: production
+      # Only the application role, which row-level security binds to one organisation per transaction. The owner role
+      # (davra_admin, MIGRATE_DATABASE_URL) is given to the one-shot `migrate` job alone: the long-running, internet-facing
+      # process must not hold a credential that bypasses RLS (and, as superuser, can run programs in the database container).
       DATABASE_URL: postgres://davra_app:${APP_DB_PASSWORD}@postgres:5432/davra
-      MIGRATE_DATABASE_URL: postgres://davra_admin:${POSTGRES_PASSWORD}@postgres:5432/davra
       KEYCLOAK_ISSUER: https://${PUBLIC_HOST}/auth/realms/davrabox
       KEYCLOAK_JWKS_URL: http://keycloak:8080/auth/realms/davrabox/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_URL: http://keycloak:8080/auth

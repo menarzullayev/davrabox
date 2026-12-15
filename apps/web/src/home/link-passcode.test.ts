@@ -1,0 +1,58 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { carryPasscode, takeCarriedPasscode } from './link-passcode';
+
+function memoryStore(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+describe('carrying a link passcode across the sign-in redirect (split secret)', () => {
+  it('opens the passcode once with the key from the OIDC state, then forgets it', async () => {
+    const store = memoryStore();
+    const key = await carryPasscode('s3cret pass', store);
+    expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(JSON.stringify([...Array(store.length)].map((_, i) => store.getItem(store.key(i)!)))).not.toContain('s3cret');
+    expect(await takeCarriedPasscode(key, store)).toBe('s3cret pass');
+    expect(await takeCarriedPasscode(key, store)).toBeNull();
+  });
+
+  it('the key alone or a wrong key opens nothing', async () => {
+    const store = memoryStore();
+    const key = await carryPasscode('abcdef', store);
+    expect(await takeCarriedPasscode(key, memoryStore())).toBeNull();
+    const other = await carryPasscode('zzzzzz', memoryStore());
+    expect(await takeCarriedPasscode(other, store)).toBeNull();
+    expect(store.length).toBe(0);
+  });
+
+  it('carries nothing that is empty or malformed', async () => {
+    const store = memoryStore();
+    expect(await carryPasscode('', store)).toBeUndefined();
+    expect(await carryPasscode(null, store)).toBeUndefined();
+    expect(await carryPasscode('a\u0000b', store)).toBeUndefined();
+    expect(await carryPasscode('x'.repeat(65), store)).toBeUndefined();
+    expect(store.length).toBe(0);
+  });
+
+  it('survives storage that throws', async () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, removeItem: () => undefined, setItem: () => { throw new Error('denied'); } };
+    expect(await carryPasscode('abcdef', broken)).toBeUndefined();
+    expect(await takeCarriedPasscode('k', broken)).toBeNull();
+  });
+
+  it('only the carry key ever rides in the OIDC state', () => {
+    const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+    expect(app).not.toMatch(/urlState:\s*(pendingPwd|LINK_PASSCODE)/);
+    expect(app).toMatch(/carryPasscode\(pendingPwd\)\.then\(\(urlState\)/);
+  });
+});

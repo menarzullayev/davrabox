@@ -14,7 +14,7 @@
   "bruteForceProtected": true,
   "failureFactor": 5,
   "maxFailureWaitSeconds": 900,
-  "passwordPolicy": "length(12) and notUsername",
+  "passwordPolicy": "length(12) and maxLength(128) and notUsername and notEmail and passwordHistory(3)",
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,
@@ -49,7 +49,8 @@
       "implicitFlowEnabled": false,
       "protocol": "openid-connect",
       "redirectUris": [
-        "https://${PUBLIC_HOST}/*"
+        "https://${PUBLIC_HOST}/app",
+        "https://${PUBLIC_HOST}/app/*"
       ],
       "webOrigins": [
         "https://${PUBLIC_HOST}"
