@@ -15,7 +15,7 @@ const appUrl = resolveAppUrl(process.env.DAVRA_APP_URL);
 
 const config: CapacitorConfig = {
   appId: 'uz.davrabox.app',
-  appName: 'DavraBox',
+  appName: 'SamMeet',
   webDir: 'www', // offline placeholder only; the real UI is loaded from server.url
   server: {
     url: appUrl.toString(),

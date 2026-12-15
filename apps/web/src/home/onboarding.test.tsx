@@ -158,7 +158,7 @@ describe('home screen: card and reminder', () => {
 });
 
 describe('organisation set-up after a first Google/Microsoft sign-in', () => {
-  it('needsOrganization: only a token without a valid organisation or without a DavraBox role', () => {
+  it('needsOrganization: only a token without a valid organisation or without a SamMeet role', () => {
     expect(needsOrganization(jwt({ org_slug: 'acme', realm_access: { roles: ['member'] } }))).toBe(false);
     expect(needsOrganization(jwt({ realm_access: { roles: ['default-roles-davrabox'] } }))).toBe(true);
     expect(needsOrganization(jwt({ org_slug: 'acme', realm_access: { roles: [] } }))).toBe(true);

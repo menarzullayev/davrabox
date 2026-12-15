@@ -18,7 +18,7 @@ import { settingsEn } from './settings/i18n-settings.en';
 import { shellEn } from './shell/i18n-shell.en';
 
 export const en: Record<Key, string> = {
-  appName: 'DavraBox',
+  appName: 'SamMeet',
   signIn: 'Sign in',
   signOut: 'Sign out',
   pbNotFoundTitle: 'This page does not exist',

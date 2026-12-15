@@ -5,11 +5,11 @@ import type { Lang } from '../i18n';
  * product-screen work on i18n.ts does not collide with it; strings.test.ts enforces uz/ru/en parity.
  */
 const uz = {
-  docTitle: 'DavraBox dizayn tizimi',
+  docTitle: 'SamMeet dizayn tizimi',
   skip: 'Mazmunga o‘tish',
   nav: 'Bo‘limlar',
   introTitle: 'Dizayn tizimi',
-  introText: 'Ranglar, shrift, belgilar va komponentlar. DavraBox ekranlari shu asosda quriladi: ravshan, sokin va ishonchli.',
+  introText: 'Ranglar, shrift, belgilar va komponentlar. SamMeet ekranlari shu asosda quriladi: ravshan, sokin va ishonchli.',
   brandLine: 'Xavfsiz. Oddiy. Sizning nazoratingizda.',
   themeToDark: 'Tungi mavzuga o‘tish',
   themeToLight: 'Kunduzgi mavzuga o‘tish',
@@ -163,11 +163,11 @@ const uz = {
 export type SgKey = keyof typeof uz;
 
 const ru: Record<SgKey, string> = {
-  docTitle: 'Дизайн-система DavraBox',
+  docTitle: 'Дизайн-система SamMeet',
   skip: 'Перейти к содержимому',
   nav: 'Разделы',
   introTitle: 'Дизайн-система',
-  introText: 'Цвета, шрифт, значки и компоненты. Экраны DavraBox строятся на этой основе: ясно, спокойно и надёжно.',
+  introText: 'Цвета, шрифт, значки и компоненты. Экраны SamMeet строятся на этой основе: ясно, спокойно и надёжно.',
   brandLine: 'Безопасно. Просто. Под вашим контролем.',
   themeToDark: 'Включить тёмную тему',
   themeToLight: 'Включить светлую тему',
@@ -319,11 +319,11 @@ const ru: Record<SgKey, string> = {
 };
 
 const en: Record<SgKey, string> = {
-  docTitle: 'DavraBox design system',
+  docTitle: 'SamMeet design system',
   skip: 'Skip to content',
   nav: 'Sections',
   introTitle: 'Design system',
-  introText: 'Colours, typeface, icons and components. DavraBox screens are built on this: clear, calm and trustworthy.',
+  introText: 'Colours, typeface, icons and components. SamMeet screens are built on this: clear, calm and trustworthy.',
   brandLine: 'Secure. Simple. Under your control.',
   themeToDark: 'Switch to the dark theme',
   themeToLight: 'Switch to the light theme',

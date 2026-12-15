@@ -4,7 +4,7 @@
   "ssoSessionIdleTimeoutRememberMe": 604800,
   "ssoSessionMaxLifespanRememberMe": 2592000,
   "enabled": true,
-  "displayName": "DavraBox",
+  "displayName": "SamMeet",
   "sslRequired": "external",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
@@ -41,7 +41,7 @@
   "clients": [
     {
       "clientId": "davrabox-web",
-      "name": "DavraBox Web",
+      "name": "SamMeet Web",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
@@ -77,7 +77,7 @@
     },
     {
       "clientId": "davrabox-admin-api",
-      "name": "DavraBox Admin API (service account)",
+      "name": "SamMeet Admin API (service account)",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",

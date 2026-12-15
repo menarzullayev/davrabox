@@ -3,7 +3,7 @@
 
 export const RESERVED_SLUGS: readonly string[] = [
   'admin', 'api', 'app', 'www', 'auth', 'demo', 'status',
-  'login', 'signup', 'static', 'assets', 'mail', 'support', 'help', 'root', 'system', 'davrabox', 'dashboard', 'internal', 'billing',
+  'login', 'signup', 'static', 'assets', 'mail', 'support', 'help', 'root', 'system', 'davrabox', 'sammeet', 'dashboard', 'internal', 'billing',
 ];
 
 const CYRILLIC: Record<string, string> = {

@@ -72,16 +72,16 @@ const toItem = (r: InviteRow): InvitationItem => ({ id: r.id, email: r.email, cr
 
 const MAIL: Record<Lang, (org: string, who: string, link: string) => { subject: string; text: string }> = {
   uz: (org, who, link) => ({
-    subject: `${org} sizni DavraBox'ga taklif qildi`,
-    text: `Salom!\n\n${who} sizni "${org}" tashkilotiga DavraBox'da qo'shilishga taklif qildi.\nQo'shilish uchun havolani oching va ism hamda parolingizni kiriting:\n${link}\n\nHavola ${INVITE_DAYS} kun amal qiladi va faqat bir marta ishlaydi. Xat sizga tegishli bo'lmasa, uni e'tiborsiz qoldiring.`,
+    subject: `${org} sizni SamMeet'ga taklif qildi`,
+    text: `Salom!\n\n${who} sizni "${org}" tashkilotiga SamMeet'da qo'shilishga taklif qildi.\nQo'shilish uchun havolani oching va ism hamda parolingizni kiriting:\n${link}\n\nHavola ${INVITE_DAYS} kun amal qiladi va faqat bir marta ishlaydi. Xat sizga tegishli bo'lmasa, uni e'tiborsiz qoldiring.`,
   }),
   ru: (org, who, link) => ({
-    subject: `${org} приглашает вас в DavraBox`,
-    text: `Здравствуйте!\n\n${who} приглашает вас в организацию «${org}» в DavraBox.\nОткройте ссылку, укажите имя и пароль:\n${link}\n\nСсылка действует ${INVITE_DAYS} дней и работает один раз. Если письмо не для вас, просто проигнорируйте его.`,
+    subject: `${org} приглашает вас в SamMeet`,
+    text: `Здравствуйте!\n\n${who} приглашает вас в организацию «${org}» в SamMeet.\nОткройте ссылку, укажите имя и пароль:\n${link}\n\nСсылка действует ${INVITE_DAYS} дней и работает один раз. Если письмо не для вас, просто проигнорируйте его.`,
   }),
   en: (org, who, link) => ({
-    subject: `${org} invited you to DavraBox`,
-    text: `Hello,\n\n${who} invited you to join "${org}" on DavraBox.\nOpen the link and choose your name and password:\n${link}\n\nThe link works once and expires in ${INVITE_DAYS} days. If this email is not for you, ignore it.`,
+    subject: `${org} invited you to SamMeet`,
+    text: `Hello,\n\n${who} invited you to join "${org}" on SamMeet.\nOpen the link and choose your name and password:\n${link}\n\nThe link works once and expires in ${INVITE_DAYS} days. If this email is not for you, ignore it.`,
   }),
 };
 

@@ -60,36 +60,6 @@ export const styleDefs = {
     },
   },
 
-  /** Frosted surfaces over a soft gradient. */
-  glassmorphism: {
-    vars: { blur: '16px', radiusLg: '18px', radiusXl: '24px' },
-    modeVars: {
-      dark: {
-        bgImage: 'radial-gradient(1100px 600px at 8% -10%, rgba(76, 86, 190, 0.5), transparent), radial-gradient(900px 520px at 100% 0%, rgba(20, 150, 140, 0.4), transparent)',
-        surface1: 'rgba(23, 28, 61, 0.62)', surface2: 'rgba(32, 38, 77, 0.7)', surface3: 'rgba(42, 49, 99, 0.74)', border: 'rgba(238, 240, 252, 0.2)',
-        shadow1: '0 4px 14px rgba(0, 0, 0, 0.35)', shadow2: '0 10px 30px rgba(0, 0, 0, 0.4)', shadow3: '0 24px 60px rgba(0, 0, 0, 0.5)',
-      },
-      light: {
-        bgImage: 'radial-gradient(1100px 600px at 8% -10%, rgba(125, 138, 255, 0.35), transparent), radial-gradient(900px 520px at 100% 0%, rgba(61, 214, 200, 0.3), transparent)',
-        surface1: 'rgba(255, 255, 255, 0.66)', surface2: 'rgba(255, 255, 255, 0.78)', surface3: 'rgba(236, 238, 248, 0.8)', border: 'rgba(18, 22, 58, 0.14)',
-        shadow1: '0 4px 14px rgba(18, 22, 58, 0.1)', shadow2: '0 10px 30px rgba(18, 22, 58, 0.14)', shadow3: '0 24px 60px rgba(18, 22, 58, 0.2)',
-      },
-    },
-  },
-
-  /** Soft embossing: surfaces share the page colour and rise or sink with paired light and dark shadows. */
-  neumorphism: {
-    vars: { radiusMd: '14px', radiusLg: '18px', radiusXl: '24px' },
-    colours: {
-      dark: { bg: '#1b1f3b', surface1: '#1b1f3b', surface2: '#1b1f3b', surface3: '#232850', border: '#1b1f3b' },
-      light: { bg: '#e6e9f2', surface1: '#e6e9f2', surface2: '#e6e9f2', surface3: '#dde1ec', border: '#e6e9f2' },
-    },
-    modeVars: {
-      dark: { shadow1: '4px 4px 8px #10132a, -4px -4px 8px #262b50', shadow2: '8px 8px 16px #10132a, -8px -8px 16px #262b50', shadow3: '12px 12px 24px #10132a, -12px -12px 24px #262b50' },
-      light: { shadow1: '4px 4px 8px #c4c9d8, -4px -4px 8px #ffffff', shadow2: '8px 8px 16px #c4c9d8, -8px -8px 16px #ffffff', shadow3: '12px 12px 24px #c4c9d8, -12px -12px 24px #ffffff' },
-    },
-  },
-
   /** A gradient field behind frosted panels. */
   aurora: {
     vars: { blur: '12px', radiusLg: '16px', radiusXl: '22px' },
@@ -102,27 +72,6 @@ export const styleDefs = {
         bgImage: 'linear-gradient(135deg, #f4f5fb 0%, #dff7f3 45%, #e9e1fb 100%)',
         surface1: 'rgba(255, 255, 255, 0.6)', surface2: 'rgba(255, 255, 255, 0.74)', surface3: 'rgba(236, 238, 248, 0.78)', border: 'rgba(18, 22, 58, 0.14)',
       },
-    },
-  },
-
-  /** Metal and relief: sheen over surfaces, bevelled highlights. */
-  skeuomorphism: {
-    vars: { radiusMd: '8px', radiusLg: '10px', sheen: 'linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.14))' },
-    modeVars: {
-      dark: {
-        shadow1: 'inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 3px rgba(0, 0, 0, 0.55)',
-        shadow2: 'inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 4px 10px rgba(0, 0, 0, 0.5)',
-        shadow3: 'inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 28px rgba(0, 0, 0, 0.6)',
-      },
-      light: {
-        shadow1: 'inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(18, 22, 58, 0.3)',
-        shadow2: 'inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 10px rgba(18, 22, 58, 0.28)',
-        shadow3: 'inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 12px 28px rgba(18, 22, 58, 0.34)',
-      },
-    },
-    colours: {
-      dark: { surface1: '#1d2240', surface2: '#252b4f', surface3: '#272d52' },
-      light: { surface1: '#fafbfe', surface2: '#f1f3fa', surface3: '#e2e6f3' },
     },
   },
 

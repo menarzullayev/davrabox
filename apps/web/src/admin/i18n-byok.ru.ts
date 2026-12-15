@@ -5,7 +5,7 @@ export const byokRu: Record<keyof typeof byokUz, string> = {
   admEncryption: 'Ключи шифрования',
   admEncIntro:
     'Файлы и записи уже зашифрованы: здесь ничего делать не нужно. Этот раздел для IT-отдела, который хочет использовать свой ключ. При желании ключи файлов можно оборачивать вашим собственным ключом HashiCorp Vault (Transit). Если вы отключите ключ в Vault или отзовёте доступ, соответствующие файлы и записи перестанут читаться.',
-  admEncPlatform: 'Сейчас используется ключ DavraBox: всё защищено. Собственный ключ не подключён.',
+  admEncPlatform: 'Сейчас используется ключ SamMeet: всё защищено. Собственный ключ не подключён.',
   admEncConfigure: 'Подключить ключ Vault',
   admEncReplace: 'Заменить подключение',
   admEncFormTitleNew: 'Подключение HashiCorp Vault Transit',

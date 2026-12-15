@@ -2,5 +2,5 @@
 import type { PlatformKey } from './i18n-platform';
 
 export const platformEn: Record<PlatformKey, string> = {
-  errMediaApp: 'Camera or microphone access is blocked. In your phone settings open Apps, DavraBox, Permissions, allow the camera and microphone, then try again.',
+  errMediaApp: 'Camera or microphone access is blocked. In your phone settings open Apps, SamMeet, Permissions, allow the camera and microphone, then try again.',
 };

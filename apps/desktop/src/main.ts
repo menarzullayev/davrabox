@@ -79,7 +79,7 @@ function createWindow(): void {
     minHeight: 560,
     show: false,
     backgroundColor: WINDOW_BG.dark,
-    title: 'DavraBox',
+    title: 'SamMeet',
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,

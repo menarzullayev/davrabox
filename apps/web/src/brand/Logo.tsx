@@ -20,7 +20,7 @@ export function LogoMark({ size = 32, title }: { size?: number; title?: string }
   );
 }
 
-/** Wordmark "DavraBox" as outlines (no font dependency). Follows the current text colour. */
+/** Wordmark "SamMeet" as outlines (no font dependency). Follows the current text colour. */
 export function Wordmark({ height = 28, title }: { height?: number; title?: string }) {
   const w = (WORDMARK.width / WORDMARK.height) * height;
   return (

@@ -20,7 +20,7 @@ export function Header({ lang, onLang, theme, onTheme }: HeaderProps) {
   return (
     <header className="ln-header">
       <div className="ln-header__in">
-        <a className="ln-brand" href="/" aria-label="DavraBox">
+        <a className="ln-brand" href="/" aria-label="SamMeet">
           <Logo height={30} />
         </a>
         <MegaMenu lang={lang} />

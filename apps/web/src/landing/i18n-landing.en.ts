@@ -4,7 +4,7 @@ import { lnMoreEn } from './i18n-landing-more.en';
 
 export const landingEn: Record<LandingKey, string> = {
   ...lnMoreEn,
-  lnPageTitle: 'DavraBox: secure video meetings under your control',
+  lnPageTitle: 'SamMeet: secure video meetings under your control',
   lnPageDesc: 'Corporate video meetings with single sign-on, an audit trail and local control. Start a free trial in two minutes.',
 
   lnSkip: 'Skip to main content',
@@ -17,7 +17,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnHeroText: 'Data and access control stay with your organisation: single sign-on, a tamper-evident audit trail and optional end-to-end encryption. People join from the browser in one click: nothing to install, and all of it in Uzbek.',
   lnHeroNote: 'Free for 7 days: up to 10 participants, meetings up to 30 minutes. No payment card and no email confirmation.',
   lnHeroHave: 'Already have an account?',
-  lnHeroShotAlt: 'A DavraBox meeting window with the participants arranged in one circle',
+  lnHeroShotAlt: 'A SamMeet meeting window with the participants arranged in one circle',
   lnJoinLabel: 'Have a meeting code?',
   lnJoinPlaceholder: '123 4567 8901',
   lnJoinHint: 'Enter the 11 or 12 digit code or paste a link.',
@@ -70,7 +70,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnHow3D: 'Create a meeting and share the code or link: everyone joins from a browser.',
 
   lnSecTitle: 'Built so that you stay in control',
-  lnSecLead: 'Security is not an add-on: it is how DavraBox is put together.',
+  lnSecLead: 'Security is not an add-on: it is how SamMeet is put together.',
   lnSec1T: 'Organisations are isolated',
   lnSec1D: 'Each organisation’s data is separated in the database (row-level security), not only in application code.',
   lnSec2T: 'Encrypted files',
@@ -81,7 +81,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnSec4D: 'Protection against password guessing, optional two-step verification and passkeys.',
 
   lnOrgTitle: 'For organisations',
-  lnOrgLead: 'Everything an administrator needs to roll DavraBox out.',
+  lnOrgLead: 'Everything an administrator needs to roll SamMeet out.',
   lnOrg1T: 'Single sign-on',
   lnOrg1D: 'Sign in through your existing identity provider: no separate passwords.',
   lnOrg2T: 'Admin console',
@@ -89,7 +89,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnOrg3T: 'Audit export',
   lnOrg3D: 'Download the log or stream it to your monitoring system.',
   lnOrg4T: 'Data location',
-  lnOrg4D: 'Choose where DavraBox runs and where your files and recordings are stored.',
+  lnOrg4D: 'Choose where SamMeet runs and where your files and recordings are stored.',
 
   lnJoinTitle: 'Join a meeting',
   lnJoinLead: 'Got a code from a colleague? Enter it and sign in with your organisation account.',
@@ -100,7 +100,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnFootPrivacy: 'Privacy policy',
   lnFootTerms: 'Terms of use',
   lnFootContact: 'Contact',
-  lnFootRights: '© DavraBox',
+  lnFootRights: '© SamMeet',
 
   lnTrialEnds: 'Your free trial ends in less than {n} days.',
   lnTrialEndsToday: 'Your free trial ends in less than a day.',

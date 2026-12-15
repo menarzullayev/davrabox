@@ -3,7 +3,7 @@
 
 export const helpUz = {
   hpPageTitle: 'Yordam markazi',
-  hpPageDesc: 'DavraBox bo‘yicha qisqa qo‘llanmalar va ko‘p beriladigan savollar: uchrashuvlar, ilovalar, xavfsizlik va tariflar.',
+  hpPageDesc: 'SamMeet bo‘yicha qisqa qo‘llanmalar va ko‘p beriladigan savollar: uchrashuvlar, ilovalar, xavfsizlik va tariflar.',
   hpTitle: 'Qanday yordam bera olamiz?',
   hpLead: 'Savolingizni yozing yoki quyidagi bo‘limlardan tanlang. Javob topilmasa, yordamchi botdan so‘rang.',
   hpSearchLabel: 'Yordamdan qidirish',
@@ -19,9 +19,9 @@ export const helpUz = {
   hpStep: '{n}-qadam',
 
   asOpen: 'Yordamchidan so‘rash',
-  asTitle: 'DavraBox yordamchisi',
+  asTitle: 'SamMeet yordamchisi',
   asClose: 'Yordamchini yopish',
-  asIntro: 'Salom! DavraBox’dan foydalanish bo‘yicha savol bering: uchrashuvlar, ilovalar, xavfsizlik yoki tariflar.',
+  asIntro: 'Salom! SamMeet’dan foydalanish bo‘yicha savol bering: uchrashuvlar, ilovalar, xavfsizlik yoki tariflar.',
   asStored: 'Suhbatlar FAQ’ni yaxshilash uchun 30 kun saqlanadi; telefon, pochta va karta raqamlari yashiriladi. Parol yoki shaxsiy ma’lumot yozmang.',
   asPrivacyLink: 'Batafsil',
   asModeFaq: 'Hozir faqat tez-tez beriladigan savollar bo‘yicha javob beraman.',

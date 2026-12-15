@@ -123,7 +123,7 @@ describe('styles and densities come from the design tokens', () => {
     const { STYLE_IDS, DENSITY_IDS } = await import('@davrabox/design-tokens');
     expect([...STYLES]).toEqual([...STYLE_IDS]);
     expect([...DENSITIES]).toEqual([...DENSITY_IDS]);
-    expect(STYLES.length).toBe(10);
+    expect(STYLES.length).toBe(7);
     const off = subscribePrefs(() => undefined);
     setPref('style', 'editorial');
     setPref('density', 'compact');

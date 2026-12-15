@@ -1,4 +1,4 @@
-# DavraBox production stack for ONE Linux host with Docker (Compose v2).
+# SamMeet production stack for ONE Linux host with Docker (Compose v2).
 #   cp .env.example .env && edit .env          # every key is documented there; .env is git-ignored
 #   docker compose --env-file .env up -d
 # Public ports: 80 and 443 (Caddy, automatic TLS), 7881/tcp, 7882/udp, 3478/udp and 52000-52019/udp (LiveKit media + TURN).
@@ -90,7 +90,7 @@ services:
       SMTP_USER: ${KC_SMTP_USER:-}
       SMTP_PASSWORD: ${KC_SMTP_PASSWORD:-}
       SMTP_FROM: ${KC_SMTP_FROM:-no-reply@mail.davrabox.bugvector.uz}
-      SMTP_FROM_NAME: ${KC_SMTP_FROM_NAME:-DavraBox}
+      SMTP_FROM_NAME: ${KC_SMTP_FROM_NAME:-SamMeet}
       # Calendar integration (owner decision 6 of the profile package, docs/calendar.md): ON as soon as an OAuth client exists.
       # The sign-in apps (IDP_*) are used unless separate calendar clients are set; the calendar scope is asked for only when
       # a person presses "Connect calendar" (incremental consent). Empty values keep the endpoints answering 503.

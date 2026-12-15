@@ -46,7 +46,7 @@ export function orgNameFor(orgName: string | undefined, name: string): string {
   const typed = orgName?.trim() ?? '';
   if (typed.length >= 2) return typed;
   const fallback = name.trim();
-  return fallback.length >= 2 ? fallback : `${fallback || 'DavraBox'} team`;
+  return fallback.length >= 2 ? fallback : `${fallback || 'SamMeet'} team`;
 }
 
 export class SignupService {

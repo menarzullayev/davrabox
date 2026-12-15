@@ -1,4 +1,4 @@
-<#-- Shared layout of every DavraBox email: a light card, the wordmark, the body and a short footer. Inline styles only. -->
+<#-- Shared layout of every SamMeet email: a light card, the wordmark, the body and a short footer. Inline styles only. -->
 <#macro emailLayout>
 <!DOCTYPE html>
 <html lang="${msg("dbLang")}">
@@ -6,13 +6,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>DavraBox</title>
+<title>SamMeet</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f5fb;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f5fb;">
 <tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid #d5d9ee;border-radius:12px;">
-<tr><td style="padding:24px 28px 4px 28px;font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;color:#087069;letter-spacing:0.2px;">DavraBox</td></tr>
+<tr><td style="padding:24px 28px 4px 28px;font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;color:#087069;letter-spacing:0.2px;">SamMeet</td></tr>
 <tr><td style="padding:8px 28px 28px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#12163a;">
 <#nested>
 </td></tr>

@@ -4,7 +4,7 @@
 
 const KEYBOARD = ['qwertyuiopasdfghjklzxcvbnm', 'qazwsxedcrfvtgbyhnujmikolp'];
 // Whole-password bases that are never a password on their own. Matched after dropping digits and symbols.
-const WORDS = ['password', 'passwd', 'passw', 'parol', 'qwerty', 'admin', 'welcome', 'letmein', 'davrabox', 'iloveyou', 'monkey', 'dragon', 'master', 'login', 'secret', 'test', 'user', 'abc', 'samarqand', 'toshkent', 'uzbekistan', 'pass', 'root', 'guest', 'demo', 'temp', 'change', 'changeme', 'default'];
+const WORDS = ['password', 'passwd', 'passw', 'parol', 'qwerty', 'admin', 'welcome', 'letmein', 'davrabox', 'sammeet', 'iloveyou', 'monkey', 'dragon', 'master', 'login', 'secret', 'test', 'user', 'abc', 'samarqand', 'toshkent', 'uzbekistan', 'pass', 'root', 'guest', 'demo', 'temp', 'change', 'changeme', 'default'];
 
 /** Longest password the forms and the API accept; longer input is cut here, never iterated over.
  */

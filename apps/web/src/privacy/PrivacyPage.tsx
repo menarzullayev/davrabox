@@ -25,7 +25,7 @@ export function PrivacyPage({ kind, initialLang }: { kind: LegalKind; initialLan
   const doc: LegalDoc = (kind === 'privacy' ? PRIVACY_TEXT : TERMS_TEXT)[lang];
 
   useEffect(() => {
-    document.title = `${doc.title} - DavraBox`;
+    document.title = `${doc.title} - SamMeet`;
   }, [lang, doc.title]);
 
 

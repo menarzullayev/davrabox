@@ -165,7 +165,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
     <div className="ln-page ln-su">
       <header className="ln-header">
         <div className="ln-header__in">
-          <a className="ln-brand" href="/" aria-label="DavraBox">
+          <a className="ln-brand" href="/" aria-label="SamMeet">
             <Logo height={30} />
           </a>
           <span className="ln-spacer" />

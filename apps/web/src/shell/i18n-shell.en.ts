@@ -5,7 +5,7 @@ export const shellEn: Record<ShellKey, string> = {
   shNav: 'Main menu',
   shHome: 'Home',
   shOrg: 'Organisation',
-  shSignOutAsk: 'Sign out of DavraBox?',
+  shSignOutAsk: 'Sign out of SamMeet?',
   shMeetings: 'Meetings',
   shLibrary: 'Library',
   lbLead: 'Meeting recordings and your personal boards in one place.',

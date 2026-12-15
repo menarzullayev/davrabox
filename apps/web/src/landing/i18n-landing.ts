@@ -7,7 +7,7 @@ import { lnMoreUz } from './i18n-landing-more';
 
 export const landingUz = {
   ...lnMoreUz,
-  lnPageTitle: 'DavraBox: nazoratingizdagi xavfsiz video uchrashuvlar',
+  lnPageTitle: 'SamMeet: nazoratingizdagi xavfsiz video uchrashuvlar',
   lnPageDesc: 'Yagona kirish, audit jurnali va mahalliy nazoratga ega korporativ video uchrashuvlar. Bepul sinov ikki daqiqada boshlanadi.',
 
   lnSkip: 'Asosiy qismga o‘tish',
@@ -20,7 +20,7 @@ export const landingUz = {
   lnHeroText: 'Ma’lumotlar va kirish nazorati tashkilotingizda qoladi: yagona kirish, o‘zgartirib bo‘lmaydigan audit jurnali, ixtiyoriy uchidan-uchigacha shifrlash. Ishtirokchilar esa brauzerdan bir bosishda qo‘shiladi: hech narsa o‘rnatmasdan, o‘zbek tilida.',
   lnHeroNote: '7 kun bepul: 10 tagacha ishtirokchi, uchrashuvlar 30 daqiqagacha. To‘lov kartasi ham, elektron pochta tasdig‘i ham kerak emas.',
   lnHeroHave: 'Hisobingiz bormi?',
-  lnHeroShotAlt: 'DavraBox uchrashuv oynasi: ishtirokchilar bitta davra bo‘ylab joylashgan',
+  lnHeroShotAlt: 'SamMeet uchrashuv oynasi: ishtirokchilar bitta davra bo‘ylab joylashgan',
   lnJoinLabel: 'Uchrashuv kodi bormi?',
   lnJoinPlaceholder: '123 4567 8901',
   lnJoinHint: '11 yoki 12 xonali kodni kiriting yoki havolani joylashtiring.',
@@ -73,7 +73,7 @@ export const landingUz = {
   lnHow3D: 'Uchrashuv yarating, kod yoki havolani ulashing: hamma brauzerdan qo‘shiladi.',
 
   lnSecTitle: 'Nazorat sizda qoladigan qilib qurilgan',
-  lnSecLead: 'Xavfsizlik keyin qo‘shiladigan narsa emas: DavraBox shunday tuzilgan.',
+  lnSecLead: 'Xavfsizlik keyin qo‘shiladigan narsa emas: SamMeet shunday tuzilgan.',
   lnSec1T: 'Tashkilotlar bir-biridan ajratilgan',
   lnSec1D: 'Har bir tashkilotning ma’lumoti faqat ilova kodida emas, ma’lumotlar bazasi darajasida (qatorlar bo‘yicha xavfsizlik) ajratiladi.',
   lnSec2T: 'Shifrlangan fayllar',
@@ -84,7 +84,7 @@ export const landingUz = {
   lnSec4D: 'Parolni taxmin qilishdan himoya, ixtiyoriy ikki bosqichli tasdiqlash va passkey.',
 
   lnOrgTitle: 'Tashkilotlar uchun',
-  lnOrgLead: 'DavraBox‘ni joriy qilish uchun administratorga kerakli hamma narsa.',
+  lnOrgLead: 'SamMeet‘ni joriy qilish uchun administratorga kerakli hamma narsa.',
   lnOrg1T: 'Yagona kirish',
   lnOrg1D: 'Mavjud identifikatsiya provayderingiz orqali kirish: alohida parollar kerak emas.',
   lnOrg2T: 'Boshqaruv konsoli',
@@ -92,7 +92,7 @@ export const landingUz = {
   lnOrg3T: 'Audit eksporti',
   lnOrg3D: 'Jurnalni yuklab oling yoki monitoring tizimingizga oqim sifatida yuboring.',
   lnOrg4T: 'Ma’lumotlar joylashuvi',
-  lnOrg4D: 'DavraBox qayerda ishlashi va fayllar hamda yozuvlar qayerda saqlanishini o‘zingiz tanlang.',
+  lnOrg4D: 'SamMeet qayerda ishlashi va fayllar hamda yozuvlar qayerda saqlanishini o‘zingiz tanlang.',
 
   lnJoinTitle: 'Uchrashuvga qo‘shiling',
   lnJoinLead: 'Hamkasbingizdan kod oldingizmi? Uni kiriting va tashkilotingiz hisobi bilan kiring.',
@@ -103,7 +103,7 @@ export const landingUz = {
   lnFootPrivacy: 'Maxfiylik siyosati',
   lnFootTerms: 'Foydalanish shartlari',
   lnFootContact: 'Bog‘lanish',
-  lnFootRights: '© DavraBox',
+  lnFootRights: '© SamMeet',
 
   lnTrialEnds: 'Bepul sinov muddati {n} kundan kamroq vaqtda tugaydi.',
   lnTrialEndsToday: 'Bepul sinov muddati bir kundan kamroq vaqtda tugaydi.',

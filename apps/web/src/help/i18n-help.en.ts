@@ -3,7 +3,7 @@ import type { HelpKey } from './i18n-help';
 
 export const helpEn: Record<HelpKey, string> = {
   hpPageTitle: 'Help centre',
-  hpPageDesc: 'Short guides and frequently asked questions about DavraBox: meetings, apps, security and plans.',
+  hpPageDesc: 'Short guides and frequently asked questions about SamMeet: meetings, apps, security and plans.',
   hpTitle: 'How can we help?',
   hpLead: 'Type your question or pick a section below. If you cannot find the answer, ask the help assistant.',
   hpSearchLabel: 'Search help',
@@ -19,9 +19,9 @@ export const helpEn: Record<HelpKey, string> = {
   hpStep: 'Step {n}',
 
   asOpen: 'Ask the assistant',
-  asTitle: 'DavraBox assistant',
+  asTitle: 'SamMeet assistant',
   asClose: 'Close the assistant',
-  asIntro: 'Hi! Ask a question about using DavraBox: meetings, apps, security or plans.',
+  asIntro: 'Hi! Ask a question about using SamMeet: meetings, apps, security or plans.',
   asStored: 'Conversations are kept for 30 days to improve the FAQ; phone numbers, e-mail addresses and card numbers are masked. Do not type passwords or personal data.',
   asPrivacyLink: 'Details',
   asModeFaq: 'Right now I answer from the frequently asked questions only.',

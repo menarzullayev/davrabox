@@ -97,7 +97,7 @@ export const lnMoreUz = {
   lnPriceEnt5: 'Joriy qilish va sozlashda yordam',
   lnPriceContact: 'Biz bilan bog‘laning',
   lnPriceLimits: 'Business va Enterprise chegaralari (ishtirokchilar, hisoblar, saqlash muddatlari) shartnomada belgilanadi.',
-  lnPriceMailSubject: 'DavraBox tarifi',
+  lnPriceMailSubject: 'SamMeet tarifi',
 
   lnDlTitle: 'Ilovalar',
   lnDlLead: 'Brauzerda ishlash uchun hech narsa o‘rnatish shart emas. Xohlasangiz, beta ilovalarni sinab ko‘ring.',
@@ -117,7 +117,7 @@ export const lnMoreUz = {
   lnDlCopied: 'Nusxalandi',
   lnDlBeta: 'Beta',
   lnDlWarnTitle: 'Windows beta hali imzolanmagan',
-  lnDlWarn: 'Windows SmartScreen ogohlantirish ko‘rsatishi mumkin. Android ilovasi DavraBox kaliti bilan imzolangan; u Google Play’dan tashqarida o‘rnatilgani uchun Play Protect baribir so‘rashi mumkin. O‘rnatishdan oldin fayl SHA-256 yig‘indisi shu yerdagi qiymatga tengligini tekshiring.',
+  lnDlWarn: 'Windows SmartScreen ogohlantirish ko‘rsatishi mumkin. Android ilovasi SamMeet kaliti bilan imzolangan; u Google Play’dan tashqarida o‘rnatilgani uchun Play Protect baribir so‘rashi mumkin. O‘rnatishdan oldin fayl SHA-256 yig‘indisi shu yerdagi qiymatga tengligini tekshiring.',
   lnDlGuide: 'Androidga o‘rnatish qo‘llanmasi',
   lnDlVerify: 'SHA-256’ni qanday tekshirish',
   lnDlUnavailable: 'Beta fayllar hozircha joylanmagan. Brauzer versiyasidan foydalaning.',

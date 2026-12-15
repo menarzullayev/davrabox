@@ -1,12 +1,12 @@
-# DavraBox
+# SamMeet
 
-> DavraBox is a corporate video-conferencing platform: secure, local and under the organisation's control. Meetings with a waiting room and host controls, chat and files, SSO and an admin console, an audit trail, optional end-to-end encryption, recording, and a REST API with webhooks.
+> SamMeet is a corporate video-conferencing platform: secure, local and under the organisation's control. Meetings with a waiting room and host controls, chat and files, SSO and an admin console, an audit trail, optional end-to-end encryption, recording, and a REST API with webhooks.
 
-DavraBox is offered to organisations, with a free 7-day trial (up to 10 participants, meetings up to 30 minutes). The product interface is available in Uzbek, Russian and English.
+SamMeet is offered to organisations, with a free 7-day trial (up to 10 participants, meetings up to 30 minutes). The product interface is available in Uzbek, Russian and English.
 
 ## Pages
 
-- [Home](/): what DavraBox is and how to start a free trial
+- [Home](/): what SamMeet is and how to start a free trial
 - [Privacy notice](/privacy): what personal data is collected and why
 - [Terms of use](/terms): terms of use
 

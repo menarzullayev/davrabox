@@ -4,7 +4,7 @@ export const byokUz = {
   admEncryption: 'Shifrlash kalitlari',
   admEncIntro:
     'Fayllar va yozuvlar allaqachon shifrlangan: bu yerda hech narsa qilish shart emas. Bu bo‘lim o‘z kalitini ishlatmoqchi bo‘lgan IT bo‘limi uchun. Xohlasangiz, fayllarning kalitlarini o‘zingizning HashiCorp Vault (Transit) kalitingiz bilan o‘rash mumkin. Kalitni Vault’da o‘chirsangiz yoki ruxsatni bekor qilsangiz, tegishli fayllar va yozuvlar o‘qilmay qoladi.',
-  admEncPlatform: 'Hozir DavraBox kaliti ishlatilmoqda: hammasi himoyalangan. O‘z kalitingiz ulanmagan.',
+  admEncPlatform: 'Hozir SamMeet kaliti ishlatilmoqda: hammasi himoyalangan. O‘z kalitingiz ulanmagan.',
   admEncConfigure: 'Vault kalitini ulash',
   admEncReplace: 'Ulanishni almashtirish',
   admEncFormTitleNew: 'HashiCorp Vault Transit ulash',

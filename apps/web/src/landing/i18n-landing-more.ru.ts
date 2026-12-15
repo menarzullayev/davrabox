@@ -96,7 +96,7 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnPriceEnt5: 'Помощь с внедрением и настройкой',
   lnPriceContact: 'Связаться с нами',
   lnPriceLimits: 'Лимиты Business и Enterprise (участники, аккаунты, сроки хранения) указываются в договоре.',
-  lnPriceMailSubject: 'Тариф DavraBox',
+  lnPriceMailSubject: 'Тариф SamMeet',
 
   lnDlTitle: 'Приложения',
   lnDlLead: 'Для работы в браузере ничего устанавливать не нужно. Если хотите, попробуйте бета-приложения.',
@@ -116,7 +116,7 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnDlCopied: 'Скопировано',
   lnDlBeta: 'Бета',
   lnDlWarnTitle: 'Бета для Windows пока не подписана',
-  lnDlWarn: 'Windows SmartScreen может показать предупреждение. Приложение для Android подписано ключом DavraBox; Play Protect всё равно может переспросить, потому что оно ставится не из Google Play. Перед установкой проверьте, что SHA-256 файла совпадает со значением здесь.',
+  lnDlWarn: 'Windows SmartScreen может показать предупреждение. Приложение для Android подписано ключом SamMeet; Play Protect всё равно может переспросить, потому что оно ставится не из Google Play. Перед установкой проверьте, что SHA-256 файла совпадает со значением здесь.',
   lnDlGuide: 'Инструкция по установке на Android',
   lnDlVerify: 'Как проверить SHA-256',
   lnDlUnavailable: 'Бета-файлы пока не размещены. Пользуйтесь версией для браузера.',

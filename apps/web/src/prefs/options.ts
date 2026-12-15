@@ -21,7 +21,7 @@ export const DENSITIES: readonly DensityId[] = DENSITY_IDS;
 /** Dictionary keys of the visible names. */
 const STYLE_KEY: Record<StyleId, Key> = {
   dashboard: 'stDashboard', swiss: 'stSwiss', flat: 'stFlat', material: 'stMaterial', editorial: 'stEditorial',
-  glassmorphism: 'stGlassmorphism', neumorphism: 'stNeumorphism', aurora: 'stAurora', skeuomorphism: 'stSkeuomorphism',
+  aurora: 'stAurora',
   'liquid-glass': 'stLiquidGlass',
 };
 const DENSITY_KEY: Record<DensityId, Key> = { compact: 'uiDensitycompact', comfortable: 'uiDensitycomfortable', spacious: 'uiDensityspacious' };

@@ -11,25 +11,25 @@ describe('landing SEO', () => {
   });
 
   it('adds a canonical, one alternate per language and x-default', () => {
-    applyLandingSeo(document, 'https://example.uz', 'ru', 'DavraBox', 'desc');
+    applyLandingSeo(document, 'https://example.uz', 'ru', 'SamMeet', 'desc');
     expect(document.querySelector('link[rel=canonical]')?.getAttribute('href')).toBe('https://example.uz/?lang=ru');
     const alt = [...document.querySelectorAll('link[rel=alternate]')].map((l) => `${l.getAttribute('hreflang')}=${l.getAttribute('href')}`);
     expect(alt).toEqual(['uz=https://example.uz/?lang=uz', 'ru=https://example.uz/?lang=ru', 'en=https://example.uz/?lang=en', 'x-default=https://example.uz/']);
   });
 
   it('is idempotent: the cleanup removes everything it added', () => {
-    const off = applyLandingSeo(document, 'https://example.uz', 'uz', 'DavraBox', 'desc');
+    const off = applyLandingSeo(document, 'https://example.uz', 'uz', 'SamMeet', 'desc');
     off();
     expect(document.head.children.length).toBe(0);
-    applyLandingSeo(document, 'https://example.uz', 'uz', 'DavraBox', 'desc')();
+    applyLandingSeo(document, 'https://example.uz', 'uz', 'SamMeet', 'desc')();
     expect(document.head.children.length).toBe(0);
   });
 
   it('JSON-LD parses and states only what the page states', () => {
-    applyLandingSeo(document, 'https://example.uz', 'en', 'DavraBox', 'A description');
+    applyLandingSeo(document, 'https://example.uz', 'en', 'SamMeet', 'A description');
     const data = JSON.parse(document.querySelector('script[type="application/ld+json"]')!.textContent!);
     const app = data['@graph'].find((g: { '@type': string }) => g['@type'] === 'SoftwareApplication');
-    expect(app.name).toBe('DavraBox');
+    expect(app.name).toBe('SamMeet');
     expect(app.description).toBe('A description');
     expect(app.inLanguage).toEqual(['uz', 'ru', 'en']);
     expect(JSON.stringify(structuredData('https://x', 'n', 'd', 'uz'))).not.toMatch(/aggregateRating|offers|review/);
