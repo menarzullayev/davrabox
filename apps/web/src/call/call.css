@@ -586,10 +586,10 @@
   @media (max-width: 1279px) { .dv-ctl__text { max-width: 6.5em; } }
   /* Computers: every control the same width (icon above, its name below), Leave a little wider (owner request 2026-12-09). */
   @media (min-width: 640px) {
-    .dv-toolbar .dv-ctl { flex: none; width: 4.75rem; min-width: 4.75rem; --btn-px: 0; }
+    .dv-toolbar .dv-ctl { flex: none; width: 6rem; min-width: 6rem; --btn-px: 0; } /* wide enough for the longest name (ru "Показать экран") */
     .dv-toolbar .dv-ctl .dx-btn__label { max-width: 100%; min-width: 0; }
     .dv-toolbar .dv-ctl .dv-ctl__text { max-width: 100%; padding-inline: var(--space-1); box-sizing: border-box; }
-    .dv-toolbar .dv-ctl[data-variant='danger'] { width: 5.5rem; min-width: 5.5rem; }
+    .dv-toolbar .dv-ctl[data-variant='danger'] { width: 6.5rem; min-width: 6.5rem; }
   }
   /* Narrower screens: names are never cut; each control is as wide as its name, at least 4rem. */
   @media (min-width: 640px) and (max-width: 1279px) {

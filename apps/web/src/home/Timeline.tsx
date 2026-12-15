@@ -149,7 +149,9 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
               items={menu}
               trigger={(p) => <IconButton {...p} label={tx(lang, 'rowMore', { title: m.title })} icon={<IconMore />} data-testid="row-more" />}
             />
-          ) : null}
+          ) : (
+            <span className="hm-row__slot" aria-hidden="true" />
+          )}
         </div>
       </div>
     </li>

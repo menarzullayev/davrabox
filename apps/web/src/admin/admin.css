@@ -205,6 +205,7 @@
   .adm table.data--cards td.actions { flex-wrap: wrap; white-space: normal; gap: var(--space-2); }
   .adm table.data--cards td.actions button + button { margin-left: 0; }
   .adm table.data--cards td.pick { justify-content: flex-start; }
+  .adm table.data--cards td:empty { display: none; } /* an empty field is not a line in a card */
 }
 @media (min-width: 640px) and (max-width: 1279px) {
   .adm table.data--cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: var(--space-3); }

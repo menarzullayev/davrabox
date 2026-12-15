@@ -128,7 +128,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
       <Status text={notice} />
       <ErrorBox text={err} />
       <TableWrap label={t(lang, 'admTableScroll')}>
-        <table className="data">
+        <table className="data data--cards">
           <thead>
             <tr>
               <th scope="col">{t(lang, 'admPerson')}</th>
@@ -149,7 +149,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
                     </span>
                   </span>
                 </td>
-                <td>
+                <td data-label={t(lang, 'admStatus')}>
                   {isErased(u) ? (
                     <Badge tone="neutral">{t(lang, 'admPrivErased')}</Badge>
                   ) : (

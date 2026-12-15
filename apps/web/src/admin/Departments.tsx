@@ -111,7 +111,7 @@ export function Departments() {
       {items !== null && items.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
       {items !== null && items.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
-          <table className="data">
+          <table className="data data--cards">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'admDeptName')}</th>
@@ -122,8 +122,8 @@ export function Departments() {
             <tbody>
               {items.map((d) => (
                 <tr key={d.id}>
-                  <td>{d.name}</td>
-                  <td>{d.userCount}</td>
+                  <td data-label={t(lang, 'admDeptName')}>{d.name}</td>
+                  <td data-label={t(lang, 'admDeptUsers')}>{d.userCount}</td>
                   <td className="actions">
                     <Button size="sm" onClick={() => setRenaming(d)} aria-label={`${t(lang, 'admDeptRename')}: ${d.name}`}>{t(lang, 'admDeptRename')}</Button>
                     <Button size="sm" variant="danger-ghost" onClick={() => { setDelErr(null); setDeleting(d); }} aria-label={`${t(lang, 'admDeptDelete')}: ${d.name}`}>{t(lang, 'admDeptDelete')}</Button>

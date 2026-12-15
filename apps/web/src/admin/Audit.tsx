@@ -164,7 +164,7 @@ export function Audit() {
       <ErrorBox text={err} />
 
       <TableWrap label={t(lang, 'admTableScroll')}>
-        <table className="data">
+        <table className="data data--cards">
           <thead>
             <tr>
               <th scope="col">{t(lang, 'admTime')}</th>
@@ -176,13 +176,13 @@ export function Audit() {
           <tbody>
             {state.items.map((r) => (
               <tr key={r.id}>
-                <td><time dateTime={r.at}>{formatTimestamp(r.at, lang)}</time></td>
-                <td>{r.actorEmail ?? (r.actorId ? <span className="code">{r.actorId}</span> : <span className="muted">{t(lang, 'admSystem')}</span>)}</td>
-                <td>
+                <td data-label={t(lang, 'admTime')}><time dateTime={r.at}>{formatTimestamp(r.at, lang)}</time></td>
+                <td data-label={t(lang, 'admActor')}>{r.actorEmail ?? (r.actorId ? <span className="code">{r.actorId}</span> : <span className="muted">{t(lang, 'admSystem')}</span>)}</td>
+                <td data-label={t(lang, 'admAction')}>
                   {/* The plain-language name; the technical code stays in the tooltip and the export. */}
                   <span className={auditIsProblem(r.action) ? 'bad' : undefined} title={r.action}>{auditActionLabel(r.action, lang)}</span>
                 </td>
-                <td className="code" title={r.target ?? undefined}>{r.target ?? ''}</td>
+                <td className="code" data-label={t(lang, 'admTarget')} title={r.target ?? undefined}>{r.target ?? ''}</td>
               </tr>
             ))}
           </tbody>

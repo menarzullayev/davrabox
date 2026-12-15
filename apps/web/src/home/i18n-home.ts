@@ -117,7 +117,7 @@ export const homeUz = {
   stMaterial: 'Material: balandlik va soyalar',
   stEditorial: 'Editorial: serif, jurnal ko‘rinishi',
   stAurora: 'Aurora: gradient fon',
-  stLiquidGlass: 'Liquid Glass: suyuq shisha, iOS uslubi',
+  stLiquidGlass: 'Liquid Glass: shisha',
   hPreTitle: 'Qo‘shilishdan oldin',
   hPreMic: 'Mikrofon',
   hPreCam: 'Kamera',
