@@ -224,7 +224,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
       {/* Checkbox puts className on the input itself, so the layout class sits on a wrapper. */}
       {!test ? (
         <div className="pj__skip">
-          <Checkbox label={tx(lang, 'hPreSkip')} hint={tx(lang, 'hPreSkipHint')} checked={skip} data-testid="prejoin-skip" onChange={(e) => setSkip(e.target.checked)} />
+          <Checkbox label={tx(lang, 'hPreSkip')} checked={skip} data-testid="prejoin-skip" onChange={(e) => setSkip(e.target.checked)} />
         </div>
       ) : null}
       <div className="pj__actions">

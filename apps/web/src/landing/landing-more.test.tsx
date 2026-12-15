@@ -16,7 +16,7 @@ const RUN = `${REPO_URL}/actions/runs/45838432442`;
 const good = {
   items: [
     { platform: 'android', file: 'davrabox-0.1.0-beta.apk', url: '/downloads/davrabox-0.1.0-beta.apk', size: 3_805_566, sha256: SHA, version: '0.1.0-beta', commit: 'e5ac17d0', runUrl: RUN, builtAt: '2026-11-26T14:22:56Z' },
-    { platform: 'windows', file: 'DavraBox-Setup-0.1.0.exe', url: '/downloads/DavraBox-Setup-0.1.0.exe', size: 98_000_000, sha256: SHA.replace(/a/g, 'b'), version: '0.1.0', commit: '329f9ce', runUrl: RUN, builtAt: '2026-11-26T14:22:56Z' },
+    { platform: 'windows', file: 'SamMeet-Setup-0.1.0.exe', url: '/downloads/SamMeet-Setup-0.1.0.exe', size: 98_000_000, sha256: SHA.replace(/a/g, 'b'), version: '0.1.0', commit: '329f9ce', runUrl: RUN, builtAt: '2026-11-26T14:22:56Z' },
   ],
 };
 

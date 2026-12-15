@@ -18,9 +18,9 @@ const TEXT: Record<Kind, Record<Lang, { subject: string; body: string }>> = {
     en: { subject: 'Meeting "{title}" was cancelled', body: '{who} cancelled the meeting "{title}" ({when}). It can no longer be joined.' },
   },
   newDevice: {
-    uz: { subject: 'DavraBox hisobingizga yangi qurilmadan kirildi', body: 'Hisobingizga yangi qurilmadan kirildi: {device}{place}.\n\nBu siz bo‘lmasangiz, parolingizni o‘zgartiring va sessiyani tugating: {link}' },
-    ru: { subject: 'Вход в DavraBox с нового устройства', body: 'В ваш аккаунт вошли с нового устройства: {device}{place}.\n\nЕсли это были не вы, смените пароль и завершите сеанс: {link}' },
-    en: { subject: 'New sign-in to your DavraBox account', body: 'Your account was signed in from a new device: {device}{place}.\n\nIf this was not you, change your password and end that session: {link}' },
+    uz: { subject: 'SamMeet hisobingizga yangi qurilmadan kirildi', body: 'Hisobingizga yangi qurilmadan kirildi: {device}{place}.\n\nBu siz bo‘lmasangiz, parolingizni o‘zgartiring va sessiyani tugating: {link}' },
+    ru: { subject: 'Вход в SamMeet с нового устройства', body: 'В ваш аккаунт вошли с нового устройства: {device}{place}.\n\nЕсли это были не вы, смените пароль и завершите сеанс: {link}' },
+    en: { subject: 'New sign-in to your SamMeet account', body: 'Your account was signed in from a new device: {device}{place}.\n\nIf this was not you, change your password and end that session: {link}' },
   },
 };
 

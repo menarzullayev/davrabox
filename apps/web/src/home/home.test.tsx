@@ -587,7 +587,7 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     render(<HomeScreen {...props({ lang: 'en', onSignOut })} />);
     fireEvent.click(screen.getByTestId('signout'));
     expect(onSignOut).not.toHaveBeenCalled();
-    expect(screen.getByText('Sign out of DavraBox?')).toBeTruthy();
+    expect(screen.getByText('Sign out of SamMeet?')).toBeTruthy();
     fireEvent.click(screen.getByTestId('signout-confirm'));
     expect(onSignOut).toHaveBeenCalledTimes(1);
   });

@@ -71,11 +71,11 @@ const MAIN: Item[] = [
 // The phone tab bar: these sections of MAIN (same words), with "New meeting" between the second and third; the rest sit in More.
 const TABBAR: AppSection[] = ['home', 'meetings', 'settings'];
 
-/** The browser tab's title for a section: "<section> - DavraBox", the word the side panel uses for it. */
+/** The browser tab's title for a section: "<section> - SamMeet", the word the side panel uses for it. */
 export function sectionTitle(lang: Lang, current: AppSection | 'admin'): string {
   const label: Key =
     current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome');
-  return `${t(lang, label)} - DavraBox`;
+  return `${t(lang, label)} - SamMeet`;
 }
 
 function NavLink({ href, label, icon: Icon, current, testId, onClick }: { href: string; label: string; icon: IconComponent; current: boolean; testId: string; onClick?: () => void }) {

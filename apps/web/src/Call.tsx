@@ -38,6 +38,7 @@ import type { ChatLineView, ManageActions, PanelId, ParticipantView, Quality, Re
 import { mediaErrorText } from './platform/capacitor';
 import { startCallService, stopCallService } from './platform/call-service';
 import { pauseCameraInBackground } from './call/background-camera';
+import { publishDefaults, SCREEN_AUDIO_PUBLISH } from './call/media-options';
 import { useBackLayer } from './platform/back';
 import { holdUpdates } from './platform/update-check';
 
@@ -278,8 +279,9 @@ export function Call({
         // A sharper camera (owner request 2026-12-09): Full HD where the camera offers it (720p on phones, which run hot),
         // sent at up to 2.5 Mbit/s; the 360p and 720p layers keep small tiles and weak links smooth.
         videoCaptureDefaults: { resolution: (CAMERA_HD ? VideoPresets.h1080 : VideoPresets.h720).resolution },
+        // Shared screens get a higher bitrate for sharp text; microphone and camera tuning is explained in call/media-options.
         publishDefaults: {
-          videoEncoding: CAMERA_HD ? { maxBitrate: 2_500_000, maxFramerate: 30 } : { maxBitrate: 1_700_000, maxFramerate: 30 },
+          ...publishDefaults(CAMERA_HD),
           videoSimulcastLayers: CAMERA_HD ? [VideoPresets.h360, VideoPresets.h720] : [VideoPresets.h180, VideoPresets.h360],
         },
         ...(e2ee?.options ?? {}),
@@ -442,6 +444,9 @@ export function Call({
           /* storage unavailable */
         }
         if (e2ee) {
+          // Setting up encryption (starting its worker, importing the key) takes a moment before connecting: meanwhile the
+          // media server's address is resolved and its TLS session opened, so the connection that follows starts warm.
+          void room.prepareConnection(join.url, join.token).catch(() => undefined);
           // Order matters: the key is in the provider and encryption is on BEFORE connecting and before any track is
           // published, so no frame leaves this browser unencrypted. A failure here throws and nothing connects.
           await e2ee.installKey();
@@ -484,20 +489,29 @@ export function Call({
         setMic(start.mic);
         setCam(start.cam);
         // Microphone and camera start separately: a refused or busy camera must not also silence a working microphone.
-        try {
-          await room.localParticipant.setMicrophoneEnabled(start.mic);
-          const v = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack.getSettings().noiseSuppression;
-          setNoiseOn(typeof v === 'boolean' ? v : null);
-        } catch (e) {
-          setError(mediaErrorText(lang, undefined, e));
-          setMic(false);
-        }
-        try {
-          await room.localParticipant.setCameraEnabled(start.cam);
-        } catch (e) {
-          setError(mediaErrorText(lang, undefined, e));
-          setCam(false);
-        }
+        // They start at the same time, so the camera (often the slower device to open) does not wait for the microphone
+        // to be published first; the permission was already given in the pre-join screen, so no second prompt appears.
+        await Promise.all([
+          (async () => {
+            try {
+              await room.localParticipant.setMicrophoneEnabled(start.mic);
+              const v = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack.getSettings().noiseSuppression;
+              setNoiseOn(typeof v === 'boolean' ? v : null);
+            } catch (e) {
+              setError(mediaErrorText(lang, undefined, e));
+              setMic(false);
+            }
+          })(),
+          (async () => {
+            try {
+              await room.localParticipant.setCameraEnabled(start.cam);
+            } catch (e) {
+              setError(mediaErrorText(lang, undefined, e));
+              setCam(false);
+            }
+          })(),
+        ]);
+        if (cancelled) return;
         sync();
         startCallService(); // Android app: microphone and camera keep working with the screen off (decision 123)
       } catch {
@@ -732,7 +746,7 @@ export function Call({
       if (choice !== 'monitor') video.contentHint = 'detail';
       if (room.localParticipant.getTrackPublication(Track.Source.ScreenShare)) await room.localParticipant.setScreenShareEnabled(false);
       await room.localParticipant.publishTrack(video, { source: Track.Source.ScreenShare, name: 'screen' });
-      if (audio) await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio, name: 'screen-audio' });
+      if (audio) await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio, name: 'screen-audio', ...SCREEN_AUDIO_PUBLISH });
       setSharing(true);
       setShareSurface((video.getSettings() as { displaySurface?: string }).displaySurface ?? choice);
     } catch (e) {

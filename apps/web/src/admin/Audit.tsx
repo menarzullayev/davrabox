@@ -118,7 +118,21 @@ export function Audit() {
 
   return (
     <section aria-labelledby="sec-audit">
-      <h2 id="sec-audit" className="sec-title">{t(lang, 'admAudit')}</h2>
+      {/* Export and the integrity check sit beside the heading: they act on the whole log, not on the filters. */}
+      <div className="sec-head">
+        <h2 id="sec-audit" className="sec-title">{t(lang, 'admAudit')}</h2>
+        <div className="toolbar">
+          <div className="row export-row">
+            <Select aria-label={t(lang, 'admExportFormat')} value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} data-testid="audit-export-format">
+              {FORMATS.map((f) => (
+                <option key={f.id} value={f.id}>{f.label}</option>
+              ))}
+            </Select>
+            <Button type="button" onClick={() => void doExport()} loading={exporting} data-testid="audit-export">{t(lang, 'admExport')}</Button>
+          </div>
+          <Button type="button" onClick={() => void verify()} loading={verifyBusy}>{t(lang, 'admVerify')}</Button>
+        </div>
+      </div>
       {/* The common questions first (a period, a person); the exact dates, action and object wait under "More filters". */}
       <form onSubmit={apply} className="filters audit-filters" role="search">
         <div className="row audit-presets" role="group" aria-label={t(lang, 'admPresetsLabel')}>
@@ -143,17 +157,6 @@ export function Audit() {
       </form>
       {formErr && <div className="field-error" role="alert">{formErr}</div>}
 
-      <div className="toolbar">
-        <div className="row export-row">
-          <Select label={t(lang, 'admExportFormat')} value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} data-testid="audit-export-format">
-            {FORMATS.map((f) => (
-              <option key={f.id} value={f.id}>{f.label}</option>
-            ))}
-          </Select>
-          <Button type="button" onClick={() => void doExport()} loading={exporting} data-testid="audit-export">{t(lang, 'admExport')}</Button>
-        </div>
-        <Button type="button" onClick={() => void verify()} loading={verifyBusy}>{t(lang, 'admVerify')}</Button>
-      </div>
       <div className="status-row" role="status" aria-live="polite">
         {verifyMsg && <span className={verifyMsg.ok ? 'ok' : 'bad'}>{verifyMsg.text}</span>}
         {notice && <span>{notice}</span>}

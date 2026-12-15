@@ -13,6 +13,7 @@ export const REJECT: Array<[string, string]> = [
   ['Password123456', 'common_word'],
   ['passwordpassword', 'common_word'],
   ['DavraBox-2026!', 'common_word'],
+  ['SamMeet-2026!', 'common_word'],
   ['Admin_Test_2026', 'common_word'],
   ['Parol-Parol-12', 'common_word'],
 ];

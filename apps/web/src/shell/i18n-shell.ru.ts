@@ -8,7 +8,6 @@ export const shellRu: Record<ShellKey, string> = {
   shSignOutAsk: 'Выйти из системы?',
   shMeetings: 'Встречи',
   shLibrary: 'Библиотека',
-  lbLead: 'Записи встреч и ваши личные доски в одном месте.',
   lbTabs: 'Разделы библиотеки',
   rcOffTitle: 'Запись выключена',
   rcHowTitle: 'Как записать встречу',
@@ -34,7 +33,6 @@ export const shellRu: Record<ShellKey, string> = {
   schedDone: 'Встреча запланирована',
 
   prTitle: 'Моя личная комната',
-  prLead: 'Постоянная ссылка и номер: встречайтесь здесь в любое время.',
   prSetup: 'Настроить личную комнату',
   prSetupLead: 'Вы получите постоянный номер и ссылку. Зал ожидания включён по умолчанию.',
   prNameTemplate: '{name} — личная комната',

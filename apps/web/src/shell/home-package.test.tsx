@@ -355,10 +355,10 @@ describe('phone tab bar and page titles', () => {
     expect(screen.getByTestId('more-profile').getAttribute('href')).toBe('/app/profile');
   });
   it('each section names the browser tab', () => {
-    expect(sectionTitle('en', 'meetings')).toBe('Meetings - DavraBox');
-    expect(sectionTitle('en', 'appearance')).toBe('Settings - DavraBox');
-    expect(sectionTitle('en', 'whiteboards')).toBe('Library - DavraBox');
+    expect(sectionTitle('en', 'meetings')).toBe('Meetings - SamMeet');
+    expect(sectionTitle('en', 'appearance')).toBe('Settings - SamMeet');
+    expect(sectionTitle('en', 'whiteboards')).toBe('Library - SamMeet');
     render(<HomeScreen {...homeProps({ section: 'recordings' })} />);
-    expect(document.title).toBe('Library - DavraBox');
+    expect(document.title).toBe('Library - SamMeet');
   });
 });

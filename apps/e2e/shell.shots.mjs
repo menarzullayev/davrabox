@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 
 const OUT = process.argv[2] ?? 'shots/shell';
 const BASE = process.argv[3] ?? 'http://127.0.0.1:5181';
-const STYLES = ['dashboard', 'swiss', 'flat', 'material', 'editorial', 'glassmorphism', 'neumorphism', 'aurora', 'skeuomorphism', 'liquid-glass'];
+const STYLES = ['dashboard', 'swiss', 'flat', 'material', 'editorial', 'aurora', 'liquid-glass'];
 const PAGES = (process.env.PAGES ?? 'home').split(',');
 const SIZES = { desktop: { width: 1366, height: 900 }, phone: { width: 390, height: 844 } };
 mkdirSync(OUT, { recursive: true });

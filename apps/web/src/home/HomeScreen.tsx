@@ -391,7 +391,6 @@ function HomeBody(props: HomeScreenProps) {
             <h2 className="hm-card__title" id="hm-new-h">
               {tx(lang, 'hNewTitle')}
             </h2>
-            <p className="hm-card__lead">{tx(lang, 'hNewLead')}</p>
             <div className="hm-new__buttons">
               {/* Starts at once, no questions (owner request 2026-12-09); the link is offered inside the meeting. */}
               <Button variant="highlight" size="lg" fullWidth icon={<IconPlus />} data-testid="start-now" loading={newBusy} onClick={() => void newMeeting()}>

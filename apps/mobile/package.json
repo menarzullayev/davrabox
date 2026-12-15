@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "UNLICENSED",
-  "description": "DavraBox Android app (Capacitor shell around the hosted web client)",
+  "description": "SamMeet Android app (Capacitor shell around the hosted web client)",
   "type": "module",
   "scripts": {
     "test": "vitest run",

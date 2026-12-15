@@ -4,7 +4,7 @@
  */
 export function BootScreen() {
   return (
-    <div className="boot" role="status" aria-label="DavraBox">
+    <div className="boot" role="status" aria-label="SamMeet">
       <img src="/brand/favicon.svg" alt="" width={120} height={120} />
       <i aria-hidden="true" />
     </div>

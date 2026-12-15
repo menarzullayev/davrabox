@@ -149,7 +149,7 @@ export function buildOpenApi(): Record<string, unknown> {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'DavraBox external API',
+      title: 'SamMeet external API',
       version: '1.0.0',
       description:
         'Authenticate with an organization API key created in the admin console: `Authorization: Bearer dbx_...`. Keys carry scopes (`meetings:read`, `meetings:write`, `users:read`) and are rate limited per minute. Webhooks are documented in docs/api.md.',

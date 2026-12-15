@@ -10,7 +10,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'The service',
         paragraphs: [
-          'DavraBox lets organisations hold video meetings, share files in a meeting and, when the host chooses, record it. The operator of the service (name, legal form and address: to be confirmed) is called "we" here.',
+          'SamMeet lets organisations hold video meetings, share files in a meeting and, when the host chooses, record it. The operator of the service (name, legal form and address: to be confirmed) is called "we" here.',
           'The service is in a pilot. It is provided as it is, without a promise of uninterrupted availability. Backups are currently switched off, so keep your own copy of anything you cannot lose.',
         ],
       },
@@ -27,7 +27,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'use',
         heading: 'Acceptable use',
         items: [
-          'Do not use DavraBox for anything unlawful, to harass people, to send malware, or to attack or overload the service.',
+          'Do not use SamMeet for anything unlawful, to harass people, to send malware, or to attack or overload the service.',
           'Do not try to get into other organisations\' data or to get around limits or security.',
           'Files are scanned for malware; a file that is rejected is not stored.',
         ],
@@ -54,7 +54,7 @@ export const TERMS_TEXT: LegalTexts = {
       {
         id: 'ending',
         heading: 'Ending',
-        paragraphs: ['You can stop using DavraBox at any time and ask for your account to be erased. We may suspend an account that breaks these terms or puts the service or other people at risk.'],
+        paragraphs: ['You can stop using SamMeet at any time and ask for your account to be erased. We may suspend an account that breaks these terms or puts the service or other people at risk.'],
       },
       {
         id: 'law',
@@ -75,7 +75,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'Сервис',
         paragraphs: [
-          'DavraBox позволяет организациям проводить видеовстречи, делиться файлами во встрече и, по решению ведущего, записывать её. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
+          'SamMeet позволяет организациям проводить видеовстречи, делиться файлами во встрече и, по решению ведущего, записывать её. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
           'Сервис работает в режиме пилота. Он предоставляется «как есть», без обещания бесперебойной доступности. Резервные копии сейчас отключены, поэтому храните свою копию всего, что нельзя потерять.',
         ],
       },
@@ -92,7 +92,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'use',
         heading: 'Допустимое использование',
         items: [
-          'Не используйте DavraBox для незаконных целей, для преследования людей, рассылки вредоносных программ, а также для атак на сервис и его перегрузки.',
+          'Не используйте SamMeet для незаконных целей, для преследования людей, рассылки вредоносных программ, а также для атак на сервис и его перегрузки.',
           'Не пытайтесь получить доступ к данным других организаций и обойти ограничения или защиту.',
           'Файлы проверяются на вредоносное ПО; отклонённый файл не сохраняется.',
         ],
@@ -119,7 +119,7 @@ export const TERMS_TEXT: LegalTexts = {
       {
         id: 'ending',
         heading: 'Прекращение',
-        paragraphs: ['Вы можете в любой момент перестать пользоваться DavraBox и попросить удалить аккаунт. Мы можем приостановить аккаунт, нарушающий эти условия или создающий риск для сервиса или других людей.'],
+        paragraphs: ['Вы можете в любой момент перестать пользоваться SamMeet и попросить удалить аккаунт. Мы можем приостановить аккаунт, нарушающий эти условия или создающий риск для сервиса или других людей.'],
       },
       {
         id: 'law',
@@ -140,7 +140,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'Xizmat',
         paragraphs: [
-          'DavraBox tashkilotlarga video uchrashuvlar o‘tkazish, uchrashuvda fayl ulashish va boshlovchi xohlasa, uni yozib olish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda “biz” deb ataladi.',
+          'SamMeet tashkilotlarga video uchrashuvlar o‘tkazish, uchrashuvda fayl ulashish va boshlovchi xohlasa, uni yozib olish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda “biz” deb ataladi.',
           'Xizmat pilot rejimida ishlamoqda. U “borligicha” taqdim etiladi, uzluksiz ishlashga va’da berilmaydi. Zaxira nusxalar hozircha o‘chirilgan, shuning uchun yo‘qotib bo‘lmaydigan narsaning o‘z nusxasini saqlang.',
         ],
       },
@@ -157,7 +157,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'use',
         heading: 'Ruxsat etilgan foydalanish',
         items: [
-          'DavraBox’dan qonunga xilof maqsadlarda, odamlarni ta’qib qilish, zararli dastur yuborish, shuningdek xizmatga hujum qilish yoki uni ortiqcha yuklash uchun foydalanmang.',
+          'SamMeet’dan qonunga xilof maqsadlarda, odamlarni ta’qib qilish, zararli dastur yuborish, shuningdek xizmatga hujum qilish yoki uni ortiqcha yuklash uchun foydalanmang.',
           'Boshqa tashkilotlar ma’lumotlariga kirishga yoki cheklov va himoyani aylanib o‘tishga urinmang.',
           'Fayllar zararli dasturga tekshiriladi; rad etilgan fayl saqlanmaydi.',
         ],
@@ -184,7 +184,7 @@ export const TERMS_TEXT: LegalTexts = {
       {
         id: 'ending',
         heading: 'Tugatish',
-        paragraphs: ['DavraBox’dan istalgan vaqt foydalanishni to‘xtatib, hisobingizni o‘chirishni so‘rashingiz mumkin. Ushbu shartlarni buzgan yoki xizmat yoki boshqa odamlarga xavf tug‘diradigan hisobni to‘xtatib qo‘yishimiz mumkin.'],
+        paragraphs: ['SamMeet’dan istalgan vaqt foydalanishni to‘xtatib, hisobingizni o‘chirishni so‘rashingiz mumkin. Ushbu shartlarni buzgan yoki xizmat yoki boshqa odamlarga xavf tug‘diradigan hisobni to‘xtatib qo‘yishimiz mumkin.'],
       },
       {
         id: 'law',

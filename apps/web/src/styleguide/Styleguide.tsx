@@ -252,11 +252,11 @@ function BrandSection({ s }: { s: S }) {
     <>
       <div className="sg-split">
         <div className="sg-tile sg-tile--dark">
-          <img src="/brand/logo.svg" alt="DavraBox" height={44} />
+          <img src="/brand/logo.svg" alt="SamMeet" height={44} />
           <span className="dx-t-caption">{s('logoOnDark')}</span>
         </div>
         <div className="sg-tile sg-tile--light">
-          <img src="/brand/logo-light.svg" alt="DavraBox" height={44} />
+          <img src="/brand/logo-light.svg" alt="SamMeet" height={44} />
           <span className="dx-t-caption">{s('logoOnLight')}</span>
         </div>
       </div>
@@ -440,7 +440,7 @@ function FieldsSection({ lang, s }: { lang: Lang; s: S }) {
       <div className="sg-stack">
         <TextField label={s('fieldName')} hint={s('fieldNameHint')} defaultValue="Aziza Karimova" autoComplete="off" />
         <TextField label={s('fieldCode')} code inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} error={code.replace(/\s/g, '').length < 11 ? s('fieldCodeError') : undefined} optionalText={t(lang, 'uiOptional')} />
-        <TextField label={s('fieldDisabled')} disabled defaultValue="DavraBox" />
+        <TextField label={s('fieldDisabled')} disabled defaultValue="SamMeet" />
         <Select label={s('fieldLang')} defaultValue={lang}>
           <option value="uz">O‘zbekcha</option>
           <option value="ru">Русский</option>

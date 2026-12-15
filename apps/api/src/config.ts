@@ -35,7 +35,7 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().email().default('no-reply@mail.davrabox.bugvector.uz'),
-  SMTP_FROM_NAME: z.string().default('DavraBox'),
+  SMTP_FROM_NAME: z.string().default('SamMeet'),
   // Meeting recording is optional: it needs LiveKit Egress, the S3 settings above and FILE_MASTER_KEY; otherwise the endpoints answer 503.
   RECORDING_ENABLED: z.enum(['0', '1', 'true', 'false']).default('0').transform((v) => v === '1' || v === 'true'),
   RECORDING_BUCKET: z.string().min(3).default('davra-recordings'),

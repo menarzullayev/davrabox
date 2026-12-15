@@ -12,9 +12,9 @@
     {
       "id": "what-is",
       "cat": "start",
-      "uz": { "q": "DavraBox nima?", "a": "DavraBox tashkilotlar uchun video uchrashuvlar platformasi. Uchrashuvga brauzerdan bir bosishda qo‘shilasiz, hech narsa o‘rnatish shart emas. Tashkilot uchun yagona kirish (SSO), audit jurnali, boshqaruv konsoli va ixtiyoriy uchidan-uchigacha shifrlash bor. Interfeys o‘zbek, rus va ingliz tillarida.", "k": "nima haqida platforma video aloqa zoom muqobil" },
-      "ru": { "q": "Что такое DavraBox?", "a": "DavraBox — платформа видеовстреч для организаций. К встрече можно подключиться из браузера в один клик, ничего устанавливать не нужно. Для организации есть единый вход (SSO), журнал аудита, консоль управления и необязательное сквозное шифрование. Интерфейс на узбекском, русском и английском.", "k": "что это платформа видеосвязь аналог zoom" },
-      "en": { "q": "What is DavraBox?", "a": "DavraBox is a video meeting platform for organisations. You join a meeting from the browser in one click, with nothing to install. Organisations get single sign-on (SSO), an audit log, an admin console and optional end-to-end encryption. The interface is in Uzbek, Russian and English.", "k": "about platform video conferencing zoom alternative" }
+      "uz": { "q": "SamMeet nima?", "a": "SamMeet tashkilotlar uchun video uchrashuvlar platformasi. Uchrashuvga brauzerdan bir bosishda qo‘shilasiz, hech narsa o‘rnatish shart emas. Tashkilot uchun yagona kirish (SSO), audit jurnali, boshqaruv konsoli va ixtiyoriy uchidan-uchigacha shifrlash bor. Interfeys o‘zbek, rus va ingliz tillarida.", "k": "nima haqida platforma video aloqa zoom muqobil" },
+      "ru": { "q": "Что такое SamMeet?", "a": "SamMeet — платформа видеовстреч для организаций. К встрече можно подключиться из браузера в один клик, ничего устанавливать не нужно. Для организации есть единый вход (SSO), журнал аудита, консоль управления и необязательное сквозное шифрование. Интерфейс на узбекском, русском и английском.", "k": "что это платформа видеосвязь аналог zoom" },
+      "en": { "q": "What is SamMeet?", "a": "SamMeet is a video meeting platform for organisations. You join a meeting from the browser in one click, with nothing to install. Organisations get single sign-on (SSO), an audit log, an admin console and optional end-to-end encryption. The interface is in Uzbek, Russian and English.", "k": "about platform video conferencing zoom alternative" }
     },
     {
       "id": "join-code",
@@ -96,9 +96,9 @@
     {
       "id": "data-location",
       "cat": "security",
-      "uz": { "q": "Ma’lumotlarim qayerda saqlanadi?", "a": "Hozir DavraBox serverlari Germaniyaning Frankfurt shahridagi ma’lumotlar markazida (Oracle Cloud) ishlaydi, media-server ham o‘zimizniki. Tashkilot o‘z infratuzilmasida ishlatishni ham tanlashi mumkin. Batafsil: «Maxfiylik siyosati» sahifasi.", "k": "ma’lumot qayerda saqlanadi server joylashuv mahalliy" },
-      "ru": { "q": "Где хранятся мои данные?", "a": "Сейчас серверы DavraBox работают в дата-центре во Франкфурте, Германия (Oracle Cloud), медиасервер тоже наш собственный. Организация может выбрать и размещение в своей инфраструктуре. Подробно — на странице «Политика конфиденциальности».", "k": "данные где хранятся сервер расположение локально" },
-      "en": { "q": "Where is my data stored?", "a": "Today the DavraBox servers run in a data centre in Frankfurt, Germany (Oracle Cloud), and the media server is our own. An organisation can also choose to run it in its own infrastructure. Details: the Privacy notice page.", "k": "data where stored server location hosting" }
+      "uz": { "q": "Ma’lumotlarim qayerda saqlanadi?", "a": "Hozir SamMeet serverlari Germaniyaning Frankfurt shahridagi ma’lumotlar markazida (Oracle Cloud) ishlaydi, media-server ham o‘zimizniki. Tashkilot o‘z infratuzilmasida ishlatishni ham tanlashi mumkin. Batafsil: «Maxfiylik siyosati» sahifasi.", "k": "ma’lumot qayerda saqlanadi server joylashuv mahalliy" },
+      "ru": { "q": "Где хранятся мои данные?", "a": "Сейчас серверы SamMeet работают в дата-центре во Франкфурте, Германия (Oracle Cloud), медиасервер тоже наш собственный. Организация может выбрать и размещение в своей инфраструктуре. Подробно — на странице «Политика конфиденциальности».", "k": "данные где хранятся сервер расположение локально" },
+      "en": { "q": "Where is my data stored?", "a": "Today the SamMeet servers run in a data centre in Frankfurt, Germany (Oracle Cloud), and the media server is our own. An organisation can also choose to run it in its own infrastructure. Details: the Privacy notice page.", "k": "data where stored server location hosting" }
     },
     {
       "id": "sign-in-security",
@@ -117,9 +117,9 @@
     {
       "id": "sso",
       "cat": "admin",
-      "uz": { "q": "Yagona kirishni (SSO) qanday ulayman?", "a": "DavraBox OIDC, SAML va LDAP/Active Directory orqali yagona kirishni qo‘llaydi. Uni DavraBox jamoasi tashkilotingiz IT bo‘limi bilan birga sozlaydi: biz bilan bog‘laning. Sozlangandan keyin xodimlar o‘zlarining ish hisobi bilan kiradi.", "k": "sso yagona kirish saml oidc ldap active directory" },
-      "ru": { "q": "Как подключить единый вход (SSO)?", "a": "DavraBox поддерживает единый вход через OIDC, SAML и LDAP/Active Directory. Его настраивает команда DavraBox вместе с IT-отделом вашей организации — свяжитесь с нами. После настройки сотрудники входят со своей рабочей учётной записью.", "k": "sso единый вход saml oidc ldap active directory" },
-      "en": { "q": "How do I connect single sign-on (SSO)?", "a": "DavraBox supports single sign-on through OIDC, SAML and LDAP/Active Directory. The DavraBox team sets it up together with your IT department: contact us. Once it is set up, people sign in with their work account.", "k": "sso single sign on saml oidc ldap active directory" }
+      "uz": { "q": "Yagona kirishni (SSO) qanday ulayman?", "a": "SamMeet OIDC, SAML va LDAP/Active Directory orqali yagona kirishni qo‘llaydi. Uni SamMeet jamoasi tashkilotingiz IT bo‘limi bilan birga sozlaydi: biz bilan bog‘laning. Sozlangandan keyin xodimlar o‘zlarining ish hisobi bilan kiradi.", "k": "sso yagona kirish saml oidc ldap active directory" },
+      "ru": { "q": "Как подключить единый вход (SSO)?", "a": "SamMeet поддерживает единый вход через OIDC, SAML и LDAP/Active Directory. Его настраивает команда SamMeet вместе с IT-отделом вашей организации — свяжитесь с нами. После настройки сотрудники входят со своей рабочей учётной записью.", "k": "sso единый вход saml oidc ldap active directory" },
+      "en": { "q": "How do I connect single sign-on (SSO)?", "a": "SamMeet supports single sign-on through OIDC, SAML and LDAP/Active Directory. The SamMeet team sets it up together with your IT department: contact us. Once it is set up, people sign in with their work account.", "k": "sso single sign on saml oidc ldap active directory" }
     },
     {
       "id": "admin-console",
@@ -153,8 +153,8 @@
       "id": "pricing",
       "cat": "account",
       "uz": { "q": "Business va Enterprise tariflari qancha turadi?", "a": "Narx tashkilot hajmi va joylashtirish usuliga bog‘liq, shuning uchun uni kelishib belgilaymiz. Sinovdan keyin davom etish yoki o‘z serveringizda ishlatish uchun biz bilan bog‘laning: hello@davrabox.uz.", "k": "narx tarif business enterprise to‘lov qancha" },
-      "ru": { "q": "Сколько стоят тарифы Business и Enterprise?", "a": "Цена зависит от размера организации и способа размещения, поэтому мы согласуем её индивидуально. Чтобы продолжить после пробного периода или развернуть DavraBox на своём сервере, напишите нам: hello@davrabox.uz.", "k": "цена тариф business enterprise оплата сколько стоит" },
-      "en": { "q": "How much do Business and Enterprise cost?", "a": "The price depends on the size of the organisation and how it is hosted, so we agree it with you. To continue after the trial or to run DavraBox on your own server, contact us: hello@davrabox.uz.", "k": "price pricing plan business enterprise cost payment" }
+      "ru": { "q": "Сколько стоят тарифы Business и Enterprise?", "a": "Цена зависит от размера организации и способа размещения, поэтому мы согласуем её индивидуально. Чтобы продолжить после пробного периода или развернуть SamMeet на своём сервере, напишите нам: hello@davrabox.uz.", "k": "цена тариф business enterprise оплата сколько стоит" },
+      "en": { "q": "How much do Business and Enterprise cost?", "a": "The price depends on the size of the organisation and how it is hosted, so we agree it with you. To continue after the trial or to run SamMeet on your own server, contact us: hello@davrabox.uz.", "k": "price pricing plan business enterprise cost payment" }
     },
     {
       "id": "password-reset",
@@ -182,7 +182,7 @@
       "cat": "apps",
       "uz": { "q": "Windows ilovasini qanday o‘rnataman?", "a": "Ilova hozir beta va raqamli imzo bilan imzolanmagan, shuning uchun Windows SmartScreen ogohlantiradi. O‘rnatuvchini yuklab oling, avval uning SHA-256 yig‘indisini tekshiring (PowerShell: Get-FileHash fayl.exe), keyin oching va «Batafsil» → «Baribir ishga tushirish»ni bosing. Brauzerda ishlash uchun hech narsa o‘rnatish shart emas.", "k": "windows kompyuter ilova o‘rnatish exe smartscreen desktop" },
       "ru": { "q": "Как установить приложение для Windows?", "a": "Приложение сейчас в бета-версии и не подписано цифровой подписью, поэтому Windows SmartScreen покажет предупреждение. Скачайте установщик, сначала проверьте его SHA-256 (PowerShell: Get-FileHash файл.exe), затем откройте и нажмите «Подробнее» → «Выполнить в любом случае». Для работы в браузере ничего устанавливать не нужно.", "k": "windows компьютер приложение установить exe smartscreen десктоп" },
-      "en": { "q": "How do I install the Windows app?", "a": "The app is a beta and is not code-signed yet, so Windows SmartScreen shows a warning. Download the installer, first check its SHA-256 (PowerShell: Get-FileHash file.exe), then open it and choose “More info” → “Run anyway”. To use DavraBox in the browser you do not need to install anything.", "k": "windows desktop app install exe smartscreen" }
+      "en": { "q": "How do I install the Windows app?", "a": "The app is a beta and is not code-signed yet, so Windows SmartScreen shows a warning. Download the installer, first check its SHA-256 (PowerShell: Get-FileHash file.exe), then open it and choose “More info” → “Run anyway”. To use SamMeet in the browser you do not need to install anything.", "k": "windows desktop app install exe smartscreen" }
     },
     {
       "id": "checksum",

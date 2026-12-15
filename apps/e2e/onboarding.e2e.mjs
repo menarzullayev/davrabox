@@ -86,8 +86,8 @@ try {
 
   const verify = await mail(email, /Confirm your email|emailingizni tasdiqlang|Подтвердите email/);
   check('the verification email arrived right after the sign-up', Boolean(verify), verify?.subject ?? 'none');
-  check('the email is the branded DavraBox template with a button and a plain link', Boolean(verify && verify.html.includes('#087069') && linkIn(verify.text)));
-  check('the email is in the language the person signed up in (English page -> English email)', verify?.subject === 'Confirm your email for DavraBox', verify?.subject);
+  check('the email is the branded SamMeet template with a button and a plain link', Boolean(verify && verify.html.includes('#087069') && linkIn(verify.text)));
+  check('the email is in the language the person signed up in (English page -> English email)', verify?.subject === 'Confirm your email for SamMeet', verify?.subject);
 
   // 2. the Get started card
   await page.getByTestId('get-started').waitFor({ timeout: 15000 });
@@ -157,9 +157,9 @@ try {
   await rp.fill('#username', email);
   await rp.locator('[type=submit]').first().click();
   await rp.waitForLoadState('domcontentloaded');
-  const reset = await mail(email, /Reset your DavraBox password|parolini tiklash|Сброс пароля/);
+  const reset = await mail(email, /Reset your SamMeet password|parolini tiklash|Сброс пароля/);
   check('the password reset email arrived', Boolean(reset), reset?.subject ?? 'none');
-  check('the reset email is in the account language too', reset?.subject === 'Reset your DavraBox password', reset?.subject);
+  check('the reset email is in the account language too', reset?.subject === 'Reset your SamMeet password', reset?.subject);
   if (reset) {
     await rp.goto(linkIn(reset.text));
     await rp.waitForSelector('#password-new', { timeout: 20000 });

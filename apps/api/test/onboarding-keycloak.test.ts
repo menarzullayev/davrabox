@@ -132,7 +132,7 @@ describe.skipIf(!enabled)('onboarding identity calls (real Keycloak + Mailpit)',
       msg = list.messages[0];
       if (!msg) await new Promise((r) => setTimeout(r, 250));
     }
-    expect(msg?.Subject).toBe('DavraBox uchun emailingizni tasdiqlang'); // realm default locale uz
+    expect(msg?.Subject).toBe('SamMeet uchun emailingizni tasdiqlang'); // realm default locale uz
     const full = (await (await fetch(`${MAILPIT}/api/v1/message/${msg!.ID}`)).json()) as { HTML: string; Text: string; From: { Address: string } };
     expect(full.HTML).toContain('Emailni tasdiqlash');
     expect(full.HTML).toContain('#087069'); // branded layout, not the bare base template

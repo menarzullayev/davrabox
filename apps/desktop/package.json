@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "UNLICENSED",
-  "description": "DavraBox desktop app (secure Electron shell around the web client)",
+  "description": "SamMeet desktop app (secure Electron shell around the web client)",
   "author": "DavraBox",
   "main": "dist/main.cjs",
   "scripts": {
@@ -28,7 +28,7 @@
   },
   "build": {
     "appId": "uz.davrabox.desktop",
-    "productName": "DavraBox",
+    "productName": "SamMeet",
     "copyright": "All rights reserved",
     "directories": {
       "output": "release"
@@ -54,7 +54,7 @@
     },
     "appx": {
       "applicationId": "DavraBox",
-      "displayName": "DavraBox",
+      "displayName": "SamMeet",
       "backgroundColor": "#0b1030",
       "languages": [
         "en-US",
@@ -88,8 +88,8 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "notarize": true,
       "extendInfo": {
-        "NSCameraUsageDescription": "DavraBox uses the camera for video meetings.",
-        "NSMicrophoneUsageDescription": "DavraBox uses the microphone for meetings."
+        "NSCameraUsageDescription": "SamMeet uses the camera for video meetings.",
+        "NSMicrophoneUsageDescription": "SamMeet uses the microphone for meetings."
       }
     },
     "linux": {

@@ -82,58 +82,28 @@ export function Policies() {
   return (
     <section aria-labelledby="sec-policies">
       <h2 id="sec-policies" className="sec-title">{t(lang, 'admPolicies')}</h2>
-      <p className="muted">{t(lang, 'admPolLead')}</p>
+      <p className="muted sec-lead">{t(lang, 'admPolLead')}</p>
       <ErrorBox text={loadErr} />
       {loadErr && <Button onClick={() => void load()}>{t(lang, 'admRetry')}</Button>}
       {!form && !loadErr && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
       {form && (
-        <form onSubmit={(e) => void save(e)} className="form narrow" noValidate>
-          <Checkbox label={t(lang, 'admPolPasscode')} checked={form.requirePasscode} onChange={(e) => edit({ requirePasscode: e.target.checked })} />
-          <Checkbox label={t(lang, 'admPolWaiting')} checked={form.waitingRoomDefault} onChange={(e) => edit({ waitingRoomDefault: e.target.checked })} />
-          <Checkbox label={t(lang, 'admPolTotp')} hint={t(lang, 'admPolTotpHint')} checked={form.requireTotp} onChange={(e) => edit({ requireTotp: e.target.checked })} />
-          <Select label={t(lang, 'admPolGuests')} data-testid="guest-policy" value={form.guestPolicy} onChange={(e) => edit({ guestPolicy: e.target.value as PolicyData['guestPolicy'] })}>
+        <form onSubmit={(e) => void save(e)} className="form pol-form" noValidate>
+          {/* Two short columns on a wide screen (who gets in / how meetings look) instead of one long narrow strip. */}
+          <div className="pol-col">
+            <Checkbox label={t(lang, 'admPolPasscode')} checked={form.requirePasscode} onChange={(e) => edit({ requirePasscode: e.target.checked })} />
+            <Checkbox label={t(lang, 'admPolWaiting')} checked={form.waitingRoomDefault} onChange={(e) => edit({ waitingRoomDefault: e.target.checked })} />
+            <Checkbox label={t(lang, 'admPolTotp')} hint={t(lang, 'admPolTotpHint')} checked={form.requireTotp} onChange={(e) => edit({ requireTotp: e.target.checked })} />
+            <Select label={t(lang, 'admPolGuests')} data-testid="guest-policy" value={form.guestPolicy} onChange={(e) => edit({ guestPolicy: e.target.value as PolicyData['guestPolicy'] })}>
               <option value="off">{t(lang, 'admPolGuestsOff')}</option>
               <option value="waiting_room">{t(lang, 'admPolGuestsWait')}</option>
               <option value="open">{t(lang, 'admPolGuestsOpen')}</option>
             </Select>
-          {form.guestPolicy === 'open' && (
-            <div data-testid="guests-open-warn">
-              <Alert tone="warning">{t(lang, 'admPolGuestsOpenWarn')}</Alert>
-            </div>
-          )}
-          <fieldset className="adm-styles">
-            <legend>{t(lang, 'admPolAllowedStyles')}</legend>
-            <Checkbox label={t(lang, 'admPolAllStyles')} checked={form.allowed === null} data-testid="styles-all" onChange={(e) => edit({ allowed: e.target.checked ? null : [form.defaultStyle] })} />
-            {form.allowed !== null &&
-              STYLES.map((id) => (
-                <Checkbox
-                  key={id}
-                  label={t(lang, styleLabelKey(id))}
-                  checked={form.allowed!.includes(id)}
-                  data-testid={`style-allow-${id}`}
-                  onChange={(e) => {
-                    const next = e.target.checked ? [...form.allowed!, id] : form.allowed!.filter((x) => x !== id);
-                    if (next.length === 0) return; // at least one style stays allowed
-                    edit({ allowed: next, defaultStyle: next.includes(form.defaultStyle) ? form.defaultStyle : next[0]! });
-                  }}
-                />
-              ))}
-          </fieldset>
-          <Select label={t(lang, 'admPolDefaultStyle')} data-testid="default-style" value={form.defaultStyle} onChange={(e) => edit({ defaultStyle: e.target.value })}>
-            {STYLES.filter((id) => form.allowed === null || form.allowed.includes(id)).map((id) => (
-              <option key={id} value={id}>
-                {t(lang, styleLabelKey(id))}
-              </option>
-            ))}
-          </Select>
-          <Select label={t(lang, 'admPolDefaultDensity')} data-testid="default-density" value={form.defaultDensity} onChange={(e) => edit({ defaultDensity: e.target.value })}>
-            {DENSITIES.map((id) => (
-              <option key={id} value={id}>
-                {t(lang, densityLabelKey(id))}
-              </option>
-            ))}
-          </Select>
-          <TextField label={t(lang, 'admPolMax')}
+            {form.guestPolicy === 'open' && (
+              <div data-testid="guests-open-warn">
+                <Alert tone="warning">{t(lang, 'admPolGuestsOpenWarn')}</Alert>
+              </div>
+            )}
+            <TextField label={t(lang, 'admPolMax')}
               inputMode="numeric"
               min={MIN_PARTICIPANTS}
               max={MAX_PARTICIPANTS}
@@ -141,7 +111,42 @@ export function Policies() {
               aria-invalid={fieldErr ? true : undefined}
               aria-describedby={fieldErr ? 'max-err' : undefined}
               onChange={(e) => edit({ max: e.target.value })} />
-          {fieldErr && <div id="max-err" className="field-error" role="alert">{fieldErr}</div>}
+            {fieldErr && <div id="max-err" className="field-error" role="alert">{fieldErr}</div>}
+          </div>
+          <div className="pol-col">
+            <fieldset className="checks adm-styles">
+              <legend>{t(lang, 'admPolAllowedStyles')}</legend>
+              <Checkbox label={t(lang, 'admPolAllStyles')} checked={form.allowed === null} data-testid="styles-all" onChange={(e) => edit({ allowed: e.target.checked ? null : [form.defaultStyle] })} />
+              {form.allowed !== null &&
+                STYLES.map((id) => (
+                  <Checkbox
+                    key={id}
+                    label={t(lang, styleLabelKey(id))}
+                    checked={form.allowed!.includes(id)}
+                    data-testid={`style-allow-${id}`}
+                    onChange={(e) => {
+                      const next = e.target.checked ? [...form.allowed!, id] : form.allowed!.filter((x) => x !== id);
+                      if (next.length === 0) return; // at least one style stays allowed
+                      edit({ allowed: next, defaultStyle: next.includes(form.defaultStyle) ? form.defaultStyle : next[0]! });
+                    }}
+                  />
+                ))}
+            </fieldset>
+            <Select label={t(lang, 'admPolDefaultStyle')} data-testid="default-style" value={form.defaultStyle} onChange={(e) => edit({ defaultStyle: e.target.value })}>
+              {STYLES.filter((id) => form.allowed === null || form.allowed.includes(id)).map((id) => (
+                <option key={id} value={id}>
+                  {t(lang, styleLabelKey(id))}
+                </option>
+              ))}
+            </Select>
+            <Select label={t(lang, 'admPolDefaultDensity')} data-testid="default-density" value={form.defaultDensity} onChange={(e) => edit({ defaultDensity: e.target.value })}>
+              {DENSITIES.map((id) => (
+                <option key={id} value={id}>
+                  {t(lang, densityLabelKey(id))}
+                </option>
+              ))}
+            </Select>
+          </div>
           <ErrorBox text={saveErr} />
           <div className="row pol-actions" data-dirty={dirty ? '' : undefined}>
             {dirty && <span className="muted" role="status" data-testid="pol-unsaved">{t(lang, 'admPolUnsaved')}</span>}

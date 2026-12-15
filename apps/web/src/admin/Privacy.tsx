@@ -100,8 +100,8 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
   return (
     <section aria-labelledby="sec-privacy">
       <h2 id="sec-privacy" className="sec-title">{t(lang, 'admPrivacy')}</h2>
-      <p className="muted">{t(lang, 'admPrivIntro')}</p>
-      <p className="muted">{t(lang, 'admPrivAlsoUsers')}</p>
+      {/* One short line: what erasing does in detail is said in the erase dialog itself. */}
+      <p className="muted sec-lead">{t(lang, 'admPrivIntro')}</p>
       <div className="toolbar">
         <form
           role="search"
@@ -131,8 +131,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
         <table className="data">
           <thead>
             <tr>
-              <th scope="col">{t(lang, 'admEmail')}</th>
-              <th scope="col">{t(lang, 'admName')}</th>
+              <th scope="col">{t(lang, 'admPerson')}</th>
               <th scope="col">{t(lang, 'admStatus')}</th>
               <th scope="col">{t(lang, 'admActions')}</th>
             </tr>
@@ -141,12 +140,15 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
             {state.items.map((u) => (
               <tr key={u.id} className={u.disabled ? 'is-disabled' : undefined}>
                 <td>
+                  {/* Name and e-mail in one cell, as in Users. */}
                   <span className="who-cell">
                     <Avatar name={nameOf(u)} id={u.id} size={28} decorative />
-                    <span>{u.email}</span>
+                    <span className="who-cell__text">
+                      <span className="who-cell__name">{nameOf(u)}</span>
+                      {u.displayName ? <span className="who-cell__mail">{u.email}</span> : null}
+                    </span>
                   </span>
                 </td>
-                <td>{u.displayName}</td>
                 <td>
                   {isErased(u) ? (
                     <Badge tone="neutral">{t(lang, 'admPrivErased')}</Badge>

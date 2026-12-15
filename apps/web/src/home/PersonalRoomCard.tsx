@@ -159,12 +159,9 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
     <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
       <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold" extra={<strong className="dx-tabular">{formatCode(room.code)}</strong>}>
       <div className="hm-pr__head">
-        <div>
-          <h2 className="hm-card__title" id="hm-pr-h">
-            {tx(lang, 'prTitle')}
-          </h2>
-          <p className="hm-card__lead">{tx(lang, 'prLead')}</p>
-        </div>
+        <h2 className="hm-card__title" id="hm-pr-h">
+          {tx(lang, 'prTitle')}
+        </h2>
         <IconButton variant="ghost" size="sm" icon={<IconSettings size={18} />} label={tx(lang, 'prEdit')} data-testid="pr-edit" onClick={() => setEditing(true)} />
       </div>
       <p className="hm-pr__number">

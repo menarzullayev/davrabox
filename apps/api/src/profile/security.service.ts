@@ -38,7 +38,7 @@ export function ipPrefix(ip: string | undefined): string | null {
 /** A short device and browser name from a user agent ("Windows", "Chrome"); null when unknown. */
 export function describeAgent(ua: string | null): { device: string | null; browser: string | null } {
   if (!ua) return { device: null, browser: null };
-  const device = /DavraBox-Android|Android/i.test(ua)
+  const device = /SamMeet-Android|DavraBox-Android|Android/i.test(ua)
     ? 'Android'
     : /iPhone|iPad|iOS/i.test(ua)
       ? 'iOS'
@@ -50,7 +50,7 @@ export function describeAgent(ua: string | null): { device: string | null; brows
             ? 'Linux'
             : null;
   const browser = /Electron\//.test(ua)
-    ? 'DavraBox desktop'
+    ? 'SamMeet desktop'
     : /Edg\//.test(ua)
       ? 'Edge'
       : /OPR\//.test(ua)

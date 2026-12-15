@@ -427,7 +427,7 @@ describe('POST /v1/public/signup', () => {
     expect(orgNameFor('  Acme  ', 'Ali')).toBe('Acme');
     expect(orgNameFor('', 'Ali Valiyev')).toBe('Ali Valiyev');
     expect(orgNameFor(undefined, 'A')).toBe('A team');
-    expect(orgNameFor('x', '')).toBe('DavraBox team');
+    expect(orgNameFor('x', '')).toBe('SamMeet team');
   });
 
   it('sends the verification email right after the sign-up, landing on the host the visitor used (decision 2)', async () => {

@@ -56,16 +56,16 @@ export function Overview() {
 
   return (
     <section aria-labelledby="sec-overview">
-      <h2 id="sec-overview" className="sec-title">{t(lang, 'admOverview')}</h2>
+      {/* The organization's name sits beside the heading (no card of its own); its technical slug stays out of a manager's way. */}
+      <div className="sec-head">
+        <h2 id="sec-overview" className="sec-title">{t(lang, 'admOverview')}</h2>
+        {data && <p className="ov-org" data-testid="ov-org">{data.org.name}</p>}
+      </div>
       <ErrorBox text={err} />
       {err && <Button onClick={() => void load()}>{t(lang, 'admRetry')}</Button>}
       {!data && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
       {data && (
         <>
-          {/* The organization's name heads the page; its technical slug stays out of a manager's way. */}
-          <div className="ov-org" data-testid="ov-org">
-            <p className="ov-org__name">{data.org.name}</p>
-          </div>
           <dl className="stats">
             <div className="stat"><dt>{t(lang, 'admUserCount')}</dt><dd>{data.users}</dd></div>
             <div className="stat">

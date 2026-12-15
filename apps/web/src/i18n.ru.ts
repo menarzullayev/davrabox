@@ -18,7 +18,7 @@ import { settingsRu } from './settings/i18n-settings.ru';
 import { shellRu } from './shell/i18n-shell.ru';
 
 export const ru: Record<Key, string> = {
-  appName: 'DavraBox',
+  appName: 'SamMeet',
   signIn: 'Войти',
   signOut: 'Выйти',
   pbNotFoundTitle: 'Такой страницы нет',

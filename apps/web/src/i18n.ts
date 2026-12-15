@@ -18,7 +18,7 @@ import { admAsUz } from './admin/i18n-assistant-admin';
 export type Lang = 'uz' | 'ru' | 'en';
 
 const uz = {
-  appName: 'DavraBox',
+  appName: 'SamMeet',
   signIn: 'Kirish',
   signOut: 'Chiqish',
   pbNotFoundTitle: 'Bunday sahifa yo‘q',

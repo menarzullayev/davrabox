@@ -139,10 +139,19 @@
   .hm-new { display: flex; flex-direction: column; gap: var(--space-4); border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); background: var(--accent-soft); }
   .hm-new .hm-card__lead { flex: 1; margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); text-wrap: pretty; }
 
-  /* The titles, the field label and the buttons already say it all, so the leads go on every screen and today's meetings
-     come up into the first screen (owner request 2026-12-09: no needless empty space). */
-  .hm-join > .hm-card__lead, .hm-new > .hm-card__lead { display: none; }
-  .hm-join__form { margin-top: var(--space-4); }
+  /* No leads: the titles, the field label and the buttons already say it all (owner request 2026-12-09). The new-meeting
+     card's own title repeated its first button word for word, so it stays for screen readers only. */
+  .hm-new > .hm-card__title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hm-join__form { margin-top: var(--space-3); }
+  /* A wide card without the passcode field: Join sits on the code field's row (it had a row of its own under an empty
+     right half). The field shares its label / input / hint rows with the form, so the button lines up with the input. */
+  @container (min-width: 26rem) {
+    .hm-join__form:not(:has(.dx-field ~ .dx-field)) { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: var(--space-1); }
+    .hm-join__form:not(:has(.dx-field ~ .dx-field)) > .dx-field { grid-row: span 3; grid-template-rows: subgrid; }
+    .hm-join__form:not(:has(.dx-field ~ .dx-field)) > .hm-join__foot { display: contents; }
+    .hm-join__form:not(:has(.dx-field ~ .dx-field)) .hm-join__foot > .dx-btn { grid-column: 2; grid-row: 2; align-self: stretch; }
+    .hm-join__form:not(:has(.dx-field ~ .dx-field)) .hm-join__live { grid-column: 1 / -1; }
+  }
   .hm-actions { gap: var(--space-4); }
   @container (min-width: 51.25rem) { .hm-new { min-height: 0; } }
   @media (max-width: 639px) {
@@ -194,7 +203,7 @@
   .hm-edit__pass > :first-child { justify-self: stretch; }
   .hm-tab__count { margin-inline-start: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text-muted); font-size: var(--text-xs); }
   .hm-tab-empty { margin: 0; padding: var(--space-6) 0; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); text-align: center; }
-  .hm-days { display: grid; gap: var(--space-8); }
+  .hm-days { display: grid; gap: var(--space-5); }
   .hm-group__title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-bold); letter-spacing: 0.08em; text-transform: uppercase; }
   .hm-group[data-group='now'] .hm-group__title { color: var(--gold-fg); }
   .hm-group__count { padding: 0 8px; border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text-muted); letter-spacing: 0; }

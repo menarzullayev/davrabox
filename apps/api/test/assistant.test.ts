@@ -161,7 +161,7 @@ describe('help assistant: answers', () => {
     const r = await ask('write me a poem about autumn leaves falling');
     created.push(r.json.conversationId);
     expect(r.json.source).toBe('refusal');
-    expect(r.json.answer).toMatch(/only answer questions about using DavraBox/);
+    expect(r.json.answer).toMatch(/only answer questions about using SamMeet/);
     expect(r.json.suggestions).toEqual([]);
     llm.reply = 'ok';
   });
