@@ -90,10 +90,11 @@
 }
 :root[data-style='liquid-glass'] :is(.dx-input, .dx-select__control) {
   border-color: transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill); /* one shape with the capsule buttons next to it; text areas keep a corner below */
   background: var(--surface-3);
   box-shadow: inset 0 0 0 var(--border-w) var(--border-strong);
 }
+:root[data-style='liquid-glass'] textarea.dx-input { border-radius: var(--radius-lg); }
 :root[data-style='liquid-glass'] :is(.dx-input, .dx-select__control):focus-visible { box-shadow: inset 0 0 0 calc(var(--border-w) * 2) var(--focus-ring); }
 :root[data-style='liquid-glass'] .dx-input[aria-invalid='true'] { box-shadow: inset 0 0 0 calc(var(--border-w) * 2) var(--danger); }
 /* The chat field sits inside a rounded row that shows the focus itself. */

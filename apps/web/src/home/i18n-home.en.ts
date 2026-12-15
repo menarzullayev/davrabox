@@ -117,7 +117,7 @@ export const homeEn: Record<HomeKey, string> = {
   stMaterial: 'Material: elevation and shadows',
   stEditorial: 'Editorial: serif, magazine look',
   stAurora: 'Aurora: gradient background',
-  stLiquidGlass: 'Liquid Glass: refractive glass, iOS feel',
+  stLiquidGlass: 'Liquid Glass: frosted glass',
   hPreTitle: 'Before you join',
   hPreMic: 'Microphone',
   hPreCam: 'Camera',
