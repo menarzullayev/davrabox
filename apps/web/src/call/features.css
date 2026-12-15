@@ -5,7 +5,7 @@
  */
 @layer dx {
   /* ---- More menu groups ----------------------------------------------------------------------------------------- */
-  .dv-more__acts { display: grid; gap: var(--space-1); }
+  .dv-more__acts { display: grid; gap: var(--space-2); }
   .dv-more__acts .dx-btn { justify-content: flex-start; }
   .dv-more__count {
     margin-inline-start: auto;
@@ -120,7 +120,7 @@
   .dv-qa__n { font-size: var(--text-xs); font-weight: var(--weight-semibold); }
   .dv-qa__text { margin: 0; font-size: var(--text-sm); line-height: var(--leading-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
   .dv-qa__who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--text-xs); }
-  .dv-qa__tools { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+  .dv-qa__tools { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 
   /* whiteboard: wider than the other drawers (column below, outside the layer), the canvas takes the room */
   .dv-board { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; grid-row: 2 / 4; }

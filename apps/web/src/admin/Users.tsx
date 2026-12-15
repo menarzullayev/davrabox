@@ -245,17 +245,22 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   const name = (u: AdminUser) => u.displayName || u.email;
   const replaceUser = (u: AdminUser) => setState((s) => ({ ...s, items: s.items.map((x) => (x.id === u.id ? u : x)) }));
 
-  const confirmToggle = async () => {
-    if (!toggling) return;
+  // Blocking someone asks first (it signs them out); unblocking only gives access back, so it happens at once.
+  const confirmToggle = async (target: AdminUser | null = toggling) => {
+    if (!target) return;
+    const asked = target === toggling;
     setToggleBusy(true);
     setToggleErr(null);
+    if (!asked) setErr(null);
     try {
-      const u = await client.updateUser(toggling.id, { disabled: !toggling.disabled });
+      const u = await client.updateUser(target.id, { disabled: !target.disabled });
       replaceUser(u);
       setNotice(tf(lang, 'admUserUpdated', { name: name(u) }));
       setToggling(null);
     } catch (e) {
-      setToggleErr(t(lang, report(e, USER_CHANGE_ERRORS)));
+      const msg = t(lang, report(e, USER_CHANGE_ERRORS));
+      if (asked) setToggleErr(msg);
+      else setErr(msg);
     } finally {
       setToggleBusy(false);
     }
@@ -288,15 +293,17 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
       return n;
     });
 
-  const runBulk = async () => {
-    if (!bulk) return;
+  // Unblocking only gives access back, so it runs at once; blocking and moving ask first.
+  const runBulk = async (job: typeof bulk = bulk) => {
+    if (!job) return;
+    const asked = job === bulk;
     setBulkBusy(true);
     setBulkErr(null);
     let done = 0;
     const failed: string[] = [];
     for (const u of pickedUsers) {
       try {
-        const patch = bulk.kind === 'move' ? { departmentId: bulk.dept || null } : { disabled: bulk.kind === 'disable' };
+        const patch = job.kind === 'move' ? { departmentId: job.dept || null } : { disabled: job.kind === 'disable' };
         replaceUser(await client.updateUser(u.id, patch));
         done++;
       } catch (e) {
@@ -309,7 +316,9 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
     }
     setBulkBusy(false);
     if (failed.length > 0) {
-      setBulkErr(tf(lang, 'admBulkPartial', { done, failed: failed.join(', ') }));
+      const msg = tf(lang, 'admBulkPartial', { done, failed: failed.join(', ') });
+      if (asked) setBulkErr(msg);
+      else setErr(msg);
       return;
     }
     setNotice(tf(lang, 'admBulkDone', { n: done }));
@@ -387,7 +396,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
         <div className="bulk-bar" role="region" aria-label={t(lang, 'admBulkLabel')} data-testid="bulk-bar">
           <span>{tf(lang, 'admBulkPicked', { n: pickedUsers.length })}</span>
           <Button size="sm" onClick={() => { setBulkErr(null); setBulk({ kind: 'disable' }); }} variant="danger-ghost" data-testid="bulk-disable">{t(lang, 'admDisable')}</Button>
-          <Button size="sm" onClick={() => { setBulkErr(null); setBulk({ kind: 'enable' }); }} data-testid="bulk-enable">{t(lang, 'admEnable')}</Button>
+          <Button size="sm" onClick={() => { setErr(null); void runBulk({ kind: 'enable' }); }} loading={bulkBusy && !bulk} data-testid="bulk-enable">{t(lang, 'admEnable')}</Button>
           <Button size="sm" onClick={() => { setBulkErr(null); setBulkDept(''); setBulk({ kind: 'move', dept: '' }); }} data-testid="bulk-move">{t(lang, 'admBulkMove')}</Button>
           <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>{t(lang, 'admBulkClear')}</Button>
         </div>
@@ -452,7 +461,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                       <Menu
                         align="end"
                         items={[
-                          ...(isMe(u) ? [] : [{ id: 'toggle', label: t(lang, u.disabled ? 'admEnable' : 'admDisable'), icon: u.disabled ? <IconUnlock size={16} /> : <IconLock size={16} />, tone: u.disabled ? undefined : ('danger' as const), testId: 'user-toggle', onSelect: () => { setToggleErr(null); setToggling(u); } }]),
+                          ...(isMe(u) ? [] : [{ id: 'toggle', label: t(lang, u.disabled ? 'admEnable' : 'admDisable'), icon: u.disabled ? <IconUnlock size={16} /> : <IconLock size={16} />, tone: u.disabled ? undefined : ('danger' as const), testId: 'user-toggle', onSelect: () => { setToggleErr(null); if (u.disabled) void confirmToggle(u); else setToggling(u); } }]),
                           { id: 'export', label: t(lang, 'admPrivExport'), icon: <IconDownload size={16} />, disabled: exportingId === u.id, testId: 'user-export', onSelect: () => void exportData(u) },
                           ...(isMe(u) ? [] : [{ id: 'erase', label: t(lang, 'admPrivErase'), icon: <IconTrash size={16} />, tone: 'danger' as const, separatorBefore: true, testId: 'user-erase', onSelect: () => setErasing(u) }]),
                         ]}
@@ -498,10 +507,10 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
       )}
       {toggling && (
         <ConfirmDialog
-          title={t(lang, toggling.disabled ? 'admEnable' : 'admDisable')}
-          message={tf(lang, toggling.disabled ? 'admConfirmEnable' : 'admConfirmDisable', { name: toggling.email })}
-          confirmLabel={t(lang, toggling.disabled ? 'admEnable' : 'admDisable')}
-          danger={!toggling.disabled}
+          title={t(lang, 'admDisable')}
+          message={tf(lang, 'admConfirmDisable', { name: toggling.email })}
+          confirmLabel={t(lang, 'admDisable')}
+          danger
           busy={toggleBusy}
           error={toggleErr}
           onConfirm={() => void confirmToggle()}
@@ -520,12 +529,12 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           }}
         />
       )}
-      {bulk && bulk.kind !== 'move' && (
+      {bulk && bulk.kind === 'disable' && (
         <ConfirmDialog
-          title={t(lang, bulk.kind === 'disable' ? 'admDisable' : 'admEnable')}
-          message={tf(lang, bulk.kind === 'disable' ? 'admBulkConfirmDisable' : 'admBulkConfirmEnable', { n: pickedUsers.length })}
-          confirmLabel={tf(lang, bulk.kind === 'disable' ? 'admBulkDisableGo' : 'admBulkEnableGo', { n: pickedUsers.length })}
-          danger={bulk.kind === 'disable'}
+          title={t(lang, 'admDisable')}
+          message={tf(lang, 'admBulkConfirmDisable', { n: pickedUsers.length })}
+          confirmLabel={tf(lang, 'admBulkDisableGo', { n: pickedUsers.length })}
+          danger
           busy={bulkBusy}
           error={bulkErr}
           onConfirm={() => void runBulk()}

@@ -189,8 +189,6 @@ export function InviteDialog({ onClose, onIssued }: { onClose: () => void; onIss
   );
 }
 
-/** An expired link no longer works anyway, so its warning is milder. */
-const i18nRenewKey = (i: Invitation) => (i.expired ? 'admPendingRenewExpired' : 'admPendingRenewConfirm');
 
 const fmtDate = (iso: string, lang: string) => dateText(lang === 'en' ? 'en-GB' : lang, new Date(iso));
 
@@ -200,6 +198,7 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
   const [issued, setIssued] = useState<IssuedInvitation | null>(null);
   const [revoking, setRevoking] = useState<Invitation | null>(null);
   // A new link makes the old one stop working: asked first, since the person may already have the old one.
+  // An expired link no longer works anyway, so its new link is made at once.
   const [renewing, setRenewing] = useState<Invitation | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -253,7 +252,7 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
             <span className="inv-email">{i.email}</span>
             <span className="inv-meta">{i.expired ? <Badge tone="neutral">{t(lang, 'admPendingExpired')}</Badge> : tf(lang, 'admPendingExpires', { date: fmtDate(i.expiresAt, lang) })}</span>
             <span className="inv-actions">
-              <Button size="sm" onClick={() => { setErr(null); setRenewing(i); }} loading={busy === i.id && !revoking} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>
+              <Button size="sm" onClick={() => { setErr(null); if (i.expired) void renew(i); else setRenewing(i); }} loading={busy === i.id && !revoking} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>
               <Button size="sm" variant="danger-ghost" onClick={() => { setErr(null); setRevoking(i); }} aria-label={`${t(lang, 'admPendingRevoke')}: ${i.email}`}>{t(lang, 'admPendingRevoke')}</Button>
             </span>
           </li>
@@ -263,7 +262,7 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
       {renewing && (
         <ConfirmDialog
           title={t(lang, 'admPendingNewLink')}
-          message={tf(lang, i18nRenewKey(renewing), { email: renewing.email })}
+          message={tf(lang, 'admPendingRenewConfirm', { email: renewing.email })}
           confirmLabel={t(lang, 'admPendingNewLinkGo')}
           busy={busy === renewing.id}
           error={err}

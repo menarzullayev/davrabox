@@ -72,8 +72,34 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
   const [failed, setFailed] = useState(false);
   const [naming, setNaming] = useState<{ mode: 'new' | 'rename'; board?: BoardMeta } | null>(null);
   const [name, setName] = useState('');
-  const [removing, setRemoving] = useState<BoardMeta | null>(null);
   const reload = () => setBoards(listBoards());
+  // Deleting is immediate, no "are you sure" step: the drawing lives only on this device and a slip of the hand
+  // is undone from the toast for a while.
+  const remove = (b: BoardMeta) => {
+    const snap = removeBoard(b.id);
+    reload();
+    if (!snap) return;
+    undone.current = false;
+    toast({
+      tone: 'success',
+      title: tx(lang, 'bdDeleted', { name: snap.meta.name }),
+      duration: 10_000,
+      description: (
+        <Button variant="secondary" size="sm" data-testid="bd-undo" onClick={() => {
+          if (undone.current) return;
+          undone.current = true;
+          try {
+            restoreBoard(snap);
+            reload();
+          } catch {
+            setFailed(true);
+          }
+        }}>
+          {tx(lang, 'bdUndo')}
+        </Button>
+      ),
+    });
+  };
 
   const submitName = (e: FormEvent) => {
     e.preventDefault();
@@ -162,7 +188,7 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
                   setName(b.name);
                   setNaming({ mode: 'rename', board: b });
                 }} />
-                <IconButton variant="danger-ghost" size="sm" icon={<IconTrash size={16} />} label={`${tx(lang, 'bdDelete')}: ${b.name}`} data-testid="bd-delete" onClick={() => setRemoving(b)} />
+                <IconButton variant="danger-ghost" size="sm" icon={<IconTrash size={16} />} label={`${tx(lang, 'bdDelete')}: ${b.name}`} data-testid="bd-delete" onClick={() => remove(b)} />
               </div>
             </li>
           ))}
@@ -188,50 +214,6 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
         <form id="bd-name-form" className="hm-new__form" onSubmit={submitName}>
           <TextField label={tx(lang, 'bdName')} maxLength={80} value={name} placeholder={tx(lang, 'bdUntitled')} data-testid="bd-name" onChange={(e) => setName(e.target.value)} />
         </form>
-      </Dialog>
-      <Dialog
-        open={removing !== null}
-        onClose={() => setRemoving(null)}
-        closeLabel={t(lang, 'uiClose')}
-        title={tx(lang, 'bdDelete')}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setRemoving(null)}>
-              {t(lang, 'cancel')}
-            </Button>
-            <Button variant="danger" data-testid="bd-delete-confirm" onClick={() => {
-              const snap = removing ? removeBoard(removing.id) : null;
-              setRemoving(null);
-              reload();
-              if (!snap) return;
-              // The drawing lives only on this device: a slip of the hand is undone from the toast for a while.
-              undone.current = false;
-              toast({
-                tone: 'success',
-                title: tx(lang, 'bdDeleted', { name: snap.meta.name }),
-                duration: 10_000,
-                description: (
-                  <Button variant="secondary" size="sm" data-testid="bd-undo" onClick={() => {
-                    if (undone.current) return;
-                    undone.current = true;
-                    try {
-                      restoreBoard(snap);
-                      reload();
-                    } catch {
-                      setFailed(true);
-                    }
-                  }}>
-                    {tx(lang, 'bdUndo')}
-                  </Button>
-                ),
-              });
-            }}>
-              {tx(lang, 'bdDelete')}
-            </Button>
-          </>
-        }
-      >
-        <p className="hm-new__lead">{tx(lang, 'bdDeleteConfirm', { name: removing?.name ?? '' })}</p>
       </Dialog>
     </main>
   );
