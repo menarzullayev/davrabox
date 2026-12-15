@@ -56,27 +56,50 @@ export function passcodeFromLocation(search: string, hash: string): string | nul
 
 const CARRY_KEY = 'davra.linkPasscode';
 
+const b64u = (b: Uint8Array): string => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s: string): Uint8Array<ArrayBuffer> => {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+
 /**
- * Keeps a link's passcode in this tab while the sign-in redirect is away. It used to ride in the OIDC `state` (`url_state`),
- * but the state is a query parameter: it reached the identity provider and came back in the request line of the callback to
- * the web server, so the passcode that the fragment had kept away from every server ended up in their logs. sessionStorage
- * stays in the browser, is scoped to this tab and is cleared as soon as the page is back (takeCarriedPasscode).
+ * Keeps a link's passcode across the sign-in redirect as a split secret. The passcode is encrypted (AES-GCM) with a fresh
+ * one-time key; only the ciphertext waits in this tab's sessionStorage, and only the key rides in the OIDC state (returned
+ * here, to pass as `url_state`). The state is a query parameter that the identity provider and the web server's request log
+ * see, but a key alone opens nothing; the storage alone holds no passcode either. Returns undefined when there is nothing to
+ * carry or the browser cannot do it (the passcode is then simply asked for again after sign-in).
  */
-export function carryPasscode(passcode: string | null | undefined, store: Pick<Storage, 'setItem'> = sessionStorage): void {
-  if (!passcode || !wellFormed(passcode)) return;
+export async function carryPasscode(passcode: string | null | undefined, store: Pick<Storage, 'setItem'> = sessionStorage): Promise<string | undefined> {
+  if (!passcode || !wellFormed(passcode)) return undefined;
   try {
-    store.setItem(CARRY_KEY, passcode);
+    const raw = crypto.getRandomValues(new Uint8Array(32));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(passcode)));
+    store.setItem(CARRY_KEY, `${b64u(iv)}.${b64u(sealed)}`);
+    return b64u(raw);
   } catch {
-    /* storage unavailable: the passcode is simply asked for again after sign-in */
+    return undefined;
   }
 }
 
-/** Returns and forgets the passcode carried across the sign-in redirect, if a well-formed one is there. */
-export function takeCarriedPasscode(store: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage): string | null {
+/** Opens and forgets the carried passcode with the key that came back in the OIDC state; null when anything does not match. */
+export async function takeCarriedPasscode(keyText: string | null | undefined, store: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage): Promise<string | null> {
+  let stored: string | null = null;
   try {
-    const v = store.getItem(CARRY_KEY);
+    stored = store.getItem(CARRY_KEY);
     store.removeItem(CARRY_KEY);
-    return v && wellFormed(v) ? v : null;
+  } catch {
+    return null;
+  }
+  if (!stored || !keyText) return null;
+  try {
+    const [iv, sealed] = stored.split('.');
+    const key = await crypto.subtle.importKey('raw', unb64u(keyText), 'AES-GCM', false, ['decrypt']);
+    const v = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(iv ?? '') }, key, unb64u(sealed ?? '')));
+    return wellFormed(v) ? v : null;
   } catch {
     return null;
   }
