@@ -2,10 +2,12 @@
 @layer legacy, dx;
 
 @layer dx {
-  .pf-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+  .pf-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
   .pf-avatar { display: inline-flex; flex: none; }
-  .pf-head__body { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 14rem; }
+  .pf-head__body { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 10rem; }
   .pf-head__name { margin: 0; color: var(--text); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+  .pf-head__body > p { margin: 0; }
+  .pg-item__meta.pf-visibility { display: block; max-width: 60ch; font-size: var(--text-xs); line-height: var(--leading-xs); }
   .pf-head__email { margin: 0; color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
   /* Two fields a row where there is room: six full-width rows made the card long. */
   .pf-form { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-5); max-width: 48rem; }

@@ -8,7 +8,6 @@ export const shellEn: Record<ShellKey, string> = {
   shSignOutAsk: 'Sign out of SamMeet?',
   shMeetings: 'Meetings',
   shLibrary: 'Library',
-  lbLead: 'Meeting recordings and your personal boards in one place.',
   lbTabs: 'Library sections',
   rcOffTitle: 'Recording is off',
   rcHowTitle: 'How to record a meeting',
@@ -34,7 +33,6 @@ export const shellEn: Record<ShellKey, string> = {
   schedDone: 'Meeting scheduled',
 
   prTitle: 'My personal room',
-  prLead: 'A fixed link and number: meet here any time.',
   prSetup: 'Set up my personal room',
   prSetupLead: 'You get a fixed number and link. The waiting room is on by default.',
   prNameTemplate: '{name} — personal room',

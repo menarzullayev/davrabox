@@ -32,7 +32,6 @@ export const homeRu: Record<HomeKey, string> = {
   hBrandLine: 'Безопасно. Просто. Под вашим контролем.',
 
   hJoinTitle: 'Присоединиться к встрече',
-  hJoinLead: 'Введите код встречи или вставьте ссылку.',
   hJoinLabel: 'Код встречи или ссылка',
   hJoinPlaceholder: '123 4567 8901',
   hJoinHint: 'Код из 11 или 12 цифр, например 123 4567 8901',
@@ -195,7 +194,6 @@ export const homeRu: Record<HomeKey, string> = {
   hTimeZone: 'Часовой пояс: {zone}.',
   msLoadFailed: 'Не удалось загрузить настройки',
   msRange: 'Введите целое число от {min} до {max}',
-  hPreSkipHint: 'Позже его можно снова включить на странице «Устройства».',
   dvPreTitle: 'Перед входом',
   dvPreShow: 'Показывать экран проверки перед входом',
   dvPreShowHint: 'Перед входом во встречу вы проверите камеру и микрофон.',

@@ -178,8 +178,8 @@
   }
 
   /* An empty or switched-off Library tab: a calm card in the middle of the page, with what to do next. */
-  .lb-state { display: grid; justify-items: center; gap: var(--space-2); max-width: 34rem; margin: var(--space-6) auto 0; padding: var(--space-8) var(--space-6); border: var(--border-w) dashed var(--border-strong); border-radius: var(--radius-xl); text-align: center; }
-  .lb-state__icon { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-bottom: var(--space-2); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
+  .lb-state { display: grid; justify-items: center; gap: var(--space-2); max-width: 34rem; margin: var(--space-4) auto 0; padding: var(--space-6) var(--space-5); border: var(--border-w) dashed var(--border-strong); border-radius: var(--radius-xl); text-align: center; }
+  .lb-state__icon { display: grid; place-items: center; width: 3rem; height: 3rem; margin-bottom: var(--space-1); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
   .lb-state__title { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
   .lb-state__text { margin: 0; max-width: 28rem; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .lb-how { display: grid; gap: var(--space-2); width: 100%; margin: var(--space-3) 0 0; padding: 0; list-style: none; text-align: start; }
@@ -201,14 +201,18 @@
   .hm-plan__foot { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 
   .hm-pr { display: grid; gap: var(--space-3); }
-  .hm-pr__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+  .hm-pr__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
   .hm-pr__number { display: grid; gap: var(--space-1); margin: 0; }
   .hm-pr__label { color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
   .hm-pr__number strong { color: var(--text); font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: var(--weight-bold); letter-spacing: 0.04em; }
   .hm-pr__badges, .hm-pr__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .hm-pr__setup { display: grid; gap: var(--space-3); justify-items: start; }
 
-  .hm-ra { margin-top: var(--space-8); display: grid; gap: var(--space-4); }
+  .hm-ra { margin-top: var(--space-8); display: grid; gap: var(--space-3); }
+  /* The narrow side column: tighter rows, the meta on as few lines as it needs. */
+  .hm-home__aside .hm-ra .pg-item { padding: var(--space-2) var(--space-3); row-gap: var(--space-1); }
+  .hm-home__aside .hm-ra .pg-item__main { gap: 0; }
+  .hm-home__aside .hm-ra .pg-item__meta { column-gap: var(--space-2); font-size: var(--text-xs); line-height: var(--leading-xs); }
   .hm-timeline--page { margin-top: var(--space-6); }
 
   /* Device check page */

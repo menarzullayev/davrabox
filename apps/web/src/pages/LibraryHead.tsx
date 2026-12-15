@@ -13,7 +13,6 @@ export function LibraryHead({ lang, tab, action }: { lang: Lang; tab: 'recording
   return (
     <PageHead
       title={tx(lang, 'shLibrary')}
-      lead={tx(lang, 'lbLead')}
       actions={action}
       tabs={{
         label: tx(lang, 'lbTabs'),

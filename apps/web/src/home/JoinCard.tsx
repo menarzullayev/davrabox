@@ -110,7 +110,6 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
       <h2 className="hm-card__title" id="hm-join-h">
         {tx(lang, 'hJoinTitle')}
       </h2>
-      <p className="hm-card__lead">{tx(lang, 'hJoinLead')}</p>
       <form className="hm-join__form" data-testid="join-form" noValidate onSubmit={(e) => void submit(e)}>
         <TextField
           label={tx(lang, 'hJoinLabel')}

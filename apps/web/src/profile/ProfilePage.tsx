@@ -60,16 +60,6 @@ export function ProfilePage(props: ProfilePageProps) {
     <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="profile-page">
       <SettingsHead lang={lang} tab="profile" />
       <div className="pg-stack">
-        <div data-testid="pf-visibility">
-          <Alert tone="info">
-            <span className="hm-verify">
-              <span>{tx(lang, 'pfVisibility')}</span>
-              <a href="/privacy#legal-profile" target="_blank" rel="noopener">
-                {tx(lang, 'pfPrivacyLink')}
-              </a>
-            </span>
-          </Alert>
-        </div>
         {failed ? (
           <Alert tone="danger">{tx(lang, 'pfLoadFailed')}</Alert>
         ) : !profile ? (
@@ -141,12 +131,19 @@ function PhotoCard({ lang, api, profile, onChange }: { lang: Lang; api: ProfileA
         {tx(lang, 'pfPhoto')}
       </h2>
       <span className="pf-avatar" data-testid="pf-avatar" data-has-photo={profile.avatarUrl ? '' : undefined}>
-        <Avatar name={profile.name || profile.email} size={96} src={profile.avatarUrl ?? undefined} decorative />
+        <Avatar name={profile.name || profile.email} size={72} src={profile.avatarUrl ?? undefined} decorative />
       </span>
       <div className="pf-head__body">
         <p className="pf-head__name">{profile.name}</p>
         <p className="pf-head__email">{profile.email}</p>
         <p className="pg-item__meta">{tx(lang, 'pfManagedName')}</p>
+        {/* Who sees what (owner decision 5): a quiet line in the card it is about, not a banner over the whole page. */}
+        <p className="pg-item__meta pf-visibility" data-testid="pf-visibility">
+          <span>{tx(lang, 'pfVisibility')}</span>{' '}
+          <a href="/privacy#legal-profile" target="_blank" rel="noopener">
+            {tx(lang, 'pfPrivacyLink')}
+          </a>
+        </p>
         <div className="pg-actions">
           <Button variant="secondary" size="sm" icon={<IconUser size={16} />} data-testid="pf-photo-change" onClick={() => void pickImage().then((f) => f && setFile(f))}>
             {tx(lang, 'pfPhotoChange')}

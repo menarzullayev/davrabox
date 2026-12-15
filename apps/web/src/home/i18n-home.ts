@@ -32,7 +32,6 @@ export const homeUz = {
   hBrandLine: 'Xavfsiz. Oddiy. Sizning nazoratingizda.',
 
   hJoinTitle: 'Uchrashuvga qo‘shilish',
-  hJoinLead: 'Uchrashuv kodini kiriting yoki havolani joylashtiring.',
   hJoinLabel: 'Uchrashuv kodi yoki havola',
   hJoinPlaceholder: '123 4567 8901',
   hJoinHint: '11 yoki 12 xonali kod, masalan 123 4567 8901',
@@ -196,7 +195,6 @@ export const homeUz = {
   hTimeZone: 'Vaqt mintaqasi: {zone}.',
   msLoadFailed: 'Sozlamalarni yuklab bo‘lmadi',
   msRange: '{min} dan {max} gacha butun son kiriting',
-  hPreSkipHint: 'Keyinroq Qurilmalar sahifasidan qayta yoqishingiz mumkin.',
   dvPreTitle: 'Kirishdan oldin',
   dvPreShow: 'Kirishdan oldin tekshirish oynasini ko‘rsatish',
   dvPreShowHint: 'Uchrashuvga kirishdan oldin kamera va mikrofonni tekshirib olasiz.',

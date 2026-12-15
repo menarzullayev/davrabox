@@ -32,7 +32,6 @@ export const homeEn: Record<HomeKey, string> = {
   hBrandLine: 'Secure. Simple. Under your control.',
 
   hJoinTitle: 'Join a meeting',
-  hJoinLead: 'Enter a meeting code or paste a link.',
   hJoinLabel: 'Meeting code or link',
   hJoinPlaceholder: '123 4567 8901',
   hJoinHint: 'An 11 or 12 digit code, for example 123 4567 8901',
@@ -195,7 +194,6 @@ export const homeEn: Record<HomeKey, string> = {
   hTimeZone: 'Time zone: {zone}.',
   msLoadFailed: 'Settings could not be loaded',
   msRange: 'Enter a whole number from {min} to {max}',
-  hPreSkipHint: 'You can turn it back on later on the Devices page.',
   dvPreTitle: 'Before joining',
   dvPreShow: 'Show the check screen before joining',
   dvPreShowHint: 'Check your camera and microphone before you enter a meeting.',

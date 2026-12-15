@@ -8,7 +8,6 @@ export const shellUz = {
   shSignOutAsk: 'Tizimdan chiqmoqchimisiz?',
   shMeetings: 'Uchrashuvlar',
   shLibrary: 'Kutubxona',
-  lbLead: 'Uchrashuv yozuvlari va shaxsiy doskalaringiz bir joyda.',
   lbTabs: 'Kutubxona bo‘limlari',
   rcOffTitle: 'Yozib olish o‘chirilgan',
   rcHowTitle: 'Uchrashuvni qanday yozib olish mumkin',
@@ -34,7 +33,6 @@ export const shellUz = {
   schedDone: 'Uchrashuv rejalashtirildi',
 
   prTitle: 'Shaxsiy xonam',
-  prLead: 'Doimiy havola va raqam: istalgan vaqtda shu yerda uchrashing.',
   prSetup: 'Shaxsiy xonani sozlash',
   prSetupLead: 'Doimiy raqam va havola olasiz. Kutish xonasi sukut bo‘yicha yoqilgan.',
   prNameTemplate: '{name} — shaxsiy xona',
