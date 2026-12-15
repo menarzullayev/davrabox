@@ -427,6 +427,13 @@ describe('mass assignment', () => {
     expect((await call('PUT', '/v1/admin/kms', t, { addr: 'https://vault.example.com', token: 'x', keyName: 'k', org_id: ids['orgB'] })).status).toBe(400);
   });
 
+  it('join and lock reject unknown fields as well (strict schemas)', async () => {
+    const m = (await call('POST', '/v1/meetings', users.aMember, { title: 'strict' })).body.code as string;
+    expect((await call('POST', `/v1/meetings/${m}/join`, users.aMember, { host_user_id: randomUUID() })).status).toBe(400);
+    expect((await call('POST', `/v1/meetings/${m}/join`, users.aMember, { passcode: 'whatever', role: 'host' })).status).toBe(400);
+    expect((await call('POST', `/v1/meetings/${m}/lock`, users.aMember, { locked: true, org_id: ids['orgB'] })).status).toBe(400);
+  });
+
   it('a member cannot raise their own role through any user endpoint', async () => {
     const me = (await owner.query('SELECT id FROM users WHERE email = $1', [`amember-${sfx}@t.local`])).rows[0].id as string;
     expect((await call('PATCH', `/v1/admin/users/${me}`, users.aMember, { role: 'org_admin' })).status).toBe(403);

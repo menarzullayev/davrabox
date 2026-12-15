@@ -10,7 +10,7 @@ Backups are OFF (accepted risk, decision 2026-11-24). Consequence for every step
 
 | Secret (`.env`) | Used by | Rotation effect | Section |
 |---|---|---|---|
-| `POSTGRES_PASSWORD` | role `davra_admin` (migrations, Keycloak's own database user `KC_DB_PASSWORD`, the API's `MIGRATE_DATABASE_URL`) | brief API and Keycloak restart | 2.1 |
+| `POSTGRES_PASSWORD` | role `davra_admin` (the `migrate` job's `MIGRATE_DATABASE_URL`, Keycloak's own database user `KC_DB_PASSWORD`; the running API never gets it) | brief Keycloak restart | 2.1 |
 | `APP_DB_PASSWORD` | role `davra_app` (everything the API does at run time; row-level security applies to it) | API restart (a few seconds of 5xx) | 2.2 |
 | `KEYCLOAK_ADMIN_PASSWORD` | Keycloak master realm bootstrap admin (operator console over an SSH tunnel) | none for users | 2.3 |
 | `ADMIN_API_CLIENT_SECRET` | confidential client `davrabox-admin-api` in the realm; the API uses it to create and manage users | admin console user management and trial sign-up fail until both sides match | 2.4 |
@@ -40,7 +40,7 @@ Secrets that are **not** in `.env` but exist, and how they are replaced:
 The initdb script runs only on an empty data directory, so changing `.env` alone does not change the role.
 1. `docker compose exec postgres psql -U davra_admin -d davra` then `\password davra_admin` (type the new value twice; it is hashed client-side).
 2. Put the same value in `.env` as `POSTGRES_PASSWORD`.
-3. `docker compose --env-file .env up -d keycloak api` (Keycloak's `KC_DB_PASSWORD` and the API's `MIGRATE_DATABASE_URL` change). The `migrate` job reads it on the next release.
+3. `docker compose --env-file .env up -d keycloak` (Keycloak's `KC_DB_PASSWORD` changes). The `migrate` job and `delete-org.sh` read it on their next run.
 4. Verify: `docker compose ps` (keycloak healthy, api healthy), `curl -sf https://$PUBLIC_HOST/api/readyz`.
 What breaks if you only do step 2: Keycloak and `migrate` fail to log in after the next restart. If you only do step 1: the same, until `.env` matches.
 

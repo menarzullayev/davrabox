@@ -19,9 +19,13 @@ describe('toProdRealm', () => {
 
   it('keeps only the production host as redirect URI and web origin', () => {
     const web = prod.clients.find((c) => c.clientId === 'davrabox-web');
-    expect(web.redirectUris).toEqual(['https://${PUBLIC_HOST}/*']);
+    expect(web.redirectUris).toEqual(['https://${PUBLIC_HOST}/app', 'https://${PUBLIC_HOST}/app/*']);
     expect(web.webOrigins).toEqual(['https://${PUBLIC_HOST}']);
     expect(JSON.stringify(prod)).not.toMatch(/localhost|bugvector/);
+  });
+
+  it('passwords: at least 12 and at most 128 characters, not the user name or email, not one of the last three', () => {
+    expect(prod.passwordPolicy).toBe('length(12) and maxLength(128) and notUsername and notEmail and passwordHistory(3)');
   });
 
   it('does not modify the development realm', () => {
@@ -51,5 +55,10 @@ describe('negative cases', () => {
     const wide = structuredClone(p);
     wide.clients[0].redirectUris.push('https://localhost:8443/*');
     expect(auditProdRealm(wide).join(' ')).toMatch(/localhost/);
+    const anyPath = structuredClone(p);
+    anyPath.clients[0].redirectUris.push('https://${PUBLIC_HOST}/*');
+    expect(auditProdRealm(anyPath).join(' ')).toMatch(/any path of the host/);
+    expect(auditProdRealm({ ...p, passwordPolicy: 'length(8) and notUsername' })).toContain('password policy must demand at least 12 characters');
+    expect(auditProdRealm({ ...p, passwordPolicy: undefined })).toContain('password policy must demand at least 12 characters');
   });
 });

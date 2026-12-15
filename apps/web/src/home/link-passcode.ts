@@ -1,6 +1,7 @@
 // "Put the passcode in the link" (host setting): the passcode is known in the browser only when the meeting is created (the
 // server keeps a hash), so the host's tab remembers it for the share link of that meeting, and a joiner's tab takes it from the
-// link. Kept in this page's memory only (never written to browser storage): a reload forgets it.
+// link. Kept in this page's memory only: a reload forgets it. The one exception is a joiner's sign-in redirect, during which
+// the link's passcode waits in this tab's sessionStorage (carryPasscode below) and is removed when the page is back.
 const mem = new Map<string, string>();
 
 export function rememberPasscode(code: string, passcode: string): void {
@@ -51,4 +52,32 @@ export function passcodeFromLocation(search: string, hash: string): string | nul
     return wellFormed(v) ? v : null;
   }
   return passcodeFromSearch(search);
+}
+
+const CARRY_KEY = 'davra.linkPasscode';
+
+/**
+ * Keeps a link's passcode in this tab while the sign-in redirect is away. It used to ride in the OIDC `state` (`url_state`),
+ * but the state is a query parameter: it reached the identity provider and came back in the request line of the callback to
+ * the web server, so the passcode that the fragment had kept away from every server ended up in their logs. sessionStorage
+ * stays in the browser, is scoped to this tab and is cleared as soon as the page is back (takeCarriedPasscode).
+ */
+export function carryPasscode(passcode: string | null | undefined, store: Pick<Storage, 'setItem'> = sessionStorage): void {
+  if (!passcode || !wellFormed(passcode)) return;
+  try {
+    store.setItem(CARRY_KEY, passcode);
+  } catch {
+    /* storage unavailable: the passcode is simply asked for again after sign-in */
+  }
+}
+
+/** Returns and forgets the passcode carried across the sign-in redirect, if a well-formed one is there. */
+export function takeCarriedPasscode(store: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage): string | null {
+  try {
+    const v = store.getItem(CARRY_KEY);
+    store.removeItem(CARRY_KEY);
+    return v && wellFormed(v) ? v : null;
+  } catch {
+    return null;
+  }
 }

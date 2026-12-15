@@ -23,9 +23,9 @@ const editSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0);
-const joinSchema = z.object({ passcode: z.string().max(64).refine(noControl).optional(), acceptDisclaimer: z.literal(true).optional() });
+const joinSchema = z.object({ passcode: z.string().max(64).refine(noControl).optional(), acceptDisclaimer: z.literal(true).optional() }).strict();
 const renameSchema = z.object({ name: z.string().trim().min(1).max(60).refine(noControl) }).strict();
-const lockSchema = z.object({ locked: z.boolean() });
+const lockSchema = z.object({ locked: z.boolean() }).strict();
 const spotlightSchema = z.object({ identity: z.string().max(80).nullable() }).strict();
 const muteSchema = z.object({ kind: z.enum(['audio', 'video', 'screen']).optional() }).strict();
 const meetingPermsSchema = z

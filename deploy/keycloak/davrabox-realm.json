@@ -14,7 +14,7 @@
   "bruteForceProtected": true,
   "failureFactor": 5,
   "maxFailureWaitSeconds": 900,
-  "passwordPolicy": "length(12) and notUsername",
+  "passwordPolicy": "length(12) and maxLength(128) and notUsername and notEmail and passwordHistory(3)",
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,
@@ -49,10 +49,14 @@
       "implicitFlowEnabled": false,
       "protocol": "openid-connect",
       "redirectUris": [
-        "https://${PUBLIC_HOST}/*",
-        "https://localhost:8443/*",
-        "https://davrabox.bugvector.uz/*",
-        "https://davrabox-staging.bugvector.uz/*"
+        "https://${PUBLIC_HOST}/app",
+        "https://${PUBLIC_HOST}/app/*",
+        "https://localhost:8443/app",
+        "https://localhost:8443/app/*",
+        "https://davrabox.bugvector.uz/app",
+        "https://davrabox.bugvector.uz/app/*",
+        "https://davrabox-staging.bugvector.uz/app",
+        "https://davrabox-staging.bugvector.uz/app/*"
       ],
       "webOrigins": [
         "https://${PUBLIC_HOST}",

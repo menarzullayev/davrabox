@@ -3,7 +3,7 @@
 // source of truth; production differs only in what it must NOT contain or allow:
 //  - TLS is required for every client except loopback (sslRequired=external), never "none"
 //  - no demo users: only the service account the API needs to manage users stays
-//  - only the production host is an allowed redirect URI / web origin (no localhost, no other hostnames)
+//  - only the production host is an allowed redirect URI / web origin (no localhost, no other hostnames), redirects only under /app
 //  - explicit session and token lifetimes, refresh-token rotation with reuse detection, security events recorded
 
 export class ProdRealmError extends Error {}
@@ -65,12 +65,18 @@ export function auditProdRealm(realm) {
   if (!(realm.accessTokenLifespan > 0 && realm.accessTokenLifespan <= 900)) bad.push('access token lifespan must be 1..900 s');
   if (!realm.revokeRefreshToken || realm.refreshTokenMaxReuse !== 0) bad.push('refresh token rotation with reuse detection is off');
   if (!realm.bruteForceProtected) bad.push('brute force protection is off');
+  const minLength = Number(/length\((\d+)\)/.exec(realm.passwordPolicy ?? '')?.[1] ?? 0);
+  if (minLength < 12) bad.push('password policy must demand at least 12 characters');
   if (!realm.eventsEnabled) bad.push('login events are not recorded');
   for (const u of realm.users ?? []) if (!u.username.startsWith('service-account-')) bad.push(`user ${u.username} must not exist in production`);
   for (const c of realm.clients ?? []) {
     for (const uri of [...(c.redirectUris ?? []), ...(c.webOrigins ?? [])]) {
       if (!isOwnHost(uri)) bad.push(`client ${c.clientId} allows ${uri}`);
       if (/localhost|127\.0\.0\.1|^\*$/.test(uri)) bad.push(`client ${c.clientId} allows a local or wildcard origin ${uri}`);
+    }
+    // A whole-site wildcard would let a sign-in return its code to any page of the host; the application lives under /app.
+    for (const uri of c.redirectUris ?? []) {
+      if (uri === `https://${HOST_PLACEHOLDER}/*`) bad.push(`client ${c.clientId} accepts any path of the host as redirect URI (${uri})`);
     }
   }
   return bad;

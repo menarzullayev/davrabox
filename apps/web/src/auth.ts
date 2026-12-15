@@ -28,9 +28,9 @@ export const manager = new UserManager({
  * Starts the sign-in redirect in the language the user already sees in the app (saved choice, else the device language), so the
  * identity provider's page does not fall back to its own default. `ui_locales` is the standard OIDC parameter Keycloak reads.
  */
-export function signIn(opts: { lang?: Lang; loginHint?: string; idpHint?: 'google' | 'microsoft'; urlState?: string } = {}): Promise<void> {
+export function signIn(opts: { lang?: Lang; loginHint?: string; idpHint?: 'google' | 'microsoft' } = {}): Promise<void> {
+  // No `url_state`: the OIDC state is a query parameter (identity provider, callback request line), so nothing secret rides in it.
   return manager.signinRedirect({
-    ...(opts.urlState ? { url_state: opts.urlState } : {}),
     ...(opts.loginHint ? { login_hint: opts.loginHint } : {}),
     // kc_idp_hint skips Keycloak's own form and goes straight to Google / Microsoft (sign-up page buttons, decision 4).
     extraQueryParams: { ui_locales: opts.lang ?? detectLang(), ...(opts.idpHint ? { kc_idp_hint: opts.idpHint } : {}) },
@@ -155,11 +155,11 @@ let pending: Promise<User | null> | null = null;
 /**
  * Completes the redirect callback if present and returns the current user, if any. With no stored user in a browser that
  * signed in before, starts the silent sign-in instead (the page leaves; the returned promise does not settle).
- * `beforeSilent` runs first (remember where the person was headed); `urlState` travels through the round trip.
+ * `beforeSilent` runs first (remember where the person was headed and what the tab must keep across the round trip).
  * Single-flight: an authorization code is one-time, so a second concurrent call
  * (React StrictMode runs effects twice in development) must reuse the first result.
  */
-export function currentUser(opts: { beforeSilent?: () => void; urlState?: string } = {}): Promise<User | null> {
+export function currentUser(opts: { beforeSilent?: () => void } = {}): Promise<User | null> {
   pending ??= (async () => {
     const params = new URLSearchParams(location.search);
     if (params.has('state') && (params.has('code') || params.has('error'))) {
@@ -181,7 +181,7 @@ export function currentUser(opts: { beforeSilent?: () => void; urlState?: string
     const user = await restoreUser(manager);
     if (user || !takeSilentAttempt()) return user;
     opts.beforeSilent?.();
-    await manager.signinRedirect({ prompt: 'none', extraQueryParams: { ui_locales: detectLang() }, ...(opts.urlState ? { url_state: opts.urlState } : {}) });
+    await manager.signinRedirect({ prompt: 'none', extraQueryParams: { ui_locales: detectLang() } });
     return new Promise<User | null>(() => undefined); // the browser is on its way to the identity provider
   })();
   return pending;
