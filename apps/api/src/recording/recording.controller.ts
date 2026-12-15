@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpException, Inject, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, HttpException, HttpStatus, Inject, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { pipeline } from 'node:stream';
 import type { Response } from 'express';
 import { AuthGuard, type AuthedUser } from '../auth/auth.guard.js';
@@ -16,7 +16,7 @@ function wrap<T>(p: Promise<T>): Promise<T> {
   });
 }
 
-/** Host, co-host or org admin only (enforced in the service, with an audit row for every refusal). */
+/** Stored (legacy) recordings: host, co-host or org admin only (enforced in the service, with an audit row for every refusal). */
 @Controller('v1')
 @UseGuards(AuthGuard)
 export class RecordingController {
@@ -28,11 +28,18 @@ export class RecordingController {
     return wrap(this.svc.status(req.user, code));
   }
 
+  /**
+   * Server recording is gone (owner decision 2026-12-15: the server must not fill up with recordings). Recordings are made
+   * in the recorder's browser and saved on their computer; see POST meetings/:code/recording/local for the consent flag.
+   * Recordings stored before that stay listable, downloadable and deletable until retention removes them.
+   */
   @Post('meetings/:code/recording/start')
-  @HttpCode(200)
-  start(@Req() req: Req, @Param('code') code: string, @Body() body: unknown) {
-    const confirmed = typeof body === 'object' && body !== null && (body as { confirmed?: unknown }).confirmed === true;
-    return wrap(this.svc.start(req.user, code, { confirmed }));
+  @HttpCode(410)
+  start(): never {
+    throw new HttpException(
+      { statusCode: HttpStatus.GONE, code: 'server_recording_removed', message: 'server recording was removed: record the meeting locally in the browser instead' },
+      HttpStatus.GONE,
+    );
   }
 
   @Post('meetings/:code/recording/stop')
@@ -50,6 +57,12 @@ export class RecordingController {
   @Get('meetings/:code/recordings')
   list(@Req() req: Req, @Param('code') code: string) {
     return wrap(this.svc.list(req.user, code));
+  }
+
+  /** Removes one stored (legacy) recording: the host side of its meeting or an org admin. Audited. */
+  @Delete('recordings/:id')
+  remove(@Req() req: Req, @Param('id') id: string) {
+    return wrap(this.svc.remove(req.user, id));
   }
 
   @Get('recordings/:id/download')

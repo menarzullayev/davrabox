@@ -51,7 +51,7 @@ export const landingUz = {
   lnCap6T: 'Uchidan-uchigacha shifrlash',
   lnCap6D: 'Serverdan ham yashirin qolishi kerak bo‘lgan uchrashuvlar uchun ixtiyoriy rejim.',
   lnCap7T: 'Yozib olish',
-  lnCap7D: 'Hamma ko‘radigan ogohlantirish bilan yozib oling; yozuvlar shifrlangan holda saqlanadi. Uchidan-uchigacha shifrlangan uchrashuvlar yozib olinmaydi.',
+  lnCap7D: 'Uchrashuvlarni, uchidan-uchigacha shifrlanganlarini ham, to‘g‘ridan-to‘g‘ri kompyuteringizga yozib oling; kim yozayotganini hamma ko‘radi. SamMeet yozuvlarni saqlamaydi.',
   lnCap8T: 'Kalendar',
   lnCap8D: 'Uchrashuvni Outlook yoki Google kalendaringizga qo‘shing, qo‘shilish havolasi bilan.',
   lnCap9T: 'REST API va vebhuklar',

@@ -28,8 +28,8 @@ export interface ParticipantView {
    * host side itself: they are never restricted.
    */
   may?: { mic: boolean; screen: boolean };
-  /** A personal exception the host side gave this person ("Allow to talk" / "Allow to share" on them). */
-  allowed?: { mic: boolean; screen: boolean };
+  /** A personal exception the host side gave this person ("Allow to talk" / "Allow to share" / "Allow to record" on them). */
+  allowed?: { mic: boolean; screen: boolean; record?: boolean };
   /** The person's connection as LiveKit measures it; the tile marks it only when it is poor or lost. */
   quality?: Quality;
 }
@@ -57,24 +57,22 @@ export type Quality = 'excellent' | 'good' | 'poor' | 'lost' | 'unknown';
 export type PanelId = 'chat' | 'people' | 'polls' | 'qa' | 'board' | null;
 export type Role = 'host' | 'cohost' | 'member';
 
-export interface RecordingItem {
-  id: string;
-  status: string;
-  startedAt: string;
-  sizeBytes: number | null;
-}
-
-/** Recording as the call screen sees it. `on` is the consent truth (server-set room metadata), shown to EVERY participant. */
+/**
+ * Recording as the call screen sees it. Recordings are made in the recorder's browser and saved on their computer; `on` is
+ * the consent truth shown to EVERY participant (someone in the room records, or a server recording from before the switch).
+ */
 export interface RecordingView {
   on: boolean;
-  /** The meeting is end-to-end encrypted: recording is refused. */
-  e2ee: boolean;
-  /** A start or stop request is in flight. */
+  /** Who records (people in the room), for the badge: "Recording: Aziz". */
+  by?: Array<{ name: string; paused: boolean }>;
+  /** This person is recording now (the record control then stops it). */
+  mine?: boolean;
+  /** A start or stop is in flight. */
   busy: boolean;
-  /** Present only for the host or a co-host while recording is available. */
+  /** Present when this person may record (host side, or allowed by the host) and the browser can. */
   onToggle?(): void;
-  items?: RecordingItem[];
-  onDownload?(id: string): void;
+  /** This person may record but the browser cannot (no MediaRecorder): no button, a hint in the More menu. */
+  unsupported?: boolean;
 }
 
 export interface JoinRequestView {
@@ -95,7 +93,7 @@ export interface ManageActions {
   onStopVideo?(id: string): void;
   onStopShare?(id: string): void;
   /** Personal exception: allow (or take back) talking or screen sharing for one person. */
-  onAllow?(id: string, what: 'mic' | 'screen', allow: boolean): void;
+  onAllow?(id: string, what: 'mic' | 'screen' | 'record', allow: boolean): void;
   /** Ask one person to unmute (they decide; nobody's microphone is switched on remotely). */
   onAskUnmute?(id: string): void;
   onLowerHand?(id: string): void;

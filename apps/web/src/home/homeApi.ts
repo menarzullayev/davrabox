@@ -12,6 +12,8 @@ export interface HomeApi {
   recentActivity(): Promise<{ items: ActivityItem[] }>;
   myRecordings(): Promise<{ enabled: boolean; items: MyRecording[] }>;
   downloadRecording(id: string): Promise<Blob>;
+  /** Deletes a recording the server stored before recordings moved to the browser. */
+  deleteRecording(id: string): Promise<unknown>;
   connectionTest(): Promise<{ url: string; token: string }>;
 }
 
@@ -24,6 +26,7 @@ export function homeApiFor(getToken: () => Promise<string>): HomeApi {
     recentActivity: async () => api.recentActivity(await getToken()),
     myRecordings: async () => api.myRecordings(await getToken()),
     downloadRecording: async (id) => api.downloadRecording(await getToken(), id),
+    deleteRecording: async (id) => api.deleteRecording(await getToken(), id),
     connectionTest: async () => api.connectionTest(await getToken()),
   };
 }

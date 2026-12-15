@@ -42,8 +42,8 @@ describe('the API client never sends a meeting key', () => {
     await api.mute(t, CODE, 'id');
     await api.remove(t, CODE, 'id');
     await api.recordingStatus(t, CODE);
-    await api.startRecording(t, CODE);
-    await api.stopRecording(t, CODE);
+    await api.localRecording(t, CODE, 'recording');
+    await api.localRecording(t, CODE, 'off');
     await api.recordings(t, CODE);
     await api.create(t, { title: 'Secret', e2ee: true });
     await api.list(t);

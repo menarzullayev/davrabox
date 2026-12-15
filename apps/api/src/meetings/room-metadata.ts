@@ -32,3 +32,17 @@ export async function readRoomMetadata(rooms: Pick<RoomServiceClient, 'listRooms
     return {};
   }
 }
+
+const IDENTITY_KEY = /^[A-Za-z0-9:_-]{1,80}$/;
+
+/** The `rec` key of the room metadata (who makes a local recording now): identity -> { n: name, p: paused }. Strict. */
+export function parseLocalRecorders(v: unknown): Map<string, { n: string; p?: true }> {
+  const out = new Map<string, { n: string; p?: true }>();
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return out;
+  for (const [id, e] of Object.entries(v as Record<string, unknown>).slice(0, 50)) {
+    if (!IDENTITY_KEY.test(id) || typeof e !== 'object' || e === null) continue;
+    const o = e as Record<string, unknown>;
+    out.set(id, { n: typeof o['n'] === 'string' ? o['n'].slice(0, 80) : '', ...(o['p'] === true ? { p: true as const } : {}) });
+  }
+  return out;
+}

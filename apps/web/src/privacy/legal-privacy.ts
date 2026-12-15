@@ -4,7 +4,7 @@ import { PRIVACY_CONTACT, type LegalTexts } from './legal-types';
 export const PRIVACY_TEXT: LegalTexts = {
   en: {
     title: 'Privacy notice',
-    updated: 'Updated 28 November 2026',
+    updated: 'Updated 15 December 2026',
     sections: [
       {
         id: 'who',
@@ -22,7 +22,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Account: your name, e-mail address, role and department, and a sign-in identifier. Purpose: to let you sign in and to show your name to the people you meet with.',
           'Meetings: the title, code and time of meetings, who hosted them, and who entered them (including waiting-room requests). Purpose: to run meetings, host controls and file access.',
           'Guests: if you join a meeting without an account, we keep the name you typed and a keyed hash of your network address (not the address itself) for that meeting. Purpose: so that the host can admit you and can keep a removed person from coming back. They are deleted with the meeting.',
-          'Audio, video and screen sharing: sent live through a media server while you are in a call. They are not stored unless the host starts a recording; a recording is announced to everyone in the meeting.',
+          'Audio, video and screen sharing: sent live through a media server while you are in a call; the server does not store them. Recordings are made and kept on the recorder’s device; SamMeet does not store them. When someone records, everyone in the meeting sees who is recording; the server only notes that a recording started and stopped (security log), never its content.',
           'Chat: messages travel live during the meeting and are not stored by SamMeet. In end-to-end encrypted meetings they are encrypted so that the server cannot read them.',
           'Files you share in a meeting: stored encrypted so that people in that meeting can download them.',
           'Calendar (only if you connect it): a refresh token of your Google or Microsoft calendar, stored encrypted, so that SamMeet can add meetings to your calendar. You can disconnect it at any time.',
@@ -49,7 +49,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         items: [
           'Account: until the account is erased (see your rights). A free-trial organisation is deleted 30 days after its trial ends.',
           'Files shared in meetings: 90 days after upload, then deleted automatically.',
-          'Recordings: 90 days after the meeting, then deleted automatically.',
+          'Recordings stored by the server before December 2026 (recordings are now kept only on the recorder’s device): 90 days after the meeting, then deleted automatically; the host side can download or delete them earlier.',
           'Meeting information (title, code, who joined): 365 days after the meeting, then deleted automatically.',
           'Sign-up protection records: 90 days. A hash of the e-mail address is kept longer so that one address cannot start a free trial again and again.',
           'Identity-provider sign-in events: 90 days.',
@@ -114,7 +114,7 @@ export const PRIVACY_TEXT: LegalTexts = {
   },
   ru: {
     title: 'Уведомление о конфиденциальности',
-    updated: 'Обновлено 28 ноября 2026 г.',
+    updated: 'Обновлено 15 декабря 2026 г.',
     sections: [
       {
         id: 'who',
@@ -132,7 +132,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Аккаунт: имя, адрес электронной почты, роль и отдел, идентификатор для входа. Цель: чтобы вы могли войти, а собеседники видели ваше имя.',
           'Встречи: название, код и время встречи, кто её провёл и кто в неё входил (включая запросы из зала ожидания). Цель: проведение встреч, права ведущего, доступ к файлам.',
           'Гости: если вы присоединяетесь к встрече без аккаунта, мы храним введённое вами имя и ключевой хеш вашего сетевого адреса (не сам адрес) для этой встречи. Цель: чтобы организатор мог вас впустить и не пускать удалённого человека обратно. Удаляются вместе со встречей.',
-          'Звук, видео и показ экрана: передаются в реальном времени через медиасервер, пока вы на звонке. Не сохраняются, пока ведущий не начнёт запись; о записи объявляется всем участникам.',
+          'Звук, видео и показ экрана: передаются в реальном времени через медиасервер, пока вы на звонке; сервер их не сохраняет. Записи создаются и хранятся на устройстве того, кто записывает; SamMeet их не хранит. Когда кто-то записывает, все участники видят, кто именно; сервер отмечает только начало и конец записи (журнал безопасности), но не её содержание.',
           'Чат: сообщения идут в реальном времени во время встречи и SamMeet их не хранит. Во встречах со сквозным шифрованием они зашифрованы так, что сервер их прочитать не может.',
           'Файлы, которыми вы делитесь на встрече: хранятся в зашифрованном виде, чтобы участники этой встречи могли их скачать.',
           'Календарь (только если вы его подключили): токен обновления вашего календаря Google или Microsoft, в зашифрованном виде, чтобы SamMeet мог добавлять встречи в календарь. Отключить можно в любой момент.',
@@ -159,7 +159,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         items: [
           'Аккаунт: до удаления аккаунта (см. «Ваши права»). Организация с бесплатным пробным периодом удаляется через 30 дней после его окончания.',
           'Файлы, которыми поделились на встречах: 90 дней после загрузки, затем удаляются автоматически.',
-          'Записи: 90 дней после встречи, затем удаляются автоматически.',
+          'Записи, сохранённые сервером до декабря 2026 года (теперь записи хранятся только на устройстве того, кто записывает): 90 дней после встречи, затем удаляются автоматически; ведущий может скачать или удалить их раньше.',
           'Сведения о встрече (название, код, кто входил): 365 дней после встречи, затем удаляются автоматически.',
           'Записи защиты регистрации: 90 дней. Свёртка адреса электронной почты хранится дольше, чтобы один адрес не мог бесконечно запускать пробный период.',
           'События входа в службе идентификации: 90 дней.',
@@ -224,7 +224,7 @@ export const PRIVACY_TEXT: LegalTexts = {
   },
   uz: {
     title: 'Maxfiylik to‘g‘risida xabarnoma',
-    updated: '2026-yil 28-noyabrda yangilangan',
+    updated: '2026-yil 15-dekabrda yangilangan',
     sections: [
       {
         id: 'who',
@@ -242,7 +242,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Hisob: ismingiz, elektron pochta manzilingiz, rolingiz va bo‘limingiz, kirish identifikatori. Maqsad: tizimga kirishingiz va suhbatdoshlaringiz ismingizni ko‘rishi uchun.',
           'Uchrashuvlar: uchrashuv nomi, kodi va vaqti, uni kim o‘tkazgani va kim kirgani (kutish xonasi so‘rovlari bilan). Maqsad: uchrashuvlarni o‘tkazish, boshlovchi boshqaruvi va fayllarga kirish.',
           'Mehmonlar: uchrashuvga hisobsiz qo‘shilsangiz, kiritgan ismingiz va tarmoq manzilingizning kalitli xeshi (manzilning o‘zi emas) shu uchrashuv uchun saqlanadi. Maqsad: host sizni kiritishi va chiqarilgan odam qaytib kirmasligi uchun. Uchrashuv bilan birga o‘chiriladi.',
-          'Ovoz, video va ekranni ulashish: qo‘ng‘iroqda bo‘lganingizda media-server orqali jonli uzatiladi. Boshlovchi yozuvni boshlamasa, saqlanmaydi; yozuv haqida uchrashuvdagi hammaga e’lon qilinadi.',
+          'Ovoz, video va ekranni ulashish: qo‘ng‘iroqda bo‘lganingizda media-server orqali jonli uzatiladi; server ularni saqlamaydi. Yozuvlar yozib olayotgan odamning qurilmasida tayyorlanadi va saqlanadi; SamMeet ularni saqlamaydi. Kimdir yozib olayotganda uchrashuvdagi hamma buni va kim yozayotganini ko‘radi; server faqat yozuv boshlangani va to‘xtaganini qayd etadi (xavfsizlik jurnali), mazmunini emas.',
           'Chat: xabarlar uchrashuv paytida jonli o‘tadi va SamMeet ularni saqlamaydi. Uchidan-uchiga shifrlangan (E2EE) uchrashuvlarda ular server o‘qiy olmaydigan tarzda shifrlanadi.',
           'Uchrashuvda ulashgan fayllaringiz: o‘sha uchrashuv ishtirokchilari yuklab olishi uchun shifrlangan holda saqlanadi.',
           'Kalendar (faqat siz ulasangiz): Google yoki Microsoft kalendaringizning yangilash tokeni, shifrlangan holda, SamMeet uchrashuvlarni kalendaringizga qo‘sha olishi uchun. Uni istalgan vaqt uzishingiz mumkin.',
@@ -269,7 +269,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         items: [
           'Hisob: hisob o‘chirilgunga qadar (“Huquqlaringiz” bo‘limiga qarang). Bepul sinovdagi tashkilot sinov tugaganidan 30 kun o‘tgach o‘chiriladi.',
           'Uchrashuvlarda ulashilgan fayllar: yuklanganidan 90 kun o‘tgach avtomatik o‘chiriladi.',
-          'Yozuvlar: uchrashuvdan 90 kun o‘tgach avtomatik o‘chiriladi.',
+          'Server 2026-yil dekabrigacha saqlagan yozuvlar (endi yozuvlar faqat yozib olgan odamning qurilmasida saqlanadi): uchrashuvdan 90 kun o‘tgach avtomatik o‘chiriladi; boshlovchi ularni undan oldin yuklab olishi yoki o‘chirishi mumkin.',
           'Uchrashuv ma’lumotlari (nomi, kodi, kim kirgani): uchrashuvdan 365 kun o‘tgach avtomatik o‘chiriladi.',
           'Ro‘yxatdan o‘tishni himoya qilish yozuvlari: 90 kun. Bir manzil bepul sinovni qayta-qayta boshlay olmasligi uchun elektron pochta xeshi uzoqroq saqlanadi.',
           'Identifikatsiya xizmatidagi kirish hodisalari: 90 kun.',

@@ -1,3 +1,4 @@
+import { lrecUz } from './call/local-recording/i18n-localrec';
 import { adminUz } from './admin/i18n-admin';
 import { homeUz } from './home/i18n-home';
 import { shellUz } from './shell/i18n-shell';
@@ -128,6 +129,7 @@ const uz = {
   ...settingsUz,
   ...callUz,
   ...featUz,
+  ...lrecUz,
   ...landingUz,
   ...helpUz,
   ...admAsUz,

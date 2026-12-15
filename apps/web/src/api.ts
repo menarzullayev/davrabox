@@ -342,10 +342,12 @@ export const api = {
   downloadFile,
   downloadRecording,
   recordingStatus: (token: string, code: string) => call<RecordingStatus>(token, `/v1/meetings/${enc(code)}/recording`),
-  startRecording: (token: string, code: string, confirmed?: boolean) =>
-    call<{ id: string; status: string }>(token, `/v1/meetings/${enc(code)}/recording/start`, { method: 'POST', body: confirmed ? { confirmed: true } : {} }),
-  stopRecording: (token: string, code: string) => call<{ id: string; status: string }>(token, `/v1/meetings/${enc(code)}/recording/stop`, { method: 'POST', body: {} }),
+  /** Local recording: only the consent flag (who records, paused or not) goes to the server; the file stays on this computer. */
+  localRecording: (token: string, code: string, state: 'recording' | 'paused' | 'off') =>
+    call<{ state: string }>(token, `/v1/meetings/${enc(code)}/recording/local`, { method: 'POST', body: { state } }),
   recordings: (token: string, code: string) => call<RecordingSummary[]>(token, `/v1/meetings/${enc(code)}/recordings`),
+  /** Deletes a recording the server stored before recordings moved to the browser. */
+  deleteRecording: (token: string, id: string) => call<{ deleted: true }>(token, `/v1/recordings/${enc(id)}`, { method: 'DELETE' }),
   list: (token: string) => call<Meeting[]>(token, '/v1/meetings'),
   personalRoom: (token: string) => call<PersonalRoomView>(token, '/v1/me/personal-room'),
   ensurePersonalRoom: (token: string, body: { title: string; passcode?: string }) => call<PersonalRoom>(token, '/v1/me/personal-room', { method: 'POST', body }),
@@ -451,8 +453,8 @@ export const api = {
   setPermissions: (token: string, code: string, patch: { share?: 'host' | 'all'; unmute?: boolean }) =>
     call<{ share?: 'host' | 'all'; unmute?: boolean }>(token, `/v1/meetings/${enc(code)}/permissions`, { method: 'POST', body: patch }),
   /** One person's exception ("Allow to talk", "Allow to share"), or taking it back. */
-  setParticipantPermissions: (token: string, code: string, identity: string, patch: { mic?: boolean; screen?: boolean }) =>
-    call<{ mic: boolean; screen: boolean }>(token, `/v1/meetings/${enc(code)}/participants/${enc(identity)}/permissions`, { method: 'POST', body: patch }),
+  setParticipantPermissions: (token: string, code: string, identity: string, patch: { mic?: boolean; screen?: boolean; record?: boolean }) =>
+    call<{ mic: boolean; screen: boolean; record?: boolean }>(token, `/v1/meetings/${enc(code)}/participants/${enc(identity)}/permissions`, { method: 'POST', body: patch }),
   remove: (token: string, code: string, identity: string) =>
     call<{ removed: boolean }>(token, `/v1/meetings/${enc(code)}/participants/${enc(identity)}/remove`, { method: 'POST', body: {} }),
   activity: (token: string, code: string, event: string) => call<{ recorded: true }>(token, `/v1/meetings/${enc(code)}/activity`, { method: 'POST', body: { event } }),

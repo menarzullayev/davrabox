@@ -27,7 +27,7 @@ export const settingsUz = {
   ms_rejoinAfterRemoval: 'Chiqarilgan ishtirokchi qayta kira oladi',
   msh_rejoinAfterRemoval: 'O‘chirilsa, odam uchrashuvdan chiqariladi, lekin taqiqlanmaydi.',
   ms_e2ee: 'Uchidan-uchiga shifrlash sukut bo‘yicha',
-  msh_e2ee: 'Yangi uchrashuvlar uchidan-uchiga shifrlangan bo‘ladi (yozib olish va fayllar o‘chadi).',
+  msh_e2ee: 'Yangi uchrashuvlar uchidan-uchiga shifrlangan bo‘ladi (fayl almashish o‘chadi).',
   ms_hostVideo: 'Tashkilotchi videosi yoqilgan holda',
   msh_hostVideo: 'O‘chirilsa, siz kamerasiz kirasiz.',
   ms_participantVideo: 'Ishtirokchilar videosi yoqilgan holda',
@@ -124,9 +124,6 @@ export const settingsUz = {
   clChatHostOnly: 'Bu uchrashuvda faqat tashkilotchi bilan yozishish mumkin',
   clPrivateOff: 'Bu uchrashuvda shaxsiy xabarlar o‘chirilgan',
   clReactionsOff: 'Bu uchrashuvda reaksiyalar o‘chirilgan',
-  clRecConfirmTitle: 'Yozib olish boshlansinmi?',
-  clRecConfirmBody: 'Hamma ishtirokchilarga uchrashuv yozib olinayotgani ko‘rsatiladi.',
-  clRecConfirm: 'Yozib olishni boshlash',
 } as const;
 
 export type SettingsKey = keyof typeof settingsUz;

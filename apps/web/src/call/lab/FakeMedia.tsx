@@ -30,7 +30,7 @@ function makeStream(key: string, w: number, h: number, fps: number, draw: (g: Ca
   return stream;
 }
 
-function cameraStream() {
+export function cameraStream() {
   return makeStream('cam', 640, 360, 24, (g, t) => {
     const grad = g.createLinearGradient(0, 0, 640, 360);
     grad.addColorStop(0, `hsl(${(t * 20) % 360} 55% 38%)`);
@@ -55,7 +55,7 @@ function cameraStream() {
   });
 }
 
-function screenStream() {
+export function screenStream() {
   return makeStream('screen', 960, 540, 10, (g, t) => {
     g.fillStyle = '#f6f7fb';
     g.fillRect(0, 0, 960, 540);

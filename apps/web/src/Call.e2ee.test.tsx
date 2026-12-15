@@ -196,7 +196,7 @@ describe('E2EE meeting with a key', () => {
     expect(h.providerCalls).toEqual([key]);
   });
 
-  it('shows a persistent E2EE badge, announces the state, and the record button explains why it is off', async () => {
+  it('shows a persistent E2EE badge and announces the state', async () => {
     mount();
     await flush();
     const badge = await screen.findByTestId('e2ee-badge');

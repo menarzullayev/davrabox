@@ -95,7 +95,10 @@ export const CONFIG = Symbol('CONFIG');
     },
     {
       provide: SETTINGS_SVC,
-      useFactory: (pool: Pool, cfg: Config) => new SettingsService(pool, { recordingEnabled: cfg.RECORDING_ENABLED, mailEnabled: Boolean(cfg.SMTP_HOST) }),
+      // The "Recording" settings group (auto-record, confirm, who may record, keep for N days) served the server recorder,
+      // which is gone (owner decision 2026-12-15: recordings are made in the browser). It stays hidden; stored legacy
+      // recordings still follow the organisation's saved retention days (retention.job reads them directly).
+      useFactory: (pool: Pool, cfg: Config) => new SettingsService(pool, { recordingEnabled: false, mailEnabled: Boolean(cfg.SMTP_HOST) }),
       inject: [POOL, CONFIG],
     },
     {
@@ -227,10 +230,10 @@ export class AppModule implements OnApplicationBootstrap, OnApplicationShutdown 
     @Inject(RECORDING) recording: RecordingService,
     @Inject(SETTINGS_SVC) settings: SettingsService,
   ) {
-    // Wired here (the services depend on each other): start state of newcomers, recording rules and auto-record.
+    // Wired here (the services depend on each other): start state of newcomers and recording rules. Auto-record is not
+    // wired any more: recordings are made in the recorder's browser (owner decision 2026-12-15), never by the server.
     activity.onFirstSeen = (orgId, meetingId, identity) => meetings.enforceStartState(orgId, meetingId, identity);
     recording.hostSettings = (orgId, hostUserId) => settings.effectiveFor(orgId, hostUserId);
-    meetings.onHostJoined = (user, code) => recording.start(user, code, { confirmed: true }).then(() => undefined);
   }
 
   /** "Recent activity" follows the media server (same switch as the other background jobs: off in API tests). */

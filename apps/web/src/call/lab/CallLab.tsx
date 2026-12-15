@@ -8,6 +8,9 @@ import { RING_MAX, type LayoutMode } from '../layout';
 import type { ChatLineView, ManageActions, MeetingPerms, PanelId, ParticipantView, Quality, Role } from '../types';
 import { ShareDialog, type ShareChoice } from '../ShareDialog';
 import { FakeVideo } from './FakeMedia';
+import { useLabRecording } from './labRecorder';
+import { RecorderPanel, StartRecordingDialog } from '../local-recording/RecorderPanel';
+import { bytesPerHour, isLive, pickQuality } from '../local-recording/pure';
 import './lab.css';
 
 /**
@@ -56,7 +59,7 @@ export default function CallLab() {
   const [panel, setPanel] = useState<PanelId>((['chat', 'people'] as const).find((p) => p === q.get('panel')) ?? null);
   const [connected, setConnected] = useState(q.get('connecting') !== '1');
   const [locked, setLocked] = useState(q.get('locked') === '1');
-  const [recOn, setRecOn] = useState(q.get('rec') === '1');
+  const [recOn] = useState(q.get('rec') === '1');
   const [quality, setQuality] = useState<Quality>((['excellent', 'good', 'poor', 'lost', 'unknown'] as const).find((x) => x === q.get('quality')) ?? 'excellent');
   const [error, setError] = useState<string | null>(q.get('error') === '1' ? 'Xatolik yuz berdi' : null);
   const [mic, setMic] = useState(q.get('mic') !== '0');
@@ -117,6 +120,11 @@ export default function CallLab() {
   );
   const sharerIdx = share ? Math.min(Math.max(1, n > 1 ? 1 : 0), n - 1) : sharing ? 0 : -1;
   const sharer = sharerIdx >= 0 ? (participants[sharerIdx] ?? null) : null;
+  // rec=1 shows somebody else recording (the badge); the record control runs the real local recorder on the fake media.
+  const rec = useLabRecording('Choraklik hisobot yig‘ilishi', () => ({ people: participants, sharerId: sharer?.id ?? null, speakerId }));
+  const [recAsk, setRecAsk] = useState(false);
+  const recMine = isLive(rec.state) || rec.state === 'stopping';
+  const recBy = [...(recOn ? [{ name: NAMES[1]!, paused: false }] : []), ...(isLive(rec.state) ? [{ name: 'Siz', paused: rec.state === 'paused' }] : [])];
 
   const reqList = Array.from({ length: requests }, (_, i) => ({ id: `r${i}`, name: ['Nargiza Boboqulova', 'Ravshan Sultonov', 'Mehriniso Xudoyorova', 'Behzod Ne‘matov', 'Zarina Oripova'][i % 5]! }));
   const manage: ManageActions | null =
@@ -210,17 +218,32 @@ export default function CallLab() {
         layout={layout}
         onLayout={setLayout}
         recording={{
-          on: recOn,
-          e2ee: q.get('e2ee') === '1',
-          busy: false,
-          onToggle: role === 'member' ? undefined : () => setRecOn((r) => !r),
-          items: [
-            { id: 'r1', status: 'ready', startedAt: '2026-11-24T10:00:00Z', sizeBytes: 48_234_496 },
-            { id: 'r2', status: 'stopping', startedAt: '2026-11-24T11:30:00Z', sizeBytes: null },
-          ],
-          onDownload: () => undefined,
+          on: recBy.length > 0,
+          by: recBy,
+          mine: recMine,
+          busy: rec.state === 'starting' || rec.state === 'stopping',
+          onToggle: role === 'member' || !rec.supported ? undefined : () => (recMine ? rec.stop() : setRecAsk(true)),
+          unsupported: role !== 'member' && !rec.supported,
         }}
+        notices={
+          recMine ? (
+            <RecorderPanel
+              lang={lang}
+              state={rec.state as 'recording' | 'paused' | 'stopping'}
+              elapsedMs={rec.elapsedMs}
+              bytes={rec.bytes}
+              perHour={bytesPerHour(rec.bytes, rec.elapsedMs, pickQuality({}))}
+              toDisk={rec.file.disk}
+              fileName={rec.file.name}
+              memoryWarn={false}
+              onPause={rec.pause}
+              onResume={rec.resume}
+              onStop={rec.stop}
+            />
+          ) : null
+        }
       />
+      <StartRecordingDialog lang={lang} open={recAsk} toDisk={rec.supported && typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker === 'function'} onClose={() => setRecAsk(false)} onStart={() => { setRecAsk(false); rec.start(); }} />
       {q.get('ui') === '0' ? null : (
         <details className="lab-panel" open={q.get('open') === '1'}>
           <summary>Call lab ({n})</summary>

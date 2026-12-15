@@ -4,7 +4,7 @@ import type { e2eeUz } from './i18n-e2ee';
 export const e2eeEn: Record<keyof typeof e2eeUz, string> = {
   e2eeToggle: 'End-to-end encryption (E2EE)',
   e2eeToggleHint:
-    'Video, audio and chat open only with the key in the link; the server cannot see them. Recording and file sharing are turned off, and your organisation admin cannot see the content either. It cannot be changed later.',
+    'Video, audio and chat open only with the key in the link; the server cannot see them. File sharing is turned off (a recording can only be made in a participant’s own browser), and your organisation admin cannot see the content either. It cannot be changed later.',
   e2eeBadge: 'E2EE',
   e2eeBadgeHint: 'This meeting is end-to-end encrypted',
   e2eeBadgePending: 'End-to-end encryption is starting — not confirmed yet',

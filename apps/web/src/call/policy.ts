@@ -89,7 +89,7 @@ export function startMedia(p: RoomPolicy, chosen: { mic: boolean; cam: boolean }
 export interface LivePerms {
   share?: 'host' | 'all';
   unmute?: boolean;
-  allow?: Record<string, { mic?: boolean; screen?: boolean }>;
+  allow?: Record<string, { mic?: boolean; screen?: boolean; record?: boolean }>;
 }
 
 export function parseLivePerms(metadata: string | undefined | null): LivePerms {
@@ -106,7 +106,7 @@ export function parseLivePerms(metadata: string | undefined | null): LivePerms {
       for (const [id, g] of Object.entries(o.allow as Record<string, unknown>).slice(0, 500)) {
         if (!g || typeof g !== 'object') continue;
         const x = g as Record<string, unknown>;
-        allow[id] = { ...(x.mic === true ? { mic: true } : {}), ...(x.screen === true ? { screen: true } : {}) };
+        allow[id] = { ...(x.mic === true ? { mic: true } : {}), ...(x.screen === true ? { screen: true } : {}), ...(x.record === true ? { record: true } : {}) };
       }
       out.allow = allow;
     }

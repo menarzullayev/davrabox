@@ -48,7 +48,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnCap6T: 'End-to-end encryption',
   lnCap6D: 'An optional mode for meetings that must stay private even from the server.',
   lnCap7T: 'Recording',
-  lnCap7D: 'Record meetings with a notice everyone can see; recordings are stored encrypted. End-to-end encrypted meetings cannot be recorded.',
+  lnCap7D: 'Record meetings straight to your computer, end-to-end encrypted ones too; everyone sees who is recording. SamMeet does not store recordings.',
   lnCap8T: 'Calendar',
   lnCap8D: 'Add a meeting to your Outlook or Google calendar with the join link included.',
   lnCap9T: 'REST API and webhooks',

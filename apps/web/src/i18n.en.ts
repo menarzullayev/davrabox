@@ -1,3 +1,4 @@
+import { lrecEn } from './call/local-recording/i18n-localrec.en';
 // English strings of i18n.ts, loaded only when that language is chosen (see loadLang in i18n.ts).
 import type { Key } from './i18n';
 import { adminEn } from './admin/i18n-admin.en';
@@ -127,6 +128,7 @@ export const en: Record<Key, string> = {
   ...settingsEn,
   ...callEn,
   ...featEn,
+  ...lrecEn,
   ...landingEn,
   ...helpEn,
   ...admAsEn,

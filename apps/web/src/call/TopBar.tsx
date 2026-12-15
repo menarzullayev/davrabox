@@ -36,13 +36,15 @@ export interface TopBarProps {
   quality: Quality;
   /** A recording is running: everyone sees the consent badge. */
   recording?: boolean;
+  /** Who records, named on the badge. */
+  recordingBy?: Array<{ name: string; paused: boolean }>;
   /** End-to-end encrypted meeting: persistent badge plus a polite live announcement when the encryption becomes active. */
   e2ee?: { on: boolean };
   /** The meeting timer and, for a trial, the time left (from the join answer). */
   clock?: { startedAt?: string; endsAt?: string };
 }
 
-export function TopBar({ lang, title, count, role, locked, onLock, quality, recording, e2ee, clock }: TopBarProps) {
+export function TopBar({ lang, title, count, role, locked, onLock, quality, recording, recordingBy, e2ee, clock }: TopBarProps) {
   const manages = role !== 'member';
   return (
     <header className="callbar dv-topbar">
@@ -52,7 +54,7 @@ export function TopBar({ lang, title, count, role, locked, onLock, quality, reco
       <h1 className="dv-title" title={title}>{title}</h1>
       <div className="dv-top-right">
         {clock ? <MeetingClock lang={lang} startedAt={clock.startedAt} endsAt={clock.endsAt} /> : null}
-        <RecordingBadge lang={lang} on={!!recording} />
+        <RecordingBadge lang={lang} on={!!recording} by={recordingBy} />
         {e2ee ? (
           <span className="dv-pill dv-e2ee" data-testid="e2ee-badge" data-state={e2ee.on ? 'on' : 'pending'} title={t(lang, e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending')}>
             <IconLock size={16} />
