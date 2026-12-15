@@ -128,6 +128,7 @@ const LAB_API: HomeApi = {
     };
   },
   downloadRecording: async () => new Blob(),
+  deleteRecording: async () => ({ deleted: true }),
   connectionTest: async () => Promise.reject(new Error('lab')),
 };
 

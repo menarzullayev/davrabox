@@ -53,7 +53,7 @@ describe('C14: while connecting', () => {
     const onHand = vi.fn();
     const onMic = vi.fn();
     const onLeave = vi.fn();
-    render(<ControlBar {...bar({ connecting: true, onShare, onHand, onMic, onLeave, recording: { on: false, e2ee: false, busy: false, onToggle: vi.fn() } })} />);
+    render(<ControlBar {...bar({ connecting: true, onShare, onHand, onMic, onLeave, recording: { on: false, busy: false, onToggle: vi.fn() } })} />);
     for (const id of ['mic', 'cam', 'share', 'hand', 'reactions', 'record']) {
       expect(screen.getByTestId(id).getAttribute('aria-disabled'), id).toBe('true');
     }

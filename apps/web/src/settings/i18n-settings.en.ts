@@ -27,7 +27,7 @@ export const settingsEn: Record<SettingsKey, string> = {
   ms_rejoinAfterRemoval: 'Removed participants may rejoin',
   msh_rejoinAfterRemoval: 'Removing someone takes them out of the meeting without banning them.',
   ms_e2ee: 'End-to-end encryption by default',
-  msh_e2ee: 'New meetings are end-to-end encrypted (recording and files are off).',
+  msh_e2ee: 'New meetings are end-to-end encrypted (file sharing is off).',
   ms_hostVideo: 'Host video on',
   msh_hostVideo: 'When off, you join without your camera.',
   ms_participantVideo: 'Participant video on',
@@ -124,7 +124,4 @@ export const settingsEn: Record<SettingsKey, string> = {
   clChatHostOnly: 'In this meeting you can write to the host only',
   clPrivateOff: 'Private messages are off in this meeting',
   clReactionsOff: 'Reactions are off in this meeting',
-  clRecConfirmTitle: 'Start recording?',
-  clRecConfirmBody: 'Everyone in the meeting will be shown that it is being recorded.',
-  clRecConfirm: 'Start recording',
 };

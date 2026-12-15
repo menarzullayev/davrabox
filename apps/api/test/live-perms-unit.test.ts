@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TrackSource } from 'livekit-server-sdk';
 import { parseLivePerms, publishSources, roomPolicy } from '../src/meetings/meeting-policy.js';
+import { parseLocalRecorders } from '../src/meetings/room-metadata.js';
 
 // Unit: the in-meeting permissions (who may share / unmute, personal exceptions) turned into LiveKit publish grants.
 const open = roomPolicy({ screenShare: 'all' } as never);
@@ -48,5 +49,19 @@ describe('parseLivePerms', () => {
       unmute: false,
       allow: { 'guest:ab-1': { mic: true } },
     });
+  });
+});
+
+describe('local recording permission and flag', () => {
+  it('"allow to record" is kept as its own exception and never opens a media source', () => {
+    expect(parseLivePerms({ allow: { u1: { record: true }, u2: { record: 'yes' } } })).toEqual({ allow: { u1: { record: true } } });
+    expect(publishSources(open, false, 'off', { unmute: false, allow: { u1: { record: true } } }, 'u1')).not.toContain(TrackSource.MICROPHONE);
+  });
+
+  it('parses who records from the room metadata strictly', () => {
+    const m = parseLocalRecorders({ u1: { n: 'Aziz', p: true }, u2: { n: 5 }, 'bad id!': { n: 'x' }, u3: 'no' });
+    expect([...m.entries()]).toEqual([['u1', { n: 'Aziz', p: true }], ['u2', { n: '' }]]);
+    expect(parseLocalRecorders(null).size).toBe(0);
+    expect(parseLocalRecorders([{ n: 'x' }]).size).toBe(0);
   });
 });

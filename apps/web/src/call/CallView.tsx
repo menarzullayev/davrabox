@@ -156,7 +156,7 @@ export function CallView(p: CallViewProps) {
 
   return (
     <div className="call dv-call" data-panel={p.panel ?? 'none'}>
-      <TopBar lang={lang} title={p.title} count={p.participants.length} role={p.role} locked={p.locked} onLock={p.onLock} quality={p.reconnecting ? 'lost' : p.quality} recording={p.recording?.on} e2ee={p.e2ee} clock={p.clock} />
+      <TopBar lang={lang} title={p.title} count={p.participants.length} role={p.role} locked={p.locked} onLock={p.onLock} quality={p.reconnecting ? 'lost' : p.quality} recording={p.recording?.on} recordingBy={p.recording?.by} e2ee={p.e2ee} clock={p.clock} />
       <div className={`stage dv-main${p.panel ? ' with-chat' : ''}`}>
         <main className="dv-stagewrap" aria-label={t(lang, 'clStage')}>
           {showHint ? (

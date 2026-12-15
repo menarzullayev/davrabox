@@ -1,0 +1,41 @@
+/* The recorder's own panel over the stage (local recording). Same `dx` layer as call.css. */
+@layer legacy, dx;
+
+@layer dx {
+  .dv-lrec {
+    display: grid;
+    gap: var(--space-1);
+    min-width: min(20rem, 90vw);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--surface-1);
+    color: var(--text);
+    box-shadow: var(--shadow-2), inset 0 0 0 var(--border-w) var(--danger);
+  }
+  .dv-lrec__head { display: flex; align-items: center; gap: var(--space-2); }
+  .dv-lrec__dot { display: inline-flex; color: var(--danger); animation: dv-lrec-blink 1.6s ease-in-out infinite; }
+  .dv-lrec__dot[data-paused] { color: var(--text-muted); animation: none; }
+  .dv-lrec__state { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+  .dv-lrec__time { margin-left: auto; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+  .dv-lrec__meta {
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dv-lrec__warn { margin: 0; color: var(--danger); font-size: var(--text-xs); line-height: var(--leading-xs); }
+  .dv-lrec__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+  @keyframes dv-lrec-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dv-lrec__dot { animation: none; }
+  }
+  @media (forced-colors: active) {
+    .dv-lrec { border: var(--border-w) solid CanvasText; }
+  }
+}

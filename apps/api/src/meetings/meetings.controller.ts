@@ -33,9 +33,10 @@ const meetingPermsSchema = z
   .strict()
   .refine((v) => v.share !== undefined || v.unmute !== undefined);
 const participantPermsSchema = z
-  .object({ mic: z.boolean().optional(), screen: z.boolean().optional() })
+  .object({ mic: z.boolean().optional(), screen: z.boolean().optional(), record: z.boolean().optional() })
   .strict()
-  .refine((v) => v.mic !== undefined || v.screen !== undefined);
+  .refine((v) => v.mic !== undefined || v.screen !== undefined || v.record !== undefined);
+const localRecordingSchema = z.object({ state: z.enum(['recording', 'paused', 'off']) }).strict();
 const activitySchema = z.object({ event: z.enum(ACTIVITY_EVENTS) }).strict();
 
 type Req = { user: AuthedUser; headers: Record<string, string | string[] | undefined> };
@@ -185,6 +186,15 @@ export class MeetingsController {
     const parsed = participantPermsSchema.safeParse(body);
     if (!parsed.success) throw new HttpException('invalid input', 400);
     return wrap(this.svc.setParticipantPermissions(req.user, code, identity, parsed.data));
+  }
+
+  /** Local recording: only the consent flag (who records, paused or not); the file itself never reaches the server. */
+  @Post(':code/recording/local')
+  @HttpCode(200)
+  localRecording(@Req() req: Req, @Param('code') code: string, @Body() body: unknown) {
+    const parsed = localRecordingSchema.safeParse(body);
+    if (!parsed.success) throw new HttpException('invalid input', 400);
+    return wrap(this.svc.setLocalRecording(req.user, code, parsed.data.state));
   }
 
   @Post(':code/mute-all')

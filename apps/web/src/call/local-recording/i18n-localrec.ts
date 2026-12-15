@@ -1,0 +1,37 @@
+// Local recording strings (the recording is made in the browser and saved on the recorder's computer). Merged into the
+// main dictionaries with one spread line in ../../i18n.ts; key parity with the .en/.ru files is enforced by the Record type.
+export const lrecUz = {
+  lrBadgeBy: 'Yozib olinmoqda: {name}',
+  lrBadgePaused: 'Yozish pauzada: {name}',
+  lrNoticeOther: '{name} bu uchrashuvni yozib olmoqda',
+  lrDialogTitle: 'Uchrashuvni yozib olish',
+  lrDialogBody: 'Yozuv shu brauzerda tayyorlanadi va kompyuteringizga saqlanadi. SamMeet uni saqlamaydi. Uchrashuvdagi hamma siz yozib olayotganingizni ko‘radi.',
+  lrDialogDisk: 'Faylni qayerga saqlashni o‘zingiz tanlaysiz; u uchrashuv davomida yozib boriladi.',
+  lrDialogMemory: 'Bu brauzer yozuvni xotirada saqlaydi va to‘xtatganingizda yuklab beradi. Uzoq uchrashuvlar uchun kompyuterda Chrome yoki Edge’dan foydalaning.',
+  lrDialogStart: 'Yozishni boshlash',
+  lrPanel: 'Sizning yozuvingiz',
+  lrRecording: 'Yozilmoqda',
+  lrPaused: 'Pauzada',
+  lrPause: 'Pauza',
+  lrResume: 'Davom ettirish',
+  lrStopSave: 'To‘xtatish va saqlash',
+  lrSize: '{size} · soatiga taxminan {rate}',
+  lrToDisk: 'Fayl: {name}',
+  lrInMemory: 'Xotirada; to‘xtatganingizda yuklab olinadi',
+  lrMemoryWarn: 'Yozuv katta bo‘lib qoldi va xotirada turibdi. Saqlash uchun tezroq to‘xtating.',
+  lrSavedDisk: 'Yozuv saqlandi: {name}',
+  lrSavedMemory: 'Yozuv yuklab olindi: {name}',
+  lrErrDisk: 'Diskda joy qolmadi. Yozish to‘xtadi; shu paytgacha yozilgani saqlandi.',
+  lrErrWrite: 'Yozuv faylini yozib bo‘lmadi. Yozish to‘xtadi; shu paytgacha yozilgani saqlandi.',
+  lrErrStart: 'Yozishni boshlab bo‘lmadi. Sahifani yangilab, qayta urinib ko‘ring.',
+  lrErrNotAllowed: 'Tashkilotchi sizga yozib olishga ruxsat bermagan',
+  lrRevoked: 'Tashkilotchi yozib olish ruxsatini qaytarib oldi. Yozish to‘xtadi va saqlandi.',
+  lrUnsupported: 'Bu brauzer uchrashuvni yozib ololmaydi. Kompyuterda Chrome, Edge, Firefox yoki Safari’dan foydalaning.',
+  lrConsentNote: 'Yozuv brauzeringizda tayyorlanadi va kompyuteringizga saqlanadi; SamMeet uni saqlamaydi. Yozayotganingizda hamma belgini ko‘radi.',
+  lrLeaveWarn: 'Yozish davom etmoqda. Sahifani yopsangiz, yozuv to‘xtaydi.',
+  hcAllowRecord: 'Yozib olishga ruxsat berish',
+  hcRevokeRecord: 'Yozib olish ruxsatini olish',
+  hcCanRecord: 'yozib olishi mumkin',
+} as const;
+
+export type LrecKey = keyof typeof lrecUz;

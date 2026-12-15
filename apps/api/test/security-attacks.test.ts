@@ -278,7 +278,7 @@ describe('cross-tenant access (IDOR)', () => {
       ['GET', (c) => `/v1/meetings/${c}/me`],
       ['GET', (c) => `/v1/meetings/${c}/recording`],
       ['GET', (c) => `/v1/meetings/${c}/recordings`],
-      ['POST', (c) => `/v1/meetings/${c}/recording/start`],
+      ['POST', (c) => `/v1/meetings/${c}/recording/local`, { state: 'recording' }],
       ['GET', (c) => `/v1/meetings/${c}/files/${fileA}`],
     ];
     for (const [m, p, b] of rows) {
@@ -304,11 +304,16 @@ describe('cross-tenant access (IDOR)', () => {
     const fake = await call('GET', `/v1/recordings/${randomUUID()}/download`, users.bAdmin);
     expect([real.status, real.text]).toEqual([fake.status, fake.text]);
     expect(real.status).toBe(404);
+    const del = await call('DELETE', `/v1/recordings/${recordingA}`, users.bAdmin);
+    const delFake = await call('DELETE', `/v1/recordings/${randomUUID()}`, users.bAdmin);
+    expect([del.status, del.text]).toEqual([delFake.status, delFake.text]);
   });
 
-  it('a plain member of A is refused A\'s recording download and recording start (host, co-host or admin only)', async () => {
+  it('a plain member of A is refused A\'s recording download, delete and the local recording flag (host side or allowed only); server recording is gone', async () => {
     expect([403, 404]).toContain((await call('GET', `/v1/recordings/${recordingA}/download`, users.aMember)).status);
-    expect([403, 404]).toContain((await call('POST', `/v1/meetings/${codeA}/recording/start`, users.aMember)).status);
+    expect([403, 404, 503]).toContain((await call('DELETE', `/v1/recordings/${recordingA}`, users.aMember)).status);
+    expect([403, 409]).toContain((await call('POST', `/v1/meetings/${codeA}/recording/local`, users.aMember, { state: 'recording' })).status);
+    expect((await call('POST', `/v1/meetings/${codeA}/recording/start`, users.aMember, {})).status).toBe(410);
   });
 
   it('admin console: B\'s admin cannot read or change A\'s users, departments or settings', async () => {

@@ -56,12 +56,13 @@ export function roomPolicy(e: Effective): RoomPolicy {
  * decided:
  * - share: who may share the screen ("host": the host side only; "all": everyone);
  * - unmute: false = participants cannot turn their microphone on by themselves (Zoom's "Allow participants to unmute");
- * - allow: per participant exceptions ("allowed to talk" / "allowed to share") granted by the host side.
+ * - allow: per participant exceptions ("allowed to talk" / "allowed to share" / "allowed to record") granted by the host side.
+ *   `record` is not a media grant: it lets a participant make a local recording in their own browser (the host side always may).
  */
 export interface LivePerms {
   share?: 'host' | 'all';
   unmute?: boolean;
-  allow?: Record<string, { mic?: boolean; screen?: boolean }>;
+  allow?: Record<string, { mic?: boolean; screen?: boolean; record?: boolean }>;
 }
 
 const IDENTITY_KEY = /^[A-Za-z0-9:_-]{1,80}$/;
@@ -78,10 +79,11 @@ export function parseLivePerms(v: unknown): LivePerms {
     for (const [id, g] of Object.entries(o['allow'] as Record<string, unknown>)) {
       if (!IDENTITY_KEY.test(id) || typeof g !== 'object' || g === null) continue;
       const e = g as Record<string, unknown>;
-      const entry: { mic?: boolean; screen?: boolean } = {};
+      const entry: { mic?: boolean; screen?: boolean; record?: boolean } = {};
       if (e['mic'] === true) entry.mic = true;
       if (e['screen'] === true) entry.screen = true;
-      if (entry.mic || entry.screen) allow[id] = entry;
+      if (e['record'] === true) entry.record = true;
+      if (entry.mic || entry.screen || entry.record) allow[id] = entry;
     }
     if (Object.keys(allow).length) out.allow = allow;
   }

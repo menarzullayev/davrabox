@@ -1,3 +1,4 @@
+import { lrecRu } from './call/local-recording/i18n-localrec.ru';
 // Russian strings of i18n.ts, loaded only when that language is chosen (see loadLang in i18n.ts).
 import type { Key } from './i18n';
 import { adminRu } from './admin/i18n-admin.ru';
@@ -127,6 +128,7 @@ export const ru: Record<Key, string> = {
   ...settingsRu,
   ...callRu,
   ...featRu,
+  ...lrecRu,
   ...landingRu,
   ...helpRu,
   ...admAsRu,

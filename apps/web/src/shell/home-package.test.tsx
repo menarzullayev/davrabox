@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ActivityItem, Meeting, PersonalRoom } from '../api';
 import { HomeScreen, type HomeScreenProps } from '../home/HomeScreen';
 import type { HomeApi } from '../home/homeApi';
@@ -31,6 +31,7 @@ function fakeApi(over: Partial<HomeApi> = {}): HomeApi {
     recentActivity: vi.fn(async () => ({ items: [] })),
     myRecordings: vi.fn(async () => ({ enabled: false, items: [] })),
     downloadRecording: vi.fn(async () => new Blob()),
+    deleteRecording: vi.fn(async () => ({ deleted: true })),
     connectionTest: vi.fn(async () => ({ url: 'wss://x', token: 't' })),
     ...over,
   };
@@ -101,7 +102,7 @@ describe('left panel', () => {
     rerender(<HomeScreen {...homeProps({ section: 'whiteboards' })} />);
     expect(screen.getByTestId('whiteboards-page')).toBeTruthy();
     rerender(<HomeScreen {...homeProps({ section: 'recordings' })} />);
-    expect(await screen.findByTestId('rc-off')).toBeTruthy();
+    expect(await screen.findByTestId('rc-local')).toBeTruthy();
   });
   it('home shows the three quick actions; Schedule opens the date-time form directly', async () => {
     render(<HomeScreen {...homeProps()} />);
@@ -257,9 +258,10 @@ describe('recent activity', () => {
 });
 
 describe('recordings page', () => {
-  it('while recording is off it says so and lists nothing', async () => {
+  it('with no stored recordings it explains that recordings stay on the recorder’s computer and lists nothing', async () => {
     wrap(<RecordingsPage lang="en" api={fakeApi()} />);
-    expect(await screen.findByTestId('rc-off')).toBeTruthy();
+    expect(await screen.findByTestId('rc-local')).toBeTruthy();
+    expect(screen.getByTestId('rc-local').textContent).toMatch(/saved on your computer/);
     expect(screen.queryAllByTestId('rc-item')).toHaveLength(0);
   });
   it('lists finished recordings with a download', async () => {
@@ -267,6 +269,18 @@ describe('recordings page', () => {
     wrap(<RecordingsPage lang="en" api={api} />);
     const row = await screen.findByTestId('rc-item');
     expect(within(row).getByText('5 MB')).toBeTruthy();
+    expect(screen.getByTestId('rc-legacy').textContent).toMatch(/before recording moved to the browser/);
+  });
+  it('deletes a stored recording only after asking', async () => {
+    const api = fakeApi({ myRecordings: async () => ({ enabled: true, items: [{ id: 'r1', meetingCode: '30011112222', title: 'Demo', startedAt: '2026-11-27T09:00:00Z', endedAt: null, sizeBytes: 5 * 1_048_576 }] }) });
+    wrap(<RecordingsPage lang="en" api={api} />);
+    fireEvent.click(await screen.findByTestId('rc-delete'));
+    expect(api.deleteRecording).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('rc-delete-confirm'));
+    });
+    expect(api.deleteRecording).toHaveBeenCalledWith('r1');
+    await waitFor(() => expect(screen.queryByTestId('rc-item')).toBeNull());
   });
 });
 

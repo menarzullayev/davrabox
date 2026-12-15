@@ -3,7 +3,7 @@
 export const e2eeUz = {
   e2eeToggle: 'Uchidan-uchiga shifrlash (E2EE)',
   e2eeToggleHint:
-    'Video, ovoz va chat faqat havoladagi kalit bilan ochiladi; server ularni ko‘ra olmaydi. Yozib olish va fayl almashish o‘chiriladi, tashkilot administratori ham mazmunni ko‘ra olmaydi. Keyin o‘zgartirib bo‘lmaydi.',
+    'Video, ovoz va chat faqat havoladagi kalit bilan ochiladi; server ularni ko‘ra olmaydi. Fayl almashish o‘chiriladi (yozuvni faqat ishtirokchining o‘z brauzerida qilish mumkin), tashkilot administratori ham mazmunni ko‘ra olmaydi. Keyin o‘zgartirib bo‘lmaydi.',
   e2eeBadge: 'E2EE',
   e2eeBadgeHint: 'Uchrashuv uchidan-uchiga shifrlangan',
   e2eeBadgePending: 'Uchidan-uchiga shifrlash yoqilmoqda — hali tasdiqlanmagan',

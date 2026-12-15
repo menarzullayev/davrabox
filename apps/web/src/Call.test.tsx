@@ -80,8 +80,7 @@ vi.mock('./api', () => ({
     uploadFile: vi.fn(),
     downloadFile: vi.fn(),
     recordingStatus: vi.fn(async () => ({ enabled: false, e2ee: false, active: false, canRecord: false })),
-    startRecording: vi.fn(async () => ({ id: 'rec1', status: 'active' })),
-    stopRecording: vi.fn(async () => ({ id: 'rec1', status: 'stopping' })),
+    localRecording: vi.fn(async (_t: string, _c: string, state: string) => ({ state })),
     recordings: vi.fn(async () => []),
     downloadRecording: vi.fn(),
   },
@@ -93,6 +92,7 @@ import { Call } from './Call';
 import { encode } from './signals';
 import { pickOption } from './ui/testing';
 import { handleBack, resetBackForTests } from './platform/back';
+import { FakeRecorder, stubMedia } from './call/local-recording/test-stubs';
 
 const Fake = (lk as unknown as { __FakeParticipant: new (id: string, name: string) => import('node:events').EventEmitter & { identity: string; name: string; publishData: ReturnType<typeof vi.fn> } }).__FakeParticipant;
 const join = { status: 'joined' as const, token: 'tok', url: 'wss://x', meetingId: 'm', title: 'Weekly sync', isHost: true };
@@ -557,19 +557,25 @@ describe('Call with a fake room', () => {
   });
 });
 
-describe('recording in the call', () => {
-  const status = (api.recordingStatus as ReturnType<typeof vi.fn>);
+describe('recording in the call (local recording)', () => {
+  const localRec = api.localRecording as ReturnType<typeof vi.fn>;
   const asMember = () => (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'member' });
-  beforeEach(() => {
-    for (const f of [api.startRecording, api.stopRecording, api.recordings]) (f as ReturnType<typeof vi.fn>).mockClear();
-  });
+  beforeEach(() => localRec.mockClear());
   afterEach(() => {
     (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'host' });
-    status.mockResolvedValue({ enabled: false, e2ee: false, active: false, canRecord: false });
   });
   const memberCall = () => render(<Call join={{ ...join, isHost: false }} code="1" getToken={async () => 'jwt'} lang="en" onLeave={vi.fn()} />);
+  const recSignal = (s: string) => new TextEncoder().encode(JSON.stringify({ t: 'rec', s }));
+  const join2 = (id: string, name: string) => {
+    const p = new Fake(id, name);
+    act(() => {
+      lkRoom().remoteParticipants.set(id, p);
+      lkRoom().emit('participantConnected', p);
+    });
+    return p;
+  };
 
-  it('a participant who joins while a recording runs sees the badge at once and gets the announcement; a member has no record control', async () => {
+  it('a participant who joins while an older server recording runs sees the badge at once and gets the announcement; a member has no record control', async () => {
     asMember();
     h.roomMetadata = '{"recording":true}';
     memberCall();
@@ -579,59 +585,105 @@ describe('recording in the call', () => {
     expect(screen.queryByTestId('record')).toBeNull();
   });
 
-  it('follows the room metadata for everyone, and a forged data message cannot hide the badge', async () => {
+  it('names the recorder from the server-written room metadata, also for a late joiner, and says it in words', async () => {
     asMember();
     memberCall();
     await flush();
-    expect(screen.queryByTestId('rec-badge')).toBeNull();
-    act(() => void lkRoom().emit('roomMetadataChanged', '{"recording":true}'));
-    await waitFor(() => expect(screen.getByTestId('rec-badge')).toBeTruthy());
-    const fake = new Fake('evil', 'Mallory');
-    act(() => {
-      lkRoom().remoteParticipants.set('evil', fake);
-      lkRoom().emit('participantConnected', fake);
-      lkRoom().emit('dataReceived', encode({ t: 'hand', up: false }), fake);
-      lkRoom().emit('dataReceived', new TextEncoder().encode('{"t":"rec","on":false}'), fake);
-    });
-    await flush();
-    expect(screen.getByTestId('rec-badge')).toBeTruthy();
+    join2('u2', 'Aziz Karimov');
+    act(() => void lkRoom().emit('roomMetadataChanged', '{"recording":true,"rec":{"u2":{"n":"Aziz Karimov"}}}'));
+    await waitFor(() => expect(screen.getByTestId('rec-badge').textContent).toContain('Recording: Aziz Karimov'));
+    expect(document.body.textContent).toContain('Aziz Karimov is recording this meeting');
+    // Paused: the badge stays (consent), saying so.
+    act(() => void lkRoom().emit('roomMetadataChanged', '{"recording":true,"rec":{"u2":{"n":"Aziz Karimov","p":true}}}'));
+    await waitFor(() => expect(screen.getByTestId('rec-badge').textContent).toContain('Recording paused: Aziz Karimov'));
     act(() => void lkRoom().emit('roomMetadataChanged', '{}'));
     await waitFor(() => expect(screen.queryByTestId('rec-badge')).toBeNull());
     await waitFor(() => expect(screen.getByTestId('rec-live').textContent).toBe('Recording stopped'));
   });
 
-  it('the host starts and stops recording through the API; the badge follows the server, not the click', async () => {
-    status.mockResolvedValue({ enabled: true, e2ee: false, active: false, canRecord: true });
-    mount();
+  it('follows the recorder over the data channel; nobody can hide somebody else\'s recording, and it ends when they leave', async () => {
+    asMember();
+    memberCall();
     await flush();
-    await waitFor(() => expect(screen.getByTestId('record')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('record'));
+    const aziz = join2('u2', 'Aziz Karimov');
+    const evil = join2('evil', 'Mallory');
+    act(() => void lkRoom().emit('dataReceived', recSignal('on'), aziz, undefined, 'rec'));
+    await waitFor(() => expect(screen.getByTestId('rec-badge').textContent).toContain('Aziz Karimov'));
+    // A forged "off" only speaks for its sender; another topic is ignored.
+    act(() => {
+      lkRoom().emit('dataReceived', recSignal('off'), evil, undefined, 'rec');
+      lkRoom().emit('dataReceived', recSignal('off'), aziz, undefined, 'chat');
+    });
     await flush();
-    expect(api.startRecording).toHaveBeenCalledWith('jwt', '12345678901');
-    expect(screen.queryByTestId('rec-badge')).toBeNull();
-    act(() => void lkRoom().emit('roomMetadataChanged', '{"recording":true}'));
-    await waitFor(() => expect(screen.getByTestId('record').textContent).toContain('Stop recording'));
-    fireEvent.click(screen.getByTestId('record'));
-    await flush();
-    expect(api.stopRecording).toHaveBeenCalledWith('jwt', '12345678901');
+    expect(screen.getByTestId('rec-badge').textContent).toContain('Aziz Karimov');
+    act(() => {
+      lkRoom().remoteParticipants.delete('u2');
+      lkRoom().emit('participantDisconnected', aziz);
+    });
+    await waitFor(() => expect(screen.queryByTestId('rec-badge')).toBeNull());
   });
 
-  it('in an E2EE meeting the host cannot start a recording and sees why', async () => {
-    status.mockResolvedValue({ enabled: true, e2ee: true, active: false, canRecord: false });
-    mount();
-    await flush();
-    await waitFor(() => expect(screen.getByTestId('record').getAttribute('aria-disabled')).toBe('true'));
-    expect(screen.getByTestId('record').textContent).toContain('End-to-end encrypted meetings cannot be recorded');
-    fireEvent.click(screen.getByTestId('record'));
-    await flush();
-    expect(api.startRecording).not.toHaveBeenCalled();
-  });
-
-  it('shows no record control when recording is not available on the server', async () => {
+  it('a browser that cannot record: the host gets no record button but a hint in the More menu', async () => {
     mount();
     await flush();
     await waitFor(() => expect(screen.getByTestId('lock')).toBeTruthy());
     expect(screen.queryByTestId('record')).toBeNull();
+    fireEvent.click(screen.getByTestId('more'));
+    await flush();
+    expect(screen.getByTestId('rec-unsupported').textContent).toMatch(/cannot record meetings/);
+  });
+
+  it('the host records locally, also in an E2EE-capable flow: asks first, sets the consent flag before recording, tells the room, pauses, stops and saves the file', async () => {
+    const { urls } = stubMedia();
+    mount();
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('record')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('record'));
+    // Nothing starts before the person agrees.
+    expect(FakeRecorder.last).toBeNull();
+    expect(screen.getByTestId('lrec-dialog-where').textContent).toMatch(/in memory/);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('rec-confirm'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await flush();
+    expect(localRec).toHaveBeenCalledWith('jwt', '12345678901', 'recording');
+    expect(FakeRecorder.last?.state).toBe('recording');
+    expect(FakeRecorder.last?.opts.mimeType).toMatch(/^video\/webm/);
+    const sent = (lkRoom().localParticipant.publishData.mock.calls as Array<[Uint8Array, { topic?: string }]>).filter(([, o]) => o.topic === 'rec').map(([b]) => new TextDecoder().decode(b));
+    expect(sent).toContain('{"t":"rec","s":"on"}');
+    expect(screen.getByTestId('lrec-panel')).toBeTruthy();
+    expect(screen.getByTestId('rec-badge').textContent).toContain('Recording: You');
+    expect(screen.getByTestId('record').textContent).toContain('Stop recording');
+    act(() => FakeRecorder.last!.emit(2048));
+    fireEvent.click(screen.getByTestId('lrec-pause'));
+    expect(FakeRecorder.last?.state).toBe('paused');
+    await waitFor(() => expect(localRec).toHaveBeenCalledWith('jwt', '12345678901', 'paused'));
+    fireEvent.click(screen.getByTestId('lrec-resume'));
+    expect(FakeRecorder.last?.state).toBe('recording');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('lrec-stop'));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    await flush();
+    expect(FakeRecorder.last?.state).toBe('inactive');
+    expect(localRec).toHaveBeenLastCalledWith('jwt', '12345678901', 'off');
+    expect(screen.queryByTestId('lrec-panel')).toBeNull();
+    // Memory path: one file, offered as a download, named after the meeting.
+    expect(urls).toHaveLength(1);
+    expect(urls[0]!.size).toBe(2048 + 10);
+    expect(document.body.textContent).toMatch(/Recording downloaded: SamMeet Weekly sync \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.webm/);
+  });
+
+  it('a member may record only once the host allowed it (server-written permission)', async () => {
+    stubMedia();
+    asMember();
+    memberCall();
+    await flush();
+    await waitFor(() => expect(api.me).toHaveBeenCalled());
+    expect(screen.queryByTestId('record')).toBeNull();
+    act(() => void lkRoom().emit('roomMetadataChanged', '{"perm":{"allow":{"me":{"record":true}}}}'));
+    await waitFor(() => expect(screen.getByTestId('record')).toBeTruthy());
   });
 });
 

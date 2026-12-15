@@ -27,7 +27,7 @@ export const settingsRu: Record<SettingsKey, string> = {
   ms_rejoinAfterRemoval: 'Удалённый участник может вернуться',
   msh_rejoinAfterRemoval: 'При удалении человек выходит из встречи, но не блокируется.',
   ms_e2ee: 'Сквозное шифрование по умолчанию',
-  msh_e2ee: 'Новые встречи шифруются сквозным шифрованием (запись и файлы выключаются).',
+  msh_e2ee: 'Новые встречи шифруются сквозным шифрованием (обмен файлами выключается).',
   ms_hostVideo: 'Видео организатора включено',
   msh_hostVideo: 'Если выключено, вы входите без камеры.',
   ms_participantVideo: 'Видео участников включено',
@@ -124,7 +124,4 @@ export const settingsRu: Record<SettingsKey, string> = {
   clChatHostOnly: 'В этой встрече можно писать только организатору',
   clPrivateOff: 'В этой встрече личные сообщения выключены',
   clReactionsOff: 'В этой встрече реакции выключены',
-  clRecConfirmTitle: 'Начать запись?',
-  clRecConfirmBody: 'Всем участникам будет показано, что встреча записывается.',
-  clRecConfirm: 'Начать запись',
 };

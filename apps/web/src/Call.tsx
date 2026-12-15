@@ -12,7 +12,7 @@ import { leaveNotice } from './call/disconnect';
 import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, VideoPresets, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
 import { t, type Key, type Lang } from './i18n';
 import { ApiError, api, type GuestMode, type JoinedResult } from './api';
-import { MAX_FILE_BYTES, cleanChatText, decode, encode, parseRoomRecording, parseRoomSpotlight, type Reaction, type Signal } from './signals';
+import { MAX_FILE_BYTES, cleanChatText, decode, encode, parseRoomSpotlight, type Reaction, type Signal } from './signals';
 import { applyCameraFx, cameraFxSupport, type BgMode } from './call/effects/camera-fx';
 import { addCustom, builtInUrl, listCustom, loadFx, removeCustom, saveFx, type BgChoice, type BuiltInBackground, type CamFx } from './call/effects/backgrounds';
 import { BackgroundPicker, pickImageFile } from './call/effects/BackgroundPicker';
@@ -34,7 +34,10 @@ import { loadLayout, saveLayout } from './call/prefs';
 import type { LayoutMode } from './call/layout';
 import { E2eeGate } from './e2ee/E2eeGate';
 import { loadStoredKey, storeKey } from './e2ee/keys';
-import type { ChatLineView, ManageActions, PanelId, ParticipantView, Quality, RecordingItem } from './call/types';
+import type { ChatLineView, ManageActions, PanelId, ParticipantView, Quality } from './call/types';
+import { useLocalRecording, type LocalRecError } from './call/local-recording/useLocalRecording';
+import { RecorderPanel, StartRecordingDialog } from './call/local-recording/RecorderPanel';
+import { isLive } from './call/local-recording/pure';
 import { mediaErrorText } from './platform/capacitor';
 import { startCallService, stopCallService } from './platform/call-service';
 import { pauseCameraInBackground } from './call/background-camera';
@@ -79,6 +82,8 @@ export function avatarOf(attrs: Record<string, string> | undefined): string | nu
   return id && /^[0-9a-f]{32}$/.test(id) ? `/api/v1/avatars/${id}` : null;
 }
 const MEMBER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const LREC_ERROR: Record<LocalRecError, Key> = { disk: 'lrErrDisk', write: 'lrErrWrite', start: 'lrErrStart', notAllowed: 'lrErrNotAllowed', revoked: 'lrRevoked' };
 
 /** How often a plain member re-checks its role; promotions arrive at once through the participant's `role` attribute. */
 const MEMBER_ROLE_CHECK_MS = 30_000;
@@ -197,11 +202,8 @@ export function Call({
   const [layout, setLayoutState] = useState<LayoutMode>(loadLayout);
   const [speakerId, setSpeakerId] = useState<string | null>(null);
   const [reactions, setReactions] = useState<Record<string, Reaction>>({});
-  // Recording: `recOn` is the consent truth (server-set room metadata, read on connect and on every change, so late joiners see it too).
-  const [recOn, setRecOn] = useState(false);
-  const [recStatus, setRecStatus] = useState({ enabled: false, e2ee: false });
-  const [recBusy, setRecBusy] = useState(false);
-  const [recItems, setRecItems] = useState<RecordingItem[]>([]);
+  // Recording happens in the recorder's browser (call/local-recording); this is only the "Record this meeting?" question.
+  const [recAsk, setRecAsk] = useState(false);
   // End-to-end encryption: the key comes from this tab (link fragment, kept in sessionStorage), never from the server.
   const [e2eeKey, setE2eeKey] = useState<string | null>(() => (join.e2ee ? loadStoredKey(code) : null));
   const [e2eeMod, setE2eeMod] = useState<typeof import('./e2ee/provider') | null>(null);
@@ -234,7 +236,6 @@ export function Call({
   managesRef.current = manages;
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameText, setRenameText] = useState('');
-  const [recConfirm, setRecConfirm] = useState(false);
   const chatOpenRef = useRef(false);
   chatOpenRef.current = panel === 'chat';
   const setLayout = (m: LayoutMode) => {
@@ -390,7 +391,6 @@ export function Call({
         if (pub.source === Track.Source.ScreenShare) setSharing(false);
       })
       .on(RoomEvent.RoomMetadataChanged, (metadata: string) => {
-        setRecOn(parseRoomRecording(metadata));
         setSpotlightId(parseRoomSpotlight(metadata));
         setPolicy(parseRoomPolicy(metadata));
         setLivePerm(parseLivePerms(metadata));
@@ -472,7 +472,6 @@ export function Call({
             })
             .catch(() => undefined);
         }
-        setRecOn(parseRoomRecording(room.metadata));
         setSpotlightId(parseRoomSpotlight(room.metadata));
         const pol = parseRoomPolicy(room.metadata);
         setPolicy(pol);
@@ -590,23 +589,6 @@ export function Call({
     return () => void room.off(RoomEvent.ParticipantAttributesChanged, onAttrs);
   }, [connected]);
 
-  // Whether recording is available here and whether this meeting is end-to-end encrypted (the record button depends on it).
-  useEffect(() => {
-    if (guest) return;
-    let stop = false;
-    void (async () => {
-      try {
-        const st = await api.recordingStatus(await getToken(), code);
-        if (!stop) setRecStatus({ enabled: st.enabled, e2ee: st.e2ee });
-      } catch {
-        /* recording stays unavailable */
-      }
-    })();
-    return () => {
-      stop = true;
-    };
-  }, [code, getToken]);
-
   // The person's own background images: decoded once from this browser's storage into object URLs (never uploaded).
   useEffect(() => {
     let stop = false;
@@ -669,6 +651,26 @@ export function Call({
   const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'));
   const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'), persistState('board'));
   restoreRef.current = { act: activity.restore, board: board.restore };
+  // Local recording (owner decision 2026-12-15): the host side, or someone the host allowed, records the meeting in this
+  // browser into a file on this computer. The server only holds the consent flag; E2EE meetings record the same way.
+  const myId = liveRoom?.localParticipant.identity ?? '';
+  const mayRecord = !guest && (manages || !!livePerm.allow?.[myId]?.record);
+  const localRec = useLocalRecording({
+    room: liveRoom,
+    title: join.title,
+    allowed: mayRecord,
+    setFlag: guest ? undefined : async (s) => api.localRecording(await getToken(), code, s),
+    onError: (k) => setError(t(lang, LREC_ERROR[k])),
+    onSaved: (name, disk) => name && setNotice(fmt(t(lang, disk ? 'lrSavedDisk' : 'lrSavedMemory'), { name })),
+  });
+  // Somebody else starts recording (or was already when this person joined): said once in words, besides the badge.
+  const toldRec = useRef(new Set<string>());
+  useEffect(() => {
+    const fresh = localRec.others.filter((r) => !toldRec.current.has(r.id));
+    toldRec.current = new Set(localRec.others.map((r) => r.id));
+    if (fresh.length) setNotice(fmt(t(lang, 'lrNoticeOther'), { name: fresh.map((r) => r.name).join(', ') }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localRec.others.map((r) => r.id).join('|')]);
   // "You are muted" when the person talks with the microphone off (measured locally on the open, muted track).
   const [mutedTalk, hideMutedTalk] = useTalkingWhileMuted(liveRoom?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack, !mic);
 
@@ -909,51 +911,6 @@ export function Call({
     }
     await send({ t: 'react', e });
   };
-  const loadRecordings = async () => {
-    if (!manages || !recStatus.enabled) return;
-    try {
-      setRecItems(await api.recordings(await getToken(), code));
-    } catch {
-      /* the list is a convenience; the badge does not depend on it */
-    }
-  };
-  const recError = (e: unknown): string => {
-    const status = e instanceof ApiError ? e.status : 0;
-    if (status === 503) return t(lang, 'clRecErrOff');
-    if (status === 409) return t(lang, 'clRecErrBusy');
-    return t(lang, 'clRecErrGeneric');
-  };
-  const toggleRecording = async () => {
-    if (recBusy) return;
-    setRecBusy(true);
-    try {
-      const tk = await getToken();
-      if (recOn) await api.stopRecording(tk, code);
-      else await api.startRecording(tk, code);
-      await loadRecordings();
-    } catch (e) {
-      // "Confirm before recording" (host setting): the server asks for an explicit yes first.
-      if (e instanceof ApiError && e.code === 'confirm_recording') setRecConfirm(true);
-      else setError(recError(e));
-    } finally {
-      setRecBusy(false);
-    }
-  };
-  const saveRecording = async (id: string) => {
-    try {
-      const blob = await api.downloadRecording(await getToken(), id);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${join.title.replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 60) || 'recording'}.mp4`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch {
-      setError(t(lang, 'clRecErrGeneric'));
-    }
-  };
   /** True when the call succeeded; false with the error shown. */
   const hostCall = async (fn: (token: string) => Promise<unknown>, key?: string): Promise<boolean> => {
     if (key && inflight.current.has(key)) return false;
@@ -982,7 +939,7 @@ export function Call({
     ...(manages && i !== 0 && !isManagerRole(p.attributes?.role)
       ? {
           may: mayPublish(policy, livePerm, guestsAllowed, p.identity),
-          allowed: { mic: !!livePerm.allow?.[p.identity]?.mic, screen: !!livePerm.allow?.[p.identity]?.screen },
+          allowed: { mic: !!livePerm.allow?.[p.identity]?.mic, screen: !!livePerm.allow?.[p.identity]?.screen, record: !!livePerm.allow?.[p.identity]?.record },
         }
       : {}),
     name: (p.name || p.identity) + (p.identity.startsWith('guest:') ? ` (${t(lang, 'hGuestLabel')})` : ''),
@@ -1016,7 +973,7 @@ export function Call({
               api.setParticipantPermissions(tk, code, id, { [what]: allow }).then((r) =>
                 setLivePerm((l) => {
                   const rest = { ...(l.allow ?? {}) };
-                  if (r.mic || r.screen) rest[id] = { ...(r.mic ? { mic: true } : {}), ...(r.screen ? { screen: true } : {}) };
+                  if (r.mic || r.screen || r.record) rest[id] = { ...(r.mic ? { mic: true } : {}), ...(r.screen ? { screen: true } : {}), ...(r.record ? { record: true } : {}) };
                   else delete rest[id];
                   return { ...l, allow: rest };
                 }),
@@ -1136,6 +1093,21 @@ export function Call({
               <Button size="sm" variant="primary" data-testid="ask-unmute-yes" onClick={() => { setAskUnmute(false); void toggle('mic'); }}>{t(lang, 'nUnmuteNow')}</Button>
             </Alert>
           ) : null}
+          {isLive(localRec.state) || localRec.state === 'stopping' ? (
+            <RecorderPanel
+              lang={lang}
+              state={localRec.state as 'recording' | 'paused' | 'stopping'}
+              elapsedMs={localRec.elapsedMs}
+              bytes={localRec.bytes}
+              perHour={localRec.perHour}
+              toDisk={localRec.toDisk}
+              fileName={localRec.fileName}
+              memoryWarn={localRec.memoryWarn}
+              onPause={localRec.pause}
+              onResume={localRec.resume}
+              onStop={() => void localRec.stop()}
+            />
+          ) : null}
           {activity.lastPoll && panel !== 'polls' ? (
             <Alert tone="info" className="dv-notice" onDismiss={activity.clearLastPoll} dismissLabel={t(lang, 'uiDismiss')}>
               <span data-testid="poll-notice">{fmt(t(lang, 'annPoll'), { q: activity.lastPoll.q })}</span>{' '}
@@ -1155,10 +1127,7 @@ export function Call({
           ) : null}
         </>
       }
-      onMoreOpen={() => {
-        readNoise();
-        void loadRecordings();
-      }}
+      onMoreOpen={readNoise}
       // The host side chooses between leaving (the others carry on) and ending the meeting for everyone.
       onLeave={manages && !guest ? () => setLeaveAsk(true) : onLeave}
       panel={panel}
@@ -1254,14 +1223,18 @@ export function Call({
           ? { value: guestMode, max: guestMax, onChange: (m) => void hostCall((tk) => api.setGuests(tk, code, m).then((r) => setGuestMode(r.guest_mode))) }
           : undefined
       }
-      recording={{
-        on: recOn,
-        e2ee: recStatus.e2ee,
-        busy: recBusy,
-        onToggle: manages && recStatus.enabled ? () => void toggleRecording() : undefined,
-        items: recItems,
-        onDownload: (id) => void saveRecording(id),
-      }}
+      recording={(() => {
+        const mine = isLive(localRec.state) || localRec.state === 'stopping';
+        const by = [...localRec.others.map((r) => ({ name: r.name, paused: r.paused })), ...(isLive(localRec.state) ? [{ name: t(lang, 'you'), paused: localRec.state === 'paused' }] : [])];
+        return {
+          on: by.length > 0 || localRec.legacy,
+          by,
+          mine,
+          busy: localRec.state === 'starting' || localRec.state === 'stopping',
+          onToggle: mayRecord && localRec.supported ? () => (mine ? void localRec.stop() : setRecAsk(true)) : undefined,
+          unsupported: mayRecord && !localRec.supported,
+        };
+      })()}
     />
     <ShareDialog lang={lang} open={shareAsk !== null} initial={shareAsk ?? 'browser'} onClose={() => setShareAsk(null)} onStart={(c) => void startShare(c)} />
     <BackgroundPicker
@@ -1342,36 +1315,16 @@ export function Call({
     >
       <p>{t(lang, 'removeConfirmBody')} <strong>{removeTarget?.name}</strong></p>
     </Dialog>
-    <Dialog
-      open={recConfirm}
-      onClose={() => setRecConfirm(false)}
-      title={t(lang, 'clRecConfirmTitle')}
-      closeLabel={t(lang, 'cancel')}
-      footer={
-        <>
-          <Button variant="secondary" onClick={() => setRecConfirm(false)}>{t(lang, 'cancel')}</Button>
-          <Button
-            variant="danger"
-            data-testid="rec-confirm"
-            onClick={() => {
-              setRecConfirm(false);
-              void (async () => {
-                try {
-                  await api.startRecording(await getToken(), code, true);
-                  await loadRecordings();
-                } catch (e) {
-                  setError(recError(e));
-                }
-              })();
-            }}
-          >
-            {t(lang, 'clRecConfirm')}
-          </Button>
-        </>
-      }
-    >
-      <p>{t(lang, 'clRecConfirmBody')}</p>
-    </Dialog>
+    <StartRecordingDialog
+      lang={lang}
+      open={recAsk}
+      toDisk={localRec.toDisk}
+      onClose={() => setRecAsk(false)}
+      onStart={() => {
+        setRecAsk(false);
+        void localRec.start();
+      }}
+    />
     <RenameDialog
       lang={lang}
       open={renameOpen}

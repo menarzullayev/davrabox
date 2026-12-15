@@ -14,7 +14,7 @@ import { loadPolicies } from '../admin/policies.js';
 import { TrialLimits } from '../signup/trial.guard.js';
 import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, parseLivePerms, publishSources, roomPolicy, type LivePerms, type MeetingPolicyHooks, type RoomPolicy } from './meeting-policy.js';
-import { mergeRoomMetadata, readRoomMetadata } from './room-metadata.js';
+import { mergeRoomMetadata, parseLocalRecorders, readRoomMetadata } from './room-metadata.js';
 import type { Effective } from '../settings/catalog.js';
 import { openPasscode, passcodeKeyFrom, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
 
@@ -583,8 +583,8 @@ export class MeetingsService {
     // Back to "everyone may share / unmute": the personal exceptions of that kind have nothing left to grant.
     if (live.allow && (patch.share === 'all' || patch.unmute === true)) {
       const kept = Object.entries(live.allow)
-        .map(([id, g]) => [id, { ...(patch.unmute === true ? {} : g.mic ? { mic: true } : {}), ...(patch.share === 'all' ? {} : g.screen ? { screen: true } : {}) }] as const)
-        .filter(([, g]) => g.mic || g.screen);
+        .map(([id, g]) => [id, { ...(patch.unmute === true ? {} : g.mic ? { mic: true } : {}), ...(patch.share === 'all' ? {} : g.screen ? { screen: true } : {}), ...(g.record ? { record: true } : {}) }] as const)
+        .filter(([, g]) => g.mic || g.screen || g.record);
       live.allow = Object.fromEntries(kept);
     }
     try {
@@ -608,7 +608,7 @@ export class MeetingsService {
    * One participant's exception (Zoom's "Allow to talk" / "Allow to share" on a person): true grants it although the
    * meeting-wide rule says no, false takes it back. Applied at once and kept for reconnects. Audited.
    */
-  async setParticipantPermissions(user: AuthedUser, code: string, identity: string, patch: { mic?: boolean; screen?: boolean }): Promise<{ mic: boolean; screen: boolean }> {
+  async setParticipantPermissions(user: AuthedUser, code: string, identity: string, patch: { mic?: boolean; screen?: boolean; record?: boolean }): Promise<{ mic: boolean; screen: boolean; record: boolean }> {
     if (!isParticipantIdentity(identity)) throw new MeetingError(404, 'participant not found');
     const meeting = await this.managedMeeting(user, code);
     try {
@@ -622,7 +622,8 @@ export class MeetingsService {
     const cur = { ...(allow.get(identity) ?? {}) };
     if (patch.mic !== undefined) cur.mic = patch.mic || undefined;
     if (patch.screen !== undefined) cur.screen = patch.screen || undefined;
-    if (cur.mic || cur.screen) allow.set(identity, { ...(cur.mic ? { mic: true } : {}), ...(cur.screen ? { screen: true } : {}) });
+    if (patch.record !== undefined) cur.record = patch.record || undefined;
+    if (cur.mic || cur.screen || cur.record) allow.set(identity, { ...(cur.mic ? { mic: true } : {}), ...(cur.screen ? { screen: true } : {}), ...(cur.record ? { record: true } : {}) });
     else allow.delete(identity);
     live.allow = Object.fromEntries(allow);
     try {
@@ -635,9 +636,49 @@ export class MeetingsService {
     const left = grants.get(identity);
     if (patch.mic === false && left && !left.includes(TrackSource.MICROPHONE)) await this.stopTracks(meeting.id, identity, 'audio').catch(() => undefined);
     if (patch.screen === false && left && !left.includes(TrackSource.SCREEN_SHARE)) await this.stopTracks(meeting.id, identity, 'screen').catch(() => undefined);
-    const what = [patch.mic !== undefined ? `mic=${patch.mic}` : '', patch.screen !== undefined ? `screen=${patch.screen}` : ''].filter(Boolean).join(',');
+    const what = [patch.mic !== undefined ? `mic=${patch.mic}` : '', patch.screen !== undefined ? `screen=${patch.screen}` : '', patch.record !== undefined ? `record=${patch.record}` : ''].filter(Boolean).join(',');
     await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, 'meeting.participant.permissions', `${code}:${identity}:${what}`));
-    return { mic: Boolean(allow.get(identity)?.mic), screen: Boolean(allow.get(identity)?.screen) };
+    return { mic: Boolean(allow.get(identity)?.mic), screen: Boolean(allow.get(identity)?.screen), record: Boolean(allow.get(identity)?.record) };
+  }
+
+  /**
+   * Local recording (owner decision 2026-12-15): the file is made in the recorder's own browser and saved on their computer;
+   * the server never receives or stores it. The server only keeps the consent flag honest: it writes who is recording into
+   * the room metadata (`rec`: identity -> { n: name, p: paused }, plus the old `recording` flag while anybody is), so every
+   * participant — also a late joiner, and an older app — sees the red badge with the recorder's name, and nobody can forge
+   * or hide it over the data channel. Only the host side, or a participant the host allowed to record, may set it; entries
+   * of people who already left are dropped on every write. Start and stop are audited (no content, ever).
+   */
+  async setLocalRecording(user: AuthedUser, code: string, state: 'recording' | 'paused' | 'off'): Promise<{ state: string }> {
+    if (!CODE_RE.test(code)) throw new MeetingError(404, 'meeting not found');
+    const meeting = await withTenant(this.pool, user.orgId, (c) => this.meetingByCode(c, code, user.userId));
+    const meta = await readRoomMetadata(this.rooms, meeting.id);
+    if (state !== 'off' && !this.canManage(user, meeting)) {
+      const live = parseLivePerms(meta['perm']);
+      if (!live.allow?.[user.userId]?.record) throw new MeetingError(403, 'the host has not allowed you to record', { code: 'record_not_allowed' });
+    }
+    // Who is in the room right now (and under which name): the recorder must be, and the name shown is the one LiveKit has.
+    let present: Map<string, string> | null = null;
+    try {
+      present = new Map((await this.rooms.listParticipants(meeting.id)).map((p) => [p.identity, p.name || p.identity]));
+    } catch {
+      present = null; // no running room: nothing is pruned
+    }
+    if (state !== 'off' && !present?.has(user.userId)) throw new MeetingError(409, 'join the meeting first');
+    const cur = parseLocalRecorders(meta['rec']);
+    const next = new Map<string, { n: string; p?: true }>();
+    for (const [id, e] of cur) if (id !== user.userId && (!present || present.has(id))) next.set(id, e);
+    if (state !== 'off') next.set(user.userId, { n: (present!.get(user.userId) ?? '').slice(0, 80), ...(state === 'paused' ? { p: true as const } : {}) });
+    const was = cur.get(user.userId);
+    try {
+      await this.mergeRoomMetadata(meeting.id, { rec: next.size ? Object.fromEntries(next) : null, recording: next.size ? true : null });
+    } catch {
+      if (state === 'off') return { state }; // the room is gone: nothing to clear
+      throw new MeetingError(409, 'the meeting is not running');
+    }
+    const action = state === 'off' ? (was ? 'meeting.recording.local.stop' : null) : !was ? 'meeting.recording.local.start' : null;
+    if (action) await withTenant(this.pool, user.orgId, (c) => this.audit(c, user, action, code));
+    return { state };
   }
 
   /** The meeting rules the grants are computed from: the host's settings, or the open defaults when settings are not wired. */
@@ -714,7 +755,7 @@ export class MeetingsService {
     return { recorded: true };
   }
 
-  /** Read-modify-write of the room metadata JSON: other keys (the recording flag) are kept; a null value removes the key. */
+  /** Read-modify-write of the room metadata JSON: other keys (the recording flags) are kept; a null value removes the key. */
   private async mergeRoomMetadata(room: string, patch: Record<string, unknown>): Promise<void> {
     await mergeRoomMetadata(this.rooms, room, patch);
   }

@@ -1,3 +1,4 @@
+import type { AuthedUser } from '../src/auth/auth.guard.js';
 import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
@@ -81,16 +82,15 @@ const call = (path: string, who: string | null, method = 'GET') =>
 
 let code = '';
 let orgId = '';
+let hostUser: AuthedUser;
 beforeAll(async () => {
   app = await NestFactory.create(TestModule, { logger: false });
   await app.listen(0, '127.0.0.1');
   base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
   const host = await pool.query('SELECT org_id, user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slug, slug, `host-${sfx}`, `host-${sfx}@t.local`, 'host', 'member']);
   await pool.query('SELECT 1 FROM provision_user($1,$2,$3,$4,$5,$6)', [slug, slug, `mem-${sfx}`, `mem-${sfx}@t.local`, 'mem', 'member']);
-  const m = await new MeetingsService(pool, cfg).create(
-    { sub: 'h', email: 'h', name: 'h', orgSlug: slug, role: 'member', orgId: host.rows[0].org_id, userId: host.rows[0].user_id },
-    { title: 'HTTP' },
-  );
+  hostUser = { sub: 'h', email: 'h', name: 'h', orgSlug: slug, role: 'member', orgId: host.rows[0].org_id, userId: host.rows[0].user_id };
+  const m = await new MeetingsService(pool, cfg).create(hostUser, { title: 'HTTP' });
   code = m.code;
   orgId = host.rows[0].org_id;
 });
@@ -108,20 +108,23 @@ describe('recording HTTP', () => {
     }
   });
 
-  it('a member gets 403 on start, stop, list; a stranger meeting code is 404; the body leaks no stack', async () => {
-    expect((await call(`/v1/meetings/${code}/recording/start`, 'mem', 'POST')).status).toBe(403);
+  it('a member gets 403 on stop and list; a stranger meeting code is 404; the body leaks no stack', async () => {
     expect((await call(`/v1/meetings/${code}/recording/stop`, 'mem', 'POST')).status).toBe(403);
     const list = await call(`/v1/meetings/${code}/recordings`, 'mem');
     expect(list.status).toBe(403);
     expect(await list.text()).not.toMatch(/at .*\.ts|node_modules/);
-    expect((await call('/v1/meetings/99999999999/recording/start', 'host', 'POST')).status).toBe(404);
   });
 
-  it('the host starts, a second start is 409, stop, then the file downloads as an attachment with the original bytes', async () => {
-    const start = await call(`/v1/meetings/${code}/recording/start`, 'host', 'POST');
-    expect(start.status).toBe(200);
-    const { id } = (await start.json()) as { id: string };
-    expect((await call(`/v1/meetings/${code}/recording/start`, 'host', 'POST')).status).toBe(409);
+  it('server recording is gone: start answers 410 with a clear code for everyone and starts nothing', async () => {
+    for (const who of ['host', 'mem']) {
+      const r = await call(`/v1/meetings/${code}/recording/start`, who, 'POST');
+      expect(r.status).toBe(410);
+      expect(((await r.json()) as { code: string }).code).toBe('server_recording_removed');
+    }
+  });
+
+  it('a recording stored before the switch still stops, downloads as an attachment with the original bytes, and can be deleted', async () => {
+    const { id } = await svc.start(hostUser, code);
     expect(((await (await call(`/v1/meetings/${code}/recording`, 'host')).json()) as { active: boolean }).active).toBe(true);
     expect((await call(`/v1/meetings/${code}/recording/stop`, 'host', 'POST')).status).toBe(200);
     await svc.settleNow(orgId, id);
@@ -132,5 +135,8 @@ describe('recording HTTP', () => {
     expect(dl.headers.get('cache-control')).toMatch(/no-store/);
     expect(Buffer.from(await dl.arrayBuffer()).equals(PLAIN)).toBe(true);
     expect((await call(`/v1/recordings/${id}/download`, 'mem')).status).toBe(403);
+    expect((await call(`/v1/recordings/${id}`, 'mem', 'DELETE')).status).toBe(403);
+    expect((await call(`/v1/recordings/${id}`, 'host', 'DELETE')).status).toBe(200);
+    expect((await call(`/v1/recordings/${id}/download`, 'host')).status).toBe(404);
   });
 });

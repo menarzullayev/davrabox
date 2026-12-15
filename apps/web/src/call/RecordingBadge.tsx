@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '../i18n';
-import { Button, IconDownload, type IconProps } from '../ui';
+import type { IconProps } from '../ui';
+import { fmt } from './announcer';
 import './recording.css';
-import type { RecordingItem } from './types';
 
 /** A filled dot: the "record" mark. Decorative; the words next to it carry the meaning. */
 export function IconRecord({ size = 20 }: IconProps) {
@@ -13,13 +13,24 @@ export function IconRecord({ size = 20 }: IconProps) {
   );
 }
 
-/** The consent badge every participant sees while a recording runs. Colour is never the only cue: it says so in words. */
-export function RecordingBadge({ lang, on }: { lang: Lang; on: boolean }) {
+/** "Recording: Aziz", "Recording paused: Aziz", or plain "Recording" when nobody in the room is named (an old server recording). */
+export function recordingBadgeText(lang: Lang, by: Array<{ name: string; paused: boolean }> | undefined): string {
+  if (!by?.length) return t(lang, 'clRecBadge');
+  const names = by.map((b) => b.name).join(', ');
+  return fmt(t(lang, by.every((b) => b.paused) ? 'lrBadgePaused' : 'lrBadgeBy'), { name: names });
+}
+
+/**
+ * The consent badge every participant sees while somebody records, with the recorder's name. Colour is never the only cue:
+ * it says so in words.
+ */
+export function RecordingBadge({ lang, on, by }: { lang: Lang; on: boolean; by?: Array<{ name: string; paused: boolean }> }) {
   if (!on) return null;
+  const paused = !!by?.length && by.every((b) => b.paused);
   return (
-    <span className="dv-pill dv-rec" data-testid="rec-badge">
+    <span className="dv-pill dv-rec" data-testid="rec-badge" data-paused={paused ? '' : undefined}>
       <span className="dv-rec__dot" aria-hidden="true" />
-      <span className="dv-rec__text">{t(lang, 'clRecBadge')}</span>
+      <span className="dv-rec__text">{recordingBadgeText(lang, by)}</span>
       <span className="dx-sr-only">: {t(lang, 'clRecBadgeHint')}</span>
     </span>
   );
@@ -44,53 +55,5 @@ export function RecordingLive({ lang, on }: { lang: Lang; on: boolean }) {
     <div className="dx-sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="rec-live">
       {text}
     </div>
-  );
-}
-
-const STATUS_KEY = { ready: 'clRecSReady', failed: 'clRecSFailed', active: 'clRecSActive', starting: 'clRecSActive', stopping: 'clRecSProcessing', processing: 'clRecSProcessing' } as const;
-
-/** DD.MM.YYYY HH:MM in local time: the same in every language (uz month names are not available in every browser's ICU data). */
-function stamp(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-function sizeText(n: number | null): string {
-  if (n === null) return '';
-  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(n / 1024))} KB`;
-}
-
-/** The manager's list of recordings of this meeting; a download is offered only for a finished (encrypted, ready) one. */
-export function RecordingList({ lang, items, onDownload }: { lang: Lang; items: RecordingItem[]; onDownload?(id: string): void }) {
-  return (
-    <section className="dv-recs" aria-label={t(lang, 'clRecListTitle')}>
-      <h3 className="dv-recs__title">{t(lang, 'clRecListTitle')}</h3>
-      {items.length === 0 ? (
-        <p className="dv-pop__note">{t(lang, 'clRecListEmpty')}</p>
-      ) : (
-        <ul className="dv-recs__list">
-          {items.map((r) => {
-            const when = new Date(r.startedAt);
-            const label = Number.isNaN(when.getTime()) ? '' : stamp(when);
-            const status = t(lang, STATUS_KEY[r.status as keyof typeof STATUS_KEY] ?? 'clRecSFailed');
-            return (
-              <li key={r.id} className="dv-recs__item" data-testid="rec-item">
-                <span className="dv-recs__what">
-                  <span>{label}</span>
-                  <span className="dv-recs__meta">{[status, sizeText(r.sizeBytes)].filter(Boolean).join(', ')}</span>
-                </span>
-                {r.status === 'ready' && onDownload ? (
-                  <Button size="sm" variant="secondary" icon={<IconDownload size={16} />} data-testid="rec-download" onClick={() => onDownload(r.id)}>
-                    {t(lang, 'clRecDownload')}
-                    <span className="dx-sr-only">: {label}</span>
-                  </Button>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
   );
 }

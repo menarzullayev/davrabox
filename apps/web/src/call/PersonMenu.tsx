@@ -1,5 +1,5 @@
 import { t, type Lang } from '../i18n';
-import { IconButton, IconCameraOff, IconHand, IconMic, IconMicOff, IconMore, IconPin, IconScreenShare, IconShield, IconSpotlight, IconX, Menu, type MenuItem } from '../ui';
+import { IconButton, IconCameraOff, IconHand, IconMic, IconMicOff, IconMore, IconPin, IconRecord, IconScreenShare, IconShield, IconSpotlight, IconX, Menu, type MenuItem } from '../ui';
 import { fmt } from './announcer';
 import type { ManageActions, ParticipantView } from './types';
 
@@ -21,6 +21,11 @@ export function personMenuItems(lang: Lang, p: ParticipantView, manage: ManageAc
     if (manage.onAllow) {
       if (!may.screen) items.push({ id: 'allow-screen', label: t(lang, 'hcAllowShare'), icon: <IconScreenShare size={16} />, testId: 'pm-allow-screen', onSelect: () => manage.onAllow?.(p.id, 'screen', true) });
       else if (p.allowed?.screen) items.push({ id: 'revoke-screen', label: t(lang, 'hcRevokeShare'), icon: <IconScreenShare size={16} />, testId: 'pm-revoke-screen', onSelect: () => manage.onAllow?.(p.id, 'screen', false) });
+      // Local recording: the host side always may; a member (with an account: the flag needs one) only when allowed here.
+      if (p.may && !p.guest) {
+        const on = !!p.allowed?.record;
+        items.push({ id: on ? 'revoke-record' : 'allow-record', label: t(lang, on ? 'hcRevokeRecord' : 'hcAllowRecord'), icon: <IconRecord size={16} />, testId: on ? 'pm-revoke-record' : 'pm-allow-record', onSelect: () => manage.onAllow?.(p.id, 'record', !on) });
+      }
     }
     if (p.handUp && manage.onLowerHand) items.push({ id: 'hand', label: t(lang, 'hcLowerHand'), icon: <IconHand size={16} />, testId: 'pm-lower-hand', onSelect: () => manage.onLowerHand?.(p.id) });
   }

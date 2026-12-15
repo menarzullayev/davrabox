@@ -134,6 +134,11 @@ export class RecordingService {
     return { enabled: this.enabled, e2ee: m.e2ee, active, canRecord: this.enabled && m.manages && !m.e2ee };
   }
 
+  /**
+   * Starts a server (Egress) recording. No HTTP route reaches this any more (POST .../recording/start answers 410 Gone since
+   * recordings are made in the browser); it is kept for the tests that build the stored recordings the remaining read,
+   * download, delete and retention paths still serve.
+   */
   async start(user: AuthedUser, code: string, opts: { confirmed?: boolean } = {}): Promise<{ id: string; status: string }> {
     const { media, store } = this.require();
     const m = await this.meeting(user, code);
@@ -288,6 +293,36 @@ export class RecordingService {
     out.on('close', () => src.destroy());
     src.pipe(out);
     return { name: safeFileName(row.title, row.started_at), stream: out };
+  }
+
+  /** Deletes one stored recording (its object, any plaintext left behind, and its row). Host side or org admin. Audited. */
+  async remove(user: AuthedUser, id: string): Promise<{ deleted: true }> {
+    const { store } = this.require();
+    if (!UUID_RE.test(id)) throw new MeetingError(404, 'recording not found');
+    const row = await withTenant(this.pool, user.orgId, async (c) => {
+      const r = await c.query(
+        `SELECT r.id, r.status, r.object_key, r.staging_key, m.code,
+                (m.host_user_id = $2 OR EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $2)) AS manages
+         FROM recordings r JOIN meetings m ON m.id = r.meeting_id WHERE r.id = $1`,
+        [id, user.userId],
+      );
+      return r.rows[0] as { id: string; status: string; object_key: string; staging_key: string; code: string; manages: boolean } | undefined;
+    });
+    if (!row) throw new MeetingError(404, 'recording not found'); // also another organization's recording (RLS)
+    if (!(row.manages || user.role === 'org_admin')) await this.refuse(user, 'recording.delete.denied', row.code, id, 403, 'only the host can do this');
+    if (IN_FLIGHT.includes(row.status) || row.status === 'processing') throw new MeetingError(409, 'the recording is still being processed');
+    // Objects first: a row is only dropped once nothing of it is left in storage (the same order as retention).
+    try {
+      await store.delete(row.object_key);
+      await store.delete(row.staging_key);
+    } catch {
+      throw new MeetingError(502, 'the storage is unavailable, try again');
+    }
+    await withTenant(this.pool, user.orgId, async (c) => {
+      await c.query('DELETE FROM recordings WHERE id = $1', [id]);
+      await this.audit(c, user, 'recording.delete', `${row.code}:${id}`);
+    });
+    return { deleted: true };
   }
 
   // --- finishing a recording -------------------------------------------------------------------------------------

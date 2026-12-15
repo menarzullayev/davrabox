@@ -39,7 +39,7 @@ import { hintKey, type FallbackReason, type LayoutMode } from './layout';
 import { applyRoving, handleRovingKey } from './roving';
 import { DeviceBlock, type DevicesControl } from './DeviceBlock';
 import { InviteBlock, type InviteInfo } from './InviteBlock';
-import { IconRecord, RecordingList } from './RecordingBadge';
+import { IconRecord } from './RecordingBadge';
 import { SHORTCUTS } from './shortcuts';
 import type { PanelId, RecordingView } from './types';
 
@@ -88,7 +88,7 @@ export interface ControlBarProps {
   /** Called when the More panel opens, so the noise state can be re-read from the live microphone. */
   onMoreOpen(): void;
   onLeave(): void;
-  /** Recording: the consent state for everyone; `onToggle` is present only for the host or a co-host. */
+  /** Recording: the consent state for everyone; `onToggle` is present only for whoever may record here (host side, or allowed). */
   recording?: RecordingView;
   /** "Invite people" in the More menu (absent for guests). */
   invite?: InviteInfo;
@@ -218,18 +218,17 @@ export function LayoutSwitch({ lang, value, onChange, name }: { lang: Lang; valu
   );
 }
 
-/** The host's record button. In an E2EE meeting it stays focusable and says why it does nothing. */
+/** The record button of whoever may record: starts a local recording, or stops this person's own. */
 function RecordCtl({ p, showText }: { p: ControlBarProps; showText: boolean }) {
   const r = p.recording!;
   return (
     <Ctl
-      label={r.on ? t(p.lang, 'clRecStop') : t(p.lang, 'clRecStart')}
-      extra={r.e2ee ? `, ${t(p.lang, 'clRecE2ee')}` : undefined}
+      label={r.mine ? t(p.lang, 'clRecStop') : t(p.lang, 'clRecStart')}
       icon={<IconRecord />}
       showText={showText}
-      pressed={r.on}
+      pressed={!!r.mine}
       stateInLabel
-      softDisabled={r.e2ee || r.busy || p.connecting}
+      softDisabled={r.busy || p.connecting}
       onClick={() => r.onToggle?.()}
       testId="record"
     />
@@ -397,12 +396,15 @@ export function ControlBar(p: ControlBarProps) {
               icon={<IconRecord size={18} />}
               fullWidth
               data-testid="record"
-              data-active={p.recording.on ? '' : undefined}
-              aria-disabled={p.recording.e2ee || p.recording.busy || p.connecting || undefined}
-              onClick={() => p.recording?.onToggle?.()}
+              data-active={p.recording.mine ? '' : undefined}
+              aria-disabled={p.recording.busy || p.connecting || undefined}
+              onClick={() => {
+                if (p.recording?.busy || p.connecting) return;
+                close();
+                p.recording?.onToggle?.();
+              }}
             >
-              {p.recording.on ? t(lang, 'clRecStop') : t(lang, 'clRecStart')}
-              {p.recording.e2ee ? <span className="dx-sr-only">, {t(lang, 'clRecE2ee')}</span> : null}
+              {p.recording.mine ? t(lang, 'clRecStop') : t(lang, 'clRecStart')}
             </Button>
           ) : null}
           {compact ? <LayoutSwitch lang={lang} value={p.layout} onChange={(m) => p.onLayout(m)} name="dv-layout-m" /> : null}
@@ -476,12 +478,8 @@ export function ControlBar(p: ControlBarProps) {
               <AppearanceFields lang={lang} />
             </div>
           </details>
-          {p.recording?.onToggle ? (
-            <>
-              {p.recording.e2ee ? <p className="dv-pop__note" data-testid="rec-e2ee-note">{t(lang, 'clRecE2ee')}</p> : <p className="dv-pop__note">{t(lang, 'clRecConsentNote')}</p>}
-              <RecordingList lang={lang} items={p.recording.items ?? []} onDownload={p.recording.onDownload} />
-            </>
-          ) : null}
+          {p.recording?.onToggle ? <p className="dv-pop__note" data-testid="rec-note">{t(lang, 'lrConsentNote')}</p> : null}
+          {p.recording?.unsupported ? <p className="dv-pop__note" data-testid="rec-unsupported">{t(lang, 'lrUnsupported')}</p> : null}
           {p.guests ? <GuestModeSelect lang={lang} value={p.guests.value} max={p.guests.max} onChange={(m) => p.guests?.onChange(m)} testId="more-guests" /> : null}
           {compact ? null : <p className="dv-pop__note" data-testid="shortcuts-note">{t(lang, 'clShortcuts')}</p>}
           <div className="dv-more__info" data-testid="firewall-info">
