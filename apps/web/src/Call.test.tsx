@@ -34,6 +34,7 @@ vi.mock('livekit-client', async () => {
     connect = vi.fn(async () => {
       if (h.failConnect) throw new Error('no');
     });
+    prepareConnection = vi.fn(async () => undefined);
     disconnect = vi.fn(async () => undefined);
     constructor() {
       super();

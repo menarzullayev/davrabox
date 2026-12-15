@@ -34,6 +34,7 @@ vi.mock('livekit-client', async () => {
     remoteParticipants = new Map();
     metadata = '';
     connect = vi.fn(async () => void h.log.push('connect'));
+    prepareConnection = vi.fn(async () => undefined);
     disconnect = vi.fn(async () => undefined);
     setE2EEEnabled = vi.fn(async (on: boolean) => void h.log.push(`enable:${on}`));
     constructor(public options: Record<string, unknown>) {
