@@ -4,7 +4,7 @@ import { PRIVACY_CONTACT, type LegalTexts } from './legal-types';
 export const PRIVACY_TEXT: LegalTexts = {
   en: {
     title: 'Privacy notice',
-    updated: 'Updated 15 December 2026',
+    updated: 'Updated 16 December 2026',
     sections: [
       {
         id: 'who',
@@ -54,6 +54,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Sign-up protection records: 90 days. A hash of the e-mail address is kept longer so that one address cannot start a free trial again and again.',
           'Identity-provider sign-in events: 90 days.',
           'Security log: kept. When a person is erased, the log keeps the actions but they no longer point to a name or an e-mail address.',
+          'Backups: a copy of the databases and stored files is made every day and kept for 14 days on our server, so data that was deleted can remain in a backup for up to 14 days.',
         ],
       },
       {
@@ -114,7 +115,7 @@ export const PRIVACY_TEXT: LegalTexts = {
   },
   ru: {
     title: 'Уведомление о конфиденциальности',
-    updated: 'Обновлено 15 декабря 2026 г.',
+    updated: 'Обновлено 16 декабря 2026 г.',
     sections: [
       {
         id: 'who',
@@ -164,6 +165,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Записи защиты регистрации: 90 дней. Свёртка адреса электронной почты хранится дольше, чтобы один адрес не мог бесконечно запускать пробный период.',
           'События входа в службе идентификации: 90 дней.',
           'Журнал безопасности: сохраняется. Когда человека удаляют, журнал сохраняет действия, но они больше не указывают на имя или адрес электронной почты.',
+          'Резервные копии: копия баз данных и сохранённых файлов делается каждый день и хранится 14 дней на нашем сервере, поэтому удалённые данные могут оставаться в резервной копии до 14 дней.',
         ],
       },
       {
@@ -224,7 +226,7 @@ export const PRIVACY_TEXT: LegalTexts = {
   },
   uz: {
     title: 'Maxfiylik to‘g‘risida xabarnoma',
-    updated: '2026-yil 15-dekabrda yangilangan',
+    updated: '2026-yil 16-dekabrda yangilangan',
     sections: [
       {
         id: 'who',
@@ -274,6 +276,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Ro‘yxatdan o‘tishni himoya qilish yozuvlari: 90 kun. Bir manzil bepul sinovni qayta-qayta boshlay olmasligi uchun elektron pochta xeshi uzoqroq saqlanadi.',
           'Identifikatsiya xizmatidagi kirish hodisalari: 90 kun.',
           'Xavfsizlik jurnali: saqlanadi. Shaxs o‘chirilganda jurnal amallarni saqlaydi, lekin ular endi ism yoki elektron pochtaga ishora qilmaydi.',
+          'Zaxira nusxalar: ma’lumotlar bazasi va saqlangan fayllarning nusxasi har kuni olinadi va serverimizda 14 kun saqlanadi, shuning uchun o‘chirilgan ma’lumot zaxira nusxada 14 kungacha qolishi mumkin.',
         ],
       },
       {

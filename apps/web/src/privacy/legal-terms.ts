@@ -11,7 +11,7 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'The service',
         paragraphs: [
           'SamMeet lets organisations hold video meetings, share files in a meeting and record it on the recorder’s own computer. The operator of the service (name, legal form and address: to be confirmed) is called "we" here.',
-          'The service is in a pilot. It is provided as it is, without a promise of uninterrupted availability. Backups are currently switched off, so keep your own copy of anything you cannot lose.',
+          'The service is in a pilot. It is provided as it is, without a promise of uninterrupted availability. The data is backed up every day and backups are kept for 14 days; still keep your own copy of anything you cannot lose.',
         ],
       },
       {
@@ -76,7 +76,7 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'Сервис',
         paragraphs: [
           'SamMeet позволяет организациям проводить видеовстречи, делиться файлами во встрече и записывать её на компьютер того, кто записывает. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
-          'Сервис работает в режиме пилота. Он предоставляется «как есть», без обещания бесперебойной доступности. Резервные копии сейчас отключены, поэтому храните свою копию всего, что нельзя потерять.',
+          'Сервис работает в режиме пилота. Он предоставляется «как есть», без обещания бесперебойной доступности. Данные ежедневно копируются, резервные копии хранятся 14 дней; всё же храните свою копию того, что нельзя потерять.',
         ],
       },
       {
@@ -141,7 +141,7 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'Xizmat',
         paragraphs: [
           'SamMeet tashkilotlarga video uchrashuvlar o‘tkazish, uchrashuvda fayl ulashish va uni yozib olayotgan odamning o‘z kompyuteriga yozib olish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda “biz” deb ataladi.',
-          'Xizmat pilot rejimida ishlamoqda. U “borligicha” taqdim etiladi, uzluksiz ishlashga va’da berilmaydi. Zaxira nusxalar hozircha o‘chirilgan, shuning uchun yo‘qotib bo‘lmaydigan narsaning o‘z nusxasini saqlang.',
+          'Xizmat pilot rejimida ishlamoqda. U “borligicha” taqdim etiladi, uzluksiz ishlashga va’da berilmaydi. Ma’lumotlarning zaxira nusxasi har kuni olinadi va 14 kun saqlanadi; baribir yo‘qotib bo‘lmaydigan narsaning o‘z nusxasini saqlang.',
         ],
       },
       {
