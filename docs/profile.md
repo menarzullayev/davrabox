@@ -45,6 +45,6 @@ Audit: `profile.update`, `profile.avatar.set`, `profile.avatar.delete`, `securit
   and "Conditional passkey". `scripts/keycloak-onboarding.mjs --env-file .env` creates and binds it (idempotent; `--check`
   reports differences). It leaves a realm alone that runs the enforced organization flow (`scripts/keycloak-admin-2fa.mjs`).
 - City in "Where you're signed in" needs Cloudflare's managed transform **Add visitor location headers** (zone
-  bugvector.uz, Rules > Transform Rules > Managed Transforms); without it only the country (`CF-IPCountry`) is shown.
+  sammeet.uz, Rules > Transform Rules > Managed Transforms); without it only the country (`CF-IPCountry`) is shown.
 - The admin client (`KEYCLOAK_ADMIN_CLIENT_SECRET`) must be able to read users' credentials, sessions and federated
   identities (realm-management `view-users`, `manage-users`), which it already has for the admin console.

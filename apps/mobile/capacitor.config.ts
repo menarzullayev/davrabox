@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 // The app is a thin shell around the hosted web client. The URL is fixed at build time (DAVRA_APP_URL) and the
 // shell may only navigate inside that origin; everything else opens in the system browser.
-const DEFAULT_APP_URL = 'https://davrabox.bugvector.uz/app';
+const DEFAULT_APP_URL = 'https://sammeet.uz/app';
 
 function resolveAppUrl(raw: string | undefined): URL {
   const u = new URL(raw && raw.trim() !== '' ? raw.trim() : DEFAULT_APP_URL);

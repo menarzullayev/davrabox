@@ -6,7 +6,7 @@ set -a
 . "$_root/deploy/compose/dev.env"
 set +a
 # Public name of this machine through its Cloudflare tunnel (staging since production moved to its own host on 2026-11-26).
-export DAVRA_TUNNEL_HOST="${DAVRA_TUNNEL_HOST:-davrabox-staging.bugvector.uz}"
+export DAVRA_TUNNEL_HOST="${DAVRA_TUNNEL_HOST:-staging.sammeet.uz}"
 export MIGRATE_DATABASE_URL="postgres://davra_admin:${POSTGRES_PASSWORD}@127.0.0.1:55432/davra"
 export DATABASE_URL="postgres://davra_app:${APP_DB_PASSWORD}@127.0.0.1:55432/davra"
 export KEYCLOAK_ISSUER="https://${LAN_IP}:8443/auth/realms/davrabox,https://localhost:8443/auth/realms/davrabox,https://${DAVRA_TUNNEL_HOST}/auth/realms/davrabox"

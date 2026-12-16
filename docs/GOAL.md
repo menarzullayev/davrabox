@@ -22,7 +22,7 @@ The customer is mixed (education/SMB and bank/telecom/government), so the archit
 | Identity | Keycloak (SSO, SAML/OIDC/LDAP, MFA) |
 | Infra target | Docker Compose for dev/test on this PC; Kubernetes + Helm + Terraform for production packaging (validate with a local kind/k3d cluster at small size) |
 | Languages | UI in Uzbek (Latin), Russian, English |
-| Hosting now | This PC (24 threads, 32 GB). LAN first; `davrabox.bugvector.uz` via Cloudflare Tunnel for web UI and signalling only. Media (UDP) does not pass the tunnel; verify and document what works. |
+| Hosting now | This PC (24 threads, 32 GB). LAN first; `sammeet.uz` via Cloudflare Tunnel for web UI and signalling only. Media (UDP) does not pass the tunnel; verify and document what works. |
 | Repo | `E:\projects\davrabox`, git, PUBLIC on GitHub (user decision, risk accepted). Because it is public: never commit secrets, keys, tokens, `.env` files, customer data or real IPs/credentials; add secret scanning to CI; no license file granting reuse (all rights reserved) unless the user says otherwise. |
 | Commits | Conventional Commits. No AI attribution, no Co-Authored-By, no "Generated with" lines. |
 | Reports | Uzbek Latin. Code, commits, identifiers in English. |
@@ -65,4 +65,4 @@ Still requires explicit user approval first (do not do, add to HELD.md and conti
 
 ## 9. User decisions that amend the rules above
 - 2026-11-23, phase 1 closure: the user decided that phase 1 is closed even though five items stay open (Figma design system, Wazuh SIEM, real-device and external-network testing, admin passkey-or-TOTP, an independent staging environment), because none of them stops the system from working. They stay in `docs/HELD.md` with their blockers and are revisited when they matter (external reachability before any customer pilot, Wazuh in production, Figma with a designer). This is the gate-with-external-dependency case of section 6.3: the software part is done with evidence (see `docs/PROGRESS.md`), the remainder is recorded, not claimed.
-- 2026-11-23, repository and tunnel: the user approved a public GitHub repository and the Cloudflare Tunnel for `davrabox.bugvector.uz`; both are done (see PROGRESS.md).
+- 2026-11-23, repository and tunnel: the user approved a public GitHub repository and the Cloudflare Tunnel for `sammeet.uz`; both are done (see PROGRESS.md).

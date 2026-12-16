@@ -20,7 +20,7 @@ describe('capacitor.config.ts', () => {
   it('uses the agreed app id and loads the hosted client over https', async () => {
     const c = await loadConfig();
     expect(c.appId).toBe('uz.davrabox.app');
-    expect(c.server?.url).toBe('https://davrabox.bugvector.uz/app');
+    expect(c.server?.url).toBe('https://sammeet.uz/app');
   });
 
   it('keeps cleartext traffic and mixed content off', async () => {
@@ -32,7 +32,7 @@ describe('capacitor.config.ts', () => {
 
   it('limits navigation to the app host and nothing else', async () => {
     const c = await loadConfig();
-    expect(c.server?.allowNavigation).toEqual(['davrabox.bugvector.uz']);
+    expect(c.server?.allowNavigation).toEqual(['sammeet.uz']);
     const custom = await loadConfig('https://meet.example.org/app');
     expect(custom.server?.url).toBe('https://meet.example.org/app');
     expect(custom.server?.allowNavigation).toEqual(['meet.example.org']);

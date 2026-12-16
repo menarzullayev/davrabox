@@ -30,12 +30,12 @@ describe('parseJoinInput', () => {
   });
 
   it.each([
-    ['https://davrabox.bugvector.uz/?join=12345678901', '12345678901'],
+    ['https://sammeet.uz/?join=12345678901', '12345678901'],
     ['http://192.168.1.5:8443/?join=123456789012&x=1', '123456789012'],
     ['https://example.test/join/12345678901', '12345678901'],
     ['https://example.test/join/12345678901/', '12345678901'],
     ['davrabox://join/12345678901', '12345678901'],
-    ['davrabox.bugvector.uz/?join=12345678901', '12345678901'],
+    ['sammeet.uz/?join=12345678901', '12345678901'],
   ])('takes the code out of the link %j', (raw, code) => {
     expect(parseJoinInput(raw)).toEqual({ status: 'valid', code, fromLink: true });
   });
@@ -73,7 +73,7 @@ describe('formatCode and joinLink', () => {
     expect(formatCode('')).toBe('');
   });
   it('builds the link the app understands (?join=) without a double slash', () => {
-    expect(joinLink('https://davrabox.bugvector.uz/', '12345678901')).toBe('https://davrabox.bugvector.uz/j/12345678901');
+    expect(joinLink('https://sammeet.uz/', '12345678901')).toBe('https://sammeet.uz/j/12345678901');
     expect(parseJoinInput(joinLink('https://x.test', '12345678901'))).toMatchObject({ status: 'valid', code: '12345678901' });
   });
 });

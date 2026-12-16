@@ -4,7 +4,7 @@ import { DEFAULT_DMARC, DEFAULT_SPF, SENDER, counterpart, plan } from './cloudfl
 describe('plan', () => {
   it('adds SPF and DMARC (p=none) when Brevo gave only the code and DKIM', () => {
     const p = plan([
-      { type: 'txt', name: 'MAIL.davrabox.bugvector.uz.', content: '"brevo-code:abc"' },
+      { type: 'txt', name: 'MAIL.sammeet.uz.', content: '"brevo-code:abc"' },
       { type: 'CNAME', name: `brevo1._domainkey.${SENDER}`, content: 'b1.x.dkim.brevo.com' },
     ]);
     expect(p).toEqual([
@@ -23,7 +23,7 @@ describe('plan', () => {
     expect(p).toHaveLength(2);
   });
   it('refuses records outside the sender domain or of other types', () => {
-    expect(() => plan([{ type: 'TXT', name: 'bugvector.uz', content: 'x' }])).toThrow(/outside/);
+    expect(() => plan([{ type: 'TXT', name: 'sammeet.uz', content: 'x' }])).toThrow(/outside/);
     expect(() => plan([{ type: 'TXT', name: `evil${SENDER}`, content: 'x' }])).toThrow(/outside/);
     expect(() => plan([{ type: 'MX', name: SENDER, content: 'x' }])).toThrow(/unsupported/);
   });

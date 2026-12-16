@@ -24,6 +24,6 @@ describe('VITE_PUBLIC_URL (critic D-17)', () => {
   it('index.html carries the placeholder, not a hard-coded host', () => {
     const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
     expect(html).toContain('%DAVRA_PUBLIC_URL%/brand/social-preview.png');
-    expect(html).not.toMatch(/https?:\/\/davrabox\.bugvector\.uz/);
+    expect(html).not.toMatch(/https?:\/\/sammeet\.uz/);
   });
 });

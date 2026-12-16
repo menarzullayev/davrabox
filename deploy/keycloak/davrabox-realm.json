@@ -52,17 +52,11 @@
         "https://${PUBLIC_HOST}/app",
         "https://${PUBLIC_HOST}/app/*",
         "https://localhost:8443/app",
-        "https://localhost:8443/app/*",
-        "https://davrabox.bugvector.uz/app",
-        "https://davrabox.bugvector.uz/app/*",
-        "https://davrabox-staging.bugvector.uz/app",
-        "https://davrabox-staging.bugvector.uz/app/*"
+        "https://localhost:8443/app/*"
       ],
       "webOrigins": [
         "https://${PUBLIC_HOST}",
-        "https://localhost:8443",
-        "https://davrabox.bugvector.uz",
-        "https://davrabox-staging.bugvector.uz"
+        "https://localhost:8443"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",

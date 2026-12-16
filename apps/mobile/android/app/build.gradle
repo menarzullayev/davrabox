@@ -7,7 +7,7 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 
 // Build-time inputs (see docs/android.md). The host of DAVRA_APP_URL feeds the App Links intent filter and the
 // deep-link guard in MainActivity; capacitor.config.ts reads the same variable for server.url.
-def davraAppUrl = System.getenv('DAVRA_APP_URL') ?: 'https://davrabox.bugvector.uz/app'
+def davraAppUrl = System.getenv('DAVRA_APP_URL') ?: 'https://sammeet.uz/app'
 def davraUri = new URI(davraAppUrl)
 if (davraUri.scheme != 'https' || !davraUri.host) {
     throw new GradleException('DAVRA_APP_URL must be an absolute https URL')

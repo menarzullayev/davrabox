@@ -34,7 +34,7 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
-  SMTP_FROM: z.string().email().default('no-reply@mail.davrabox.bugvector.uz'),
+  SMTP_FROM: z.string().email().default('no-reply@mail.sammeet.uz'),
   SMTP_FROM_NAME: z.string().default('SamMeet'),
   // Recordings are made in the recorder's browser (owner decision 2026-12-15); the server records nothing. The bucket below
   // only holds what was recorded before: it stays downloadable and deletable with the S3 settings above and FILE_MASTER_KEY.

@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
-const BASE = process.env.AUDIT_BASE ?? 'https://davrabox.bugvector.uz';
+const BASE = process.env.AUDIT_BASE ?? 'https://sammeet.uz';
 const acct = JSON.parse(readFileSync(process.env.AUDIT_ACCOUNT ?? '', 'utf8'));
 const OUT = process.env.AUDIT_OUT ?? 'audit-out';
 const filter = process.argv[2] ?? '';
