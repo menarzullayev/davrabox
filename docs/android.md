@@ -40,7 +40,7 @@ Google Play requires new apps and updates to target a recent API level; re-check
 ## Configuration
 
 - App id `uz.davrabox.app`; Play will identify the app by it, so it must not change after the first upload.
-- `DAVRA_APP_URL` (build time): the https URL of the web client, default `https://davrabox.bugvector.uz/app`. It is read
+- `DAVRA_APP_URL` (build time): the https URL of the web client, default `https://sammeet.uz/app`. It is read
   by `capacitor.config.ts` (becomes `server.url`, and its host the only `allowNavigation` entry) and by
   `app/build.gradle` (App Links host, deep-link guard). In CI set it as a repository variable of the same name.
   Non-https values and URLs with credentials make the build fail.

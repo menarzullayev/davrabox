@@ -4,7 +4,7 @@
   "private": true,
   "license": "UNLICENSED",
   "description": "SamMeet desktop app (secure Electron shell around the web client)",
-  "author": "DavraBox",
+  "author": "SamMeet",
   "main": "dist/main.cjs",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -39,7 +39,7 @@
     "asar": true,
     "protocols": [
       {
-        "name": "DavraBox",
+        "name": "SamMeet",
         "schemes": [
           "davrabox"
         ]
@@ -53,7 +53,7 @@
       "verifyUpdateCodeSignature": true
     },
     "appx": {
-      "applicationId": "DavraBox",
+      "applicationId": "SamMeet",
       "displayName": "SamMeet",
       "backgroundColor": "#0b1030",
       "languages": [

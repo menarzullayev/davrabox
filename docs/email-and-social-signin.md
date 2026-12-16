@@ -4,7 +4,7 @@ Owner decisions of 2026-11-27 (`davrabox-builds/decisions/2026-11-27-signup-onbo
 
 ## What it does
 
-- **Email** goes out through a DavraBox-only Brevo account (SMTP relay), sender `no-reply@mail.davrabox.bugvector.uz`.
+- **Email** goes out through a DavraBox-only Brevo account (SMTP relay), sender `no-reply@mail.sammeet.uz`.
   Keycloak sends it: the "confirm your email" link and the "reset your password" link, in the account's language
   (uz / ru / en, branded theme in `deploy/helm/davrabox/files/keycloak-theme/email`).
 - **Verification never blocks** (decision 2): the organisation opens at once; the email is sent right after sign-up, the
@@ -27,11 +27,11 @@ Owner decisions of 2026-11-27 (`davrabox-builds/decisions/2026-11-27-signup-onbo
 
 1. Create a new Brevo account for DavraBox only (free plan; check the current daily limit on Brevo's pricing page; it is
    shared by verification, reset and invitation emails).
-2. Senders, Domains: add the domain `mail.davrabox.bugvector.uz` and open "Authenticate". Brevo shows the DNS records
+2. Senders, Domains: add the domain `mail.sammeet.uz` and open "Authenticate". Brevo shows the DNS records
    (a `brevo-code` TXT, DKIM records, DMARC). Copy them into a file `brevo-records.json` (format in
    `scripts/cloudflare-mail-dns.mjs`) and hand the FILE path over, or add them yourself in Cloudflare. They are public DNS
    values, not secrets.
-3. Senders: add the sender `no-reply@mail.davrabox.bugvector.uz`, name `DavraBox`.
+3. Senders: add the sender `no-reply@mail.sammeet.uz`, name `DavraBox`.
 4. SMTP & API, SMTP tab: create an SMTP key. Put the login and the key into the production server's
    `/opt/davrabox/repo/deploy/prod/.env` yourself:
 
@@ -40,11 +40,11 @@ Owner decisions of 2026-11-27 (`davrabox-builds/decisions/2026-11-27-signup-onbo
    KC_SMTP_PORT=587
    KC_SMTP_USER=<SMTP login>
    KC_SMTP_PASSWORD=<SMTP key>
-   KC_SMTP_FROM=no-reply@mail.davrabox.bugvector.uz
+   KC_SMTP_FROM=no-reply@mail.sammeet.uz
    KC_SMTP_FROM_NAME=DavraBox
    ```
 
-### 2. DNS (Cloudflare zone bugvector.uz)
+### 2. DNS (Cloudflare zone sammeet.uz)
 
 ```
 node scripts/cloudflare-mail-dns.mjs --records brevo-records.json --dry-run
@@ -58,11 +58,10 @@ and DMARC at `p=none` if Brevo's list has none, and is idempotent. Then press "V
 ### 3. Google OAuth app
 
 Google Cloud console, a project for DavraBox:
-1. OAuth consent screen: External; app name DavraBox; support email; authorised domain `bugvector.uz`; scopes
+1. OAuth consent screen: External; app name SamMeet; support email; authorised domain `sammeet.uz`; scopes
    `openid`, `email`, `profile` only (no verification review is needed for these); publish the app ("In production").
 2. Credentials, Create credentials, OAuth client ID, type **Web application**. Authorised redirect URI:
-   - `https://davrabox.bugvector.uz/auth/realms/davrabox/broker/google/endpoint`
-   - (staging, optional) `https://davrabox-staging.bugvector.uz/auth/realms/davrabox/broker/google/endpoint`
+   - `https://sammeet.uz/auth/realms/davrabox/broker/google/endpoint`
 3. Put the client ID and secret into the server `.env`: `IDP_GOOGLE_CLIENT_ID=`, `IDP_GOOGLE_CLIENT_SECRET=`.
 
 ### 4. Microsoft app
@@ -70,8 +69,7 @@ Google Cloud console, a project for DavraBox:
 Microsoft Entra admin center, App registrations, New registration:
 1. Name DavraBox; supported account types: **Accounts in any organizational directory and personal Microsoft accounts**.
 2. Redirect URI, platform **Web**:
-   - `https://davrabox.bugvector.uz/auth/realms/davrabox/broker/microsoft/endpoint`
-   - (staging, optional) `https://davrabox-staging.bugvector.uz/auth/realms/davrabox/broker/microsoft/endpoint`
+   - `https://sammeet.uz/auth/realms/davrabox/broker/microsoft/endpoint`
 3. Certificates & secrets, New client secret (note the expiry date: the button stops working when it expires).
 4. API permissions: Microsoft Graph `User.Read` (delegated; present by default).
 5. Put the Application (client) ID and the secret VALUE into the server `.env`: `IDP_MICROSOFT_CLIENT_ID=`,

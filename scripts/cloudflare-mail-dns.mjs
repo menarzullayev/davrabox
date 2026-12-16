@@ -1,25 +1,27 @@
 #!/usr/bin/env node
-// DNS records of the DavraBox sender domain (owner decision 1 of 2026-11-27): Brevo verification code, DKIM, SPF and DMARC
-// for mail.davrabox.bugvector.uz in the Cloudflare zone bugvector.uz. Idempotent: an existing equal record is left alone, a
+// DNS records of the SamMeet sender domain (owner decision 1 of 2026-11-27, domain sammeet.uz since 2026-12-16): Brevo verification
+// code, DKIM, SPF and DMARC for mail.sammeet.uz in the Cloudflare zone sammeet.uz. Idempotent: an existing equal record is left alone, a
 // record of the same kind (same name + type + "v=spf1" / "v=DMARC1" / "brevo-code:" prefix, or a CNAME) is replaced.
 //
 //   node scripts/cloudflare-mail-dns.mjs --records brevo-records.json [--dry-run]
 //
 // brevo-records.json: what Brevo shows under Senders, Domains -> Authenticate, e.g.
-//   [ { "type": "TXT",   "name": "mail.davrabox.bugvector.uz",                   "content": "brevo-code:0123abcd..." },
-//     { "type": "CNAME", "name": "brevo1._domainkey.mail.davrabox.bugvector.uz", "content": "b1.mail-davrabox-bugvector-uz.dkim.brevo.com" },
-//     { "type": "CNAME", "name": "brevo2._domainkey.mail.davrabox.bugvector.uz", "content": "b2.mail-davrabox-bugvector-uz.dkim.brevo.com" },
-//     { "type": "TXT",   "name": "_dmarc.mail.davrabox.bugvector.uz",            "content": "v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com" } ]
+//   [ { "type": "TXT",   "name": "mail.sammeet.uz",                   "content": "brevo-code:0123abcd..." },
+//     { "type": "CNAME", "name": "brevo1._domainkey.mail.sammeet.uz", "content": "b1.mail-sammeet-uz.dkim.brevo.com" },
+//     { "type": "CNAME", "name": "brevo2._domainkey.mail.sammeet.uz", "content": "b2.mail-sammeet-uz.dkim.brevo.com" },
+//     { "type": "TXT",   "name": "_dmarc.mail.sammeet.uz",            "content": "v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com" } ]
 // SPF ("v=spf1 include:spf.brevo.com ~all" on the sender name) and DMARC at p=none are added when the file has none.
 //
-// The API token is the one cloudflared already uses for this zone (cert.pem, CLOUDFLARED_CERT overrides the path). It is
+// The API token is the one cloudflared uses for this zone (the sammeet.uz origin certificate: CLOUDFLARED_CERT names it; the
+// default ~/.cloudflared/cert.pem on the shared host belongs to another account). It is
 // read from the file and never printed. Record contents that are keys (DKIM) are shortened in the output.
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const SENDER = 'mail.davrabox.bugvector.uz';
+export const ZONE = 'sammeet.uz';
+export const SENDER = `mail.${ZONE}`;
 export const DEFAULT_SPF = 'v=spf1 include:spf.brevo.com ~all';
 export const DEFAULT_DMARC = 'v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com';
 
@@ -70,7 +72,7 @@ async function main() {
     return body.result;
   };
   const zone = await cf('');
-  if (zone.name !== 'bugvector.uz') throw new Error(`the token belongs to zone ${zone.name}, not bugvector.uz`);
+  if (zone.name !== ZONE) throw new Error(`the token belongs to zone ${zone.name}, not ${ZONE}`);
   const existing = await cf(`/dns_records?per_page=100&name.endswith=${encodeURIComponent(SENDER)}`);
   for (const w of want) {
     const e = counterpart(w, existing);
@@ -80,7 +82,7 @@ async function main() {
     }
     console.log(`${dry ? 'WOULD ' : ''}${e ? 'UPDATE' : 'CREATE'} ${w.type} ${w.name} ${short(w.content)}`);
     if (dry) continue;
-    const body = JSON.stringify({ type: w.type, name: w.name, content: w.content, ttl: 1, proxied: false, comment: 'DavraBox mail (Brevo)' });
+    const body = JSON.stringify({ type: w.type, name: w.name, content: w.content, ttl: 1, proxied: false, comment: 'SamMeet mail (Brevo)' });
     if (e) await cf(`/dns_records/${e.id}`, { method: 'PUT', body });
     else await cf('/dns_records', { method: 'POST', body });
   }

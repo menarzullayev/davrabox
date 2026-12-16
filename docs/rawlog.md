@@ -7,7 +7,7 @@ Off by default everywhere; nothing is sent and the endpoint answers 404 unless b
 1. API (the machine that should keep the file, for example the PC staging stack): set `RAWLOG_TOKEN` (24+ random characters,
    `openssl rand -base64 36`) and optionally `RAWLOG_DIR` (default `./rawlog` next to the API process), then restart the API.
 2. Device: open the app once with `?rawlog=<token>&dev=<label>`, for example
-   `https://davrabox-staging.bugvector.uz/app?rawlog=<token>&dev=iphone`. The token is stored in `localStorage` and removed from the
+   `https://staging.sammeet.uz/app?rawlog=<token>&dev=iphone`. The token is stored in `localStorage` and removed from the
    address bar. `?rawlog=off` turns it off on that device. The device must reach the API over the network (tunnel or LAN): no cable.
 
 ## What is written (`rawlog-YYYY-MM-DD.jsonl`, one JSON object per line)

@@ -28,7 +28,7 @@ const env = { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false' };
 for (const k of ['CSC_LINK', 'CSC_KEY_PASSWORD', 'CSC_NAME', 'WIN_CSC_LINK', 'WIN_CSC_KEY_PASSWORD']) delete env[k];
 const overrides = real
   ? [`-c.appx.identityName=${id}`, `-c.appx.publisher=${publisher}`, `-c.appx.publisherDisplayName=${publisherName}`, '-c.artifactName=${productName}-${version}-store-${arch}.${ext}']
-  : ['-c.appx.identityName=DavraBox.Placeholder', '-c.appx.publisher=CN=DavraBoxPlaceholder', '-c.appx.publisherDisplayName=DavraBox', '-c.artifactName=${productName}-${version}-store-PLACEHOLDER-${arch}.${ext}'];
+  : ['-c.appx.identityName=SamMeet.Placeholder', '-c.appx.publisher=CN=SamMeetPlaceholder', '-c.appx.publisherDisplayName=SamMeet', '-c.artifactName=${productName}-${version}-store-PLACEHOLDER-${arch}.${ext}'];
 
 const require = createRequire(import.meta.url);
 const cli = require.resolve('electron-builder/cli.js');

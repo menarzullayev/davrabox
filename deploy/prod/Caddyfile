@@ -14,6 +14,10 @@
 }
 
 {$SITE_ADDRESS} {
+	# www.<host> is a second name for the same site: send it to the one canonical address (sign-in and cookies live there).
+	@www header_regexp www Host ^www\.
+	redir @www https://{$PUBLIC_HOST}{uri} permanent
+
 	encode zstd gzip
 
 	header {

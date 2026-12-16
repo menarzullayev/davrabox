@@ -15,11 +15,11 @@ describe('desiredRealm', () => {
     expect(desiredRealm({ KC_SMTP_HOST: 'h', KC_SMTP_FROM: 'a@b.c' }).resetPasswordAllowed).toBe(true);
   });
   it('builds an authenticated STARTTLS server from the environment (Brevo style)', () => {
-    const r = desiredRealm({ KC_SMTP_HOST: 'smtp-relay.brevo.com', KC_SMTP_PORT: '587', KC_SMTP_USER: 'u', KC_SMTP_PASSWORD: 'p', KC_SMTP_FROM: 'no-reply@mail.davrabox.bugvector.uz' });
+    const r = desiredRealm({ KC_SMTP_HOST: 'smtp-relay.brevo.com', KC_SMTP_PORT: '587', KC_SMTP_USER: 'u', KC_SMTP_PASSWORD: 'p', KC_SMTP_FROM: 'no-reply@mail.sammeet.uz' });
     expect(r.smtpServer).toEqual({
       host: 'smtp-relay.brevo.com',
       port: '587',
-      from: 'no-reply@mail.davrabox.bugvector.uz',
+      from: 'no-reply@mail.sammeet.uz',
       fromDisplayName: 'SamMeet',
       starttls: 'true',
       ssl: 'false',

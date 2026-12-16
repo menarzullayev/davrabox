@@ -89,7 +89,7 @@ services:
       SMTP_PORT: ${KC_SMTP_PORT:-587}
       SMTP_USER: ${KC_SMTP_USER:-}
       SMTP_PASSWORD: ${KC_SMTP_PASSWORD:-}
-      SMTP_FROM: ${KC_SMTP_FROM:-no-reply@mail.davrabox.bugvector.uz}
+      SMTP_FROM: ${KC_SMTP_FROM:-no-reply@mail.sammeet.uz}
       SMTP_FROM_NAME: ${KC_SMTP_FROM_NAME:-SamMeet}
       # Calendar integration (owner decision 6 of the profile package, docs/calendar.md): ON as soon as an OAuth client exists.
       # The sign-in apps (IDP_*) are used unless separate calendar clients are set; the calendar scope is asked for only when

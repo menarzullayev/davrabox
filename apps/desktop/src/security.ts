@@ -4,7 +4,7 @@
  */
 
 declare const __DAVRA_APP_URL__: string | undefined; // set by scripts/build.mjs from DAVRA_APP_URL
-export const DEFAULT_APP_URL = (typeof __DAVRA_APP_URL__ === 'string' && __DAVRA_APP_URL__) || 'https://davrabox.bugvector.uz';
+export const DEFAULT_APP_URL = (typeof __DAVRA_APP_URL__ === 'string' && __DAVRA_APP_URL__) || 'https://sammeet.uz';
 export const DEEP_LINK_SCHEME = 'davrabox';
 
 /** Normalises the configured app URL to its origin; only https (or http on localhost for development) is accepted. */
