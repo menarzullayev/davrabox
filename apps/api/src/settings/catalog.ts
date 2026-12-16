@@ -11,7 +11,7 @@ interface Base<T extends SettingValue> {
   def: T;
   /** Only an organization admin sets it (no personal value). */
   orgOnly?: boolean;
-  /** Shown and enforced only while meeting recording is switched on (decision 3). */
+  /** Served only for the legacy server recordings (hidden while the server records nothing, which is now always). */
   recording?: boolean;
 }
 export type SettingDef =
@@ -57,15 +57,17 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'joinDisclaimer', group: 'organization', type: 'text', max: 2000, def: '', orgOnly: true },
   { key: 'countryRule', group: 'organization', type: 'choice', options: ['off', 'allow', 'block'], def: 'off', orgOnly: true },
   { key: 'countries', group: 'organization', type: 'countries', def: [], orgOnly: true },
-  // Recording (behind the recording switch)
-  { key: 'autoRecord', group: 'recording', type: 'bool', def: false, recording: true },
-  { key: 'confirmRecording', group: 'recording', type: 'bool', def: true, recording: true },
-  { key: 'whoMayRecord', group: 'recording', type: 'choice', options: ['host', 'cohost'], def: 'cohost', recording: true },
+  // Recording. Recordings are made in the recorder's browser (owner decision 2026-12-15). Who may start one: the host only,
+  // the host and co-hosts, or every signed-in participant; the host side may still allow one person more during a meeting.
+  // The old "record automatically" and "confirm before recording" are gone (migration 035): a browser recording always
+  // starts with the recorder's own confirmation and a place to save the file, so it can neither start by itself nor skip it.
+  { key: 'whoMayRecord', group: 'recording', type: 'choice', options: ['host', 'cohost', 'all'], def: 'cohost' },
+  // Only for recordings the server stored before that change (hidden; retention.job reads the organization's value).
   { key: 'recordingRetentionDays', group: 'recording', type: 'int', min: 1, max: 365, def: 90, recording: true },
 ];
 
 export const BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
-/** The 28 personal settings of decision 2 (the two organization-only rules and recording are separate). */
+/** The personal settings of decision 2 (the organization-only rules and the legacy recording retention are separate). */
 export const PERSONAL = SETTINGS.filter((s) => !s.orgOnly && !s.recording);
 
 /** The value if it is valid for the setting, else undefined. */

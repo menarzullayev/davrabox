@@ -1,26 +1,41 @@
 # Meeting recording
 
-Recording uses LiveKit Egress (room composite, 720p30, MP4). The API owns the lifecycle; Egress only records.
+Since 2026-12-15 (owner decision) meetings are recorded in the recorder's own browser and saved on their computer
+(`apps/web/src/call/local-recording/`). The server never receives or stores a recording.
 
-## Rules
-- Only the host, a co-host or an org admin can start, stop, list and download. Everyone else gets 403.
-- A meeting with `meetings.e2ee = true` refuses to record (409). The call screen disables the button and explains why.
-- Every action is audited, including refusals: `recording.start`, `recording.stop`, `recording.list`, `recording.download` and the
-  `*.denied` variants (target `<code>:<reason>`).
-- Consent: the API sets `recording: true` in the LiveKit room metadata BEFORE Egress starts, and clears it after stop. Every client
-  (also one that joins later) reads the room metadata and shows a badge plus an `aria-live` announcement. If the flag cannot be
-  set, no recording is started (502).
-- At rest: Egress writes a plaintext MP4 to `staging/<org>/<meeting>/<id>.mp4` in the `davra-recordings` bucket. When it is
-  complete the API encrypts it in 4 MiB AES-256-GCM frames (`recording-crypto.ts`, data key wrapped by `FILE_MASTER_KEY` through the
-  helpers of `files/crypto.ts`), stores `<org>/<meeting>/<id>.enc` and deletes the plaintext. Only the encrypted object can be
-  downloaded; it is decrypted while streaming and an altered or truncated object aborts the download.
-- API endpoints: `GET /v1/meetings/:code/recording` (status for participants), `POST .../recording/start`, `POST .../recording/stop`,
-  `GET /v1/meetings/:code/recordings`, `GET /v1/recordings/:id/download`.
-- Configuration: `RECORDING_ENABLED=1`, `RECORDING_BUCKET` (default `davra-recordings`), `RECORDING_S3_ENDPOINT` (the storage address as
-  Egress sees it, default `S3_ENDPOINT`), plus the existing `S3_*` and `FILE_MASTER_KEY`. Without them the endpoints answer 503.
-  Recording is off when the dev stack uses LiveKit Cloud (a hosted LiveKit cannot reach the local MinIO).
+## Who may record
+- The host's setting "Who may record" (`whoMayRecord`, recording group of My settings; an organization may set a default or lock
+  it): `host` (only the host), `cohost` (host and co-hosts, the default) or `all` (every signed-in participant). An organization
+  admin counts as the host. Guests never record (the consent flag needs an account).
+- During a meeting the host side can allow one more person ("Allow to record", room metadata `perm.allow.<id>.record`). Under
+  `host` only the host may hand that out (`403 record_host_only` for a co-host).
+- The server checks the same rule (`mayRecordLocally` in `meetings/meeting-policy.ts`) on `POST /v1/meetings/:code/recording/local`
+  and answers `403 record_not_allowed` otherwise; the rule reaches the clients as `policy.record` in the room metadata.
+- Someone who may not record sees the record control with a lock; pressing it says to ask the host.
 
-## Egress check, 2026-11-24 (throwaway stack, nothing of the dev stack touched)
+## Consent
+`POST /v1/meetings/:code/recording/local { state: recording | paused | off }` writes who records into the room metadata (`rec`,
+plus the old `recording` flag while anybody does). Every client, also a late joiner, shows the badge with the recorder's name.
+Start and stop are audited (`meeting.recording.local.start` / `.stop`), never any content. A browser recording always starts
+with the recorder's own confirmation and save location, which is why "record automatically" and "confirm before recording" were
+removed (migration 035).
+
+## Recordings stored before the change
+The server recorder (LiveKit Egress) is gone; `POST .../recording/start` and `.../recording/stop` answer `410
+server_recording_removed`. What it stored stays available until retention removes it:
+- `GET /v1/recordings` (the Library page), `GET /v1/meetings/:code/recordings`, `GET /v1/recordings/:id/download`,
+  `DELETE /v1/recordings/:id`: host, co-host or org admin only; every action and refusal is audited.
+- Each object is encrypted in 4 MiB AES-256-GCM frames (`recording-crypto.ts`, data key wrapped by `FILE_MASTER_KEY` or the
+  organization's own key); it is decrypted while streaming and an altered or truncated object aborts the download.
+- Configuration: `RECORDING_BUCKET` (default `davra-recordings`), `RECORDING_S3_REGION`, plus the existing `S3_*` and
+  `FILE_MASTER_KEY`. Without them the list says so (`enabled: false`) and the rest answers 503. `RECORDING_ENABLED` and
+  `RECORDING_S3_ENDPOINT` no longer exist.
+- Retention: the organization's saved `recordingRetentionDays` (hidden setting), at most `RETENTION_RECORDINGS_DAYS`.
+  Migration 035 marked recordings that never finished as failed so the host can delete them and retention removes them.
+
+## History: Egress check, 2026-11-24
+The section below documents the retired server recorder.
+
 Egress `livekit/egress:v1.15.0`, LiveKit `v1.13.11`, MinIO, Redis, all in the compose project `davra-egress-test` with random
 throwaway keys, using the committed `deploy/compose/livekit.yaml` and `deploy/compose/egress.yaml`:
 

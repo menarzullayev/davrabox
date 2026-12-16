@@ -164,3 +164,35 @@ describe('in-meeting permissions', () => {
     expect(await status(svc.muteParticipant(host, m.code, member.userId, 'screen'))).toBe(404); // not connected
   });
 });
+
+describe('local recording: "who may record"', () => {
+  it('follows the host’s setting: host only, the host side, or everyone signed in; only the host hands out the right under "host only"', async () => {
+    let rule = 'host';
+    const ruled = new MeetingsService(pool, cfg);
+    ruled.hooks = {
+      hostSettings: async () => ({ whoMayRecord: rule }) as never,
+      orgRules: async () => ({ joinDisclaimer: '', countryRule: 'off', countries: [] }),
+      lobby: async () => undefined,
+    };
+    const m = await ruled.create(host, { title: 'IC record rule', waitingRoom: false });
+    await ruled.setCohost(host, m.code, co.userId, true);
+    await ruled.join(host, m.code);
+    const code = async (p: Promise<unknown>) => {
+      try {
+        await p;
+        return 'ok';
+      } catch (e) {
+        return e instanceof MeetingError ? `${e.status}:${(e.extra as { code?: string } | undefined)?.code ?? ''}` : 'throw';
+      }
+    };
+    // 409 "join the meeting first" means the permission check passed (these users have no media connection here).
+    expect(await code(ruled.setLocalRecording(co, m.code, 'recording'))).toBe('403:record_not_allowed');
+    expect(await code(ruled.setParticipantPermissions(co, m.code, member.userId, { record: true }))).toBe('403:record_host_only');
+    rule = 'cohost';
+    expect(await code(ruled.setLocalRecording(co, m.code, 'recording'))).toBe('409:');
+    expect(await code(ruled.setLocalRecording(member, m.code, 'recording'))).toBe('403:record_not_allowed');
+    rule = 'all';
+    expect(await code(ruled.setLocalRecording(member, m.code, 'recording'))).toBe('409:');
+    expect(await code(ruled.setLocalRecording(member, m.code, 'off'))).toBe('ok');
+  });
+});
