@@ -201,11 +201,12 @@ export class GuestService {
     });
     if (res.banned) throw new MeetingError(403, 'removed from this meeting');
     if (res.row.status === 'denied') throw new MeetingError(403, 'the host declined your request');
+    // Cancelled or ended while the guest waited: the waiting screen closes instead of polling forever.
+    if (res.meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
+    if (res.meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     if (res.row.status === 'pending') return { status: 'waiting' };
     if (effectiveGuestMode(res.meeting.guest_mode, res.meeting.policy) === 'off') throw new MeetingError(403, 'guests are no longer allowed in this meeting');
     if (res.meeting.locked) throw new MeetingError(403, 'meeting is locked');
-    if (res.meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
-    if (res.meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     return this.issue(requestId, res.row.display_name, claims.org, res.meeting, guestToken, ctx.requestHost);
   }
 

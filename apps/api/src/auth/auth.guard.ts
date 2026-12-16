@@ -54,6 +54,17 @@ export class AuthGuard implements CanActivate {
       req.user = { ...identity, orgSlug: askedSlug, role: m.role, orgId: m.org_id, userId: m.user_id } satisfies AuthedUser;
       return true;
     }
+    // The token's own organisation named in X-Org (the switcher back to the home organisation): the identity verifier put a
+    // placeholder role in, so the token is read again with the full verifier for its real role. Otherwise an organisation admin
+    // would be written back as a member on every call, and a token without any role would pass as a member.
+    if (verify !== this.verify) {
+      try {
+        identity = await this.verify(header.slice(7));
+      } catch {
+        await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
+        throw new UnauthorizedException();
+      }
+    }
     const orgName = identity.orgSlug;
     let row: { org_id: string; user_id: string; role: 'org_admin' | 'member'; disabled: boolean } | undefined;
     try {

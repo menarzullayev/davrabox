@@ -3,7 +3,7 @@ import { Pool } from 'pg';
 import { Controller, Get, Module, Req, UseGuards } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { loadConfig } from '../src/config.js';
-import { AuthGuard, POOL, VERIFIER, type AuthedUser } from '../src/auth/auth.guard.js';
+import { AuthGuard, IDENTITY_VERIFIER, POOL, VERIFIER, type AuthedUser } from '../src/auth/auth.guard.js';
 import { OrgsController } from '../src/auth/orgs.controller.js';
 import { MeetingsService } from '../src/meetings/meetings.service.js';
 
@@ -48,7 +48,12 @@ beforeAll(async () => {
   // C exists but Ann is not in it.
   await provision(slugC, `mo-cy-${sfx}`, 'org_admin');
   const verifier = async () => ({ sub, email: `${sub}@t.local`, name: 'Ann', orgSlug: slugA, role: 'org_admin' as const });
-  @Module({ controllers: [WhoController, OrgsController], providers: [{ provide: POOL, useValue: pool }, { provide: VERIFIER, useValue: verifier }] })
+  // As in production: the identity verifier (used whenever X-Org is sent) carries only a placeholder role.
+  const identityVerifier = async () => ({ ...(await verifier()), role: 'member' as const });
+  @Module({
+    controllers: [WhoController, OrgsController],
+    providers: [{ provide: POOL, useValue: pool }, { provide: VERIFIER, useValue: verifier }, { provide: IDENTITY_VERIFIER, useValue: identityVerifier }],
+  })
   class M {}
   const app = await NestFactory.create(M, { logger: false });
   await app.listen(0, '127.0.0.1');
@@ -69,6 +74,8 @@ describe('X-Org: another organisation of the same account', () => {
     for (const r of [await who(), await who(slugA), await who(`  ${slugA} `)]) {
       expect(await r.json()).toMatchObject({ orgId: orgA, userId: userA, role: 'org_admin', slug: slugA });
     }
+    // ...and the database row keeps the admin role (switching back home must not demote the admin).
+    expect((await owner.query('SELECT role FROM users WHERE id = $1', [userA])).rows[0].role).toBe('org_admin');
   });
 
   it('with a membership: that organisation, that user row, and the ROLE FROM THE DATABASE (not the token)', async () => {

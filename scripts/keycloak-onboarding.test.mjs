@@ -20,7 +20,7 @@ describe('desiredRealm', () => {
       host: 'smtp-relay.brevo.com',
       port: '587',
       from: 'no-reply@mail.davrabox.bugvector.uz',
-      fromDisplayName: 'DavraBox',
+      fromDisplayName: 'SamMeet',
       starttls: 'true',
       ssl: 'false',
       auth: 'true',

@@ -108,6 +108,22 @@ describe('waiting room', () => {
     expect(await status(svc.join(alice, m.code, 'wrong-pass'))).toBe(403);
     expect((await svc.join(alice, m.code, 'secret-pass')).status).toBe('waiting');
   });
+
+  it('a waiting or admitted person gets 410, not a token, once the meeting is cancelled or ended', async () => {
+    const ended = await newMeeting();
+    const w1 = await svc.join(alice, ended.code);
+    const w2 = await svc.join(bob, ended.code);
+    if (w1.status !== 'waiting' || w2.status !== 'waiting') throw new Error('expected waiting');
+    await svc.decide(host, ended.code, w2.requestId, true);
+    await svc.end(host, ended.code);
+    expect(await status(svc.requestStatus(alice, ended.code, w1.requestId))).toBe(410); // still pending: the screen closes
+    expect(await status(svc.requestStatus(bob, ended.code, w2.requestId))).toBe(410); // admitted before the end: no token
+    const cancelled = await newMeeting();
+    const w3 = await svc.join(alice, cancelled.code);
+    if (w3.status !== 'waiting') throw new Error('expected waiting');
+    await svc.cancel(host, cancelled.code);
+    expect(await status(svc.requestStatus(alice, cancelled.code, w3.requestId))).toBe(410);
+  });
 });
 
 describe('host-only controls', () => {

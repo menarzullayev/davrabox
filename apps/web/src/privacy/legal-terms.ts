@@ -4,13 +4,13 @@ import { PRIVACY_CONTACT, type LegalTexts } from './legal-types';
 export const TERMS_TEXT: LegalTexts = {
   en: {
     title: 'Terms of use',
-    updated: 'Updated 24 November 2026',
+    updated: 'Updated 16 December 2026',
     sections: [
       {
         id: 'service',
         heading: 'The service',
         paragraphs: [
-          'SamMeet lets organisations hold video meetings, share files in a meeting and, when the host chooses, record it. The operator of the service (name, legal form and address: to be confirmed) is called "we" here.',
+          'SamMeet lets organisations hold video meetings, share files in a meeting and record it on the recorder’s own computer. The operator of the service (name, legal form and address: to be confirmed) is called "we" here.',
           'The service is in a pilot. It is provided as it is, without a promise of uninterrupted availability. Backups are currently switched off, so keep your own copy of anything you cannot lose.',
         ],
       },
@@ -37,8 +37,8 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'Meetings, recordings and what you share',
         items: [
           'You remain responsible for what you say, show and share in a meeting.',
-          'A host may record a meeting. Everyone in the meeting sees a recording indicator. If you do not agree to be recorded, leave the meeting. Hosts must make sure they are allowed to record and must follow the rules that apply to them.',
-          'Meetings can be end-to-end encrypted. Then the server cannot read the content, file sharing is switched off (a recording can only be made in a participant’s own browser), and we cannot recover a lost link key.',
+          'A meeting can be recorded by the people the host allows. The recording is made in the recorder’s browser and saved on their own device; SamMeet does not store it. Everyone in the meeting sees who is recording. If you do not agree to be recorded, leave the meeting. Whoever records must make sure they are allowed to and must follow the rules that apply to them.',
+          'Meetings can be end-to-end encrypted. Then the server cannot read the content, file sharing is switched off, and we cannot recover a lost link key.',
         ],
       },
       {
@@ -69,13 +69,13 @@ export const TERMS_TEXT: LegalTexts = {
   },
   ru: {
     title: 'Условия использования',
-    updated: 'Обновлено 24 ноября 2026 г.',
+    updated: 'Обновлено 16 декабря 2026 г.',
     sections: [
       {
         id: 'service',
         heading: 'Сервис',
         paragraphs: [
-          'SamMeet позволяет организациям проводить видеовстречи, делиться файлами во встрече и, по решению ведущего, записывать её. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
+          'SamMeet позволяет организациям проводить видеовстречи, делиться файлами во встрече и записывать её на компьютер того, кто записывает. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
           'Сервис работает в режиме пилота. Он предоставляется «как есть», без обещания бесперебойной доступности. Резервные копии сейчас отключены, поэтому храните свою копию всего, что нельзя потерять.',
         ],
       },
@@ -102,8 +102,8 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'Встречи, записи и то, чем вы делитесь',
         items: [
           'Вы отвечаете за то, что говорите, показываете и передаёте во встрече.',
-          'Ведущий может записывать встречу. Все участники видят индикатор записи. Если вы не согласны на запись, покиньте встречу. Ведущие должны убедиться, что вправе записывать, и соблюдать применимые к ним правила.',
-          'Встречи могут быть со сквозным шифрованием. Тогда сервер не может прочитать содержимое, обмен файлами отключён (записать встречу можно только в браузере участника), а потерянный ключ из ссылки мы восстановить не можем.',
+          'Встречу могут записывать те, кому разрешил ведущий. Запись делается в браузере записывающего и сохраняется на его устройстве; SamMeet её не хранит. Все участники видят, кто записывает. Если вы не согласны на запись, покиньте встречу. Тот, кто записывает, должен убедиться, что вправе это делать, и соблюдать применимые к нему правила.',
+          'Встречи могут быть со сквозным шифрованием. Тогда сервер не может прочитать содержимое, обмен файлами отключён, а потерянный ключ из ссылки мы восстановить не можем.',
         ],
       },
       {
@@ -134,13 +134,13 @@ export const TERMS_TEXT: LegalTexts = {
   },
   uz: {
     title: 'Foydalanish shartlari',
-    updated: '2026-yil 24-noyabrda yangilangan',
+    updated: '2026-yil 16-dekabrda yangilangan',
     sections: [
       {
         id: 'service',
         heading: 'Xizmat',
         paragraphs: [
-          'SamMeet tashkilotlarga video uchrashuvlar o‘tkazish, uchrashuvda fayl ulashish va boshlovchi xohlasa, uni yozib olish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda “biz” deb ataladi.',
+          'SamMeet tashkilotlarga video uchrashuvlar o‘tkazish, uchrashuvda fayl ulashish va uni yozib olayotgan odamning o‘z kompyuteriga yozib olish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda “biz” deb ataladi.',
           'Xizmat pilot rejimida ishlamoqda. U “borligicha” taqdim etiladi, uzluksiz ishlashga va’da berilmaydi. Zaxira nusxalar hozircha o‘chirilgan, shuning uchun yo‘qotib bo‘lmaydigan narsaning o‘z nusxasini saqlang.',
         ],
       },
@@ -167,8 +167,8 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'Uchrashuvlar, yozuvlar va siz ulashgan narsalar',
         items: [
           'Uchrashuvda aytgan, ko‘rsatgan va ulashgan narsalaringiz uchun siz javobgarsiz.',
-          'Boshlovchi uchrashuvni yozib olishi mumkin. Uchrashuvdagi hamma yozuv belgisini ko‘radi. Yozib olinishga rozi bo‘lmasangiz, uchrashuvni tark eting. Boshlovchilar yozib olishga haqlari borligiga ishonch hosil qilishi va o‘ziga tegishli qoidalarga amal qilishi shart.',
-          'Uchrashuvlar uchidan-uchiga shifrlangan (E2EE) bo‘lishi mumkin. Unda server mazmunni o‘qiy olmaydi, fayl almashish o‘chirilgan (yozuvni faqat ishtirokchining o‘z brauzerida qilish mumkin), yo‘qotilgan havola kalitini esa biz tiklay olmaymiz.',
+          'Uchrashuvni boshlovchi ruxsat bergan odamlar yozib olishi mumkin. Yozuv yozayotgan odamning brauzerida qilinadi va uning o‘z qurilmasida saqlanadi; SamMeet uni saqlamaydi. Uchrashuvdagi hamma kim yozayotganini ko‘radi. Yozib olinishga rozi bo‘lmasangiz, uchrashuvni tark eting. Yozib olayotgan odam bunga haqi borligiga ishonch hosil qilishi va o‘ziga tegishli qoidalarga amal qilishi shart.',
+          'Uchrashuvlar uchidan-uchiga shifrlangan (E2EE) bo‘lishi mumkin. Unda server mazmunni o‘qiy olmaydi, fayl almashish o‘chirilgan, yo‘qotilgan havola kalitini esa biz tiklay olmaymiz.',
         ],
       },
       {

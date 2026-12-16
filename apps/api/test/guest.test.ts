@@ -259,6 +259,11 @@ describe('guests admitted', () => {
     const d = (await guests.join({ code: m.code, name: 'Denied Dan' }, { ipKey: ip() })) as GuestWaiting;
     await meetings.decide(host, m.code, d.requestId, false);
     expect(await status(guests.requestStatus(d.guestToken, d.requestId, { ipKey: ip() }))).toBe(403);
+
+    // A guest still waiting when the host ends the meeting: 410, so the waiting screen closes instead of polling forever.
+    const late = (await guests.join({ code: m.code, name: 'Late Lou' }, { ipKey: ip() })) as GuestWaiting;
+    await meetings.end(host, m.code);
+    expect(await status(guests.requestStatus(late.guestToken, late.requestId, { ipKey: ip() }))).toBe(410);
   });
 
   it('organization waiting_room beats a host who chose open: the guest still waits', async () => {
