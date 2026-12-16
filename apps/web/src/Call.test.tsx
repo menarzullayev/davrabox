@@ -82,7 +82,6 @@ vi.mock('./api', () => ({
     endMeeting: vi.fn(async () => ({ ended: true })),
     uploadFile: vi.fn(),
     downloadFile: vi.fn(),
-    recordingStatus: vi.fn(async () => ({ enabled: false, e2ee: false, active: false, canRecord: false })),
     localRecording: vi.fn(async (_t: string, _c: string, state: string) => ({ state })),
     recordings: vi.fn(async () => []),
     downloadRecording: vi.fn(),
@@ -752,15 +751,29 @@ describe('recording in the call (local recording)', () => {
     expect(localRec).toHaveBeenLastCalledWith('jwt', '12345678901', 'off');
   });
 
-  it('a member may record only once the host allowed it (server-written permission)', async () => {
+  it('a member may record only once the host allowed it (server-written permission); before that the control says to ask the host', async () => {
     stubMedia();
     asMember();
     memberCall();
     await flush();
     await waitFor(() => expect(api.me).toHaveBeenCalled());
-    expect(screen.queryByTestId('record')).toBeNull();
+    const locked = await screen.findByTestId('record');
+    expect(locked.textContent).toContain('ask the host');
+    fireEvent.click(locked);
+    expect(document.body.textContent).toContain('The host decides who may record');
+    expect(screen.queryByTestId('rec-confirm')).toBeNull(); // no start dialog
     act(() => void lkRoom().emit('roomMetadataChanged', '{"perm":{"allow":{"me":{"record":true}}}}'));
-    await waitFor(() => expect(screen.getByTestId('record')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('record').textContent).not.toContain('ask the host'));
+  });
+
+  it('"everyone may record" (the host’s setting in the room policy) lets a member record without a personal permission', async () => {
+    stubMedia();
+    asMember();
+    memberCall();
+    await flush();
+    await waitFor(() => expect(api.me).toHaveBeenCalled());
+    act(() => void lkRoom().emit('roomMetadataChanged', '{"policy":{"record":"all"}}'));
+    await waitFor(() => expect(screen.getByTestId('record').textContent).not.toContain('ask the host'));
   });
 });
 
@@ -778,7 +791,6 @@ describe('Call as a guest (no account)', () => {
     expect(api.me).not.toHaveBeenCalled();
     expect(api.listRequests).not.toHaveBeenCalled();
     expect(api.cohosts).not.toHaveBeenCalled();
-    expect(api.recordingStatus).not.toHaveBeenCalled();
     expect(screen.queryByTestId('record')).toBeNull();
     expect(screen.queryByTestId('lock')).toBeNull();
     expect(screen.queryByTestId('join-request')).toBeNull();

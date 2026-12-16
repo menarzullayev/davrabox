@@ -4,26 +4,21 @@ import { POOL } from '../auth/auth.guard.js';
 import { loadConfig, type Config } from '../config.js';
 import { masterKeyFrom } from '../files/crypto.js';
 import { RECORDING, RecordingController } from './recording.controller.js';
-import { LiveKitMedia } from './livekit-media.js';
 import { RecordingService } from './recording.service.js';
 import { S3Store } from './s3-store.js';
 import { KeyResolver } from '../byok/key-resolver.js';
 
-/** Builds the recording service from the configuration; without Egress/S3/master key every endpoint answers 503. */
+/**
+ * Builds the service for the recordings the server stored before recordings moved to the browser. It needs only the object
+ * storage and FILE_MASTER_KEY (the same settings uploaded files use); without them the list says so and the rest answers 503.
+ */
 export function createRecordingService(pool: Pool, cfg: Config): RecordingService {
-  if (!cfg.RECORDING_ENABLED || !cfg.S3_ENDPOINT || !cfg.S3_ACCESS_KEY || !cfg.S3_SECRET_KEY || !cfg.FILE_MASTER_KEY) return new RecordingService(pool, null);
-  const base = { accessKey: cfg.S3_ACCESS_KEY, secretKey: cfg.S3_SECRET_KEY, region: cfg.RECORDING_S3_REGION };
+  if (!cfg.S3_ENDPOINT || !cfg.S3_ACCESS_KEY || !cfg.S3_SECRET_KEY || !cfg.FILE_MASTER_KEY) return new RecordingService(pool, null);
   const master = masterKeyFrom(cfg.FILE_MASTER_KEY);
   return new RecordingService(pool, {
     master,
     keys: new KeyResolver(pool, master, { allowPrivate: cfg.BYOK_ALLOW_PRIVATE_VAULT }),
-    store: new S3Store({ endpoint: cfg.S3_ENDPOINT, accessKey: base.accessKey, secretKey: base.secretKey, region: base.region }, cfg.RECORDING_BUCKET),
-    media: new LiveKitMedia({
-      apiUrl: cfg.LIVEKIT_API_URL,
-      apiKey: cfg.LIVEKIT_API_KEY,
-      apiSecret: cfg.LIVEKIT_API_SECRET,
-      s3: { endpoint: cfg.RECORDING_S3_ENDPOINT ?? cfg.S3_ENDPOINT, bucket: cfg.RECORDING_BUCKET, ...base },
-    }),
+    store: new S3Store({ endpoint: cfg.S3_ENDPOINT, accessKey: cfg.S3_ACCESS_KEY, secretKey: cfg.S3_SECRET_KEY, region: cfg.RECORDING_S3_REGION }, cfg.RECORDING_BUCKET),
   });
 }
 

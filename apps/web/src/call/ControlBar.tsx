@@ -221,6 +221,21 @@ export function LayoutSwitch({ lang, value, onChange, name }: { lang: Lang; valu
 /** The record button of whoever may record: starts a local recording, or stops this person's own. */
 function RecordCtl({ p, showText }: { p: ControlBarProps; showText: boolean }) {
   const r = p.recording!;
+  if (!r.onToggle) {
+    // Not allowed here: a lock, the reason in the name, and pressing it says to ask the host (as the closed microphone does).
+    return (
+      <Ctl
+        label={t(p.lang, 'clRecStart')}
+        extra={`, ${t(p.lang, 'lrLockedLabel')}`}
+        icon={<IconRecord />}
+        corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>}
+        showText={showText}
+        softDisabled={p.connecting}
+        onClick={() => r.onLocked?.()}
+        testId="record"
+      />
+    );
+  }
   return (
     <Ctl
       label={r.mine ? t(p.lang, 'clRecStop') : t(p.lang, 'clRecStart')}
@@ -325,7 +340,7 @@ export function ControlBar(p: ControlBarProps) {
         {!compact ? (
           <Ctl label={layoutName} extra={`, ${t(lang, 'clLayout')}`} icon={<LayoutIcon />} showText={showText} haspopup expanded={open === 'layout'} onClick={() => toggle('layout')} buttonRef={layoutBtn} testId="layout" />
         ) : null}
-        {!compact && p.recording?.onToggle ? <RecordCtl p={p} showText={showText} /> : null}
+        {!compact && (p.recording?.onToggle || p.recording?.onLocked) ? <RecordCtl p={p} showText={showText} /> : null}
         <Ctl
           label={t(lang, 'clMore')}
           extra={compact ? `, ${t(lang, 'clLayout')}: ${layoutName}` : undefined}
@@ -405,6 +420,23 @@ export function ControlBar(p: ControlBarProps) {
               }}
             >
               {p.recording.mine ? t(lang, 'clRecStop') : t(lang, 'clRecStart')}
+            </Button>
+          ) : null}
+          {compact && !p.recording?.onToggle && p.recording?.onLocked ? (
+            <Button
+              variant="secondary"
+              icon={<IconLock size={18} />}
+              fullWidth
+              data-testid="record"
+              data-locked=""
+              aria-disabled={p.connecting || undefined}
+              onClick={() => {
+                if (p.connecting) return;
+                close();
+                p.recording?.onLocked?.();
+              }}
+            >
+              {`${t(lang, 'clRecStart')}: ${t(lang, 'lrLockedLabel')}`}
             </Button>
           ) : null}
           {compact ? <LayoutSwitch lang={lang} value={p.layout} onChange={(m) => p.onLayout(m)} name="dv-layout-m" /> : null}

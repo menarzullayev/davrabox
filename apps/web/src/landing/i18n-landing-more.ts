@@ -93,7 +93,7 @@ export const lnMoreUz = {
   lnPriceEnt1: 'Business’dagi barcha imkoniyatlar',
   lnPriceEnt2: 'O‘z shifrlash kalitlaringiz (HashiCorp Vault)',
   lnPriceEnt3: 'O‘z serveringizda yoki tanlagan joyingizda',
-  lnPriceEnt4: 'O‘z media-serveringizda yozib olish',
+  lnPriceEnt4: 'Kim yozib olishini butun tashkilot uchun belgilash',
   lnPriceEnt5: 'Joriy qilish va sozlashda yordam',
   lnPriceContact: 'Biz bilan bog‘laning',
   lnPriceLimits: 'Business va Enterprise chegaralari (ishtirokchilar, hisoblar, saqlash muddatlari) shartnomada belgilanadi.',

@@ -172,7 +172,7 @@ export const adminUz = {
   admLiveMeetings: 'Hozir ketayotgan uchrashuvlar',
   admNeedsLook: 'E’tibor talab qiladi',
   admAllGood: 'Hammasi joyida: hozircha e’tibor talab qiladigan narsa yo‘q.',
-  admIssueKmsDenied: 'Shifrlash kaliti serveri kirishni rad etmoqda: yangi fayl va yozuvlar saqlanmasligi mumkin.',
+  admIssueKmsDenied: 'Shifrlash kaliti serveri kirishni rad etmoqda: yangi fayllar saqlanmasligi, saqlangan fayl va yozuvlar ochilmasligi mumkin.',
   admIssueKmsUnreachable: 'Shifrlash kaliti serveriga ulanib bo‘lmayapti.',
   admIssueSeats: 'O‘rinlar deyarli tugadi: {used} / {limit}.',
   admIssueWebhooks: 'So‘nggi 7 kunda tashqi tizimlarga {n} ta xabar yetib bormadi.',

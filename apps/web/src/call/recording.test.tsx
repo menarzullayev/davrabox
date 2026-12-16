@@ -106,6 +106,16 @@ describe('record control', () => {
     expect(screen.getByTestId('record')).toBeTruthy();
   });
 
+  it('someone not allowed to record sees a locked control that says to ask the host, not a dead button', () => {
+    const onLocked = vi.fn();
+    render(<ControlBar {...bar({ recording: rec({ onLocked }) })} />);
+    const b = screen.getByTestId('record');
+    expect(b.textContent).toContain('ask the host');
+    expect(b.querySelector('.dv-ctl__lock')).toBeTruthy();
+    fireEvent.click(b);
+    expect(onLocked).toHaveBeenCalledTimes(1);
+  });
+
   it('starts and stops this person’s own recording, naming the action in words; someone else recording does not turn it into Stop', () => {
     const onToggle = vi.fn();
     const { rerender } = render(<ControlBar {...bar({ recording: rec({ onToggle, on: true, by: [{ name: 'Aziz', paused: false }] }) })} />);

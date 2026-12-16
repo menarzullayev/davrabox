@@ -85,7 +85,6 @@ vi.mock('./api', () => ({
     me: vi.fn(async () => ({ role: 'host' })),
     listRequests: vi.fn(async () => []),
     cohosts: vi.fn(async () => []),
-    recordingStatus: vi.fn(async () => ({ enabled: true, e2ee: true, active: false, canRecord: false })),
     recordings: vi.fn(async () => []),
     uploadFile: vi.fn(),
   },

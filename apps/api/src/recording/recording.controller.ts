@@ -22,18 +22,13 @@ function wrap<T>(p: Promise<T>): Promise<T> {
 export class RecordingController {
   constructor(@Inject(RECORDING) private readonly svc: RecordingService) {}
 
-  /** Whether recording is available and running; any participant of the meeting may ask (it drives the consent badge). */
-  @Get('meetings/:code/recording')
-  status(@Req() req: Req, @Param('code') code: string) {
-    return wrap(this.svc.status(req.user, code));
-  }
-
   /**
    * Server recording is gone (owner decision 2026-12-15: the server must not fill up with recordings). Recordings are made
    * in the recorder's browser and saved on their computer; see POST meetings/:code/recording/local for the consent flag.
-   * Recordings stored before that stay listable, downloadable and deletable until retention removes them.
+   * Recordings stored before that stay listable, downloadable and deletable until retention removes them. Both old routes
+   * answer 410 so an outdated app says something clear instead of a bare 404.
    */
-  @Post('meetings/:code/recording/start')
+  @Post(['meetings/:code/recording/start', 'meetings/:code/recording/stop'])
   @HttpCode(410)
   start(): never {
     throw new HttpException(
@@ -42,13 +37,7 @@ export class RecordingController {
     );
   }
 
-  @Post('meetings/:code/recording/stop')
-  @HttpCode(200)
-  stop(@Req() req: Req, @Param('code') code: string) {
-    return wrap(this.svc.stop(req.user, code));
-  }
-
-  /** The app's "Recordings" section: finished recordings of the meetings the caller manages, plus whether recording is on. */
+  /** The app's "Recordings" section: finished (legacy) recordings of the meetings the caller manages, plus whether they can be fetched. */
   @Get('recordings')
   mine(@Req() req: Req) {
     return wrap(this.svc.mine(req.user));

@@ -196,14 +196,4 @@ export class KeyResolver {
   platformKey(): KeyWrapper {
     return this.platform;
   }
-
-  /** A cheap pre-flight for starting a recording: refuse early rather than record into a key that cannot wrap it. */
-  async assertUsable(orgId: string): Promise<void> {
-    const kms = await this.load(orgId);
-    if (!kms) return;
-    const h = await (await this.providerFor(kms.config, kms.keyName)).health();
-    await this.noteStatus(orgId, h);
-    if (h === 'denied') throw new KeyUnavailableError(423, 'denied', 'the customer key is disabled or access to it was revoked');
-    if (h === 'unreachable') throw new KeyUnavailableError(503, 'unreachable', 'the customer key service is unreachable');
-  }
 }

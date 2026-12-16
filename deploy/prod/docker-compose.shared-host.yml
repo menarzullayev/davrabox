@@ -64,8 +64,6 @@ services:
 
   api:
     <<: *slice
-    environment:
-      RECORDING_ENABLED: "0"
 
   egress:
     profiles: ["recording"]

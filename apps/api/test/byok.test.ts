@@ -7,7 +7,8 @@ import { loadConfig } from '../src/config.js';
 import { MeetingError, MeetingsService } from '../src/meetings/meetings.service.js';
 import { FilesService } from '../src/files/files.service.js';
 import { gcmDecrypt, open, openWith, platformWrapper, seal, sealWith } from '../src/files/crypto.js';
-import { RecordingService, type EgressState, type MediaPort, type ObjectStore } from '../src/recording/recording.service.js';
+import { RecordingService } from '../src/recording/recording.service.js';
+import { MemStore, seedRecording } from './legacy-recording.js';
 import { KmsError } from '../src/byok/key-provider.js';
 import { VaultTransitProvider } from '../src/byok/vault-transit.js';
 import { vetVaultAddress } from '../src/byok/vault-address.js';
@@ -480,51 +481,15 @@ describe('files with the customer key', () => {
 // ---------------------------------------------------------------------------------------------------------------------
 describe('recordings with the customer key', () => {
   const PLAIN = Buffer.concat([Buffer.from('RAW-MP4-MARKER-'), randomBytes(3000)]);
-  class MemStore implements ObjectStore {
-    objects = new Map<string, Buffer>();
-    async ensure(): Promise<void> {}
-    async get(key: string): Promise<Readable> {
-      const o = this.objects.get(key);
-      if (!o) throw new Error('NoSuchKey');
-      return Readable.from([o]);
-    }
-    async put(key: string, body: Readable): Promise<void> {
-      const parts: Buffer[] = [];
-      for await (const p of body) parts.push(p as Buffer);
-      this.objects.set(key, Buffer.concat(parts));
-    }
-    async delete(key: string): Promise<void> {
-      this.objects.delete(key);
-    }
-  }
-  class FakeMedia implements MediaPort {
-    started: string[] = [];
-    state: EgressState = 'active';
-    constructor(private readonly store: MemStore) {}
-    async setRecordingFlag(): Promise<void> {}
-    async startRoomComposite(_room: string, key: string): Promise<{ egressId: string }> {
-      this.started.push(key);
-      return { egressId: `EG_${this.started.length}_${sfx}` };
-    }
-    async stop(): Promise<void> {
-      this.state = 'complete';
-      this.store.objects.set(this.started[this.started.length - 1]!, Buffer.from(PLAIN));
-    }
-    async status(): Promise<{ state: EgressState }> {
-      return { state: this.state };
-    }
-  }
+  // The server records nothing any more: recordings are seeded as the old recorder stored them, with the wrapper the
+  // resolver hands out for writing (the customer key once BYOK is on, else the platform key).
   const mkRec = () => {
     const store = new MemStore();
-    const media = new FakeMedia(store);
     const keys = new KeyResolver(pool, master, { allowPrivate: true });
-    return { store, media, rec: new RecordingService(pool, { media, store, master, keys, settleDelayMs: 20 }) };
+    return { store, keys, rec: new RecordingService(pool, { store, master, keys }) };
   };
-  async function record(rec: RecordingService, user: AuthedUser, code: string): Promise<string> {
-    const s = await rec.start(user, code);
-    await rec.stop(user, code);
-    expect(await rec.settleNow(user.orgId, s.id)).toBe('ready');
-    return s.id;
+  async function record(r: ReturnType<typeof mkRec>, user: AuthedUser, meetingId: string): Promise<string> {
+    return (await seedRecording(admin, r.store, await r.keys.wrapperForWrite(user.orgId), { orgId: user.orgId, meetingId, startedBy: user.userId, plain: PLAIN })).id;
   }
   async function drain(s: Readable): Promise<Buffer> {
     const parts: Buffer[] = [];
@@ -532,13 +497,14 @@ describe('recordings with the customer key', () => {
     return Buffer.concat(parts);
   }
 
-  it('a new recording is wrapped by the customer key and round-trips; one made before BYOK still plays', async () => {
+  it('a recording stored under the customer key round-trips; one stored before BYOK still plays', async () => {
     const o = await setupOrg('r1', false);
-    const { rec, store } = mkRec();
+    const r = mkRec();
+    const { rec, store } = r;
     const m = await openMeeting(o.host);
-    const before = await record(rec, o.host, m.code);
+    const before = await record(r, o.host, m.id);
     await byok.put(o.admin, { addr: VAULT!, token: o.token, keyName: o.key });
-    const after = await record(rec, o.host, m.code);
+    const after = await record(r, o.host, m.id);
     const rows = (await admin.query('SELECT id, kek_id, wrapped_key, object_key FROM recordings WHERE meeting_id = $1', [m.id])).rows;
     expect(rows.find((r: { id: string }) => r.id === before).kek_id).toBeNull();
     const ra = rows.find((r: { id: string }) => r.id === after);
@@ -551,9 +517,10 @@ describe('recordings with the customer key', () => {
 
   it('with the key disabled the download is 423 with an audit row and streams nothing; the platform key is not used', async () => {
     const o = await setupOrg('r2');
-    const { rec } = mkRec();
+    const r = mkRec();
+    const { rec } = r;
     const m = await openMeeting(o.host);
-    const id = await record(rec, o.host, m.code);
+    const id = await record(r, o.host, m.id);
     await destroyKey(o.key);
     expect(await status(rec.download(o.admin, id))).toBe(423);
     expect(await auditActions(o.admin.orgId)).toContain('recording.download.denied');
@@ -562,44 +529,22 @@ describe('recordings with the customer key', () => {
 
   it('with the Vault unreachable the download is 503 with an audit row', async () => {
     const o = await setupOrg('r3');
-    const { rec } = mkRec();
+    const r = mkRec();
+    const { rec } = r;
     const m = await openMeeting(o.host);
-    const id = await record(rec, o.host, m.code);
+    const id = await record(r, o.host, m.id);
     const { encryptConfig } = await import('../src/byok/key-resolver.js');
     await admin.query('UPDATE org_kms SET config_enc = $2 WHERE org_id = $1', [o.admin.orgId, encryptConfig(master, o.admin.orgId, { addr: 'http://127.0.0.1:1', token: o.token, mount: 'transit' })]);
     expect(await status(rec.download(o.admin, id))).toBe(503);
     expect(await auditActions(o.admin.orgId)).toContain('recording.download.denied');
   });
 
-  it('a recording is not even started when the customer key cannot be used: 423, an audit row, nothing started', async () => {
-    const o = await setupOrg('r4a');
-    const { rec, media } = mkRec();
-    const m = await openMeeting(o.host);
-    await destroyKey(o.key);
-    expect(await status(rec.start(o.host, m.code))).toBe(423);
-    expect(media.started).toEqual([]);
-    expect(await auditActions(o.admin.orgId)).toContain('recording.start.denied');
-  });
-
-  it('if the key is gone when the recording is finished, it fails, the plaintext staging file is removed and nothing is wrapped with the platform key', async () => {
-    const o = await setupOrg('r4');
-    const { rec, store } = mkRec();
-    const m = await openMeeting(o.host);
-    const s = await rec.start(o.host, m.code);
-    await destroyKey(o.key); // the customer revokes while the meeting is being recorded
-    await rec.stop(o.host, m.code);
-    expect(await rec.settleNow(o.host.orgId, s.id)).toBe('failed');
-    const row = (await admin.query('SELECT status, wrapped_key, staging_key FROM recordings WHERE id = $1', [s.id])).rows[0];
-    expect(row.wrapped_key).toBeNull();
-    expect(store.objects.has(row.staging_key)).toBe(false);
-    expect(await auditActions(o.admin.orgId)).toContain('recording.encrypt.denied');
-  });
-
   it('re-wrap also moves ready recordings to the customer key', async () => {
     const o = await setupOrg('r5', false);
-    const { rec } = mkRec();
+    const r = mkRec();
+    const { rec } = r;
     const m = await openMeeting(o.host);
-    const id = await record(rec, o.host, m.code);
+    const id = await record(r, o.host, m.id);
     await byok.put(o.admin, { addr: VAULT!, token: o.token, keyName: o.key });
     expect(await byok.rewrap(o.admin, {})).toMatchObject({ processed: 1, remaining: 0 });
     expect((await admin.query('SELECT kek_id FROM recordings WHERE id = $1', [id])).rows[0].kek_id).toBe(`vault-transit:transit/${o.key}`);

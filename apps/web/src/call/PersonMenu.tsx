@@ -21,8 +21,10 @@ export function personMenuItems(lang: Lang, p: ParticipantView, manage: ManageAc
     if (manage.onAllow) {
       if (!may.screen) items.push({ id: 'allow-screen', label: t(lang, 'hcAllowShare'), icon: <IconScreenShare size={16} />, testId: 'pm-allow-screen', onSelect: () => manage.onAllow?.(p.id, 'screen', true) });
       else if (p.allowed?.screen) items.push({ id: 'revoke-screen', label: t(lang, 'hcRevokeShare'), icon: <IconScreenShare size={16} />, testId: 'pm-revoke-screen', onSelect: () => manage.onAllow?.(p.id, 'screen', false) });
-      // Local recording: the host side always may; a member (with an account: the flag needs one) only when allowed here.
-      if (p.may && !p.guest) {
+      // Local recording: a member (with an account: the flag needs one) when the host's "Who may record" or this permission
+      // says so. Not offered when everyone may record anyway, nor to a co-host when only the host may hand it out.
+      const rule = manage.recordRule ?? 'cohost';
+      if (p.may && !p.guest && rule !== 'all' && (rule !== 'host' || manage.isHost)) {
         const on = !!p.allowed?.record;
         items.push({ id: on ? 'revoke-record' : 'allow-record', label: t(lang, on ? 'hcRevokeRecord' : 'hcAllowRecord'), icon: <IconRecord size={16} />, testId: on ? 'pm-revoke-record' : 'pm-allow-record', onSelect: () => manage.onAllow?.(p.id, 'record', !on) });
       }

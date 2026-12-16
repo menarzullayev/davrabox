@@ -23,8 +23,6 @@ import { SettingsService } from './settings/settings.service.js';
 import { createMailer } from './notify/mailer.js';
 import { Notifier } from './notify/notifier.js';
 import type { MeetingPolicyHooks } from './meetings/meeting-policy.js';
-import { RECORDING } from './recording/recording.controller.js';
-import type { RecordingService } from './recording/recording.service.js';
 import { withTenant } from './db/tenant.js';
 
 export const NOTIFIER = Symbol('NOTIFIER');
@@ -95,9 +93,9 @@ export const CONFIG = Symbol('CONFIG');
     },
     {
       provide: SETTINGS_SVC,
-      // The "Recording" settings group (auto-record, confirm, who may record, keep for N days) served the server recorder,
-      // which is gone (owner decision 2026-12-15: recordings are made in the browser). It stays hidden; stored legacy
-      // recordings still follow the organisation's saved retention days (retention.job reads them directly).
+      // Recordings are made in the browser (owner decision 2026-12-15). Of the "Recording" group only "Who may record" is
+      // served; "keep for N days" stays hidden: stored legacy recordings still follow the organisation's saved retention
+      // days (retention.job reads them directly).
       useFactory: (pool: Pool, cfg: Config) => new SettingsService(pool, { recordingEnabled: false, mailEnabled: Boolean(cfg.SMTP_HOST) }),
       inject: [POOL, CONFIG],
     },
@@ -227,13 +225,9 @@ export class AppModule implements OnApplicationBootstrap, OnApplicationShutdown 
   constructor(
     @Inject(ACTIVITY) private readonly activity: ActivityTracker,
     @Inject(MEETINGS) meetings: MeetingsService,
-    @Inject(RECORDING) recording: RecordingService,
-    @Inject(SETTINGS_SVC) settings: SettingsService,
   ) {
-    // Wired here (the services depend on each other): start state of newcomers and recording rules. Auto-record is not
-    // wired any more: recordings are made in the recorder's browser (owner decision 2026-12-15), never by the server.
+    // Wired here (the services depend on each other): the start state of newcomers.
     activity.onFirstSeen = (orgId, meetingId, identity) => meetings.enforceStartState(orgId, meetingId, identity);
-    recording.hostSettings = (orgId, hostUserId) => settings.effectiveFor(orgId, hostUserId);
   }
 
   /** "Recent activity" follows the media server (same switch as the other background jobs: off in API tests). */

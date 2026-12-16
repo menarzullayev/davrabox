@@ -139,7 +139,7 @@ describe('landing page', () => {
     ]);
     // truthful state: what a visitor cannot use today (recording on production, calendar) says so; the apps are betas
     const soon = tiles.map((t, i) => (t.querySelector('[data-testid=capability-soon]') ? i : -1)).filter((i) => i >= 0);
-    expect(soon).toEqual([6, 7]);
+    expect(soon).toEqual([7]);
     const beta = tiles.map((t, i) => (t.querySelector('[data-testid=capability-beta]') ? i : -1)).filter((i) => i >= 0);
     expect(beta).toEqual([10, 11]);
   });
