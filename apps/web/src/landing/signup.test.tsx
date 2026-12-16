@@ -87,7 +87,8 @@ describe('the slimmed form (decision 3)', () => {
     const { social } = setup({ providers: vi.fn(async () => ['google'] as Array<'google' | 'microsoft'>) });
     const g = await screen.findByTestId('su-social-google');
     expect(screen.queryByTestId('su-social-microsoft')).toBeNull();
-    expect(g.textContent).toContain(en.lnSuGoogle);
+    expect(g.getAttribute('aria-label')).toBe(en.lnSuGoogle);
+    expect(g.textContent).toContain('Google');
     fireEvent.click(g);
     expect(social).toHaveBeenCalledWith('google', 'en');
   });

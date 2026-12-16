@@ -190,9 +190,11 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
                     disabled={working}
                     data-testid={`su-social-${p}`}
                     icon={<img src={p === 'google' ? '/brand/google-g.svg' : '/brand/microsoft.svg'} alt="" width={20} height={20} />}
+                    aria-label={tx(lang, p === 'google' ? 'lnSuGoogle' : 'lnSuMicrosoft')}
                     onClick={() => (deps.social ?? defaultDeps.social!)(p, lang)}
                   >
-                    {tx(lang, p === 'google' ? 'lnSuGoogle' : 'lnSuMicrosoft')}
+                    {/* The provider's name is the visible label, so both buttons fit side by side; the full phrase is the accessible name. */}
+                    {p === 'google' ? 'Google' : 'Microsoft'}
                   </Button>
                 ))}
                 <p className="ln-su__or" aria-hidden="true">
