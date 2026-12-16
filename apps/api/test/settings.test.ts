@@ -60,12 +60,14 @@ afterAll(async () => {
 });
 
 describe('catalog (decision 2)', () => {
-  it('has the 26 personal settings in 5 groups, plus the organization rules and the recording group', () => {
-    expect(PERSONAL).toHaveLength(26);
+  it('has the 27 personal settings in 6 groups, plus the organization rules and the hidden legacy recording retention', () => {
+    expect(PERSONAL).toHaveLength(27);
     const groups = (g: string) => PERSONAL.filter((s) => s.group === g).length;
-    expect([groups('security'), groups('scheduling'), groups('meeting'), groups('notifications'), groups('appearance')]).toEqual([6, 5, 9, 3, 3]);
+    expect([groups('security'), groups('scheduling'), groups('meeting'), groups('notifications'), groups('appearance'), groups('recording')]).toEqual([6, 5, 9, 3, 3, 1]);
     expect(SETTINGS.filter((s) => s.orgOnly).map((s) => s.key)).toEqual(['joinDisclaimer', 'countryRule', 'countries']);
-    expect(SETTINGS.filter((s) => s.recording).map((s) => s.key)).toEqual(['autoRecord', 'confirmRecording', 'whoMayRecord', 'recordingRetentionDays']);
+    expect(SETTINGS.filter((s) => s.recording).map((s) => s.key)).toEqual(['recordingRetentionDays']);
+    // Dead with the server recorder (a browser recording always asks first and cannot start by itself): migration 035.
+    expect(SETTINGS.some((s) => s.key === 'autoRecord' || s.key === 'confirmRecording')).toBe(false);
   });
   it('validates values strictly', () => {
     expect(validValue('chat', 'everyone')).toBe('everyone');
@@ -99,8 +101,9 @@ describe('my settings and organization locks', () => {
     expect(v.items.find((i) => i.key === 'chat')?.value).toBe('host');
     expect(await status(settings.setMine(alice, { chat: 'all' }))).toBe(400);
     expect(await status(settings.setMine(alice, { joinDisclaimer: 'x' }))).toBe(400);
-    expect(await status(settings.setMine(alice, { autoRecord: true }))).toBe(400); // recording is off on this server
-    expect(v.items.some((i) => i.group === 'recording')).toBe(false);
+    expect(await status(settings.setMine(alice, { autoRecord: true }))).toBe(400); // removed with the server recorder
+    expect(await status(settings.setMine(alice, { recordingRetentionDays: 30 }))).toBe(400); // legacy, hidden
+    expect(v.items.filter((i) => i.group === 'recording').map((i) => i.key)).toEqual(['whoMayRecord']);
   });
 
   it('an admin lock applies to everybody at once and the person cannot change it (403)', async () => {

@@ -13,7 +13,7 @@ import { livekitUrlFor } from './public-url.js';
 import { loadPolicies } from '../admin/policies.js';
 import { TrialLimits } from '../signup/trial.guard.js';
 import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
-import { checkJoinRules, parseLivePerms, publishSources, roomPolicy, type LivePerms, type MeetingPolicyHooks, type RoomPolicy } from './meeting-policy.js';
+import { checkJoinRules, mayRecordLocally, parseLivePerms, publishSources, roomPolicy, type LivePerms, type MeetingPolicyHooks, type RoomPolicy } from './meeting-policy.js';
 import { mergeRoomMetadata, parseLocalRecorders, readRoomMetadata } from './room-metadata.js';
 import type { Effective } from '../settings/catalog.js';
 import { openPasscode, passcodeKeyFrom, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
@@ -143,8 +143,6 @@ export class MeetingsService {
   avatarOf: ((orgId: string, userId: string) => Promise<string | null>) | null = null;
   /** Set by the application module: "My settings" (host settings, organization join rules, lobby emails). */
   hooks: MeetingPolicyHooks | null = null;
-  /** Set by the application module: auto-record when the host joins (host setting, recording group). */
-  onHostJoined: ((user: AuthedUser, code: string) => Promise<void>) | null = null;
   /** Set by the application module: email about a cancelled meeting. */
   onCancelled: ((orgId: string, meetingId: string, actorId: string, actorName: string) => Promise<unknown>) | null = null;
 
@@ -611,6 +609,10 @@ export class MeetingsService {
   async setParticipantPermissions(user: AuthedUser, code: string, identity: string, patch: { mic?: boolean; screen?: boolean; record?: boolean }): Promise<{ mic: boolean; screen: boolean; record: boolean }> {
     if (!isParticipantIdentity(identity)) throw new MeetingError(404, 'participant not found');
     const meeting = await this.managedMeeting(user, code);
+    // "Only the host may record": a co-host cannot hand out (or give themselves) the right to record.
+    if (patch.record === true && this.meetingRole(user, meeting) !== 'host' && (await this.meetingPolicy(user.orgId, meeting)).record === 'host') {
+      throw new MeetingError(403, 'only the host may allow recording in this meeting', { code: 'record_host_only' });
+    }
     try {
       await this.rooms.getParticipant(meeting.id, identity);
     } catch {
@@ -646,16 +648,18 @@ export class MeetingsService {
    * the server never receives or stores it. The server only keeps the consent flag honest: it writes who is recording into
    * the room metadata (`rec`: identity -> { n: name, p: paused }, plus the old `recording` flag while anybody is), so every
    * participant — also a late joiner, and an older app — sees the red badge with the recorder's name, and nobody can forge
-   * or hide it over the data channel. Only the host side, or a participant the host allowed to record, may set it; entries
+   * or hide it over the data channel. Who may set it follows the host's "Who may record" setting (mayRecordLocally) plus the
+   * people the host side allowed during the meeting; entries
    * of people who already left are dropped on every write. Start and stop are audited (no content, ever).
    */
   async setLocalRecording(user: AuthedUser, code: string, state: 'recording' | 'paused' | 'off'): Promise<{ state: string }> {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'meeting not found');
     const meeting = await withTenant(this.pool, user.orgId, (c) => this.meetingByCode(c, code, user.userId));
     const meta = await readRoomMetadata(this.rooms, meeting.id);
-    if (state !== 'off' && !this.canManage(user, meeting)) {
-      const live = parseLivePerms(meta['perm']);
-      if (!live.allow?.[user.userId]?.record) throw new MeetingError(403, 'the host has not allowed you to record', { code: 'record_not_allowed' });
+    if (state !== 'off') {
+      const rule = (await this.meetingPolicy(user.orgId, meeting)).record;
+      const allowed = Boolean(parseLivePerms(meta['perm']).allow?.[user.userId]?.record);
+      if (!mayRecordLocally(rule, this.meetingRole(user, meeting), allowed)) throw new MeetingError(403, 'the host has not allowed you to record', { code: 'record_not_allowed' });
     }
     // Who is in the room right now (and under which name): the recorder must be, and the name shown is the one LiveKit has.
     let present: Map<string, string> | null = null;
@@ -987,6 +991,11 @@ export class MeetingsService {
 
   // --- helpers -----------------------------------------------------------------------------------------------
 
+  /** The role this server gives a signed-in participant (the same as the token's role attribute). */
+  private meetingRole(user: AuthedUser, m: MeetingRow): 'host' | 'cohost' | 'member' {
+    return m.host_user_id === user.userId || user.role === 'org_admin' ? 'host' : m.is_cohost ? 'cohost' : 'member';
+  }
+
   private canManage(user: AuthedUser, m: MeetingRow): boolean {
     return m.host_user_id === user.userId || user.role === 'org_admin' || m.is_cohost;
   }
@@ -1052,7 +1061,7 @@ export class MeetingsService {
     const endsAt = startedAt && limits.maxMinutes ? new Date(created + limits.maxMinutes * 60_000).toISOString() : undefined;
     // The meeting role as a participant attribute, set only by this server (no one may update their own attributes), so
     // clients can trust it for host-only data-channel messages (polls, whiteboard permissions, Q&A moderation).
-    const role = meeting.host_user_id === user.userId || user.role === 'org_admin' ? 'host' : meeting.is_cohost ? 'cohost' : 'member';
+    const role = this.meetingRole(user, meeting);
     const avatar = await this.avatarOf?.(user.orgId, user.userId).catch(() => null);
     // The host's settings become the meeting's rules: LiveKit grants where LiveKit can enforce them, the server-written room
     // policy for the rest (every client applies it to what it receives).
@@ -1062,7 +1071,6 @@ export class MeetingsService {
     // What the host side changed during this meeting (who may share, unmute, personal exceptions) wins over the settings.
     const live = parseLivePerms((await readRoomMetadata(this.rooms, meeting.id))['perm']);
     const sources = publishSources(policy ?? roomPolicy({} as Effective), manages, meeting.guest_mode, live, user.userId);
-    if (hs?.['autoRecord'] === true && meeting.host_user_id === user.userId && !meeting.e2ee) void this.onHostJoined?.(user, meeting.code).catch(() => undefined);
     const at = new AccessToken(this.cfg.LIVEKIT_API_KEY, this.cfg.LIVEKIT_API_SECRET, {
       identity: user.userId,
       name: user.name,

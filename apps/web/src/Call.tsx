@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { OPEN_POLICY, accepts, effectivePerms, mayPublish, maySend, parseLivePerms, parseRoomLocked, parseRoomPolicy, startMedia, type LivePerms, type RoomPolicy } from './call/policy';
+import { OPEN_POLICY, accepts, effectivePerms, mayPublish, mayRecordLocally, maySend, parseLivePerms, parseRoomLocked, parseRoomPolicy, startMedia, type LivePerms, type RoomPolicy } from './call/policy';
 import { ShareDialog, displayMediaOptions, type ShareChoice } from './call/ShareDialog';
 import { chime } from './call/chime';
 import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored } from './call/history';
@@ -651,10 +651,11 @@ export function Call({
   const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'));
   const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'), persistState('board'));
   restoreRef.current = { act: activity.restore, board: board.restore };
-  // Local recording (owner decision 2026-12-15): the host side, or someone the host allowed, records the meeting in this
-  // browser into a file on this computer. The server only holds the consent flag; E2EE meetings record the same way.
+  // Local recording (owner decision 2026-12-15): whoever the host's "Who may record" names, or someone the host side allowed,
+  // records the meeting in this browser into a file on this computer. The server only holds the consent flag (and checks
+  // the same rule); E2EE meetings record the same way.
   const myId = liveRoom?.localParticipant.identity ?? '';
-  const mayRecord = !guest && (manages || !!livePerm.allow?.[myId]?.record);
+  const mayRecord = mayRecordLocally(policy.record, role, !!livePerm.allow?.[myId]?.record, guest);
   const localRec = useLocalRecording({
     room: liveRoom,
     title: join.title,
@@ -748,7 +749,15 @@ export function Call({
       if (choice !== 'monitor') video.contentHint = 'detail';
       if (room.localParticipant.getTrackPublication(Track.Source.ScreenShare)) await room.localParticipant.setScreenShareEnabled(false);
       await room.localParticipant.publishTrack(video, { source: Track.Source.ScreenShare, name: 'screen' });
-      if (audio) await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio, name: 'screen-audio', ...SCREEN_AUDIO_PUBLISH });
+      if (audio) {
+        // The picture is already published: a refused sound must not take the share down with it (a stopped but still
+        // published picture would freeze for everyone while this screen says nothing is shared).
+        try {
+          await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio, name: 'screen-audio', ...SCREEN_AUDIO_PUBLISH });
+        } catch {
+          audio.stop();
+        }
+      }
       setSharing(true);
       setShareSurface((video.getSettings() as { displaySurface?: string }).displaySurface ?? choice);
     } catch (e) {
@@ -964,6 +973,7 @@ export function Call({
   const manage: ManageActions | null = manages
     ? {
         isHost: role === 'host',
+        recordRule: policy.record,
         onMute: (id) => void hostCall((tk) => api.mute(tk, code, id), `mute:${id}`),
         onStopVideo: (id) => void hostCall((tk) => api.mute(tk, code, id, 'video'), `video:${id}`),
         onStopShare: (id) => void hostCall((tk) => api.mute(tk, code, id, 'screen'), `screen:${id}`),
@@ -1233,6 +1243,7 @@ export function Call({
           busy: localRec.state === 'starting' || localRec.state === 'stopping',
           onToggle: mayRecord && localRec.supported ? () => (mine ? void localRec.stop() : setRecAsk(true)) : undefined,
           unsupported: mayRecord && !localRec.supported,
+          onLocked: !mayRecord && !guest && localRec.supported ? () => setNotice(t(lang, 'lrAskHost')) : undefined,
         };
       })()}
     />

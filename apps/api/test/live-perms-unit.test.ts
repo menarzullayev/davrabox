@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TrackSource } from 'livekit-server-sdk';
-import { parseLivePerms, publishSources, roomPolicy } from '../src/meetings/meeting-policy.js';
+import { mayRecordLocally, parseLivePerms, publishSources, roomPolicy } from '../src/meetings/meeting-policy.js';
+import { effective, validValue } from '../src/settings/catalog.js';
 import { parseLocalRecorders } from '../src/meetings/room-metadata.js';
 
 // Unit: the in-meeting permissions (who may share / unmute, personal exceptions) turned into LiveKit publish grants.
@@ -53,6 +54,16 @@ describe('parseLivePerms', () => {
 });
 
 describe('local recording permission and flag', () => {
+  it('"who may record" decides local recording: host only, the host side, or every signed-in participant', () => {
+    const rule = (v?: string) => roomPolicy(effective(new Map(), v ? new Map([['whoMayRecord', v]]) : new Map())).record;
+    expect(rule()).toBe('cohost');
+    expect(rule('host')).toBe('host');
+    expect(rule('all')).toBe('all');
+    expect(validValue('whoMayRecord', 'everyone')).toBeUndefined();
+    expect([mayRecordLocally('host', 'host', false), mayRecordLocally('host', 'cohost', false), mayRecordLocally('host', 'member', true)]).toEqual([true, false, true]);
+    expect([mayRecordLocally('cohost', 'cohost', false), mayRecordLocally('cohost', 'member', false), mayRecordLocally('cohost', 'member', true)]).toEqual([true, false, true]);
+    expect(mayRecordLocally('all', 'member', false)).toBe(true);
+  });
   it('"allow to record" is kept as its own exception and never opens a media source', () => {
     expect(parseLivePerms({ allow: { u1: { record: true }, u2: { record: 'yes' } } })).toEqual({ allow: { u1: { record: true } } });
     expect(publishSources(open, false, 'off', { unmute: false, allow: { u1: { record: true } } }, 'u1')).not.toContain(TrackSource.MICROPHONE);

@@ -31,7 +31,11 @@ export interface RoomPolicy {
   participantVideo: boolean;
   screenShare: 'host' | 'all';
   noShareWithGuests: boolean;
+  /** Who may make a local recording without being allowed one by one: the host only, the host side, or every signed-in participant. */
+  record: RecordRule;
 }
+
+export type RecordRule = 'host' | 'cohost' | 'all';
 
 export function roomPolicy(e: Effective): RoomPolicy {
   return {
@@ -47,7 +51,18 @@ export function roomPolicy(e: Effective): RoomPolicy {
     participantVideo: e['participantVideo'] !== false,
     screenShare: e['screenShare'] === 'host' ? 'host' : 'all',
     noShareWithGuests: e['noShareWithGuests'] === true,
+    record: e['whoMayRecord'] === 'host' || e['whoMayRecord'] === 'all' ? e['whoMayRecord'] : 'cohost',
   };
+}
+
+/**
+ * Whether someone may make a local recording (the browser records; the server only keeps the consent flag). The host (and an
+ * organization admin) always may; co-hosts unless the host's rule is "host only"; members when the rule is "everyone" or
+ * when the host side allowed them during the meeting. Guests never: the consent flag needs an account.
+ */
+export function mayRecordLocally(rule: RecordRule, role: 'host' | 'cohost' | 'member', allowed: boolean): boolean {
+  if (role === 'host' || rule === 'all' || allowed) return true;
+  return role === 'cohost' && rule !== 'host';
 }
 
 /**

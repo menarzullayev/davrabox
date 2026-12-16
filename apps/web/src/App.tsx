@@ -6,7 +6,7 @@ import { appErrorKey as errorKey } from './errors';
 import { trialBanner } from './landing/trial';
 import { consumeReturnPath, isAdminPath, rememberReturnPath } from './admin/helpers';
 import { isOrgAdmin, needsOrganization } from './admin/jwt';
-import { currentUser, freshToken, manager, renewAfterRefusal, signIn, takeReturnTo } from './auth';
+import { currentUser, freshToken, manager, renewAfterRefusal, signIn, takeRefusedUrlState, takeReturnTo } from './auth';
 import { profileApiFor } from './profile/profileApi';
 import { setDisplay } from './profile/display';
 import { HostWait, JoinNotice } from './settings/JoinRules';
@@ -125,8 +125,11 @@ export function App() {
       },
     })
       .then(async (u) => {
-        if (u?.url_state && !LINK_PASSCODE) {
-          const carried = await takeCarriedPasscode(u.url_state);
+        // A refused silent sign-in (no session at the identity provider) brings no user but still the state: the passcode
+        // is opened then too, so the sign-in that follows carries it again instead of asking for it.
+        const urlState = u ? u.url_state : takeRefusedUrlState();
+        if (urlState && !LINK_PASSCODE) {
+          const carried = await takeCarriedPasscode(urlState);
           if (carried) setPendingPwd(carried);
         }
         // The Keycloak redirect always lands on /app: go back to the page the person was headed to (admin or a section).

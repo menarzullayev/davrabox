@@ -173,7 +173,7 @@ export const adminEn: Record<AdminKey, string> = {
   admLiveMeetings: 'Meetings running now',
   admNeedsLook: 'Needs a look',
   admAllGood: 'All good: nothing needs your attention right now.',
-  admIssueKmsDenied: 'The encryption key server refuses access: new files and recordings may not be saved.',
+  admIssueKmsDenied: 'The encryption key server refuses access: new files may not be saved, and stored files and recordings may not open.',
   admIssueKmsUnreachable: 'The encryption key server cannot be reached.',
   admIssueSeats: 'Seats are almost used up: {used} / {limit}.',
   admIssueWebhooks: '{n} messages to connected systems failed in the last 7 days.',

@@ -14,7 +14,11 @@ export interface RoomPolicy {
   participantVideo: boolean;
   screenShare: 'host' | 'all';
   noShareWithGuests: boolean;
+  /** "Who may record" (local recording): the host only, the host side, or every signed-in participant. */
+  record: RecordRule;
 }
+
+export type RecordRule = 'host' | 'cohost' | 'all';
 
 export const OPEN_POLICY: RoomPolicy = {
   chat: 'everyone',
@@ -29,6 +33,7 @@ export const OPEN_POLICY: RoomPolicy = {
   participantVideo: true,
   screenShare: 'all',
   noShareWithGuests: false,
+  record: 'cohost',
 };
 
 export function parseRoomPolicy(metadata: string | undefined | null): RoomPolicy {
@@ -49,10 +54,22 @@ export function parseRoomPolicy(metadata: string | undefined | null): RoomPolicy
       participantVideo: p.participantVideo !== false,
       screenShare: p.screenShare === 'host' ? 'host' : 'all',
       noShareWithGuests: p.noShareWithGuests === true,
+      record: p.record === 'host' || p.record === 'all' ? p.record : 'cohost',
     };
   } catch {
     return OPEN_POLICY;
   }
+}
+
+/**
+ * Whether this person may make a local recording (the same rule the server enforces on the consent flag): the host always;
+ * co-hosts unless the rule is "host only"; members when the rule is "everyone" or the host side allowed them. Guests never
+ * (the consent flag needs an account).
+ */
+export function mayRecordLocally(rule: RecordRule, role: 'host' | 'cohost' | 'member', allowed: boolean, guest: boolean): boolean {
+  if (guest) return false;
+  if (role === 'host' || rule === 'all' || allowed) return true;
+  return role === 'cohost' && rule !== 'host';
 }
 
 export type Kind = 'chat' | 'private' | 'reaction';

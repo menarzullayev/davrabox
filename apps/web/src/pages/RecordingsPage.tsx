@@ -128,10 +128,10 @@ export function RecordingsPage({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
                     <p className="lb-card__meta code dx-tabular">{formatCode(r.meetingCode)}</p>
                   </div>
                   <div className="lb-card__actions">
-                    <Button variant="secondary" size="sm" icon={<IconDownload size={16} />} loading={busy === r.id} disabled={!data.enabled} data-testid="rc-download" onClick={() => void download(r)}>
+                    <Button variant="secondary" size="sm" icon={<IconDownload size={16} />} loading={busy === r.id} data-testid="rc-download" onClick={() => void download(r)}>
                       {tx(lang, 'rcDownload')}
                     </Button>
-                    <Button variant="danger-ghost" size="sm" icon={<IconTrash size={16} />} disabled={!data.enabled || busy === r.id} data-testid="rc-delete" onClick={() => setAskDelete(r)}>
+                    <Button variant="danger-ghost" size="sm" icon={<IconTrash size={16} />} disabled={busy === r.id} data-testid="rc-delete" onClick={() => setAskDelete(r)}>
                       {tx(lang, 'rcDelete')}
                     </Button>
                   </div>

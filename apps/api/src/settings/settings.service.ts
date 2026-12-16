@@ -30,7 +30,7 @@ export interface SettingItem {
 
 export interface SettingsView {
   items: SettingItem[];
-  /** Recording settings appear only while recording is on (decision 3). */
+  /** Whether the legacy server-recording settings (retention days) are served: always false since recordings moved to the browser. */
   recordingEnabled: boolean;
   /** Email notifications need the server's mail relay. */
   mailEnabled: boolean;

@@ -95,13 +95,6 @@ export interface JoinRequest {
   guest?: boolean;
 }
 
-export interface RecordingStatus {
-  enabled: boolean;
-  e2ee: boolean;
-  active: boolean;
-  canRecord: boolean;
-}
-
 export interface RecordingSummary {
   id: string;
   status: string;
@@ -341,7 +334,6 @@ export const api = {
   uploadFile,
   downloadFile,
   downloadRecording,
-  recordingStatus: (token: string, code: string) => call<RecordingStatus>(token, `/v1/meetings/${enc(code)}/recording`),
   /** Local recording: only the consent flag (who records, paused or not) goes to the server; the file stays on this computer. */
   localRecording: (token: string, code: string, state: 'recording' | 'paused' | 'off') =>
     call<{ state: string }>(token, `/v1/meetings/${enc(code)}/recording/local`, { method: 'POST', body: { state } }),

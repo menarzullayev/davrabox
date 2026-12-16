@@ -37,10 +37,10 @@ const CAP_ICON: ReadonlyArray<IconComponent> = [
 ];
 
 // Truthful state of each tile, same order. 'soon' = not usable by a visitor today; 'beta' = downloadable as an unsigned beta
-// (decision 4, section #download). Flip a value when the capability is verified: recording needs the media-server recorder
-// (not started on the shared production host), calendar needs registered OAuth apps; store listings and code signing for
-// the apps are separate decisions.
-const CAP_STATUS: ReadonlyArray<'live' | 'soon' | 'beta'> = ['live', 'live', 'live', 'live', 'live', 'live', 'soon', 'soon', 'live', 'live', 'beta', 'beta'];
+// (decision 4, section #download). Flip a value when the capability is verified: recording is live (made in the browser,
+// owner decision 2026-12-15), calendar needs registered OAuth apps; store listings and code signing for the apps are
+// separate decisions.
+const CAP_STATUS: ReadonlyArray<'live' | 'soon' | 'beta'> = ['live', 'live', 'live', 'live', 'live', 'live', 'live', 'soon', 'live', 'live', 'beta', 'beta'];
 
 export function Capabilities({ lang }: Props) {
   return (

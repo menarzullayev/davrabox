@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SettingItem, SettingsView } from '../api';
-import { t, type Key, type Lang } from '../i18n';
+import { dictionaries, t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, Button, IconLock, IconRefresh, Select, Skeleton, Switch, TextField, useToast, type ThemeChoice } from '../ui';
 import { AppearanceFields } from '../home/AppearanceFields';
 
@@ -19,8 +19,10 @@ export function labelOf(lang: Lang, key: string): string {
 export function hintOf(lang: Lang, key: string): string {
   return t(lang, `msh_${key}` as Key);
 }
-export function optionLabel(lang: Lang, opt: string): string {
-  return t(lang, `msc_${opt}` as Key);
+/** An option's words; a setting may name its own (msc_<key>_<option>) where the shared ones would read wrong. */
+export function optionLabel(lang: Lang, opt: string, key?: string): string {
+  const own = key ? (dictionaries[lang] as Record<string, string>)[`msc_${key}_${opt}`] : undefined;
+  return own ?? t(lang, `msc_${opt}` as Key);
 }
 
 /** Case-insensitive search over the label, the hint and the key. */
@@ -42,7 +44,7 @@ export function SettingControl({ lang, item, onChange, disabled }: { lang: Lang;
       <Select label={label} hint={hint} value={String(item.value)} disabled={off} data-testid={`set-${item.key}`} onChange={(e) => onChange(e.target.value)}>
         {(item.options ?? []).map((o) => (
           <option key={o} value={o}>
-            {optionLabel(lang, o)}
+            {optionLabel(lang, o, item.key)}
           </option>
         ))}
       </Select>

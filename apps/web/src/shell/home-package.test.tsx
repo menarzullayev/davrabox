@@ -271,6 +271,12 @@ describe('recordings page', () => {
     expect(within(row).getByText('5 MB')).toBeTruthy();
     expect(screen.getByTestId('rc-legacy').textContent).toMatch(/before recording moved to the browser/);
   });
+  it('a stored recording never gets dead buttons: download and delete stay usable whatever the server says about recording', async () => {
+    const api = fakeApi({ myRecordings: async () => ({ enabled: false, items: [{ id: 'r1', meetingCode: '30011112222', title: 'Demo', startedAt: '2026-11-27T09:00:00Z', endedAt: null, sizeBytes: 1 }] }) });
+    wrap(<RecordingsPage lang="en" api={api} />);
+    expect((await screen.findByTestId('rc-download')).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByTestId('rc-delete').hasAttribute('disabled')).toBe(false);
+  });
   it('deletes a stored recording only after asking', async () => {
     const api = fakeApi({ myRecordings: async () => ({ enabled: true, items: [{ id: 'r1', meetingCode: '30011112222', title: 'Demo', startedAt: '2026-11-27T09:00:00Z', endedAt: null, sizeBytes: 5 * 1_048_576 }] }) });
     wrap(<RecordingsPage lang="en" api={api} />);

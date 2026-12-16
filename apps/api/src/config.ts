@@ -36,11 +36,9 @@ const schema = z.object({
   SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().email().default('no-reply@mail.davrabox.bugvector.uz'),
   SMTP_FROM_NAME: z.string().default('SamMeet'),
-  // Meeting recording is optional: it needs LiveKit Egress, the S3 settings above and FILE_MASTER_KEY; otherwise the endpoints answer 503.
-  RECORDING_ENABLED: z.enum(['0', '1', 'true', 'false']).default('0').transform((v) => v === '1' || v === 'true'),
+  // Recordings are made in the recorder's browser (owner decision 2026-12-15); the server records nothing. The bucket below
+  // only holds what was recorded before: it stays downloadable and deletable with the S3 settings above and FILE_MASTER_KEY.
   RECORDING_BUCKET: z.string().min(3).default('davra-recordings'),
-  // The storage endpoint as Egress reaches it (inside the compose network); defaults to S3_ENDPOINT.
-  RECORDING_S3_ENDPOINT: z.string().url().optional(),
   RECORDING_S3_REGION: z.string().min(1).default('us-east-1'),
   // BYOK (customer-held keys, Vault Transit): by default a customer's Vault address must be public https (SSRF guard).
   // Self-hosted installations whose Vault lives on a private network set this to 1 (private addresses and http accepted).
