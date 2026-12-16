@@ -675,6 +675,53 @@ describe('recording in the call (local recording)', () => {
     expect(document.body.textContent).toMatch(/Recording downloaded: SamMeet Weekly sync \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.webm/);
   });
 
+  it('leaving the call while recording saves the file with what was recorded', async () => {
+    const { urls } = stubMedia();
+    mount();
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('record')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('record'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('rec-confirm'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await flush();
+    const rec = FakeRecorder.last!;
+    expect(rec.state).toBe('recording');
+    act(() => rec.emit(4096));
+    cleanup();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(rec.state).toBe('inactive');
+    expect(urls).toHaveLength(1);
+    expect(urls[0]!.size).toBe(4096 + 10);
+    expect(localRec).toHaveBeenLastCalledWith('jwt', '12345678901', 'off');
+  });
+
+  it('leaving while the start still waits for the consent flag records nothing and clears the flag', async () => {
+    const { urls } = stubMedia();
+    let release!: () => void;
+    localRec.mockImplementationOnce(() => new Promise((r) => (release = () => r({ state: 'recording' }))));
+    mount();
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('record')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('record'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('rec-confirm'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(localRec).toHaveBeenCalledWith('jwt', '12345678901', 'recording');
+    cleanup(); // the person leaves the call before the server answered
+    await act(async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(FakeRecorder.last).toBeNull();
+    expect(urls).toHaveLength(0);
+    expect(localRec).toHaveBeenLastCalledWith('jwt', '12345678901', 'off');
+  });
+
   it('a member may record only once the host allowed it (server-written permission)', async () => {
     stubMedia();
     asMember();
