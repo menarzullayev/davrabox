@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { isSilentRefusal, rememberSignedIn, SSO_HINT, SSO_TRIED, takeSilentAttempt } from './auth';
+import { describe, expect, it, vi } from 'vitest';
+import { currentUser, isSilentRefusal, manager, rememberSignedIn, SSO_HINT, SSO_TRIED, takeRefusedUrlState, takeSilentAttempt } from './auth';
 
 function mem(): Storage {
   const m = new Map<string, string>();
@@ -45,5 +45,17 @@ describe('silent sign-in for a browser that signed in before', () => {
     expect(isSilentRefusal({ error: 'interaction_required' })).toBe(true);
     expect(isSilentRefusal({ error: 'invalid_grant' })).toBe(false);
     expect(isSilentRefusal(new Error('network'))).toBe(false);
+  });
+});
+
+describe('a refused silent sign-in', () => {
+  it('still hands back the OIDC state once, so a carried link passcode is not lost', async () => {
+    history.replaceState({}, '', '/app?state=abc&error=login_required');
+    const refusal = Object.assign(new Error('login_required'), { error: 'login_required', url_state: 'carry-key' });
+    vi.spyOn(manager, 'signinRedirectCallback').mockRejectedValue(refusal);
+    expect(await currentUser()).toBeNull();
+    expect(location.search).toBe('');
+    expect(takeRefusedUrlState()).toBe('carry-key');
+    expect(takeRefusedUrlState()).toBeUndefined();
   });
 });
