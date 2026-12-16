@@ -5,7 +5,7 @@ import { decode, encode } from '../signals';
 import { ControlBar } from './ControlBar';
 import { PeoplePanel } from './Panels';
 import { personMenuItems } from './PersonMenu';
-import { OPEN_POLICY, effectivePerms, mayPublish, parseLivePerms, parseRoomLocked } from './policy';
+import { OPEN_POLICY, effectivePerms, mayPublish, mayRecordLocally, parseLivePerms, parseRoomLocked, parseRoomPolicy } from './policy';
 import { ShareDialog, displayMediaOptions } from './ShareDialog';
 import type { ManageActions, ParticipantView } from './types';
 
@@ -69,6 +69,21 @@ describe('live permissions from the room metadata', () => {
   });
 });
 
+describe('who may record (local recording)', () => {
+  it('reads the host’s rule from the room policy and decides like the server', () => {
+    expect(parseRoomPolicy(null).record).toBe('cohost');
+    expect(parseRoomPolicy('{"policy":{"record":"host"}}').record).toBe('host');
+    expect(parseRoomPolicy('{"policy":{"record":"all"}}').record).toBe('all');
+    expect(parseRoomPolicy('{"policy":{"record":"nonsense"}}').record).toBe('cohost');
+    expect(mayRecordLocally('host', 'cohost', false, false)).toBe(false);
+    expect(mayRecordLocally('host', 'member', true, false)).toBe(true);
+    expect(mayRecordLocally('cohost', 'cohost', false, false)).toBe(true);
+    expect(mayRecordLocally('cohost', 'member', false, false)).toBe(false);
+    expect(mayRecordLocally('all', 'member', false, false)).toBe(true);
+    expect(mayRecordLocally('all', 'member', true, true)).toBe(false); // guests never
+  });
+});
+
 describe('host control signals', () => {
   it('round-trips the two known requests and drops anything else', () => {
     expect(decode(encode({ t: 'ctl', op: 'unmute' }))).toEqual({ t: 'ctl', op: 'unmute' });
@@ -103,6 +118,15 @@ describe('the person menu', () => {
     expect(sharing).toEqual(expect.arrayContaining(['stop-share', 'revoke-screen']));
   });
 
+  it('offers "Allow to record" only where the host’s "Who may record" leaves it to a personal permission', () => {
+    const member = person(1, { may: { mic: true, screen: true } });
+    expect(ids(personMenuItems('en', member, manage()))).toContain('allow-record'); // default: host side
+    expect(ids(personMenuItems('en', member, manage({ recordRule: 'all' })))).not.toContain('allow-record'); // everyone may anyway
+    expect(ids(personMenuItems('en', member, manage({ recordRule: 'host' })))).toContain('allow-record');
+    expect(ids(personMenuItems('en', member, manage({ recordRule: 'host', isHost: false })))).not.toContain('allow-record'); // a co-host may not hand it out
+    expect(ids(personMenuItems('en', person(1, { guest: true, may: { mic: true, screen: true } }), manage()))).not.toContain('allow-record');
+  });
+
   it('keeps roles for the host, never for guests, and puts Remove last as a danger item', () => {
     const items = personMenuItems('en', person(1, { handUp: true }), manage());
     expect(items.at(-1)).toMatchObject({ id: 'remove', tone: 'danger' });
@@ -132,6 +156,14 @@ describe('the People panel for the host side', () => {
     render(<PeoplePanel lang="en" participants={[person(0), person(1, { handUp: true, micMuted: true, may: { mic: false, screen: false } })]} manage={m} onClose={() => {}} />);
     fireEvent.click(screen.getByTestId('roster-allow-talk'));
     expect(m.onAllow).toHaveBeenCalledWith('p1', 'mic', true);
+  });
+
+  it('marks who may record next to the can-talk and can-share markers', () => {
+    const p1 = person(1, { may: { mic: true, screen: true }, allowed: { mic: false, screen: false, record: true } });
+    const { rerender } = render(<PeoplePanel lang="en" participants={[person(0), p1]} manage={manage()} onClose={() => {}} />);
+    expect(screen.getByTestId('roster-can-record').textContent).toContain('may record');
+    rerender(<PeoplePanel lang="en" participants={[person(0), p1]} manage={manage({ recordRule: 'all' })} onClose={() => {}} />);
+    expect(screen.queryByTestId('roster-can-record')).toBeNull();
   });
 
   it('does not show host tools to a plain member', () => {

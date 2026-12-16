@@ -73,6 +73,11 @@ export interface RecordingView {
   onToggle?(): void;
   /** This person may record but the browser cannot (no MediaRecorder): no button, a hint in the More menu. */
   unsupported?: boolean;
+  /**
+   * Signed in but not allowed to record here (the host's "Who may record" and no personal permission): the record control
+   * shows a lock and, when pressed, says to ask the host instead of doing nothing. Absent for guests (nobody can allow them).
+   */
+  onLocked?(): void;
 }
 
 export interface JoinRequestView {
@@ -98,6 +103,8 @@ export interface ManageActions {
   onAskUnmute?(id: string): void;
   onLowerHand?(id: string): void;
   onLowerAllHands?(): void;
+  /** The host's "Who may record": a personal "allow to record" is offered only where it changes something. */
+  recordRule?: 'host' | 'cohost' | 'all';
   /** The meeting-wide rules and how to change them. */
   perms?: MeetingPerms;
   onPerms?(patch: Partial<MeetingPerms>): void;

@@ -92,7 +92,7 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnPriceEnt1: 'Everything in Business',
   lnPriceEnt2: 'Your own encryption keys (HashiCorp Vault)',
   lnPriceEnt3: 'On your own server or a location you choose',
-  lnPriceEnt4: 'Recording on your own media server',
+  lnPriceEnt4: 'Organisation-wide rules for who may record',
   lnPriceEnt5: 'Help with roll-out and setup',
   lnPriceContact: 'Contact us',
   lnPriceLimits: 'Business and Enterprise limits (participants, accounts, retention periods) are set in the agreement.',
