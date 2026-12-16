@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "test:styles": "bash run-suite.sh && E2E_STYLE=liquid-glass bash run-suite.sh",
-    "test:recording": "node recording.e2e.mjs",
     "test:landing": "node landing.e2e.mjs && node landing.axe.mjs",
     "demo:videos": "node demo.videos.mjs",
     "test:e2ee": "node e2ee.e2e.mjs",
@@ -16,7 +15,7 @@
     "lint": "echo e2e is plain JS"
   },
   "dependencies": {
-    "playwright-core": "^1.50.0"
+    "playwright-core": "^1.66.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1"

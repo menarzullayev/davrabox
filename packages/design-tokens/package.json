@@ -4,7 +4,10 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
-  "exports": { ".": "./src/tokens.ts", "./tokens.css": "./dist/tokens.css" },
+  "exports": {
+    ".": "./src/tokens.ts",
+    "./tokens.css": "./dist/tokens.css"
+  },
   "scripts": {
     "build": "node --import tsx src/build-css.ts",
     "sync": "node --import tsx src/sync.ts",
@@ -13,8 +16,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "tsx": "^4.19.2",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
