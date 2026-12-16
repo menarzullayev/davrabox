@@ -53,8 +53,9 @@
   else init();
 })();
 
-// Social sign-in: the stock template shows each provider as a bare icon. Give it a visible, translated button label
-// ("Continue with Google"); without script the stock icon stays.
+// Social sign-in: the stock template shows each provider as a bare icon. Give it its name as the visible label (the divider
+// above already says "Or sign in with") and the full translated phrase ("Continue with Google") as its accessible name, so the
+// two buttons fit side by side; without script the stock icon stays.
 (function () {
   var TEXT = { en: 'Continue with ', ru: 'Продолжить с ', uz: '' };
   var SUFFIX = { en: '', ru: '', uz: ' bilan davom etish' };
@@ -68,7 +69,7 @@
       var label = TEXT[lang] + name + SUFFIX[lang];
       var span = document.createElement('span');
       span.className = 'dx-kc-social__label';
-      span.textContent = label;
+      span.textContent = name;
       a.appendChild(span);
       a.setAttribute('aria-label', label);
       a.classList.add('dx-kc-social');

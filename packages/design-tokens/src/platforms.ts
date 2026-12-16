@@ -108,12 +108,16 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 .pf-v5-c-login__main-footer-band-item { margin: 0; }
 /* The language choice: one compact segmented control beside the title. */
 .dx-kc-langs { display: flex; gap: 2px; flex-wrap: nowrap; padding: 3px; border-radius: 999px; }
-/* Social sign-in providers as full-width buttons with a label (davrabox.js adds the label). */
-#kc-social-providers ul { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; margin: 0; padding: 0 2rem 2rem; }
+/* Social sign-in providers as two buttons side by side under "Or sign in with", each with its logo and name (davrabox.js adds the name). */
+#kc-social-providers ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0 2rem 1.75rem; }
 #kc-social-providers li { width: 100%; margin: 0; padding: 0; }
 #kc-social-providers a.dx-kc-social { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid; border-radius: 999px; font-weight: 600; text-decoration: none; }
 #kc-social-providers a.dx-kc-social svg { flex: none; width: 1.25rem; height: 1.25rem; fill: currentColor; }
-.pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 2rem 2rem 0; }
+.pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.75rem 2rem 0; }
+/* "Forgot password?" sits on the password label's row, at its end, so an error message appears straight under the field it is about. */
+.pf-v5-c-form__group:has(#password) { position: relative; }
+.pf-v5-c-form__group:has(#password) > .pf-v5-c-form__helper-text:has(a[href*='reset-credentials']) { position: absolute; inset-block-start: 0; inset-inline-end: 0; margin: 0; font-size: 0.875rem; line-height: 1.5; }
+.pf-v5-c-form__group:has(#password) > .pf-v5-c-form__label { padding-inline-end: 9rem; }
 .pf-v5-c-login__main-header h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .pf-v5-c-login__main-header-utilities { flex: none; margin: 0; }
 .dx-kc-langs a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2rem; padding-inline: 0.625rem; border: 0; border-radius: 999px; background: transparent; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; text-decoration: none; transition: background-color 150ms, color 150ms; }
@@ -125,7 +129,7 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
   .pf-v5-c-form { gap: 0.75rem; }
   .pf-v5-c-form__group > .pf-v5-c-form__label { padding-block-end: 0.375rem; }
   .pf-v5-c-form-control, .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-height: 2.5rem; }
-  #kc-social-providers ul { display: grid; grid-template-columns: 1fr 1fr; padding-block-end: 1.5rem; }
+  #kc-social-providers ul { padding-block-end: 1.25rem; }
   #kc-social-providers a.dx-kc-social { min-height: 2.5rem; padding-inline: 0.5rem; font-size: 0.875rem; }
 }
 @media (max-width: 480px) {
