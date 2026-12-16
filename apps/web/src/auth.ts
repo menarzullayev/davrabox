@@ -152,6 +152,17 @@ manager.events.addUserLoaded(() => rememberSignedIn(true));
 manager.events.addUserUnloaded(() => rememberSignedIn(false));
 
 let pending: Promise<User | null> | null = null;
+let refusedUrlState: string | undefined;
+
+/**
+ * The OIDC state (`url_state`) that came back with a refused silent sign-in (login_required and the like), once. The user is
+ * null then, but what the tab sent along (the key of a carried link passcode) must still be opened, or it is lost.
+ */
+export function takeRefusedUrlState(): string | undefined {
+  const v = refusedUrlState;
+  refusedUrlState = undefined;
+  return v;
+}
 
 /**
  * Completes the redirect callback if present and returns the current user, if any. With no stored user in a browser that
@@ -173,6 +184,8 @@ export function currentUser(opts: { beforeSilent?: () => void | string | undefin
         // The silent attempt found no session at the identity provider: show the sign-in screen as on a first visit.
         if (isSilentRefusal(e)) {
           rememberSignedIn(false);
+          const st = (e as { url_state?: unknown }).url_state;
+          refusedUrlState = typeof st === 'string' && st ? st : undefined;
           return null;
         }
         throw e;

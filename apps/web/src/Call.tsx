@@ -748,7 +748,15 @@ export function Call({
       if (choice !== 'monitor') video.contentHint = 'detail';
       if (room.localParticipant.getTrackPublication(Track.Source.ScreenShare)) await room.localParticipant.setScreenShareEnabled(false);
       await room.localParticipant.publishTrack(video, { source: Track.Source.ScreenShare, name: 'screen' });
-      if (audio) await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio, name: 'screen-audio', ...SCREEN_AUDIO_PUBLISH });
+      if (audio) {
+        // The picture is already published: a refused sound must not take the share down with it (a stopped but still
+        // published picture would freeze for everyone while this screen says nothing is shared).
+        try {
+          await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio, name: 'screen-audio', ...SCREEN_AUDIO_PUBLISH });
+        } catch {
+          audio.stop();
+        }
+      }
       setSharing(true);
       setShareSurface((video.getSettings() as { displaySurface?: string }).displaySurface ?? choice);
     } catch (e) {

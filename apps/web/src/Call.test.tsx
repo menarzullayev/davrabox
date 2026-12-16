@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => {
   const rooms: Array<{ emit(e: string, ...a: unknown[]): boolean; connect: ReturnType<typeof import('vitest').vi.fn>; disconnect: ReturnType<typeof import('vitest').vi.fn>; localParticipant: unknown; remoteParticipants: Map<string, unknown> }> = [];
-  return { rooms, failConnect: false, failMedia: false, roomMetadata: '' };
+  return { rooms, failConnect: false, failMedia: false, failScreenAudio: false, roomMetadata: '' };
 });
 
 vi.mock('livekit-client', async () => {
@@ -25,6 +25,9 @@ vi.mock('livekit-client', async () => {
     });
     setCameraEnabled = vi.fn(async () => undefined);
     setScreenShareEnabled = vi.fn(async () => undefined);
+    publishTrack = vi.fn(async (_t: unknown, o?: { name?: string }) => {
+      if (o?.name === 'screen-audio' && h.failScreenAudio) throw new Error('not allowed');
+    });
     publishData = vi.fn(async () => undefined);
   }
   class Room extends EventEmitter {
@@ -57,7 +60,7 @@ vi.mock('livekit-client', async () => {
       LocalTrackPublished: 'localTrackPublished',
       LocalTrackUnpublished: 'localTrackUnpublished',
     },
-    Track: { Source: { Camera: 'camera', Microphone: 'microphone', ScreenShare: 'screen_share' } },
+    Track: { Source: { Camera: 'camera', Microphone: 'microphone', ScreenShare: 'screen_share', ScreenShareAudio: 'screen_share_audio' } },
     ConnectionQuality: { Excellent: 'excellent', Good: 'good', Poor: 'poor', Lost: 'lost', Unknown: 'unknown' },
     VideoPresets: Object.fromEntries(['h180', 'h360', 'h720', 'h1080'].map((k) => [k, { resolution: { width: 1, height: Number(k.slice(1)) } }])),
     __FakeParticipant: FakeParticipant,
@@ -102,6 +105,7 @@ beforeEach(() => {
   h.rooms.length = 0;
   h.failConnect = false;
   h.failMedia = false;
+  h.failScreenAudio = false;
   h.roomMetadata = '';
   localStorage.clear();
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 1280, bottom: 560, width: 1280, height: 560, toJSON: () => ({}) });
@@ -557,6 +561,32 @@ describe('Call with a fake room', () => {
   });
 });
 
+describe('Call: sharing a tab with its sound', () => {
+  it('a refused tab sound keeps the picture shared instead of freezing it', async () => {
+    h.failScreenAudio = true;
+    const track = (kind: string) => ({ kind, contentHint: '', stop: vi.fn(), getSettings: () => ({ displaySurface: 'browser' }) });
+    const video = track('video');
+    const audio = track('audio');
+    const getDisplayMedia = vi.fn(async () => ({ getVideoTracks: () => [video], getAudioTracks: () => [audio], getTracks: () => [video, audio] }));
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia } });
+    mount();
+    await flush();
+    await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
+    fireEvent.click(screen.getByTestId('share'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('share-start'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await flush();
+    const lp = lkRoom().localParticipant as unknown as { publishTrack: ReturnType<typeof vi.fn> };
+    expect(lp.publishTrack.mock.calls.map(([, o]) => (o as { name: string }).name)).toEqual(['screen', 'screen-audio']);
+    expect(video.stop).not.toHaveBeenCalled();
+    expect(audio.stop).toHaveBeenCalled();
+    expect(screen.getByTestId('share-note')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Could not share the screen/);
+  });
+});
+
 describe('recording in the call (local recording)', () => {
   const localRec = api.localRecording as ReturnType<typeof vi.fn>;
   const asMember = () => (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'member' });
@@ -673,6 +703,53 @@ describe('recording in the call (local recording)', () => {
     expect(urls).toHaveLength(1);
     expect(urls[0]!.size).toBe(2048 + 10);
     expect(document.body.textContent).toMatch(/Recording downloaded: SamMeet Weekly sync \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.webm/);
+  });
+
+  it('leaving the call while recording saves the file with what was recorded', async () => {
+    const { urls } = stubMedia();
+    mount();
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('record')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('record'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('rec-confirm'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await flush();
+    const rec = FakeRecorder.last!;
+    expect(rec.state).toBe('recording');
+    act(() => rec.emit(4096));
+    cleanup();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(rec.state).toBe('inactive');
+    expect(urls).toHaveLength(1);
+    expect(urls[0]!.size).toBe(4096 + 10);
+    expect(localRec).toHaveBeenLastCalledWith('jwt', '12345678901', 'off');
+  });
+
+  it('leaving while the start still waits for the consent flag records nothing and clears the flag', async () => {
+    const { urls } = stubMedia();
+    let release!: () => void;
+    localRec.mockImplementationOnce(() => new Promise((r) => (release = () => r({ state: 'recording' }))));
+    mount();
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('record')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('record'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('rec-confirm'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(localRec).toHaveBeenCalledWith('jwt', '12345678901', 'recording');
+    cleanup(); // the person leaves the call before the server answered
+    await act(async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(FakeRecorder.last).toBeNull();
+    expect(urls).toHaveLength(0);
+    expect(localRec).toHaveBeenLastCalledWith('jwt', '12345678901', 'off');
   });
 
   it('a member may record only once the host allowed it (server-written permission)', async () => {

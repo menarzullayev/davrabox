@@ -308,4 +308,36 @@ describe('recording engine (MediaRecorder, canvas and WebAudio stubbed)', () => 
     await e.stop();
     expect(out.close).toHaveBeenCalledTimes(1);
   });
+
+  it('a recorder that cannot be built or started frees the audio context, the canvas capture and the sources', () => {
+    stubMedia();
+    const src = sources(() => ({ people: [person('me')], sharerId: null, speakerId: null }));
+    vi.stubGlobal('MediaRecorder', class { constructor() { throw new Error('NotSupportedError'); } });
+    expect(() => new RecordingEngine(src, q, fmt, new MemorySink('f.webm', fmt.mime, vi.fn()), { onError: vi.fn() })).toThrow();
+    expect(FakeAudioContext.last?.closed).toBe(true);
+    expect(src.disposed).toBe(true);
+
+    stubMedia();
+    const src2 = sources(() => ({ people: [person('me')], sharerId: null, speakerId: null }));
+    const e = new RecordingEngine(src2, q, fmt, new MemorySink('f.webm', fmt.mime, vi.fn()), { onError: vi.fn() });
+    const rec = FakeRecorder.last!;
+    rec.start = () => { throw new Error('InvalidStateError'); };
+    expect(() => e.start()).toThrow();
+    expect(FakeAudioContext.last?.closed).toBe(true);
+    expect(src2.disposed).toBe(true);
+    expect(rec.stream.getTracks().every((t) => (t as unknown as FakeTrack).stopped)).toBe(true);
+  });
+
+  it('stop frees everything even when closing the file fails', async () => {
+    stubMedia();
+    const src = sources(() => ({ people: [person('me')], sharerId: null, speakerId: null }));
+    const sink = new MemorySink('f.webm', fmt.mime, () => { throw new Error('download blocked'); });
+    const e = new RecordingEngine(src, q, fmt, sink, { onError: vi.fn() });
+    e.start();
+    const rec = FakeRecorder.last!;
+    await expect(e.stop()).rejects.toThrow('download blocked');
+    expect(FakeAudioContext.last?.closed).toBe(true);
+    expect(src.disposed).toBe(true);
+    expect(rec.stream.getTracks().every((t) => (t as unknown as FakeTrack).stopped)).toBe(true);
+  });
 });
