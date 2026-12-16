@@ -325,6 +325,9 @@ export class MeetingsService {
     });
     if (!found.status) throw new MeetingError(404, 'not found');
     if (found.banned) throw new MeetingError(403, 'removed from this meeting');
+    // Cancelled or ended while the person waited (or after they were admitted): the waiting screen closes, no token.
+    if (found.meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
+    if (found.meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     if (found.status === 'pending') return { status: 'waiting' as const };
     if (found.status === 'denied') throw new MeetingError(403, 'the host declined your request');
     if (found.meeting.locked && !this.canManage(user, found.meeting)) throw new MeetingError(403, 'meeting is locked');
@@ -387,11 +390,6 @@ export class MeetingsService {
     });
   }
 
-  /**
-   * The only change a client can ask for here is turning E2EE on or off, and that is never allowed: a meeting that has
-   * run unencrypted cannot be made private after the fact (the server cannot know who already holds recordings or
-   * transcripts), and an encrypted one must not be downgraded. The attempt is audited.
-   */
   /**
    * Changes a meeting after creation. Only the guest setting can change (host, co-host or organization admin), and never
    * above what the organization allows; asking to change `e2ee` is an explicit, audited 409; anything else is a 400.

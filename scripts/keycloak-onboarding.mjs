@@ -28,7 +28,7 @@
 //
 // Environment (the server's .env; nothing is ever typed on the command line):
 //   KEYCLOAK_URL (default http://127.0.0.1:8180/auth), KEYCLOAK_REALM (default davrabox), KEYCLOAK_ADMIN_PASSWORD (required)
-//   KC_SMTP_HOST, KC_SMTP_PORT (587), KC_SMTP_USER, KC_SMTP_PASSWORD, KC_SMTP_FROM, KC_SMTP_FROM_NAME (DavraBox),
+//   KC_SMTP_HOST, KC_SMTP_PORT (587), KC_SMTP_USER, KC_SMTP_PASSWORD, KC_SMTP_FROM, KC_SMTP_FROM_NAME (SamMeet),
 //   KC_SMTP_STARTTLS (true unless port 465 or 1025), KC_SMTP_SSL (true for port 465), KC_SMTP_REPLY_TO (optional)
 //   IDP_GOOGLE_CLIENT_ID, IDP_GOOGLE_CLIENT_SECRET, IDP_MICROSOFT_CLIENT_ID, IDP_MICROSOFT_CLIENT_SECRET
 import { readFileSync } from 'node:fs';
@@ -71,7 +71,7 @@ export function desiredRealm(env, currentSmtpHost = '') {
       host: env.KC_SMTP_HOST,
       port,
       from: env.KC_SMTP_FROM || '',
-      fromDisplayName: env.KC_SMTP_FROM_NAME || 'DavraBox',
+      fromDisplayName: env.KC_SMTP_FROM_NAME || 'SamMeet',
       starttls: String(env.KC_SMTP_STARTTLS ?? (port !== '465' && port !== '1025')),
       ssl: String(env.KC_SMTP_SSL ?? port === '465'),
     };
