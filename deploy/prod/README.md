@@ -121,6 +121,25 @@ commands: [docs/email-and-social-signin.md](../../docs/email-and-social-signin.m
 See `docs/help-assistant.md`. `.env`: `ANTHROPIC_API_KEY` (empty = FAQ mode), `ASSISTANT_DAILY_USD_CAP`,
 `PLATFORM_OWNER_SUBS`; then `docker compose ... up -d api`.
 
+## Backups
+Daily at 21:30 UTC (02:30 Tashkent) `davrabox-backup.timer` runs `backup.sh`: `pg_dump` of `davra` and `keycloak` (checked with
+`pg_restore --list`), the roles, the `minio-data` volume and `.env` (its keys decrypt files and passcodes), with `SHA256SUMS`,
+into `/opt/davrabox/backups/<UTC time>/` (root only), kept 14 days. Install or update after a change to the script:
+```
+sudo install -m 700 deploy/prod/backup.sh /usr/local/sbin/davrabox-backup
+sudo cp deploy/prod/systemd/davrabox-backup.{service,timer} /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo systemctl enable --now davrabox-backup.timer
+sudo systemctl start davrabox-backup && journalctl -u davrabox-backup -n 20     # a run by hand
+```
+Restore (stop `api` and `keycloak` first; `B` is a backup directory):
+```
+docker compose ... exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force davra && createdb -U "$POSTGRES_USER" davra'
+docker compose ... exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d davra --exit-on-error' < $B/davra.dump
+```
+(the same for `keycloak`; on a new host apply `globals.sql` with `psql` first, put `env` back as `.env`, and unpack
+`minio-data.tar.gz` into the `minio-data` volume). A restore into a throw-away `postgres:17-alpine` container was verified on
+2026-12-16: the same organisation, user, meeting and Keycloak user counts as the live database.
+
 ## Monitoring, alerts and error tracking
 ```
 docker compose --env-file .env -f docker-compose.observability.yml up -d     # Prometheus, Alertmanager (to Telegram), Grafana, GlitchTip, blackbox, node-exporter
@@ -130,7 +149,7 @@ Setup (BotFather, chat id, GlitchTip projects and DSNs, SSH tunnel to Grafana), 
 Validate the configuration with `deploy/prod/observability/check.sh`.
 
 ## Known limits (accepted or open)
-- **No backups** (decision 2026-11-24, to be reviewed after 12 months): losing the volumes loses all data. Volumes: `pgdata`, `minio-data`, `clamav-db`, `caddy-data`.
+- **Backups on the same host only** (daily since 2026-12-16, see Backups above): they cover mistakes and broken upgrades, not losing the host or its disk. An off-site copy is still open.
 - Single host, single instance of each service: no failover.
 - Postgres, MinIO and ClamAV traffic is unencrypted on the internal Docker network.
 - Monitoring and alerting are a separate, optional file (`docker-compose.observability.yml`): see `docs/observability.md`. Its data is not backed up either.

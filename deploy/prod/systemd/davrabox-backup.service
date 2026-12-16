@@ -1,0 +1,20 @@
+# Daily backup of the SamMeet data (see deploy/prod/backup.sh). Install:
+#   sudo install -m 700 deploy/prod/backup.sh /usr/local/sbin/davrabox-backup
+#   sudo cp deploy/prod/systemd/davrabox-backup.{service,timer} /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now davrabox-backup.timer
+[Unit]
+Description=SamMeet daily backup (databases, object store, keys)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/davrabox-backup
+Environment=BACKUP_DIR=/opt/davrabox/backups
+Environment=KEEP_DAYS=14
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+TimeoutStartSec=1800
+NoNewPrivileges=true
+PrivateTmp=true
