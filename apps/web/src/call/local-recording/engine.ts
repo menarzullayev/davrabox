@@ -210,10 +210,21 @@ export class RecordingEngine {
     if (!g) throw new Error('no 2d canvas');
     this.g = g;
     this.mixer = new AudioMixer();
-    this.draw();
-    const video = this.canvas.captureStream(q.fps).getVideoTracks()[0];
-    const tracks = [video, this.mixer.track].filter((t): t is MediaStreamTrack => !!t);
-    this.rec = new MediaRecorder(new MediaStream(tracks), { mimeType: fmt.mime, videoBitsPerSecond: q.videoBps, audioBitsPerSecond: q.audioBps });
+    let tracks: MediaStreamTrack[] = [];
+    try {
+      this.draw();
+      const video = this.canvas.captureStream(q.fps).getVideoTracks()[0];
+      tracks = [video, this.mixer.track].filter((t): t is MediaStreamTrack => !!t);
+      this.rec = new MediaRecorder(new MediaStream(tracks), { mimeType: fmt.mime, videoBitsPerSecond: q.videoBps, audioBitsPerSecond: q.audioBps });
+    } catch (e) {
+      // A recorder that cannot be built (format refused, no capture) must not leave the audio context, the canvas
+      // capture or the sources' "watched" registrations behind.
+      for (const t of tracks) t.stop();
+      this.mixer.close();
+      this.videos.dispose();
+      this.sources.dispose();
+      throw e;
+    }
     this.rec.ondataavailable = (e) => {
       if (!e.data || e.data.size === 0) return;
       this.sink.write(e.data).catch((err: unknown) => this.fail(isDiskFull(err) ? 'disk' : 'write'));
@@ -224,8 +235,13 @@ export class RecordingEngine {
 
   /** Starts recording; chunks of one second are handed to the sink as they are ready. */
   start(): void {
-    this.syncAudio();
-    this.rec.start(1000);
+    try {
+      this.syncAudio();
+      this.rec.start(1000);
+    } catch (e) {
+      this.release();
+      throw e;
+    }
     this.since = performance.now();
     this.ticker.start(this.fps);
   }
@@ -272,13 +288,23 @@ export class RecordingEngine {
       }
       // The last dataavailable is queued before "stop": let its write start, then close.
       await new Promise((r) => setTimeout(r, 0));
-      await this.sink.close();
-      this.mixer.close();
-      this.videos.dispose();
-      this.sources.dispose();
-      for (const t of this.rec.stream.getTracks()) t.stop();
+      try {
+        await this.sink.close();
+      } finally {
+        // Freed also when closing the file (or offering the download) failed.
+        this.release();
+      }
     })();
     return this.stopped;
+  }
+
+  /** Frees the metronome, the mix, the pictures, the sources' registrations and the recorded tracks. */
+  private release(): void {
+    this.ticker.dispose();
+    this.mixer.close();
+    this.videos.dispose();
+    this.sources.dispose();
+    for (const t of this.rec.stream.getTracks()) t.stop();
   }
 
   private fail(kind: EngineError): void {

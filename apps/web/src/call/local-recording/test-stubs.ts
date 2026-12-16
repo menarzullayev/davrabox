@@ -70,7 +70,11 @@ export class FakeStream {
 
 export class FakeAudioContext {
   static sources: string[] = [];
+  static last: FakeAudioContext | null = null;
   closed = false;
+  constructor() {
+    FakeAudioContext.last = this;
+  }
   private out = new FakeStream([new FakeTrack('mix', 'audio')]);
   createMediaStreamDestination() {
     return { stream: this.out };
@@ -113,6 +117,7 @@ export function stubMedia() {
   const g = fake2d();
   FakeRecorder.last = null;
   FakeAudioContext.sources = [];
+  FakeAudioContext.last = null;
   vi.stubGlobal('MediaRecorder', FakeRecorder);
   vi.stubGlobal('AudioContext', FakeAudioContext);
   vi.stubGlobal('MediaStream', FakeStream);

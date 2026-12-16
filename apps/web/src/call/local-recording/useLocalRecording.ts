@@ -73,6 +73,9 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const opts = useRef(o);
   opts.current = o;
+  // Bumped when the call is left or the room goes away: a start still waiting for the file picker or the consent flag
+  // must not begin recording a call that is already over.
+  const gen = useRef(0);
 
   // What the others say (data channel) and what the server wrote (room metadata).
   const [live, setLive] = useState<Map<string, RecWire>>(new Map());
@@ -94,7 +97,11 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
       stateRef.current = 'stopping';
       send('off');
       void Promise.resolve(flag('off')).catch(() => undefined);
-      await e.stop();
+      try {
+        await e.stop();
+      } catch {
+        why ??= 'write'; // closing the file or offering the download failed; everything else is freed by stop()
+      }
       engine.current = null;
       dispatch('stopped');
       stateRef.current = 'idle';
@@ -110,10 +117,13 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
     if (!room || !support || stateRef.current !== 'idle' || !opts.current.allowed) return;
     dispatch('start');
     stateRef.current = 'starting';
+    const myGen = gen.current;
+    const gone = () => gen.current !== myGen || !opts.current.allowed;
     const name = recordingFileName(opts.current.title, new Date(), support.ext);
     // The picker first, while the click still counts as a user gesture.
     const sink = await openSink(name, support.mime).catch(() => null);
-    if (!sink) {
+    if (!sink || gone()) {
+      await sink?.abort();
       dispatch('fail');
       stateRef.current = 'idle';
       return;
@@ -130,6 +140,13 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
         return;
       }
       // Any other failure (network): the data channel still tells everyone, so recording goes on.
+    }
+    if (gone()) {
+      await sink.abort();
+      void Promise.resolve(flag('off')).catch(() => undefined);
+      dispatch('fail');
+      stateRef.current = 'idle';
+      return;
     }
     try {
       const q = pickQuality(hardware());
@@ -246,7 +263,13 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
   }, [state]);
 
   // Leaving the call (or the room going away): the recording stops and the file is finished.
-  useEffect(() => () => void finishRef.current(), [room]);
+  useEffect(
+    () => () => {
+      gen.current++;
+      void finishRef.current();
+    },
+    [room],
+  );
 
   const e = engine.current;
   const elapsedMs = e?.elapsedMs ?? 0;
