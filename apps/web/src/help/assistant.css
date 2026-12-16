@@ -26,6 +26,11 @@
     .as-launch { min-width: var(--target-coarse); min-height: var(--target-coarse); width: var(--target-coarse); height: var(--target-coarse); padding: 0; inset-inline-end: max(var(--space-2), env(safe-area-inset-right, 0rem)); }
   }
 
+  /* Toasts sit bottom-right like the launcher and covered it while they showed: they rise above it instead. */
+  @media (min-width: 640px) {
+    body:has(.as-launch:not([data-away])) .dx-toasts { bottom: calc(env(safe-area-inset-bottom, 0rem) + var(--space-4) + 3.5rem); }
+  }
+
   .as-panel {
     position: fixed; z-index: var(--z-overlay); box-sizing: border-box;
     inset: auto var(--space-4) calc(env(safe-area-inset-bottom, 0rem) + var(--space-4) + 3.5rem) auto;

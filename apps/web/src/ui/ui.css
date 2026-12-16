@@ -181,6 +181,7 @@
     bottom: 0;
     box-sizing: border-box;
     max-height: 70vh;
+    max-height: 70dvh; /* the visible height on phones (with the browser bars shown), not the tallest possible one */
     display: grid;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom, 0rem));
@@ -198,7 +199,7 @@
   .dx-sheet__scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
   .dx-sheet--panel .dv-pop { width: 100%; padding: 0; }
   .dx-sheet__title { padding: 0 var(--space-3); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-muted); }
-  .dx-sheet .dx-listbox { max-height: 55vh; }
+  .dx-sheet .dx-listbox { max-height: 55vh; max-height: 55dvh; }
   .dx-sheet .dx-option { min-height: var(--target-touch); font-size: var(--text-base); }
   /* ---- Date and time chooser (DateTimePicker) ---------------------------------------------------------------- */
   .dx-dtp { display: grid; gap: var(--space-2); padding: var(--space-2); min-width: min(22rem, 100%); }
@@ -380,7 +381,8 @@
     color: var(--text);
     box-shadow: var(--shadow-3);
     width: min(520px, calc(100vw - 32px));
-    max-height: min(86vh, 720px);
+    max-height: min(86vh, 45rem);
+    max-height: min(86dvh, 45rem);
     overflow: hidden;
   }
   .dx-dialog[open] { display: flex; flex-direction: column; animation: dx-dialog-in var(--dur-3) var(--ease-out); }

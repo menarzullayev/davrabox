@@ -54,6 +54,8 @@ function boxStyle(rect: Rect): CSSProperties {
     height: rect.h,
     transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`,
     ['--tw' as string]: `${rect.w}px`,
+    // The tile's left edge in the stage: a ring tile's centred name label is kept inside the stage with it (call.css).
+    ['--tx' as string]: `${rect.x}px`,
     ['--tm' as string]: `${m}px`,
   };
 }
