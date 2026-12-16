@@ -73,7 +73,7 @@ export function signupErrorKey(status: number, code?: string): Key {
   return 'lnSuErrGeneric';
 }
 
-/** The organisation name offered when the field is left empty (decision 3): "<name> jamoasi" / "Команда <name>" / "<name>'s team". */
+/** The organisation's starting name, from the person's name ("<name> jamoasi" / "Команда <name>" / "<name>'s team"); an admin renames it in the admin console. */
 export function suggestOrgName(lang: Lang, name: string): string {
   const n = name.trim().replace(/\s+/g, ' ');
   if (!n) return '';
@@ -82,7 +82,7 @@ export function suggestOrgName(lang: Lang, name: string): string {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type Phase = 'idle' | 'solving' | 'sending' | 'done';
-type FieldErrors = Partial<Record<'name' | 'email' | 'password' | 'org', Key>>;
+type FieldErrors = Partial<Record<'name' | 'email' | 'password', Key>>;
 
 /** Real features only (decision 6): what the trial gives, shown next to the form (under it on phones). */
 const VALUE: Array<{ icon: ReactNode; key: Key }> = [
@@ -95,13 +95,13 @@ const VALUE: Array<{ icon: ReactNode; key: Key }> = [
   { icon: <IconGlobe size={20} />, key: 'lnSuV7' },
 ];
 
-/** Trial sign-up: one page, name / email / password and an optional organisation name, plus Google and Microsoft. */
+/** Trial sign-up: one page, name / email / password, plus Google and Microsoft. The organisation is named after the person (owner decision 2026-12-16: no name field, rename later in the admin console). */
 export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
   const { lang, setLang, theme, setTheme } = usePrefs('lnSuTitle');
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<Key | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [values, setValues] = useState({ org: '', name: '', email: '', password: '' });
+  const [values, setValues] = useState({ name: '', email: '', password: '' });
   const [providers, setProviders] = useState<SocialProvider[]>([]);
   const busy = useRef(false);
 
@@ -118,12 +118,11 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
     setError(null);
     setFieldErrors((f) => ({ ...f, [k]: undefined }));
   };
-  const suggestion = suggestOrgName(lang, values.name);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy.current) return;
-    const v = { org: values.org.trim(), name: values.name.trim(), email: values.email.trim(), password: values.password };
+    const v = { name: values.name.trim(), email: values.email.trim(), password: values.password };
     // Rules are shown only when they are broken (decision 3), next to the field that broke them.
     const errs: FieldErrors = {};
     if (v.name.length < 1) errs.name = 'lnSuErrName';
@@ -132,7 +131,6 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
     else if (v.password.length > 128) errs.password = 'lnSuPasswordMax';
     else if (v.password.toLowerCase() === v.email.toLowerCase()) errs.password = 'lnSuPasswordNotEmail';
     else if (weakPassword(v.password)) errs.password = 'lnSuPasswordWeak';
-    if (v.org.length === 1) errs.org = 'lnSuErrOrg';
     setFieldErrors(errs);
     if (Object.keys(errs).length) {
       setError(null);
@@ -146,7 +144,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
       if (challenge.status !== 200) throw new HttpFailure(challenge.status, codeOf(challenge.body));
       const altcha = await solveWithTimeout(challenge.body as AltchaChallenge, deps.solve);
       setPhase('sending');
-      const orgName = v.org || suggestOrgName(lang, v.name);
+      const orgName = suggestOrgName(lang, v.name);
       const res = await deps.post('/v1/public/signup', { orgName, name: v.name, email: v.email, password: v.password, altcha, lang });
       if (res.status !== 201) throw new HttpFailure(res.status, codeOf(res.body));
       setPhase('done');
@@ -229,19 +227,6 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
                 disabled={working}
                 error={fe('password')}
                 data-testid="su-password"
-              />
-              <TextField
-                label={tx(lang, 'lnSuOrgName')}
-                optionalText={tx(lang, 'lnSuOptional')}
-                value={values.org}
-                onChange={set('org')}
-                autoComplete="organization"
-                maxLength={80}
-                placeholder={suggestion || undefined}
-                hint={suggestion && !values.org.trim() ? tx(lang, 'lnSuOrgHint', { name: suggestion }) : undefined}
-                disabled={working}
-                error={fe('org')}
-                data-testid="su-org"
               />
               <div className="ln-su__actions">
                 {error ? (

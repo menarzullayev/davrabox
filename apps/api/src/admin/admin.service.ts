@@ -162,6 +162,17 @@ export class AdminService {
     });
   }
 
+  /** Renames the caller's organization (the slug stays). Returns the overview's org block. */
+  async renameOrganization(actor: AuthedUser, name: string) {
+    return withTenant(this.pool, actor.orgId, async (c) => {
+      const before = await c.query('SELECT name FROM organizations');
+      const r = await c.query('UPDATE organizations SET name = $1 RETURNING name, slug', [name]);
+      if (!r.rowCount) throw new AdminError(404, 'organization not found');
+      if (before.rows[0]?.name !== name) await this.audit(c, actor, 'admin.org.rename', r.rows[0].slug as string);
+      return { name: r.rows[0].name as string, slug: r.rows[0].slug as string };
+    });
+  }
+
   // --- users -----------------------------------------------------------------------------------------------
 
   async listUsers(actor: AuthedUser, input: ListUsersInput) {

@@ -78,7 +78,7 @@
 .adm .sec-lead { margin: 0 0 var(--space-3); }
 .adm .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); margin: 0; }
 .adm .sec-head:has(> .ov-org) { justify-content: flex-start; align-items: baseline; }
-.adm .ov-org { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--text-muted); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
+.adm .ov-org { display: inline-flex; align-items: center; gap: var(--space-1); margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--text-muted); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
 .adm .ov-meter { display: block; inline-size: 100%; block-size: 0.375rem; margin-top: var(--space-3); border: 0; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; -webkit-appearance: none; appearance: none; accent-color: var(--accent); }
 .adm .ov-meter::-webkit-progress-bar { border-radius: inherit; background: var(--surface-3); }
 .adm .ov-meter::-webkit-progress-value { border-radius: inherit; background: var(--accent); }

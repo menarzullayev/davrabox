@@ -1,9 +1,9 @@
-import { Button, ButtonLink, IconPlus, IconSettings, IconShieldCheck, IconUsers } from '../ui';
+import { Button, ButtonLink, IconButton, IconEdit, IconPlus, IconSettings, IconShieldCheck, IconUsers, TextField } from '../ui';
 import { OPEN_INVITE } from './helpers';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import type { Overview as OverviewData } from './client';
-import { ErrorBox, tf, useAdmin } from './ui';
+import { ErrorBox, Modal, Status, tf, useAdmin } from './ui';
 import { Alert } from '../ui';
 
 /** Seats at or above this share of the limit are flagged. */
@@ -18,10 +18,52 @@ function Go({ to, children }: { to: string; children: React.ReactNode }) {
   );
 }
 
+/** Renames the organization (the sign-up no longer asks for a name, so this is where the real one is set). */
+function OrgRenameDialog({ name: current, onClose, onSaved }: { name: string; onClose: () => void; onSaved: (org: OverviewData['org']) => void }) {
+  const { client, lang, report } = useAdmin();
+  const [name, setName] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = name.trim().replace(/\s+/g, ' ');
+    if (n === current) {
+      onClose();
+      return;
+    }
+    if (n.length < 2) {
+      setErr(t(lang, 'admOrgNameShort'));
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      onSaved(await client.renameOrganization(n));
+    } catch (x) {
+      setErr(t(lang, report(x)));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={t(lang, 'admOrgRename')} onClose={onClose} escape={!busy}>
+      <form onSubmit={(e) => void submit(e)} className="form">
+        <TextField label={t(lang, 'admOrgName')} hint={t(lang, 'admOrgNameHint')} required minLength={2} maxLength={80} autoComplete="organization" value={name} onChange={(e) => setName(e.target.value)} data-testid="ov-org-name" />
+        <ErrorBox text={err} />
+        <div className="modal-actions">
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
+          <Button type="submit" variant="primary" loading={busy} data-testid="ov-org-save">{t(lang, 'admSave')}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export function Overview() {
   const { client, lang, report } = useAdmin();
   const [data, setData] = useState<OverviewData | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [msg, setMsg] = useState('');
 
   const load = useCallback(async () => {
     setErr(null);
@@ -59,8 +101,25 @@ export function Overview() {
       {/* The organization's name sits beside the heading (no card of its own); its technical slug stays out of a manager's way. */}
       <div className="sec-head">
         <h2 id="sec-overview" className="sec-title">{t(lang, 'admOverview')}</h2>
-        {data && <p className="ov-org" data-testid="ov-org">{data.org.name}</p>}
+        {data && (
+          <p className="ov-org">
+            <span data-testid="ov-org">{data.org.name}</span>
+            <IconButton label={t(lang, 'admOrgRename')} icon={<IconEdit size={16} />} size="sm" onClick={() => setRenaming(true)} data-testid="ov-org-rename" />
+          </p>
+        )}
       </div>
+      <Status text={msg} />
+      {renaming && data && (
+        <OrgRenameDialog
+          name={data.org.name}
+          onClose={() => setRenaming(false)}
+          onSaved={(org) => {
+            setData({ ...data, org });
+            setRenaming(false);
+            setMsg(tf(lang, 'admOrgRenamed', { name: org.name }));
+          }}
+        />
+      )}
       <ErrorBox text={err} />
       {err && <Button onClick={() => void load()}>{t(lang, 'admRetry')}</Button>}
       {!data && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}

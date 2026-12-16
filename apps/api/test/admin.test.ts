@@ -157,6 +157,7 @@ describe('access control', () => {
     ['PATCH', '/v1/admin/departments/00000000-0000-4000-8000-000000000000', { name: 'Nope' }],
     ['DELETE', '/v1/admin/departments/00000000-0000-4000-8000-000000000000'],
     ['GET', '/v1/admin/policies'],
+    ['PATCH', '/v1/admin/organization', { name: 'Nope Org' }],
     ['PUT', '/v1/admin/policies', { requirePasscode: true, waitingRoomDefault: true, maxParticipants: 10, requireTotp: false }],
   ];
 
@@ -518,6 +519,25 @@ describe('users: update', () => {
   it('a malformed id is 404, not 500', async () => {
     expect((await api('PATCH', '/v1/admin/users/not-a-uuid', adminA.token, { disabled: false })).status).toBe(404);
     expect((await api('PATCH', "/v1/admin/users/1'%20OR%20'1'='1", adminA.token, { disabled: false })).status).toBe(404);
+  });
+});
+
+describe('organization name', () => {
+  it('an admin renames the organization: trimmed, audited, slug unchanged, only their own organization', async () => {
+    const before = (await api('GET', '/v1/admin/overview', adminB.token)).body.org;
+    const r = await api('PATCH', '/v1/admin/organization', adminA.token, { name: `  Acme Ltd ${sfx} ` });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ name: `Acme Ltd ${sfx}`, slug: slugs.a });
+    expect((await api('GET', '/v1/admin/overview', adminA.token)).body.org).toEqual({ name: `Acme Ltd ${sfx}`, slug: slugs.a });
+    expect((await api('GET', '/v1/admin/overview', adminB.token)).body.org).toEqual(before);
+    const row = await owner.query("SELECT target FROM audit_log WHERE org_id = $1 AND action = 'admin.org.rename' ORDER BY id DESC LIMIT 1", [adminA.orgId]);
+    expect(row.rows[0]?.target).toBe(slugs.a);
+  });
+
+  it('rejects a name that is too short, too long, has control characters or extra fields', async () => {
+    for (const body of [{ name: ' x ' }, { name: 'y'.repeat(81) }, { name: 'Bad\u0007Name' }, { name: 'Good Name', slug: 'other' }, {}]) {
+      expect((await api('PATCH', '/v1/admin/organization', adminA.token, body)).status).toBe(400);
+    }
   });
 });
 

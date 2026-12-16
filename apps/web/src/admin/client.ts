@@ -233,6 +233,7 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn: Fetc
 
   return {
     overview: () => call<Overview>('/v1/admin/overview'),
+    renameOrganization: (name: string) => call<Overview['org']>('/v1/admin/organization', { method: 'PATCH', body: { name } }),
     listUsers: (p: UserListFilters & { limit?: number; cursor?: string | null }) =>
       call<Page<AdminUser>>(
         `/v1/admin/users${buildQuery({ search: p.search?.trim(), role: p.role, status: p.status, department: p.department, limit: p.limit, cursor: p.cursor })}`,

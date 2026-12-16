@@ -65,6 +65,7 @@ const listSchema = z.object({
   cursor: z.string().max(200).refine(noControl).optional(),
 });
 const departmentSchema = z.object({ name: z.string().trim().min(1).max(80).refine(noControl) }).strict();
+const orgNameSchema = z.object({ name: z.string().trim().min(2).max(80).refine(noControl) }).strict();
 
 type Request = { user: AuthedUser };
 
@@ -89,6 +90,11 @@ export class AdminController {
   @Get('overview')
   overview(@Req() req: Request) {
     return wrap(this.svc.overview(req.user));
+  }
+
+  @Patch('organization')
+  renameOrganization(@Req() req: Request, @Body() body: unknown) {
+    return wrap(this.svc.renameOrganization(req.user, parse(orgNameSchema, body).name));
   }
 
   @Get('users')
