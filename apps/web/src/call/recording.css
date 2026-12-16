@@ -20,7 +20,14 @@
     background: var(--danger);
     animation: dv-rec-pulse 1.6s ease-in-out infinite;
   }
-  .dv-rec__text { color: var(--text); }
+  .dv-rec__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  /* A narrow top bar: the badge (with the recorder's names) and the meeting title share the room and both shorten with an
+     ellipsis, instead of the badge squeezing the title down to two letters. The title gives way first (the badge is the
+     consent notice); both keep a readable minimum. */
+  .dv-topbar .dv-top-right { flex-shrink: 1; min-width: 0; }
+  .dv-topbar .dv-rec { flex-shrink: 1; min-width: 5rem; }
+  .dv-topbar:has(.dv-rec) .dv-title { flex-shrink: 4; min-width: 4.5rem; }
+  .dv-rec__dot { flex: none; }
   @keyframes dv-rec-pulse {
     0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--danger-soft); }
     50% { opacity: 0.55; box-shadow: 0 0 0 0.3rem var(--danger-soft); }

@@ -195,6 +195,9 @@ export function CallView(p: CallViewProps) {
               )}
             </div>
           ) : null}
+          {/* Notices and the waiting-room requests share one floating row: side by side when the stage is wide enough, one
+              under the other when not, so the requests card can never sit on an error or its Dismiss button. */}
+          <div className="dv-overlays">
           <div className="dv-notices">
             {p.error ? (
               <Alert tone="danger" className="error dv-notice" onDismiss={p.onDismissError} dismissLabel={t(lang, 'uiDismiss')}>
@@ -221,6 +224,7 @@ export function CallView(p: CallViewProps) {
             {p.notices}
           </div>
           {p.manage && p.panel !== 'people' ? <RequestsTray lang={lang} requests={p.requests} onDecide={p.onDecide} /> : null}
+          </div>
           </div>
         </main>
         {p.panel === 'chat' ? <ChatPanel lang={lang} {...p.chat} blocked={p.chat.blocked ?? (p.connected ? undefined : t(lang, 'uiConnecting'))} others={others} onClose={closePanel} /> : null}

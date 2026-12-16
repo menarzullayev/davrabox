@@ -91,7 +91,7 @@ const openPanels: HTMLElement[] = [];
 export function Popover({ open, anchorRef, onClose, align = 'start', role, matchAnchorWidth, sheet, children, ...aria }: PopoverProps) {
   const asSheet = useNarrowSheet(Boolean(sheet));
   const panel = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number; minWidth?: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number; minWidth?: number } | null>(null);
   const isTop = useEscapeLayer(open);
   useBackLayer(open, onClose);
 
@@ -105,9 +105,16 @@ export function Popover({ open, anchorRef, onClose, align = 'start', role, match
       const p = panel.current;
       if (!a || !p) return;
       const r = a.getBoundingClientRect();
-      const { left, top } = computePlacement(r, { width: p.offsetWidth, height: p.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, align);
-      // Never taller than the room left under its top edge: a long list in a short window scrolls inside the panel.
-      setPos({ left, top, maxHeight: Math.max(120, window.innerHeight - top - 8), ...(matchAnchorWidth ? { minWidth: r.width } : {}) });
+      // The content's own height, not the box capped by an earlier max-height: a panel that grew must be placed again.
+      const height = Math.max(p.offsetHeight, p.scrollHeight);
+      const vh = window.innerHeight;
+      const { left, top, side } = computePlacement(r, { width: p.offsetWidth, height }, { width: window.innerWidth, height: vh }, align);
+      const minWidth = matchAnchorWidth ? { minWidth: r.width } : {};
+      // Above the anchor (the call's control bar, a field low on the page): pinned by its bottom edge, so a panel that grows
+      // (a section opened inside it) grows upwards and never over its own anchor; never taller than the room above it.
+      if (side === 'top') setPos({ left, bottom: vh - (r.top - 6), maxHeight: Math.max(120, r.top - 6 - 8), ...minWidth });
+      // Below: never taller than the room left under its top edge, so a long list in a short window scrolls inside the panel.
+      else setPos({ left, top, maxHeight: Math.max(120, vh - top - 8), ...minWidth });
     };
     place();
     window.addEventListener('resize', place);

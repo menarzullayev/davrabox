@@ -107,6 +107,8 @@
     gap: 0;
     padding: 0;
     overflow: hidden;
+    /* The ring's name labels measure the stage width (cqw) to stay inside it. */
+    container-type: inline-size;
     grid-template-columns: none;
     grid-auto-rows: auto;
   }
@@ -216,7 +218,14 @@
   .dv-stage .label .mk-net rect.off { fill: currentColor; opacity: 0.35; }
   .dv-stage .label .mk-cohost { color: var(--gold); }
   .dv-stage .label .mk-speaking { color: var(--gold); flex: none; }
-  .tile[data-shape='circle'] .label { left: 50%; transform: translateX(-50%); bottom: -6px; max-width: max(94%, 168px); }
+  /* Centred under the circle and wider than it, but never past the stage's edges (a long name on a ring tile at the side
+     ran off the screen, or under the open side panel): at most twice the distance from the tile's centre to the nearer edge. */
+  .tile[data-shape='circle'] .label {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: -6px;
+    max-width: min(max(94%, 168px), calc(2 * (var(--tx, 0rem) + var(--tw) / 2) - var(--space-2)), calc(2 * (100cqw - var(--tx, 0rem) - var(--tw) / 2) - var(--space-2)));
+  }
   .tile[data-size='sm'] .label { padding: 2px 7px; font-size: 11px; }
   /* Tiny tiles keep only the markers visible; the name stays in the DOM (and in the group's accessible name). */
   .tile[data-size='xs'] .label { padding: 2px 4px; bottom: 2px; }
@@ -328,31 +337,42 @@
   .dv-connect-failed__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 
   /* ---- notices and waiting-room requests ------------------------------------------------------------------- */
-  .dv-notices {
+  /* One floating row for the notices (centred) and the requests card (at the end): side by side while both fit, the card
+     wraps under the notices when they do not. Neither can cover the other. */
+  .dv-overlays {
     position: absolute;
-    top: 12px;
-    left: 50%;
-    z-index: 20;
-    display: grid;
+    top: var(--space-3);
+    inset-inline: var(--space-3);
+    z-index: 25;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: center;
     gap: var(--space-2);
-    width: min(520px, calc(100% - 24px));
-    transform: translateX(-50%);
     pointer-events: none;
   }
+  .dv-notices {
+    display: grid;
+    flex: 0 1 520px;
+    gap: var(--space-2);
+    min-width: min(100%, 18rem);
+    margin-inline: auto;
+    pointer-events: none;
+  }
+  .dv-notices:empty { display: none; }
   .dv-notices > * { pointer-events: auto; }
   .dv-notice { margin: 0; box-shadow: var(--shadow-2); }
   .dv-share-note .dx-alert__body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
   .dv-share-note__actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
   .dv-requests {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 25;
     display: grid;
+    flex: none;
     gap: var(--space-2);
     box-sizing: border-box;
-    width: min(360px, calc(100% - 24px));
+    width: min(360px, 100%);
     margin: 0;
+    margin-inline-start: auto;
+    pointer-events: auto;
     padding: var(--space-3);
     border: 1px solid var(--gold-ring);
     border-radius: var(--radius-lg);
@@ -596,6 +616,12 @@
     .dv-toolbar .dv-ctl { width: auto; min-width: 4rem; --btn-px: var(--space-1); }
     .dv-toolbar .dv-ctl[data-variant='danger'] { width: auto; min-width: 4.75rem; }
   }
+  /* Tablets show icons only (no names under them): eleven 4rem controls were wider than a 768 px screen and Microphone and
+     Leave were cut off at the edges. Icon-sized controls keep the whole bar on screen. */
+  @media (min-width: 640px) and (max-width: 959px) {
+    .dv-toolbar .dv-ctl { min-width: 2.75rem; }
+    .dv-toolbar .dv-ctl[data-variant='danger'] { min-width: 3.5rem; }
+  }
 
   .dv-reactions { display: flex; gap: var(--space-1); padding: 2px; }
   .dv-emoji {
@@ -721,8 +747,8 @@
     .dv-lock__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .dv-pill { padding: 0 8px; }
     .dv-lock.dx-btn { min-width: var(--target-coarse); height: var(--target-coarse); padding: 0 8px; }
-    /* Phones: under the top bar, so the controls and the name labels at the bottom of the tiles stay visible. */
-    .dv-requests { top: 12px; bottom: auto; right: 12px; left: 12px; width: auto; }
+    /* Phones: under the top bar (with the notices), so the controls and the name labels at the bottom of the tiles stay visible. */
+    .dv-requests { width: 100%; }
     .dv-request { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   }
   @media (max-width: 440px) {
