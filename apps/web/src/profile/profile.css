@@ -33,6 +33,8 @@
   .ms-head > .dx-field { flex: 0 1 18rem; }
   .ms-head .dx-field__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ms-group { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+  /* A legend is not a grid item, so the group's gap does not reach it: the space under the heading is set here. */
+  .ms-group > legend { margin-bottom: var(--space-2); }
   /* My settings: the items sit two a row where there is room. */
   .ms:not(.ms--admin) .ms-group { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
   @container st (min-width: 40rem) { .ms:not(.ms--admin) .ms-group { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

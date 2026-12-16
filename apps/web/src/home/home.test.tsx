@@ -582,14 +582,12 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     expect(screen.getAllByRole('button', { name: /Sign out|Chiqish|Выйти/ })).toHaveLength(1);
   });
 
-  it('sign out asks first: a stray tap on the icon does not end the session (decision 40)', () => {
+  it('sign out is immediate: no extra "are you sure" step (signing in again is cheap)', () => {
     const onSignOut = vi.fn();
     render(<HomeScreen {...props({ lang: 'en', onSignOut })} />);
     fireEvent.click(screen.getByTestId('signout'));
-    expect(onSignOut).not.toHaveBeenCalled();
-    expect(screen.getByText('Sign out of SamMeet?')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('signout-confirm'));
     expect(onSignOut).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('waiting: [data-testid=waiting]', () => {

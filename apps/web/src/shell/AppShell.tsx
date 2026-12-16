@@ -105,7 +105,6 @@ export function AppShell(props: AppShellProps) {
   const { lang, current } = props;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [more, setMore] = useState(false);
-  const [confirmOut, setConfirmOut] = useState(false); // a stray tap on the icon must not end the session (decision 40)
   // Settings has four tabs (Profile, Meeting, Devices, Appearance) and the Library two: the one panel item stays lit for each.
   // A new section is a new page for assistive technology: its title in the browser tab, and focus moves to its content
   // (not on the first render: the page has just loaded and the browser already starts at the top).
@@ -142,7 +141,7 @@ export function AppShell(props: AppShellProps) {
             ) : null}
             <OrgSwitcherSlot lang={lang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
-            <Button variant="ghost" size="sm" icon={<IconLogout size={18} />} className="hm-signout" onClick={() => setConfirmOut(true)} data-testid="signout">
+            <Button variant="ghost" size="sm" icon={<IconLogout size={18} />} className="hm-signout" onClick={props.onSignOut} data-testid="signout">
               <span className="hm-signout__label">{t(lang, 'signOut')}</span>
             </Button>
           </div>
@@ -233,22 +232,6 @@ export function AppShell(props: AppShellProps) {
             {t(lang, 'shMore')}
           </Button>
         </nav>
-        <Dialog
-          open={confirmOut}
-          onClose={() => setConfirmOut(false)}
-          closeLabel={t(lang, 'uiClose')}
-          title={t(lang, 'shSignOutAsk')}
-          footer={
-            <>
-              <Button variant="ghost" onClick={() => setConfirmOut(false)}>
-                {t(lang, 'cancel')}
-              </Button>
-              <Button variant="danger" onClick={props.onSignOut} data-testid="signout-confirm">
-                {t(lang, 'signOut')}
-              </Button>
-            </>
-          }
-        />
         <Dialog open={more} onClose={() => setMore(false)} closeLabel={t(lang, 'uiClose')} title={t(lang, 'shMoreTitle')}>
           <ul className="sh-more" data-testid="more-sheet">
             <li>

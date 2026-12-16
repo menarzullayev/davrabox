@@ -61,7 +61,7 @@
   :root[data-style='liquid-glass'] .hm-header .dx-btn.hm-signout { --btn-px: 0; flex: none; }
   :root[data-style='liquid-glass'] .hm-header .hm-signout__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The new-meeting card shrinks to its button (the tab bar has New too). */
-  :root[data-style='liquid-glass'] .hm-new { padding: var(--space-2); gap: 0; }
+  :root[data-style='liquid-glass'] .hm-new { padding: var(--space-2); gap: var(--space-2); }
   :root[data-style='liquid-glass'] .hm-new > .hm-card__title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   :root[data-style='liquid-glass'] .hm-main { padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
   :root[data-style='liquid-glass'] .hm-greeting { font-size: clamp(1.625rem, 1.2rem + 2vw, var(--text-3xl)); line-height: 1.12; }
