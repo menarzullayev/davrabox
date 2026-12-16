@@ -84,29 +84,6 @@ services:
     mem_limit: 1g
     cpus: 2
 
-  # Meeting recording. Joins the room as a hidden recorder (headless Chrome + GStreamer) and writes an MP4 to the
-  # `davra-recordings` bucket in MinIO; the API then encrypts it. Needs the shared redis and SYS_ADMIN for the Chrome sandbox.
-  # Room composite at 720p30 needs about 4 CPUs; verified 2026-11-24 (see docs/PROGRESS.md).
-  egress:
-    image: livekit/egress:v1.15.0
-    restart: unless-stopped
-    container_name: davra-egress
-    environment:
-      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
-      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
-      EGRESS_CONFIG_FILE: /etc/egress.yaml
-    volumes:
-      - ./egress.yaml:/etc/egress.yaml:ro
-    cap_add:
-      - SYS_ADMIN
-    shm_size: 1gb
-    depends_on:
-      - redis
-      - livekit
-      - minio
-    mem_limit: 4g
-    cpus: 4
-
   # Local mail catcher for the realm's verification / password-reset emails (dev and staging only; nothing leaves the PC).
   # Keycloak sends to mailpit:1025; the inbox and its API are on http://127.0.0.1:58025 (loopback only), used by onboarding.e2e.mjs.
   # Staging can send real mail instead: put KC_SMTP_* (Brevo) into dev.env and run scripts/keycloak-onboarding.mjs.

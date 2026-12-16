@@ -47,7 +47,6 @@ sudo systemctl daemon-reload && sudo systemctl start davrabox.slice
 ```
 - Start: `docker compose --env-file .env -f docker-compose.yml -f docker-compose.shared-host.yml up -d`. LiveKit restarts until Caddy has the `TURN_HOST` certificate (first start, about a minute).
 - LiveKit reads the TURN certificate only at start, and Caddy renews it 30 days before expiry: restart LiveKit once a month (a systemd timer at a quiet hour; running meetings end).
-- Recording (`egress`) is not started in this variant: `--profile recording` starts it, but it needs about 4 CPUs.
 
 ## Update
 Pick a tag from the Publish workflow (`sha-<commit>` or `vX.Y.Z`), set `DAVRA_TAG` in `.env`, then:
@@ -79,7 +78,7 @@ Full steps for every secret, what breaks, and the incident checklist: `docs/runb
 - Security test record: `docs/security-testing.md`.
 
 ## Meeting recording
-The `egress` service (LiveKit Egress, headless Chrome) records a meeting to the `davra-recordings` bucket in MinIO; the API then envelope-encrypts the file with `FILE_MASTER_KEY` and deletes the plaintext. Only the host, a co-host or an org admin can start, stop, list and download. A room composite recording at 720p30 needs about 4 CPUs and 4 GB of RAM on top of the rest of the stack. Egress reaches LiveKit over the internal network (`ws://livekit:7880`); with `use_external_ip: true` its media connection uses the host's public address, so the host must be able to reach its own public IP (hairpin). Check one 20-second recording after the first deploy.
+Recordings are made in the recorder's browser and saved on their own computer (owner decision 2026-12-15); the server runs no recorder and stores no recording. See `docs/recording.md`.
 
 ## Beta app downloads (`/downloads/`)
 
