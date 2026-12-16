@@ -34,7 +34,8 @@ Create the first organization admin in the Keycloak console (same tunnel, realm 
 For a host that also runs other services (for example one 2-OCPU / 12 GB arm64 VM) and reaches the web through a Cloudflare tunnel.
 Images are multi-arch (linux/amd64 and linux/arm64) from the Publish workflow.
 - `.env`: `SITE_ADDRESS=http://:8088`, `SIGNUP_TRUSTED_PROXY_HOPS=2`, `TURN_HOST=turn.<your domain>` (DNS-only `A` record to the host).
-- Tunnel ingress: `PUBLIC_HOST` -> `http://127.0.0.1:8088`.
+- Tunnel ingress: `PUBLIC_HOST` -> `http://127.0.0.1:8088` (also `www.PUBLIC_HOST`, which Caddy redirects to `PUBLIC_HOST`).
+  Production: tunnel `sammeet` (`/etc/cloudflared/sammeet.yml`, unit `cloudflared-sammeet.service`, its own origin certificate `/etc/cloudflared/sammeet-cert.pem`). The host runs other tunnels with a shared `/etc/cloudflared/config.yml`: always pass `--config /etc/cloudflared/sammeet.yml` and the tunnel id to `cloudflared tunnel route dns`, or the record lands on another tunnel.
 - Firewall (cloud security list and host iptables): **80/tcp** (certificate for `TURN_HOST` only), **443/tcp** (TURN over TLS), **7881/tcp**, **7882/udp**.
 - Resource slice, created once on the host. All containers join it; the other services on the host get twice its CPU weight when both are busy:
 ```
