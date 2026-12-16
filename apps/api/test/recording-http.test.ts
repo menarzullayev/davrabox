@@ -2,14 +2,15 @@ import type { AuthedUser } from '../src/auth/auth.guard.js';
 import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Pool } from 'pg';
 import { AuthGuard, POOL, VERIFIER } from '../src/auth/auth.guard.js';
 import { RECORDING, RecordingController } from '../src/recording/recording.controller.js';
-import { RecordingService, type MediaPort, type ObjectStore } from '../src/recording/recording.service.js';
+import { RecordingService } from '../src/recording/recording.service.js';
+import { platformWrapper } from '../src/files/crypto.js';
+import { MemStore, seedRecording } from './legacy-recording.js';
 import { loadConfig } from '../src/config.js';
 import { MeetingsService } from '../src/meetings/meetings.service.js';
 
@@ -22,34 +23,9 @@ const sfx = Math.random().toString(36).slice(2, 8);
 const slug = `rech-${sfx}`;
 const PLAIN = Buffer.concat([Buffer.from('HTTP-MP4-'), randomBytes(2000)]);
 
-const objects = new Map<string, Buffer>();
-const store: ObjectStore = {
-  ensure: async () => undefined,
-  get: async (k) => Readable.from([objects.get(k)!]),
-  put: async (k, body, len) => {
-    const parts: Buffer[] = [];
-    for await (const p of body) parts.push(p as Buffer);
-    const b = Buffer.concat(parts);
-    if (b.length !== len) throw new Error('length');
-    objects.set(k, b);
-  },
-  delete: async (k) => void objects.delete(k),
-};
-let lastKey = '';
-let ended = false;
-const media: MediaPort = {
-  setRecordingFlag: async () => undefined,
-  startRoomComposite: async (_r, key) => {
-    lastKey = key;
-    return { egressId: 'EG_http' };
-  },
-  stop: async () => {
-    ended = true;
-    objects.set(lastKey, Buffer.from(PLAIN));
-  },
-  status: async () => ({ state: ended ? 'complete' : 'active' }),
-};
-const svc = new RecordingService(pool, { media, store, master: randomBytes(32), settleDelayMs: 20 });
+const master = randomBytes(32);
+const store = new MemStore();
+const svc = new RecordingService(pool, { store, master });
 
 const subs: Record<string, { email: string; role: 'org_admin' | 'member' }> = {
   [`host-${sfx}`]: { email: `host-${sfx}@t.local`, role: 'member' },
@@ -81,7 +57,7 @@ const call = (path: string, who: string | null, method = 'GET') =>
   fetch(base + path, { method, headers: who ? { authorization: `Bearer tok-${who}-${sfx}` } : {} });
 
 let code = '';
-let orgId = '';
+let meetingId = '';
 let hostUser: AuthedUser;
 beforeAll(async () => {
   app = await NestFactory.create(TestModule, { logger: false });
@@ -92,7 +68,7 @@ beforeAll(async () => {
   hostUser = { sub: 'h', email: 'h', name: 'h', orgSlug: slug, role: 'member', orgId: host.rows[0].org_id, userId: host.rows[0].user_id };
   const m = await new MeetingsService(pool, cfg).create(hostUser, { title: 'HTTP' });
   code = m.code;
-  orgId = host.rows[0].org_id;
+  meetingId = m.id;
 });
 afterAll(async () => {
   await app.close();
@@ -103,31 +79,31 @@ afterAll(async () => {
 
 describe('recording HTTP', () => {
   it('every route needs a bearer token', async () => {
-    for (const [path, method] of [[`/v1/meetings/${code}/recording`, 'GET'], [`/v1/meetings/${code}/recording/start`, 'POST'], [`/v1/meetings/${code}/recording/stop`, 'POST'], [`/v1/meetings/${code}/recordings`, 'GET'], ['/v1/recordings/00000000-0000-0000-0000-000000000000/download', 'GET']] as const) {
+    for (const [path, method] of [[`/v1/meetings/${code}/recording/start`, 'POST'], [`/v1/meetings/${code}/recording/stop`, 'POST'], [`/v1/meetings/${code}/recordings`, 'GET'], ['/v1/recordings/00000000-0000-0000-0000-000000000000/download', 'GET']] as const) {
       expect((await call(path, null, method)).status).toBe(401);
     }
   });
 
-  it('a member gets 403 on stop and list; a stranger meeting code is 404; the body leaks no stack', async () => {
-    expect((await call(`/v1/meetings/${code}/recording/stop`, 'mem', 'POST')).status).toBe(403);
+  it('a member gets 403 on the list; the body leaks no stack', async () => {
     const list = await call(`/v1/meetings/${code}/recordings`, 'mem');
     expect(list.status).toBe(403);
     expect(await list.text()).not.toMatch(/at .*\.ts|node_modules/);
   });
 
-  it('server recording is gone: start answers 410 with a clear code for everyone and starts nothing', async () => {
+  it('server recording is gone: start and stop answer 410 with a clear code for everyone', async () => {
     for (const who of ['host', 'mem']) {
-      const r = await call(`/v1/meetings/${code}/recording/start`, who, 'POST');
-      expect(r.status).toBe(410);
-      expect(((await r.json()) as { code: string }).code).toBe('server_recording_removed');
+      for (const op of ['start', 'stop']) {
+        const r = await call(`/v1/meetings/${code}/recording/${op}`, who, 'POST');
+        expect(r.status).toBe(410);
+        expect(((await r.json()) as { code: string }).code).toBe('server_recording_removed');
+      }
     }
+    expect((await call(`/v1/meetings/${code}/recording`, 'host')).status).toBe(404); // the old status route is gone
   });
 
-  it('a recording stored before the switch still stops, downloads as an attachment with the original bytes, and can be deleted', async () => {
-    const { id } = await svc.start(hostUser, code);
-    expect(((await (await call(`/v1/meetings/${code}/recording`, 'host')).json()) as { active: boolean }).active).toBe(true);
-    expect((await call(`/v1/meetings/${code}/recording/stop`, 'host', 'POST')).status).toBe(200);
-    await svc.settleNow(orgId, id);
+  it('a recording stored before the switch downloads as an attachment with the original bytes, and can be deleted', async () => {
+    const { id } = await seedRecording(admin, store, platformWrapper(master), { orgId: hostUser.orgId, meetingId, startedBy: hostUser.userId, plain: PLAIN });
+    expect((await call('/v1/recordings', 'host')).status).toBe(200);
     const dl = await call(`/v1/recordings/${id}/download`, 'host');
     expect(dl.status).toBe(200);
     expect(dl.headers.get('content-disposition')).toMatch(/^attachment; filename=".*\.mp4"/);

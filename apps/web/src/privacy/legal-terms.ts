@@ -38,7 +38,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'You remain responsible for what you say, show and share in a meeting.',
           'A host may record a meeting. Everyone in the meeting sees a recording indicator. If you do not agree to be recorded, leave the meeting. Hosts must make sure they are allowed to record and must follow the rules that apply to them.',
-          'Meetings can be end-to-end encrypted. Then the server cannot read the content, recording and file sharing are switched off, and we cannot recover a lost link key.',
+          'Meetings can be end-to-end encrypted. Then the server cannot read the content, file sharing is switched off (a recording can only be made in a participant’s own browser), and we cannot recover a lost link key.',
         ],
       },
       {
@@ -103,7 +103,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Вы отвечаете за то, что говорите, показываете и передаёте во встрече.',
           'Ведущий может записывать встречу. Все участники видят индикатор записи. Если вы не согласны на запись, покиньте встречу. Ведущие должны убедиться, что вправе записывать, и соблюдать применимые к ним правила.',
-          'Встречи могут быть со сквозным шифрованием. Тогда сервер не может прочитать содержимое, запись и обмен файлами отключены, а потерянный ключ из ссылки мы восстановить не можем.',
+          'Встречи могут быть со сквозным шифрованием. Тогда сервер не может прочитать содержимое, обмен файлами отключён (записать встречу можно только в браузере участника), а потерянный ключ из ссылки мы восстановить не можем.',
         ],
       },
       {
@@ -168,7 +168,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Uchrashuvda aytgan, ko‘rsatgan va ulashgan narsalaringiz uchun siz javobgarsiz.',
           'Boshlovchi uchrashuvni yozib olishi mumkin. Uchrashuvdagi hamma yozuv belgisini ko‘radi. Yozib olinishga rozi bo‘lmasangiz, uchrashuvni tark eting. Boshlovchilar yozib olishga haqlari borligiga ishonch hosil qilishi va o‘ziga tegishli qoidalarga amal qilishi shart.',
-          'Uchrashuvlar uchidan-uchiga shifrlangan (E2EE) bo‘lishi mumkin. Unda server mazmunni o‘qiy olmaydi, yozib olish va fayl almashish o‘chirilgan, yo‘qotilgan havola kalitini esa biz tiklay olmaymiz.',
+          'Uchrashuvlar uchidan-uchiga shifrlangan (E2EE) bo‘lishi mumkin. Unda server mazmunni o‘qiy olmaydi, fayl almashish o‘chirilgan (yozuvni faqat ishtirokchining o‘z brauzerida qilish mumkin), yo‘qotilgan havola kalitini esa biz tiklay olmaymiz.',
         ],
       },
       {

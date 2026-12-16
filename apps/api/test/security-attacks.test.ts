@@ -78,11 +78,9 @@ async function call(method: string, path: string, token: string | null, body?: u
 
 async function boot(env: Record<string, string>): Promise<INestApplication> {
   // The attack suite must never create users in a real identity provider: without the admin client those endpoints answer 503
-  // after validation. Recording is switched on so its endpoints are exercised (nothing is recorded: no media server involved).
+  // after validation. The stored-recording endpoints work whenever the object storage is configured (the server records nothing).
   delete process.env['KEYCLOAK_ADMIN_URL'];
   delete process.env['KEYCLOAK_ADMIN_CLIENT_SECRET'];
-  process.env['RECORDING_ENABLED'] = '1';
-  process.env['RECORDING_S3_ENDPOINT'] = process.env['S3_ENDPOINT'] ?? '';
   Object.assign(process.env, env);
   const { AppModule } = await import('../src/app.module.js'); // after the environment is set
   const a = await NestFactory.create(AppModule, { logger: ['error'], abortOnError: false });
@@ -199,7 +197,7 @@ describe('JWT attacks', () => {
       ['GET', '/v1/meetings'], ['POST', '/v1/meetings'], ['PATCH', `/v1/meetings/${code}`], ['POST', `/v1/meetings/${code}/join`],
       ['GET', `/v1/meetings/${code}/requests`], ['POST', `/v1/meetings/${code}/lock`], ['GET', `/v1/meetings/${code}/cohosts`],
       ['PUT', `/v1/meetings/${code}/files?name=a.txt`], ['GET', `/v1/meetings/${code}/files/${randomUUID()}`],
-      ['GET', `/v1/meetings/${code}/recording`], ['POST', `/v1/meetings/${code}/recording/start`], ['GET', `/v1/recordings/${randomUUID()}/download`],
+      ['GET', '/v1/recordings'], ['POST', `/v1/meetings/${code}/recording/start`], ['GET', `/v1/recordings/${randomUUID()}/download`],
       ['GET', '/v1/admin/overview'], ['GET', '/v1/admin/users'], ['POST', '/v1/admin/users'], ['GET', '/v1/admin/departments'], ['PUT', '/v1/admin/policies'],
       ['GET', '/v1/admin/audit'], ['GET', '/v1/admin/audit/export?format=csv'], ['GET', '/v1/admin/api-keys'], ['GET', '/v1/admin/webhooks'], ['GET', '/v1/admin/kms'],
       ['GET', '/v1/calendar'], ['GET', '/v1/trial'],
@@ -276,7 +274,6 @@ describe('cross-tenant access (IDOR)', () => {
       ['POST', (c) => `/v1/meetings/${c}/lock`, { locked: true }],
       ['GET', (c) => `/v1/meetings/${c}/cohosts`],
       ['GET', (c) => `/v1/meetings/${c}/me`],
-      ['GET', (c) => `/v1/meetings/${c}/recording`],
       ['GET', (c) => `/v1/meetings/${c}/recordings`],
       ['POST', (c) => `/v1/meetings/${c}/recording/local`, { state: 'recording' }],
       ['GET', (c) => `/v1/meetings/${c}/files/${fileA}`],
@@ -310,7 +307,7 @@ describe('cross-tenant access (IDOR)', () => {
   });
 
   it('a plain member of A is refused A\'s recording download, delete and the local recording flag (host side or allowed only); server recording is gone', async () => {
-    expect([403, 404]).toContain((await call('GET', `/v1/recordings/${recordingA}/download`, users.aMember)).status);
+    expect([403, 404, 503]).toContain((await call('GET', `/v1/recordings/${recordingA}/download`, users.aMember)).status);
     expect([403, 404, 503]).toContain((await call('DELETE', `/v1/recordings/${recordingA}`, users.aMember)).status);
     expect([403, 409]).toContain((await call('POST', `/v1/meetings/${codeA}/recording/local`, users.aMember, { state: 'recording' })).status);
     expect((await call('POST', `/v1/meetings/${codeA}/recording/start`, users.aMember, {})).status).toBe(410);

@@ -4,11 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { loadConfig } from '../src/config.js';
 import { MeetingError, MeetingsService } from '../src/meetings/meetings.service.js';
-import { RecordingService, type EgressState, type MediaPort, type ObjectStore } from '../src/recording/recording.service.js';
+import { platformWrapper } from '../src/files/crypto.js';
+import { RecordingService } from '../src/recording/recording.service.js';
 import type { AuthedUser } from '../src/auth/auth.guard.js';
+import { MemStore, seedRecording } from './legacy-recording.js';
 
-// Integration: the recording API against real Postgres (RLS). LiveKit Egress and the object store are faked, so no
-// media server is touched; the fakes record every call, which is how the "nothing was started" cases are proven.
+// Integration: the stored (legacy) recordings against real Postgres (RLS). The server records nothing any more; the object
+// store is faked and the recordings are seeded the way the old server recorder left them (legacy-recording.ts).
 const cfg = loadConfig();
 const adminUrl = process.env.MIGRATE_DATABASE_URL;
 if (!adminUrl) throw new Error('MIGRATE_DATABASE_URL is required for tests');
@@ -21,63 +23,8 @@ const slugB = `rec-b-${sfx}`;
 const master = randomBytes(32);
 const PLAIN = Buffer.concat([Buffer.from('RAW-MP4-MARKER-'), randomBytes(5000)]);
 
-class MemStore implements ObjectStore {
-  objects = new Map<string, Buffer>();
-  async ensure(): Promise<void> {}
-  async get(key: string): Promise<Readable> {
-    const o = this.objects.get(key);
-    if (!o) throw new Error('NoSuchKey');
-    return Readable.from([o]);
-  }
-  async put(key: string, body: Readable, length: number): Promise<void> {
-    const parts: Buffer[] = [];
-    for await (const p of body) parts.push(p as Buffer);
-    const all = Buffer.concat(parts);
-    if (all.length !== length) throw new Error('length mismatch');
-    this.objects.set(key, all);
-  }
-  async delete(key: string): Promise<void> {
-    this.objects.delete(key);
-  }
-}
-
-class FakeMedia implements MediaPort {
-  started: Array<{ room: string; key: string }> = [];
-  stopped: string[] = [];
-  meta: Array<{ room: string; on: boolean }> = [];
-  failStart: Error | null = null;
-  failMeta = false;
-  state: EgressState = 'active';
-  constructor(private readonly store: MemStore) {}
-  async setRecordingFlag(room: string, on: boolean): Promise<void> {
-    if (this.failMeta && on) throw new Error('metadata update failed');
-    this.meta.push({ room, on });
-  }
-  async startRoomComposite(room: string, key: string): Promise<{ egressId: string }> {
-    if (this.failStart) throw this.failStart;
-    this.started.push({ room, key });
-    return { egressId: `EG_${this.started.length}_${sfx}` };
-  }
-  async stop(): Promise<void> {
-    this.stopped.push('x');
-    this.state = 'complete';
-    const last = this.started[this.started.length - 1]!;
-    this.store.objects.set(last.key, Buffer.from(PLAIN)); // Egress uploads the finished file
-  }
-  async status(): Promise<{ state: EgressState }> {
-    return { state: this.state };
-  }
-  reset() {
-    this.started = [];
-    this.stopped = [];
-    this.meta = [];
-    this.state = 'active';
-  }
-}
-
 const store = new MemStore();
-const media = new FakeMedia(store);
-const rec = new RecordingService(pool, { media, store, master, settleDelayMs: 20 });
+const rec = new RecordingService(pool, { store, master });
 
 async function mkUser(slug: string, sub: string, role: 'org_admin' | 'member'): Promise<AuthedUser> {
   const r = await pool.query('SELECT org_id, user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slug, slug, sub, `${sub}@t.local`, sub, role]);
@@ -116,194 +63,47 @@ afterAll(async () => {
   await admin.end();
 });
 
-const meeting = async (e2ee = false) => {
-  const m = await meetings.create(host, { title: 'REC' });
-  if (e2ee) await admin.query('UPDATE meetings SET e2ee = true WHERE id = $1', [m.id]);
-  return m as { id: string; code: string };
-};
-const fresh = () => {
-  media.reset();
-  store.objects.clear();
-};
+const meeting = async () => (await meetings.create(host, { title: 'REC' })) as { id: string; code: string };
+const stored = async (m: { id: string }, status: 'ready' | 'failed' | 'active' = 'ready') =>
+  seedRecording(admin, store, platformWrapper(master), { orgId: host.orgId, meetingId: m.id, startedBy: host.userId, plain: PLAIN, status });
 
-describe('recording: who may record', () => {
-  it('a plain member cannot start: 403, an audit row, and nothing is started or flagged', async () => {
-    fresh();
+describe('stored recordings: list and download', () => {
+  it('the stored object is encrypted and download returns the original', async () => {
     const m = await meeting();
-    expect(await status(rec.start(member, m.code))).toBe(403);
-    expect(media.started).toEqual([]);
-    expect(media.meta).toEqual([]);
-    expect(await audit(m.code)).toContain('recording.start.denied');
-  });
-
-  it('an E2EE meeting refuses to record: 409, an audit row, and nothing is started or flagged', async () => {
-    fresh();
-    const m = await meeting(true);
-    expect(await status(rec.start(host, m.code))).toBe(409);
-    expect(media.started).toEqual([]);
-    expect(media.meta).toEqual([]);
-    expect(await audit(m.code)).toContain('recording.start.denied');
-    expect((await rec.status(host, m.code)).e2ee).toBe(true);
-  });
-
-  it('the host, a co-host and an org admin can start; the room is flagged before Egress starts', async () => {
-    for (const who of ['host', 'cohost', 'admin'] as const) {
-      fresh();
-      const m = await meeting();
-      let user = host;
-      if (who === 'cohost') {
-        await meetings.setCohost(host, m.code, co.userId, true);
-        user = co;
-      }
-      if (who === 'admin') user = orgAdmin;
-      const r = await rec.start(user, m.code);
-      expect(r.status).toBe('active');
-      expect(media.started.length).toBe(1);
-      expect(media.started[0]!.room).toBe(m.id);
-      expect(media.meta).toEqual([{ room: m.id, on: true }]);
-    }
-  });
-
-  it('a second start while recording is 409 and starts nothing more', async () => {
-    fresh();
-    const m = await meeting();
-    await rec.start(host, m.code);
-    expect(await status(rec.start(host, m.code))).toBe(409);
-    expect(media.started.length).toBe(1);
-    expect(await audit(m.code)).toContain('recording.start.denied');
-  });
-
-  it('two simultaneous starts produce exactly one recording', async () => {
-    fresh();
-    const m = await meeting();
-    const res = await Promise.all([status(rec.start(host, m.code)), status(rec.start(host, m.code))]);
-    expect(res.sort()).toEqual([200, 409]);
-    expect(media.started.length).toBe(1);
-  });
-
-  it('stop without a running recording is 404 and stops nothing', async () => {
-    fresh();
-    const m = await meeting();
-    expect(await status(rec.stop(host, m.code))).toBe(404);
-    expect(media.stopped).toEqual([]);
-  });
-
-  it('a member cannot stop a recording: 403, an audit row, Egress keeps running', async () => {
-    fresh();
-    const m = await meeting();
-    await rec.start(host, m.code);
-    expect(await status(rec.stop(member, m.code))).toBe(403);
-    expect(media.stopped).toEqual([]);
-    expect(await audit(m.code)).toContain('recording.stop.denied');
-  });
-
-  it('bad or foreign meeting codes are 404', async () => {
-    fresh();
-    const m = await meeting();
-    for (const bad of ['', 'x', "1'; DROP TABLE recordings;--", '00000000000']) expect(await status(rec.start(host, bad))).toBe(404);
-    expect(await status(rec.start(outsider, m.code))).toBe(404);
-    expect(media.started).toEqual([]);
-  });
-});
-
-describe('recording: failures never leave a recording without its consent flag', () => {
-  it('if the room flag cannot be set, Egress is not started: 502 and the row is failed', async () => {
-    fresh();
-    const m = await meeting();
-    media.failMeta = true;
-    try {
-      expect(await status(rec.start(host, m.code))).toBe(502);
-    } finally {
-      media.failMeta = false;
-    }
-    expect(media.started).toEqual([]);
-    const r = await admin.query('SELECT status FROM recordings WHERE meeting_id = $1', [m.id]);
-    expect(r.rows.map((x: { status: string }) => x.status)).toEqual(['failed']);
-    expect((await rec.start(host, m.code)).status).toBe('active'); // not blocked by the failed row
-  });
-
-  it('if Egress refuses to start, the flag is cleared again and the row is failed', async () => {
-    fresh();
-    const m = await meeting();
-    media.failStart = new Error('egress unavailable');
-    try {
-      expect(await status(rec.start(host, m.code))).toBe(502);
-    } finally {
-      media.failStart = null;
-    }
-    expect(media.meta).toEqual([
-      { room: m.id, on: true },
-      { room: m.id, on: false },
-    ]);
-    const r = await admin.query('SELECT status FROM recordings WHERE meeting_id = $1', [m.id]);
-    expect(r.rows[0].status).toBe('failed');
-  });
-
-  it('a room that does not exist yet (nobody has joined) is a 409, not a server error', async () => {
-    fresh();
-    const m = await meeting();
-    media.failStart = new Error('requested room does not exist');
-    try {
-      expect(await status(rec.start(host, m.code))).toBe(409);
-    } finally {
-      media.failStart = null;
-    }
-  });
-});
-
-describe('recording: stop, encrypt, list, download', () => {
-  it('after stop the stored object is encrypted, the plaintext is gone, and download returns the original', async () => {
-    fresh();
-    const m = await meeting();
-    const started = await rec.start(host, m.code);
-    const stopped = await rec.stop(host, m.code);
-    expect(stopped.id).toBe(started.id);
-    expect(media.meta[media.meta.length - 1]).toEqual({ room: m.id, on: false });
-    await rec.settleNow(host.orgId, started.id);
-
-    const keys = [...store.objects.keys()];
-    expect(keys.length).toBe(1);
-    expect(keys[0]).not.toBe(media.started[0]!.key); // only the encrypted copy remains
-    const blob = store.objects.get(keys[0]!)!;
+    const s = await stored(m);
+    const blob = store.objects.get(s.objectKey)!;
     expect(blob.includes(Buffer.from('RAW-MP4-MARKER-'))).toBe(false);
-
-    const row = await admin.query('SELECT status, size_bytes::int AS size, wrapped_key FROM recordings WHERE id = $1', [started.id]);
-    expect(row.rows[0].status).toBe('ready');
-    expect(row.rows[0].size).toBe(PLAIN.length);
-    expect(row.rows[0].wrapped_key).toBeTruthy();
-
-    const d = await rec.download(host, started.id);
+    const d = await rec.download(host, s.id);
     expect((await drain(d.stream)).equals(PLAIN)).toBe(true);
     expect(d.name).toMatch(/\.mp4$/);
   });
 
-  it('a recording is not downloadable before it is processed: 409', async () => {
-    fresh();
+  it('the host, a co-host and an org admin may download', async () => {
     const m = await meeting();
-    const started = await rec.start(host, m.code);
-    expect(await status(rec.download(host, started.id))).toBe(409);
+    const s = await stored(m);
+    await meetings.setCohost(host, m.code, co.userId, true);
+    for (const who of [host, co, orgAdmin]) expect((await drain((await rec.download(who, s.id)).stream)).equals(PLAIN)).toBe(true);
   });
 
-  it('records start, stop, list and download in the audit log', async () => {
-    fresh();
+  it('a recording that never finished (failed, or left in flight) is not downloadable: 409', async () => {
     const m = await meeting();
-    const s = await rec.start(host, m.code);
-    await rec.stop(host, m.code);
-    await rec.settleNow(host.orgId, s.id);
+    expect(await status(rec.download(host, (await stored(m, 'failed')).id))).toBe(409);
+    expect(await status(rec.download(host, (await stored(m, 'active')).id))).toBe(409);
+  });
+
+  it('records list and download in the audit log', async () => {
+    const m = await meeting();
+    const s = await stored(m);
     await rec.list(host, m.code);
     await rec.download(host, s.id);
-    const a = await audit(m.code);
-    expect(a).toEqual(expect.arrayContaining(['recording.start', 'recording.stop', 'recording.list']));
+    expect(await audit(m.code)).toContain('recording.list');
     const d = await admin.query("SELECT action FROM audit_log WHERE target = $1 AND action = 'recording.download'", [`${m.code}:${s.id}`]);
     expect(d.rowCount).toBe(1);
   });
 
   it('download by a plain member is 403 with an audit row; by another organization it is 404', async () => {
-    fresh();
     const m = await meeting();
-    const s = await rec.start(host, m.code);
-    await rec.stop(host, m.code);
-    await rec.settleNow(host.orgId, s.id);
+    const s = await stored(m);
     expect(await status(rec.download(member, s.id))).toBe(403);
     expect(await status(rec.download(outsider, s.id))).toBe(404);
     expect(await audit(m.code)).toContain('recording.download.denied');
@@ -313,65 +113,69 @@ describe('recording: stop, encrypt, list, download', () => {
   });
 
   it('list is for managers only and never exposes object keys or wrapped keys', async () => {
-    fresh();
     const m = await meeting();
-    const s = await rec.start(host, m.code);
-    await rec.stop(host, m.code);
-    await rec.settleNow(host.orgId, s.id);
+    await stored(m);
     expect(await status(rec.list(member, m.code))).toBe(403);
     expect(await status(rec.list(outsider, m.code))).toBe(404);
+    for (const bad of ['', 'x', "1'; DROP TABLE recordings;--", '00000000000']) expect(await status(rec.list(host, bad))).toBe(404);
     const l = await rec.list(orgAdmin, m.code);
     expect(l.length).toBe(1);
     expect(l[0]!.status).toBe('ready');
     expect(Object.keys(l[0]!).sort()).toEqual(['endedAt', 'id', 'sizeBytes', 'startedAt', 'startedBy', 'status']);
   });
 
-  it('a tampered or truncated stored object fails its integrity check instead of streaming garbage', async () => {
-    fresh();
+  it('"my recordings" lists the finished ones of the meetings the person manages', async () => {
     const m = await meeting();
-    const s = await rec.start(host, m.code);
-    await rec.stop(host, m.code);
-    await rec.settleNow(host.orgId, s.id);
-    const key = [...store.objects.keys()][0]!;
-    const good = store.objects.get(key)!;
+    const s = await stored(m);
+    await stored(m, 'failed');
+    const mine = await rec.mine(host);
+    expect(mine.enabled).toBe(true);
+    expect(mine.items.filter((x) => x.meetingCode === m.code).map((x) => x.id)).toEqual([s.id]);
+    expect((await rec.mine(member)).items.some((x) => x.meetingCode === m.code)).toBe(false);
+  });
+
+  it('a tampered or truncated stored object fails its integrity check instead of streaming garbage', async () => {
+    const m = await meeting();
+    const s = await stored(m);
+    const good = store.objects.get(s.objectKey)!;
     const bad = Buffer.from(good);
     bad.writeUInt8(bad.readUInt8(100) ^ 0xff, 100);
-    store.objects.set(key, bad);
+    store.objects.set(s.objectKey, bad);
     await expect(drain((await rec.download(host, s.id)).stream)).rejects.toThrow();
-    store.objects.set(key, good.subarray(0, good.length - 10));
+    store.objects.set(s.objectKey, good.subarray(0, good.length - 10));
     await expect(drain((await rec.download(host, s.id)).stream)).rejects.toThrow();
-  });
-
-  it('a recording whose Egress failed is marked failed and never downloadable', async () => {
-    fresh();
-    const m = await meeting();
-    const s = await rec.start(host, m.code);
-    media.state = 'failed';
-    await rec.settleNow(host.orgId, s.id);
-    const r = await admin.query('SELECT status FROM recordings WHERE id = $1', [s.id]);
-    expect(r.rows[0].status).toBe('failed');
-    expect(await status(rec.download(host, s.id))).toBe(409);
-    expect((await rec.start(host, m.code)).status).toBe('active'); // a failed row does not block the next recording
-  });
-
-  it('a stale in-flight recording (Egress ended on its own) is reconciled so the next start works', async () => {
-    fresh();
-    const m = await meeting();
-    await rec.start(host, m.code);
-    media.state = 'complete';
-    media.started[0] && store.objects.set(media.started[0].key, Buffer.from(PLAIN));
-    expect((await rec.start(host, m.code)).status).toBe('active');
-    expect(media.started.length).toBe(2);
   });
 });
 
-describe('recording: not configured', () => {
-  it('answers 503 and touches nothing', async () => {
+describe('stored recordings: delete', () => {
+  it('the host side deletes the object, any plaintext left behind and the row; audited', async () => {
+    const m = await meeting();
+    const s = await stored(m);
+    store.objects.set(s.stagingKey, Buffer.from('left-over plaintext'));
+    expect(await status(rec.remove(member, s.id))).toBe(403);
+    expect(await audit(m.code)).toContain('recording.delete.denied');
+    expect(await rec.remove(host, s.id)).toEqual({ deleted: true });
+    expect(store.objects.has(s.objectKey)).toBe(false);
+    expect(store.objects.has(s.stagingKey)).toBe(false);
+    expect((await admin.query('SELECT 1 FROM recordings WHERE id = $1', [s.id])).rowCount).toBe(0);
+    expect(await audit(m.code)).toContain('recording.delete');
+  });
+
+  it('a recording left in flight by the old recorder can be deleted too (it can never finish)', async () => {
+    const m = await meeting();
+    const s = await stored(m, 'active');
+    expect(await rec.remove(host, s.id)).toEqual({ deleted: true });
+  });
+});
+
+describe('stored recordings: storage not configured', () => {
+  it('the list says so; the rest answers 503 and touches nothing', async () => {
     const off = new RecordingService(pool, null);
     expect(off.enabled).toBe(false);
+    expect((await off.mine(host)).enabled).toBe(false);
     const m = await meeting();
-    expect(await status(off.start(host, m.code))).toBe(503);
     expect(await status(off.list(host, m.code))).toBe(503);
     expect(await status(off.download(host, '00000000-0000-0000-0000-000000000000'))).toBe(503);
+    expect(await status(off.remove(host, '00000000-0000-0000-0000-000000000000'))).toBe(503);
   });
 });

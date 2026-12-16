@@ -101,7 +101,7 @@ describe('guest endpoints over HTTP', () => {
     expect((await call('GET', `/v1/guest/requests/${id}`, undefined, { Authorization: 'Basic abc' })).status).toBe(401);
     expect((await call('GET', `/v1/guest/requests/${id}`, undefined, { Authorization: `Bearer ${tok}`, ...xff() })).status).toBe(404); // not this token's request
     // The member endpoints (host controls, files, recordings, admin) never accept it.
-    for (const [m, p] of [['GET', '/v1/meetings'], ['GET', `/v1/meetings/${openCode}/requests`], ['POST', `/v1/meetings/${openCode}/lock`], ['PUT', `/v1/meetings/${openCode}/files?name=a.txt`], ['GET', `/v1/meetings/${openCode}/recording`], ['GET', '/v1/admin/users'], ['PUT', '/v1/admin/policies']] as const) {
+    for (const [m, p] of [['GET', '/v1/meetings'], ['GET', `/v1/meetings/${openCode}/requests`], ['POST', `/v1/meetings/${openCode}/lock`], ['PUT', `/v1/meetings/${openCode}/files?name=a.txt`], ['POST', `/v1/meetings/${openCode}/recording/local`], ['GET', '/v1/admin/users'], ['PUT', '/v1/admin/policies']] as const) {
       const r = await call(m, p, m === 'GET' ? undefined : {}, { Authorization: `Bearer ${tok}`, ...xff() });
       expect(r.status, `${m} ${p}`).toBe(401);
     }

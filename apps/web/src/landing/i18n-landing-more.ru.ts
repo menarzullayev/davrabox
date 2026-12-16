@@ -92,7 +92,7 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnPriceEnt1: 'Все возможности Business',
   lnPriceEnt2: 'Свои ключи шифрования (HashiCorp Vault)',
   lnPriceEnt3: 'На вашем сервере или в выбранном месте',
-  lnPriceEnt4: 'Запись на вашем медиасервере',
+  lnPriceEnt4: 'Правила записи для всей организации',
   lnPriceEnt5: 'Помощь с внедрением и настройкой',
   lnPriceContact: 'Связаться с нами',
   lnPriceLimits: 'Лимиты Business и Enterprise (участники, аккаунты, сроки хранения) указываются в договоре.',

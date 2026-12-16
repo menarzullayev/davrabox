@@ -7,7 +7,6 @@ import { Pool } from 'pg';
 import { AuthGuard, POOL, VERIFIER } from '../src/auth/auth.guard.js';
 import { MEETINGS, MeetingsController } from '../src/meetings/meetings.controller.js';
 import { MeetingsService } from '../src/meetings/meetings.service.js';
-import { RecordingService, type MediaPort, type ObjectStore } from '../src/recording/recording.service.js';
 import { loadConfig } from '../src/config.js';
 
 // End-to-end encrypted meetings, server side: the flag is chosen at creation, is returned to the client, and can never
@@ -167,22 +166,5 @@ describe('E2EE meetings and file sharing', () => {
     await expect(files.upload(user, m.json.code as unknown as string, 'plan.txt', Buffer.from('plain text'))).rejects.toMatchObject({ status: 409 });
     const n = await admin.query('SELECT count(*)::int AS n FROM meeting_files WHERE meeting_id = $1', [m.json.id]);
     expect(n.rows[0].n).toBe(0);
-  });
-});
-
-describe('E2EE meetings and recording', () => {
-  it('server-side recording is refused for an E2EE meeting created through the API (409)', async () => {
-    const media: MediaPort = {
-      setRecordingFlag: async () => undefined,
-      startRoomComposite: async () => ({ egressId: 'EG' }),
-      stop: async () => undefined,
-      status: async () => ({ state: 'active' }),
-    };
-    const store: ObjectStore = { ensure: async () => undefined, get: async () => { throw new Error('unused'); }, put: async () => undefined, delete: async () => undefined };
-    const rec = new RecordingService(pool, { media, store, master: Buffer.alloc(32, 7), settleDelayMs: 20 });
-    const m = await http('POST', '/v1/meetings', 'host', { title: 'No rec', waitingRoom: false, e2ee: true });
-    const u = await pool.query('SELECT org_id, user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slug, slug, `host-${sfx}`, `host-${sfx}@t.local`, 'host', 'member']);
-    const user = { sub: 'h', email: 'h', name: 'h', orgSlug: slug, role: 'member' as const, orgId: u.rows[0].org_id, userId: u.rows[0].user_id };
-    await expect(rec.start(user, m.json.code as unknown as string)).rejects.toMatchObject({ status: 409 });
   });
 });

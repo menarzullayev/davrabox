@@ -2,7 +2,7 @@ import { formatFileSize } from './fileSize';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { MAX_CHAT_LENGTH } from '../signals';
-import { Avatar, Badge, Button, IconButton, IconChat, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
+import { Avatar, Badge, Button, IconButton, IconChat, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconRecord, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
 import { fmt } from './announcer';
 import { ChatImage, isPreviewable } from './ChatImage';
 import { InviteBlock, type InviteInfo } from './InviteBlock';
@@ -241,6 +241,7 @@ export function PeoplePanel({ lang, participants, invite, manage, onPin, onRenam
                 {p.micMuted ? <span><IconMicOff size={14} />{p.may && !p.may.mic ? t(lang, 'hcNoTalk') : t(lang, 'clWordMuted')}</span> : null}
                 {manage && p.allowed?.mic && manage.perms?.unmute === false ? <span data-testid="roster-can-talk"><IconMic size={14} />{t(lang, 'hcCanTalk')}</span> : null}
                 {manage && p.allowed?.screen && manage.perms?.share === 'host' ? <span data-testid="roster-can-share"><IconScreenShare size={14} />{t(lang, 'hcCanShare')}</span> : null}
+                {manage && p.allowed?.record && manage.recordRule !== 'all' ? <span data-testid="roster-can-record"><IconRecord size={14} />{t(lang, 'hcCanRecord')}</span> : null}
                 {p.handUp ? <span className="dv-person__hand"><IconHand size={14} />{t(lang, 'clWordHand')}</span> : null}
                 {p.spotlit ? <span><IconSpotlight size={14} />{t(lang, 'spotTag')}</span> : p.pinned ? <span><IconPin size={14} />{t(lang, 'pinnedTag')}</span> : null}
               </span>

@@ -69,7 +69,7 @@ describe('My settings page', () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith({ waitingRoom: false }));
   });
   it('every catalog key has a label and a hint in all three languages', () => {
-    const keys = ['waitingRoom', 'requirePasscode', 'guestMode', 'embedPasscode', 'rejoinAfterRemoval', 'e2ee', 'hostVideo', 'participantVideo', 'muteOnJoin', 'joinBeforeHost', 'personalRoomInstant', 'chat', 'privateChat', 'fileSending', 'screenShare', 'noShareWithGuests', 'reactions', 'activities', 'rename', 'joinLeaveSound', 'emailLobby', 'emailCancelled', 'emailNewDevice', 'style', 'theme', 'density', 'joinDisclaimer', 'countryRule', 'countries', 'autoRecord', 'confirmRecording', 'whoMayRecord', 'recordingRetentionDays'];
+    const keys = ['waitingRoom', 'requirePasscode', 'guestMode', 'embedPasscode', 'rejoinAfterRemoval', 'e2ee', 'hostVideo', 'participantVideo', 'muteOnJoin', 'joinBeforeHost', 'personalRoomInstant', 'chat', 'privateChat', 'fileSending', 'screenShare', 'noShareWithGuests', 'reactions', 'activities', 'rename', 'joinLeaveSound', 'emailLobby', 'emailCancelled', 'emailNewDevice', 'style', 'theme', 'density', 'joinDisclaimer', 'countryRule', 'countries', 'whoMayRecord', 'recordingRetentionDays'];
     for (const l of ['uz', 'ru', 'en'] as const) {
       const d = dictionaries[l] as Record<string, string>;
       for (const k of keys) {
