@@ -20,3 +20,5 @@ overrides:
   # Build tooling only (Capacitor CLI, electron-builder, node-gyp): advisories published 2026-12-02 (cross-spawn GHSA-ghv9-86vm-4v8m, node-tar 7.x symlink containment); patched lines.
   "cross-spawn@>=7.0.0 <7.1.0": "^7.1.2"
   "tar@<8.0.0": "^8.0.5"
+  # electron-updater pins a semver with a range-parsing ReDoS (GHSA, patched in 7.8.6).
+  "semver@>=7.0.0 <7.8.6": "^7.8.6"
