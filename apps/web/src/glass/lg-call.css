@@ -47,6 +47,9 @@
 :root[data-style='liquid-glass'] .dv-topbar :is(.dv-pill, .dv-lock) { height: 2.5rem; min-height: 2.5rem; padding: 0 var(--space-3); border-radius: var(--radius-pill); }
 :root[data-style='liquid-glass'] .dv-topbar :is(.dv-lock--icon, .dv-secure, .dv-quality) { width: 2.5rem; padding: 0; justify-content: center; }
 :root[data-style='liquid-glass'] .dv-topbar .dv-pill__text { color: var(--text); }
+/* The recording badge and the title shorten together on a narrow bar (recording.css); the phone rule below resets the
+   title's minimum, so it is restated here for the recording case. */
+:root[data-style='liquid-glass'] .dv-topbar:has(.dv-rec) .dv-title { flex-shrink: 4; min-width: 4.5rem; }
 
 /* ---- stage: everything between the bars, the bottom edge under the floating control bar ---------------------- */
 :root[data-style='liquid-glass'] .dv-stagewrap { padding: var(--lg-top) 0 calc(var(--lg-bottom) - var(--lg-overlap)); }
@@ -68,6 +71,10 @@
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-active] { background: var(--accent-soft); }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-off] { background: var(--danger-soft); }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { border-radius: var(--radius-lg); }
+/* Small tablets (icons only): at 3.25rem the eleven controls ran past a 640 px screen; a little narrower keeps all on screen. */
+@media (min-width: 640px) and (max-width: 959px) {
+  :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { min-width: 3rem; }
+}
 
 /* ---- chat and people ---------------------------------------------------------------------------------------- */
 /* Wide screens: a floating inset glass panel beside the stage. */
