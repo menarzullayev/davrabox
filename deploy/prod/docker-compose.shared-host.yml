@@ -8,7 +8,6 @@
 #   A record to this host. Media: 7881/tcp and 7882/udp. Nothing else is published (no 3478/udp, no relay range).
 # - Every container runs in the systemd slice `davrabox.slice` (see README): one memory ceiling for the whole stack and a
 #   lower CPU weight than the host's other services, which win when both are busy.
-# - Meeting recording (egress, needs about 4 CPUs) is not started; it stays available through `--profile recording`.
 # - ClamAV uses the Debian-based image, which is published for arm64 too.
 x-slice: &slice
   cgroup_parent: davrabox.slice
@@ -64,9 +63,6 @@ services:
 
   api:
     <<: *slice
-
-  egress:
-    profiles: ["recording"]
 
   clamav:
     <<: *slice
