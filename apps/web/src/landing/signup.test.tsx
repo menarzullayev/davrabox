@@ -19,10 +19,8 @@ function setup(over: Partial<SignupDeps> = {}) {
   return { post, solve, signIn, social };
 }
 
-const orgField = () => screen.getByLabelText(new RegExp(`^${en.lnSuOrgName}`));
-function fill(values: Partial<Record<'org' | 'name' | 'email' | 'password', string>> = {}) {
-  const v = { org: 'Acme Corp', name: 'Aziza Karimova', email: 'aziza@acme.example', password: 'correct-horse-battery', ...values };
-  fireEvent.change(orgField(), { target: { value: v.org } });
+function fill(values: Partial<Record<'name' | 'email' | 'password', string>> = {}) {
+  const v = { name: 'Aziza Karimova', email: 'aziza@acme.example', password: 'correct-horse-battery', ...values };
   fireEvent.change(screen.getByLabelText(en.lnSuName), { target: { value: v.name } });
   fireEvent.change(screen.getByLabelText(en.lnSuEmail), { target: { value: v.email } });
   fireEvent.change(screen.getByLabelText(new RegExp(`^${en.lnSuPassword}`)), { target: { value: v.password } });
@@ -60,11 +58,10 @@ describe('the slimmed form (decision 3)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('the organisation name is optional: empty means the suggestion made from the name is sent', async () => {
+  it('there is no organisation name field: the organisation is named after the person', async () => {
     const { post, signIn } = setup();
-    fill({ org: '' });
-    expect((orgField() as HTMLInputElement).placeholder).toBe('Aziza Karimova’s team');
-    expect(screen.getByText(en.lnSuOrgHint.replace('{name}', 'Aziza Karimova’s team'))).toBeTruthy();
+    expect(screen.queryByLabelText(new RegExp(`^${en.lnSuOrgName}`))).toBeNull();
+    fill();
     submit();
     await waitFor(() => expect(signIn).toHaveBeenCalled());
     expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', expect.objectContaining({ orgName: 'Aziza Karimova’s team' }));
@@ -133,11 +130,10 @@ describe('signupErrorKey', () => {
 });
 
 describe('sign-up page', () => {
-  it('has four labelled fields, one h1, a submit button and a way back', () => {
+  it('has three labelled fields, one h1, a submit button and a way back', () => {
     setup();
     expect(document.querySelectorAll('h1')).toHaveLength(1);
-    expect(orgField()).toBeTruthy();
-    expect((orgField() as HTMLInputElement).required).toBe(false);
+    expect(document.querySelectorAll('form input')).toHaveLength(3);
     expect(screen.getByLabelText(en.lnSuName)).toBeTruthy();
     expect(screen.getByLabelText(en.lnSuEmail)).toBeTruthy();
     expect(screen.getByLabelText(new RegExp(`^${en.lnSuPassword}`))).toBeTruthy();
@@ -154,11 +150,11 @@ describe('sign-up page', () => {
     await waitFor(() => expect(signIn).toHaveBeenCalledWith('aziza@acme.example'));
     expect(solve).toHaveBeenCalledWith(CH, expect.anything());
     expect(post).toHaveBeenNthCalledWith(1, '/v1/public/challenge');
-    expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', { orgName: 'Acme Corp', name: 'Aziza Karimova', email: 'aziza@acme.example', password: 'correct-horse-battery', altcha: 'payload', lang: 'en' });
+    expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', { orgName: 'Aziza Karimova’s team', name: 'Aziza Karimova', email: 'aziza@acme.example', password: 'correct-horse-battery', altcha: 'payload', lang: 'en' });
     expect(screen.getByText(en.lnSuDone)).toBeTruthy();
   });
 
-  it('does not call the server for a short password, a missing name, a bad email or a one-letter organisation name', () => {
+  it('does not call the server for a short password, a missing name or a bad email', () => {
     const { post } = setup();
     fill({ password: 'short-11-ch' });
     submit();
@@ -168,9 +164,6 @@ describe('sign-up page', () => {
     fill({ email: 'not-an-email' });
     submit();
     expect(screen.getByText(en.lnSuErrEmail)).toBeTruthy();
-    fill({ org: 'A' });
-    submit();
-    expect(screen.getByText(en.lnSuErrOrg)).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -233,7 +226,7 @@ describe('sign-up page', () => {
       localStorage.setItem('lang', lang);
       render(<Signup deps={{ post: vi.fn(), solve: vi.fn(), signIn: vi.fn(), providers: async () => [] }} />);
       expect(document.body.textContent).not.toMatch(/\bln[A-Z]\w+/);
-      expect(screen.getByLabelText(new RegExp(`^${dictionaries[lang].lnSuOrgName}`))).toBeTruthy();
+      expect(screen.getByLabelText(dictionaries[lang].lnSuName)).toBeTruthy();
     }
   });
 });
