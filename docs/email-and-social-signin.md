@@ -62,7 +62,6 @@ Google Cloud console, a project for DavraBox:
    `openid`, `email`, `profile` only (no verification review is needed for these); publish the app ("In production").
 2. Credentials, Create credentials, OAuth client ID, type **Web application**. Authorised redirect URI:
    - `https://sammeet.uz/auth/realms/davrabox/broker/google/endpoint`
-   - (staging, optional) `https://staging.sammeet.uz/auth/realms/davrabox/broker/google/endpoint`
 3. Put the client ID and secret into the server `.env`: `IDP_GOOGLE_CLIENT_ID=`, `IDP_GOOGLE_CLIENT_SECRET=`.
 
 ### 4. Microsoft app
@@ -71,7 +70,6 @@ Microsoft Entra admin center, App registrations, New registration:
 1. Name DavraBox; supported account types: **Accounts in any organizational directory and personal Microsoft accounts**.
 2. Redirect URI, platform **Web**:
    - `https://sammeet.uz/auth/realms/davrabox/broker/microsoft/endpoint`
-   - (staging, optional) `https://staging.sammeet.uz/auth/realms/davrabox/broker/microsoft/endpoint`
 3. Certificates & secrets, New client secret (note the expiry date: the button stops working when it expires).
 4. API permissions: Microsoft Graph `User.Read` (delegated; present by default).
 5. Put the Application (client) ID and the secret VALUE into the server `.env`: `IDP_MICROSOFT_CLIENT_ID=`,
