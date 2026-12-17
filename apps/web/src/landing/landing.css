@@ -6,8 +6,10 @@
 
 @layer dx {
   .ln-page {
-    --ln-max: 1120px;
-    --ln-gutter: clamp(16px, 4vw, 32px);
+    /* Wide screens use the room they have (owner, 2026-12-17: "everything squeezed into the middle"): the column grows to
+       90rem and the side gutters grow with the window, so a 1600px laptop keeps ~4rem a side instead of ~15rem. */
+    --ln-max: 90rem;
+    --ln-gutter: clamp(1rem, 4vw, 4rem);
     min-height: 100vh;
     min-height: 100dvh;
     display: flex;
@@ -16,7 +18,7 @@
     color: var(--text);
     overflow-x: clip;
   }
-  @media (min-width: 1920px) { .ln-page { --ln-max: 1280px; } }
+  @media (min-width: 1920px) { .ln-page { --ln-max: 100rem; } }
 
   .ln-main { flex: 1; outline: none; }
   .ln-main > section,
@@ -39,35 +41,43 @@
   /* Touch screens: the logo link and the footer links get a finger-sized hit area. */
   @media (pointer: coarse) { .ln-brand { min-height: var(--target-coarse); } .ln-footer a { display: inline-flex; align-items: center; min-height: var(--target-coarse); } }
   .ln-brand:focus-visible,
-  .ln-hero__have a:focus-visible,
   .ln-footer a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
   /* The section links need the full width: below it they wrapped onto two lines and pushed "Start free" off the edge. */
   .ln-header__in > * { flex-shrink: 0; }
   .ln-header__in > .ln-spacer { flex-shrink: 1; }
   .ln-spacer { flex: 1; }
-  .ln-signin { display: none; }
-  @media (min-width: 520px) { .ln-signin { display: inline-flex; } }
+  /* Sign in is an outlined button next to the filled "Start free", at every width (phones too: it was hidden below 520px and
+     the only way in was a small text link in the hero). */
+  .ln-signin { display: inline-flex; }
+  .ln-header__in .dx-btn { font-weight: var(--weight-semibold); }
 
   /* ---- hero ------------------------------------------------------------------------------------------------- */
   .ln-hero { display: grid; gap: var(--space-8); padding-block: var(--space-8) var(--space-10); align-items: center; }
-  @media (min-width: 960px) { .ln-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: var(--space-12); padding-block: var(--space-12); } }
+  @media (min-width: 960px) { .ln-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: clamp(var(--space-8), 4vw, var(--space-16)); padding-block: var(--space-12); } }
   .ln-hero__copy { display: grid; gap: var(--space-4); justify-items: start; min-width: 0; }
   /* The note belongs to the call to action above it: no full gap between them. */
   .ln-hero__cta + .ln-hero__note { margin-top: calc(-1 * var(--space-2)); }
   .ln-kicker { margin: 0; color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
-  .ln-hero__title { margin: 0; color: var(--text); font-size: clamp(2rem, 1.2rem + 3.6vw, 3.5rem); line-height: 1.05; font-weight: var(--weight-bold); letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: anywhere; }
-  .ln-hero__text { margin: 0; max-width: 56ch; color: var(--text-muted); font-size: var(--text-md); line-height: var(--leading-md); }
+  .ln-hero__title { margin: 0; color: var(--text); font-size: clamp(2rem, 1.1rem + 3.4vw, 4.25rem); line-height: 1.05; font-weight: var(--weight-bold); letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: anywhere; }
+  .ln-hero__text { margin: 0; max-width: 60ch; color: var(--text-muted); font-size: var(--text-md); line-height: var(--leading-md); }
   .ln-hero__cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
-  .ln-hero__have { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
-  .ln-hero__have a { color: var(--accent); font-weight: var(--weight-semibold); }
   .ln-hero__note { margin: 0; color: var(--text-subtle); font-size: var(--text-sm); line-height: var(--leading-sm); max-width: 56ch; }
 
-  .ln-join { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; width: min(100%, 440px); padding-top: var(--space-4); border-top: var(--border-w) solid var(--border); }
+  .ln-join { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; width: min(100%, 32.5rem); padding-top: var(--space-4); border-top: var(--border-w) solid var(--border); }
   /* The code field and its button share one row; the label sits above both, the hint and any error below both. */
   .ln-join > .dx-field { display: contents; }
   .ln-join .dx-field__label, .ln-join .dx-field__hint, .ln-join .dx-field__error { grid-column: 1 / -1; }
-  .ln-join .dx-input { grid-column: 1; min-width: 0; }
-  .ln-join > .dx-btn { grid-column: 2; grid-row: 2; align-self: stretch; }
+  /* The code field is as tall as its large button beside it (it was 40px next to 48px, 44 next to 52 on touch screens). */
+  .ln-join .dx-input { grid-column: 1; min-width: 0; min-height: 3rem; font-size: var(--text-md); }
+  .ln-join > .dx-btn { grid-column: 2; grid-row: 2; align-self: stretch; min-width: 8.5rem; }
+  @media (pointer: coarse) { .ln-join .dx-input { min-height: 3.25rem; } }
+  /* Phones: the large buttons of the hero take the full row instead of a lone pill at the left. */
+  @media (max-width: 639px) {
+    .ln-hero__cta { display: grid; justify-items: stretch; width: 100%; }
+    .ln-hero__cta > .dx-btn { width: 100%; justify-content: center; }
+    .ln-join { width: 100%; }
+    .ln-join > .dx-btn { min-width: 0; }
+  }
 
   .ln-hero__art { position: relative; min-width: 0; display: grid; place-items: center; }
   .ln-mandala { position: absolute; inset: 50% auto auto 50%; width: 118%; height: auto; max-width: none; transform: translate(-50%, -50%); opacity: 0.38; pointer-events: none; z-index: 0; }
@@ -108,12 +118,16 @@
   .ln-step { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-5); border-inline-start: 3px solid var(--accent); background: var(--surface-1); border-radius: var(--radius-md); }
   .ln-step__n { color: var(--gold-fg); font-size: var(--text-xl); font-weight: var(--weight-bold); line-height: 1; }
 
-  .ln-join-block { display: grid; gap: var(--space-4); }
-  .ln-join-block .ln-join { border-top: 0; padding-top: 0; }
 
   .ln-cta { display: grid; justify-items: start; gap: var(--space-4); margin-block: var(--space-12); padding: var(--space-8); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-2); }
   .ln-cta__title { margin: 0; color: var(--text); font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem); line-height: 1.12; font-weight: var(--weight-bold); letter-spacing: -0.02em; overflow-wrap: anywhere; }
   .ln-cta__text { margin: 0; color: var(--text-muted); font-size: var(--text-md); }
+  /* Wide screens: the call to action is one band, text on the left and the button on the right. */
+  @media (min-width: 960px) {
+    .ln-cta { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-8); row-gap: var(--space-2); align-items: center; padding: var(--space-10) var(--space-12); }
+    .ln-cta > .dx-btn { grid-column: 2; grid-row: 1 / span 2; }
+  }
+  @media (max-width: 639px) { .ln-cta { padding: var(--space-6); } .ln-cta > .dx-btn { justify-self: stretch; justify-content: center; } }
 
   /* ---- footer ----------------------------------------------------------------------------------------------- */
   .ln-footer { border-top: var(--border-w) solid var(--border); padding-block: var(--space-8); }

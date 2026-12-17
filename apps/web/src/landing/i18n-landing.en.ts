@@ -14,9 +14,8 @@ export const landingEn: Record<LandingKey, string> = {
 
   lnHeroKicker: 'Secure and simple video meetings',
   lnHeroTitle: 'Video meetings that stay under your control',
-  lnHeroText: 'Data and access control stay with your organisation: single sign-on, a tamper-evident audit trail and optional end-to-end encryption. People join from the browser in one click: nothing to install, and all of it in Uzbek.',
+  lnHeroText: 'Data and access control stay with your organisation: single sign-on, a tamper-evident audit trail and optional end-to-end encryption.',
   lnHeroNote: 'Free for 7 days: up to 10 participants, meetings up to 30 minutes. No payment card and no email confirmation.',
-  lnHeroHave: 'Already have an account?',
   lnHeroShotAlt: 'A SamMeet meeting window with the participants arranged in one circle',
   lnJoinLabel: 'Have a meeting code?',
   lnJoinPlaceholder: '123 4567 8901',
@@ -91,8 +90,6 @@ export const landingEn: Record<LandingKey, string> = {
   lnOrg4T: 'Data location',
   lnOrg4D: 'Choose where SamMeet runs and where your files and recordings are stored.',
 
-  lnJoinTitle: 'Join a meeting',
-  lnJoinLead: 'Got a code from a colleague? Enter it and sign in with your organisation account.',
 
   lnCtaTitle: 'Start your free trial',
   lnCtaText: 'Seven days, up to ten participants, no payment card.',

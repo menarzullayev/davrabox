@@ -3,7 +3,7 @@ import { tx } from '../home/text';
 import { t } from '../i18n';
 import './landing.css';
 import './landing-more.css';
-import { Capabilities, FinalCta, ForOrganisations, HowItWorks, JoinMeeting, ProofStrip, Security } from './sections/Blocks';
+import { Capabilities, FinalCta, ForOrganisations, HowItWorks, ProofStrip, Security } from './sections/Blocks';
 import { Footer } from './sections/Footer';
 import { Demos, Downloads, Pricing, Trust } from './sections/More';
 import { AssistantLauncher } from '../help/AssistantLauncher';
@@ -29,7 +29,7 @@ export default function Landing({ navigate = go }: LandingProps) {
   const { lang, setLang, theme, setTheme } = usePrefs('lnPageTitle', 'lnPageDesc');
   useEffect(() => applyLandingSeo(document, location.origin, lang, t(lang, 'appName'), t(lang, 'lnPageDesc')), [lang]);
   const page = useRef<HTMLDivElement>(null);
-  // Phones: the floating "Start free" steps aside while a join form (hero or lower block), the trial card or the footer is on
+  // Phones: the floating "Start free" steps aside while the join form, the trial card or the footer is on
   // screen: a guest who came with a link must always reach Join (audit 2, U22).
   useEffect(() => {
     const root = page.current;
@@ -39,7 +39,7 @@ export default function Landing({ navigate = go }: LandingProps) {
       for (const e of entries) (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target));
       root.toggleAttribute('data-cta-hidden', seen.size > 0);
     });
-    root.querySelectorAll('.ln-join, .ln-join-block, .ln-cta, .ln-footer').forEach((el) => io.observe(el));
+    root.querySelectorAll('.ln-join, .ln-cta, .ln-footer').forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
   return (
@@ -59,7 +59,6 @@ export default function Landing({ navigate = go }: LandingProps) {
         <ForOrganisations lang={lang} />
         <Pricing lang={lang} />
         <Downloads lang={lang} />
-        <JoinMeeting lang={lang} navigate={navigate} />
         <FinalCta lang={lang} />
       </main>
       <Footer lang={lang} />

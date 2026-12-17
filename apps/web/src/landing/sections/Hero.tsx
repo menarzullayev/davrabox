@@ -13,7 +13,7 @@ export interface HeroProps {
 /** The screenshots are the call screen in the davra layout (rendered by apps/e2e/landing.shots.mjs from the call lab). */
 export const HERO_SHOT = { dark: '/landing/call-davra-dark.jpg', light: '/landing/call-davra-light.jpg', width: 1280, height: 720 } as const;
 /** WebP variants (640 and 1280 px wide) of the same screenshots; the jpg stays as the fallback. public/theme-init.js preloads the same files. */
-export const HERO_SHOT_SIZES = '(max-width: 959px) calc(100vw - 48px), 640px';
+export const HERO_SHOT_SIZES = '(max-width: 959px) calc(100vw - 48px), min(52vw, 860px)';
 export const heroSrcSet = (theme: 'dark' | 'light'): string => `/landing/call-davra-${theme}-640.webp 640w, /landing/call-davra-${theme}-1280.webp 1280w`;
 
 export function Hero({ lang, theme, navigate }: HeroProps) {
@@ -37,12 +37,9 @@ export function Hero({ lang, theme, navigate }: HeroProps) {
           <ButtonLink href="/app/signup" variant="primary" size="lg" iconEnd={<IconChevronRight size={18} />}>
             {tx(lang, 'lnStartFree')}
           </ButtonLink>
-          <p className="ln-hero__have">
-            {tx(lang, 'lnHeroHave')} <a href="/app">{tx(lang, 'lnSignIn')}</a>
-          </p>
         </div>
         <p className="ln-hero__note">{tx(lang, 'lnHeroNote')}</p>
-        <JoinForm lang={lang} navigate={navigate} testId="landing-join" />
+        <JoinForm lang={lang} navigate={navigate} testId="landing-join" id="join" />
       </div>
       <div className="ln-hero__art">
         <Davra className="ln-mandala" size={640} rings={4} petals={12} rotation={8} />
