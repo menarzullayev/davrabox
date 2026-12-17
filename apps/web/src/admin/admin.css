@@ -66,7 +66,9 @@
 .adm-nav button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .adm-nav button[data-active] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .adm-nav svg { flex: none; }
-.adm-content { min-width: 0; }
+/* Tables turn into cards by the room the content has, not by the window: inside the app shell a 1600px screen left the
+   content ~1100px and the audit log and groups still showed as cards with a label on every line (owner report 2026-12-17). */
+.adm-content { min-width: 0; container: adm-content / inline-size; }
 
 /* ---- content ---------------------------------------------------------------------------------------------- */
 .adm .sec-title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-semibold); letter-spacing: -0.01em; color: var(--text); margin: 0 0 var(--space-3); }
@@ -192,8 +194,8 @@
 .adm .menu-list button { text-align: left; border: 0; }
 .adm .noaccess { max-width: 560px; margin: var(--space-9, 3rem) auto; padding: var(--space-6); text-align: center; background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
 
-/* Phones and tablets: the users table becomes one card per person, so Role, Status and the actions are visible without sideways scrolling. */
-@media (max-width: 1279px) {
+/* Narrow content: the users table becomes one card per person, so Role, Status and the actions are visible without sideways scrolling. */
+@container adm-content (max-width: 46rem) {
   .adm .table-wrap:has(table.data--cards) { overflow: visible; background: none; border: 0; }
   .adm table.data--cards, .adm table.data--cards tbody { display: block; min-width: 0; }
   .adm table.data--cards thead { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); }
@@ -207,7 +209,7 @@
   .adm table.data--cards td.pick { justify-content: flex-start; }
   .adm table.data--cards td:empty { display: none; } /* an empty field is not a line in a card */
 }
-@media (min-width: 640px) and (max-width: 1279px) {
+@container adm-content (min-width: 32rem) and (max-width: 46rem) {
   .adm table.data--cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: var(--space-3); }
   .adm table.data--cards tr { margin-bottom: 0; }
 }
@@ -320,3 +322,22 @@
 .adm .audit-more { grid-column: 1 / -1; margin: 0; }
 .adm .audit-more__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); align-items: start; }
 @media (max-width: 639px) { .adm .audit-filters { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- console redesign (owner request 2026-12-17: "like Zoom", clear and calm) ---------------------------------------- */
+/* Users: the search and the filters share one row; the selects keep a compact width instead of a third of the page each. */
+.adm .users-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin: 0 0 var(--space-4); }
+.adm .users-bar > form { display: flex; flex-wrap: nowrap; gap: var(--space-2); flex: 1 1 18rem; min-width: 0; }
+.adm .users-bar > form input { flex: 1 1 auto; min-width: 0; }
+.adm .users-bar > .dx-field { flex: 1 1 8rem; min-width: 8rem; max-width: 12rem; }
+.adm .users-bar > .dx-btn { align-self: flex-end; }
+.adm .edit-mail { margin: calc(-1 * var(--space-2)) 0 0; overflow-wrap: anywhere; }
+.adm .edit-nothing { margin: 0; font-size: var(--text-sm); }
+
+/* Settings: tabs under the title, then the panel; every panel is a column of calm cards. */
+.adm .adm-settings .dx-tablist { margin: var(--space-2) 0 var(--space-5); }
+.adm .adm-stack { display: grid; gap: var(--space-5); }
+.adm .pol-card--security { padding: var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+.adm .pol-card--security > .sub-title { margin: 0 0 var(--space-1); }
+.adm .pol-card .sec-lead { margin-bottom: var(--space-4); }
+.adm .pol-form--one { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
+.adm .pol-form--one > .pol-col { grid-column: 1; }

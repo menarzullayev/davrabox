@@ -3,12 +3,17 @@ import type { SettingItem, SettingsView } from '../api';
 import { t, type Key, type Lang } from '../i18n';
 import { Alert, Button, Select, Skeleton, Switch, TextField, useToast } from '../ui';
 import { GROUPS, SettingControl, labelOf, hintOf, matches, optionLabel } from './MySettings';
-import type { SettingsApi } from './MySettings';
+import type { SettingsApi, SettingsGroup } from './MySettings';
+
+export type OrgGroup = SettingsGroup | 'organization';
 
 type Draft = Record<string, { value: SettingItem['value']; locked: boolean }>;
 
-/** "Meeting settings" of the admin console (decision 1): organization defaults, locks, and the organization-only join rules. */
-export function OrgSettings({ lang, api }: { lang: Lang; api: SettingsApi }) {
+/**
+ * "Meeting settings" of the admin console (decision 1): organization defaults, locks, and the organization-only join rules.
+ * `only` shows some groups (one tab of the admin Settings page); `embedded` drops the page title, lead and search box there.
+ */
+export function OrgSettings({ lang, api, only, embedded = false }: { lang: Lang; api: SettingsApi; only?: readonly OrgGroup[]; embedded?: boolean }) {
   const toast = useToast();
   const [view, setView] = useState<SettingsView | null>(null);
   const [draft, setDraft] = useState<Draft>({});
@@ -45,16 +50,21 @@ export function OrgSettings({ lang, api }: { lang: Lang; api: SettingsApi }) {
 
   const groups = useMemo(() => {
     if (!view) return [];
-    return [...GROUPS, 'organization' as const].map((g) => ({ g, items: view.items.filter((i) => i.group === g && i.key !== 'style' && matches(lang, i, q)) })).filter((x) => x.items.length);
-  }, [view, lang, q]);
+    const shown: readonly OrgGroup[] = only ?? [...GROUPS, 'organization'];
+    return shown.map((g) => ({ g, items: view.items.filter((i) => i.group === g && i.key !== 'style' && matches(lang, i, q)) })).filter((x) => x.items.length);
+  }, [view, lang, q, only]);
 
   if (failed) return <Alert tone="danger">{t(lang, 'msSaveFailed')}</Alert>;
   if (!view) return <Skeleton height="12rem" />;
   return (
-    <section className="ms ms--admin" data-testid="org-settings">
-      <h2 className="sec-title">{t(lang, 'msAdminTitle')}</h2>
-      <p className="hm-card__lead">{t(lang, 'msAdminLead')}</p>
-      <TextField label={t(lang, 'msSearch')} type="search" value={q} onChange={(e) => setQ(e.target.value)} data-testid="os-search" />
+    <section className={embedded ? 'ms ms--admin ms--embedded' : 'ms ms--admin'} data-testid="org-settings">
+      {embedded ? null : (
+        <>
+          <h2 className="sec-title">{t(lang, 'msAdminTitle')}</h2>
+          <p className="hm-card__lead">{t(lang, 'msAdminLead')}</p>
+          <TextField label={t(lang, 'msSearch')} type="search" value={q} onChange={(e) => setQ(e.target.value)} data-testid="os-search" />
+        </>
+      )}
       {groups.map(({ g, items }) => (
         <fieldset key={g} className="ms-group" data-testid={`os-group-${g}`}>
           <legend className="pf-sub">{t(lang, `msg_${g}` as Key)}</legend>

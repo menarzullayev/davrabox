@@ -99,7 +99,7 @@ export const settingsEn: Record<SettingsKey, string> = {
   msAdminTitle: 'Meeting settings',
   msAdminLead: 'Defaults for the organisation. Members cannot change a locked setting.',
   msAdminLock: 'Lock',
-  msAdminFromPolicy: 'Managed in the Policies section',
+  msAdminFromPolicy: 'Turned on in “Mandatory rules” above',
   msAdminSave: 'Save',
   jnDisclaimerTitle: 'Notice from the organisation',
   jnAccept: 'I accept, join',

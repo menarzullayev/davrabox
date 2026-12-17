@@ -14,7 +14,12 @@ export function samePolicyForm(a: PolicyForm, b: PolicyForm): boolean {
   return norm(a) === norm(b);
 }
 
-export function Policies() {
+/**
+ * The organisation's policies. Inside the Settings tabs only one part shows: `security` (the mandatory rules card on the
+ * Security tab) or `appearance` (allowed styles and density). The waiting-room default is the Settings list's "Waiting room"
+ * row there (the same stored value), so the rules card does not repeat it.
+ */
+export function Policies({ part }: { part?: 'security' | 'appearance' } = {}) {
   const { client, lang, report } = useAdmin();
   const [form, setForm] = useState<PolicyForm | null>(null);
   // The values last loaded or saved: the form is "changed" while it differs from them.
@@ -80,18 +85,32 @@ export function Policies() {
   };
 
   return (
-    <section aria-labelledby="sec-policies">
-      <h2 id="sec-policies" className="sec-title">{t(lang, 'admPolicies')}</h2>
-      <p className="muted sec-lead">{t(lang, 'admPolLead')}</p>
+    <section aria-labelledby="sec-policies" className={part ? `pol-card pol-card--${part}` : undefined}>
+      {part === 'security' ? (
+        <>
+          <h3 id="sec-policies" className="sub-title">{t(lang, 'admRulesTitle')}</h3>
+          <p className="muted sec-lead">{t(lang, 'admRulesLead')}</p>
+        </>
+      ) : part === 'appearance' ? (
+        <>
+          <h3 id="sec-policies" className="as-sr">{t(lang, 'admTabLook')}</h3>
+          <p className="muted sec-lead">{t(lang, 'admLookLead')}</p>
+        </>
+      ) : (
+        <>
+          <h2 id="sec-policies" className="sec-title">{t(lang, 'admPolicies')}</h2>
+          <p className="muted sec-lead">{t(lang, 'admPolLead')}</p>
+        </>
+      )}
       <ErrorBox text={loadErr} />
       {loadErr && <Button onClick={() => void load()}>{t(lang, 'admRetry')}</Button>}
       {!form && !loadErr && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
       {form && (
-        <form onSubmit={(e) => void save(e)} className="form pol-form" noValidate>
+        <form onSubmit={(e) => void save(e)} className={part ? 'form pol-form pol-form--one' : 'form pol-form'} noValidate>
           {/* Two short columns on a wide screen (who gets in / how meetings look) instead of one long narrow strip. */}
-          <div className="pol-col">
+          {part !== 'appearance' && <div className="pol-col">
             <Checkbox label={t(lang, 'admPolPasscode')} checked={form.requirePasscode} onChange={(e) => edit({ requirePasscode: e.target.checked })} />
-            <Checkbox label={t(lang, 'admPolWaiting')} checked={form.waitingRoomDefault} onChange={(e) => edit({ waitingRoomDefault: e.target.checked })} />
+            {part ? null : <Checkbox label={t(lang, 'admPolWaiting')} checked={form.waitingRoomDefault} onChange={(e) => edit({ waitingRoomDefault: e.target.checked })} />}
             <Checkbox label={t(lang, 'admPolTotp')} hint={t(lang, 'admPolTotpHint')} checked={form.requireTotp} onChange={(e) => edit({ requireTotp: e.target.checked })} />
             <Select label={t(lang, 'admPolGuests')} data-testid="guest-policy" value={form.guestPolicy} onChange={(e) => edit({ guestPolicy: e.target.value as PolicyData['guestPolicy'] })}>
               <option value="off">{t(lang, 'admPolGuestsOff')}</option>
@@ -112,8 +131,8 @@ export function Policies() {
               aria-describedby={fieldErr ? 'max-err' : undefined}
               onChange={(e) => edit({ max: e.target.value })} />
             {fieldErr && <div id="max-err" className="field-error" role="alert">{fieldErr}</div>}
-          </div>
-          <div className="pol-col">
+          </div>}
+          {part !== 'security' && <div className="pol-col">
             <fieldset className="checks adm-styles">
               <legend>{t(lang, 'admPolAllowedStyles')}</legend>
               <Checkbox label={t(lang, 'admPolAllStyles')} checked={form.allowed === null} data-testid="styles-all" onChange={(e) => edit({ allowed: e.target.checked ? null : [form.defaultStyle] })} />
@@ -139,14 +158,17 @@ export function Policies() {
                 </option>
               ))}
             </Select>
-            <Select label={t(lang, 'admPolDefaultDensity')} data-testid="default-density" value={form.defaultDensity} onChange={(e) => edit({ defaultDensity: e.target.value })}>
-              {DENSITIES.map((id) => (
-                <option key={id} value={id}>
-                  {t(lang, densityLabelKey(id))}
-                </option>
-              ))}
-            </Select>
-          </div>
+            {/* In the Settings tabs the density is the settings list's own row (same stored default, with a lock). */}
+            {part ? null : (
+              <Select label={t(lang, 'admPolDefaultDensity')} data-testid="default-density" value={form.defaultDensity} onChange={(e) => edit({ defaultDensity: e.target.value })}>
+                {DENSITIES.map((id) => (
+                  <option key={id} value={id}>
+                    {t(lang, densityLabelKey(id))}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>}
           <ErrorBox text={saveErr} />
           <div className="row pol-actions" data-dirty={dirty ? '' : undefined}>
             {dirty && <span className="muted" role="status" data-testid="pol-unsaved">{t(lang, 'admPolUnsaved')}</span>}

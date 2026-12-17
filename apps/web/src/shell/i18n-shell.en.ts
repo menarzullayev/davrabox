@@ -60,7 +60,7 @@ export const shellEn: Record<ShellKey, string> = {
   prCopyPass: 'Copy with passcode',
   prCopyPassTitle: 'Link with the passcode',
   prCopyPassBody: 'The passcode is added to the link, so whoever opens it is not asked for it. The server does not keep the passcode, so type it once.',
-  hGuestsOffAdmin: 'Guests (joining without an account) are off in your organisation. Turn them on: Admin → Policies.',
+  hGuestsOffAdmin: 'Guests (joining without an account) are off in your organisation. Turn them on: Admin → Settings → Security.',
   hGuestsOffMember: 'Guests are off in your organisation: a person without an account cannot join this meeting. Admins decide that.',
 
   raTitle: 'Recent activity',

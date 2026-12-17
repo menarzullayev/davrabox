@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { Avatar, Badge, Button, Checkbox, IconButton, IconDownload, IconLock, IconMore, IconTrash, IconUnlock, Menu, TextField, Select } from '../ui';
+import { Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, Menu, TextField, Select } from '../ui';
 import type { AdminUser, Department, Role, UserListFilters } from './client';
 import { OPEN_INVITE, createFlowReducer, formatTimestamp, isForbidden, mergePage, type CreateFlow, type PagedState } from './helpers';
 import { saveBlob } from './download';
@@ -90,7 +90,7 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
             <option value="member">{roleLabel(lang, 'member')}</option>
             <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>
           </Select>
-        <DeptSelect id="cu-dept" label={t(lang, 'admDepartment')} value={f.departmentId} onChange={(v) => setF({ ...f, departmentId: v })} depts={depts} />
+        {depts.length > 0 && <DeptSelect id="cu-dept" label={t(lang, 'admDepartment')} value={f.departmentId} onChange={(v) => setF({ ...f, departmentId: v })} depts={depts} />}
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
@@ -135,14 +135,17 @@ function EditDialog({ user, depts, self, onClose, onSaved }: { user: AdminUser; 
     }
   };
   const who = user.displayName || user.email;
+  // Nothing to save until the role or the group changes: the button says so instead of closing silently (owner report 2026-12-17).
+  const changed = role !== user.role || dept !== (user.department?.id ?? '');
   return (
-    <Modal title={`${t(lang, 'admEdit')}: ${user.email}`} onClose={onClose} escape={!busy}>
+    <Modal title={`${t(lang, 'admEdit')}: ${who}`} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
+        {user.displayName ? <p className="muted edit-mail">{user.email}</p> : null}
         <Select
           label={t(lang, 'admRole')}
           value={role}
           disabled={self}
-          hint={self ? t(lang, 'admSelfRow') : undefined}
+          hint={self ? t(lang, 'admSelfRow') : t(lang, role === 'org_admin' ? 'admRoleAdminHint' : 'admRoleMemberHint')}
           onChange={(e) => {
             setRole(e.target.value as Role);
             setConfirming(false);
@@ -151,12 +154,13 @@ function EditDialog({ user, depts, self, onClose, onSaved }: { user: AdminUser; 
             <option value="member">{roleLabel(lang, 'member')}</option>
             <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>
           </Select>
-        <DeptSelect id="eu-dept" label={t(lang, 'admDepartment')} value={dept} onChange={setDept} depts={depts} />
+        {depts.length > 0 && <DeptSelect id="eu-dept" label={t(lang, 'admDepartment')} value={dept} onChange={setDept} depts={depts} />}
+        {!changed && !self && <p className="muted edit-nothing" data-testid="edit-nothing">{t(lang, 'admEditNothing')}</p>}
         {confirming && <div className="warn" role="alert">{tf(lang, role === 'org_admin' ? 'admConfirmMakeAdmin' : 'admConfirmMakeMember', { name: who })}</div>}
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" variant="primary" loading={busy}>
+          <Button type="submit" variant="primary" loading={busy} disabled={!changed} data-testid="edit-save">
             {confirming ? t(lang, role === 'org_admin' ? 'admMakeAdminGo' : 'admMakeMemberGo') : t(lang, 'admSave')}
           </Button>
         </div>
@@ -328,8 +332,23 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
 
   return (
     <section aria-labelledby="sec-users">
-      <h2 id="sec-users" className="sec-title">{t(lang, 'admUsers')}</h2>
-      <div className="toolbar">
+      <div className="sec-head">
+        <h2 id="sec-users" className="sec-title">{t(lang, 'admUsers')}</h2>
+        {/* One way in, two kinds (owner request 2026-12-17): an e-mail invitation, or an account with a one-time password. */}
+        <Menu
+          align="end"
+          items={[
+            { id: 'invite', label: t(lang, 'admAddInvite'), icon: <IconMail size={16} />, testId: 'invite-open', onSelect: () => setInviting(true) },
+            { id: 'password', label: t(lang, 'admAddPassword'), icon: <IconKey size={16} />, testId: 'create-user-open', onSelect: () => dispatch({ type: 'open' }) },
+          ]}
+          trigger={(p) => (
+            <Button {...p} variant="primary" icon={<IconPlus size={16} />} iconEnd={<IconChevronDown size={16} />} data-testid="add-user">
+              {t(lang, 'admAddUser')}
+            </Button>
+          )}
+        />
+      </div>
+      <div className="users-bar" data-testid="user-filters">
         <form
           role="search"
           className="row grow"
@@ -354,11 +373,6 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           />
           <Button type="submit">{t(lang, 'admSearch')}</Button>
         </form>
-        <Button variant="primary" onClick={() => setInviting(true)} data-testid="invite-open">{t(lang, 'admInvite')}</Button>
-        {/* The rarer way in (no e-mail invitation: a one-time password to hand over), named for what it does. */}
-        <Button variant="ghost" onClick={() => dispatch({ type: 'open' })} data-testid="create-user-open">{t(lang, 'admCreateWithPassword')}</Button>
-      </div>
-      <div className="filters filters--inline" data-testid="user-filters">
         <Select label={t(lang, 'admRole')} value={filters.role ?? ''} onChange={(e) => setFilter('role', e.target.value as Role | '')} data-testid="filter-role">
           <option value="">{t(lang, 'admAll')}</option>
           <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>
@@ -369,11 +383,13 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           <option value="active">{t(lang, 'admActive')}</option>
           <option value="disabled">{t(lang, 'admDisabled')}</option>
         </Select>
-        <Select label={t(lang, 'admDepartment')} value={filters.department ?? ''} onChange={(e) => setFilter('department', e.target.value)} data-testid="filter-dept">
-          <option value="">{t(lang, 'admAll')}</option>
-          <option value="none">{t(lang, 'admNoDepartment')}</option>
-          {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </Select>
+        {depts.length > 0 && (
+          <Select label={t(lang, 'admDepartment')} value={filters.department ?? ''} onChange={(e) => setFilter('department', e.target.value)} data-testid="filter-dept">
+            <option value="">{t(lang, 'admAll')}</option>
+            <option value="none">{t(lang, 'admNoDepartment')}</option>
+            {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </Select>
+        )}
         {filtered && (
           <Button
             size="sm"
@@ -397,7 +413,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           <span>{tf(lang, 'admBulkPicked', { n: pickedUsers.length })}</span>
           <Button size="sm" onClick={() => { setBulkErr(null); setBulk({ kind: 'disable' }); }} variant="danger-ghost" data-testid="bulk-disable">{t(lang, 'admDisable')}</Button>
           <Button size="sm" onClick={() => { setErr(null); void runBulk({ kind: 'enable' }); }} loading={bulkBusy && !bulk} data-testid="bulk-enable">{t(lang, 'admEnable')}</Button>
-          <Button size="sm" onClick={() => { setBulkErr(null); setBulkDept(''); setBulk({ kind: 'move', dept: '' }); }} data-testid="bulk-move">{t(lang, 'admBulkMove')}</Button>
+          {depts.length > 0 && <Button size="sm" onClick={() => { setBulkErr(null); setBulkDept(''); setBulk({ kind: 'move', dept: '' }); }} data-testid="bulk-move">{t(lang, 'admBulkMove')}</Button>}
           <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>{t(lang, 'admBulkClear')}</Button>
         </div>
       )}
@@ -417,7 +433,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
               </th>
               <th scope="col">{t(lang, 'admPerson')}</th>
               <th scope="col">{t(lang, 'admRole')}</th>
-              <th scope="col">{t(lang, 'admDepartment')}</th>
+              {depts.length > 0 && <th scope="col">{t(lang, 'admDepartment')}</th>}
               <th scope="col">{t(lang, 'admStatus')}</th>
               <th scope="col">{t(lang, 'admLastActive')}</th>
               <th scope="col">{t(lang, 'admActions')}</th>
@@ -442,7 +458,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                   </span>
                 </td>
                 <td data-label={t(lang, 'admRole')}><Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{roleLabel(lang, u.role)}</Badge></td>
-                <td data-label={t(lang, 'admDepartment')}>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>
+                {depts.length > 0 && <td data-label={t(lang, 'admDepartment')}>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>}
                 <td data-label={t(lang, 'admStatus')}>
                   {isErased(u) ? (
                     <Badge tone="neutral">{t(lang, 'admPrivErased')}</Badge>
