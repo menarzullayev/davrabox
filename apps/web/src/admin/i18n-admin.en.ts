@@ -204,4 +204,11 @@ export const adminEn: Record<AdminKey, string> = {
   admRoleAdminHint: 'Manages users and settings.',
   admRoleMemberHint: 'Uses meetings only and does not see the admin console.',
   admEditNothing: 'Nothing changed: pick a role or a group, then save.',
+  admRoleOwner: 'Owner',
+  admOwnerRow: 'The organisation owner’s role cannot be changed. Hand the organisation over to another admin first.',
+  admOwnerGive: 'Make owner',
+  admOwnerGo: 'Hand over',
+  admOwnerConfirm: 'Ownership of the organisation passes to {name}. You stay an admin, but only the new owner can give it back.',
+  admOwnerConfirmFirst: '{name} becomes the organisation owner: other admins cannot demote, block or erase them.',
+  admOwnerDone: 'The organisation owner is now {name}',
 };

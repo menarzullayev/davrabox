@@ -28,6 +28,7 @@ const slugs = {
   seat: `adm-s-${sfx}`,
   last: `adm-l-${sfx}`,
   pol: `adm-o-${sfx}`,
+  own: `adm-w-${sfx}`,
 };
 
 class FakeIdp implements IdentityAdmin {
@@ -188,6 +189,8 @@ describe('overview', () => {
     const r = await api('GET', '/v1/admin/overview', adminA.token);
     expect(r.body).toEqual({
       org: { name: slugs.a, slug: slugs.a },
+      ownerId: null, // provisioned straight from tokens: no trial sign-up named an owner
+      youAreOwner: false,
       users: 3,
       seatsLimit: null,
       meetingsLast30d: 0,
@@ -601,6 +604,48 @@ describe('departments', () => {
   it('malformed ids are 404, not 500', async () => {
     expect((await api('PATCH', '/v1/admin/departments/xyz', adminA.token, { name: 'A' })).status).toBe(404);
     expect((await api('DELETE', '/v1/admin/departments/xyz', adminA.token)).status).toBe(404);
+  });
+});
+
+describe('organization owner (migration 037)', () => {
+  it('is claimed once, protected from the other admins, and handed over only by the owner', async () => {
+    const a1 = await mkUser(slugs.own, `own1-${sfx}`, 'org_admin');
+    const a2 = await mkUser(slugs.own, `own2-${sfx}`, 'org_admin');
+    const m = await mkUser(slugs.own, `ownm-${sfx}`, 'member');
+
+    expect((await api('POST', '/v1/admin/owner', a1.token, { userId: 'nope' })).status).toBe(400);
+    expect((await api('POST', '/v1/admin/owner', m.token, { userId: m.userId })).status).toBe(403); // not an admin at all
+    // No owner yet: any admin may name one.
+    const claim = await api('POST', '/v1/admin/owner', a1.token, { userId: a1.userId });
+    expect(claim.status).toBe(200);
+    expect(claim.body).toEqual({ ownerId: a1.userId, youAreOwner: true });
+    expect((await api('GET', '/v1/admin/overview', a1.token)).body).toMatchObject({ ownerId: a1.userId, youAreOwner: true });
+    expect((await api('GET', '/v1/admin/overview', a2.token)).body).toMatchObject({ ownerId: a1.userId, youAreOwner: false });
+    expect((await api('GET', '/v1/admin/users', a2.token)).body.ownerId).toBe(a1.userId);
+
+    // Another admin cannot take it, demote, disable or hand it to a member.
+    expect((await api('POST', '/v1/admin/owner', a2.token, { userId: a2.userId })).status).toBe(403);
+    expect((await api('PATCH', `/v1/admin/users/${a1.userId}`, a2.token, { role: 'member' })).status).toBe(409);
+    expect((await api('PATCH', `/v1/admin/users/${a1.userId}`, a2.token, { disabled: true })).status).toBe(409);
+    expect((await api('PATCH', `/v1/admin/users/${a1.userId}`, a2.token, { departmentId: null })).status).toBe(200); // other edits stay open
+    expect((await api('POST', '/v1/admin/owner', a1.token, { userId: m.userId })).status).toBe(409);
+
+    // The owner hands it over; the previous owner stays an admin and is an ordinary admin from then on.
+    const give = await api('POST', '/v1/admin/owner', a1.token, { userId: a2.userId });
+    expect(give.status).toBe(200);
+    expect(give.body).toEqual({ ownerId: a2.userId, youAreOwner: false });
+    expect((await owner.query('SELECT role FROM users WHERE id = $1', [a1.userId])).rows[0]).toEqual({ role: 'org_admin' });
+    expect((await auditActions(a1.orgId)).filter((r) => r.action === 'admin.owner.transfer').map((r) => r.target)).toEqual([
+      `none->${a1.userId}`,
+      `${a1.userId}->${a2.userId}`,
+    ]);
+    expect((await api('POST', '/v1/admin/owner', a1.token, { userId: a1.userId })).status).toBe(403);
+    expect((await api('PATCH', `/v1/admin/users/${a1.userId}`, a2.token, { role: 'member' })).status).toBe(200);
+  });
+
+  it("cannot be named from another organization", async () => {
+    const r = await api('POST', '/v1/admin/owner', adminB.token, { userId: adminA.userId });
+    expect(r.status).toBe(404);
   });
 });
 

@@ -277,6 +277,25 @@ describe('erasure', () => {
     expect((await call('DELETE', '/v1/me', only.token, { confirm: only.email })).status).toBe(409); // the other one is gone again
   });
 
+  it('refuses to erase the organization owner (409) even when other admins exist', async () => {
+    const own = await mkUser(slugs.solo, `owner-${sfx}`, 'org_admin');
+    const peer = await mkUser(slugs.solo, `peer-${sfx}`, 'org_admin');
+    const c = await owner.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SELECT set_config('app.current_org', $1, true)", [own.orgId]);
+      await c.query('UPDATE organizations SET owner_user_id = $1 WHERE id = $2', [own.userId, own.orgId]);
+      await c.query('COMMIT');
+    } finally {
+      c.release();
+    }
+    const self = await call('DELETE', '/v1/me', own.token, { confirm: own.email });
+    expect(self.status).toBe(409);
+    expect(self.json.message).toMatch(/owner/);
+    expect((await call('DELETE', `/v1/admin/users/${own.userId}`, peer.token, { confirm: own.email })).status).toBe(409);
+    expect((await row(own.userId)).erasure_requested_at).toBeNull();
+  });
+
   it('anonymises the person, removes their data, keeps the audit chain verifiable and resolves actors to the tombstone', async () => {
     const admin = await mkUser(slugs.a, `adm-er-${sfx}`, 'org_admin');
     const me = await mkUser(slugs.a, `me-er-${sfx}`, 'member', `me-er-${sfx}@t.local`, 'Erika Mustermann');
