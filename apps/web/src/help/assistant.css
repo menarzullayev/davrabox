@@ -26,6 +26,13 @@
     .as-launch { min-width: var(--target-coarse); min-height: var(--target-coarse); width: var(--target-coarse); height: var(--target-coarse); padding: 0; inset-inline-end: max(var(--space-2), env(safe-area-inset-right, 0rem)); }
   }
 
+  /* Landing page: always the round icon button; the labelled pill covered the text of the tiles at the bottom-right. */
+  .ln-page .as-launch .as-launch__label { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ln-page .as-launch { width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem; padding: 0; justify-content: center; }
+  /* Phones: it steps aside while the join form (or the footer) is on screen, where it sat on the code field's hint and button. */
+  @media (max-width: 639px) { .ln-page[data-cta-hidden] .as-launch[aria-expanded='false']:not(:focus-visible) { opacity: 0; visibility: hidden; pointer-events: none; } }
+  @media (pointer: coarse) { .ln-page .as-launch { width: var(--target-coarse); min-width: var(--target-coarse); height: var(--target-coarse); min-height: var(--target-coarse); } }
+
   /* Toasts sit bottom-right like the launcher and covered it while they showed: they rise above it instead. */
   @media (min-width: 640px) {
     body:has(.as-launch:not([data-away])) .dx-toasts { bottom: calc(env(safe-area-inset-bottom, 0rem) + var(--space-4) + 3.5rem); }

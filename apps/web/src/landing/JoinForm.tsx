@@ -23,10 +23,12 @@ export interface JoinFormProps {
   /** Where the page goes with a valid code (injected so tests do not leave the page). */
   navigate: (url: string) => void;
   testId: string;
+  /** Anchor of the menu's "Join a meeting" link. */
+  id?: string;
 }
 
 /** "Have a meeting code?": validates what was typed or pasted with the same parser the application uses. */
-export function JoinForm({ lang, navigate, testId }: JoinFormProps) {
+export function JoinForm({ lang, navigate, testId, id }: JoinFormProps) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<Key | null>(null);
 
@@ -45,7 +47,7 @@ export function JoinForm({ lang, navigate, testId }: JoinFormProps) {
   };
 
   return (
-    <form className="ln-join" data-testid={testId} onSubmit={submit} noValidate>
+    <form className="ln-join" id={id} data-testid={testId} onSubmit={submit} noValidate>
       <TextField
         label={tx(lang, 'lnJoinLabel')}
         hint={tx(lang, 'lnJoinHint')}

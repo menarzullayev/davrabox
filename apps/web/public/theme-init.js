@@ -36,7 +36,7 @@ if (location.pathname === '/' || location.pathname === '') {
   l.type = 'image/webp';
   l.href = '/landing/call-davra-' + theme + '-1280.webp';
   l.setAttribute('imagesrcset', '/landing/call-davra-' + theme + '-640.webp 640w, /landing/call-davra-' + theme + '-1280.webp 1280w');
-  l.setAttribute('imagesizes', '(max-width: 959px) calc(100vw - 48px), 640px');
+  l.setAttribute('imagesizes', '(max-width: 959px) calc(100vw - 48px), min(52vw, 860px)');
   l.setAttribute('fetchpriority', 'high');
   document.head.appendChild(l);
 }

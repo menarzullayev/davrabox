@@ -6,7 +6,6 @@ import {
   type IconComponent,
 } from '../../ui';
 import { ButtonLink } from '../../ui/ButtonLink';
-import { JoinForm } from '../JoinForm';
 
 interface Props {
   lang: Lang;
@@ -122,15 +121,6 @@ export function ForOrganisations({ lang }: Props) {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-export function JoinMeeting({ lang, navigate }: Props & { navigate: (url: string) => void }) {
-  return (
-    <section className="ln-section ln-join-block" id="join" aria-labelledby="ln-join-h">
-      <SectionHead id="ln-join-h" title={tx(lang, 'lnJoinTitle')} lead={tx(lang, 'lnJoinLead')} />
-      <JoinForm lang={lang} navigate={navigate} testId="landing-join-section" />
     </section>
   );
 }

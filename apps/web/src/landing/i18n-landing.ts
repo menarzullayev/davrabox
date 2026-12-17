@@ -17,9 +17,8 @@ export const landingUz = {
 
   lnHeroKicker: 'Xavfsiz va qulay video uchrashuvlar',
   lnHeroTitle: 'Nazoratingizdagi video uchrashuvlar',
-  lnHeroText: 'Ma’lumotlar va kirish nazorati tashkilotingizda qoladi: yagona kirish, o‘zgartirib bo‘lmaydigan audit jurnali, ixtiyoriy uchidan-uchigacha shifrlash. Ishtirokchilar esa brauzerdan bir bosishda qo‘shiladi: hech narsa o‘rnatmasdan, o‘zbek tilida.',
+  lnHeroText: 'Ma’lumotlar va kirish nazorati tashkilotingizda qoladi: yagona kirish, o‘zgartirib bo‘lmaydigan audit jurnali, ixtiyoriy uchidan-uchigacha shifrlash.',
   lnHeroNote: '7 kun bepul: 10 tagacha ishtirokchi, uchrashuvlar 30 daqiqagacha. To‘lov kartasi ham, elektron pochta tasdig‘i ham kerak emas.',
-  lnHeroHave: 'Hisobingiz bormi?',
   lnHeroShotAlt: 'SamMeet uchrashuv oynasi: ishtirokchilar bitta davra bo‘ylab joylashgan',
   lnJoinLabel: 'Uchrashuv kodi bormi?',
   lnJoinPlaceholder: '123 4567 8901',
@@ -94,8 +93,6 @@ export const landingUz = {
   lnOrg4T: 'Ma’lumotlar joylashuvi',
   lnOrg4D: 'SamMeet qayerda ishlashi va fayllar hamda yozuvlar qayerda saqlanishini o‘zingiz tanlang.',
 
-  lnJoinTitle: 'Uchrashuvga qo‘shiling',
-  lnJoinLead: 'Hamkasbingizdan kod oldingizmi? Uni kiriting va tashkilotingiz hisobi bilan kiring.',
 
   lnCtaTitle: 'Bepul sinovni boshlang',
   lnCtaText: 'Yetti kun, o‘ntagacha ishtirokchi, to‘lov kartasisiz.',

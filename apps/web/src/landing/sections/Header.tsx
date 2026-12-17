@@ -32,7 +32,7 @@ export function Header({ lang, onLang, theme, onTheme }: HeaderProps) {
           </ButtonLink>
         ) : (
           <>
-            <ButtonLink className="ln-signin" href="/app" variant="ghost">
+            <ButtonLink className="ln-signin" href="/app" variant="secondary">
               {tx(lang, 'lnSignIn')}
             </ButtonLink>
             <ButtonLink href="/app/signup" variant="primary">

@@ -73,6 +73,7 @@ export function AssistantLauncher({ lang, page, token }: AssistantLauncherProps)
         aria-haspopup="dialog"
         onClick={() => (open ? close() : setOpen(true))}
         data-testid="assistant-open"
+        title={t(lang, 'asOpen')}
       >
         <span className="as-launch__label">{t(lang, 'asOpen')}</span>
       </Button>
