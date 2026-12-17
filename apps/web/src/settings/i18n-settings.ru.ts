@@ -99,7 +99,7 @@ export const settingsRu: Record<SettingsKey, string> = {
   msAdminTitle: 'Настройки встреч',
   msAdminLead: 'Значения по умолчанию для организации. Заблокированную настройку сотрудники изменить не могут.',
   msAdminLock: 'Заблокировать',
-  msAdminFromPolicy: 'Управляется в разделе «Политики»',
+  msAdminFromPolicy: 'Включено в «Обязательных правилах» выше',
   msAdminSave: 'Сохранить',
   jnDisclaimerTitle: 'Уведомление организации',
   jnAccept: 'Принимаю и вхожу',

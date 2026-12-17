@@ -8,6 +8,8 @@ import { isLang, isTheme, setPref, usePrefs } from '../prefs';
 import { AdminApp } from './AdminApp';
 import { AppShell } from '../shell/AppShell';
 import type { AdminClient, AdminUser, AuditEntry, Department, Page, Policies } from './client';
+import type { SettingItem, SettingsView } from '../api';
+import type { SettingsApi } from '../settings/MySettings';
 
 // /lab/admin: the admin console with fake data (no backend, no sign-in), for the landing demo clip recorded by
 // apps/e2e/demo.videos.mjs. Built only in development or with VITE_HOME_LAB=1: main.tsx drops it from a normal build.
@@ -49,6 +51,26 @@ const AUDIT: AuditEntry[] = ACTIONS.map((a, i) => ({
 
 const page = <T,>(items: T[]): Page<T> => ({ items, next: null });
 
+/** The organisation defaults the Settings tabs show (the catalog of apps/api/src/settings/catalog.ts, abridged). */
+type Row = [key: string, group: SettingItem['group'], type: SettingItem['type'], value: SettingItem['value'], extra?: Partial<SettingItem>];
+const ROWS: Row[] = [
+  ['waitingRoom', 'security', 'bool', true], ['requirePasscode', 'security', 'bool', false], ['guestMode', 'security', 'choice', 'waiting_room', { options: ['off', 'waiting_room', 'open'] }],
+  ['embedPasscode', 'security', 'bool', true], ['rejoinAfterRemoval', 'security', 'bool', false], ['e2ee', 'security', 'bool', false],
+  ['hostVideo', 'scheduling', 'bool', true], ['participantVideo', 'scheduling', 'bool', true], ['muteOnJoin', 'scheduling', 'bool', false], ['joinBeforeHost', 'scheduling', 'bool', true],
+  ['chat', 'meeting', 'choice', 'everyone', { options: ['off', 'host', 'everyone'] }], ['privateChat', 'meeting', 'bool', true], ['fileSending', 'meeting', 'bool', true],
+  ['screenShare', 'meeting', 'choice', 'host', { options: ['host', 'all'] }], ['reactions', 'meeting', 'bool', true], ['rename', 'meeting', 'bool', false],
+  ['emailLobby', 'notifications', 'bool', true], ['emailCancelled', 'notifications', 'bool', true], ['emailNewDevice', 'notifications', 'bool', true],
+  ['whoMayRecord', 'recording', 'choice', 'cohost', { options: ['host', 'cohost', 'all'] }], ['recordingRetentionDays', 'recording', 'int', 90, { min: 1, max: 365 }],
+  ['joinDisclaimer', 'organization', 'text', '', { orgOnly: true, max: 2000 }], ['countryRule', 'organization', 'choice', 'off', { orgOnly: true, options: ['off', 'allow', 'block'] }],
+  ['countries', 'organization', 'countries', [], { orgOnly: true }],
+];
+const SETTINGS: SettingsView = {
+  items: ROWS.map(([key, group, type, value, extra]) => ({ key, group, type, value, orgValue: value, locked: key === 'waitingRoom', ...extra })),
+  recordingEnabled: true,
+  mailEnabled: true,
+};
+const fakeSettings: SettingsApi = { load: async () => SETTINGS, save: async () => SETTINGS };
+
 /** Answers the calls the console makes while browsing; anything else resolves to an empty value. */
 function fakeClient(): AdminClient {
   const known: Partial<Record<keyof AdminClient, (...a: never[]) => Promise<unknown>>> = {
@@ -87,10 +109,10 @@ export default function AdminLab() {
         {q.get('shell') === '1' ? (
           // ?shell=1: the console as the signed-in app shows it, inside the shell's side panel.
           <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current="admin" isAdmin who={NAMES[0]!} whoId="u0" onSignOut={() => undefined} onNew={() => undefined}>
-            <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} />
+            <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} settingsApi={fakeSettings} />
           </AppShell>
         ) : (
-          <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} />
+          <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} settingsApi={fakeSettings} />
         )}
       </ToastProvider>
     </QueryClientProvider>

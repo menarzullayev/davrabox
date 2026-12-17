@@ -12,12 +12,11 @@ import { Departments } from './Departments';
 import { Encryption } from './Encryption';
 import { Integrations } from './Integrations';
 import { Overview } from './Overview';
-import { Policies } from './Policies';
-import { Privacy } from './Privacy';
 import { Users } from './Users';
+import { AdminSettings, SETTINGS_TABS, type SettingsTab } from './AdminSettings';
 import { AdminCtx, makeReport } from './ui';
 import './admin.css';
-import { OrgSettings } from '../settings/OrgSettings';
+import type { SettingsApi } from '../settings/MySettings';
 import { api } from '../api';
 
 /** The organization's "My settings" defaults and locks (admin section "Meeting settings"). */
@@ -26,12 +25,14 @@ const orgSettingsApi = {
   save: async (patch: Record<string, unknown>) => api.saveOrgSettings(await freshToken(), patch),
 };
 
-const SECTIONS = ['overview', 'users', 'departments', 'policies', 'audit', 'integrations', 'encryption', 'privacy', 'settings', 'assistant'] as const;
+// Owner request 2026-12-17 ("like Zoom"): "Policies" and "Meeting settings" are one Settings page with tabs, and "Privacy"
+// left the menu (its export and erase are in every user's "more" menu). Old links (#policies, #privacy) still land right.
+const SECTIONS = ['overview', 'users', 'departments', 'settings', 'audit', 'integrations', 'encryption', 'assistant'] as const;
 type Section = (typeof SECTIONS)[number];
 /** The menu in three short groups (owner request: clearer than one long list). Every section is in exactly one. */
 export const GROUPS = [
-  { label: 'admGroupOrg', sections: ['overview', 'users', 'departments', 'settings'] },
-  { label: 'admGroupSecurity', sections: ['policies', 'audit', 'privacy'] },
+  { label: 'admGroupOrg', sections: ['overview', 'users', 'departments'] },
+  { label: 'admGroupSecurity', sections: ['settings', 'audit'] },
   // Keys and connected systems are the IT department's business, so they wait at the bottom (owner request 2026-12-09).
   { label: 'admGroupSetup', sections: ['integrations', 'encryption', 'assistant'] },
 ] as const satisfies ReadonlyArray<{ label: string; sections: readonly Section[] }>;
@@ -39,11 +40,9 @@ const ICON = {
   overview: IconLayoutGrid,
   users: IconUsers,
   departments: IconLayoutRing,
-  policies: IconShield,
   integrations: IconLink,
   audit: IconShieldCheck,
   encryption: IconLock,
-  privacy: IconShield,
   settings: IconSettings,
   assistant: IconChat,
 } as const;
@@ -51,29 +50,41 @@ const LABEL = {
   overview: 'admOverview',
   users: 'admUsers',
   departments: 'admDepartments',
-  policies: 'admPolicies',
   integrations: 'admIntegrations',
   audit: 'admAudit',
   encryption: 'admEncryption',
-  privacy: 'admPrivacy',
-  settings: 'msAdminTitle',
+  settings: 'admSettings',
   assistant: 'admAssistant',
 } as const;
 
-/** A section named in the address (#users, #policies: links from the home "Get started" card), else the overview. */
+/** A section named in the address (#users, #settings/security: links from the home "Get started" card), else the overview. */
 export function sectionFromHash(hash: string): Section {
-  const h = hash.replace(/^#/, '');
-  return (SECTIONS as readonly string[]).includes(h) && h !== 'assistant' ? (h as Section) : 'overview';
+  return routeFromHash(hash).section;
 }
 
-export function AdminApp({ lang, langPicker, user, onSignOut, client: injected }: { lang: Lang; langPicker: ReactNode; user: User; onSignOut: () => void; client?: AdminClient }) {
+/** The section and, for Settings, the tab: "#settings/recording". The retired "#policies" opens Settings > Security, "#privacy" the users. */
+export function routeFromHash(hash: string): { section: Section; tab: SettingsTab } {
+  const [h = '', sub = ''] = hash.replace(/^#/, '').split('/');
+  if (h === 'policies') return { section: 'settings', tab: 'security' };
+  if (h === 'privacy') return { section: 'users', tab: 'meeting' };
+  const section = (SECTIONS as readonly string[]).includes(h) && h !== 'assistant' ? (h as Section) : 'overview';
+  const tab = (SETTINGS_TABS as readonly string[]).includes(sub) ? (sub as SettingsTab) : 'meeting';
+  return { section, tab };
+}
+
+export function AdminApp({ lang, langPicker, user, onSignOut, client: injected, settingsApi = orgSettingsApi }: { lang: Lang; langPicker: ReactNode; user: User; onSignOut: () => void; client?: AdminClient; settingsApi?: SettingsApi }) {
   const [section, setSection] = useState<Section>(() => sectionFromHash(typeof location === 'undefined' ? '' : location.hash));
+  const [tab, setTab] = useState<SettingsTab>(() => routeFromHash(typeof location === 'undefined' ? '' : location.hash).tab);
   const [forbidden, setForbidden] = useState(false);
   // Inside the signed-in shell the section list lives in the left panel (owner decision 1) and the shell has the header.
   const shell = useShellSlot();
   useEffect(() => {
     // pushState below gives every section its own history entry, so the browser Back button returns to the previous one.
-    const on = () => setSection(sectionFromHash(location.hash));
+    const on = () => {
+      const r = routeFromHash(location.hash);
+      setSection(r.section);
+      setTab(r.tab);
+    };
     window.addEventListener('hashchange', on);
     window.addEventListener('popstate', on);
     return () => {
@@ -83,7 +94,11 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected }
   }, []);
   const pick = (s: Section) => {
     setSection(s);
-    if (shell.inShell && location.hash !== `#${s}`) history.pushState({}, document.title, `/admin#${s}`);
+    if (shell.inShell && location.hash !== `#${s}`) history.pushState({}, document.title, `${location.pathname}${location.search}#${s}`);
+  };
+  const pickTab = (next: SettingsTab) => {
+    setTab(next);
+    if (shell.inShell) history.replaceState({}, document.title, `${location.pathname}${location.search}#settings/${next}`);
   };
   // `client` is injected only by the admin lab (fake data for the demo clips); the product always talks to the API.
   const client = useMemo(() => injected ?? createAdminClient(freshToken), [injected]);
@@ -167,12 +182,10 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected }
             {section === 'overview' && <Overview />}
             {section === 'users' && <Users />}
             {section === 'departments' && <Departments />}
-            {section === 'policies' && <Policies />}
             {section === 'integrations' && <Integrations />}
             {section === 'audit' && <Audit />}
             {section === 'encryption' && <Encryption />}
-            {section === 'privacy' && <Privacy />}
-            {section === 'settings' && <OrgSettings lang={lang} api={orgSettingsApi} />}
+            {section === 'settings' && <AdminSettings lang={lang} api={settingsApi} tab={tab} onTab={pickTab} />}
             {section === 'assistant' && owner && <AssistantLog />}
           </div>
   );

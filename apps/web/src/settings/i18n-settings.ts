@@ -99,7 +99,7 @@ export const settingsUz = {
   msAdminTitle: 'Uchrashuv sozlamalari',
   msAdminLead: 'Tashkilot uchun sukut qiymatlari. Qulflangan sozlamani a’zolar o‘zgartira olmaydi.',
   msAdminLock: 'Qulflash',
-  msAdminFromPolicy: '“Siyosatlar” bo‘limida boshqariladi',
+  msAdminFromPolicy: 'Yuqoridagi “Majburiy qoidalar”da yoqilgan',
   msAdminSave: 'Saqlash',
   jnDisclaimerTitle: 'Tashkilot ogohlantirishi',
   jnAccept: 'Qabul qilaman va kiraman',

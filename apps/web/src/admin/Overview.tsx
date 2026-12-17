@@ -159,7 +159,7 @@ export function Overview() {
                 {t(lang, 'admInvite')}
               </ButtonLink>
               <ButtonLink href="#users" icon={<IconUsers size={16} />}>{t(lang, 'admUsers')}</ButtonLink>
-              <ButtonLink href="#settings" icon={<IconSettings size={16} />}>{t(lang, 'msAdminTitle')}</ButtonLink>
+              <ButtonLink href="#settings" icon={<IconSettings size={16} />}>{t(lang, 'admSettings')}</ButtonLink>
               <ButtonLink href="#audit" icon={<IconShieldCheck size={16} />}>{t(lang, 'admAudit')}</ButtonLink>
             </div>
           </div>

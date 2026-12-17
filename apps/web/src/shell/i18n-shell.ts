@@ -60,7 +60,7 @@ export const shellUz = {
   prCopyPass: 'Parol bilan nusxalash',
   prCopyPassTitle: 'Parolli havola',
   prCopyPassBody: 'Havolaga parol qo‘shiladi: bosgan odamdan parol so‘ralmaydi. Parol serverda saqlanmaydi, shuning uchun uni bir marta kiriting.',
-  hGuestsOffAdmin: 'Mehmonlar (hisobsiz kirish) tashkilotingizda o‘chiq. Yoqish: Admin → Siyosatlar.',
+  hGuestsOffAdmin: 'Mehmonlar (hisobsiz kirish) tashkilotingizda o‘chiq. Yoqish: Admin → Sozlamalar → Xavfsizlik.',
   hGuestsOffMember: 'Mehmonlar tashkilotingizda o‘chiq: hisobsiz odam bu uchrashuvga kira olmaydi. Yoqishni adminlar hal qiladi.',
 
   raTitle: 'So‘nggi faoliyat',

@@ -41,6 +41,6 @@ describe('admin, simpler for a manager (2026-12-09)', () => {
 
   it('keys and connected systems wait in the last menu group', () => {
     expect([...GROUPS[GROUPS.length - 1]!.sections]).toEqual(['integrations', 'encryption', 'assistant']);
-    expect([...GROUPS[0]!.sections]).toContain('settings');
+    expect([...GROUPS[1]!.sections]).toEqual(['settings', 'audit']);
   });
 });

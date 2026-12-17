@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, type Meeting, type OnboardingView } from '../api';
 import { dictionaries } from '../i18n';
 import { needsOrganization } from '../admin/jwt';
-import { sectionFromHash } from '../admin/AdminApp';
+import { routeFromHash, sectionFromHash } from '../admin/AdminApp';
 import { GetStarted, STEP_LINK, VerifyReminder } from './GetStarted';
 import { HomeScreen, type HomeScreenProps } from './HomeScreen';
 import { LAB_NOW, labMeetings } from './HomeLab';
@@ -56,7 +56,7 @@ describe('GetStarted card', () => {
     expect(p.onTestDevices).toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('gs-action-meeting'));
     expect(p.onNewMeeting).toHaveBeenCalled();
-    expect(screen.getByTestId('gs-action-guests').getAttribute('href')).toBe('/admin#policies');
+    expect(screen.getByTestId('gs-action-guests').getAttribute('href')).toBe('/admin#settings/security');
     expect(STEP_LINK.invite).toBe('/admin?invite=1#users');
     fireEvent.click(screen.getByTestId('gs-action-email'));
     await waitFor(() => expect(screen.getByTestId('gs-sent').textContent).toContain(en.obEmailSent));
@@ -219,9 +219,18 @@ describe('device check mode of the pre-join screen', () => {
 describe('admin deep links', () => {
   it.each([
     ['#users', 'users'],
-    ['#policies', 'policies'],
+    ['#policies', 'settings'], // the retired Policies page is the Settings > Security tab now
+    ['#privacy', 'users'],
+    ['#settings/recording', 'settings'],
     ['', 'overview'],
     ['#nope', 'overview'],
     ['#assistant', 'overview'], // the platform-owner section is never opened from a link
   ])('%s -> %s', (hash, section) => expect(sectionFromHash(hash)).toBe(section));
+
+  it.each([
+    ['#policies', 'security'],
+    ['#settings/recording', 'recording'],
+    ['#settings/nope', 'meeting'],
+    ['#settings', 'meeting'],
+  ])('%s opens the %s tab', (hash, tab) => expect(routeFromHash(hash).tab).toBe(tab));
 });
