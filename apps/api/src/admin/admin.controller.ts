@@ -66,6 +66,7 @@ const listSchema = z.object({
 });
 const departmentSchema = z.object({ name: z.string().trim().min(1).max(80).refine(noControl) }).strict();
 const orgNameSchema = z.object({ name: z.string().trim().min(2).max(80).refine(noControl) }).strict();
+const ownerSchema = z.object({ userId: z.string().uuid() }).strict();
 
 type Request = { user: AuthedUser };
 
@@ -95,6 +96,12 @@ export class AdminController {
   @Patch('organization')
   renameOrganization(@Req() req: Request, @Body() body: unknown) {
     return wrap(this.svc.renameOrganization(req.user, parse(orgNameSchema, body).name));
+  }
+
+  @Post('owner')
+  @HttpCode(200)
+  transferOwnership(@Req() req: Request, @Body() body: unknown) {
+    return wrap(this.svc.transferOwnership(req.user, parse(ownerSchema, body).userId));
   }
 
   @Get('users')

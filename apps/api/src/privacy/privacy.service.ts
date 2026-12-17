@@ -207,6 +207,10 @@ export class PrivacyService {
       const running = await c.query("SELECT 1 FROM recordings WHERE started_by = $1 AND status NOT IN ('ready', 'failed') LIMIT 1", [targetId]);
       if (running.rowCount) throw new PrivacyError(409, 'a recording started by this person is still running: stop it first');
       if (t.erasure_requested_at === null) {
+        const own = await c.query('SELECT 1 FROM organizations WHERE owner_user_id = $1', [targetId]);
+        if (own.rowCount) {
+          throw new PrivacyError(409, 'the organization owner cannot be erased: the owner must hand the organization over to another admin first');
+        }
         if (t.role === 'org_admin' && !t.disabled) {
           const others = await c.query(
             `SELECT id FROM users WHERE role = 'org_admin' AND NOT disabled AND erased_at IS NULL AND erasure_requested_at IS NULL AND id <> $1 FOR UPDATE`,

@@ -45,6 +45,9 @@ export interface Overview {
   pendingInvitations?: number;
   kmsStatus?: 'unknown' | 'ok' | 'denied' | 'unreachable' | null;
   failedWebhooks7d?: number;
+  /** The organization owner (migration 037); older servers leave these out. */
+  ownerId?: string | null;
+  youAreOwner?: boolean;
 }
 export interface Department {
   id: string;
@@ -235,7 +238,7 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn: Fetc
     overview: () => call<Overview>('/v1/admin/overview'),
     renameOrganization: (name: string) => call<Overview['org']>('/v1/admin/organization', { method: 'PATCH', body: { name } }),
     listUsers: (p: UserListFilters & { limit?: number; cursor?: string | null }) =>
-      call<Page<AdminUser>>(
+      call<Page<AdminUser> & { ownerId?: string | null }>(
         `/v1/admin/users${buildQuery({ search: p.search?.trim(), role: p.role, status: p.status, department: p.department, limit: p.limit, cursor: p.cursor })}`,
       ),
     createUser: (body: NewUser) => call<{ user: AdminUser; temporaryPassword: string }>('/v1/admin/users', { method: 'POST', body }),
@@ -243,6 +246,7 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn: Fetc
     createInvitation: (body: { email: string; sendEmail: boolean; lang: Lang }) => call<IssuedInvitation>('/v1/admin/invitations', { method: 'POST', body }),
     renewInvitation: (id: string, body: { sendEmail: boolean; lang: Lang }) => call<IssuedInvitation>(`/v1/admin/invitations/${enc(id)}/renew`, { method: 'POST', body }),
     revokeInvitation: (id: string) => call<void>(`/v1/admin/invitations/${enc(id)}`, { method: 'DELETE' }),
+    transferOwnership: (userId: string) => call<{ ownerId: string; youAreOwner: boolean }>('/v1/admin/owner', { method: 'POST', body: { userId } }),
     updateUser: (id: string, body: UserPatch) => call<AdminUser>(`/v1/admin/users/${enc(id)}`, { method: 'PATCH', body }),
     listDepartments: () => call<Department[]>('/v1/admin/departments'),
     createDepartment: (name: string) => call<Department>('/v1/admin/departments', { method: 'POST', body: { name } }),

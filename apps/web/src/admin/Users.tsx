@@ -104,7 +104,7 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
 /** What the API says when a role or status change is refused (yourself, or the last administrator). */
 const USER_CHANGE_ERRORS = { badRequest: 'admErrSelf', conflict: 'admErrLastAdmin' } as const;
 
-function EditDialog({ user, depts, self, onClose, onSaved }: { user: AdminUser; depts: Department[]; self: boolean; onClose: () => void; onSaved: (u: AdminUser) => void }) {
+function EditDialog({ user, depts, self, owner = false, onClose, onSaved }: { user: AdminUser; depts: Department[]; self: boolean; owner?: boolean; onClose: () => void; onSaved: (u: AdminUser) => void }) {
   const { client, lang, report } = useAdmin();
   const [role, setRole] = useState<Role>(user.role);
   const [dept, setDept] = useState(user.department?.id ?? '');
@@ -144,8 +144,8 @@ function EditDialog({ user, depts, self, onClose, onSaved }: { user: AdminUser; 
         <Select
           label={t(lang, 'admRole')}
           value={role}
-          disabled={self}
-          hint={self ? t(lang, 'admSelfRow') : t(lang, role === 'org_admin' ? 'admRoleAdminHint' : 'admRoleMemberHint')}
+          disabled={self || owner}
+          hint={owner ? t(lang, 'admOwnerRow') : self ? t(lang, 'admSelfRow') : t(lang, role === 'org_admin' ? 'admRoleAdminHint' : 'admRoleMemberHint')}
           onChange={(e) => {
             setRole(e.target.value as Role);
             setConfirming(false);
@@ -155,7 +155,7 @@ function EditDialog({ user, depts, self, onClose, onSaved }: { user: AdminUser; 
             <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>
           </Select>
         {depts.length > 0 && <DeptSelect id="eu-dept" label={t(lang, 'admDepartment')} value={dept} onChange={setDept} depts={depts} />}
-        {!changed && !self && <p className="muted edit-nothing" data-testid="edit-nothing">{t(lang, 'admEditNothing')}</p>}
+        {!changed && !self && !owner && <p className="muted edit-nothing" data-testid="edit-nothing">{t(lang, 'admEditNothing')}</p>}
         {confirming && <div className="warn" role="alert">{tf(lang, role === 'org_admin' ? 'admConfirmMakeAdmin' : 'admConfirmMakeMember', { name: who })}</div>}
         <ErrorBox text={err} />
         <div className="modal-actions">
@@ -200,6 +200,11 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   const [toggleBusy, setToggleBusy] = useState(false);
   const [toggleErr, setToggleErr] = useState<string | null>(null);
   const [erasing, setErasing] = useState<AdminUser | null>(null);
+  // The organization owner (migration 037): protected from demotion, blocking and erasure; only they hand it over.
+  const [ownerId, setOwnerId] = useState<string | null | undefined>(undefined);
+  const [handing, setHanding] = useState<AdminUser | null>(null);
+  const [handBusy, setHandBusy] = useState(false);
+  const [handErr, setHandErr] = useState<string | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
   // Bulk actions work on the ticked rows of the loaded pages.
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -218,6 +223,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
         const page = await client.listUsers({ ...f, limit: PAGE, cursor });
         if (id !== reqId.current) return; // a newer search superseded this one
         setState((prev) => mergePage(prev, page, cursor !== null));
+        if (page.ownerId !== undefined) setOwnerId(page.ownerId);
         if (cursor === null) setPicked(new Set());
       } catch (e) {
         if (id === reqId.current) setErr(t(lang, report(e)));
@@ -286,7 +292,25 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   };
 
   // Rows a bulk action may touch: never yourself, never an erased account.
-  const selectable = (u: AdminUser) => !isMe(u) && !isErased(u);
+  const isOwner = (u: AdminUser) => ownerId !== undefined && ownerId !== null && u.id === ownerId;
+  // Who may hand the organization over: its owner, or any admin while it has none (ownerId null; undefined = an older server).
+  const mayHandOver = ownerId === null || state.items.some((u) => isOwner(u) && isMe(u));
+  const selectable = (u: AdminUser) => !isMe(u) && !isErased(u) && !isOwner(u);
+  const handOver = async () => {
+    if (!handing) return;
+    setHandBusy(true);
+    setHandErr(null);
+    try {
+      const r = await client.transferOwnership(handing.id);
+      setOwnerId(r.ownerId);
+      setNotice(tf(lang, 'admOwnerDone', { name: name(handing) }));
+      setHanding(null);
+    } catch (x) {
+      setHandErr(t(lang, report(x)));
+    } finally {
+      setHandBusy(false);
+    }
+  };
   const pickedUsers = state.items.filter((u) => picked.has(u.id));
   const allPicked = state.items.some(selectable) && state.items.filter(selectable).every((u) => picked.has(u.id));
   const togglePick = (id: string) =>
@@ -457,7 +481,9 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                     </span>
                   </span>
                 </td>
-                <td data-label={t(lang, 'admRole')}><Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{roleLabel(lang, u.role)}</Badge></td>
+                <td data-label={t(lang, 'admRole')}>
+                  <Badge tone={u.role === 'org_admin' ? 'gold' : 'neutral'}>{isOwner(u) ? t(lang, 'admRoleOwner') : roleLabel(lang, u.role)}</Badge>
+                </td>
                 {depts.length > 0 && <td data-label={t(lang, 'admDepartment')}>{u.department?.name ?? <span className="muted">{t(lang, 'admNoDepartment')}</span>}</td>}
                 <td data-label={t(lang, 'admStatus')}>
                   {isErased(u) ? (
@@ -477,9 +503,12 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                       <Menu
                         align="end"
                         items={[
-                          ...(isMe(u) ? [] : [{ id: 'toggle', label: t(lang, u.disabled ? 'admEnable' : 'admDisable'), icon: u.disabled ? <IconUnlock size={16} /> : <IconLock size={16} />, tone: u.disabled ? undefined : ('danger' as const), testId: 'user-toggle', onSelect: () => { setToggleErr(null); if (u.disabled) void confirmToggle(u); else setToggling(u); } }]),
+                          ...(isMe(u) || isOwner(u) ? [] : [{ id: 'toggle', label: t(lang, u.disabled ? 'admEnable' : 'admDisable'), icon: u.disabled ? <IconUnlock size={16} /> : <IconLock size={16} />, tone: u.disabled ? undefined : ('danger' as const), testId: 'user-toggle', onSelect: () => { setToggleErr(null); if (u.disabled) void confirmToggle(u); else setToggling(u); } }]),
                           { id: 'export', label: t(lang, 'admPrivExport'), icon: <IconDownload size={16} />, disabled: exportingId === u.id, testId: 'user-export', onSelect: () => void exportData(u) },
-                          ...(isMe(u) ? [] : [{ id: 'erase', label: t(lang, 'admPrivErase'), icon: <IconTrash size={16} />, tone: 'danger' as const, separatorBefore: true, testId: 'user-erase', onSelect: () => setErasing(u) }]),
+                          ...(mayHandOver && !isOwner(u) && u.role === 'org_admin' && !u.disabled
+                            ? [{ id: 'owner', label: t(lang, 'admOwnerGive'), icon: <IconKey size={16} />, separatorBefore: true, testId: 'user-owner', onSelect: () => { setHandErr(null); setHanding(u); } }]
+                            : []),
+                          ...(isMe(u) || isOwner(u) ? [] : [{ id: 'erase', label: t(lang, 'admPrivErase'), icon: <IconTrash size={16} />, tone: 'danger' as const, separatorBefore: true, testId: 'user-erase', onSelect: () => setErasing(u) }]),
                         ]}
                         trigger={(p) => <IconButton {...p} label={tf(lang, 'admMoreFor', { name: u.displayName || u.email })} icon={<IconMore />} data-testid="user-more" />}
                       />
@@ -513,12 +542,24 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           user={editing}
           depts={depts}
           self={isMe(editing)}
+          owner={isOwner(editing)}
           onClose={() => setEditing(null)}
           onSaved={(u) => {
             replaceUser(u);
             setNotice(tf(lang, 'admUserUpdated', { name: name(u) }));
             setEditing(null);
           }}
+        />
+      )}
+      {handing && (
+        <ConfirmDialog
+          title={t(lang, 'admOwnerGive')}
+          message={tf(lang, ownerId ? 'admOwnerConfirm' : 'admOwnerConfirmFirst', { name: name(handing) })}
+          confirmLabel={t(lang, 'admOwnerGo')}
+          busy={handBusy}
+          error={handErr}
+          onConfirm={() => void handOver()}
+          onCancel={() => setHanding(null)}
         />
       )}
       {toggling && (

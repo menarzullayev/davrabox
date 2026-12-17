@@ -203,6 +203,13 @@ export const adminUz = {
   admRoleAdminHint: 'Foydalanuvchilar va sozlamalarni boshqaradi.',
   admRoleMemberHint: 'Faqat uchrashuvlardan foydalanadi, boshqaruvni ko‘rmaydi.',
   admEditNothing: 'Hech narsa o‘zgarmadi: rol yoki guruhni tanlang, so‘ng saqlang.',
+  admRoleOwner: 'Egasi',
+  admOwnerRow: 'Tashkilot egasining rolini o‘zgartirib bo‘lmaydi. Avval egalikni boshqa administratorga topshiring.',
+  admOwnerGive: 'Egalikni topshirish',
+  admOwnerGo: 'Topshirish',
+  admOwnerConfirm: 'Tashkilot egaligi {name} ga o‘tadi. Siz administrator bo‘lib qolasiz, lekin egalikni qaytarib olish faqat yangi egasining qo‘lida bo‘ladi.',
+  admOwnerConfirmFirst: '{name} tashkilot egasi bo‘ladi: uni boshqa administratorlar pasaytira, bloklay yoki o‘chira olmaydi.',
+  admOwnerDone: 'Endi tashkilot egasi: {name}',
 } as const;
 
 export type AdminKey = keyof typeof adminUz;

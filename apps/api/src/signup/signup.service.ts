@@ -302,6 +302,8 @@ export class SignupService {
       `INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'org_admin') RETURNING id`,
       [orgId, sub, email, name],
     );
+    // The person who opened the trial owns the organization (migration 037).
+    await c.query('UPDATE organizations SET owner_user_id = $1 WHERE id = $2', [u.rows[0].id, orgId]);
     await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [orgId, u.rows[0].id, 'signup.trial', target]);
   }
 

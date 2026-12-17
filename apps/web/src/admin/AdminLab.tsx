@@ -24,7 +24,7 @@ const USERS: AdminUser[] = NAMES.map((n, i) => ({
   id: `u${i}`,
   email: `${n.split(' ')[0]!.toLowerCase()}@example.test`,
   displayName: n,
-  role: i === 0 ? 'org_admin' : 'member',
+  role: i < 2 ? 'org_admin' : 'member',
   department: DEPTS[i % DEPTS.length]!,
   disabled: i === 6,
   createdAt: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(),
@@ -75,7 +75,8 @@ const fakeSettings: SettingsApi = { load: async () => SETTINGS, save: async () =
 function fakeClient(): AdminClient {
   const known: Partial<Record<keyof AdminClient, (...a: never[]) => Promise<unknown>>> = {
     overview: async () => ({ org: { name: 'Namuna MChJ', slug: 'namuna' }, users: USERS.length, seatsLimit: 25, meetingsLast30d: 42, liveMeetings: 2, pendingInvitations: 3, kmsStatus: null, failedWebhooks7d: 1 }),
-    listUsers: async () => page(USERS),
+    listUsers: async () => ({ ...page(USERS), ownerId: USERS[0]!.id }),
+    transferOwnership: async (userId: string) => ({ ownerId: userId, youAreOwner: false }),
     listDepartments: async () => DEPTS,
     getPolicies: async () => POLICIES,
     listAudit: async () => page(AUDIT),

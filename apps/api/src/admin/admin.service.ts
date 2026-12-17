@@ -131,6 +131,12 @@ export class AdminService {
     return assertSeatFree(c, orgId);
   }
 
+  /** The organization owner's user id (migration 037), or null for an organization that has none yet. */
+  private async ownerId(c: PoolClient, lock = false): Promise<string | null> {
+    const r = await c.query(`SELECT owner_user_id FROM organizations${lock ? ' FOR UPDATE' : ''}`);
+    return (r.rows[0]?.owner_user_id ?? null) as string | null;
+  }
+
   // --- overview ------------------------------------------------------------------------------------------
 
   async overview(actor: AuthedUser) {
@@ -149,8 +155,11 @@ export class AdminService {
            (SELECT count(*)::int FROM webhook_deliveries WHERE status = 'dead' AND created_at > now() - interval '7 days') AS dead`,
       );
       const a = attention.rows[0] as { live: number; invites: number; kms: string | null; dead: number };
+      const ownerId = await this.ownerId(c);
       return {
         org: { name: org.rows[0].name as string, slug: org.rows[0].slug as string },
+        ownerId,
+        youAreOwner: ownerId !== null && ownerId === actor.userId,
         users: users.rows[0].n as number,
         seatsLimit: (lim.rows[0]?.seats_limit ?? null) as number | null,
         meetingsLast30d: meetings.rows[0].n as number,
@@ -204,6 +213,7 @@ export class AdminService {
       return {
         items: page.map(toItem),
         next: rows.length > input.limit && last ? encodeCursor(last.cursor_ts, last.id) : null,
+        ownerId: await this.ownerId(c),
       };
     });
   }
@@ -281,6 +291,9 @@ export class AdminService {
       if (target.id === actor.userId && (roleChange === 'member' || disabledChange === true)) {
         throw new AdminError(400, 'you cannot demote or disable yourself');
       }
+      if ((roleChange === 'member' || disabledChange === true) && target.id === (await this.ownerId(c))) {
+        throw new AdminError(409, 'the organization owner cannot be demoted or disabled: the owner must hand the organization over first');
+      }
       if (target.role === 'org_admin' && !target.disabled && (roleChange === 'member' || disabledChange === true)) {
         const others = await c.query("SELECT id FROM users WHERE role = 'org_admin' AND NOT disabled AND id <> $1 FOR UPDATE", [id]);
         if (!others.rowCount) throw new AdminError(409, 'the last organization admin cannot be demoted or disabled');
@@ -328,6 +341,33 @@ export class AdminService {
       ].filter(Boolean);
       await this.audit(c, actor, disabledChange === true ? 'admin.user.disable' : 'admin.user.update', `${id}:${changes.join(',')}`);
       return this.userItem(c, id);
+    });
+  }
+
+  /**
+   * Hands the organization over to another active admin (Zoom's "transfer ownership"). Only the owner may do it; an
+   * organization without an owner (created before migration 037 found an admin, or whose owner's account was deleted) lets
+   * any admin name one. The previous owner stays an admin.
+   */
+  async transferOwnership(actor: AuthedUser, userId: string): Promise<{ ownerId: string; youAreOwner: boolean }> {
+    this.assertUuid(userId, 'user');
+    return withTenant(this.pool, actor.orgId, async (c) => {
+      const current = await this.ownerId(c, true);
+      if (current !== null && current !== actor.userId) throw new AdminError(403, 'only the organization owner can hand the organization over');
+      const t = await c.query(
+        'SELECT id, role, disabled, erased_at, erasure_requested_at FROM users WHERE id = $1 FOR UPDATE',
+        [userId],
+      );
+      const target = t.rows[0] as { id: string; role: OrgRole; disabled: boolean; erased_at: Date | null; erasure_requested_at: Date | null } | undefined;
+      if (!target) throw new AdminError(404, 'user not found'); // RLS hides other organizations' rows
+      if (target.role !== 'org_admin' || target.disabled || target.erased_at || target.erasure_requested_at) {
+        throw new AdminError(409, 'the new owner must be an active organization admin');
+      }
+      if (current !== userId) {
+        await c.query('UPDATE organizations SET owner_user_id = $1', [userId]);
+        await this.audit(c, actor, 'admin.owner.transfer', `${current ?? 'none'}->${userId}`);
+      }
+      return { ownerId: userId, youAreOwner: userId === actor.userId };
     });
   }
 
