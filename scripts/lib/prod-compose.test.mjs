@@ -27,6 +27,23 @@ describe('production compose: least privilege', () => {
     expect(service('migrate')).toMatch(/MIGRATE_DATABASE_URL: postgres:\/\/davra_admin:/);
   });
 
+  it('keycloak connects as its own role that owns only the keycloak database, never as the owner', () => {
+    const kc = service('keycloak');
+    expect(kc).toMatch(/KC_DB_USERNAME: davra_keycloak/);
+    expect(kc).toMatch(/KC_DB_PASSWORD: \$\{KEYCLOAK_DB_PASSWORD:\?/);
+    expect(kc).not.toMatch(/davra_admin/);
+    expect(kc).not.toMatch(/POSTGRES_PASSWORD/);
+  });
+
+  it('only postgres (creates the roles) and migrate (owner role) receive the owner credentials', () => {
+    const names = [...compose.matchAll(/^ {2}([a-z][\w-]*):\s*$/gm)].map((m) => m[1]).filter((n) => !['postgres', 'migrate'].includes(n));
+    expect(names).toContain('keycloak');
+    for (const name of names) {
+      expect(service(name), name).not.toMatch(/davra_admin|POSTGRES_PASSWORD/);
+    }
+    expect(service('postgres')).toMatch(/KEYCLOAK_DB_PASSWORD: \$\{KEYCLOAK_DB_PASSWORD:\?/);
+  });
+
   it('the internet-facing containers keep their hardening', () => {
     for (const name of ['api', 'web']) {
       const s = service(name);

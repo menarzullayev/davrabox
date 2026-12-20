@@ -49,6 +49,18 @@ sudo systemctl daemon-reload && sudo systemctl start davrabox.slice
 - Start: `docker compose --env-file .env -f docker-compose.yml -f docker-compose.shared-host.yml up -d`. LiveKit restarts until Caddy has the `TURN_HOST` certificate (first start, about a minute).
 - LiveKit reads the TURN certificate only at start, and Caddy renews it 30 days before expiry: restart LiveKit once a month (a systemd timer at a quiet hour; running meetings end).
 
+## Upgrade: Keycloak gets its own database role (`davra_keycloak`)
+Keycloak no longer connects as `davra_admin`. Its role owns only the `keycloak` database. On an existing host, once:
+```
+# 1. add a value to .env (openssl rand -base64 36):  KEYCLOAK_DB_PASSWORD=...
+# 2. recreate postgres so it gets the value, then move the role and the keycloak database (idempotent):
+docker compose --env-file .env up -d postgres
+./keycloak-db-role.sh
+# 3. start Keycloak with the new role
+docker compose --env-file .env up -d keycloak
+```
+A fresh host gets the role from the init script. Compose refuses to start while `KEYCLOAK_DB_PASSWORD` is empty.
+
 ## Update
 Pick a tag from the Publish workflow (`sha-<commit>` or `vX.Y.Z`), set `DAVRA_TAG` in `.env`, then:
 ```
@@ -68,7 +80,7 @@ On the shared host add the overlay: `COMPOSE_EXTRA="-f docker-compose.shared-hos
 ## Rotate a secret
 Full steps for every secret, what breaks, and the incident checklist: `docs/runbook-secrets.md`. Short form: change the value in `.env`, then `docker compose --env-file .env up -d` (containers using it are recreated). Special cases:
 - `LIVEKIT_API_KEY/SECRET`: update both, restart `livekit` and `api` together; running meetings end.
-- `POSTGRES_PASSWORD`/`APP_DB_PASSWORD`: also run `ALTER ROLE ... PASSWORD` inside Postgres (the init script only runs on an empty data directory).
+- `POSTGRES_PASSWORD`/`APP_DB_PASSWORD`/`KEYCLOAK_DB_PASSWORD`: also run `ALTER ROLE ... PASSWORD` inside Postgres (the init script only runs on an empty data directory).
 - `FILE_MASTER_KEY`: files and meeting recordings already stored are encrypted under the old key; do not change it without re-encrypting them. The host's "show passcode" copy of meeting passcodes is encrypted under a key derived from it (unless `PASSCODE_KEY` is set): after a change, older meetings show no passcode to their host (joins are unaffected, they check the hash).
 - `ADMIN_API_CLIENT_SECRET`: also update the `davrabox-admin-api` client secret in Keycloak.
 
