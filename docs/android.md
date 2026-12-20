@@ -6,20 +6,17 @@ Camera, microphone and audio routing are the only device capabilities it asks fo
 
 ## Status, stated plainly
 
-- The APK has **not been run on a device or an emulator**. This machine has no Android SDK and no Java, and the app
-  was written and checked there. What exists is: the project, scripted assertions on the config and the manifest
-  (run in CI), and a GitHub Actions workflow that builds it. The workflow could not be executed locally; it was
-  checked for YAML syntax and reasoned through only. The first real signal is the first run of
-  `.github/workflows/android.yml` on GitHub, followed by a manual test on a phone.
-- Things that are written but unproven until then: the Gradle changes (manifest placeholder, `BuildConfig.APP_HOST`,
-  optional signing), the `MainActivity` App Link routing, the camera/microphone prompt inside the WebView, and App
-  Links verification.
+- The debug APK is built by `.github/workflows/android.yml` on every change to the app and was used on phones against
+  staging on 2026-12-02 and 2026-12-04 (camera and microphone prompt, calls, background audio with the foreground
+  service; see `docs/audit/BUG_REGISTER.md` R-004 and the live-test rows).
+- Not yet checked on a device: the changes of #237 (invite links handed to the open app, downloads on Android 9 and
+  10+), App Links verification on the current host, and a release (R8) build; there is no Play Store build.
 
 ## Versions (pinned) and their source
 
 | Item | Value | Source |
 |---|---|---|
-| Capacitor CLI / core / android | 9.0.0 (exact, npm `latest` on 2026-12-03); `@capacitor/app` 9.0.2 | npm registry |
+| Capacitor CLI / core / android | 9.2.0 (exact; 9.0.0 on 2026-12-03, raised by the Dependabot batch #256); `@capacitor/app` 9.0.2 | npm registry |
 | Node.js for the CLI | 24 or newer (the repo uses 26) | Capacitor 9 upgrade guide ("requires NodeJS 24 or greater") |
 | Android Studio (only if someone opens the project) | the version the Capacitor 9 upgrade guide names | Capacitor 9 upgrade guide / support policy |
 | Android Gradle plugin | 9.4.1 | Android template of `@capacitor/cli` 9.0.0; `android/build.gradle` |

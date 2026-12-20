@@ -1,12 +1,12 @@
 # Customer-held encryption keys (BYOK) with HashiCorp Vault Transit
 
-Files shared in meetings and meeting recordings are encrypted with a random data key per object. By default that data
+Files shared in meetings (and server recordings made before the server recorder was removed in December 2026) are encrypted with a random data key per object. By default that data
 key is wrapped with the platform master key (`FILE_MASTER_KEY`). With BYOK an organization can have its data keys wrapped
 by a key that lives in its own HashiCorp Vault (Transit secrets engine). The platform never sees that key: it sends a
 32-byte data key to Vault to be encrypted and sends the result back to decrypt it.
 
 The object bytes are still encrypted locally with the data key, so Vault only handles small requests (one per file
-upload, one per file download, one per recording).
+upload, one per file download).
 
 ## What the customer does
 
@@ -31,7 +31,7 @@ upload, one per file download, one per recording).
 
 ## What happens afterwards
 
-- New files and recordings of the organization get data keys wrapped by the customer key. Each object stores a
+- New files of the organization get data keys wrapped by the customer key. Each object stores a
   `kek_id` (`vault-transit:<mount>/<key>`) next to its wrapped key.
 - Objects written before BYOK was switched on have no `kek_id`; they keep opening with the platform key. Press
   **Move existing data to the customer key** (`POST /v1/admin/kms/rewrap`) to re-wrap them. Only the wrapped data key
@@ -44,9 +44,9 @@ upload, one per file download, one per recording).
 
 ## Revocation and failure behaviour (fail closed)
 
-| Situation | Reading a file or recording | Uploading or starting a recording |
+| Situation | Reading a file or an older recording | Uploading a file |
 |---|---|---|
-| Key deleted or disabled, token revoked or expired, policy removed | 423, audit row `file.download.denied` / `recording.download.denied` | 423, audit row `file.upload.denied` / `recording.start.denied` |
+| Key deleted or disabled, token revoked or expired, policy removed | 423, audit row `file.download.denied` / `recording.download.denied` | 423, audit row `file.upload.denied` |
 | Vault unreachable, sealed or failing | 503 with the same audit rows | 503 |
 | Object wrapped by a key that is not the configured one | 423 | n/a |
 
@@ -80,8 +80,8 @@ guard), `kms.configure.failed`, `kms.rewrap.failed`, `kms.remove.refused`. Rows 
   Azure Key Vault and Google KMS adapters would implement; none exists yet.
 - The platform holds a data key in memory while it encrypts or decrypts one object. BYOK protects data at rest and
   gives the customer a kill switch; it is not a guarantee against a compromised running platform.
-- A recording is written by LiveKit Egress as a plaintext MP4 to a staging key and encrypted when it is finished; the
-  staging file is deleted right after. During that window the file is protected by the object store, not by the customer key.
+- Recordings are not stored by the platform: they are made in the recorder's browser and stay on that device (the server
+  recorder was removed in December 2026), so BYOK covers stored files and secrets.
 - Vault tokens are not renewed by the platform (see step 4).
 - The tests were run against Vault 2.2.2 in dev mode; other versions and Vault Enterprise namespaces were not tested.
 

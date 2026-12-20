@@ -41,8 +41,9 @@ what that protects, what it does not, and how it works.
 
 - E2EE is chosen at creation and **cannot be changed**. The UI has no switch for a running meeting and the API answers `PATCH
   /v1/meetings/:code` with `e2ee` in the body with **409** (audited as `meeting.e2ee.change.denied`).
-- **Server-side recording is refused** (409): the server would need the plaintext. The record control stays visible,
-  focusable and says why it does nothing.
+- **No server-side recording.** The server recorder was removed for every meeting (the old endpoints answer 410); recording
+  happens in the recorder's own browser after decryption, with the consent badge shown to everyone, and the file stays on
+  that device.
 - **File sharing is refused** (409 on upload, and the attach button is replaced by an explanation): files pass through the
   server and are encrypted there with a server key, which would contradict the promise.
 - The meeting key never goes into a request. The browser API client checks every request (URL, headers, string body)

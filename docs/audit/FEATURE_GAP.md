@@ -1,6 +1,6 @@
 # Feature gap: DavraBox against its plan, with Zoom as the behavioural reference
 
-Audit commit: `6123081` (main, 2026-12-04; CI, CodeQL and image publish green on it). Read-only audit (decisions 105, 108-111):
+Audit commit: `6123081` (main, 2026-12-04; CI, CodeQL and image publish green on it). **Updated 2026-12-21 (main `e31bcaf`):** rows 5, 6, 15, 27, 29, 30, 39, 41, 51, 53, 58 and the summary follow the code as it is now; the other rows are as audited. Browser e2e suites other than `call`, `guest`, `e2ee` and `admin` were retired by ADR 0005 and are in the git history; rows naming them record the evidence of that time. Read-only audit (decisions 105, 108-111):
 the scope is the plan (`Korporativ_videokonferens_platformasi_reja`, sections 2A/2B/2C and 4.4) and `docs/GOAL.md`; Zoom is
 only a behavioural reference. Security findings are kept outside this public repository (decision 110).
 
@@ -33,8 +33,8 @@ Waiting-room defaults and caption plans could not be confirmed on an official pa
 | 2 | Waiting room | IMPLEMENTED | TEST, RUNTIME | `settings/catalog.ts` `waitingRoom` (default on); e2e `hostcontrols`, `guest` | A | - |
 | 3 | Passcode on by default (plan 4.4) | PARTIAL | CODE | `apps/api/src/admin/policies.ts:19` `requirePasscode: false`; `settings/catalog.ts:27` default false | A | Plan says passcode and waiting room are on by default. **Owner decision 115 (2026-12-04): the passcode stays optional by default; deliberate deviation from 4.4.** |
 | 4 | Up to 100 participants (2B: 300) | PARTIAL | CODE | `policies.ts` `maxParticipants` 2..300; `deploy/prod/livekit.yaml` `max_participants: 300` | B, C | Configured, not measured: the HELD list has no capacity numbers above the local load test. Acceptance: a measured 100- and 300-participant run on the target host. |
-| 5 | HD video and audio | IMPLEMENTED | RUNTIME | LiveKit SFU (`livekit-server v1.13.11`, `livekit-client 2.25.0`); staging2 run 2026-12-02 (PC, iPhone, Android) | B, D | KPIs (join time, latency) not measured in production, see row 56. |
-| 6 | Screen or window sharing with system audio | IMPLEMENTED | CODE | `apps/web/src/Call.tsx:548` `setScreenShareEnabled(..., { audio: true })` | A, D | System audio depends on the browser and OS (Chromium on Windows shares it; macOS does not). |
+| 5 | HD video and audio | IMPLEMENTED | RUNTIME | LiveKit SFU (`livekit-server v1.13.11`, `livekit-client 2.26.3` with a one-line patch, see `docs/e2ee.md`); staging2 run 2026-12-02 (PC, iPhone, Android) | B, D | KPIs (join time, latency) not measured in production, see row 57. |
+| 6 | Screen or window sharing with system audio | PARTIAL | CODE | `apps/web/src/call/ShareDialog.tsx` `displayMediaOptions`: sound is captured only when a browser tab is shared (`audio: choice === 'browser'`, `systemAudio: 'exclude'`); `call/AudioSink.tsx` plays it for everyone | A, D | Whole-screen and window shares carry no sound since the safer share dialog (#200). Acceptance for the plan: an opt-in for system audio where the OS allows it. |
 | 7 | Screen sharing host-only by default (plan 4.4) | IMPLEMENTED | TEST | `settings/catalog.ts` `screenShare` default `host` since PR #149 (decision 116), deployed 2026-12-04; `apps/api/test/settings.test.ts` | A | Was `all` at the audit commit. Stored choices are kept. |
 | 8 | Noise suppression | IMPLEMENTED | TEST | e2e `noise` | A, D | - |
 | 9 | Background blur | IMPLEMENTED | TEST | e2e `blur`; `@livekit/track-processors 0.8.3` | A, D | Tested with a fake camera; quality on real faces and CPU cost on weak laptops not measured. |
@@ -43,7 +43,7 @@ Waiting-room defaults and caption plans could not be confirmed on an official pa
 | 12 | Raise hand, reactions | IMPLEMENTED | TEST | e2e `chat`, `incall` | A | - |
 | 13 | Host controls: mute, camera off, remove, lock, co-host, permissions | IMPLEMENTED | TEST | e2e `hostcontrols`, `cohost`; LiveKit grants in `meetings.service.ts:777-785` | A, B | Alternative host (Zoom) is NOT_PLANNED. Browser tokens no longer carry LiveKit admin rights (SEC-001, fixed in PR #148). |
 | 14 | A removed participant cannot rejoin | IMPLEMENTED | TEST, RUNTIME | member bans (`meeting_bans`), guest bans by address hash (`meetings.service.ts:523`) | A | The guest ban covers everyone behind the same public address: see BUG_REGISTER R-001. |
-| 15 | Public and private chat | IMPLEMENTED | TEST | e2e `chat` | A | No history for late joiners by design; a client can label a public message "private" (label only), see `docs/archive/PROGRESS-2026-11.md`. |
+| 15 | Public and private chat | IMPLEMENTED | TEST | e2e `call`, `e2ee`; `apps/api/src/meetings/history.service.ts` | A | Kept 24 hours for a reload or a late joiner (decisions 74-76). The server applies the host's chat policy to what is stored and names the sender itself (#274). |
 | 16 | File sharing with limits | IMPLEMENTED | TEST | `apps/api/src/files/` (ClamAV, size/type rules); e2e `files` | A | Refused in E2EE meetings by design. |
 | 17 | Email and password, TOTP, passkey | IMPLEMENTED | TEST | Keycloak; e2e `totp`, `passkey`, `signup` | A, D | Email verification after password sign-up was seen missing on 2026-12-02 (BUG_REGISTER R-007). |
 | 18 | Admin 2FA on 100% of admin accounts (plan KPI) | PARTIAL | CODE | switchable (`scripts/keycloak-admin-2fa.mjs`), currently off by the owner's decision (accepted risk) | A | Turn it back on before customers, or keep the recorded acceptance. |
@@ -60,10 +60,10 @@ Waiting-room defaults and caption plans could not be confirmed on an official pa
 
 | # | Plan item | Status | Verification | Evidence | Owner | Limitation / recommendation (acceptance) |
 |---|---|---|---|---|---|---|
-| 27 | E2EE with MLS + SFrame, security-code check | PARTIAL | TEST | `apps/web/src/e2ee/`; `docs/e2ee.md`; e2e `e2ee` 26/26 | A, D | One shared key per meeting in the link (LiveKit `ExternalE2EEKeyProvider`, AES-GCM via HKDF), no MLS, no key change when members leave, no security code to compare (Zoom shows one). Honestly documented. Acceptance for the plan: MLS group keys with rekey on join/leave and a visible security code. |
+| 27 | E2EE with MLS + SFrame, security-code check | PARTIAL | TEST | `apps/web/src/e2ee/`; `docs/e2ee.md`; e2e `e2ee` 30/30 in CI | A, D | Stage 1 done (#273, ADR 0003): shared key in the link (HKDF, AES-GCM), data channel encrypted and plaintext data dropped, the tab decides encryption whatever the server says. Missing: per-participant keys, rekey when members leave, a security code to compare, MLS. |
 | 28 | Admin can make E2EE mandatory (org or groups) | MISSING | CODE | no such field in `apps/api/src/admin/policies.ts`; only a per-person default (`settings/catalog.ts:31`) | A | Add an organisation policy that forces E2EE and blocks non-E2EE meetings. |
-| 29 | Cloud recording, encrypted storage, retention | IMPLEMENTED | TEST | `apps/api/src/recording/` (Egress, encryption), `docs/recording.md`; e2e `recording` (decrypted MP4) | A, B | Off in E2EE meetings, as in Zoom. |
-| 30 | Local recording (the only recording in E2EE mode, plan 4.3) | MISSING | CODE | no local/MediaRecorder recording in `apps/web` or `apps/desktop` | A | Needed so E2EE meetings can be recorded at all. |
+| 29 | Cloud recording, encrypted storage, retention | NOT_PLANNED | CODE | server recorder removed (#215, #220, migration 035); `POST .../recording/start` answers 410 | A | Owner decision 2026-12-15: recording happens in the recorder's browser only (row 30); the server keeps no recordings. |
+| 30 | Local recording (the only recording in E2EE mode, plan 4.3) | IMPLEMENTED | TEST | `apps/web/src/call/local-recording/` (MediaRecorder in the browser, consent badge for everyone); #212, #215 | A | Works in E2EE meetings too; "who may record" is the host's setting. Files stay on the recorder's device. |
 | 31 | BYOK | IMPLEMENTED | TEST | `apps/api/src/byok/` (Vault Transit, CI with a real Vault) | A, C | - |
 | 32 | Legal hold | MISSING | CODE | none found | A | - |
 | 33 | Audit export to SIEM | IMPLEMENTED | TEST | `apps/api/src/audit/` (CSV/JSON/CEF export, signed forwarder) | A | - |
@@ -72,9 +72,9 @@ Waiting-room defaults and caption plans could not be confirmed on an official pa
 | 36 | DLP policies | MISSING | CODE | none found | A | - |
 | 37 | Block external domains | MISSING | CODE | only a disposable-domain filter for sign-up (`signup/disposable-domains.ts`) | A | Guest policy (row 55) covers "members only", not domain rules. |
 | 38 | Breakout rooms | MISSING | CODE | no code, configuration or design in the repository; GOAL.md definition of done lists them | A, B | Highest-priority gap: required by the plan and by GOAL. Zoom reference: up to 100 rooms, pre-assign, broadcast, timed close. |
-| 39 | Polls | IMPLEMENTED | RUNTIME | data channel plus `apps/api/src/meetings/history.service.ts`; staging2 run 2026-12-02 | A | Q&A also exists (beyond the plan). |
+| 39 | Polls | IMPLEMENTED | TEST, RUNTIME | `apps/api/src/meetings/polls.service.ts` (ballots held by the API, migration 046); e2e `e2ee` (poll and vote over the encrypted channel) | A | Q&A also exists (beyond the plan). In E2EE meetings the definition is sealed in the browser; the server counts option numbers only. |
 | 40 | 300 participants | PARTIAL | CODE | see row 4 | B, C | Unmeasured. |
-| 41 | On-premise package (Helm) | IMPLEMENTED | TEST | `deploy/helm/`, validated on kind (PROGRESS) | C | - |
+| 41 | On-premise package | IMPLEMENTED | TEST, RUNTIME | Docker Compose bundle `deploy/prod` (staging2); Helm chart validated on kind but frozen (ADR 0001) | C | Compose is the only supported deployment. |
 | 42 | Air-gapped mode / bundle script | MISSING | CODE | no air-gap script in `scripts/` or `deploy/`; GOAL definition of done asks for it | C | - |
 | 43 | Bitrix24 integration | MISSING | CODE | none found | A | - |
 | 44 | Telegram bot integration | MISSING | CODE | Telegram is used only for alert routing (`deploy/prod/observability/alertmanager.yml`) | A | - |
@@ -89,9 +89,9 @@ Waiting-room defaults and caption plans could not be confirmed on an official pa
 | 48 | AI captions, minutes, summary (uz/ru, local model on-prem) | MISSING | CODE | only the in-app help assistant (`apps/api/src/assistant/`) exists; no meeting transcription | A | 2C. Zoom disables these in E2EE; the plan does the same (4.3). |
 | 49 | Meeting-room app | MISSING | CODE | none found | A | 2C. |
 | 50 | SIP/H.323 gateway | MISSING | CODE | none found | B, C | 2C. |
-| 51 | Mobile apps: Android | PARTIAL | TEST, RUNTIME | `apps/mobile` (Capacitor 9, debug APK built in CI on PR #144); used on 2026-12-02 | A | Foreground service for ongoing calls since PR #151: audio continues in the background (device-checked 2026-12-04), video pauses with the avatar because Chromium releases the camera (decision 129); no Play Store build; R8 and edge-to-edge deliberately off. |
+| 51 | Mobile apps: Android | PARTIAL | TEST, RUNTIME | `apps/mobile` (Capacitor 9, debug APK built in CI); used on phones on staging 2026-12-02 and 2026-12-04 | A | Foreground service for ongoing calls (#151, device-checked 2026-12-04); invite links handed to the open app and downloads (#237, not yet device-checked); no Play Store build; R8 and edge-to-edge deliberately off. |
 | 52 | Mobile apps: iOS | MISSING | CODE | no iOS platform in `apps/mobile` | A | 2C; Apple account is in HELD.md. |
-| 53 | Whiteboard | IMPLEMENTED | RUNTIME | `Call.tsx` + history service; staging2 run 2026-12-02 | A | Already built although listed as 2C. |
+| 53 | Whiteboard | IMPLEMENTED | TEST, RUNTIME | `apps/web/src/call/board/` + history service; e2e `e2ee` (drawing reaches the other side) | A | Already built although listed as 2C. |
 
 ## 4.4: meeting access rules
 
@@ -106,12 +106,14 @@ Waiting-room defaults and caption plans could not be confirmed on an official pa
 | # | KPI | Status | Note |
 |---|---|---|---|
 | 57 | Join success >= 99.5%, join time <= 3 s, audio latency <= 150 ms, drop-outs <= 1% | UNKNOWN | Metrics exist (`davra_*` join results and HTTP latency, `docs/observability.md`) but no production measurement is recorded. |
-| 58 | Uptime >= 99.9%, RTO/RPO <= 4 h / 15 min | UNKNOWN | Backups are off by the owner's decision (PROGRESS 2026-11-24); RTO/RPO cannot be met without them. |
+| 58 | Uptime >= 99.9%, RTO/RPO <= 4 h / 15 min | UNKNOWN | A daily backup script exists (#218) but its timer is off by the owner's decision until launch preparation (ADR 0006); copies stay on the same disk and no restore drill is recorded, so RTO/RPO cannot be met yet. |
 
 ## Summary
 
-- **Implemented and tested:** the MVP core (rows 1-2, 5-17, 19, 21-23, 25-26), recording, BYOK, SIEM export, polls, whiteboard, guests, on-prem Helm.
-- **Partial:** passcode and screen-share defaults differ from the plan, capacity unmeasured, E2EE without MLS/rekey/security code, LDAP only in dev, browsers other than Chromium, Android without a foreground service.
-- **Missing from 2B (commercial release):** breakout rooms (also in GOAL), mandatory E2EE policy, local recording, legal hold, SCIM, watermark, DLP, external-domain blocking, air-gapped bundle, Bitrix24, Telegram bot, admin quality statistics.
+- **Implemented and tested:** the MVP core (rows 1-2, 5, 7-17, 19, 21-23, 25-26), local recording, BYOK, SIEM export, polls held by the server, whiteboard, guests, the Compose on-prem bundle.
+- **Partial:** passcode default differs from the plan (owner decision 115), screen-share sound only for a shared browser tab, capacity unmeasured, E2EE stage 1 only (no per-participant keys, rekey, security code or MLS), LDAP only in dev, browsers other than Chromium, Android without a store build.
+- **Not planned any more:** server-side (cloud) recording (owner decision 2026-12-15).
+- **Missing from 2B (commercial release):** breakout rooms (also in GOAL), mandatory E2EE policy, legal hold, SCIM, watermark, DLP, external-domain blocking, air-gapped bundle, Bitrix24, Telegram bot, admin quality statistics.
 - **Missing from 2C:** team chat, webinars/streaming, AI captions and minutes, room app, SIP/H.323, iOS.
 - **Unknown:** production KPIs, link token strength for non-E2EE links, shared-screen zoom.
+- **Beyond the plan:** employee attendance (face and geofence check-in, kiosk, shifts, leave balances, timesheets; `docs/attendance.md`, ADR 0007).

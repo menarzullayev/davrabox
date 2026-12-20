@@ -175,14 +175,17 @@ Match thresholds are not fixed yet. They are set after accuracy is measured on o
 
 ## Phases
 
+All three are built and running on staging (#260-#271, 2026-12-20); none is yet tested on real faces or devices.
+
 1. **Core flow:** employees, reference photos, zones, schedules, Android and phone-browser check-in (geofence, face,
    active challenge), stored crops, requests and approvals, today dashboard, monthly Excel/CSV.
-2. **Hardening and reach:** passive anti-spoof model, office kiosk and accountless employees, computer check-in, PDF reports.
-3. **Planning:** shifts (wave 1 backend, wave 2 roster screen, Excel, swaps, notices), leave balances.
+2. **Hardening and reach:** passive anti-spoof model, office kiosk with 1:N identification (every employee has an account), computer check-in by office IP, PDF reports.
+3. **Planning:** shifts (wave 1 backend, wave 2 roster screen, Excel, swaps, notices), leave balances, timesheet columns for planned, night and holiday hours and leave days.
 
 ## Open questions
 
 - Default retention for check-in face crops.
 - Match thresholds (after accuracy measurement).
-- Legal review of the consent text and of biometric data handling.
+- Legal review of the consent text and of biometric data handling, and of the leave rule (21 days, public holidays not deducted).
+- Timesheet column headers are English only.
 - Licence of the face models: owner checks.

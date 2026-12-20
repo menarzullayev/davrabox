@@ -15,10 +15,10 @@ Backups are OFF (accepted risk, decision 2026-11-24). Consequence for every step
 | `KEYCLOAK_DB_PASSWORD` | role `davra_keycloak` (Keycloak's `KC_DB_PASSWORD`; owns only the `keycloak` database) | brief Keycloak restart | 2.1a |
 | `KEYCLOAK_ADMIN_PASSWORD` | Keycloak master realm bootstrap admin (operator console over an SSH tunnel) | none for users | 2.3 |
 | `ADMIN_API_CLIENT_SECRET` | confidential client `davrabox-admin-api` in the realm; the API uses it to create and manage users | admin console user management and trial sign-up fail until both sides match | 2.4 |
-| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit server, Egress, the API (tokens, room control, webhook signature). The API also derives two things from the secret, see 2.5 | every running meeting ends | 2.5 |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | MinIO root credentials and the API's storage credentials (the API passes them to Egress per recording) | file and recording access fails while they differ | 2.6 |
+| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit server and the API (tokens, room control, webhook signature). The API also derives two things from the secret, see 2.5 | every running meeting ends | 2.5 |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | MinIO root credentials and the API's storage credentials | file access fails while they differ | 2.6 |
 | `REDIS_PASSWORD` | Redis `--requirepass`; the API's `REDIS_URL` and LiveKit's `redis.password` (env `REDIS_PASSWORD`). Redis is on the internal `data` network and has no persistence | restart `redis`, `livekit` and `api` together (rate-limit counters and idle room state reset) | not applicable |
-| `FILE_MASTER_KEY` | AES-256-GCM key that wraps every per-file, per-recording and per-secret data key; the host-visible copy of meeting passcodes uses a key derived from it (HKDF) unless `PASSCODE_KEY` is set | **cannot be rotated today without a re-wrap tool**; see 2.7 | 2.7 |
+| `FILE_MASTER_KEY` | AES-256-GCM key that wraps every per-file and per-secret data key; the host-visible copy of meeting passcodes uses a key derived from it (HKDF) unless `PASSCODE_KEY` is set | **cannot be rotated today without a re-wrap tool**; see 2.7 | 2.7 |
 | `GOOGLE_CLIENT_SECRET`, `MS_CLIENT_SECRET` (+ client ids) | calendar OAuth code exchange and token refresh | calendar connect fails until updated; stored refresh tokens keep working | 2.8 |
 | `SIGNUP_TRUSTED_PROXY_HOPS` | not a secret; one rule for every rate limit | wrong value lets a client choose its own rate-limit key | `docs/security-testing.md` |
 | TLS certificates and the ACME account key (`caddy-data` volume) | Caddy | issuance only; nothing to configure | 2.9 |
@@ -74,21 +74,21 @@ The realm is imported once (`--import-realm` skips an existing realm), so the va
 If the secret was leaked, also check Clients > `davrabox-admin-api` > Sessions and the user list for accounts you did not create (the client may only manage users: roles `org_admin`/`member` are the dangerous part).
 
 ### 2.5 `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET`
-Key and secret are a pair used by three services. Rotate both values, then restart all three together.
+Key and secret are a pair used by LiveKit and the API. Rotate both values, then restart both together.
 1. Pick a quiet time: **all running meetings end** (LiveKit restarts and previously issued tokens stop verifying).
 2. Edit both values in `.env`. The secret must be at least 32 characters.
-3. `docker compose --env-file .env up -d livekit egress api`.
-4. Verify: start a meeting from the web app and join from a second browser; start a 20-second recording (Egress authenticates with the same pair); `/api/readyz` shows `"livekit":true`.
+3. `docker compose --env-file .env up -d livekit api`.
+4. Verify: start a meeting from the web app and join from a second browser; `/api/readyz` shows `"livekit":true`.
 What else changes (derived from the secret in the API, `apps/api/src/app.module.ts` and `signup/limits.ts`): the cursors of the audit log pages (MAC key) become invalid, so an admin who has an audit page open reloads it; the sign-up captcha key and the per-address hash key (used by the database sign-up limits) change, so captcha challenges issued before the change fail (the browser fetches a new one) and the per-IP sign-up history starts from zero once, which gives an attacker one fresh budget of `SIGNUP_IP_PER_HOUR` attempts. Do the rotation off-peak and watch `signup_events` for a burst afterwards.
-If a hosted LiveKit (LiveKit Cloud, `LIVEKIT_URL_FIXED=1`) is used instead: create a new key pair in its console, switch the API (`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`), recreate `api`, then delete the old key in the console. Egress is not used in that mode.
+If a hosted LiveKit (LiveKit Cloud, `LIVEKIT_URL_FIXED=1`) is used instead: create a new key pair in its console, switch the API (`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`), recreate `api`, then delete the old key in the console.
 
 ### 2.6 `S3_ACCESS_KEY` / `S3_SECRET_KEY`
 These are the MinIO root credentials and the application's credentials at once (a least-privilege service account for the API is an open improvement).
-1. Stop the writers: `docker compose stop api egress`.
+1. Stop the writer: `docker compose stop api`.
 2. Edit `.env`; `docker compose --env-file .env up -d minio` (MinIO takes the new root user from its environment on start).
-3. `docker compose --env-file .env up -d api egress`.
-4. Verify: upload a small file in a meeting and download it again; start and stop a short recording.
-Data stays readable: object encryption is done by the API (`FILE_MASTER_KEY`), not by MinIO. Stored credentials exist nowhere else (Egress receives them per recording).
+3. `docker compose --env-file .env up -d api`.
+4. Verify: upload a small file in a meeting and download it again.
+Data stays readable: object encryption is done by the API (`FILE_MASTER_KEY`), not by MinIO. Stored credentials exist nowhere else.
 
 ### 2.7 `FILE_MASTER_KEY` (does not rotate today)
 It wraps the per-object data keys of files and recordings, every webhook signing secret, every stored calendar refresh token and every customer Vault configuration. Changing the value in `.env` makes all of them unreadable: downloads answer errors, webhook deliveries cannot be signed, calendar connections fail and BYOK configurations cannot be opened. **Do not change it unless it is compromised, and then only with the procedure below.**
