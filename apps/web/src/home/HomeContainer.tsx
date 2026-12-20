@@ -11,6 +11,8 @@ import { setDisplay } from '../profile/display';
 import { profileApiFor } from '../profile/profileApi';
 import type { AppSection } from '../shell/nav';
 import type { ThemeChoice } from '../ui';
+import { createCheckinClient } from '../attendance/api';
+import { createHrClient } from '../attendance/hrApi';
 import { homeApiFor } from './homeApi';
 import { HomeScreen } from './HomeScreen';
 import type { NewMeetingData } from './NewMeetingDialog';
@@ -47,6 +49,9 @@ export function HomeContainer(p: {
   const scope = user.profile.sub;
   const homeApi = useMemo(() => homeApiFor(freshToken), []);
   const profileApi = useMemo(() => profileApiFor(freshToken), []);
+  const hr = useMemo(() => ({ client: createHrClient(freshToken), checkin: createCheckinClient(freshToken) }), []);
+  // Which HR tab parts the person gets comes from the API (the role in the database), never from the token. A failed call hides the tab.
+  const hrQ = useQuery({ queryKey: ['hr-access', scope], queryFn: () => hr.client.access(), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const settingsApi = useMemo(() => ({ load: async () => api.mySettings(await freshToken()), save: async (v: Record<string, unknown>) => api.saveMySettings(await freshToken(), v) }), []);
   // The profile's picture and display choices (time zone, formats) apply on every screen.
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -84,6 +89,7 @@ export function HomeContainer(p: {
       onRelayMode={p.onRelayMode}
       profile={user.profile}
       isAdmin={p.isAdmin}
+      hr={{ access: hrQ.data ?? (hrQ.isError ? { isEmployee: false, isManager: false, isAdmin: false, managedDepartments: [] } : null), ...hr }}
       meetings={meetings}
       // A list that could not be loaded is shown as such, with Retry, never as "no meetings yet".
       meetingsFailed={meetingsQ.isError && !meetingsQ.data}

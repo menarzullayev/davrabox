@@ -42,7 +42,7 @@ export function isHelpPath(pathname: string): boolean {
 }
 
 /** The addresses under /app the application has (its sections and the two public pages); anything else is "not found". */
-const APP_PAGES = ['', 'meetings', 'recordings', 'whiteboards', 'settings', 'devices', 'profile', 'appearance', 'signup', 'join-org'];
+const APP_PAGES = ['', 'meetings', 'recordings', 'whiteboards', 'attendance', 'settings', 'devices', 'profile', 'appearance', 'signup', 'join-org'];
 
 // The signed-in application's own screens. The URL says WHICH screen; secrets (passcode, E2EE key) never ride in it.
 export type MeetingStage = 'prejoin' | 'wait' | 'call';

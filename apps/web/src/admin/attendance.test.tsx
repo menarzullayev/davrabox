@@ -121,6 +121,32 @@ describe('Attendance admin section', () => {
   });
 });
 
+describe('department managers tab', () => {
+  it('lists a department\'s managers, removes one and adds another', async () => {
+    const attendance = {
+      listManagers: vi.fn(async () => ({ items: [{ departmentId: 'd1', userId: 'u1', name: 'Ali' }] })),
+      addManager: vi.fn(async () => ({ departmentId: 'd1', userId: 'u2' })),
+      removeManager: vi.fn(async () => ({ ok: true as const })),
+    };
+    const users = [{ id: 'u1', email: 'a@t', displayName: 'Ali', disabled: false }, { id: 'u2', email: 'b@t', displayName: 'Vali', disabled: false }];
+    const client = { attendance, listDepartments: async () => [{ id: 'd1', name: 'Sales', userCount: 2 }], listUsers: async () => ({ items: users, next: null }) } as unknown as AdminClient;
+    render(
+      <AdminCtx.Provider value={{ client, lang: 'en', report: () => 'errGeneric', me: undefined } as never}>
+        <Attendance />
+      </AdminCtx.Provider>,
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Managers' }));
+    expect(await screen.findByText('Ali')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Delete: Ali/ }));
+    await waitFor(() => expect(attendance.removeManager).toHaveBeenCalledWith('d1', 'u1'));
+    expect((screen.getByTestId('att-manager-add') as HTMLButtonElement).disabled).toBe(true); // nobody chosen yet
+    fireEvent.click(screen.getByRole('combobox', { name: /Choose a manager/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Vali' }));
+    fireEvent.click(screen.getByTestId('att-manager-add'));
+    await waitFor(() => expect(attendance.addManager).toHaveBeenCalledWith('d1', 'u2'));
+  });
+});
+
 describe('timesheet download', () => {
   it('downloads the chosen month in the chosen format and saves the file', async () => {
     const exportTimesheet = vi.fn(async () => ({ blob: new Blob(['x']), filename: 'timesheet-2026-03.csv' }));

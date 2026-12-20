@@ -1,4 +1,4 @@
-import type { Provider } from '@nestjs/common';
+import { Inject, type OnApplicationBootstrap, type OnApplicationShutdown, type Provider } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { POOL } from '../auth/auth.guard.js';
 import { loadConfig, type Config } from '../config.js';
@@ -11,6 +11,12 @@ import { CHECKIN, CLIENT_IP, CheckinController } from './checkin.controller.js';
 import { CheckinService } from './checkin.service.js';
 import { FaceClient } from './face-client.js';
 import { S3AttendanceStore } from './store.js';
+import { HR, HrController } from './hr.controller.js';
+import { HrService } from './hr.service.js';
+import { UnclosedDaysJob } from './unclosed.job.js';
+import { Notifier } from '../notify/notifier.js';
+import { createMailer } from '../notify/mailer.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { TimesheetController } from './timesheet.controller.js';
 
 function storageFrom(pool: Pool, cfg: Config) {
@@ -37,9 +43,35 @@ export function createCheckinService(pool: Pool, cfg: Config, rate: RateLimitSer
   });
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, TimesheetController];
+export const UNCLOSED_JOB = Symbol('UNCLOSED_JOB');
+
+/** Starts the daily look for unclosed days with the application (off when background jobs are off, like the other jobs). */
+export class UnclosedLifecycle implements OnApplicationBootstrap, OnApplicationShutdown {
+  constructor(@Inject(UNCLOSED_JOB) private readonly job: UnclosedDaysJob) {}
+  onApplicationBootstrap(): void {
+    if (process.env['PRIVACY_BACKGROUND_JOBS'] === '0' || process.env['SIGNUP_BACKGROUND_JOBS'] === '0') return;
+    this.job.start();
+  }
+  onApplicationShutdown(): void {
+    this.job.stop();
+  }
+}
+
+export const attendanceControllers = [AttendanceController, CheckinController, HrController, TimesheetController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
+  { provide: HR, useFactory: (pool: Pool) => new HrService(pool), inject: [POOL] },
+  {
+    provide: UNCLOSED_JOB,
+    // Its own Notifier: the application's one lives behind a symbol in app.module (a cycle); the notifier keeps no state that is shared.
+    useFactory: (pool: Pool) => {
+      const cfg = loadConfig();
+      const notifier = new Notifier(pool, createMailer(cfg), new SettingsService(pool, { recordingEnabled: false, mailEnabled: Boolean(cfg.SMTP_HOST) }), (process.env['CALENDAR_PUBLIC_URL'] || cfg.CORS_ORIGINS.split(',')[0] || '').trim().replace(/\/+$/, ''));
+      return new UnclosedDaysJob(pool, { notify: (orgId, userId, day) => notifier.attendanceUnclosed(orgId, userId, day) });
+    },
+    inject: [POOL],
+  },
+  UnclosedLifecycle,
   { provide: CLIENT_IP, useFactory: (rate: RateLimitService) => (req: Parameters<RateLimitService['clientIp']>[0]) => rate.clientIp(req), inject: [RateLimitService] },
 ];

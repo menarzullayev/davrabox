@@ -6,9 +6,9 @@ import type { AdminUser, AttAbsenceType, AttEmployee, AttPhoto, AttSchedule, Att
 import { saveBlob } from './download';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
-const TABS = ['employees', 'zones', 'schedules', 'absence', 'settings'] as const;
+const TABS = ['employees', 'zones', 'schedules', 'absence', 'managers', 'settings'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL = { employees: 'attTabEmployees', zones: 'attTabZones', schedules: 'attTabSchedules', absence: 'attTabAbsence', settings: 'attTabSettings' } as const;
+const TAB_LABEL = { employees: 'attTabEmployees', zones: 'attTabZones', schedules: 'attTabSchedules', absence: 'attTabAbsence', managers: 'attTabManagers', settings: 'attTabSettings' } as const;
 /** The consent text the admin confirms for the employee; stored with every photo so a later text change can be told apart. */
 export const CONSENT_VERSION = 'v1';
 const NONE = '';
@@ -77,7 +77,7 @@ function TimesheetDownload() {
 }
 
 function panelOf(id: Tab) {
-  return id === 'employees' ? <Employees /> : id === 'zones' ? <Zones /> : id === 'schedules' ? <Schedules /> : id === 'absence' ? <Absence /> : <Settings />;
+  return id === 'employees' ? <Employees /> : id === 'zones' ? <Zones /> : id === 'schedules' ? <Schedules /> : id === 'absence' ? <Absence /> : id === 'managers' ? <Managers /> : <Settings />;
 }
 
 /** Shared by the tabs: load once, keep the error, reload on demand. */
@@ -517,6 +517,60 @@ function Schedules() {
 }
 
 // ---- Absence types -----------------------------------------------------------------------------------------------
+
+/** Who approves the requests of each department (the HR tab's manager role). */
+function Managers() {
+  const { client, lang, report } = useAdmin();
+  const a = client.attendance;
+  const data = useLoad(async () => {
+    const [m, d, u] = await Promise.all([a.listManagers(), client.listDepartments(), client.listUsers({ limit: 100 })]);
+    return { managers: m.items, departments: d as Department[], users: u.items as AdminUser[] };
+  });
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const act = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      await data.load();
+    } catch (e) {
+      data.setErr(t(lang, report(e)));
+    }
+  };
+  const d = data.data;
+  return (
+    <div className="adm-stack">
+      <p className="muted">{t(lang, 'attManagersLead')}</p>
+      <ErrorBox text={data.err} />
+      {d?.departments.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {d?.departments.map((dep) => {
+        const mine = d.managers.filter((m) => m.departmentId === dep.id);
+        const chosen = pick[dep.id] ?? NONE;
+        return (
+          <section key={dep.id} aria-label={dep.name} data-testid="att-manager-dept">
+            <h3>{dep.name}</h3>
+            {mine.length === 0 && <p className="muted">{t(lang, 'attNoManagers')}</p>}
+            <ul style={{ listStyle: 'none', padding: 0 }}>
+              {mine.map((m) => (
+                <li className="row toolbar" key={m.userId}>
+                  <span>{m.name}</span>
+                  <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.removeManager(dep.id, m.userId))} aria-label={`${t(lang, 'attDelete')}: ${m.name}`}>{t(lang, 'attDelete')}</Button>
+                </li>
+              ))}
+            </ul>
+            <div className="row toolbar">
+              <Select label={t(lang, 'attPickManager')} value={chosen} onChange={(e) => setPick({ ...pick, [dep.id]: e.target.value })}>
+                <option value={NONE}>{t(lang, 'attPickManager')}</option>
+                {d.users.filter((u) => !u.disabled && !mine.some((m) => m.userId === u.id)).map((u) => (
+                  <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
+                ))}
+              </Select>
+              <Button variant="primary" disabled={!chosen} data-testid="att-manager-add" onClick={() => void act(async () => { await a.addManager(dep.id, chosen); setPick({ ...pick, [dep.id]: NONE }); })}>{t(lang, 'attAddManager')}</Button>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
 
 function Absence() {
   const { client, lang, report } = useAdmin();

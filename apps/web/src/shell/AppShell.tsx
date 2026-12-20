@@ -7,6 +7,7 @@ import {
   Dialog,
   IconBook,
   IconCamera,
+  IconClock,
   IconChevronLeft,
   IconHelp,
   IconHome,
@@ -40,6 +41,8 @@ export interface AppShellProps {
   /** The current section; 'admin' while the admin console is open. */
   current: AppSection | 'admin';
   isAdmin: boolean;
+  /** The person has the HR (attendance) tab: an attendance employee, a department manager or an administrator. */
+  hr?: boolean;
   who: string;
   whoId?: string;
   /** The person's picture (profile), else initials. */
@@ -68,13 +71,15 @@ const MAIN: Item[] = [
   { id: 'settings', label: 'shSettings', icon: IconSettings, testId: 'nav-settings' },
 ];
 
+const ATTENDANCE: Item = { id: 'attendance', label: 'shAttendance', icon: IconClock, testId: 'nav-attendance' };
+
 // The phone tab bar: these sections of MAIN (same words), with "New meeting" between the second and third; the rest sit in More.
 const TABBAR: AppSection[] = ['home', 'meetings', 'settings'];
 
 /** The browser tab's title for a section: "<section> - SamMeet", the word the side panel uses for it. */
 export function sectionTitle(lang: Lang, current: AppSection | 'admin'): string {
   const label: Key =
-    current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome');
+    current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shAttendance' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome'));
   return `${t(lang, label)} - SamMeet`;
 }
 
@@ -167,7 +172,7 @@ export function AppShell(props: AppShellProps) {
                 <span className="sh-link__label">{t(lang, 'newMeeting')}</span>
               </Button>
               <ul className="sh-list">
-                {MAIN.map((it) => (
+                {(props.hr ? [...MAIN.slice(0, 3), ATTENDANCE, ...MAIN.slice(3)] : MAIN).map((it) => (
                   <li key={it.id}>
                     <NavLink href={pathFor(it.id)} label={t(lang, it.label)} icon={it.icon} current={isCurrent(it.id)} testId={it.testId} />
                   </li>
@@ -237,6 +242,11 @@ export function AppShell(props: AppShellProps) {
             <li>
               <NavLink href={pathFor('recordings')} label={t(lang, 'shLibrary')} icon={IconBook} current={current === 'recordings' || current === 'whiteboards'} testId="more-library" onClick={() => setMore(false)} />
             </li>
+            {props.hr ? (
+              <li>
+                <NavLink href={pathFor('attendance')} label={t(lang, 'shAttendance')} icon={IconClock} current={current === 'attendance'} testId="more-attendance" onClick={() => setMore(false)} />
+              </li>
+            ) : null}
             <li>
               <NavLink href={pathFor('profile')} label={t(lang, 'shProfile')} icon={IconUser} current={current === 'profile'} testId="more-profile" onClick={() => setMore(false)} />
             </li>
