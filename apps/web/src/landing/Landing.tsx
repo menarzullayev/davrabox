@@ -3,9 +3,9 @@ import { tx } from '../home/text';
 import { t } from '../i18n';
 import './landing.css';
 import './landing-more.css';
-import { Capabilities, FinalCta, ForOrganisations, HowItWorks, ProofStrip, Security } from './sections/Blocks';
+import { Modules } from './sections/Blocks';
 import { Footer } from './sections/Footer';
-import { Demos, Downloads, Pricing, Trust } from './sections/More';
+import { Downloads, Pricing } from './sections/More';
 import { AssistantLauncher } from '../help/AssistantLauncher';
 import { Header } from './sections/Header';
 import { Hero } from './sections/Hero';
@@ -20,16 +20,16 @@ export interface LandingProps {
 const go = (url: string) => location.assign(url);
 
 /**
- * The public page at "/". One page, no ad trackers (only the cookie-free Cloudflare beacon the proxy adds), in uz / ru / en. Message: security + convenience (decision 1).
- * It names every capability as an equal tile, shows only verifiable facts with evidence links (decision 2), real trial
- * limits (decision 3), beta downloads tied to a CI build (decision 4), the help assistant (decision 5) and demo clips
- * (decision 7). It invents no statistics, customers or logos.
+ * The public page at "/". One page, no ad trackers (only the cookie-free Cloudflare beacon the proxy adds), in uz / ru / en.
+ * It says what the system is and does (owner decision 2026-12-20: video meetings and employee attendance for organisations,
+ * nothing else): hero with the join form, the two modules, pricing with the real trial limits, beta downloads and the help
+ * assistant. It invents no statistics, customers or logos.
  */
 export default function Landing({ navigate = go }: LandingProps) {
   const { lang, setLang, theme, setTheme } = usePrefs('lnPageTitle', 'lnPageDesc');
   useEffect(() => applyLandingSeo(document, location.origin, lang, t(lang, 'appName'), t(lang, 'lnPageDesc')), [lang]);
   const page = useRef<HTMLDivElement>(null);
-  // Phones: the floating "Start free" steps aside while the join form, the trial card or the footer is on
+  // Phones: the floating "Start free" steps aside while the join form or the footer is on
   // screen: a guest who came with a link must always reach Join (audit 2, U22).
   useEffect(() => {
     const root = page.current;
@@ -39,7 +39,7 @@ export default function Landing({ navigate = go }: LandingProps) {
       for (const e of entries) (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target));
       root.toggleAttribute('data-cta-hidden', seen.size > 0);
     });
-    root.querySelectorAll('.ln-join, .ln-cta, .ln-footer').forEach((el) => io.observe(el));
+    root.querySelectorAll('.ln-join, .ln-footer').forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
   return (
@@ -50,16 +50,9 @@ export default function Landing({ navigate = go }: LandingProps) {
       <Header lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
       <main id="ln-main" className="ln-main" tabIndex={-1}>
         <Hero lang={lang} theme={theme} navigate={navigate} />
-        <ProofStrip lang={lang} />
-        <Capabilities lang={lang} />
-        <Demos lang={lang} />
-        <HowItWorks lang={lang} />
-        <Security lang={lang} />
-        <Trust lang={lang} />
-        <ForOrganisations lang={lang} />
+        <Modules lang={lang} />
         <Pricing lang={lang} />
         <Downloads lang={lang} />
-        <FinalCta lang={lang} />
       </main>
       <Footer lang={lang} />
       <AssistantLauncher lang={lang} page="landing" />

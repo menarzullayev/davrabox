@@ -48,7 +48,7 @@
   backdrop-filter: var(--lg-refract, ) blur(var(--glass-refract-blur)) saturate(var(--glass-sat));
 }
 :root[data-style='liquid-glass'] :is(
-    .hm-card, .hm-row__card, .dx-card, .ln-su__card, .ln-tile, .ln-step, .stat, .menu-list, .table-wrap, .int-block, .hm-wait__code, .dv-more__info
+    .hm-card, .hm-row__card, .dx-card, .ln-su__card, .ln-tile, .stat, .menu-list, .table-wrap, .int-block, .hm-wait__code, .dv-more__info
   ) {
   border-color: transparent;
   background: var(--glass-sheen), var(--glass-regular);

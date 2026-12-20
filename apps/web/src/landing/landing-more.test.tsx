@@ -7,9 +7,9 @@ import { parseManifest, sizeMb } from './downloads';
 import { lnMoreUz } from './i18n-landing-more';
 import { lnMoreRu } from './i18n-landing-more.ru';
 import { lnMoreEn } from './i18n-landing-more.en';
-import { MENU, PRICING_LINK, REPO_URL } from './menu';
+import { MENU, REPO_URL } from './menu';
 import { MegaMenu, MenuSheet } from './sections/MegaMenu';
-import { DEMOS, Demos, Downloads, Pricing, TRUST, Trust } from './sections/More';
+import { Downloads, Pricing } from './sections/More';
 
 const SHA = 'a'.repeat(64);
 const RUN = `${REPO_URL}/actions/runs/45838432442`;
@@ -33,7 +33,7 @@ describe('landing package dictionaries', () => {
 
   it('every menu label and description exists in every language', () => {
     for (const lang of ['uz', 'ru', 'en'] as Lang[]) {
-      for (const it of [...MENU.flatMap((g) => g.items), PRICING_LINK]) {
+      for (const it of MENU) {
         expect(dictionaries[lang][it.title], `${lang}.${it.title}`).toBeTruthy();
         expect(dictionaries[lang][it.desc], `${lang}.${it.desc}`).toBeTruthy();
       }
@@ -41,64 +41,26 @@ describe('landing package dictionaries', () => {
   });
 });
 
-describe('mega-menu (desktop)', () => {
-  it('opens one panel at a time, each link with a description, and closes with Escape returning focus', () => {
-    render(<MegaMenu lang="en" />);
-    const product = screen.getByTestId('menu-trigger-product');
-    const resources = screen.getByTestId('menu-trigger-resources');
-    expect(product.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(product);
-    expect(product.getAttribute('aria-expanded')).toBe('true');
-    const panel = document.getElementById(product.getAttribute('aria-controls')!)!;
-    expect(panel.hidden).toBe(false);
-    const links = within(panel).getAllByRole('link');
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(MENU[0]!.items.map((i) => i.href));
-    expect(within(panel).getByText('Encryption, audit and facts you can check')).toBeTruthy();
-    fireEvent.click(resources);
-    expect(product.getAttribute('aria-expanded')).toBe('false');
-    expect(resources.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(resources.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(resources);
-  });
-
-  it('closes on a click outside and when a link is followed; the external docs link opens a new tab', () => {
-    render(
-      <div>
-        <MegaMenu lang="en" />
-        <p>outside</p>
-      </div>,
-    );
-    const resources = screen.getByTestId('menu-trigger-resources');
-    fireEvent.click(resources);
-    const docs = screen.getByTestId('menu-docs');
-    expect(docs.getAttribute('target')).toBe('_blank');
-    expect(docs.getAttribute('rel')).toContain('noopener');
-    fireEvent.pointerDown(screen.getByText('outside'));
-    expect(resources.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(resources);
-    fireEvent.click(screen.getByTestId('menu-help'));
-    expect(resources.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('pricing is a plain link', () => {
+describe('header menu (desktop)', () => {
+  it('is four plain links: features, apps, pricing and help', () => {
     render(<MegaMenu lang="ru" />);
-    const a = screen.getByTestId('menu-pricing');
-    expect(a.tagName).toBe('A');
-    expect(a.getAttribute('href')).toBe('/#pricing');
-    expect(a.textContent).toBe('Тарифы');
+    const nav = screen.getByRole('navigation');
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/#capabilities', '/#download', '/#pricing', '/help']);
+    expect(screen.getByTestId('menu-pricing').textContent).toBe('Тарифы');
+    expect(nav.querySelector('button')).toBeNull();
   });
 });
 
 describe('menu sheet (narrow screens)', () => {
-  it('is a modal dialog with every group, closes with Escape and gives focus back to the menu button', async () => {
+  it('is a modal dialog with every link, closes with Escape and gives focus back to the menu button', async () => {
     render(<MenuSheet lang="uz" />);
     const open = screen.getByTestId('menu-open');
     fireEvent.click(open);
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     const hrefs = within(dialog).getAllByRole('link').map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual([...MENU.flatMap((g) => g.items.map((i) => i.href)), PRICING_LINK.href]);
+    expect(hrefs).toEqual(MENU.map((i) => i.href));
     expect(document.body.style.overflow).toBe('hidden');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -128,40 +90,6 @@ describe('pricing', () => {
   });
 });
 
-describe('trust facts', () => {
-  it('lists six facts, each with an evidence link to the public repository opening in a new tab', () => {
-    render(<Trust lang="en" />);
-    const facts = screen.getAllByTestId('trust-fact');
-    expect(facts).toHaveLength(TRUST.length);
-    for (const f of facts) {
-      const a = within(f).getByRole('link');
-      expect(a.getAttribute('href')!.startsWith(REPO_URL)).toBe(true);
-      expect(a.getAttribute('target')).toBe('_blank');
-      expect(a.textContent).toMatch(/opens on GitHub/);
-    }
-  });
-});
-
-describe('demo clips', () => {
-  it('four silent, looping clips that load nothing until they are near the viewport, each with a pause control', () => {
-    render(<Demos lang="en" />);
-    const cards = screen.getAllByTestId('demo');
-    expect(cards).toHaveLength(DEMOS.length);
-    for (const c of cards) {
-      const v = c.querySelector('video')!;
-      expect(v.muted).toBe(true);
-      expect(v.loop).toBe(true);
-      expect(v.getAttribute('preload')).toBe('none');
-      expect(v.getAttribute('src')).toBeNull();
-      expect(v.getAttribute('poster')).toMatch(/^\/landing\/demo\/.+\.webp$/);
-    }
-    const toggle = screen.getByTestId('demo-toggle-join');
-    const before = toggle.getAttribute('aria-pressed');
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-pressed')).not.toBe(before);
-  });
-});
-
 describe('downloads', () => {
   it('parseManifest keeps only well-formed entries served from /downloads/ and tied to a CI run of this repository', () => {
     expect(parseManifest(good)).toHaveLength(2);
@@ -178,7 +106,7 @@ describe('downloads', () => {
     expect(parseManifest({ items: [good.items[0], { ...good.items[0], file: 'b.apk', url: '/downloads/b.apk' }] })).toHaveLength(1);
   });
 
-  it('shows the files with size, CI build link, SHA-256 and the unsigned-beta warning with the install guides', async () => {
+  it('shows the files with size, a folded SHA-256 and a one-line unsigned-beta note with the install guides', async () => {
     render(<Downloads lang="en" fetchManifest={() => Promise.resolve(good)} />);
     const android = await screen.findByTestId('download-link-android');
     expect(android.getAttribute('href')).toBe('/downloads/davrabox-0.1.0-beta.apk');
@@ -186,9 +114,11 @@ describe('downloads', () => {
     expect(screen.getByTestId('sha-android').textContent).toBe(SHA);
     const card = screen.getByTestId('download-android');
     expect(card.textContent).toContain(`${sizeMb(3_805_566, 'en')} MB`);
-    expect(within(card).getByRole('link', { name: /CI build e5ac17d/ }).getAttribute('href')).toBe(RUN);
+    expect(within(card).queryByRole('link', { name: /CI build/ })).toBeNull();
+    expect(screen.getByTestId('sha-android').closest('details')).not.toBeNull();
     const warn = screen.getByTestId('beta-warning');
     expect(warn.textContent).toMatch(/not signed yet/);
+    expect(warn.tagName).toBe('P');
     const guide = within(warn).getByRole('link', { name: 'Android install guide' }).getAttribute('href')!;
     const verify = within(warn).getByRole('link', { name: 'How to check the SHA-256' }).getAttribute('href')!;
     expect(HELP.guides.some((g) => guide === `/help#guide-${g.id}`)).toBe(true);

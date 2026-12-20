@@ -38,7 +38,7 @@ try {
   const a = await openAdmin('admin.demo', PASSWORD);
   await a.page.waitForSelector('.adm-nav', { timeout: 20000 });
   const items = await a.page.locator('.adm-nav button').count();
-  check('an organization admin sees the seven sections (overview, users, departments, settings, audit, integrations, encryption keys)', items === 7, `sections=${items}`);
+  check('an organization admin sees the eight sections (overview, users, departments, attendance, settings, audit, integrations, encryption keys)', items === 8, `sections=${items}`);
 
   await a.page.waitForSelector('.stat', { timeout: 15000 });
   check('the overview shows the organization numbers', (await a.page.locator('.stat').count()) >= 4);

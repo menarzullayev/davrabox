@@ -48,7 +48,7 @@ describe('landing page', () => {
     for (const lang of LANGS) {
       const { container, unmount } = renderLanding(lang);
       expect(container.querySelectorAll('h1')).toHaveLength(1);
-      expect(container.querySelectorAll('h2').length).toBeGreaterThanOrEqual(6);
+      expect(container.querySelectorAll('h2').length).toBeGreaterThanOrEqual(3);
       expect(container.textContent).not.toMatch(/\bln[A-Z][A-Za-z0-9]+\b/);
       expect(document.documentElement.lang).toBe(lang);
       expect(document.title).toBe(dictionaries[lang].lnPageTitle);
@@ -59,7 +59,7 @@ describe('landing page', () => {
   it('the Start free buttons lead to the sign-up page', () => {
     renderLanding('en');
     const links = screen.getAllByRole('link', { name: 'Start free' });
-    expect(links.length).toBeGreaterThanOrEqual(2); // header, hero and final call to action
+    expect(links.length).toBeGreaterThanOrEqual(2); // header, hero and the trial plan
     for (const a of links) expect(a.getAttribute('href')).toBe('/app/signup');
   });
 
@@ -129,27 +129,14 @@ describe('landing page', () => {
     }
   });
 
-  it('names all twelve capabilities in equal tiles, in the order of the plan', () => {
+  it('says what the system is in the main heading and shows its two modules, nothing else', () => {
     const { container } = renderLanding('en');
-    const tiles = [...container.querySelectorAll('[data-testid=capability]')];
-    expect(tiles).toHaveLength(12);
-    expect(tiles.map((t) => t.querySelector('h3')?.firstChild?.textContent)).toEqual([
-      'Video meetings', 'Waiting room and host control', 'Chat and files', 'SSO and admin console', 'Audit trail', 'End-to-end encryption',
-      'Recording', 'Calendar', 'REST API and webhooks', 'Your own keys', 'Mobile', 'Desktop app',
-    ]);
-    // truthful state: what a visitor cannot use today (recording on production, calendar) says so; the apps are betas
-    const soon = tiles.map((t, i) => (t.querySelector('[data-testid=capability-soon]') ? i : -1)).filter((i) => i >= 0);
-    expect(soon).toEqual([7]);
-    const beta = tiles.map((t, i) => (t.querySelector('[data-testid=capability-beta]') ? i : -1)).filter((i) => i >= 0);
-    expect(beta).toEqual([10, 11]);
-  });
-
-  it('the coming-soon marker is translated in every language', () => {
-    for (const [lang, word] of [['uz', 'Tez orada'], ['ru', 'Скоро'], ['en', 'Coming soon']] as const) {
-      const { container, unmount } = renderLanding(lang);
-      expect(container.querySelector('[data-testid=capability-soon]')?.textContent).toBe(word);
-      unmount();
-    }
+    expect(container.querySelector('h1')?.textContent).toBe('Video meetings and employee attendance system');
+    const modules = [...container.querySelectorAll('[data-testid^=module-]')];
+    expect(modules.map((m) => m.querySelector('h3')?.textContent)).toEqual(['Video meetings', 'Employee attendance']);
+    for (const m of modules) expect(m.querySelectorAll('li')).toHaveLength(5);
+    expect(container.querySelector('#capabilities')).not.toBeNull();
+    for (const gone of ['#demo', '#trust', '#organisations', '#security', '.ln-proof', '.ln-cta']) expect(container.querySelector(gone), gone).toBeNull();
   });
 
   it('switching the language updates the page text and the document language', () => {

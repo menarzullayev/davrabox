@@ -70,6 +70,15 @@ curl -sf http://127.0.0.1:8180/auth/realms/davrabox >/dev/null
 set -a; . "$dir/env"; set +a
 cd "$root"
 pnpm --filter @davrabox/api migrate
+# The database is the only source of organisations and roles (ADR 0004): sign-in never creates them from token claims.
+# Seed the dev realm's organisation "demo" with admin.demo as its admin, as sign-up and an invitation would; user.demo
+# becomes a member on first sign-in.
+kc_token=$(curl -sf -d grant_type=client_credentials -d client_id=davrabox-admin-api -d "client_secret=$ADMIN_API_CLIENT_SECRET" \
+  http://127.0.0.1:8180/auth/realms/davrabox/protocol/openid-connect/token | node -pe 'JSON.parse(require("fs").readFileSync(0)).access_token')
+admin_sub=$(curl -sf -H "Authorization: Bearer $kc_token" "http://127.0.0.1:8180/auth/admin/realms/davrabox/users?username=admin.demo&exact=true" \
+  | node -pe 'JSON.parse(require("fs").readFileSync(0))[0].id')
+docker exec -e PGPASSWORD="$POSTGRES_PASSWORD" davra-e2e-postgres psql -h 127.0.0.1 -U davra_admin -d davra -v ON_ERROR_STOP=1 -q \
+  -c "SELECT 1 FROM provision_user('demo', 'Demo', '$admin_sub', 'admin.demo@davrabox.local', 'Admin Demo', 'org_admin')" >/dev/null
 nohup pnpm --filter @davrabox/api start >"$dir/api.log" 2>&1 &
 echo $! >"$dir/api.pid"
 nohup pnpm --filter @davrabox/web exec vite preview >"$dir/web.log" 2>&1 &
