@@ -11,6 +11,7 @@ import { CHECKIN, CLIENT_IP, CheckinController } from './checkin.controller.js';
 import { CheckinService } from './checkin.service.js';
 import { FaceClient } from './face-client.js';
 import { S3AttendanceStore } from './store.js';
+import { TimesheetController } from './timesheet.controller.js';
 
 function storageFrom(pool: Pool, cfg: Config) {
   if (!cfg.S3_ENDPOINT || !cfg.S3_ACCESS_KEY || !cfg.S3_SECRET_KEY || !cfg.FILE_MASTER_KEY) return null;
@@ -36,7 +37,7 @@ export function createCheckinService(pool: Pool, cfg: Config, rate: RateLimitSer
   });
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController];
+export const attendanceControllers = [AttendanceController, CheckinController, TimesheetController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },

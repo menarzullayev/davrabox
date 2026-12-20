@@ -79,4 +79,7 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attRetentionDays: 'Хранить фото отметок, дней',
   attRetentionHint: 'Автоматический срок пока не выбран: если не задать, фото хранятся, пока вы их не удалите.',
   attSaved: 'Сохранено',
+  attTimesheetMonth: 'Месяц',
+  attTimesheetFormat: 'Формат',
+  attTimesheetDownload: 'Скачать табель',
 };

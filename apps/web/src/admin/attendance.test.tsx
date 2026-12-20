@@ -4,7 +4,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
 import type { AdminClient, AttEmployee } from './client';
 import { Attendance, CONSENT_VERSION, zoneInputError } from './Attendance';
+import { saveBlob } from './download';
 import { AdminCtx } from './ui';
+
+vi.mock('./download', () => ({ saveBlob: vi.fn() }));
 
 afterEach(cleanup);
 beforeAll(() => {
@@ -115,5 +118,30 @@ describe('Attendance admin section', () => {
     fireEvent.change(await screen.findByTestId('att-days'), { target: { value: '30' } });
     fireEvent.click(screen.getByTestId('att-settings-save'));
     await waitFor(() => expect(a.putSettings).toHaveBeenLastCalledWith({ faceRequired: true, photoRetentionDays: 30, computerCheckin: false }));
+  });
+});
+
+describe('timesheet download', () => {
+  it('downloads the chosen month in the chosen format and saves the file', async () => {
+    const exportTimesheet = vi.fn(async () => ({ blob: new Blob(['x']), filename: 'timesheet-2026-03.csv' }));
+    setup({ exportTimesheet });
+    fireEvent.change(screen.getByTestId('att-timesheet-month'), { target: { value: '2026-03' } });
+    fireEvent.click(screen.getByRole('combobox', { name: /Format/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'CSV' }));
+    fireEvent.click(screen.getByTestId('att-timesheet-download'));
+    await waitFor(() => expect(exportTimesheet).toHaveBeenCalledWith('2026-03', 'csv'));
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'timesheet-2026-03.csv'));
+  });
+
+  it('defaults to Excel and shows a failure without saving a file', async () => {
+    const exportTimesheet = vi.fn(async () => {
+      throw new ApiError(400, 'month must be YYYY-MM');
+    });
+    setup({ exportTimesheet });
+    vi.mocked(saveBlob).mockClear();
+    fireEvent.click(screen.getByTestId('att-timesheet-download'));
+    await waitFor(() => expect(exportTimesheet).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), 'xlsx'));
+    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong');
+    expect(saveBlob).not.toHaveBeenCalled();
   });
 });
