@@ -7,6 +7,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.webkit.WebView;
 
+import org.json.JSONObject;
+
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.WindowCompat;
@@ -16,8 +18,8 @@ import com.getcapacitor.BridgeWebViewClient;
 
 /**
  * The web client is loaded from server.url. An Android App Link (https://HOST/app?join=CODE#k=KEY) must land on that
- * exact page, so the activity forwards it to the WebView. Only the configured host and only paths under /app are
- * accepted; anything else is ignored (the WebView keeps its current page).
+ * exact page, so the activity forwards it to the WebView. Invite links (https://HOST/j/CODE) work the same way. Only the
+ * configured host and paths under /app or /j/ are accepted; anything else is ignored (the WebView keeps its current page).
  */
 public class MainActivity extends BridgeActivity {
 
@@ -31,6 +33,7 @@ public class MainActivity extends BridgeActivity {
         // Keep the branded launch screen up until the hosted page paints its first frame, so there is no empty window in between.
         registerPlugin(ThemeBarsPlugin.class); // system bars follow the page theme
         registerPlugin(PowerSavePlugin.class); // battery saver on/off for the page (liquid-glass falls back to CSS glass)
+        registerPlugin(FileSavePlugin.class); // files made in the page (exports, recordings) go to Downloads
         registerPlugin(CallServicePlugin.class); // an ongoing call keeps microphone and camera alive in the background
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         splash.setKeepOnScreenCondition(() -> !pageVisible);
@@ -102,10 +105,19 @@ public class MainActivity extends BridgeActivity {
         String host = data.getHost();
         if (host == null || !host.equalsIgnoreCase(BuildConfig.APP_HOST)) return;
         String path = data.getPath();
-        if (path == null || !(path.equals("/app") || path.startsWith("/app/"))) return;
+        if (path == null || !(path.equals("/app") || path.startsWith("/app/") || path.startsWith("/j/"))) return;
         if (getBridge() == null) return;
         final WebView webView = getBridge().getWebView();
         final String target = data.toString();
-        webView.post(() -> webView.loadUrl(target));
+        // A running page (maybe an active call) is never reloaded: it gets the window event "sammeet:join" with detail {url}
+        // and the web client decides. Only a cold start (no page of the app origin yet) loads the link.
+        webView.post(() -> {
+            Uri cur = Uri.parse(String.valueOf(webView.getUrl()));
+            if ("https".equals(cur.getScheme()) && host.equalsIgnoreCase(cur.getHost())) {
+                webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('sammeet:join',{detail:{url:" + JSONObject.quote(target) + "}}))", null);
+            } else {
+                webView.loadUrl(target);
+            }
+        });
     }
 }

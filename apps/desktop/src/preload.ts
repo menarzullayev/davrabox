@@ -9,6 +9,14 @@ contextBridge.exposeInMainWorld(
   Object.freeze({
     isDesktop: true,
     platform: process.platform,
+    // `open-join-link` carries a meeting code from davrabox://join/<code>; registering tells the shell not to reload the page.
+    onJoinLink: (cb: unknown) => {
+      if (typeof cb !== 'function') return;
+      ipcRenderer.on('open-join-link', (_e, code: unknown) => {
+        if (typeof code === 'string' && /^[0-9]{11,12}$/.test(code)) cb(code);
+      });
+      ipcRenderer.send('davra:join-listener');
+    },
     setTheme: (mode: unknown, style?: unknown) => {
       if (mode !== 'light' && mode !== 'dark') return;
       if (typeof style === 'string' && /^[a-z-]{1,32}$/.test(style)) ipcRenderer.send('davra:theme', mode, style);

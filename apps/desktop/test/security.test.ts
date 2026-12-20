@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_APP_URL, appOriginFrom, isAllowedNavigation, isAllowedPermission, isSafeExternalUrl, parseDeepLink } from '../src/security';
+import { DEFAULT_APP_URL, AUTH_FLOW_MS, appOriginFrom, isAllowedAuthNavigation, nextAuthFlow, isAllowedNavigation, isAllowedPermission, isSafeExternalUrl, parseDeepLink } from '../src/security';
 
 const ORIGIN = 'https://davrabox.example.com';
 
@@ -72,5 +72,34 @@ describe('isAllowedPermission', () => {
   });
   it.each(['geolocation', 'notifications', 'midi', 'hid', 'serial', 'usb', 'openExternal', 'clipboard-read', 'pointerLock', 'unknown'])('denies %s even for the app origin', (p) => {
     expect(isAllowedPermission(p, `${ORIGIN}/`, ORIGIN)).toBe(false);
+  });
+});
+
+describe('sign-in flow (isAllowedAuthNavigation / nextAuthFlow)', () => {
+  const O = 'https://sammeet.uz';
+  const T0 = 1_000_000;
+  it('starts at /auth/ on the app origin and allows https off-origin pages while active', () => {
+    const flow = nextAuthFlow(`${O}/auth/realms/x/protocol/openid-connect/auth`, O, null, T0);
+    expect(flow).toBe(T0);
+    expect(isAllowedAuthNavigation('https://accounts.google.com/o/oauth2/v2/auth', O, flow, T0 + 1000)).toBe(true);
+    expect(nextAuthFlow('https://login.microsoftonline.com/x', O, flow, T0 + 1000)).toBe(T0);
+  });
+  it('blocks off-origin pages outside a sign-in', () => {
+    expect(isAllowedAuthNavigation('https://accounts.google.com/', O, null, T0)).toBe(false);
+    expect(nextAuthFlow('https://accounts.google.com/', O, null, T0)).toBeNull();
+    expect(nextAuthFlow(`${O}/app`, O, null, T0)).toBeNull();
+  });
+  it('never allows http, file, javascript, data or credentials, even during a sign-in', () => {
+    for (const u of ['http://idp.example.com/', 'file:///C:/x', 'javascript:alert(1)', 'data:text/html,hi', 'https://u:p@idp.example.com/', 'ftp://idp.example.com/'])
+      expect(isAllowedAuthNavigation(u, O, T0, T0 + 1), u).toBe(false);
+  });
+  it('ends when the window returns to the app origin', () => {
+    expect(nextAuthFlow(`${O}/app?code=1`, O, T0, T0 + 5000)).toBeNull();
+    expect(isAllowedAuthNavigation('https://accounts.google.com/', O, nextAuthFlow(`${O}/app`, O, T0, T0 + 5000), T0 + 6000)).toBe(false);
+  });
+  it('times out', () => {
+    expect(isAllowedAuthNavigation('https://accounts.google.com/', O, T0, T0 + AUTH_FLOW_MS)).toBe(true);
+    expect(isAllowedAuthNavigation('https://accounts.google.com/', O, T0, T0 + AUTH_FLOW_MS + 1)).toBe(false);
+    expect(nextAuthFlow('https://accounts.google.com/', O, T0, T0 + AUTH_FLOW_MS + 1)).toBeNull();
   });
 });

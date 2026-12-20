@@ -2,7 +2,7 @@ import { app, BrowserWindow, Menu, desktopCapturer, dialog, ipcMain, nativeTheme
 import { join } from 'node:path';
 import { startAutoUpdates } from './updater';
 import { WINDOW_BG, initialWindowSize, parseThemeMessage, windowBackground } from './window';
-import { DEEP_LINK_SCHEME, appOriginFrom, isAllowedNavigation, isAllowedPermission, isSafeExternalUrl, parseDeepLink } from './security';
+import { DEEP_LINK_SCHEME, appOriginFrom, isAllowedAuthNavigation, isAllowedNavigation, isAllowedPermission, isSafeExternalUrl, nextAuthFlow, parseDeepLink } from './security';
 
 // The desktop app is a hardened shell around the web client. It opens no local port, exposes no Node.js to the page,
 // refuses navigation away from the app origin and only passes a minimal, fixed bridge through the preload script.
@@ -12,10 +12,16 @@ const START_URL = `${APP_ORIGIN}/app`;
 
 let win: BrowserWindow | null = null;
 let pendingLink: string | null = null;
+let authFlow: number | null = null; // start time of a sign-in that began on APP_ORIGIN/auth/ (see isAllowedAuthNavigation)
+
+// A link must not replace a running call: the page gets an `open-join-link` event (preload: onJoinLink) and decides.
+// Only when no page listener answers (page not loaded yet) the window is loaded with the link.
+const joinListeners = new Set<number>();
 
 function openMeeting(code: string): void {
   if (!win) return;
-  void win.loadURL(`${START_URL}?join=${code}`);
+  if (joinListeners.has(win.webContents.id) && win.webContents.getURL().startsWith(APP_ORIGIN)) win.webContents.send('open-join-link', code);
+  else void win.loadURL(`${START_URL}?join=${code}`);
   if (win.isMinimized()) win.restore();
   win.focus();
 }
@@ -55,14 +61,21 @@ function hardenSession(): void {
 }
 
 function hardenContents(wc: WebContents): void {
+  const main = () => win !== null && wc === win.webContents; // the sign-in exception is for the main window only
+  const decide = (url: string): boolean => {
+    const now = Date.now();
+    const ok = isAllowedNavigation(url, APP_ORIGIN) || (main() && isAllowedAuthNavigation(url, APP_ORIGIN, authFlow, now));
+    if (ok && main()) authFlow = nextAuthFlow(url, APP_ORIGIN, authFlow, now);
+    return ok;
+  };
   wc.on('will-navigate', (event, url) => {
-    if (!isAllowedNavigation(url, APP_ORIGIN)) {
+    if (!decide(url)) {
       event.preventDefault();
       if (isSafeExternalUrl(url)) void shell.openExternal(url);
     }
   });
   wc.on('will-redirect', (event, url) => {
-    if (!isAllowedNavigation(url, APP_ORIGIN)) event.preventDefault();
+    if (!decide(url)) event.preventDefault();
   });
   wc.setWindowOpenHandler(({ url }) => {
     if (isSafeExternalUrl(url)) void shell.openExternal(url);
@@ -139,6 +152,12 @@ if (!app.requestSingleInstanceLock()) {
       if (!mode || !win || event.sender !== win.webContents || !isAllowedNavigation(event.senderFrame?.url ?? '', APP_ORIGIN)) return;
       nativeTheme.themeSource = mode;
       win.setBackgroundColor(windowBackground(mode, style));
+    });
+    ipcMain.on('davra:join-listener', (event) => {
+      if (win && event.sender === win.webContents && isAllowedNavigation(event.senderFrame?.url ?? '', APP_ORIGIN)) {
+        joinListeners.add(event.sender.id);
+        event.sender.once('did-navigate', () => joinListeners.delete(event.sender.id));
+      }
     });
     if (app.isPackaged) Menu.setApplicationMenu(null);
     handleDeepLink(process.argv.find((a) => a.startsWith(`${DEEP_LINK_SCHEME}://`)));
