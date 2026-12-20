@@ -109,6 +109,19 @@ function isParticipantIdentity(identity: string): boolean {
   return UUID_RE.test(identity) || (identity.startsWith(GUEST_IDENTITY_PREFIX) && UUID_RE.test(identity.slice(GUEST_IDENTITY_PREFIX.length)));
 }
 
+/**
+ * The join token's participant attributes about a member. Job title and department are for members only (owner decision 5):
+ * a participant's attributes reach everyone in the room, so they are left out while guests may join this meeting.
+ */
+export function tokenCard(card: { avatar: string | null; title: string | null; dept: string | null } | null | undefined, membersOnly: boolean): Record<string, string> {
+  if (!card) return {};
+  return {
+    ...(card.avatar ? { avatar: card.avatar } : {}),
+    ...(membersOnly && card.title ? { title: card.title.slice(0, 80) } : {}),
+    ...(membersOnly && card.dept ? { dept: card.dept.slice(0, 80) } : {}),
+  };
+}
+
 export function newCode(): string {
   // 11 digits, first digit non-zero, from a CSPRNG.
   return String(randomInt(1, 10)) + String(randomInt(0, 10 ** 10)).padStart(10, '0');
@@ -139,8 +152,8 @@ export class MeetingsService {
   private readonly passcodeKey: PasscodeKey | null;
   /** Set by the application module: the "Recent activity" tracker closes the run when the host ends the meeting. */
   onEnded: ((orgId: string, meetingId: string) => Promise<void>) | null = null;
-  /** Set by the application module: the person's picture id goes into the join token, so everyone in the call sees it. */
-  avatarOf: ((orgId: string, userId: string) => Promise<string | null>) | null = null;
+  /** Set by the application module: picture id, job title and department go into the join token, so the call screen needs no per-person lookups. */
+  cardOf: ((orgId: string, userId: string) => Promise<{ avatar: string | null; title: string | null; dept: string | null }>) | null = null;
   /** Set by the application module: "My settings" (host settings, organization join rules, lobby emails). */
   hooks: MeetingPolicyHooks | null = null;
   /** Set by the application module: email about a cancelled meeting. */
@@ -1080,7 +1093,7 @@ export class MeetingsService {
     // The meeting role as a participant attribute, set only by this server (no one may update their own attributes), so
     // clients can trust it for host-only data-channel messages (polls, whiteboard permissions, Q&A moderation).
     const role = this.meetingRole(user, meeting);
-    const avatar = await this.avatarOf?.(user.orgId, user.userId).catch(() => null);
+    const card = await this.cardOf?.(user.orgId, user.userId).catch(() => null);
     // The host's settings become the meeting's rules: LiveKit grants where LiveKit can enforce them, the server-written room
     // policy for the rest (every client applies it to what it receives).
     const hs = await this.hostSettings(user.orgId, meeting.host_user_id);
@@ -1092,7 +1105,7 @@ export class MeetingsService {
     const at = new AccessToken(this.cfg.LIVEKIT_API_KEY, this.cfg.LIVEKIT_API_SECRET, {
       identity: user.userId,
       name: user.name,
-      attributes: { role, ...(avatar ? { avatar } : {}) },
+      attributes: { role, ...tokenCard(card, meeting.guest_mode === 'off') },
       ttl: limits.maxMinutes ? Math.min(this.cfg.MEETING_TOKEN_TTL_SECONDS, limits.maxMinutes * 60) : this.cfg.MEETING_TOKEN_TTL_SECONDS,
     });
     at.addGrant({

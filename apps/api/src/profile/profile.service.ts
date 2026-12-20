@@ -208,9 +208,20 @@ export class ProfileService {
 
   /** The current avatar id of a member (for the join token), or null. */
   async avatarIdOf(orgId: string, userId: string): Promise<string | null> {
+    return (await this.joinCardOf(orgId, userId)).avatar;
+  }
+
+  /** What the join token carries about a member, so the call screen needs no per-person lookups: picture id, job title, department. */
+  async joinCardOf(orgId: string, userId: string): Promise<{ avatar: string | null; title: string | null; dept: string | null }> {
     return withTenant(this.pool, orgId, async (c) => {
-      const r = await c.query('SELECT avatar_id FROM user_profiles WHERE user_id = $1', [userId]);
-      return (r.rows[0] as { avatar_id: string | null } | undefined)?.avatar_id ?? null;
+      const r = await c.query(
+        `SELECT p.avatar_id, p.job_title, d.name AS department
+           FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id LEFT JOIN departments d ON d.id = u.department_id
+          WHERE u.id = $1`,
+        [userId],
+      );
+      const x = r.rows[0] as { avatar_id: string | null; job_title: string | null; department: string | null } | undefined;
+      return { avatar: x?.avatar_id ?? null, title: x?.job_title ?? null, dept: x?.department ?? null };
     });
   }
 

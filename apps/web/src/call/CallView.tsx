@@ -16,6 +16,9 @@ import type { DevicesControl } from './DeviceBlock';
 import { ReadyCard, type InviteInfo } from './InviteBlock';
 import { TopBar, type E2eeState } from './TopBar';
 import { useCallShortcuts } from './shortcuts';
+import { LiveContext } from './useLive';
+import type { ParticipantLive } from './session/live';
+import type { Store } from './session/store';
 import type { JoinRequestView, ManageActions, PanelId, ParticipantView, Quality, RecordingView, Role } from './types';
 
 export interface CallViewProps {
@@ -42,6 +45,11 @@ export interface CallViewProps {
   /** Participant whose screen is shared, if any. */
   sharer: ParticipantView | null;
   renderMedia: (kind: 'camera' | 'share', p: ParticipantView) => ReactNode;
+  /**
+   * Where a tile finds its person's speaking, mute, camera and connection state. With it the views need not carry (or change
+   * for) those fields, and one person speaking re-renders one tile; without it (the lab, plain tests) the view's own fields are used.
+   */
+  live?: (id: string) => Store<ParticipantLive>;
 
   role: Role;
   manage: ManageActions | null;
@@ -155,6 +163,7 @@ export function CallView(p: CallViewProps) {
   }, [error, errorPersistent]);
 
   return (
+    <LiveContext.Provider value={p.live ?? null}>
     <div className="call dv-call" data-panel={p.panel ?? 'none'}>
       <TopBar lang={lang} title={p.title} count={p.participants.length} role={p.role} locked={p.locked} onLock={p.onLock} quality={p.reconnecting ? 'lost' : p.quality} recording={p.recording?.on} recordingBy={p.recording?.by} e2ee={p.e2ee} clock={p.clock} />
       <div className={`stage dv-main${p.panel ? ' with-chat' : ''}`}>
@@ -275,6 +284,7 @@ export function CallView(p: CallViewProps) {
       <LiveRegion text={live} />
       <RecordingLive lang={lang} on={!!p.recording?.on} />
     </div>
+    </LiveContext.Provider>
   );
 }
 

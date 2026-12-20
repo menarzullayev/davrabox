@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { fmt } from './announcer';
-import { SHARE_KEY, computeLayout, resolveMode, type FallbackReason, type LayoutMode, type Size } from './layout';
+import { PAGER_HEIGHT, SHARE_KEY, computeLayout, galleryPageSize, resolveMode, type FallbackReason, type LayoutMode, type Size } from './layout';
 import { useReducedMotion } from './motion';
+import { Pager } from './Pager';
 import { ParticipantTile, ShareTile } from './Tile';
 import type { ManageActions, ParticipantView } from './types';
 
@@ -51,15 +52,22 @@ function useSize<T extends HTMLElement>(): [React.RefObject<T>, Size] {
 export function Stage({ lang, requested, participants, featuredId, sharer, renderMedia, manage, onPin, onResolved }: StageProps) {
   const [ref, size] = useSize<HTMLDivElement>();
   const reduced = useReducedMotion();
-  // Stable identity while nobody joins or leaves: the layout is recomputed for the people, not for every re-render.
-  const idKey = participants.map((p) => p.id).join('\u0000');
-  const ids = useMemo(() => (idKey ? idKey.split('\u0000') : []), [idKey]);
   const resolved = useMemo(() => resolveMode(requested, participants.length, size, !!sharer), [requested, participants.length, size, sharer]);
+  // The gallery shows one page at a time (a page that fits the layout math); the other modes show everyone.
+  const pageSize = resolved.mode === 'gallery' ? galleryPageSize(size.width) : Infinity;
+  const pages = Math.max(1, Math.ceil(participants.length / pageSize));
+  const [wantedPage, setPage] = useState(0);
+  const page = Math.min(wantedPage, pages - 1);
+  // Stable identity while nobody joins or leaves or turns the page: the layout is recomputed for the people shown, not for every re-render.
+  const idKey = (pages > 1 ? participants.slice(page * pageSize, (page + 1) * pageSize) : participants).map((p) => p.id).join('\u0000');
+  const ids = useMemo(() => (idKey ? idKey.split('\u0000') : []), [idKey]);
+  const layoutSize = useMemo(() => (pages > 1 ? { width: size.width, height: Math.max(0, size.height - PAGER_HEIGHT) } : size), [pages, size]);
   // One layout computation per change of inputs: nothing here reads the DOM.
   const layout = useMemo(
-    () => computeLayout({ mode: resolved.mode, participants: ids, featuredId, hasShare: !!sharer, size }),
-    [resolved.mode, ids, featuredId, sharer, size],
+    () => computeLayout({ mode: resolved.mode, participants: ids, featuredId, hasShare: !!sharer, size: layoutSize }),
+    [resolved.mode, ids, featuredId, sharer, layoutSize],
   );
+  const shown = useMemo(() => new Set(ids), [ids]);
 
   // Gliding only when the stage itself kept its size: a window drag or a drawer opening must not animate tiles.
   const lastSize = useRef(size);
@@ -92,7 +100,7 @@ export function Stage({ lang, requested, participants, featuredId, sharer, rende
         </svg>
       ) : null}
       {layout.seats.map((s, i) =>
-        participants.length > 2 ? <span key={`seat${i}`} className="dv-seat" aria-hidden="true" style={{ width: s.w, height: s.h, transform: `translate3d(${s.x}px, ${s.y}px, 0)` }} /> : null,
+        shown.size > 2 ? <span key={`seat${i}`} className="dv-seat" aria-hidden="true" style={{ width: s.w, height: s.h, transform: `translate3d(${s.x}px, ${s.y}px, 0)` }} /> : null,
       )}
       {sharer && place.get(SHARE_KEY) ? (
         <ShareTile
@@ -106,12 +114,13 @@ export function Stage({ lang, requested, participants, featuredId, sharer, rende
           lang={lang}
           animate={animate}
           reduced={reduced}
-          media={renderMedia('share', sharer)}
+          renderMedia={renderMedia}
         />
       ) : null}
       {participants.map((p) => {
         const pl = place.get(p.id);
-        if (!pl) return null; // the featured participant's seat while empty never reaches here; no size yet
+        // Not drawn at all (and so no video element): a tile off this page, or one that does not fit the speaker strip.
+        if (!pl || pl.hidden || !shown.has(p.id)) return null;
         return (
           <ParticipantTile
             key={p.id}
@@ -126,10 +135,11 @@ export function Stage({ lang, requested, participants, featuredId, sharer, rende
             reduced={reduced}
             manage={manage}
             onPin={onPin}
-            media={renderMedia('camera', p)}
+            renderMedia={renderMedia}
           />
         );
       })}
+      {pages > 1 ? <Pager lang={lang} page={page} pages={pages} onPage={setPage} /> : null}
       {layout.overflow > 0 ? (
         <span
           className={`dv-overflow${layout.overflowRect ? ' in-slot' : ''}`}

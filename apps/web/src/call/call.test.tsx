@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe('Tile', () => {
-  const base = { rect: { x: 10, y: 20, w: 120, h: 120 }, shape: 'circle' as const, slot: 'ring' as const, hidden: false, featured: false, lang: 'en' as const, animate: false, reduced: true, media: null, manage };
+  const base = { rect: { x: 10, y: 20, w: 120, h: 120 }, shape: 'circle' as const, slot: 'ring' as const, hidden: false, featured: false, lang: 'en' as const, animate: false, reduced: true, renderMedia: () => null, manage };
 
   it('is a labelled group whose name carries every state in words', () => {
     const p = person(2, { speaking: true, micMuted: true, camOn: false, handUp: true, isCohost: true });

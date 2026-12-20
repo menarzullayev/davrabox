@@ -143,6 +143,11 @@ describe('profile fields', () => {
     expect(await status(profile.card(outsider, member.userId))).toBe(404);
   });
 
+  it('the join card has title and department in one lookup, and nothing for a person of another organization', async () => {
+    expect(await profile.joinCardOf(member.orgId, member.userId)).toEqual({ avatar: null, title: 'Analyst', dept: `Sales ${sfx}` });
+    expect(await profile.joinCardOf(outsider.orgId, member.userId)).toEqual({ avatar: null, title: null, dept: null }); // RLS: not visible
+  });
+
   it('pictures are refused while storage is not configured (no silent success)', async () => {
     const off = new ProfileService(pool, { ...cfg, S3_ENDPOINT: undefined } as typeof cfg);
     expect(await status(off.setAvatar(member, png(256, 256)))).toBe(503);

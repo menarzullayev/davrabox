@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Track, type Participant } from 'livekit-client';
 import { t, type Lang } from '../i18n';
+import { useTrackEvents } from './LiveMedia';
 import { Avatar, IconButton, IconCamera, IconCameraOff, IconMic, IconMicOff, IconPhoneOff, IconPip } from '../ui';
 
 /**
@@ -77,6 +78,7 @@ export async function toggleVideoPip(): Promise<boolean> {
 /** Video only: the audio keeps playing from the main window (a second audio element would echo). */
 function PipVideo({ p }: { p: Participant }) {
   const ref = useRef<HTMLVideoElement>(null);
+  useTrackEvents(p);
   const share = p.getTrackPublication(Track.Source.ScreenShare);
   const cam = p.getTrackPublication(Track.Source.Camera);
   const pub = share?.track ? share : cam?.track && !cam.isMuted ? cam : undefined;
@@ -133,4 +135,36 @@ export function PipWindow({ win, lang, featured, name, mic, cam, onMic, onCam, o
     </div>,
     win.document.body,
   );
+}
+
+/** The picture-in-picture state of the call: closes with the call; Chrome may open it by itself when the tab is hidden during a call. */
+export function usePip() {
+  const [pipWin, setPipWin] = useState<Window | null>(null);
+  const [videoPip, setVideoPip] = useState(false);
+  const [support] = useState(pipKind);
+  useEffect(() => () => pipWin?.close(), [pipWin]);
+  useEffect(() => {
+    const onLeavePip = () => setVideoPip(false);
+    document.addEventListener('leavepictureinpicture', onLeavePip, true);
+    return () => document.removeEventListener('leavepictureinpicture', onLeavePip, true);
+  }, []);
+  const toggle = async () => {
+    try {
+      if (support === 'document') {
+        if (pipWin) {
+          pipWin.close();
+          return;
+        }
+        const w = await openDocumentPip();
+        if (!w) return;
+        w.addEventListener('pagehide', () => setPipWin(null), { once: true });
+        setPipWin(w);
+      } else if (support === 'video') {
+        setVideoPip(await toggleVideoPip());
+      }
+    } catch {
+      /* refused by the browser (no user gesture, or nothing to show) */
+    }
+  };
+  return { pipWin, support, active: !!pipWin || videoPip, toggle };
 }

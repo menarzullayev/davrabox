@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { Avatar, IconButton, IconHand, IconMicOff, IconPin, IconScreenShare, IconShield, IconSpotlight, IconVolume } from '../ui';
 import { fmt } from './announcer';
 import type { Rect, TileShape, TileSlot } from './layout';
 import { GLIDE_EASING, glideDuration, glideKeyframes, sameRect } from './motion';
 import { PersonMenu } from './PersonMenu';
+import { useLiveView } from './useLive';
 import type { ManageActions, ParticipantView } from './types';
 
 export type TileSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -24,7 +25,8 @@ interface Common {
   /** Glide to the new box (false while the stage itself is being resized, so dragging a window never animates). */
   animate: boolean;
   reduced: boolean;
-  media: ReactNode;
+  /** Draws the picture of a person (the shared screen for kind 'share'); called by the tile itself, so a tile that does not re-render does not rebuild it. */
+  renderMedia: (kind: 'camera' | 'share', p: ParticipantView) => ReactNode;
 }
 
 function useGlide(rect: Rect, shape: TileShape, animate: boolean, reduced: boolean) {
@@ -90,7 +92,9 @@ export function tileDescription(p: ParticipantView, lang: Lang): string {
   return parts.join(', ');
 }
 
-export function ParticipantTile({ p, manage, onPin, ...c }: Common & { p: ParticipantView; manage: ManageActions | null; onPin?: (id: string) => void }) {
+/** One person's tile. Memoised: it re-renders when its own person's view or live state changes, or when its box moves. */
+export const ParticipantTile = memo(function ParticipantTile({ p: base, manage, onPin, ...c }: Common & { p: ParticipantView; manage: ManageActions | null; onPin?: (id: string) => void }) {
+  const p = useLiveView(base);
   const { tile, media } = useGlide(c.rect, c.shape, c.animate, c.reduced);
   const size = tileSize(c.rect.w, c.rect.h);
   const avatarPx = Math.round(Math.min(c.rect.w, c.rect.h) * (c.shape === 'circle' ? 0.56 : 0.36));
@@ -116,7 +120,7 @@ export function ParticipantTile({ p, manage, onPin, ...c }: Common & { p: Partic
             <Avatar name={p.name || '?'} id={p.id} size={avatarPx} src={p.avatarUrl} decorative />
           </span>
         )}
-        {c.media}
+        {c.renderMedia('camera', base)}
       </div>
       <span className="tile-ring" aria-hidden="true" />
       {p.handUp ? (
@@ -193,10 +197,10 @@ export function ParticipantTile({ p, manage, onPin, ...c }: Common & { p: Partic
       ) : null}
     </div>
   );
-}
+});
 
 /** The shared screen as its own tile. It has no data-identity: it is not a participant. */
-export function ShareTile({ owner, ...c }: Common & { owner: ParticipantView }) {
+export const ShareTile = memo(function ShareTile({ owner, ...c }: Common & { owner: ParticipantView }) {
   const { tile, media } = useGlide(c.rect, c.shape, c.animate, c.reduced);
   const text = fmt(t(c.lang, 'clScreenOf'), { name: owner.name });
   return (
@@ -211,10 +215,10 @@ export function ShareTile({ owner, ...c }: Common & { owner: ParticipantView }) 
       hidden={c.hidden}
       style={boxStyle(c.rect)}
     >
-      <div ref={media} className="tile-media">{c.media}</div>
+      <div ref={media} className="tile-media">{c.renderMedia('share', owner)}</div>
       <span className="label" aria-hidden="true">
         <span className="label-name">{text}</span>
       </span>
     </div>
   );
-}
+});

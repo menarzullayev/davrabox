@@ -88,7 +88,7 @@ export const CONFIG = Symbol('CONFIG');
       useFactory: (pool: Pool, cfg: Config, rate: RateLimitService, activity: ActivityTracker, profile: ProfileService, hooks: MeetingPolicyHooks, notifier: Notifier) => {
         const svc = new MeetingsService(pool, cfg, rate);
         svc.onEnded = (orgId, meetingId) => activity.endedByHost(orgId, meetingId);
-        svc.avatarOf = (orgId, userId) => profile.avatarIdOf(orgId, userId);
+        svc.cardOf = (orgId, userId) => profile.joinCardOf(orgId, userId);
         svc.hooks = hooks;
         svc.onCancelled = (orgId, meetingId, actorId, actorName) => notifier.cancelled(orgId, meetingId, actorId, actorName);
         return svc;

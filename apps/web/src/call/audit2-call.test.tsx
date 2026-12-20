@@ -199,7 +199,7 @@ describe('C19: controls the host turned off', () => {
 });
 
 describe('C21: weak network, passing errors, talking while muted', () => {
-  const base = { rect: { x: 0, y: 0, w: 240, h: 240 }, shape: 'rect' as const, slot: 'cell' as const, hidden: false, featured: false, lang: 'en' as const, animate: false, reduced: true, media: null, manage: null };
+  const base = { rect: { x: 0, y: 0, w: 240, h: 240 }, shape: 'rect' as const, slot: 'cell' as const, hidden: false, featured: false, lang: 'en' as const, animate: false, reduced: true, renderMedia: () => null, manage: null };
 
   it('marks someone else\'s poor or lost connection on their tile, in words too; never a good one or your own', () => {
     const { rerender } = render(<ParticipantTile p={person(1, { quality: 'poor' })} {...base} />);
