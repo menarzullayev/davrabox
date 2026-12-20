@@ -86,7 +86,7 @@ Full steps for every secret, what breaks, and the incident checklist: `docs/runb
 
 ## Probes, rate limits, shutdown
 - `GET /api/healthz` is liveness (never touches a dependency). `GET /api/readyz` is readiness: Postgres, the media server's API and Redis, one boolean each, 503 when Postgres or the media server is down (Redis alone down is `degraded`, HTTP 200). The API container's Docker healthcheck runs `node dist/healthcheck.js /readyz` (the image is distroless: no shell, no curl).
-- Rate limits are shared between API instances through the compose `redis` service (`REDIS_URL`, keys `davra:rl:*`; it has no persistence, so counters reset when it restarts). Without `REDIS_URL` they are counted per instance and the API logs a warning. `SIGNUP_TRUSTED_PROXY_HOPS` (default 1 = Caddy alone) is the single rule for the client address used by every limit: set it to 2 behind a Cloudflare tunnel, or clients can choose their own limit key.
+- Rate limits are shared between API instances through the compose `redis` service (`REDIS_URL` with `REDIS_PASSWORD`, keys `davra:rl:*`; it has no persistence, so counters reset when it restarts). Without `REDIS_URL` they are counted per instance and the API logs a warning. `SIGNUP_TRUSTED_PROXY_HOPS` (default 1 = Caddy alone) is the single rule for the client address used by every limit: set it to 2 behind a Cloudflare tunnel, or clients can choose their own limit key.
 - SIGTERM drains in-flight requests, closes the database pools and exits (`stop_grace_period: 30s`); proven on the real image by `scripts/check-graceful-shutdown.sh`.
 - Security test record: `docs/security-testing.md`.
 

@@ -8,6 +8,7 @@ rtc:
   use_external_ip: true
 redis:
   address: redis:6379
+  # password: from the REDIS_PASSWORD environment variable (docker-compose.yml)
 room:
   auto_create: false
   empty_timeout: 300

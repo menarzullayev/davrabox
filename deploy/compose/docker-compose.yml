@@ -28,7 +28,9 @@ services:
     image: redis:8-alpine
     restart: unless-stopped
     container_name: davra-redis
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --save '' --appendonly no --requirepass \"$$REDIS_PASSWORD\""]
     ports:
       - "127.0.0.1:56379:6379"
     mem_limit: 128m
@@ -70,6 +72,7 @@ services:
     command: ["--config", "/etc/livekit.yaml", "--node-ip", "${LAN_IP}"]
     environment:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
     ports:
