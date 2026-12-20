@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { adminPath, appUrl, isAppPath, isKnownPath, isLandingPath, isSignupPath, legacyAdminRedirect, legacyJoinRedirect, meetingPath, parseAppRoute } from './routes';
+import { adminPath, appUrl, isAppPath, isKioskPath, isKnownPath, isLandingPath, isSignupPath, legacyAdminRedirect, legacyJoinRedirect, meetingPath, parseAppRoute } from './routes';
 import { SECTIONS, pathFor } from './shell/nav';
 
 const loc = (pathname: string, search = '', hash = '') => ({ pathname, search, hash });
 
 describe('isKnownPath', () => {
   it('knows every page of the site, the app sections included', () => {
-    for (const p of ['/', '/help', '/privacy', '/terms', '/admin', '/admin/', '/j/12345678901', '/app', '/app/', '/app/signup', '/app/join-org']) expect(isKnownPath(p)).toBe(true);
+    for (const p of ['/', '/help', '/kiosk', '/kiosk/', '/privacy', '/terms', '/admin', '/admin/', '/j/12345678901', '/app', '/app/', '/app/signup', '/app/join-org']) expect(isKnownPath(p)).toBe(true);
     for (const s of SECTIONS) expect(isKnownPath(pathFor(s))).toBe(true);
   });
   it('anything else is not found (no home screen under a wrong address)', () => {
-    for (const p of ['/foo', '/app/xyz', '/app/settings/extra', '/application', '/helpme', '/j/1/2']) expect(isKnownPath(p)).toBe(false);
+    for (const p of ['/foo', '/app/xyz', '/app/settings/extra', '/application', '/helpme', '/kiosk/x', '/kiosks', '/j/1/2']) expect(isKnownPath(p)).toBe(false);
   });
 });
 
@@ -121,5 +121,13 @@ describe('app routes (call, waiting room, pre-join, admin)', () => {
     expect(legacyAdminRedirect({ pathname: '/admin', hash: '#settings/security' })).toBe('/app/admin/settings/security');
     expect(legacyAdminRedirect({ pathname: '/admin/' })).toBe('/app/admin');
     expect(legacyAdminRedirect({ pathname: '/app/admin' })).toBeNull();
+  });
+});
+
+describe('isKioskPath', () => {
+  it('is the exact /kiosk address', () => {
+    expect(isKioskPath('/kiosk')).toBe(true);
+    expect(isKioskPath('/kiosk/')).toBe(true);
+    for (const p of ['/', '/app/kiosk', '/kiosks', '/kiosk/x']) expect(isKioskPath(p)).toBe(false);
   });
 });

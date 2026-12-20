@@ -24,11 +24,15 @@ export interface FaceEnroller {
 const REASONS = new Set<string>(['no_face', 'many_faces', 'low_quality']);
 
 /** POST {url}/v1/enroll with a bearer token. A missing URL or token means "not configured" (the API answers 503). */
-export class FaceClient implements FaceEnroller, FaceVerifier {
+export class FaceClient implements FaceEnroller, FaceVerifier, FaceIdentifier {
   constructor(private readonly url: string | undefined, private readonly token: string | undefined, private readonly fetchFn: typeof fetch = fetch) {}
 
   verify(i: VerifyInput): Promise<VerifyResult> {
     return verifyWith(this.url, this.token, this.fetchFn, i);
+  }
+
+  identify(i: IdentifyInput): Promise<IdentifyResult> {
+    return identifyWith(this.url, this.token, this.fetchFn, i);
   }
 
   get configured(): boolean {
@@ -72,8 +76,43 @@ export interface VerifyResult {
   /** Best similarity of the first front frame. */
   score: number;
   liveness: { active: boolean; reasons: string[] };
+  /** Passive anti-spoof of the face service; absent when an older service does not send it. */
+  antiSpoof?: AntiSpoof;
   /** Machine reasons such as "frame1:no_match"; they carry no image or embedding data. */
   reasons: string[];
+}
+
+export interface AntiSpoof {
+  live: boolean;
+  score: number;
+}
+
+export interface IdentifyInput {
+  frames: string[];
+  challenge: string[];
+  /** Every active employee with a reference photo; the service caps it at 2000 ids. */
+  gallery: Array<{ id: string; embeddings: number[][] }>;
+}
+
+export interface Candidate {
+  id: string;
+  score: number;
+}
+
+export interface IdentifyResult {
+  /** 'confirm': the service is not sure; the person picks themselves from the best two. */
+  decision: 'accept' | 'reject' | 'confirm';
+  match: Candidate | null;
+  second: Candidate | null;
+  liveness: { active: boolean; reasons: string[] };
+  antiSpoof: AntiSpoof | null;
+  reasons: string[];
+}
+
+/** One-to-many identification for the office kiosk; faked in tests. */
+export interface FaceIdentifier {
+  readonly configured: boolean;
+  identify(i: IdentifyInput): Promise<IdentifyResult>;
 }
 
 /** What the check-in needs from the face service; faked in tests. */
@@ -107,5 +146,52 @@ export async function verifyWith(url: string | undefined, token: string | undefi
   if (!j || (j.decision !== 'accept' && j.decision !== 'reject') || typeof j.match !== 'boolean' || typeof j.score !== 'number' || !Number.isFinite(j.score) || typeof j.liveness?.active !== 'boolean' || !strings(j.reasons)) {
     throw new FaceUnavailableError('face service answered with an invalid body');
   }
-  return { decision: j.decision, match: j.match, score: j.score, liveness: { active: j.liveness.active, reasons: strings(j.liveness.reasons) ? j.liveness.reasons : [] }, reasons: j.reasons };
+  const spoof = antiSpoofOf(j.antiSpoof);
+  return { decision: j.decision, match: j.match, score: j.score, liveness: { active: j.liveness.active, reasons: strings(j.liveness.reasons) ? j.liveness.reasons : [] }, ...(spoof ? { antiSpoof: spoof } : {}), reasons: j.reasons };
+}
+
+function antiSpoofOf(v: unknown): AntiSpoof | null {
+  const x = v as Partial<AntiSpoof> | null | undefined;
+  return x && typeof x.live === 'boolean' && typeof x.score === 'number' && Number.isFinite(x.score) ? { live: x.live, score: x.score } : null;
+}
+
+const candidateOf = (v: unknown): Candidate | null => {
+  const x = v as Partial<Candidate> | null | undefined;
+  return x && typeof x.id === 'string' && typeof x.score === 'number' && Number.isFinite(x.score) ? { id: x.id, score: x.score } : null;
+};
+
+export async function identifyWith(url: string | undefined, token: string | undefined, fetchFn: typeof fetch, i: IdentifyInput): Promise<IdentifyResult> {
+  if (!url || !token) throw new FaceUnavailableError('face service not configured');
+  let res: Response;
+  try {
+    res = await fetchFn(`${url.replace(/\/+$/, '')}/v1/identify`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(i),
+      redirect: 'error',
+      signal: AbortSignal.timeout(OUTBOUND.faceServiceMs),
+    });
+  } catch {
+    throw new FaceUnavailableError('face service unreachable');
+  }
+  if (res.status === 422) return { decision: 'reject', match: null, second: null, liveness: { active: false, reasons: [] }, antiSpoof: null, reasons: ['invalid_input'] };
+  if (!res.ok) throw new FaceUnavailableError(`face service answered ${res.status}`);
+  const j = (await res.json().catch(() => null)) as Record<string, any> | null;
+  const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+  const decisionOk = j?.['decision'] === 'accept' || j?.['decision'] === 'reject' || j?.['decision'] === 'confirm';
+  // A match the service names must be an id we sent; anything else is an invalid answer, never an identity.
+  const ids = new Set(i.gallery.map((g) => g.id));
+  const match = candidateOf(j?.['match']);
+  const second = candidateOf(j?.['second']);
+  if (!j || !decisionOk || typeof j['liveness']?.active !== 'boolean' || !strings(j['reasons']) || (j['match'] != null && !match) || (match && !ids.has(match.id)) || (second && !ids.has(second.id))) {
+    throw new FaceUnavailableError('face service answered with an invalid body');
+  }
+  return {
+    decision: j['decision'],
+    match,
+    second,
+    liveness: { active: j['liveness'].active, reasons: strings(j['liveness'].reasons) ? j['liveness'].reasons : [] },
+    antiSpoof: antiSpoofOf(j['antiSpoof']),
+    reasons: j['reasons'],
+  };
 }

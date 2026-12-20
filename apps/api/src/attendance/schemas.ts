@@ -1,24 +1,23 @@
 import { z } from 'zod';
 import { noControl } from '../common/text.js';
+import { isCidr } from './ip-allow.js';
 
 const uuid = z.string().uuid();
 const name = z.string().trim().min(1).max(80).refine(noControl);
 const hhmm = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
 
+// Every employee is a member with an account (decision 166): a body with a name and no userId is refused by .strict() and the required userId.
 export const employeeCreateSchema = z
   .object({
-    userId: uuid.optional(),
-    displayName: z.string().trim().min(1).max(120).refine(noControl).optional(),
+    userId: uuid,
     departmentId: uuid.nullable().optional(),
     scheduleId: uuid.nullable().optional(),
     remoteAllowed: z.boolean().optional(),
   })
-  .strict()
-  .refine((v) => Boolean(v.userId) !== Boolean(v.displayName), 'give either userId (a member) or displayName (no account)');
+  .strict();
 
 export const employeeUpdateSchema = z
   .object({
-    displayName: z.string().trim().min(1).max(120).refine(noControl).optional(),
     departmentId: uuid.nullable().optional(),
     scheduleId: uuid.nullable().optional(),
     remoteAllowed: z.boolean().optional(),
@@ -57,19 +56,23 @@ export const settingsSchema = z
     faceRequired: z.boolean(),
     photoRetentionDays: z.number().int().min(1).max(3650).nullable(),
     computerCheckin: z.boolean(),
+    officeCidrs: z.array(z.string().trim().max(50).refine(isCidr, 'not a network like 203.0.113.0/24')).max(50),
   })
   .strict();
+
 
 export const CHALLENGE_ITEMS = ['front', 'left', 'right', 'up'] as const;
 export const MAX_CHECKIN_BODY_BYTES = 6 * 1024 * 1024;
 export const MAX_FRAME_BYTES = 1_500_000;
 
+// Base64 only; the decoded bytes are checked again (size, image type) by the service.
+const frameList = z.array(z.string().min(100).max(Math.ceil((MAX_FRAME_BYTES * 4) / 3) + 4).regex(/^[A-Za-z0-9+/]+={0,2}$/)).min(2).max(4);
+
 export const checkinSchema = z
   .object({
     kind: z.enum(['in', 'out']),
     challengeId: uuid,
-    // Base64 only; the decoded bytes are checked again (size, image type) by the service.
-    frames: z.array(z.string().min(100).max(Math.ceil((MAX_FRAME_BYTES * 4) / 3) + 4).regex(/^[A-Za-z0-9+/]+={0,2}$/)).min(2).max(4),
+    frames: frameList,
     location: z
       .object({
         lat: z.number().min(-90).max(90),
@@ -82,3 +85,8 @@ export const checkinSchema = z
     device: z.string().trim().max(300).refine(noControl).optional(),
   })
   .strict();
+
+export const kioskCreateSchema = z.object({ name, zoneId: uuid }).strict();
+export const kioskPairSchema = z.object({ code: z.string().trim().min(6).max(20) }).strict();
+export const kioskCheckinSchema = z.object({ kind: z.enum(['in', 'out']), challengeId: uuid, frames: frameList }).strict();
+export const kioskConfirmSchema = z.object({ confirmationId: uuid, employeeId: uuid, frames: frameList }).strict();

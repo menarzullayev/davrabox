@@ -50,5 +50,6 @@ export const chkUz = {
   chkErrRate: 'Juda ko‘p urinish. Bir daqiqadan so‘ng qayta urining.',
   chkErrStorage: 'Saqlash xizmati hozir ishlamayapti. Birozdan so‘ng qayta urining.',
   chkErrFrames: 'Kadrlar noto‘g‘ri. Qaytadan boshlang.',
+  chkErrNetwork: 'Kompyuterdan belgilash faqat ofis tarmog‘idan mumkin. Ofis Wi-Fi tarmog‘iga ulaning yoki telefondan foydalaning.',
   chkErrGeneric: 'Belgilab bo‘lmadi. Qayta urinib ko‘ring.',
 } as const;

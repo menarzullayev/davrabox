@@ -12,7 +12,7 @@ export const CLIENT_IP = Symbol('CLIENT_IP');
 
 type Request = IncomingMessage & { user: AuthedUser };
 
-function wrap<T>(p: Promise<T>): Promise<T> {
+export function wrap<T>(p: Promise<T>): Promise<T> {
   return p.catch((e) => {
     if (e instanceof AttendanceError) throw new HttpException({ statusCode: e.status, message: e.message, ...e.extra }, e.status);
     throw e;

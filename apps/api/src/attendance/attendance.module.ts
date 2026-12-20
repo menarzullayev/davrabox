@@ -10,6 +10,8 @@ import { AttendanceService } from './attendance.service.js';
 import { CHECKIN, CLIENT_IP, CheckinController } from './checkin.controller.js';
 import { CheckinService } from './checkin.service.js';
 import { FaceClient } from './face-client.js';
+import { KIOSK, KioskController } from './kiosk.controller.js';
+import { KioskService } from './kiosk.service.js';
 import { S3AttendanceStore } from './store.js';
 import { HR, HrController } from './hr.controller.js';
 import { HrService } from './hr.service.js';
@@ -43,6 +45,16 @@ export function createCheckinService(pool: Pool, cfg: Config, rate: RateLimitSer
   });
 }
 
+export function createKioskService(pool: Pool, cfg: Config, rate: RateLimitService): KioskService {
+  return new KioskService(pool, {
+    faces: new FaceClient(cfg.FACE_SERVICE_URL, cfg.FACE_SERVICE_TOKEN),
+    storage: storageFrom(pool, cfg),
+    limiter: rate.limiter({ name: 'att-kiosk', max: 30, windowMs: 60_000 }),
+    challengeLimiter: rate.limiter({ name: 'att-kiosk-challenge', max: 60, windowMs: 60_000 }),
+    pairLimiter: rate.limiter({ name: 'att-kiosk-pair', max: 10, windowMs: 60_000 }),
+  });
+}
+
 export const UNCLOSED_JOB = Symbol('UNCLOSED_JOB');
 
 /** Starts the daily look for unclosed days with the application (off when background jobs are off, like the other jobs). */
@@ -57,10 +69,11 @@ export class UnclosedLifecycle implements OnApplicationBootstrap, OnApplicationS
   }
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, HrController, TimesheetController];
+export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
+  { provide: KIOSK, useFactory: (pool: Pool, rate: RateLimitService) => createKioskService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
   { provide: HR, useFactory: (pool: Pool) => new HrService(pool), inject: [POOL] },
   {
     provide: UNCLOSED_JOB,

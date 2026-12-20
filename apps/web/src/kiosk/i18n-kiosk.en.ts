@@ -1,0 +1,33 @@
+// English strings of i18n-kiosk.ts, loaded only when that language is chosen (see loadLang in i18n.ts).
+import type { kioUz } from './i18n-kiosk';
+
+export const kioEn: Record<keyof typeof kioUz, string> = {
+  kioTitle: 'Attendance kiosk',
+  kioLoading: 'Loading…',
+  kioPairTitle: 'Pair this kiosk',
+  kioPairLead: 'An administrator adds a kiosk in the Attendance section and gets a one-time code. Enter it here.',
+  kioCode: 'Pairing code',
+  kioPair: 'Pair',
+  kioPairBad: 'The code is wrong, already used or expired. Ask the administrator for a new kiosk.',
+  kioPairRate: 'Too many attempts. Try again in a minute.',
+  kioRevoked: 'This kiosk has been revoked. Get a new code from the administrator to pair it again.',
+  kioOffline: 'No connection to the server. Try again when it is back.',
+  kioRetry: 'Try again',
+  kioZone: 'Zone',
+  kioChoose: 'Choose what to record',
+  kioIn: 'I have arrived',
+  kioOut: 'I am leaving',
+  kioStepChallenge: 'Preparing the check…',
+  kioStepCamera: 'Opening the camera…',
+  kioStepSending: 'Checking…',
+  kioWelcomeIn: 'Welcome, {name}!',
+  kioWelcomeOut: 'Goodbye, {name}!',
+  kioRecorded: 'Recorded',
+  kioConfirmTitle: 'Who are you?',
+  kioConfirmLead: 'Your face was not recognised for sure. Pick yourself.',
+  kioConfirmNone: 'That is not me',
+  kioErrExpired: 'Time ran out. Start again.',
+  kioErrEmpty: 'Nobody has a reference photo on this kiosk yet. Contact the administrator.',
+  kioErrBusy: 'The kiosk is busy. Try again in a moment.',
+  kioLang: 'Language',
+};

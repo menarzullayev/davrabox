@@ -44,6 +44,7 @@ const API_ERR: Record<string, Key> = {
   low_accuracy: 'chkErrAccuracy',
   outside_zone: 'chkErrOutside',
   computer_not_allowed: 'chkErrComputer',
+  ip_not_allowed: 'chkErrNetwork',
   challenge_invalid: 'chkErrChallenge',
   challenge_expired: 'chkErrChallenge',
   challenge_used: 'chkErrChallenge',

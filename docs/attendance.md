@@ -8,7 +8,7 @@ Meeting attendance (who joined which call) is not part of this module.
 ## Concepts
 
 - **Employee:** a person whose work attendance is recorded. Either an organisation member (has a SamMeet account) or an
-  accountless employee (no account; used mainly with the office kiosk).
+  legacy employee without an account (phase 1 only: such rows are inactive, kept for history; every employee now has an account).
 - **Office zone:** a geofence made of one or more points and a radius. An organisation can have several branches, each with
   one or more zones.
 - **Schedule template:** weekday working hours, lunch break and grace minutes. Assigned to an employee or a department.
@@ -32,7 +32,7 @@ Every correction is written to the audit log. The original event is kept and the
 ## Flows
 
 **Admin setup**
-1. Create employees (members or accountless) and departments.
+1. Create employees (members; every employee has an account) and departments.
 2. Upload reference photos per employee; consent is recorded at upload.
 3. Define office zones (points and radius) per branch.
 4. Create schedule templates and assign them to employees or departments.
@@ -75,8 +75,11 @@ A day without a check-out stays open as "unclosed". The employee is reminded. Th
 
 - Android app: full flow (location, face, challenge).
 - Phone browser: same flow, subject to browser location and camera support.
-- Computer: organisation opt-in (phase 2).
-- Office kiosk: one-to-many identification (phase 2).
+- Computer: organisation opt-in, accepted only from the office networks (CIDR list in Settings); the browser location is still checked.
+- Office kiosk (/kiosk): an admin creates a kiosk (name + zone) and gets a one-time code (15 min, shown once). The device pairs and keeps
+  a revocable token that can only do kiosk check-ins. The server identifies the person one-to-many; when the face service is unsure
+  it offers two names and the person picks themselves, then the server verifies that pick on the same frames (re-sent by the kiosk,
+  tied by a hash). Reference embeddings are decrypted per request, never cached; up to 2000 people.
 
 ## Face service contract (high level)
 
@@ -88,7 +91,8 @@ the API is its only caller. The contract has three operations:
 - **Verify:** input is a set of captured frames, the challenge sequence that was issued, and the employee's reference
   embeddings. Output is a decision (accepted or rejected), with a reason code and a quality summary. The challenge is checked
   here, not on the device.
-- **Identify** (phase 2, kiosk): input is a frame; output is the best candidate among enrolled employees, or none.
+- **Identify** (kiosk): input is the frames, the challenge and a gallery of employees with their embeddings (max 2000); output is
+  the best match and the second, a decision (accept, reject or confirm) and the liveness and anti-spoof verdicts.
 
 Match thresholds are not fixed yet. They are set after accuracy is measured on office data.
 
@@ -102,7 +106,6 @@ Match thresholds are not fixed yet. They are set after accuracy is measured on o
 ## Open questions
 
 - Default retention for check-in face crops.
-- Login method for accountless employees.
 - Match thresholds (after accuracy measurement).
 - Legal review of the consent text and of biometric data handling.
 - Licence of the face models: owner checks.

@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
-import type { AdminClient, AttEmployee } from './client';
-import { Attendance, CONSENT_VERSION, zoneInputError } from './Attendance';
+import type { AdminClient, AttEmployee, AttKiosk } from './client';
+import { Attendance, CONSENT_VERSION, isCidr, zoneInputError } from './Attendance';
 import { saveBlob } from './download';
 import { AdminCtx } from './ui';
 
@@ -20,7 +20,9 @@ beforeAll(() => {
   };
 });
 
-const emp = (o: Partial<AttEmployee> = {}): AttEmployee => ({ id: 'e1', userId: null, displayName: 'Kiosk Person', email: null, departmentId: null, departmentName: null, scheduleId: null, remoteAllowed: false, active: true, photoCount: 0, createdAt: '2026-12-20T00:00:00Z', ...o });
+const emp = (o: Partial<AttEmployee> = {}): AttEmployee => ({ id: 'e1', userId: 'u1', displayName: 'Office Person', email: null, departmentId: null, departmentName: null, scheduleId: null, remoteAllowed: false, active: true, photoCount: 0, createdAt: '2026-12-20T00:00:00Z', ...o });
+
+const kiosk = (o: Partial<AttKiosk> = {}): AttKiosk => ({ id: 'k1', name: 'Lobby', zoneId: 'z1', zoneName: 'HQ', state: 'paired', pairedAt: '2026-12-20T00:00:00Z', lastSeenAt: null, revokedAt: null, createdAt: '2026-12-20T00:00:00Z', ...o });
 
 function setup(over: Record<string, unknown> = {}) {
   const attendance = {
@@ -29,11 +31,14 @@ function setup(over: Record<string, unknown> = {}) {
     listPhotos: vi.fn(async () => ({ items: [] })),
     photoBlob: vi.fn(async () => new Blob(['x'])),
     uploadPhoto: vi.fn(async () => ({ id: 'p1', quality: 0.9, consentAt: '2026-12-20T00:00:00Z', consentBy: 'u', consentVersion: 'v1', createdAt: '2026-12-20T00:00:00Z' })),
-    addAccountless: vi.fn(async (displayName: string) => emp({ id: 'e2', displayName })),
     addMember: vi.fn(),
     listZones: vi.fn(async () => ({ items: [{ id: 'z1', name: 'HQ', lat: 41.3, lng: 69.2, radiusM: 150 }] })),
     createZone: vi.fn(async (z: object) => ({ id: 'z2', ...z })),
-    getSettings: vi.fn(async () => ({ faceRequired: true, photoRetentionDays: null, computerCheckin: false })),
+    getSettings: vi.fn(async () => ({ faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] as string[] })),
+    listKiosks: vi.fn(async () => ({ items: [kiosk()] })),
+    createKiosk: vi.fn(async (name: string, zoneId: string) => ({ id: 'k2', name, zoneId, pairingCode: 'ABCD-2345', pairingExpiresAt: '2099-01-01T00:00:00Z' })),
+    revokeKiosk: vi.fn(async () => ({ ok: true as const })),
+    deleteKiosk: vi.fn(async () => ({ ok: true as const })),
     putSettings: vi.fn(async (s: object) => s),
     ...over,
   };
@@ -57,13 +62,14 @@ describe('zone input rule (mirrors the API)', () => {
 });
 
 describe('Attendance admin section', () => {
-  it('lists employees and adds an accountless one by name', async () => {
-    const a = setup();
-    expect(await screen.findByText(/Kiosk Person/)).toBeTruthy();
-    fireEvent.change(screen.getByTestId('att-accountless-name'), { target: { value: '  New Kiosk ' } });
-    fireEvent.submit(screen.getByTestId('att-add-accountless').closest('form')!);
-    await waitFor(() => expect(a.addAccountless).toHaveBeenCalledWith('New Kiosk'));
-    expect((await screen.findByRole('status')).textContent).toContain('New Kiosk');
+  it('lists employees; there is no way to add one without an account, a legacy one is tagged', async () => {
+    const a = setup({ listEmployees: vi.fn(async () => ({ items: [emp(), emp({ id: 'e9', userId: null, displayName: 'Old Timer', active: false })] })) });
+    expect(await screen.findByText(/Office Person/)).toBeTruthy();
+    expect(screen.getByText(/Old Timer \(no account\)/)).toBeTruthy();
+    expect(screen.queryByTestId('att-accountless-name')).toBeNull();
+    expect(screen.queryByTestId('att-add-accountless')).toBeNull();
+    expect(screen.getByTestId('att-add-member')).toBeTruthy();
+    expect('addAccountless' in a).toBe(false);
   });
 
   it('will not upload a photo before the consent box is ticked, then sends the consent version', async () => {
@@ -113,11 +119,68 @@ describe('Attendance admin section', () => {
     expect(keep.checked).toBe(true);
     expect(screen.queryByTestId('att-days')).toBeNull();
     fireEvent.click(screen.getByTestId('att-settings-save'));
-    await waitFor(() => expect(a.putSettings).toHaveBeenCalledWith({ faceRequired: true, photoRetentionDays: null, computerCheckin: false }));
+    await waitFor(() => expect(a.putSettings).toHaveBeenCalledWith({ faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] }));
     fireEvent.click(keep);
     fireEvent.change(await screen.findByTestId('att-days'), { target: { value: '30' } });
     fireEvent.click(screen.getByTestId('att-settings-save'));
-    await waitFor(() => expect(a.putSettings).toHaveBeenLastCalledWith({ faceRequired: true, photoRetentionDays: 30, computerCheckin: false }));
+    await waitFor(() => expect(a.putSettings).toHaveBeenLastCalledWith({ faceRequired: true, photoRetentionDays: 30, computerCheckin: false, officeCidrs: [] }));
+  });
+
+  it('settings: the office network list shows only with computer check-in, is checked before the server, and is saved one network per line', async () => {
+    const a = setup();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
+    expect(screen.queryByTestId('att-cidrs')).toBeNull();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /from a computer/ }));
+    const box = await screen.findByTestId('att-cidrs');
+    fireEvent.change(box, { target: { value: '203.0.113.0/24\nnot-a-network' } });
+    fireEvent.click(screen.getByTestId('att-settings-save'));
+    expect((await screen.findByRole('alert')).textContent).toContain('written wrongly');
+    expect(a.putSettings).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: '203.0.113.0/24\n2001:db8::/32' } });
+    fireEvent.click(screen.getByTestId('att-settings-save'));
+    await waitFor(() => expect(a.putSettings).toHaveBeenCalledWith({ faceRequired: true, photoRetentionDays: null, computerCheckin: true, officeCidrs: ['203.0.113.0/24', '2001:db8::/32'] }));
+  });
+});
+
+describe('network rule (mirrors the API)', () => {
+  it.each(['203.0.113.0/24', '10.0.0.0/8', '0.0.0.0/0', '2001:db8::/32', '::1/128'])('accepts %s', (c) => expect(isCidr(c)).toBe(true));
+  it.each(['203.0.113.7', '10.0.0.0/33', '300.1.1.1/24', 'office', '2001:db8::/129', '1.2.3/8', '/8', ''])('refuses %s', (c) => expect(isCidr(c)).toBe(false));
+});
+
+describe('kiosks tab', () => {
+  it('lists kiosks with their state and last seen, and creates one: the pairing code is shown once', async () => {
+    const a = setup({ listKiosks: vi.fn(async () => ({ items: [kiosk({ lastSeenAt: '2026-12-20T05:00:00Z' }), kiosk({ id: 'k3', name: 'Gate', state: 'waiting' }), kiosk({ id: 'k4', name: 'Old', state: 'revoked', revokedAt: '2026-12-20T00:00:00Z' })] })) });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Kiosks' }));
+    expect(await screen.findByText('Lobby')).toBeTruthy();
+    expect(screen.getAllByTestId('att-kiosk')).toHaveLength(3);
+    expect(screen.getByText('waiting to be paired')).toBeTruthy();
+    expect(screen.getByText('revoked')).toBeTruthy();
+    expect(screen.getAllByTestId('att-kiosk-revoke')).toHaveLength(2); // a revoked kiosk has nothing left to revoke
+    expect((screen.getByTestId('att-kiosk-create') as HTMLButtonElement).disabled).toBe(true); // no zone chosen yet
+    fireEvent.change(screen.getByTestId('att-kiosk-name'), { target: { value: ' Front door ' } });
+    fireEvent.click(screen.getByRole('combobox', { name: /Zone/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'HQ' }));
+    fireEvent.submit(screen.getByTestId('att-kiosk-create').closest('form')!);
+    await waitFor(() => expect(a.createKiosk).toHaveBeenCalledWith('Front door', 'z1'));
+    expect((await screen.findByTestId('att-kiosk-code')).textContent).toBe('ABCD-2345');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('att-kiosk-code')).toBeNull()); // gone for good: the list never carries it
+  });
+  it('revoking asks first, then revokes; deleting needs no code', async () => {
+    const a = setup();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Kiosks' }));
+    fireEvent.click(await screen.findByTestId('att-kiosk-revoke'));
+    expect(a.revokeKiosk).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke access' }));
+    await waitFor(() => expect(a.revokeKiosk).toHaveBeenCalledWith('k1'));
+    fireEvent.click(screen.getByTestId('att-kiosk-delete'));
+    await waitFor(() => expect(a.deleteKiosk).toHaveBeenCalledWith('k1'));
+  });
+  it('without a zone it says to add one first', async () => {
+    setup({ listKiosks: vi.fn(async () => ({ items: [] })), listZones: vi.fn(async () => ({ items: [] })) });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Kiosks' }));
+    expect(await screen.findByText(/Add a zone in the Zones tab first/)).toBeTruthy();
+    expect(screen.queryByTestId('att-kiosk-create')).toBeNull();
   });
 });
 

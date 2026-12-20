@@ -7,7 +7,7 @@ export interface Fix {
   lng: number;
   accuracy_m: number;
   mock: boolean | null;
-  source: 'android' | 'browser';
+  source: 'android' | 'browser' | 'desktop';
 }
 export type LocationFailure = 'permission_denied' | 'unavailable' | 'timeout' | 'unsupported';
 export class LocationError extends Error {
@@ -21,7 +21,12 @@ interface Env {
 }
 const TIMEOUT_MS = 20_000;
 
-export async function getFix(win: Env | undefined = typeof window === 'undefined' ? undefined : (window as unknown as Env), geo: Geolocation | undefined = typeof navigator === 'undefined' ? undefined : navigator.geolocation): Promise<Fix> {
+/** A browser on a computer (no phone or tablet in its user agent): such a check-in is "desktop" to the server, which applies the office-network rule. */
+export function isComputerBrowser(ua: string = typeof navigator === 'undefined' ? '' : navigator.userAgent): boolean {
+  return !/Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua);
+}
+
+export async function getFix(win: Env | undefined = typeof window === 'undefined' ? undefined : (window as unknown as Env), geo: Geolocation | undefined = typeof navigator === 'undefined' ? undefined : navigator.geolocation, computer: boolean = isComputerBrowser()): Promise<Fix> {
   const plugin = win && isCapacitorShell(win) ? win.Capacitor?.Plugins?.LocationCheck : undefined;
   if (plugin?.getLocation) {
     try {
@@ -35,7 +40,7 @@ export async function getFix(win: Env | undefined = typeof window === 'undefined
   if (!geo) throw new LocationError('unsupported');
   return new Promise<Fix>((resolve, reject) => {
     geo.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy_m: p.coords.accuracy, mock: null, source: 'browser' }),
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy_m: p.coords.accuracy, mock: null, source: computer ? 'desktop' : 'browser' }),
       (e) => reject(new LocationError(e.code === 1 ? 'permission_denied' : e.code === 3 ? 'timeout' : 'unavailable')),
       { enableHighAccuracy: true, timeout: TIMEOUT_MS, maximumAge: 0 },
     );
