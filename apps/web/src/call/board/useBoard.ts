@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RoomEvent, type Encryption_Type, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
-import { isPlaintextInE2ee } from '../../e2ee/inbound';
+import { RoomEvent, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
 import { isManagerRole, leadManager } from '../activity/protocol';
 import { BOARD_TOPIC, NO_PERM, canDraw, mergeInto, ordered, parseBoard, type BoardElement, type BoardMsg, type BoardPerm } from './protocol';
 
@@ -82,8 +81,7 @@ export function useBoard(room: Room | null, connected: boolean, boardOpen: boole
 
   useEffect(() => {
     if (!room || !connected) return undefined;
-    const handler = (reader: { readAll(): Promise<string>; info: { encryptionType: Encryption_Type } }, info: { identity: string }) => {
-      if (isPlaintextInE2ee(room, reader.info.encryptionType)) return;
+    const handler = (reader: { readAll(): Promise<string> }, info: { identity: string }) => {
       void reader
         .readAll()
         .then((text) => {
