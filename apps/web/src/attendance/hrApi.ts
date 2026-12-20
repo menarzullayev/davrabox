@@ -1,4 +1,5 @@
-import { json, type HttpOptions } from '../http';
+import { json, request, type HttpOptions } from '../http';
+import { filenameFromDisposition } from '../admin/client';
 
 function buildQuery(params: Record<string, string | undefined>): string {
   const parts = Object.entries(params).filter(([, v]) => v).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v!)}`);
@@ -106,8 +107,99 @@ export interface TodayView {
 }
 export interface Notice {
   id: string;
-  kind: 'unclosed';
+  kind: 'unclosed' | 'roster_change' | 'swap';
   day: string;
+}
+
+// --- roster, shifts and swaps (phase 3) -------------------------------------------------------------------------
+export type HolidayKind = 'holiday' | 'transferred_day_off' | 'working_day';
+export interface PlanDay {
+  date: string;
+  source: 'override' | 'pattern' | 'weekly' | 'none';
+  off: boolean;
+  shiftTypeId: string | null;
+  shiftName: string | null;
+  start: string | null;
+  end: string | null;
+  plannedMinutes: number;
+  isNight: boolean;
+  holidayKind: HolidayKind | null;
+  holidayWork: boolean;
+}
+export interface RosterEmployee {
+  id: string;
+  name: string;
+  departmentId: string | null;
+  published: boolean;
+  days: PlanDay[];
+}
+export interface RosterGrid {
+  month: string;
+  departments: Array<{ id: string; name: string }>;
+  published: boolean;
+  publications: Array<{ departmentId: string | null; publishedAt: string }>;
+  holidays: Array<{ day: string; name: string; kind: HolidayKind }>;
+  employees: RosterEmployee[];
+}
+export interface ShiftType {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  breakMinutes: number;
+  graceMinutes: number;
+}
+export type ShiftTypeInput = Omit<ShiftType, 'id'>;
+export interface ShiftPattern {
+  id: string;
+  name: string;
+  days: Array<string | null>;
+}
+export interface ShiftAssignment {
+  id: string;
+  employeeId: string;
+  patternId: string;
+  startDate: string;
+  endDate: string | null;
+}
+export interface ShiftOverride {
+  id: string;
+  employeeId: string;
+  day: string;
+  shiftTypeId: string | null;
+}
+export interface Holiday {
+  id: string;
+  day: string;
+  name: string;
+  kind: HolidayKind;
+}
+export interface ShiftSettings {
+  nightStart: string;
+  nightEnd: string;
+  checkinBeforeMin: number;
+  checkinAfterMin: number;
+}
+export interface RosterFileError {
+  row: number;
+  col: number;
+  code: string;
+}
+export type ImportResult = { applied: true; changed: number; unchanged: number } | { applied: false; errors: RosterFileError[] };
+export type SwapState = 'pending_partner' | 'pending_manager' | 'approved' | 'declined' | 'rejected' | 'cancelled' | 'expired';
+export interface Swap {
+  id: string;
+  requester: { id: string; name: string };
+  partner: { id: string; name: string };
+  requesterDay: string;
+  partnerDay: string;
+  reason: string;
+  state: SwapState;
+  note: string | null;
+  createdAt: string;
+  mine: boolean;
+  incoming: boolean;
+  canDecide: boolean;
 }
 
 /** The HR tab's calls (everything under /v1/attendance except check-in). */
@@ -128,6 +220,43 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
     ledger: (absenceTypeId: string, employeeId?: string) => json<{ items: LedgerEntry[] }>(`${P}/balances/ledger${buildQuery({ absenceTypeId, employeeId })}`, o),
     notices: () => json<{ items: Notice[] }>(`${P}/notices`, o),
     readNotice: (id: string) => json<{ ok: true }>(`${P}/notices/${encodeURIComponent(id)}/read`, { ...o, method: 'POST' }),
+    // roster, shifts and swaps
+    roster: (month: string, departmentId?: string) => json<RosterGrid>(`${P}/shifts/roster${buildQuery({ month, departmentId })}`, o),
+    publish: (month: string, departmentId: string) => json<{ published: true }>(`${P}/shifts/roster/${encodeURIComponent(month)}/publish${buildQuery({ departmentId })}`, { ...o, method: 'POST' }),
+    unpublish: (month: string, departmentId: string) => json<{ published: false }>(`${P}/shifts/roster/${encodeURIComponent(month)}/unpublish${buildQuery({ departmentId })}`, { ...o, method: 'POST' }),
+    myPlan: (from: string, to: string) => json<{ from: string; to: string; days: PlanDay[] }>(`${P}/shifts/my-plan${buildQuery({ from, to })}`, o),
+    shiftTypes: () => json<{ items: ShiftType[] }>(`${P}/shifts/types`, o),
+    createShiftType: (b: ShiftTypeInput) => json<ShiftType>(`${P}/shifts/types`, { ...o, method: 'POST', body: b }),
+    updateShiftType: (id: string, b: ShiftTypeInput) => json<ShiftType>(`${P}/shifts/types/${encodeURIComponent(id)}`, { ...o, method: 'PUT', body: b }),
+    deleteShiftType: (id: string) => json<{ ok: true }>(`${P}/shifts/types/${encodeURIComponent(id)}`, { ...o, method: 'DELETE' }),
+    patterns: () => json<{ items: ShiftPattern[] }>(`${P}/shifts/patterns`, o),
+    createPattern: (b: Omit<ShiftPattern, 'id'>) => json<ShiftPattern>(`${P}/shifts/patterns`, { ...o, method: 'POST', body: b }),
+    updatePattern: (id: string, b: Omit<ShiftPattern, 'id'>) => json<ShiftPattern>(`${P}/shifts/patterns/${encodeURIComponent(id)}`, { ...o, method: 'PUT', body: b }),
+    deletePattern: (id: string) => json<{ ok: true }>(`${P}/shifts/patterns/${encodeURIComponent(id)}`, { ...o, method: 'DELETE' }),
+    assignments: (employeeId: string) => json<{ items: ShiftAssignment[] }>(`${P}/shifts/assignments${buildQuery({ employeeId })}`, o),
+    createAssignment: (b: { employeeId: string; patternId: string; startDate: string; endDate: string | null }) => json<ShiftAssignment>(`${P}/shifts/assignments`, { ...o, method: 'POST', body: b }),
+    updateAssignment: (id: string, b: { patternId: string; startDate: string; endDate: string | null }) => json<ShiftAssignment>(`${P}/shifts/assignments/${encodeURIComponent(id)}`, { ...o, method: 'PUT', body: b }),
+    overrides: (month: string, employeeId: string) => json<{ items: ShiftOverride[] }>(`${P}/shifts/overrides${buildQuery({ month, employeeId })}`, o),
+    setOverride: (b: { employeeId: string; day: string; shiftTypeId: string | null }) => json<ShiftOverride>(`${P}/shifts/overrides`, { ...o, method: 'PUT', body: b }),
+    deleteOverride: (id: string) => json<{ ok: true }>(`${P}/shifts/overrides/${encodeURIComponent(id)}`, { ...o, method: 'DELETE' }),
+    holidays: (year: number) => json<{ items: Holiday[] }>(`${P}/shifts/holidays${buildQuery({ year: String(year) })}`, o),
+    createHoliday: (b: Omit<Holiday, 'id'>) => json<Holiday>(`${P}/shifts/holidays`, { ...o, method: 'POST', body: b }),
+    updateHoliday: (id: string, b: Omit<Holiday, 'id'>) => json<Holiday>(`${P}/shifts/holidays/${encodeURIComponent(id)}`, { ...o, method: 'PUT', body: b }),
+    deleteHoliday: (id: string) => json<{ ok: true }>(`${P}/shifts/holidays/${encodeURIComponent(id)}`, { ...o, method: 'DELETE' }),
+    shiftSettings: () => json<ShiftSettings>(`${P}/shifts/settings`, o),
+    putShiftSettings: (b: ShiftSettings) => json<ShiftSettings>(`${P}/shifts/settings`, { ...o, method: 'PUT', body: b }),
+    /** The month grid as an .xlsx template; fetched with the token so the Authorization header is sent. */
+    async exportRoster(month: string, departmentId: string): Promise<{ blob: Blob; filename: string }> {
+      const res = await request(`${P}/shifts/roster-export${buildQuery({ month, departmentId })}`, o);
+      return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), `roster-${month}.xlsx`) };
+    },
+    importRoster: (month: string, departmentId: string, file: Blob) => json<ImportResult>(`${P}/shifts/roster-import${buildQuery({ month, departmentId })}`, { ...o, method: 'POST', raw: file }),
+    swaps: () => json<{ items: Swap[] }>(`${P}/swaps`, o),
+    swapColleagues: () => json<{ items: Array<{ id: string; name: string }> }>(`${P}/swaps/colleagues`, o),
+    createSwap: (b: { partnerId: string; requesterDay: string; partnerDay: string; reason: string }) => json<{ id: string }>(`${P}/swaps`, { ...o, method: 'POST', body: b }),
+    answerSwap: (id: string, decision: 'accept' | 'decline') => json<{ state: SwapState }>(`${P}/swaps/${encodeURIComponent(id)}/partner`, { ...o, method: 'POST', body: { decision } }),
+    cancelSwap: (id: string) => json<{ state: SwapState }>(`${P}/swaps/${encodeURIComponent(id)}/cancel`, { ...o, method: 'POST' }),
+    decideSwap: (id: string, decision: 'approve' | 'reject', note: string) => json<{ state: SwapState }>(`${P}/swaps/${encodeURIComponent(id)}/decision`, { ...o, method: 'POST', body: { decision, note } }),
   };
 }
 export type HrClient = ReturnType<typeof createHrClient>;

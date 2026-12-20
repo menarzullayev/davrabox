@@ -83,6 +83,28 @@ A day without a check-out stays open as "unclosed". The employee is reminded. Th
   assignments, overrides, publish/unpublish (`?departmentId=<id>|all`), roster, changes: admin or the manager of the employee's department (others 403);
   `my-plan?from=&to=`: the employee's own published plan.
 
+## Roster screen, Excel, swaps and notices (phase 3, wave 2)
+
+- **Screens** (HR tab, `/app/attendance`): managers and administrators get **Shift roster** (month x employee grid of resolved plans,
+  department filter, edit a cell, assign a pattern from a date, Publish/Unpublish per department, Excel in and out) and swap approvals
+  under **Team**; administrators also get **Shift setup** (night and check-in windows, shift types, patterns, holiday calendar).
+  Employees get **My schedule** (own published month from `my-plan`) and their swaps.
+- **Excel template** (`GET shifts/roster-export`, `POST shifts/roster-import`): one sheet; row 1 = `employee_id`, `name`, then one ISO date per day;
+  one row per employee; a cell is a shift type name, `OFF`, or empty (= leave as it is). Importing an untouched export changes nothing.
+  The file (octet-stream body, at most 256 KiB, at most 500 rows) is checked as a whole: any bad header, employee (not of the chosen department,
+  unknown, duplicated) or shift name returns `200 { applied: false, errors: [{ row, col, code }] }` and writes nothing; otherwise the
+  differing cells become draft overrides (logged like manual edits when the month is already published).
+- **Swaps** (`/v1/attendance/swaps`): requester and a colleague of the same department exchange their plans on the requested day(s).
+  One day: both plans are exchanged. Two days: the requester must work on his day while the partner is off, and the partner on his
+  day while the requester is off; each then works the other's day. Both days must be in the future and have a published roster plan.
+  States: `pending_partner` -> partner accepts -> `pending_manager` -> department manager or administrator (never a party) approves ->
+  `approved`; ends: `declined`, `rejected`, `cancelled`, `expired` (the first day started; applied lazily on every read or action).
+  Approval re-checks the plans, writes overrides for both, logs them in `attendance_roster_changes` (marked as told) and creates a `swap` notice for both.
+- **Notices job** (`roster-notices.job.ts`, every 15 minutes, advisory lock): un-notified `attendance_roster_changes` become one `roster_change` notice
+  per affected employee and day, then `notified_at` is set, in one transaction per organization. Organization-wide rows (a shift type or pattern edited)
+  carry `ref_id` and reach the employees of published departments whose assignments or overrides in that month use it (rows without `ref_id`:
+  everyone with an assignment or override that month). A second change on the same day marks the notice unread again (unique key unchanged).
+
 ## Leave balances (phase 3, wave 2)
 
 - **Rule per absence type** (admin-editable, `attendance_absence_types`): `tracks_balance`, `quota_days` (default 21 when a tracked type is
@@ -156,7 +178,7 @@ Match thresholds are not fixed yet. They are set after accuracy is measured on o
 1. **Core flow:** employees, reference photos, zones, schedules, Android and phone-browser check-in (geofence, face,
    active challenge), stored crops, requests and approvals, today dashboard, monthly Excel/CSV.
 2. **Hardening and reach:** passive anti-spoof model, office kiosk and accountless employees, computer check-in, PDF reports.
-3. **Planning:** shifts (wave 1 backend done), leave balances.
+3. **Planning:** shifts (wave 1 backend, wave 2 roster screen, Excel, swaps, notices), leave balances.
 
 ## Open questions
 

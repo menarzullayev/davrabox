@@ -3,6 +3,7 @@ import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { addDays, type DayPlan } from './shifts.js';
+import { buildRosterXlsx, capErrors, OFF_TOKEN, parseRosterXlsx, type RosterFileError } from './roster-xlsx.js';
 import { ensureHolidays, getShiftSettings, loadPlans, toShiftDef, type ShiftSettings } from './shifts.store.js';
 
 type Row = Record<string, any>;
@@ -81,18 +82,18 @@ export class ShiftsService {
    * Records a change in every month it touches that is published for the employee's department (from/to null = unbounded), for the
    * employee notices of wave 2. employeeId null = organization-wide: one row per month published for any department.
    */
-  private logChange(c: PoolClient, a: AuthedUser, employeeId: string | null, kind: string, action: string, detail: string, from: string | null, to: string | null) {
+  private logChange(c: PoolClient, a: AuthedUser, employeeId: string | null, kind: string, action: string, detail: string, from: string | null, to: string | null, refId: string | null = null) {
     const range = '($7::text IS NULL OR m.month >= $7) AND ($8::text IS NULL OR m.month <= $8)';
-    const args = [a.orgId, employeeId, kind, action, detail.slice(0, 300), a.userId, from?.slice(0, 7) ?? null, to?.slice(0, 7) ?? null];
+    const args = [a.orgId, employeeId, kind, action, detail.slice(0, 300), a.userId, from?.slice(0, 7) ?? null, to?.slice(0, 7) ?? null, refId];
     return employeeId
       ? c.query(
-          `INSERT INTO attendance_roster_changes (org_id, month, employee_id, kind, action, detail, actor_id)
-           SELECT $1, m.month, $2, $3, $4, $5, $6 FROM attendance_roster_months m JOIN attendance_employees e ON e.id = $2 AND e.department_id IS NOT DISTINCT FROM m.department_id WHERE ${range}`,
+          `INSERT INTO attendance_roster_changes (org_id, month, employee_id, kind, action, detail, actor_id, ref_id)
+           SELECT $1, m.month, $2, $3, $4, $5, $6, $9 FROM attendance_roster_months m JOIN attendance_employees e ON e.id = $2 AND e.department_id IS NOT DISTINCT FROM m.department_id WHERE ${range}`,
           args,
         )
       : c.query(
-          `INSERT INTO attendance_roster_changes (org_id, month, employee_id, kind, action, detail, actor_id)
-           SELECT DISTINCT $1::uuid, m.month, $2::uuid, $3::text, $4::text, $5::text, $6::uuid FROM attendance_roster_months m WHERE ${range}`,
+          `INSERT INTO attendance_roster_changes (org_id, month, employee_id, kind, action, detail, actor_id, ref_id)
+           SELECT DISTINCT $1::uuid, m.month, $2::uuid, $3::text, $4::text, $5::text, $6::uuid, $9::uuid FROM attendance_roster_months m WHERE ${range}`,
           args,
         );
   }
@@ -167,7 +168,7 @@ export class ShiftsService {
       this.adminOnly(await this.scope(c, a));
       const r = await c.query('UPDATE attendance_shift_types SET name=$2, start_time=$3, end_time=$4, break_minutes=$5, grace_minutes=$6 WHERE id = $1 RETURNING *', [id, i.name, i.start, i.end, i.breakMinutes, i.graceMinutes]);
       if (!r.rows[0]) throw notFound('shift type');
-      await this.logChange(c, a, null, 'shift_type', 'update', i.name, null, null);
+      await this.logChange(c, a, null, 'shift_type', 'update', i.name, null, null, id);
       await this.audit(c, a, 'attendance.shift_type.update', `${id}:${i.name}`);
       return toShiftDef(r.rows[0]);
     });
@@ -232,7 +233,7 @@ export class ShiftsService {
       this.adminOnly(await this.scope(c, a));
       if (!(await c.query('UPDATE attendance_shift_patterns SET name = $2, cycle_days = $3 WHERE id = $1', [id, i.name, i.days.length])).rowCount) throw notFound('pattern');
       await this.writeDays(c, a, id, i.days);
-      await this.logChange(c, a, null, 'pattern', 'update', i.name, null, null);
+      await this.logChange(c, a, null, 'pattern', 'update', i.name, null, null, id);
       await this.audit(c, a, 'attendance.shift_pattern.update', `${id}:${i.name}:${i.days.length}`);
       return { id, name: i.name, days: i.days };
     });
@@ -432,8 +433,10 @@ export class ShiftsService {
       const dates: string[] = [];
       for (let d = first; d <= last; d = addDays(d, 1)) dates.push(d);
       const holidays = (await c.query('SELECT day::text AS day, name, kind FROM attendance_holidays WHERE day BETWEEN $1 AND $2 ORDER BY day', [first, last])).rows;
+      const depts = (await c.query('SELECT id, name FROM departments WHERE $1::boolean OR id = ANY($2::uuid[]) ORDER BY lower(name)', [s.admin, s.managed])).rows;
       return {
         month,
+        departments: depts.map((d: Row) => ({ id: d.id as string, name: d.name as string })),
         // true when every listed employee's department group is published; publications lists the groups (departmentId null = no department)
         published: emps.length > 0 && emps.every((e: Row) => pubAt(e.department_id ?? null)),
         publications: pubs.map((p: Row) => ({ departmentId: (p.department_id ?? null) as string | null, publishedAt: (p.published_at as Date).toISOString() })),
@@ -509,6 +512,75 @@ export class ShiftsService {
       const days: ReturnType<typeof planView>[] = [];
       for (let d = from; d <= to; d = addDays(d, 1)) days.push(planView(book.plan(e.id, d)));
       return { from, to, days };
+    });
+  }
+  // --- Excel template ----------------------------------------------------------------------------------------
+
+  /** The month grid of the roster (drafts included) as a template: one row per employee, one column per day. */
+  exportRoster(a: AuthedUser, month: string, departmentId?: string) {
+    return this.run(a, async (c) => {
+      const s = await this.scope(c, a);
+      this.staff(s);
+      const { first, last } = monthSpan(month);
+      const dates: string[] = [];
+      for (let d = first; d <= last; d = addDays(d, 1)) dates.push(d);
+      const grid = await this.roster(a, month, departmentId);
+      await this.audit(c, a, 'attendance.roster.export', `${month}:${departmentId ?? 'all'}:${grid.employees.length}`);
+      return buildRosterXlsx(dates, grid.employees.map((e) => ({ id: e.id, name: e.name, cells: e.days.map((p) => (p.off ? OFF_TOKEN : p.shiftName ?? '')) })));
+    });
+  }
+
+  /**
+   * Applies a filled template as draft overrides for one department. Every cell is checked first; on any error nothing is written.
+   * Cells equal to the current plan are left alone, so importing an untouched export changes nothing.
+   */
+  importRoster(a: AuthedUser, month: string, departmentId: string, file: Buffer) {
+    return this.run(a, async (c) => {
+      const s = await this.scope(c, a);
+      this.staff(s);
+      if (!this.canManage(s, departmentId)) throw refuse(403, 'not_your_department');
+      if (!(await c.query('SELECT 1 FROM departments WHERE id = $1', [departmentId])).rowCount) throw notFound('department');
+      const { first, last } = monthSpan(month);
+      const dates: string[] = [];
+      for (let d = first; d <= last; d = addDays(d, 1)) dates.push(d);
+      const parsed = await parseRosterXlsx(file, dates);
+      if (parsed.errors.length) return { applied: false as const, errors: parsed.errors };
+      const emps = (await c.query('SELECT id, schedule_id, department_id FROM attendance_employees WHERE active AND department_id = $1', [departmentId])).rows as Row[];
+      const empById = new Map(emps.map((e) => [e.id as string, e]));
+      const types = new Map<string, string>((await c.query('SELECT id, name FROM attendance_shift_types')).rows.map((t: Row) => [(t.name as string).toLowerCase(), t.id as string]));
+      const errors: RosterFileError[] = [];
+      const want: Array<{ emp: string; day: string; type: string | null; off: boolean }> = [];
+      for (const r of parsed.rows) {
+        if (!empById.has(r.employeeId)) {
+          errors.push({ row: r.row, col: 1, code: 'unknown_employee' });
+          continue;
+        }
+        for (const cell of r.cells) {
+          const key = cell.text.toLowerCase();
+          if (key === OFF_TOKEN.toLowerCase()) want.push({ emp: r.employeeId, day: cell.date, type: null, off: true });
+          else if (types.has(key)) want.push({ emp: r.employeeId, day: cell.date, type: types.get(key)!, off: false });
+          else errors.push({ row: r.row, col: cell.col, code: 'unknown_shift' });
+        }
+      }
+      if (errors.length) return { applied: false as const, errors: capErrors(errors) };
+      const book = await loadPlans(c, emps.map((e) => ({ id: e.id, scheduleId: e.schedule_id, departmentId: e.department_id })), first, last, { includeDrafts: true });
+      const todo = want.filter((w) => {
+        const p = book.plan(w.emp, w.day);
+        return w.off ? !p.off : p.off || p.shiftTypeId !== w.type;
+      });
+      if (todo.length) {
+        await c.query(
+          `INSERT INTO attendance_shift_overrides (org_id, employee_id, day, shift_type_id, set_by) SELECT $1, t.e, t.d, t.s, $2 FROM unnest($3::uuid[], $4::date[], $5::uuid[]) AS t(e, d, s)
+           ON CONFLICT (employee_id, day) DO UPDATE SET shift_type_id = excluded.shift_type_id, set_by = excluded.set_by, updated_at = now()`,
+          [a.orgId, a.userId, todo.map((w) => w.emp), todo.map((w) => w.day), todo.map((w) => w.type)],
+        );
+        for (const emp of new Set(todo.map((w) => w.emp))) {
+          const days = todo.filter((w) => w.emp === emp).map((w) => w.day).sort();
+          await this.logChange(c, a, emp, 'override', 'update', `import ${days.length} day(s)`, days[0]!, days[days.length - 1]!);
+        }
+      }
+      await this.audit(c, a, 'attendance.roster.import', `${month}:${departmentId}:${todo.length}`);
+      return { applied: true as const, changed: todo.length, unchanged: want.length - todo.length };
     });
   }
 }

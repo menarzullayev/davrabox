@@ -139,3 +139,12 @@ export const shiftQuerySchemas = {
   year: z.object({ year: z.coerce.number().int().min(2000).max(2100) }).strict(),
   range: z.object({ from: ymd, to: ymd }).strict().refine((v) => v.to >= v.from && (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 92, 'range of at most 93 days'),
 };
+
+// --- roster Excel import and shift swaps (phase 3, wave 2) --------------------------------------------------------
+
+export const rosterImportQuery = z.object({ month: monthSchema, departmentId: uuid }).strict();
+export const swapCreateSchema = z
+  .object({ partnerId: uuid, requesterDay: ymd, partnerDay: ymd, reason: z.string().trim().max(500).refine(noControl).default('') })
+  .strict();
+export const swapPartnerSchema = z.object({ decision: z.enum(['accept', 'decline']) }).strict();
+export const swapDecisionSchema = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(500).refine(noControl).default('') }).strict();

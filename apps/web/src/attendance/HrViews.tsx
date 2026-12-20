@@ -6,10 +6,10 @@ import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, T
 
 // The attendance time zone of the server (one place there too: schedule.ts); days are grouped by it.
 const TZ = 'Asia/Tashkent';
-const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
-const time = (iso: string | null, lang: Lang) => (iso ? new Date(iso).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '–');
+export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+export const time = (iso: string | null, lang: Lang) => (iso ? new Date(iso).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '–');
 const dateTime = (iso: string, lang: Lang) => new Date(iso).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short', timeZone: TZ });
-const day = (iso: string, lang: Lang) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString(lang, { dateStyle: 'medium', timeZone: iso.length === 10 ? 'UTC' : TZ });
+export const day = (iso: string, lang: Lang) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString(lang, { dateStyle: 'medium', timeZone: iso.length === 10 ? 'UTC' : TZ });
 const minutes = (n: number, lang: Lang) => (n >= 60 ? fill(t(lang, 'hrHM'), { h: Math.floor(n / 60), m: n % 60 }) : fill(t(lang, 'hrMin'), { n }));
 export const thisMonth = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: TZ }).slice(0, 7);
 
@@ -26,7 +26,7 @@ const STATE: Record<DayState, { key: Key; tone: Tone }> = {
 const REQ: Record<RequestState, { key: Key; tone: Tone }> = { pending: { key: 'hrReqPending', tone: 'warning' }, approved: { key: 'hrReqApproved', tone: 'success' }, rejected: { key: 'hrReqRejected', tone: 'danger' } };
 
 /** Loads once and on demand; the error is shown as text, never as an empty result. */
-function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
+export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
@@ -44,7 +44,7 @@ function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   return { data, failed, load };
 }
 
-function Loading({ lang, failed, ready }: { lang: Lang; failed: boolean; ready: boolean }) {
+export function Loading({ lang, failed, ready }: { lang: Lang; failed: boolean; ready: boolean }) {
   if (failed) return <Alert tone="danger">{t(lang, 'hrError')}</Alert>;
   return ready ? null : <p className="muted" role="status">{t(lang, 'hrLoading')}</p>;
 }

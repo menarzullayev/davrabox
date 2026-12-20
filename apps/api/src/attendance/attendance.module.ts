@@ -19,6 +19,9 @@ import { HR, HrController } from './hr.controller.js';
 import { HrService } from './hr.service.js';
 import { SHIFTS, ShiftsController } from './shifts.controller.js';
 import { ShiftsService } from './shifts.service.js';
+import { RosterNoticesJob } from './roster-notices.job.js';
+import { SWAPS, SwapsController } from './swaps.controller.js';
+import { SwapsService } from './swaps.service.js';
 import { UnclosedDaysJob } from './unclosed.job.js';
 import { Notifier } from '../notify/notifier.js';
 import { createMailer } from '../notify/mailer.js';
@@ -73,7 +76,21 @@ export class UnclosedLifecycle implements OnApplicationBootstrap, OnApplicationS
   }
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController, ShiftsController, BalancesController];
+export const ROSTER_NOTICES_JOB = Symbol('ROSTER_NOTICES_JOB');
+
+/** Starts the turning of roster changes into employee notices with the application (off when background jobs are off). */
+export class RosterNoticesLifecycle implements OnApplicationBootstrap, OnApplicationShutdown {
+  constructor(@Inject(ROSTER_NOTICES_JOB) private readonly job: RosterNoticesJob) {}
+  onApplicationBootstrap(): void {
+    if (process.env['PRIVACY_BACKGROUND_JOBS'] === '0' || process.env['SIGNUP_BACKGROUND_JOBS'] === '0') return;
+    this.job.start();
+  }
+  onApplicationShutdown(): void {
+    this.job.stop();
+  }
+}
+
+export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController, ShiftsController, SwapsController, BalancesController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
@@ -92,5 +109,8 @@ export const attendanceProviders: Provider[] = [
     inject: [POOL],
   },
   UnclosedLifecycle,
+  { provide: SWAPS, useFactory: (pool: Pool) => new SwapsService(pool), inject: [POOL] },
+  { provide: ROSTER_NOTICES_JOB, useFactory: (pool: Pool) => new RosterNoticesJob(pool), inject: [POOL] },
+  RosterNoticesLifecycle,
   { provide: CLIENT_IP, useFactory: (rate: RateLimitService) => (req: Parameters<RateLimitService['clientIp']>[0]) => rate.clientIp(req), inject: [RateLimitService] },
 ];
