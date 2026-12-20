@@ -15,7 +15,9 @@ spec:
     - host: {{ .Values.publicHost }}
       http:
         paths:
-          - { path: /auth, pathType: Prefix, backend: { service: { name: keycloak, port: { number: 8080 } } } }
+          # Only what users need: the realm (login, tokens) and static assets. The admin console and master realm stay unpublished.
+          - { path: /auth/realms/davrabox, pathType: Prefix, backend: { service: { name: keycloak, port: { number: 8080 } } } }
+          - { path: /auth/resources, pathType: Prefix, backend: { service: { name: keycloak, port: { number: 8080 } } } }
           - { path: /api, pathType: Prefix, backend: { service: { name: api, port: { number: 3000 } } } }
           # Only LiveKit signalling is published; its server API (/twirp) stays inside the cluster (SEC-001).
           - { path: /livekit/rtc, pathType: Prefix, backend: { service: { name: livekit, port: { number: 7880 } } } }

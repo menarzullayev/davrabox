@@ -31,11 +31,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-      - uses: docker/setup-buildx-action@v4.4.1
-      - uses: docker/login-action@v4.8.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -48,14 +48,14 @@ jobs:
           echo "web=ghcr.io/${owner}/davrabox-web" >> "$GITHUB_OUTPUT"
       # Each architecture is pushed by digest only; the merge job below joins them under the commit tag.
       - id: api
-        uses: docker/build-push-action@v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: apps/api/Dockerfile
           platforms: linux/${{ matrix.arch }}
           outputs: type=image,name=${{ steps.names.outputs.api }},push-by-digest=true,name-canonical=true,push=true
       - id: web
-        uses: docker/build-push-action@v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: apps/web/Dockerfile
@@ -69,7 +69,7 @@ jobs:
           mkdir -p digests
           echo "${{ steps.api.outputs.digest }}" > "digests/api-${{ matrix.arch }}"
           echo "${{ steps.web.outputs.digest }}" > "digests/web-${{ matrix.arch }}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: digests-${{ matrix.arch }}
           path: digests/
@@ -79,14 +79,18 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless cosign signing (Sigstore OIDC); only this job gets it
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: digests-*
           merge-multiple: true
           path: digests
-      - uses: docker/setup-buildx-action@v4.4.1
-      - uses: docker/login-action@v4.8.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -103,6 +107,20 @@ jobs:
             repo="ghcr.io/${owner}/davrabox-${img}"
             docker buildx imagetools create -t "${repo}:${TAG}" -t "${repo}:main"               "${repo}@$(cat "digests/${img}-amd64")" "${repo}@$(cat "digests/${img}-arm64")"
             docker buildx imagetools inspect "${repo}:${TAG}" | grep -E 'Platform: +linux/(amd64|arm64)$'
+          done
+        env:
+          TAG: ${{ steps.tag.outputs.sha }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # Sign the manifest list by digest (a tag can move). Attestation: the SBOM is not attached, only the signature
+      # (shortcut: no SBOM attestation yet; add `cosign attest --type cyclonedx` with a syft SBOM when consumers verify it).
+      # Verify: cosign verify ghcr.io/<owner>/davrabox-api@<digest> --certificate-identity-regexp '^https://github.com/<owner>/<repo>/\.github/workflows/publish\.yml@' --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      - name: Sign images
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          for img in api web; do
+            repo="ghcr.io/${owner}/davrabox-${img}"
+            digest="$(docker buildx imagetools inspect "${repo}:${TAG}" --format '{{json .Manifest}}' | jq -r .digest)"
+            cosign sign --yes "${repo}@${digest}"
           done
         env:
           TAG: ${{ steps.tag.outputs.sha }}
