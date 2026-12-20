@@ -9,6 +9,9 @@ export const e2eeUz = {
   e2eeBadgePending: 'Uchidan-uchiga shifrlash yoqilmoqda — hali tasdiqlanmagan',
   e2eeRowBadge: 'Shifrlangan',
   e2eeAnnOn: 'Uchidan-uchiga shifrlash yoqilgan',
+  e2eeCodeTitle: 'Xavfsizlik kodi',
+  e2eeCodeWait: 'Hisoblanmoqda…',
+  e2eeCodeHint: 'Bu kod uchrashuvdagi hammada bir xil bo‘lishi kerak. Ovoz chiqarib solishtiring; kimdadir boshqacha bo‘lsa, o‘rtada begona bor: uchrashuvni to‘xtating. Kimdir kirsa yoki chiqsa, kod o‘zgaradi.',
   e2eePlain: 'Shifrlanmagan',
   e2eePlainHint: 'Bu uchrashuv uchidan-uchiga shifrlanmagan: server video, ovoz va xabarlarni ko‘ra oladi',
   e2eeMismatchHint:

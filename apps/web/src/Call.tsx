@@ -294,7 +294,7 @@ export function Call({
         onLayout={setLayout}
         invite={guest ? undefined : inviteInfo(code, join.title)}
         devices={deviceControl(liveRoom)}
-        e2ee={e2ee.meeting ? { on: st.e2eeOn, mismatch: e2ee.mismatch } : { off: true }}
+        e2ee={e2ee.meeting ? { on: st.e2eeOn, mismatch: e2ee.mismatch, code: st.e2eeCode } : { off: true }}
         guests={
           !guest && guestMode !== undefined && (guestMax !== 'off' || guestMode !== 'off')
             ? { value: guestMode, max: guestMax, onChange: (m) => void call((tk) => api.setGuests(tk, code, m).then((r) => setGuestMode(r.guest_mode))) }

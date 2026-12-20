@@ -1,5 +1,6 @@
 import { t, type Lang } from '../i18n';
-import { Button, IconLock, IconShieldCheck, IconUnlock, IconUsers, LogoMark } from '../ui';
+import { useRef, useState } from 'react';
+import { Button, IconLock, IconShieldCheck, IconUnlock, IconUsers, LogoMark, Popover } from '../ui';
 import { MeetingClock } from './MeetingClock';
 import { RecordingBadge } from './RecordingBadge';
 import '../e2ee/e2ee.css';
@@ -47,7 +48,30 @@ export interface TopBarProps {
   clock?: { startedAt?: string; endsAt?: string };
 }
 
-export type E2eeState = { on: boolean; mismatch?: boolean } | { off: true };
+export type E2eeState = { on: boolean; mismatch?: boolean; code?: string | null } | { off: true };
+
+/** The E2EE badge; pressing it shows the security code everyone in the call compares (stage 2). */
+function E2eeBadge({ lang, e2ee }: { lang: Lang; e2ee: { on: boolean; mismatch?: boolean; code?: string | null } }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  const hint = t(lang, e2ee.mismatch ? 'e2eeMismatchHint' : e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending');
+  return (
+    <>
+      <Button ref={ref} variant="ghost" size="sm" className="dv-pill dv-e2ee" icon={<IconLock size={16} />} data-testid="e2ee-badge" data-state={e2ee.mismatch ? 'mismatch' : e2ee.on ? 'on' : 'pending'} title={hint} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
+        <span className="dv-pill__text">{t(lang, 'e2eeBadge')}{e2ee.mismatch ? ' !' : ''}</span>
+        <span className="dx-sr-only">: {hint}</span>
+      </Button>
+      <span className="dx-sr-only" role="status" aria-live="polite" data-testid="e2ee-status">{e2ee.on ? t(lang, 'e2eeAnnOn') : ''}</span>
+      <Popover open={open} anchorRef={ref} onClose={() => setOpen(false)} align="end" role="dialog" aria-label={t(lang, 'e2eeCodeTitle')} sheet={{ title: t(lang, 'e2eeCodeTitle'), closeLabel: t(lang, 'uiClose') }}>
+        <div className="dv-pop e2ee-code">
+          <p className="e2ee-code__title">{t(lang, 'e2eeCodeTitle')}</p>
+          <p className="e2ee-code__value" data-testid="e2ee-code" data-ready={e2ee.code ? 'true' : 'false'}>{e2ee.code ?? t(lang, 'e2eeCodeWait')}</p>
+          <p className="dv-pop__note">{t(lang, 'e2eeCodeHint')}</p>
+        </div>
+      </Popover>
+    </>
+  );
+}
 
 export function TopBar({ lang, title, count, role, locked, onLock, quality, recording, recordingBy, e2ee, clock }: TopBarProps) {
   const manages = role !== 'member';
@@ -67,12 +91,7 @@ export function TopBar({ lang, title, count, role, locked, onLock, quality, reco
             <span className="dx-sr-only">: {t(lang, 'e2eePlainHint')}</span>
           </span>
         ) : e2ee ? (
-          <span className="dv-pill dv-e2ee" data-testid="e2ee-badge" data-state={e2ee.mismatch ? 'mismatch' : e2ee.on ? 'on' : 'pending'} title={t(lang, e2ee.mismatch ? 'e2eeMismatchHint' : e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending')}>
-            <IconLock size={16} />
-            <span className="dv-pill__text">{t(lang, 'e2eeBadge')}{e2ee.mismatch ? ' !' : ''}</span>
-            <span className="dx-sr-only">: {t(lang, e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending')}</span>
-            <span className="dx-sr-only" role="status" aria-live="polite" data-testid="e2ee-status">{e2ee.on ? t(lang, 'e2eeAnnOn') : ''}</span>
-          </span>
+          <E2eeBadge lang={lang} e2ee={e2ee} />
         ) : null}
         {/* No role badge (owner request 2026-12-09): the host tools themselves show who manages the meeting. */}
         {manages && onLock ? (

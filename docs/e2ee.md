@@ -15,17 +15,31 @@ what that protects, what it does not, and how it works.
    and replaces the history entry with the address without the fragment. A reload keeps working; a sign-in redirect keeps
    working (the key is stored before the browser leaves for Keycloak). Old-style links (`/j/<code>#k=...`) keep the key
    through the redirect to `/app`.
-4. **Joining.** A participant with the key derives an AES-GCM media key from it (HKDF) and turns encryption on **before**
-   connecting and before any track is published. LiveKit encrypts every audio and video frame in a worker through
-   insertable streams (frame-level, SFrame-style), and encrypts data-channel messages (chat, reactions, raised hands).
-   If any step fails, nothing connects: there is no plaintext fallback.
+4. **Joining.** A participant with the key makes a key pair for this call session (ECDH P-256, the private half cannot be
+   exported) and a random **sender key**, and turns encryption on with that sender key **before** connecting and before any
+   track is published. LiveKit encrypts every audio and video frame in a worker through insertable streams (frame-level,
+   SFrame-style) and every data-channel message (chat, reactions, raised hands), each sender with its own key. If any step
+   fails, nothing connects: there is no plaintext fallback.
+4b. **Key exchange (stage 2, decision 185).** Once connected, the browser announces its session (identity, public key,
+   session id) with an authentication tag made from the link key, so the server, which relays it, cannot insert a key of its
+   own. For every announced participant it seals its sender key with a key the two sessions share (ECDH, then HKDF bound to
+   the meeting and both sessions; AES-GCM) and hands the sealed copies to the API, which stores ciphertext only and gives each
+   person the copies addressed to them (`PUT/GET /v1/meetings/:code/e2ee`, guests `/v1/guest/e2ee`). When someone joins or
+   leaves, everyone makes a new sender key (joins and leaves within one second are folded together) and seals it only for
+   the people now present; the new key is used for sending two seconds later, when the others have it. A newcomer never gets
+   a key made before they arrived, and someone who left gets none of the new ones.
+4c. **Security code.** Behind the E2EE badge every participant sees the same code (three groups of four digits, a hash of
+   everyone's identity and public key). Comparing it out loud shows whether someone sits in the middle; it changes when
+   someone joins or leaves.
 5. **No key, no call.** A participant who joins by code without the key sees a page that explains why and offers a field to
    paste the full link. No room is created, no connection is opened and no camera or microphone is requested until a valid
    key is present. A browser that cannot encrypt media gets a clear message instead of an unencrypted call.
 
 ### What the installed SDK supports (livekit-client 2.26.3, checked in `node_modules`)
 
-- `ExternalE2EEKeyProvider` with a shared key; the worker `livekit-client/e2ee-worker`; `Room.setE2EEEnabled(true)`.
+- `BaseKeyProvider` with `sharedKey: false` (one keyring of 16 keys per participant identity; frames carry the slot index,
+  so frames sent either side of a key change both open), `failureTolerance: -1` (a key stays valid while a sender's newest key
+  is on its way); the worker `livekit-client/e2ee-worker`; `Room.setE2EEEnabled(true)`.
 - Data-channel encryption is **on** with the `encryption` room option and **off** with the deprecated `e2ee` option
   (`dcEncryptionEnabled = !room.options.e2ee` in the SDK). We use `encryption`. A unit test builds a real `Room` with
   both options and asserts the difference, so an SDK change that breaks this is noticed.
@@ -77,12 +91,18 @@ what that protects, what it does not, and how it works.
   browser history sync, a screenshot of the address bar, a calendar invite), the meeting is readable by whoever can also
   join it. Joining still passes the server's checks (organisation membership, passcode, lock, waiting room), which is a
   second barrier but not a cryptographic one. Treat the link like a password and send it over a channel you trust.
-- **No forward secrecy and no key change when members change.** One shared key lasts for the whole meeting. A member who is
-  removed still holds the key; they can no longer connect, but if they were recorded off-line by someone else (or the
-  SFU were compromised and replayed traffic) they could decrypt what they captured. To get a fresh key, create a new meeting.
-- **No authentication of participants by the key.** The key proves "has the link", not "is Alice". Identities come from
-  the server (SSO); a compromised server could show a wrong name, and a malicious server could also admit an extra
-  participant who then still needs the key to see anything.
+- **Key change when members change, but the link stays a key.** Since stage 2 the media keys change whenever someone joins
+  or leaves, so a person who left cannot open what is sent afterwards, even with recorded traffic, and a newcomer cannot
+  open what was sent before. The link key still authenticates announcements: someone who keeps the link and can also get
+  between the participants (for example by controlling the server) could announce a key of their own. The security code
+  is how people notice that. There is no forward secrecy within one membership (one sender key per person until the next
+  join or leave) and no post-compromise security against a participant who is still in the call. MLS and an independent
+  review are stage 3.
+- **Identities come from the server.** The key proves "has the link", not "is Alice": names and roles come from SSO through
+  the server; the security code covers the public keys and identities, not the names shown.
+- **Chat history and polls stay on the link key.** The 24-hour history and sealed poll definitions are encrypted with a key
+  derived from the link (late joiners must be able to read them); someone who left and keeps the link could open them if
+  the server handed them out, which it does only to members and admitted guests who are not removed.
 - **Metadata is visible to the server:** who joined which meeting and when, how long, from which IP, the meeting title,
   passcode hash, waiting-room events, room metadata, track counts and sizes, bitrate and the approximate size and timing
   of chat messages. Meeting titles are not encrypted.
@@ -91,9 +111,10 @@ what that protects, what it does not, and how it works.
   remove this.
 - **Key at rest on the endpoint:** the key lives in `sessionStorage` while the tab is open and in the address bar until
   the app replaces it; browser extensions, a compromised endpoint or screen sharing of the browser window can expose it.
-- **Wrong key.** A participant with a wrong or outdated key is not blocked by the server; they see decryption failures.
-  The app shows a message ("some participants' video and audio could not be decrypted") instead of leaving the tiles
-  unexplained. The key is not verified before connecting.
+- **Wrong key.** A participant with a wrong or outdated link is not blocked by the server. Their announcement does not
+  verify with the others' key, so nobody hands them a sender key; the others see the message ("some participants' video and
+  audio could not be decrypted") instead of unexplained tiles. Right after someone joins or leaves, video can pause for
+  about two seconds while the new keys arrive; that is not reported as a wrong key.
 - **No transcripts, recording, or server-side features** (recording, file sharing, anything that needs plaintext) in an
   E2EE meeting.
 - **Screen sharing** is encrypted like camera video. Shared **audio** is part of the screen-share track.
@@ -112,10 +133,13 @@ picture). Unit tests cannot prove it: it needs real WebRTC, which only the integ
 | Claim | Where it is checked |
 |---|---|
 | key format, parsing, link building, no key in the query, sessionStorage only | `apps/web/src/e2ee/keys.test.ts` |
-| SDK options: `encryption` (data channel on), HKDF raw key, fail on invalid key, unsupported browser throws | `apps/web/src/e2ee/provider.test.ts` (real livekit-client, fake worker) |
+| SDK options: `encryption` (data channel on), a key per participant, own first key installed before connecting, fail on invalid key, unsupported browser throws | `apps/web/src/e2ee/provider.test.ts` (real livekit-client, fake worker) |
+| hello authenticated by the link key (swapped public key, other link, other identity refused); sealed key opens only for its session; security code order-independent and sensitive to a substituted key | `apps/web/src/e2ee/sender-crypto.test.ts` (real WebCrypto) |
+| three browsers through an in-memory relay: keys exchanged, re-key on join and on leave, newcomer gets no older key, leaver gets no newer key, rejoin works, wrong link reported, old copy never replaces a newer key | `apps/web/src/e2ee/sender-keys.test.ts` |
+| relay: writer is always the caller, recipient-only reads, input limits, members who never entered / removed / other organization refused, RLS, ended meeting, rate limit, 24 h purge | `apps/api/test/e2ee-relay.test.ts` |
 | key never in any request; guard refuses a key in URL/header/body | `apps/web/src/e2ee/guard.test.ts` |
 | gate without key, no `Room` built, order install-key / enable / connect / publish, fail closed, badge, no console leak, key in the tab wins over `e2ee: false`, plain marker | `apps/web/src/Call.e2ee.test.tsx` |
 | plaintext data and streams dropped in an E2EE meeting, kept in a plain one | `apps/web/src/e2ee/inbound.test.ts`; end to end by the poll, vote and whiteboard checks of `apps/e2e/e2ee.e2e.mjs` |
 | create dialog, full link shown once, copy link with key, paste link into join field, plain answer to an E2EE request cancelled | `apps/web/src/e2ee/home.e2ee.test.tsx` |
 | `e2ee` persisted, returned on create/list/join, 409 on change, strict body, 409 file upload and recording | `apps/api/test/e2ee.test.ts` |
-| two real browsers, pixel check of decrypted video, third context without the key, no key on the wire, blur, chat | `apps/e2e/e2ee.e2e.mjs` (real stack, Chromium; `.github/workflows/e2e.yml` nightly and after each merge to main) |
+| two real browsers, pixel check of decrypted video, third context without the key, no key on the wire, blur, chat; stage 2: the same security code for three people, a new common code and live video after one leaves | `apps/e2e/e2ee.e2e.mjs` (real stack, Chromium; `.github/workflows/e2e.yml` nightly and after each merge to main) |

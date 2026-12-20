@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   unsupported: false,
   installFails: false,
   providerCalls: [] as string[],
+  exchange: null as null | { identity: string; meetingId: string; onCode(c: string | null): void; onWrongKey(id: string): void },
 }));
 
 vi.mock('livekit-client', async () => {
@@ -75,13 +76,16 @@ vi.mock('./e2ee/provider', () => ({
       options: { encryption: { keyProvider: {}, worker: {} } },
       keyProvider: {},
       worker: {},
-      installKey: vi.fn(async () => {
+      installKey: vi.fn(async (x: NonNullable<typeof h.exchange>) => {
         if (h.installFails) throw new Error('crypto failed');
+        h.exchange = x;
         h.log.push('installKey');
       }),
+      attach: vi.fn(() => void h.log.push('attach')),
       dispose: vi.fn(() => void h.log.push('dispose')),
     };
   },
+  tokenIdentity: (token: string) => (token ? `id-of-${token}` : null),
 }));
 vi.mock('./api', () => ({
   ApiError: class extends Error {},
@@ -113,6 +117,7 @@ beforeEach(() => {
   h.providerCalls.length = 0;
   h.unsupported = false;
   h.installFails = false;
+  h.exchange = null;
   sessionStorage.clear();
   localStorage.clear();
   key = generateMeetingKey();
@@ -192,7 +197,7 @@ describe('E2EE meeting with a key', () => {
     mount();
     await flush();
     await waitFor(() => expect(h.log).toContain('cam'));
-    expect(h.log.slice(0, 5)).toEqual(['installKey', 'enable:true', 'connect', 'mic', 'cam']);
+    expect(h.log.filter((x) => x !== 'attach').slice(0, 5)).toEqual(['installKey', 'enable:true', 'connect', 'mic', 'cam']);
     const room = h.rooms[0]!;
     expect(Object.keys(room.options)).toContain('encryption');
     expect(Object.keys(room.options)).not.toContain('e2ee'); // the legacy slot would switch data-channel encryption off
@@ -227,11 +232,36 @@ describe('E2EE meeting with a key', () => {
     expect(document.body.textContent).toMatch(/Something went wrong|could not/i);
   });
 
-  it('tells the person when decryption fails (wrong key) instead of leaving garbled or black tiles unexplained', async () => {
+  it('tells the person when someone joined with another link (wrong key) instead of leaving black tiles unexplained', async () => {
     mount();
     await flush();
-    act(() => void h.rooms[0]!.emit('encryptionError', new Error('InvalidKey'), { identity: 'x' }));
+    act(() => h.exchange!.onWrongKey('x'));
     expect(await screen.findByText(/could not be decrypted/)).toBeTruthy();
+  });
+
+  it('a frame that fails to open for a moment (a key on its way after a join) is not reported as a wrong key', async () => {
+    mount();
+    await flush();
+    act(() => void h.rooms[0]!.emit('encryptionError', new Error('MissingKey'), { identity: 'x' }));
+    await flush();
+    expect(screen.queryByText(/could not be decrypted/)).toBeNull();
+  });
+
+  it('starts the key exchange with the identity of the media token and the meeting, and attaches it once connected', async () => {
+    mount();
+    await flush();
+    expect(h.exchange).toMatchObject({ identity: 'id-of-tok', meetingId: 'm' });
+    expect(h.log.indexOf('attach')).toBeGreaterThan(h.log.indexOf('connect'));
+  });
+
+  it('shows the security code behind the badge, and "working it out" until everyone is announced', async () => {
+    mount();
+    await flush();
+    fireEvent.click(screen.getByTestId('e2ee-badge'));
+    expect(screen.getByTestId('e2ee-code').textContent).toMatch(/Working it out/);
+    act(() => h.exchange!.onCode('4821 7730 1956'));
+    expect(screen.getByTestId('e2ee-code').textContent).toBe('4821 7730 1956');
+    expect(screen.getByTestId('e2ee-code').getAttribute('data-ready')).toBe('true');
   });
 
   it('disposes the E2EE worker when the call ends', async () => {
@@ -245,7 +275,7 @@ describe('E2EE meeting with a key', () => {
   it('never writes the key to the console', async () => {
     mount();
     await flush();
-    act(() => void h.rooms[0]!.emit('encryptionError', new Error('InvalidKey'), undefined));
+    act(() => h.exchange!.onWrongKey('x'));
     for (const s of consoleSpies) for (const c of s.mock.calls) expect(JSON.stringify(c)).not.toContain(key);
     expect(document.body.innerHTML).not.toContain(key);
   });

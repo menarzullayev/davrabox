@@ -10,6 +10,9 @@ export const e2eeEn: Record<keyof typeof e2eeUz, string> = {
   e2eeBadgePending: 'End-to-end encryption is starting — not confirmed yet',
   e2eeRowBadge: 'Encrypted',
   e2eeAnnOn: 'End-to-end encryption is on',
+  e2eeCodeTitle: 'Security code',
+  e2eeCodeWait: 'Working it out…',
+  e2eeCodeHint: 'Everyone in the meeting must see the same code. Compare it out loud; if anyone sees a different one, someone is in the middle: stop the meeting. The code changes when someone joins or leaves.',
   e2eePlain: 'Not encrypted',
   e2eePlainHint: 'This meeting is not end-to-end encrypted: the server can see video, audio and messages',
   e2eeMismatchHint:
