@@ -467,7 +467,7 @@ export function Call({
               if (brd) restoreRef.current.board?.(brd);
               const lines = chatLines(
                 entries,
-                { me: myId, nameOf: (id) => room.remoteParticipants.get(id)?.name || id, youLabel: t(lang, 'you'), nextId: () => ++lineId.current, seen: seenMsg.current },
+                { me: myId, nameOf: (id) => room.remoteParticipants.get(id)?.name || '', youLabel: t(lang, 'you'), nextId: () => ++lineId.current, seen: seenMsg.current },
               );
               if (lines.length) setLines((l) => [...lines, ...l].slice(-199));
             })

@@ -48,7 +48,7 @@ export class HistoryController {
 
   @Get(':code/history')
   list(@Req() req: Req, @Param('code') code: string) {
-    return wrap(this.svc.listForMember(req.user.orgId, req.user.userId, code));
+    return wrap(this.svc.listForMember(req.user.orgId, req.user.userId, req.user.role, code));
   }
 }
 

@@ -26,6 +26,8 @@ export interface HistoryItem {
   enc: boolean;
   payload: string;
   at: string;
+  /** The sender's name as the server knows it (member or guest record), so a restored message never trusts a name from its payload. */
+  name: string | null;
 }
 
 /** The most items kept per meeting and returned in one answer: a runaway client cannot fill the table. */
@@ -43,8 +45,8 @@ export class HistoryService {
     const m = await this.meetingOfMember(orgId, userId, role, code);
     return this.add(orgId, m.id, userId, input, m.manager);
   }
-  async listForMember(orgId: string, userId: string, code: string): Promise<{ items: HistoryItem[] }> {
-    return this.list(orgId, (await this.meetingOfMember(orgId, userId, 'member', code)).id, userId);
+  async listForMember(orgId: string, userId: string, role: string, code: string): Promise<{ items: HistoryItem[] }> {
+    return this.list(orgId, (await this.meetingOfMember(orgId, userId, role, code)).id, userId);
   }
   /** A guest: the claims come from a verified, admitted guest session (GuestService.sessionFor). */
   addForGuest(claims: { sid: string; mid: string; org: string }, input: HistoryInput): Promise<{ id: string }> {
@@ -54,17 +56,27 @@ export class HistoryService {
     return this.list(claims.org, claims.mid, `guest:${claims.sid}`);
   }
 
-  /** The meeting and whether this person manages it (host, co-host or organization admin): only they keep polls and the board. */
+  /**
+   * The meeting and whether this person manages it (host, co-host or organization admin): only they keep polls and the board.
+   * Anyone else must have entered the meeting (a meeting_access row, written when the join token is issued).
+   */
   private async meetingOfMember(orgId: string, userId: string, role: string, code: string): Promise<{ id: string; manager: boolean }> {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'not found');
     return withTenant(this.pool, orgId, async (c) => {
-      const m = await c.query('SELECT id, host_user_id FROM meetings WHERE code = $1', [code]);
+      const m = await c.query(
+        `SELECT id, host_user_id,
+                EXISTS (SELECT 1 FROM meeting_access a WHERE a.meeting_id = meetings.id AND a.user_id = $2) AS entered
+         FROM meetings WHERE code = $1`,
+        [code, userId],
+      );
       if (!m.rows[0]) throw new MeetingError(404, 'not found');
-      const { id, host_user_id } = m.rows[0] as { id: string; host_user_id: string };
+      const { id, host_user_id, entered } = m.rows[0] as { id: string; host_user_id: string; entered: boolean };
       const banned = await c.query('SELECT 1 FROM meeting_bans WHERE meeting_id = $1 AND user_id = $2', [id, userId]);
       if (banned.rowCount) throw new MeetingError(403, 'removed from this meeting');
       const cohost = await c.query('SELECT 1 FROM meeting_cohosts WHERE meeting_id = $1 AND user_id = $2', [id, userId]);
-      return { id, manager: host_user_id === userId || role === 'org_admin' || (cohost.rowCount ?? 0) > 0 };
+      const manager = host_user_id === userId || role === 'org_admin' || (cohost.rowCount ?? 0) > 0;
+      if (!manager && !entered) throw new MeetingError(403, 'join the meeting first');
+      return { id, manager };
     });
   }
 
@@ -95,16 +107,19 @@ export class HistoryService {
     if (!UUID_RE.test(meetingId)) throw new MeetingError(404, 'not found');
     return withTenant(this.pool, orgId, async (c) => {
       const r = await c.query(
-        `SELECT id, seq::int AS seq, kind, sender, recipient, enc, payload, created_at
-         FROM meeting_history
-         WHERE meeting_id = $1 AND (kind <> 'private' OR sender = $2 OR recipient = $2)
-         ORDER BY seq DESC LIMIT ${HISTORY_PAGE}`,
+        `SELECT h.id, h.seq::int AS seq, h.kind, h.sender, h.recipient, h.enc, h.payload, h.created_at,
+                COALESCE(NULLIF(u.display_name, ''), g.display_name) AS name
+         FROM meeting_history h
+         LEFT JOIN users u ON u.id::text = h.sender
+         LEFT JOIN guest_sessions g ON 'guest:' || g.id::text = h.sender
+         WHERE h.meeting_id = $1 AND (h.kind <> 'private' OR h.sender = $2 OR h.recipient = $2)
+         ORDER BY h.seq DESC LIMIT ${HISTORY_PAGE}`,
         [meetingId, identity],
       );
-      type Row = { id: string; seq: number; kind: HistoryKind; sender: string; recipient: string | null; enc: boolean; payload: string; created_at: Date };
+      type Row = { id: string; seq: number; kind: HistoryKind; sender: string; recipient: string | null; enc: boolean; payload: string; created_at: Date; name: string | null };
       const items = (r.rows as Row[])
         .reverse()
-        .map((x) => ({ id: x.id, seq: x.seq, kind: x.kind, sender: x.sender, to: x.recipient, enc: x.enc, payload: x.payload, at: x.created_at.toISOString() }));
+        .map((x) => ({ id: x.id, seq: x.seq, kind: x.kind, sender: x.sender, to: x.recipient, enc: x.enc, payload: x.payload, at: x.created_at.toISOString(), name: x.name }));
       return { items };
     });
   }
