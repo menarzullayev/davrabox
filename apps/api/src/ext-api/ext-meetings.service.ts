@@ -198,12 +198,14 @@ export class ExtMeetingsService {
     });
   }
 
-  /** Deletes a meeting and closes its room. Meetings with shared files are refused: their stored objects would be orphaned. */
+  /** Deletes a meeting and closes its room. Meetings with shared files or recordings are refused: their stored objects would be orphaned. */
   async remove(p: ApiPrincipal, ref: string): Promise<void> {
     const meeting = await withTenant(this.pool, p.orgId, async (c) => {
       const m = await this.byRef(c, ref);
       const files = await c.query('SELECT 1 FROM meeting_files WHERE meeting_id = $1 LIMIT 1', [m.id]);
       if (files.rowCount) throw new ExtError(409, 'the meeting has shared files and cannot be deleted through the API');
+      const recordings = await c.query('SELECT 1 FROM recordings WHERE meeting_id = $1 LIMIT 1', [m.id]);
+      if (recordings.rowCount) throw new ExtError(409, 'the meeting has recordings and cannot be deleted through the API');
       await c.query('DELETE FROM meetings WHERE id = $1', [m.id]);
       await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [p.orgId, p.createdBy, 'ext.meeting.delete', `${m.code} via ${p.prefix}`]);
       return m;

@@ -194,6 +194,19 @@ describe('D2 external endpoints', () => {
     expect(a.rowCount).toBe(1);
   });
 
+  it('refuses 409 to delete a meeting with a recording row; the meeting and the recording stay', async () => {
+    const r = await ext('POST', '/meetings', rw, { title: title('del-rec') });
+    const rec = await owner.query(
+      `INSERT INTO recordings (org_id, meeting_id, status, staging_key, object_key, started_by, ended_at)
+       VALUES ($1, $2, 'ready', 'staging-k', 'object-k', $3, now()) RETURNING id`,
+      [adminA.orgId, r.body.id, adminA.userId],
+    );
+    expect((await ext('DELETE', `/meetings/${r.body.id}`, rw)).status).toBe(409);
+    expect((await ext('GET', `/meetings/${r.body.id}`, rw)).status).toBe(200);
+    const left = await owner.query('SELECT 1 FROM recordings WHERE id = $1', [rec.rows[0].id]);
+    expect(left.rowCount).toBe(1);
+  });
+
   it('lists the users of the key organization only, paginated', async () => {
     const r = await ext('GET', '/users?limit=100', rw);
     expect(r.status).toBe(200);
