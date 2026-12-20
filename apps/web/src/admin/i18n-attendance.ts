@@ -86,4 +86,5 @@ export const attUz = {
   attTimesheetMonth: 'Oy',
   attTimesheetFormat: 'Format',
   attTimesheetDownload: 'Oylik tabelni yuklab olish',
+  attTimesheetPdf: 'PDF (.pdf)',
 } as const;

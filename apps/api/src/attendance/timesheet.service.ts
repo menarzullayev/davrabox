@@ -1,11 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
 import ExcelJS from 'exceljs';
+import PDFDocument from 'pdfkit';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { ATTENDANCE_TIME_ZONE, dayStatus, localDayRange, localTime, type DayEvent, type DayState, type ScheduleDef } from './schedule.js';
 
-export const TIMESHEET_FORMATS = ['csv', 'xlsx'] as const;
+export const TIMESHEET_FORMATS = ['csv', 'xlsx', 'pdf'] as const;
 export type TimesheetFormat = (typeof TIMESHEET_FORMATS)[number];
 
 export interface TimesheetQuery {
@@ -27,6 +30,8 @@ export interface TimesheetRow {
 
 export interface Timesheet {
   organization: string;
+  /** Set when the export is filtered by department. */
+  departmentName: string | null;
   month: string;
   generatedAt: string;
   /** Day-of-month numbers, one per cell. */
@@ -42,7 +47,7 @@ const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 /** Checks the query string of the export. Throws AttendanceError 400 with the reason. */
 export function parseTimesheetQuery(month: unknown, format: unknown, departmentId: unknown): TimesheetQuery {
   if (typeof month !== 'string' || !MONTH_RE.test(month)) throw new AttendanceError(400, 'month must be YYYY-MM');
-  if (typeof format !== 'string' || !(TIMESHEET_FORMATS as readonly string[]).includes(format)) throw new AttendanceError(400, 'format must be csv or xlsx');
+  if (typeof format !== 'string' || !(TIMESHEET_FORMATS as readonly string[]).includes(format)) throw new AttendanceError(400, 'format must be csv, xlsx or pdf');
   if (departmentId !== undefined && (typeof departmentId !== 'string' || !UUID_RE.test(departmentId))) throw new AttendanceError(400, 'departmentId must be a UUID');
   return { month, format: format as TimesheetFormat, departmentId: (departmentId as string | undefined) ?? null };
 }
@@ -113,6 +118,89 @@ export async function toXlsx(t: Timesheet): Promise<Buffer> {
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
+// DejaVu Sans covers Latin (incl. U+2018 for o‘ / g‘) and Cyrillic; pdfkit embeds the used glyphs as a subset.
+const require = createRequire(import.meta.url);
+const PDF_FONT = join(dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf', 'DejaVuSans.ttf');
+const PDF_MARGIN = 14;
+const PDF_NAME_W = 115;
+const PDF_DEPT_W = 85;
+const PDF_TOTAL_W = 40;
+const PDF_HEAD_H = 26;
+const PDF_ROW_H = 15;
+const PDF_FOOT_H = 24;
+
+/** A4 landscape PDF of the same sheet the CSV and XLSX use. Text is drawn by pdfkit, so no HTML or layout engine is involved. */
+export function toPdf(t: Timesheet): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: PDF_MARGIN, bufferPages: true, info: { Title: `Timesheet ${t.month}` } });
+    const chunks: Buffer[] = [];
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    doc.font(PDF_FONT);
+
+    const width = doc.page.width;
+    const height = doc.page.height;
+    const dayW = (width - 2 * PDF_MARGIN - PDF_NAME_W - PDF_DEPT_W - 4 * PDF_TOTAL_W) / t.days.length;
+    const totals = ['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours'];
+    // Column i: 0 employee, 1 department, then one per day, then the four totals.
+    const widths = [PDF_NAME_W, PDF_DEPT_W, ...t.days.map(() => dayW), ...totals.map(() => PDF_TOTAL_W)];
+    const xs = widths.reduce<number[]>((acc, w, i) => [...acc, i === 0 ? PDF_MARGIN : acc[i - 1]! + widths[i - 1]!], []);
+    const limit = height - PDF_MARGIN - PDF_FOOT_H;
+
+    const cell = (text: string, i: number, y: number, h: number, align: 'left' | 'center' | 'right', size: number, pad = 2) =>
+      doc.fontSize(size).text(text, xs[i]! + pad, y + 2, { width: widths[i]! - 2 * pad, height: h - 4, align, ellipsis: true });
+
+    const headerRow = (y: number) => {
+      doc.rect(PDF_MARGIN, y, width - 2 * PDF_MARGIN, PDF_HEAD_H).fill('#e5e7eb').fillColor('#000');
+      const labels = ['Employee', 'Department', ...t.days.map(String), ...totals];
+      labels.forEach((label, i) => cell(label, i, y, PDF_HEAD_H, i < 2 ? 'left' : 'center', 6.5));
+    };
+
+    const bodyRow = (values: string[], y: number) => {
+      values.forEach((v, i) => (i >= 2 && i < 2 + t.days.length ? cell(v, i, y, PDF_ROW_H, 'center', 6.5, 0.5) : cell(v, i, y, PDF_ROW_H, i < 2 ? 'left' : 'center', 7)));
+      doc.moveTo(PDF_MARGIN, y + PDF_ROW_H).lineTo(width - PDF_MARGIN, y + PDF_ROW_H).lineWidth(0.3).stroke('#9ca3af');
+    };
+
+    // Title block on the first page only; the table header repeats on every page.
+    doc.fontSize(11).text('Attendance timesheet', PDF_MARGIN, PDF_MARGIN, { lineBreak: false });
+    const info = [`Organization: ${t.organization}`, `Month: ${t.month}`, `Generated at: ${t.generatedAt}`, ...(t.departmentName ? [`Department: ${t.departmentName}`] : [])];
+    doc.fontSize(8);
+    info.forEach((line, i) => doc.text(line, PDF_MARGIN, PDF_MARGIN + 18 + i * 11, { lineBreak: false }));
+    const legendY = PDF_MARGIN + 18 + info.length * 11;
+    doc.fontSize(7).text(
+      'Codes: P present, L late, E left early, A absent, U check-in without check-out, - day off or not scheduled, 3-letter code = approved absence type. Worked and overtime hours exclude the lunch break.',
+      PDF_MARGIN,
+      legendY,
+      { width: width - 2 * PDF_MARGIN },
+    );
+    let y = legendY + 20; // room for a legend that wraps to two lines
+
+    headerRow(y);
+    y += PDF_HEAD_H;
+    for (const r of t.rows) {
+      if (y + PDF_ROW_H > limit) {
+        doc.addPage();
+        y = PDF_MARGIN;
+        headerRow(y);
+        y += PDF_HEAD_H;
+      }
+      bodyRow([r.employee, r.department, ...r.cells, String(r.workedHours), String(r.lateMinutes), String(r.absentDays), String(r.overtimeHours)], y);
+      y += PDF_ROW_H;
+    }
+
+    // Page numbers after all pages exist (bufferPages), so the total is known.
+    const range = doc.bufferedPageRange();
+    // No width option: with one, pdfkit wraps the footer and can add a page after the last one.
+    for (let p = range.start; p < range.start + range.count; p++) {
+      doc.switchToPage(p);
+      const label = `Page ${p + 1} of ${range.count}`;
+      doc.fontSize(7).text(label, width - PDF_MARGIN - doc.widthOfString(label), height - PDF_MARGIN - 8, { lineBreak: false });
+    }
+    doc.end();
+  });
+}
+
 export class TimesheetService {
   constructor(private readonly pool: Pool) {}
 
@@ -130,6 +218,7 @@ export class TimesheetService {
     const from = localDayRange(dates[0]!).from;
     const to = localDayRange(dates[dates.length - 1]!).to;
     const org = (await c.query('SELECT name FROM organizations WHERE id = $1', [orgId])).rows[0];
+    const departmentName = q.departmentId ? ((await c.query('SELECT name FROM departments WHERE id = $1', [q.departmentId])).rows[0]?.name ?? null) : null;
 
     const schedules = new Map<string, ScheduleDef>();
     for (const r of (await c.query('SELECT * FROM attendance_schedules')).rows) schedules.set(r.id, toDef(r));
@@ -205,6 +294,7 @@ export class TimesheetService {
 
     return {
       organization: org?.name ?? '',
+      departmentName,
       month: q.month,
       generatedAt: new Date().toISOString(),
       days: dates.map((d) => Number(d.slice(8))),
