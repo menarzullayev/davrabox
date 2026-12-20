@@ -7,6 +7,7 @@ import { KeyResolver, KeyUnavailableError } from '../byok/key-resolver.js';
 import type { RateLimiter } from '../rate-limit/limiter.js';
 import type { FaceVerifier } from './face-client.js';
 import { AttendanceError, imageMime } from './attendance.service.js';
+import { ipAllowed } from './ip-allow.js';
 import { eventStatus, localDayRange, localTime, resolveScheduleForDay, type EventStatus, type ScheduleDef } from './schedule.js';
 import { CHALLENGE_ITEMS, MAX_FRAME_BYTES } from './schemas.js';
 import type { AttendanceStore } from './store.js';
@@ -33,7 +34,7 @@ export interface CheckinInput {
 }
 
 type Row = Record<string, any>;
-const refuse = (status: number, code: string, extra?: Record<string, unknown>) => new AttendanceError(status, code, { code, ...extra });
+export const refuse = (status: number, code: string, extra?: Record<string, unknown>) => new AttendanceError(status, code, { code, ...extra });
 
 /** Great-circle distance in metres. */
 export function haversineM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -42,7 +43,52 @@ export function haversineM(a: { lat: number; lng: number }, b: { lat: number; ln
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-const toDef = (r: Row | undefined): ScheduleDef | null => (r ? { weekly: r.weekly, lunchStart: r.lunch_start, lunchEnd: r.lunch_end, graceMinutes: r.grace_minutes } : null);
+export const toDef = (r: Row | undefined): ScheduleDef | null => (r ? { weekly: r.weekly, lunchStart: r.lunch_start, lunchEnd: r.lunch_end, graceMinutes: r.grace_minutes } : null);
+
+/** A random head-pose sequence: always starts with the front view, then two more that differ from their predecessor. */
+export function randomChallengeItems(): string[] {
+  const items: string[] = ['front'];
+  const sides = CHALLENGE_ITEMS.filter((x) => x !== 'front');
+  items.push(sides[randomInt(sides.length)]!);
+  const rest = CHALLENGE_ITEMS.filter((x) => x !== items[1]);
+  items.push(rest[randomInt(rest.length)]!);
+  return items;
+}
+
+/** Every frame is checked (count, size, image type) before anything is sent anywhere. */
+export function checkFrames(frames: string[], items: string[]): Buffer[] {
+  if (frames.length !== items.length) throw refuse(400, 'frame_count');
+  const bytes = frames.map((f) => Buffer.from(f, 'base64'));
+  if (bytes.some((b) => b.length > MAX_FRAME_BYTES || !imageMime(b))) throw refuse(400, 'bad_frame');
+  return bytes;
+}
+
+/** Opens the sealed reference embeddings of the given photo rows (the organization's key, or its BYOK key). */
+export async function openEmbeddings(keys: KeyResolver, orgId: string, photos: Row[]): Promise<number[][]> {
+  try {
+    const wrappers = new Map<string, KeyWrapper>();
+    const out: number[][] = [];
+    for (const p of photos) {
+      const k = (p.kek_id ?? '') as string;
+      if (!wrappers.has(k)) wrappers.set(k, await keys.wrapperForRead(orgId, p.kek_id));
+      const raw = await openWith(wrappers.get(k)!, `${p.id}:emb`, p.embedding_enc, p.embedding_wrapped_key);
+      out.push(Array.from(new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))));
+    }
+    return out;
+  } catch (e) {
+    if (e instanceof KeyUnavailableError) throw new AttendanceError(e.status, e.message, { code: 'key_unavailable' });
+    throw refuse(500, 'reference_unreadable');
+  }
+}
+
+/** The schedule definitions that apply to an employee: their own and their department's. */
+export async function employeeSchedules(c: PoolClient, e: { scheduleId: string | null; departmentId: string | null }) {
+  const own = e.scheduleId ? toDef((await c.query('SELECT * FROM attendance_schedules WHERE id = $1', [e.scheduleId])).rows[0]) : null;
+  const dept = e.departmentId
+    ? toDef((await c.query('SELECT s.* FROM attendance_schedules s JOIN attendance_department_schedules d ON d.schedule_id = s.id WHERE d.department_id = $1', [e.departmentId])).rows[0])
+    : null;
+  return { own, dept };
+}
 
 /** Employee-side attendance: today's state, single-use challenges and the check-in itself. The server decides everything. */
 export class CheckinService {
@@ -63,17 +109,12 @@ export class CheckinService {
   }
 
   private async settings(c: PoolClient) {
-    const x = (await c.query('SELECT face_required, computer_checkin FROM attendance_settings')).rows[0];
-    return { faceRequired: (x?.face_required ?? true) as boolean, computerAllowed: (x?.computer_checkin ?? false) as boolean };
+    const x = (await c.query('SELECT face_required, computer_checkin, office_cidrs::text[] AS office_cidrs FROM attendance_settings')).rows[0];
+    return { faceRequired: (x?.face_required ?? true) as boolean, computerAllowed: (x?.computer_checkin ?? false) as boolean, officeCidrs: (x?.office_cidrs ?? []) as string[] };
   }
 
-  /** The schedule definitions that apply to the employee: their own and their department's. */
-  private async schedules(c: PoolClient, e: { scheduleId: string | null; departmentId: string | null }) {
-    const own = e.scheduleId ? toDef((await c.query('SELECT * FROM attendance_schedules WHERE id = $1', [e.scheduleId])).rows[0]) : null;
-    const dept = e.departmentId
-      ? toDef((await c.query('SELECT s.* FROM attendance_schedules s JOIN attendance_department_schedules d ON d.schedule_id = s.id WHERE d.department_id = $1', [e.departmentId])).rows[0])
-      : null;
-    return { own, dept };
+  private schedules(c: PoolClient, e: { scheduleId: string | null; departmentId: string | null }) {
+    return employeeSchedules(c, e);
   }
 
   private audit(c: PoolClient, a: AuthedUser, action: string, target: string) {
@@ -102,14 +143,9 @@ export class CheckinService {
     });
   }
 
-  /** A random head-pose sequence: always starts with the front view, then two more that differ from their predecessor. */
   async challenge(a: AuthedUser) {
     if (!(await this.deps.challengeLimiter.hit(a.userId)).allowed) throw refuse(429, 'rate_limited');
-    const items: string[] = ['front'];
-    const sides = CHALLENGE_ITEMS.filter((x) => x !== 'front');
-    items.push(sides[randomInt(sides.length)]!);
-    const rest = CHALLENGE_ITEMS.filter((x) => x !== items[1]);
-    items.push(rest[randomInt(rest.length)]!);
+    const items = randomChallengeItems();
     const expiresAt = new Date(this.now().getTime() + CHALLENGE_TTL_MS);
     return withTenant(this.pool, a.orgId, async (c) => {
       const e = await this.employee(c, a);
@@ -143,7 +179,10 @@ export class CheckinService {
       const emp = await this.employee(c, a);
       seen(emp.id);
       const s = await this.settings(c);
-      if (i.location.source === 'desktop' && !s.computerAllowed) throw refuse(403, 'computer_not_allowed');
+      if (i.location.source === 'desktop') {
+        if (!s.computerAllowed) throw refuse(403, 'computer_not_allowed');
+        if (!ipAllowed(meta.ip, s.officeCidrs)) throw refuse(403, 'ip_not_allowed');
+      }
       if (i.location.mock === true) throw refuse(403, 'mock_location');
       if (i.location.accuracy_m > MAX_ACCURACY_M) throw refuse(422, 'low_accuracy', { accuracyM: Math.round(i.location.accuracy_m), maxM: MAX_ACCURACY_M });
 
@@ -170,28 +209,13 @@ export class CheckinService {
     });
 
     // The challenge is spent from here on. Every frame is checked before anything is sent anywhere.
-    if (i.frames.length !== gate.items.length) throw refuse(400, 'frame_count');
-    const bytes = i.frames.map((f) => Buffer.from(f, 'base64'));
-    if (bytes.some((b) => b.length > MAX_FRAME_BYTES || !imageMime(b))) throw refuse(400, 'bad_frame');
+    const bytes = checkFrames(i.frames, gate.items);
 
     let faceScore: number | null = null;
     let liveness: boolean | null = null;
     if (gate.faceRequired) {
       if (!gate.photos.length) throw refuse(409, 'no_reference_photo');
-      let references: number[][];
-      try {
-        const wrappers = new Map<string, KeyWrapper>();
-        references = [];
-        for (const p of gate.photos) {
-          const k = (p.kek_id ?? '') as string;
-          if (!wrappers.has(k)) wrappers.set(k, await keys.wrapperForRead(a.orgId, p.kek_id));
-          const raw = await openWith(wrappers.get(k)!, `${p.id}:emb`, p.embedding_enc, p.embedding_wrapped_key);
-          references.push(Array.from(new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))));
-        }
-      } catch (e) {
-        if (e instanceof KeyUnavailableError) throw new AttendanceError(e.status, e.message, { code: 'key_unavailable' });
-        throw refuse(500, 'reference_unreadable');
-      }
+      const references = await openEmbeddings(keys, a.orgId, gate.photos);
       let res;
       try {
         res = await this.deps.faces.verify({ frames: i.frames, challenge: gate.items, references });
@@ -200,6 +224,7 @@ export class CheckinService {
       }
       faceScore = res.score;
       liveness = res.liveness.active;
+      if (res.decision === 'accept' && res.antiSpoof?.live === false) throw refuse(422, 'liveness_failed');
       if (res.decision !== 'accept') {
         const code = res.reasons.some((r) => /:(no_face|many_faces|low_quality)$/.test(r)) || res.reasons.includes('invalid_input') ? 'face_quality' : !res.match ? 'face_mismatch' : 'liveness_failed';
         throw refuse(422, code);

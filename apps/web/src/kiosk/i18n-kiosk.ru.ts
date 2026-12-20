@@ -1,0 +1,33 @@
+// Russian strings of i18n-kiosk.ts, loaded only when that language is chosen (see loadLang in i18n.ts).
+import type { kioUz } from './i18n-kiosk';
+
+export const kioRu: Record<keyof typeof kioUz, string> = {
+  kioTitle: 'Киоск учёта посещаемости',
+  kioLoading: 'Загрузка…',
+  kioPairTitle: 'Подключение киоска',
+  kioPairLead: 'Администратор добавляет киоск в разделе «Посещаемость» и получает одноразовый код. Введите его здесь.',
+  kioCode: 'Код подключения',
+  kioPair: 'Подключить',
+  kioPairBad: 'Код неверный, уже использован или истёк. Попросите у администратора новый киоск.',
+  kioPairRate: 'Слишком много попыток. Повторите через минуту.',
+  kioRevoked: 'Доступ этого киоска отозван. Чтобы подключить его снова, возьмите новый код у администратора.',
+  kioOffline: 'Нет связи с сервером. Повторите, когда она восстановится.',
+  kioRetry: 'Повторить',
+  kioZone: 'Зона',
+  kioChoose: 'Выберите, что отметить',
+  kioIn: 'Я пришёл',
+  kioOut: 'Я ухожу',
+  kioStepChallenge: 'Подготовка проверки…',
+  kioStepCamera: 'Открываем камеру…',
+  kioStepSending: 'Проверяем…',
+  kioWelcomeIn: 'Добро пожаловать, {name}!',
+  kioWelcomeOut: 'До свидания, {name}!',
+  kioRecorded: 'Записано',
+  kioConfirmTitle: 'Кто вы?',
+  kioConfirmLead: 'Лицо не удалось распознать уверенно. Выберите себя.',
+  kioConfirmNone: 'Это не я',
+  kioErrExpired: 'Время вышло. Начните заново.',
+  kioErrEmpty: 'На этом киоске ни у кого пока нет эталонного фото. Обратитесь к администратору.',
+  kioErrBusy: 'Киоск занят. Повторите через минуту.',
+  kioLang: 'Язык',
+};

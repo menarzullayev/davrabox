@@ -360,6 +360,27 @@ export interface AttSettings {
   /** null = keep check-in photos until they are deleted. */
   photoRetentionDays: number | null;
   computerCheckin: boolean;
+  /** Office networks (CIDR) from which a computer check-in is accepted. */
+  officeCidrs: string[];
+}
+export interface AttKiosk {
+  id: string;
+  name: string;
+  zoneId: string;
+  zoneName: string;
+  state: 'waiting' | 'paired' | 'expired' | 'revoked';
+  pairedAt: string | null;
+  lastSeenAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+export interface AttKioskCreated {
+  id: string;
+  name: string;
+  zoneId: string;
+  /** Shown once, here only: the server keeps a hash. */
+  pairingCode: string;
+  pairingExpiresAt: string;
 }
 
 /** The attendance admin calls; a separate factory so the main client stays readable. */
@@ -369,7 +390,6 @@ export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?
   return {
     listEmployees: () => call<{ items: AttEmployee[] }>('/employees'),
     addMember: (userId: string) => call<AttEmployee>('/employees', { method: 'POST', body: { userId } }),
-    addAccountless: (displayName: string) => call<AttEmployee>('/employees', { method: 'POST', body: { displayName } }),
     updateEmployee: (id: string, body: Partial<Pick<AttEmployee, 'departmentId' | 'scheduleId' | 'remoteAllowed' | 'active'>>) =>
       call<AttEmployee>(`/employees/${enc(id)}`, { method: 'PUT', body }),
     deleteEmployee: (id: string) => call<{ ok: true }>(`/employees/${enc(id)}`, { method: 'DELETE' }),
@@ -404,6 +424,10 @@ export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?
     listManagers: () => call<{ items: Array<{ departmentId: string; userId: string; name: string }> }>('/department-managers'),
     addManager: (departmentId: string, userId: string) => call<{ departmentId: string; userId: string }>('/department-managers', { method: 'POST', body: { departmentId, userId } }),
     removeManager: (departmentId: string, userId: string) => call<{ ok: true }>(`/department-managers/${enc(departmentId)}/${enc(userId)}`, { method: 'DELETE' }),
+    listKiosks: () => call<{ items: AttKiosk[] }>('/kiosks'),
+    createKiosk: (name: string, zoneId: string) => call<AttKioskCreated>('/kiosks', { method: 'POST', body: { name, zoneId } }),
+    revokeKiosk: (id: string) => call<{ ok: true }>(`/kiosks/${enc(id)}/revoke`, { method: 'POST' }),
+    deleteKiosk: (id: string) => call<{ ok: true }>(`/kiosks/${enc(id)}`, { method: 'DELETE' }),
     getSettings: () => call<AttSettings>('/settings'),
     putSettings: (s: AttSettings) => call<AttSettings>('/settings', { method: 'PUT', body: s }),
   };

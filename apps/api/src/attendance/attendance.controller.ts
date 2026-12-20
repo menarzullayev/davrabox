@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AuthGuard, type AuthedUser } from '../auth/auth.guard.js';
 import { AdminGuard } from '../admin/admin.controller.js';
 import { AttendanceError, AttendanceService, MAX_PHOTO_BYTES } from './attendance.service.js';
-import { absenceTypeSchema, consentSchema, departmentScheduleSchema, employeeCreateSchema, employeeUpdateSchema, scheduleSchema, settingsSchema, zoneSchema } from './schemas.js';
+import { absenceTypeSchema, consentSchema, departmentScheduleSchema, employeeCreateSchema, employeeUpdateSchema, kioskCreateSchema, scheduleSchema, settingsSchema, zoneSchema } from './schemas.js';
 
 export const ATTENDANCE = Symbol('ATTENDANCE');
 
@@ -168,6 +168,25 @@ export class AttendanceController {
   @HttpCode(200)
   deleteAbsenceType(@Req() req: Request, @Param('id') id: string) {
     return wrap(this.svc.deleteAbsenceType(req.user, id));
+  }
+
+  @Get('kiosks')
+  listKiosks(@Req() req: Request) {
+    return wrap(this.svc.listKiosks(req.user));
+  }
+  @Post('kiosks')
+  createKiosk(@Req() req: Request, @Body() body: unknown) {
+    return wrap(this.svc.createKiosk(req.user, parse(kioskCreateSchema, body)));
+  }
+  @Post('kiosks/:id/revoke')
+  @HttpCode(200)
+  revokeKiosk(@Req() req: Request, @Param('id') id: string) {
+    return wrap(this.svc.revokeKiosk(req.user, id));
+  }
+  @Delete('kiosks/:id')
+  @HttpCode(200)
+  deleteKiosk(@Req() req: Request, @Param('id') id: string) {
+    return wrap(this.svc.deleteKiosk(req.user, id));
   }
 
   @Get('settings')

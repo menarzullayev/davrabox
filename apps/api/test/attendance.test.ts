@@ -108,7 +108,7 @@ describe('access control', () => {
   const nil = '00000000-0000-4000-8000-000000000000';
   const routes: Array<[string, string, unknown?]> = [
     ['GET', '/employees'],
-    ['POST', '/employees', { displayName: 'X' }],
+    ['POST', '/employees', { userId: nil }],
     ['PUT', `/employees/${nil}`, { active: false }],
     ['DELETE', `/employees/${nil}`],
     ['GET', `/employees/${nil}/photos`],
@@ -122,7 +122,7 @@ describe('access control', () => {
     ['GET', '/absence-types'],
     ['POST', '/absence-types', { name: 'Sick' }],
     ['GET', '/settings'],
-    ['PUT', '/settings', { faceRequired: true, photoRetentionDays: null, computerCheckin: false }],
+    ['PUT', '/settings', { faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] }],
   ];
   it.each(routes)('a member gets 403 and nobody gets in without a token: %s %s', async (m, p, b) => {
     expect((await api(m, p, memberA.token, b)).status).toBe(403);
@@ -135,17 +135,20 @@ describe('access control', () => {
 });
 
 describe('employees', () => {
-  it('adds a member and an accountless employee, rejects duplicates and bad input', async () => {
+  it('adds a member, refuses accountless employees, rejects duplicates and bad input', async () => {
     const dept = (await owner.query('INSERT INTO departments (org_id, name) VALUES ($1, $2) RETURNING id', [adminA.orgId, `HR-${sfx}`])).rows[0].id;
     const m = await api('POST', '/employees', adminA.token, { userId: memberA.userId, departmentId: dept, remoteAllowed: true });
     expect(m.status).toBe(201);
     expect(m.body).toMatchObject({ userId: memberA.userId, departmentId: dept, remoteAllowed: true, active: true, displayName: `mema-${sfx}` });
     expect((await api('POST', '/employees', adminA.token, { userId: memberA.userId })).status).toBe(409);
-    const k = await api('POST', '/employees', adminA.token, { displayName: 'Kiosk Person' });
-    expect(k.body).toMatchObject({ userId: null, displayName: 'Kiosk Person' });
+    // Decision 166: no employee without an account, whatever the body says.
+    expect((await api('POST', '/employees', adminA.token, { displayName: 'Kiosk Person' })).status).toBe(400);
     expect((await api('POST', '/employees', adminA.token, { userId: memberA.userId, displayName: 'both' })).status).toBe(400);
     expect((await api('POST', '/employees', adminA.token, {})).status).toBe(400);
-    expect((await api('POST', '/employees', adminA.token, { displayName: 'x', departmentId: nilUuid })).status).toBe(404);
+    expect((await owner.query("SELECT 1 FROM attendance_employees WHERE org_id = $1 AND user_id IS NULL", [adminA.orgId])).rowCount).toBe(0);
+    expect((await api('POST', '/employees', adminA.token, { userId: memberA.userId, departmentId: nilUuid })).status).toBe(404);
+    const second = await mkUser(slugA, `memb2-${sfx}`, 'member');
+    const k = await api('POST', '/employees', adminA.token, { userId: second.userId });
     expect((await api('POST', '/employees', adminA.token, { userId: adminB.userId })).status).toBe(404); // another organization's user
     const u = await api('PUT', `/employees/${k.body.id}`, adminA.token, { active: false, remoteAllowed: true });
     expect(u.body).toMatchObject({ active: false, remoteAllowed: true });
@@ -163,7 +166,8 @@ const nilUuid = '00000000-0000-4000-8000-000000000000';
 describe('photos', () => {
   let emp: string;
   beforeAll(async () => {
-    emp = (await api('POST', '/employees', adminA.token, { displayName: 'Photo Person' })).body.id;
+    const person = await mkUser(slugA, `photo-${sfx}`, 'member');
+    emp = (await api('POST', '/employees', adminA.token, { userId: person.userId })).body.id;
   });
 
   it('stores the photo and its embedding encrypted; the view endpoint decrypts it (no-store)', async () => {
@@ -289,7 +293,8 @@ describe('zones, schedules, absence types, settings', () => {
     expect(s.status).toBe(201);
     expect(s.body).toMatchObject({ lunchStart: '13:00', graceMinutes: 10 });
     const dept = (await owner.query('INSERT INTO departments (org_id, name) VALUES ($1, $2) RETURNING id', [adminA.orgId, `Ops-${sfx}`])).rows[0].id;
-    const emp = (await api('POST', '/employees', adminA.token, { displayName: 'Sched Person', scheduleId: s.body.id })).body;
+    const person = await mkUser(slugA, `sched-${sfx}`, 'member');
+    const emp = (await api('POST', '/employees', adminA.token, { userId: person.userId, scheduleId: s.body.id })).body;
     expect(emp.scheduleId).toBe(s.body.id);
     expect((await api('PUT', `/department-schedules/${dept}`, adminA.token, { scheduleId: s.body.id })).status).toBe(200);
     expect((await api('GET', '/schedules', adminA.token)).body.departments).toEqual([{ departmentId: dept, scheduleId: s.body.id }]);
@@ -313,19 +318,24 @@ describe('zones, schedules, absence types, settings', () => {
   });
 
   it('settings: defaults, update, validation', async () => {
-    expect((await api('GET', '/settings', adminB.token)).body).toEqual({ faceRequired: true, photoRetentionDays: null, computerCheckin: false });
-    expect((await api('PUT', '/settings', adminB.token, { faceRequired: false, photoRetentionDays: 30, computerCheckin: true })).status).toBe(200);
-    expect((await api('GET', '/settings', adminB.token)).body).toEqual({ faceRequired: false, photoRetentionDays: 30, computerCheckin: true });
-    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: null, computerCheckin: false })).status).toBe(200);
-    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: 0, computerCheckin: false })).status).toBe(400);
+    expect((await api('GET', '/settings', adminB.token)).body).toEqual({ faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] });
+    expect((await api('PUT', '/settings', adminB.token, { faceRequired: false, photoRetentionDays: 30, computerCheckin: true, officeCidrs: ['203.0.113.0/24', '2001:db8::/32'] })).status).toBe(200);
+    expect((await api('GET', '/settings', adminB.token)).body).toEqual({ faceRequired: false, photoRetentionDays: 30, computerCheckin: true, officeCidrs: ['203.0.113.0/24', '2001:db8::/32'] });
+    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] })).status).toBe(200);
+    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: 0, computerCheckin: false, officeCidrs: [] })).status).toBe(400);
     expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, computerCheckin: false })).status).toBe(400);
+    // Networks: a bare address, a bad prefix, text, host bits set and more than 50 are all refused.
+    for (const bad of ['203.0.113.7', '10.0.0.0/33', 'office', '10.0.0.5/8', '::/129']) {
+      expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: null, computerCheckin: true, officeCidrs: [bad] })).status, bad).toBe(400);
+    }
+    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: null, computerCheckin: true, officeCidrs: Array.from({ length: 51 }, (_, n) => `10.${n}.0.0/16`) })).status).toBe(400);
     expect((await api('GET', '/settings', adminA.token)).body.faceRequired).toBe(true); // org A is untouched by org B's writes
     expect((await actions(adminB.orgId)).map((a) => a.action)).toContain('attendance.settings.update');
   });
 });
 
 describe('row-level security (davra_app, no org set / another org)', () => {
-  const tables = ['attendance_settings', 'attendance_schedules', 'attendance_department_schedules', 'attendance_zones', 'attendance_absence_types', 'attendance_employees', 'attendance_photos', 'attendance_checkins', 'attendance_requests'];
+  const tables = ['attendance_settings', 'attendance_schedules', 'attendance_department_schedules', 'attendance_zones', 'attendance_absence_types', 'attendance_employees', 'attendance_photos', 'attendance_checkins', 'attendance_requests', 'attendance_kiosks', 'attendance_kiosk_confirmations'];
   it('is enabled and forced on every table', async () => {
     const r = await owner.query('SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = ANY($1)', [tables]);
     expect(r.rowCount).toBe(tables.length);

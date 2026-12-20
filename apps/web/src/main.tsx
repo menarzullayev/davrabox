@@ -5,7 +5,7 @@ import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadLang } from './i18n';
 import { getPrefs } from './prefs/store';
-import { isHelpPath, isJoinOrgPath, isKnownPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyAdminRedirect, legacyJoinRedirect } from './routes';
+import { isHelpPath, isJoinOrgPath, isKioskPath, isKnownPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyAdminRedirect, legacyJoinRedirect } from './routes';
 import '@davrabox/design-tokens/tokens.css';
 import './fonts.css';
 import './styles.css';
@@ -59,6 +59,9 @@ const JoinOrg = lazy(() => import('./landing/JoinOrg'));
 const PrivacyPage = lazy(() => import('./privacy/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 // /help: the help centre (FAQ, guides, help assistant), a lazy chunk of its own like the legal pages.
 const HelpPage = lazy(() => import('./help/HelpPage'));
+// /kiosk: the office check-in kiosk (a paired device, no user sign-in), a lazy chunk of its own.
+const KioskPage = lazy(() => import('./kiosk/KioskPage'));
+const isKiosk = isKioskPath(location.pathname);
 const isHelp = isHelpPath(location.pathname);
 const legalKind = isPrivacyPath(location.pathname) ? 'privacy' : isTermsPath(location.pathname) ? 'terms' : null;
 const isLanding = !legacy && isLandingPath(location.pathname);
@@ -92,6 +95,10 @@ const mount = () =>
     ) : isLab && Lab ? (
       <Suspense fallback={null}>
         <Lab />
+      </Suspense>
+    ) : isKiosk ? (
+      <Suspense fallback={<BootScreen />}>
+        <KioskPage />
       </Suspense>
     ) : isHelp ? (
       <Suspense fallback={<BootScreen />}>

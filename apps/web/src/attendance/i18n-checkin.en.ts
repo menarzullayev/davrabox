@@ -51,5 +51,6 @@ export const chkEn: Record<keyof typeof chkUz, string> = {
   chkErrRate: 'Too many attempts. Try again in a minute.',
   chkErrStorage: 'The storage service is not available right now. Try again in a moment.',
   chkErrFrames: 'The pictures were not accepted. Start again.',
+  chkErrNetwork: 'Checking in from a computer works only on the office network. Connect to the office Wi-Fi or use your phone.',
   chkErrGeneric: 'Could not record this. Try again.',
 };

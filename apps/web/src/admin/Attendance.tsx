@@ -2,16 +2,26 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key } from '../i18n';
 import { Button, Checkbox, Select, Tabs, TextField } from '../ui';
-import type { AdminUser, AttAbsenceType, AttEmployee, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
+import type { AdminUser, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
 import { saveBlob } from './download';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
-const TABS = ['employees', 'zones', 'schedules', 'absence', 'managers', 'settings'] as const;
+const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'managers', 'settings'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL = { employees: 'attTabEmployees', zones: 'attTabZones', schedules: 'attTabSchedules', absence: 'attTabAbsence', managers: 'attTabManagers', settings: 'attTabSettings' } as const;
+const TAB_LABEL = { employees: 'attTabEmployees', zones: 'attTabZones', kiosks: 'attTabKiosks', schedules: 'attTabSchedules', absence: 'attTabAbsence', managers: 'attTabManagers', settings: 'attTabSettings' } as const;
 /** The consent text the admin confirms for the employee; stored with every photo so a later text change can be told apart. */
 export const CONSENT_VERSION = 'v1';
 const NONE = '';
+
+/** "203.0.113.0/24", "2001:db8::/32": an address and a prefix (the server checks it again and refuses host bits set to the right of the mask). */
+export function isCidr(s: string): boolean {
+  const m = /^([0-9a-fA-F:.]+)\/(\d{1,3})$/.exec(s);
+  if (!m) return false;
+  const bits = Number(m[2]);
+  if (m[1]!.includes(':')) return bits <= 128 && /^[0-9a-fA-F:]*:[0-9a-fA-F:]*$/.test(m[1]!);
+  const o = m[1]!.split('.');
+  return bits <= 32 && o.length === 4 && o.every((x) => /^\d{1,3}$/.test(x) && Number(x) <= 255);
+}
 
 export function zoneInputError(z: { lat: number; lng: number; radiusM: number }): boolean {
   return !(Number.isFinite(z.lat) && Number.isFinite(z.lng) && z.lat >= -90 && z.lat <= 90 && z.lng >= -180 && z.lng <= 180 && Number.isInteger(z.radiusM) && z.radiusM >= 20 && z.radiusM <= 5000);
@@ -77,7 +87,7 @@ function TimesheetDownload() {
 }
 
 function panelOf(id: Tab) {
-  return id === 'employees' ? <Employees /> : id === 'zones' ? <Zones /> : id === 'schedules' ? <Schedules /> : id === 'absence' ? <Absence /> : id === 'managers' ? <Managers /> : <Settings />;
+  return id === 'employees' ? <Employees /> : id === 'zones' ? <Zones /> : id === 'kiosks' ? <Kiosks /> : id === 'schedules' ? <Schedules /> : id === 'absence' ? <Absence /> : id === 'managers' ? <Managers /> : <Settings />;
 }
 
 /** Shared by the tabs: load once, keep the error, reload on demand. */
@@ -111,7 +121,6 @@ function Employees() {
   });
   const [notice, setNotice] = useState('');
   const [member, setMember] = useState(NONE);
-  const [name, setName] = useState('');
   const [photosOf, setPhotosOf] = useState<AttEmployee | null>(null);
   const [removing, setRemoving] = useState<AttEmployee | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,17 +151,6 @@ function Employees() {
         </Select>
         <Button variant="primary" disabled={!member || busy} data-testid="att-add-member" onClick={() => void run(async () => { const e = await a.addMember(member); setMember(NONE); setNotice(tf(lang, 'attAdded', { name: e.displayName })); })}>{t(lang, 'attAddMember')}</Button>
       </div>
-      <form
-        className="row toolbar"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const n = name.trim();
-          if (n) void run(async () => { const x = await a.addAccountless(n); setName(''); setNotice(tf(lang, 'attAdded', { name: x.displayName })); });
-        }}
-      >
-        <TextField label={t(lang, 'attAccountlessName')} required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-accountless-name" />
-        <Button type="submit" variant="primary" disabled={busy} data-testid="att-add-accountless">{t(lang, 'attAddAccountless')}</Button>
-      </form>
       <Status text={notice} />
       <ErrorBox text={emps.err} />
       {d === null && !emps.err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
@@ -572,6 +570,112 @@ function Managers() {
   );
 }
 
+// ---- Kiosks ------------------------------------------------------------------------------------------------------
+
+const KIOSK_STATE = { waiting: 'attKioskStateWaiting', paired: 'attKioskStatePaired', expired: 'attKioskStateExpired', revoked: 'attKioskStateRevoked' } as const;
+
+function Kiosks() {
+  const { client, lang, report } = useAdmin();
+  const a = client.attendance;
+  const list = useLoad(async () => {
+    const [k, z] = await Promise.all([a.listKiosks(), a.listZones()]);
+    return { kiosks: k.items as AttKiosk[], zones: z.items as AttZone[] };
+  });
+  const [name, setName] = useState('');
+  const [zone, setZone] = useState(NONE);
+  const [created, setCreated] = useState<AttKioskCreated | null>(null);
+  const [revoking, setRevoking] = useState<AttKiosk | null>(null);
+  const [busy, setBusy] = useState(false);
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await fn();
+      await list.load();
+    } catch (e) {
+      list.setErr(t(lang, report(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const d = list.data;
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(lang) : t(lang, 'attKioskNever'));
+  return (
+    <div className="adm-stack">
+      <p className="muted">{t(lang, 'attKiosksLead')}</p>
+      {d && d.zones.length === 0 ? (
+        <p className="muted">{t(lang, 'attKioskNeedZone')}</p>
+      ) : (
+        <form
+          className="row toolbar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = name.trim();
+            if (n && zone) void act(async () => { setCreated(await a.createKiosk(n, zone)); setName(''); });
+          }}
+        >
+          <TextField label={t(lang, 'attKioskName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-kiosk-name" />
+          <Select label={t(lang, 'attKioskZone')} value={zone} onChange={(e) => setZone(e.target.value)} data-testid="att-kiosk-zone">
+            <option value={NONE}>{t(lang, 'attKioskZone')}</option>
+            {d?.zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+          </Select>
+          <Button type="submit" variant="primary" disabled={busy || !zone} data-testid="att-kiosk-create">{t(lang, 'attKioskCreate')}</Button>
+        </form>
+      )}
+      <ErrorBox text={list.err} />
+      {d === null && !list.err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
+      {d?.kiosks.length === 0 && <p className="muted">{t(lang, 'attNoKiosks')}</p>}
+      {d && d.kiosks.length > 0 && (
+        <TableWrap label={t(lang, 'admTableScroll')}>
+          <table className="data data--cards">
+            <thead>
+              <tr>
+                <th scope="col">{t(lang, 'attName')}</th>
+                <th scope="col">{t(lang, 'attKioskZone')}</th>
+                <th scope="col">{t(lang, 'admStatus')}</th>
+                <th scope="col">{t(lang, 'attKioskLastSeen')}</th>
+                <th scope="col">{t(lang, 'admActions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.kiosks.map((k) => (
+                <tr key={k.id} data-testid="att-kiosk">
+                  <td data-label={t(lang, 'attName')}>{k.name}</td>
+                  <td data-label={t(lang, 'attKioskZone')}>{k.zoneName}</td>
+                  <td data-label={t(lang, 'admStatus')}>{t(lang, KIOSK_STATE[k.state])}</td>
+                  <td data-label={t(lang, 'attKioskLastSeen')}>{when(k.lastSeenAt)}</td>
+                  <td className="actions">
+                    {k.state !== 'revoked' && <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskRevoke')}: ${k.name}`} data-testid="att-kiosk-revoke" onClick={() => setRevoking(k)}>{t(lang, 'attKioskRevoke')}</Button>}
+                    <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskDelete')}: ${k.name}`} data-testid="att-kiosk-delete" onClick={() => void act(() => a.deleteKiosk(k.id))}>{t(lang, 'attDelete')}</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      )}
+      {created && (
+        <Modal title={t(lang, 'attKioskCodeTitle')} onClose={() => setCreated(null)}>
+          <p className="muted">{tf(lang, 'attKioskCodeHint', { url: `${location.origin}/kiosk` })}</p>
+          <p><strong data-testid="att-kiosk-code" style={{ fontSize: 'var(--text-lg)', letterSpacing: '0.2em' }}>{created.pairingCode}</strong></p>
+          <div className="modal-actions"><Button variant="primary" onClick={() => setCreated(null)}>{t(lang, 'attKioskCodeClose')}</Button></div>
+        </Modal>
+      )}
+      {revoking && (
+        <ConfirmDialog
+          title={t(lang, 'attKioskRevoke')}
+          message={tf(lang, 'attKioskRevokeConfirm', { name: revoking.name })}
+          confirmLabel={t(lang, 'attKioskRevoke')}
+          danger
+          busy={busy}
+          error={null}
+          onConfirm={() => void act(() => a.revokeKiosk(revoking.id)).then(() => setRevoking(null))}
+          onCancel={() => setRevoking(null)}
+        />
+      )}
+    </div>
+  );
+}
+
 function Absence() {
   const { client, lang, report } = useAdmin();
   const a = client.attendance;
@@ -624,23 +728,28 @@ function Settings() {
   const s = useLoad(() => client.attendance.getSettings());
   const [draft, setDraft] = useState<AttSettings | null>(null);
   const [days, setDays] = useState('');
+  const [cidrs, setCidrs] = useState('');
   const [notice, setNotice] = useState('');
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (s.data) {
       setDraft(s.data);
       setDays(s.data.photoRetentionDays === null ? '' : String(s.data.photoRetentionDays));
+      setCidrs(s.data.officeCidrs.join('\n'));
     }
   }, [s.data]);
   if (!draft) return <><ErrorBox text={s.err} /><p className="muted" role="status">{t(lang, 'admLoading')}</p></>;
   const keep = draft.photoRetentionDays === null;
+  const cidrList = cidrs.split(/[\s,;]+/).filter(Boolean);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const n = Number(days);
     if (!keep && !(Number.isInteger(n) && n >= 1 && n <= 3650)) return setErr(t(lang, 'admErrBadRequest'));
+    if (cidrList.some((c) => !isCidr(c))) return setErr(t(lang, 'attOfficeCidrsBad'));
     try {
-      const out = await client.attendance.putSettings({ ...draft, photoRetentionDays: keep ? null : n });
+      const out = await client.attendance.putSettings({ ...draft, photoRetentionDays: keep ? null : n, officeCidrs: cidrList });
       setDraft(out);
+      setCidrs(out.officeCidrs.join('\n'));
       setErr(null);
       setNotice(t(lang, 'attSaved'));
     } catch (x) {
@@ -651,6 +760,13 @@ function Settings() {
     <form className="form narrow" onSubmit={(e) => void save(e)} noValidate>
       <Checkbox label={t(lang, 'attFaceRequired')} checked={draft.faceRequired} onChange={(e) => setDraft({ ...draft, faceRequired: e.target.checked })} />
       <Checkbox label={t(lang, 'attComputerCheckin')} checked={draft.computerCheckin} onChange={(e) => setDraft({ ...draft, computerCheckin: e.target.checked })} />
+      {draft.computerCheckin && (
+        <div className="dx-field">
+          <label className="dx-field__label" htmlFor="att-cidrs">{t(lang, 'attOfficeCidrs')}</label>
+          <textarea id="att-cidrs" className="dx-input" rows={3} spellCheck={false} autoComplete="off" value={cidrs} onChange={(e) => setCidrs(e.target.value)} aria-describedby="att-cidrs-hint" data-testid="att-cidrs" />
+          <div className="dx-field__hint" id="att-cidrs-hint">{t(lang, 'attOfficeCidrsHint')}</div>
+        </div>
+      )}
       <Checkbox label={t(lang, 'attKeepForever')} hint={t(lang, 'attRetentionHint')} checked={keep} onChange={(e) => setDraft({ ...draft, photoRetentionDays: e.target.checked ? null : 90 })} data-testid="att-keep" />
       {!keep && <TextField label={t(lang, 'attRetentionDays')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} data-testid="att-days" />}
       <Status text={notice} />

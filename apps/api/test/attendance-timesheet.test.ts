@@ -98,14 +98,19 @@ beforeAll(async () => {
   memberA = await mkUser(slugA, `tsm-${sfx}`, 'member');
   adminB = await mkUser(slugB, `tsb-${sfx}`, 'org_admin');
 
+  // Every employee has an account; the names matter to the export (a comma, a formula).
+  const person = async (sub: string, name: string) => (await pool.query('SELECT user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slugA, slugA, `${sub}-${sfx}`, `${sub}-${sfx}@t.local`, name, 'member'])).rows[0].user_id as string;
+  const user1 = await person('ts-e1', 'Test, Alisher');
+  const user2 = await person('ts-e2', '=HYPERLINK("a,b")');
+
   // Org A: one schedule (weekdays 09:00-18:00, lunch 13:00-14:00, 10 min grace), one department, two employees.
   await inOrg(adminA.orgId, async (c) => {
     const sch = (await c.query("INSERT INTO attendance_schedules (org_id, name, weekly, lunch_start, lunch_end, grace_minutes) VALUES ($1, $2, $3, '13:00', '14:00', 10) RETURNING id", [adminA.orgId, `Office-${sfx}`, JSON.stringify(WEEKLY)])).rows[0].id as string;
     deptId = (await c.query('INSERT INTO departments (org_id, name) VALUES ($1, $2) RETURNING id', [adminA.orgId, `Sales-${sfx}`])).rows[0].id as string;
     // Employee 1: scheduled, in the department. Name has a comma: the CSV must quote it.
-    emp1 = (await c.query("INSERT INTO attendance_employees (org_id, display_name, department_id, schedule_id) VALUES ($1, 'Test, Alisher', $2, $3) RETURNING id", [adminA.orgId, deptId, sch])).rows[0].id as string;
+    emp1 = (await c.query("INSERT INTO attendance_employees (org_id, user_id, department_id, schedule_id) VALUES ($1, $4, $2, $3) RETURNING id", [adminA.orgId, deptId, sch, user1])).rows[0].id as string;
     // Employee 2: no schedule, no department. Name is a formula-injection attempt.
-    emp2 = (await c.query('INSERT INTO attendance_employees (org_id, display_name) VALUES ($1, $2) RETURNING id', [adminA.orgId, '=HYPERLINK("a,b")'])).rows[0].id as string;
+    emp2 = (await c.query('INSERT INTO attendance_employees (org_id, user_id) VALUES ($1, $2) RETURNING id', [adminA.orgId, user2])).rows[0].id as string;
 
     const checkin = (emp: string, kind: 'in' | 'out', when: Date) => c.query('INSERT INTO attendance_checkins (org_id, employee_id, kind, at) VALUES ($1, $2, $3, $4)', [adminA.orgId, emp, kind, when]);
     // Mon 2 March: 08:55-18:30 -> on time, 20 min overtime, 515 min worked (lunch excluded).
@@ -130,8 +135,9 @@ beforeAll(async () => {
   });
 
   // Org B: an employee that must never appear in org A's export.
+  const orgBUser = (await pool.query('SELECT user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slugB, slugB, `ts-b-${sfx}`, `ts-b-${sfx}@t.local`, 'OrgB Person', 'member'])).rows[0].user_id as string;
   await inOrg(adminB.orgId, async (c) => {
-    await c.query("INSERT INTO attendance_employees (org_id, display_name) VALUES ($1, 'OrgB Person')", [adminB.orgId]);
+    await c.query('INSERT INTO attendance_employees (org_id, user_id) VALUES ($1, $2)', [adminB.orgId, orgBUser]);
   });
 });
 afterAll(async () => {

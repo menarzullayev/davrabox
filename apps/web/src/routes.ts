@@ -41,6 +41,11 @@ export function isHelpPath(pathname: string): boolean {
   return trim(pathname) === '/help';
 }
 
+/** The office kiosk ("/kiosk"): a paired device checks employees in by face; it has no user sign-in. */
+export function isKioskPath(pathname: string): boolean {
+  return trim(pathname) === '/kiosk';
+}
+
 /** The addresses under /app the application has (its sections and the two public pages); anything else is "not found". */
 const APP_PAGES = ['', 'meetings', 'recordings', 'whiteboards', 'attendance', 'settings', 'devices', 'profile', 'appearance', 'signup', 'join-org'];
 
@@ -87,7 +92,7 @@ export function legacyAdminRedirect(loc: { pathname: string; hash?: string }): s
  */
 export function isKnownPath(pathname: string): boolean {
   const p = trim(pathname);
-  if (p === '' || p === '/help' || p === '/privacy' || p === '/terms') return true;
+  if (p === '' || p === '/help' || p === '/kiosk' || p === '/privacy' || p === '/terms') return true;
   if (p === '/admin' || p.startsWith('/admin/')) return true;
   if (/^\/j\/[^/]+$/.test(p)) return true;
   if (!isAppPath(p)) return false;

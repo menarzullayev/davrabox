@@ -5,6 +5,7 @@ import type { AuthedUser } from '../auth/auth.guard.js';
 import { openWith, sealWith } from '../files/crypto.js';
 import { KeyResolver, KeyUnavailableError } from '../byok/key-resolver.js';
 import { FaceRefusedError, type FaceEnroller } from './face-client.js';
+import { hashSecret, newPairingCode, PAIRING_TTL_MS, showCode } from './kiosk-auth.js';
 import type { AttendanceStore } from './store.js';
 
 export class AttendanceError extends Error {
@@ -105,19 +106,19 @@ export class AttendanceService {
     }));
   }
 
-  createEmployee(a: AuthedUser, i: { userId?: string; displayName?: string; departmentId?: string | null; scheduleId?: string | null; remoteAllowed?: boolean }) {
+  createEmployee(a: AuthedUser, i: { userId: string; departmentId?: string | null; scheduleId?: string | null; remoteAllowed?: boolean }) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      if (i.userId && !(await c.query('SELECT 1 FROM users WHERE id = $1', [i.userId])).rowCount) throw new AttendanceError(404, 'user not found');
+      if (!(await c.query('SELECT 1 FROM users WHERE id = $1 AND NOT disabled', [i.userId])).rowCount) throw new AttendanceError(404, 'user not found');
       await this.exists(c, 'departments', i.departmentId, 'department');
       await this.exists(c, 'attendance_schedules', i.scheduleId, 'schedule');
       try {
         const r = await c.query(
-          `INSERT INTO attendance_employees (org_id, user_id, display_name, department_id, schedule_id, remote_allowed)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-          [a.orgId, i.userId ?? null, i.displayName ?? '', i.departmentId ?? null, i.scheduleId ?? null, i.remoteAllowed ?? false],
+          `INSERT INTO attendance_employees (org_id, user_id, department_id, schedule_id, remote_allowed)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          [a.orgId, i.userId, i.departmentId ?? null, i.scheduleId ?? null, i.remoteAllowed ?? false],
         );
         const id = r.rows[0].id as string;
-        await this.audit(c, a, 'attendance.employee.add', `${id}:${i.userId ? 'member' : 'accountless'}`);
+        await this.audit(c, a, 'attendance.employee.add', `${id}:member`);
         return this.employee(c, id);
       } catch (e) {
         if ((e as { code?: string }).code === '23505') throw new AttendanceError(409, 'this member is already an employee');
@@ -126,16 +127,16 @@ export class AttendanceService {
     });
   }
 
-  updateEmployee(a: AuthedUser, id: string, p: { displayName?: string; departmentId?: string | null; scheduleId?: string | null; remoteAllowed?: boolean; active?: boolean }) {
+  updateEmployee(a: AuthedUser, id: string, p: { departmentId?: string | null; scheduleId?: string | null; remoteAllowed?: boolean; active?: boolean }) {
     this.uuid(id, 'employee');
     return withTenant(this.pool, a.orgId, async (c) => {
       const cur = await c.query('SELECT user_id FROM attendance_employees WHERE id = $1 FOR UPDATE', [id]);
       if (!cur.rows[0]) throw new AttendanceError(404, 'employee not found');
-      if (p.displayName !== undefined && cur.rows[0].user_id) throw new AttendanceError(400, 'a member is named by the account');
+      // A legacy employee without an account stays inactive for history (migration 042).
+      if (p.active && !cur.rows[0].user_id) throw new AttendanceError(409, 'an employee needs an account', { code: 'account_required' });
       await this.exists(c, 'departments', p.departmentId, 'department');
       await this.exists(c, 'attendance_schedules', p.scheduleId, 'schedule');
       const cols: Array<[string, unknown]> = [
-        ['display_name', p.displayName],
         ['department_id', p.departmentId],
         ['schedule_id', p.scheduleId],
         ['remote_allowed', p.remoteAllowed],
@@ -355,21 +356,70 @@ export class AttendanceService {
 
   getSettings(a: AuthedUser) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const r = await c.query('SELECT face_required, photo_retention_days, computer_checkin FROM attendance_settings');
+      const r = await c.query('SELECT face_required, photo_retention_days, computer_checkin, office_cidrs::text[] AS office_cidrs FROM attendance_settings');
       const x = r.rows[0];
-      return { faceRequired: (x?.face_required ?? true) as boolean, photoRetentionDays: (x?.photo_retention_days ?? null) as number | null, computerCheckin: (x?.computer_checkin ?? false) as boolean };
+      return { faceRequired: (x?.face_required ?? true) as boolean, photoRetentionDays: (x?.photo_retention_days ?? null) as number | null, computerCheckin: (x?.computer_checkin ?? false) as boolean, officeCidrs: (x?.office_cidrs ?? []) as string[] };
     });
   }
-  putSettings(a: AuthedUser, s: { faceRequired: boolean; photoRetentionDays: number | null; computerCheckin: boolean }) {
+  putSettings(a: AuthedUser, s: { faceRequired: boolean; photoRetentionDays: number | null; computerCheckin: boolean; officeCidrs: string[] }) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      await c.query(
-        `INSERT INTO attendance_settings (org_id, face_required, photo_retention_days, computer_checkin) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (org_id) DO UPDATE SET face_required = $2, photo_retention_days = $3, computer_checkin = $4, updated_at = now()`,
-        [a.orgId, s.faceRequired, s.photoRetentionDays, s.computerCheckin],
-      );
-      await this.audit(c, a, 'attendance.settings.update', `face=${s.faceRequired},days=${s.photoRetentionDays ?? 'keep'},computer=${s.computerCheckin}`);
-      return s;
+      try {
+        const r = await c.query(
+          `INSERT INTO attendance_settings (org_id, face_required, photo_retention_days, computer_checkin, office_cidrs) VALUES ($1, $2, $3, $4, $5::cidr[])
+           ON CONFLICT (org_id) DO UPDATE SET face_required = $2, photo_retention_days = $3, computer_checkin = $4, office_cidrs = $5::cidr[], updated_at = now()
+           RETURNING office_cidrs::text[] AS office_cidrs`,
+          [a.orgId, s.faceRequired, s.photoRetentionDays, s.computerCheckin, s.officeCidrs],
+        );
+        await this.audit(c, a, 'attendance.settings.update', `face=${s.faceRequired},days=${s.photoRetentionDays ?? 'keep'},computer=${s.computerCheckin},networks=${s.officeCidrs.length}`);
+        return { ...s, officeCidrs: r.rows[0].office_cidrs as string[] };
+      } catch (e) {
+        // 22P02: a network with bits set to the right of its mask (10.0.0.5/8).
+        if ((e as { code?: string }).code === '22P02') throw new AttendanceError(400, 'invalid network');
+        throw e;
+      }
     });
+  }
+
+  // --- kiosks ---------------------------------------------------------------------------------------------
+
+  listKiosks(a: AuthedUser) {
+    return withTenant(this.pool, a.orgId, async (c) => {
+      const r = await c.query(
+        `SELECT k.id, k.name, k.zone_id, z.name AS zone_name, k.paired_at, k.last_seen_at, k.revoked_at, k.created_at,
+                CASE WHEN k.revoked_at IS NOT NULL THEN 'revoked' WHEN k.paired_at IS NOT NULL THEN 'paired' WHEN k.pairing_expires_at <= now() THEN 'expired' ELSE 'waiting' END AS state
+         FROM attendance_kiosks k JOIN attendance_zones z ON z.id = k.zone_id ORDER BY k.created_at DESC, k.id`,
+      );
+      const iso = (d: Date | null) => (d ? d.toISOString() : null);
+      return {
+        items: r.rows.map((x) => ({ id: x.id as string, name: x.name as string, zoneId: x.zone_id as string, zoneName: x.zone_name as string, state: x.state as 'waiting' | 'paired' | 'expired' | 'revoked', pairedAt: iso(x.paired_at), lastSeenAt: iso(x.last_seen_at), revokedAt: iso(x.revoked_at), createdAt: iso(x.created_at)! })),
+      };
+    });
+  }
+
+  /** The pairing code is returned once and never stored (only its hash); a new kiosk needs a new code. */
+  createKiosk(a: AuthedUser, i: { name: string; zoneId: string }) {
+    return this.write(a, 'attendance.kiosk.create', async (c) => {
+      const code = newPairingCode();
+      const expiresAt = new Date(Date.now() + PAIRING_TTL_MS);
+      const r = await c.query(
+        'INSERT INTO attendance_kiosks (org_id, name, zone_id, pairing_code_hash, pairing_expires_at, created_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+        [a.orgId, i.name, i.zoneId, hashSecret(code), expiresAt, a.userId],
+      );
+      const id = r.rows[0].id as string;
+      return [{ id, name: i.name, zoneId: i.zoneId, pairingCode: showCode(code), pairingExpiresAt: expiresAt.toISOString() }, `${id}:${i.zoneId}`];
+    });
+  }
+
+  revokeKiosk(a: AuthedUser, id: string) {
+    this.uuid(id, 'kiosk');
+    return this.write(a, 'attendance.kiosk.revoke', async (c) => {
+      if (!(await c.query('UPDATE attendance_kiosks SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL', [id])).rowCount) throw new AttendanceError(404, 'kiosk not found or already revoked');
+      return [{ ok: true as const }, id];
+    });
+  }
+
+  deleteKiosk(a: AuthedUser, id: string) {
+    return this.remove(a, 'attendance_kiosks', 'kiosk', 'attendance.kiosk.delete', id);
   }
 
   /** One tenant transaction: run fn, audit with the id it returns, map a duplicate name to 409. */

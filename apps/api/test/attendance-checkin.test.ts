@@ -301,14 +301,29 @@ describe('POST /checkins refusals (nothing is stored)', () => {
     expect(r.body.outsideZone).toBe(true);
     expect((await rows(e.empId))[0]).toMatchObject({ outside_zone: true, status: 'accepted' });
   });
-  it('computer source only when the organization allows it', async () => {
+  it('computer source needs the organization switch AND an office address', async () => {
     const e = await mkEmployee();
-    expect(await checkin(e, { location: { ...ok, source: 'desktop' } })).toMatchObject({ status: 403, body: { code: 'computer_not_allowed' } });
-    await owner.query('INSERT INTO attendance_settings (org_id, computer_checkin) VALUES ($1, true) ON CONFLICT (org_id) DO UPDATE SET computer_checkin = true', [adminA.orgId]);
+    const desktop = { location: { ...ok, source: 'desktop' as const } };
+    expect(await checkin(e, desktop)).toMatchObject({ status: 403, body: { code: 'computer_not_allowed' } });
+    const set = (on: boolean, cidrs: string[]) => owner.query('INSERT INTO attendance_settings (org_id, computer_checkin, office_cidrs) VALUES ($1, $2, $3::cidr[]) ON CONFLICT (org_id) DO UPDATE SET computer_checkin = $2, office_cidrs = $3::cidr[]', [adminA.orgId, on, cidrs]);
     try {
-      expect((await checkin(e, { location: { ...ok, source: 'desktop' } })).status).toBe(200);
+      // The fake client address is 203.0.113.9. Switch on but no network listed: nobody is inside.
+      await set(true, []);
+      expect(await checkin(e, desktop)).toMatchObject({ status: 403, body: { code: 'ip_not_allowed' } });
+      await set(true, ['198.51.100.0/24', '10.0.0.0/8', '2001:db8::/32']);
+      expect(await checkin(e, desktop)).toMatchObject({ status: 403, body: { code: 'ip_not_allowed' } });
+      await set(false, ['203.0.113.0/24']); // right address, switch off
+      expect(await checkin(e, desktop)).toMatchObject({ status: 403, body: { code: 'computer_not_allowed' } });
+      expect(await rows(e.empId)).toHaveLength(0); // refusals store nothing
+      await set(true, ['198.51.100.0/24', '203.0.113.8/30']);
+      expect((await checkin(e, desktop)).status).toBe(200);
+      // A phone is not subject to the list; the browser location is still checked for the computer (outside the zone is refused).
+      await set(true, []);
+      expect((await checkin(e, { kind: 'out' })).status).toBe(200);
+      await set(true, ['203.0.113.0/24']);
+      expect(await checkin(e, { location: { ...desktop.location, lat: 0, lng: 0 } })).toMatchObject({ status: 403, body: { code: 'outside_zone' } });
     } finally {
-      await owner.query('UPDATE attendance_settings SET computer_checkin = false WHERE org_id = $1', [adminA.orgId]);
+      await owner.query("UPDATE attendance_settings SET computer_checkin = false, office_cidrs = '{}' WHERE org_id = $1", [adminA.orgId]);
     }
   });
   it('challenge: used twice, expired, unknown, and another employee\'s', async () => {
