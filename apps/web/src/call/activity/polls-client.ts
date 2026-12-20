@@ -11,14 +11,15 @@ export interface PollsAccess extends HistoryAccess {
   sealer: Sealer;
 }
 
-const ctx = (s: Sealer, id: string) => ({ meetingId: s.meetingId, messageId: id, kind: 'poll', to: '' });
+// The creator (a host-side member: the API's `by`) is bound in too, so a definition cannot be passed off as another's.
+const ctx = (s: Sealer, id: string, sender: string) => ({ meetingId: s.meetingId, messageId: id, sender, kind: 'poll', to: '' });
 
 export async function createPoll(a: PollsAccess, def: PollDef): Promise<void> {
   const text = JSON.stringify({ q: def.q, options: def.options });
   let sealed = text;
   if (a.sealer.e2ee) {
     if (!a.sealer.key) throw new Error('no meeting key');
-    sealed = await sealHistory(a.sealer.key, ctx(a.sealer, def.id), text);
+    sealed = await sealHistory(a.sealer.key, ctx(a.sealer, def.id, a.sealer.me), text);
   }
   const body = { id: def.id, def: sealed, optionCount: def.options.length, multi: def.multi, anon: def.anon };
   await a.getToken().then((tk) => api.pollCreate(tk, a.code, body));
@@ -35,7 +36,7 @@ export async function readPolls(a: PollsAccess): Promise<Poll[]> {
   const out: Poll[] = [];
   for (const v of r.polls.slice(0, MAX_POLLS)) {
     // The poll id is part of the sealed text: a definition moved to another poll fails here.
-    const text = a.sealer.e2ee ? (a.sealer.key && sealedMessageId(v.def) === v.id ? await openHistory(a.sealer.key, ctx(a.sealer, v.id), v.def) : null) : v.def;
+    const text = a.sealer.e2ee ? (a.sealer.key && sealedMessageId(v.def) === v.id ? await openHistory(a.sealer.key, ctx(a.sealer, v.id, v.by ?? ''), v.def) : null) : v.def;
     const def = text === null ? null : fromText(v, text);
     if (!def) continue;
     const votes: Record<string, number[]> = {};

@@ -8,7 +8,7 @@ const access = (e2ee: boolean, key: string | null = null, guestToken?: string): 
   code: '12345678901',
   getToken: async () => 'tk',
   ...(guestToken ? { guestToken } : {}),
-  sealer: { e2ee, key, meetingId: 'm1' },
+  sealer: { me: 'h', e2ee, key, meetingId: 'm1' },
 });
 const view = (def: string, over: Partial<PollView> = {}): PollView => ({ id: DEF.id, def, open: true, multi: false, anon: false, optionCount: 2, by: 'h', at: '2026-01-01T00:00:00Z', counts: [1, 0], voters: 1, mine: [0], ...over });
 
@@ -42,6 +42,8 @@ describe('polls client', () => {
     expect(await readPolls(access(true, key))).toEqual([]);
     list.mockResolvedValue({ polls: [view(sent.def)] });
     expect(await readPolls(access(true, generateMeetingKey()))).toEqual([]); // another key
+    list.mockResolvedValue({ polls: [view(sent.def, { by: 'someone-else' })] });
+    expect(await readPolls(access(true, key))).toEqual([]); // attributed to another creator
     await expect(createPoll(access(true, null), DEF)).rejects.toThrow();
   });
 
