@@ -13,9 +13,10 @@ permissions:
   contents: read
   packages: write
 
+# A newer main push replaces an older publish still running: deploys take the newest tag.
 concurrency:
   group: publish
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:

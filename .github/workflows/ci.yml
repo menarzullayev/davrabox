@@ -13,26 +13,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  # Docs-only pull requests skip the heavy jobs; pushes to main always run everything. A doc that a test reads
+  # (e.g. docs/privacy-data-inventory.md, docs/android.md) counts as code.
+  changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:18-alpine
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
         env:
-          POSTGRES_USER: davra_admin
-          POSTGRES_PASSWORD: ci-admin-password
-          POSTGRES_DB: davra
-        ports: ["55432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U davra_admin -d davra"
-          --health-interval 5s --health-timeout 3s --health-retries 20
-      redis:
-        image: redis:8-alpine
-        ports: ["127.0.0.1:56391:6379"]
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 3s --health-retries 20
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only "$BASE"...HEAD)
+            if ! printf '%s\n' "$files" | grep -qvE '^docs/|^[^/]+\.md$'; then
+              code=false
+              for f in $files; do
+                if git grep -qF "$(basename "$f")" -- 'apps/*/test' 'apps/**/*.test.ts' 'apps/**/*.test.tsx' 'packages/**/test' 'scripts/**/*.test.mjs'; then code=true; fi
+              done
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -70,6 +83,37 @@ jobs:
           terraform fmt -check -recursive
           terraform init -backend=false -input=false
           terraform validate
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: davra_admin
+          POSTGRES_PASSWORD: ci-admin-password
+          POSTGRES_DB: davra
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U davra_admin -d davra"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["127.0.0.1:56391:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Create application role
         run: |
           PGPASSWORD=ci-admin-password psql -h 127.0.0.1 -p 55432 -U davra_admin -d davra -v ON_ERROR_STOP=1 -c "CREATE DATABASE keycloak;" -c "CREATE ROLE davra_app LOGIN PASSWORD 'ci-app-password' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;" -c "GRANT CONNECT ON DATABASE davra TO davra_app;"
@@ -120,6 +164,42 @@ jobs:
         run: |
           pnpm --filter @davrabox/api migrate
           pnpm --filter @davrabox/api test
+
+  image:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: davra_admin
+          POSTGRES_PASSWORD: ci-admin-password
+          POSTGRES_DB: davra
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U davra_admin -d davra"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create application role
+        run: |
+          PGPASSWORD=ci-admin-password psql -h 127.0.0.1 -p 55432 -U davra_admin -d davra -v ON_ERROR_STOP=1 -c "CREATE DATABASE keycloak;" -c "CREATE ROLE davra_app LOGIN PASSWORD 'ci-app-password' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;" -c "GRANT CONNECT ON DATABASE davra TO davra_app;"
+      - name: Migrate
+        env:
+          MIGRATE_DATABASE_URL: postgres://davra_admin:ci-admin-password@127.0.0.1:55432/davra
+          DATABASE_URL: postgres://davra_app:ci-app-password@127.0.0.1:55432/davra
+          KEYCLOAK_ISSUER: https://localhost/auth/realms/davrabox
+          LIVEKIT_API_KEY: cikey
+          LIVEKIT_API_SECRET: ci-livekit-secret-0123456789abcdef0123
+        run: pnpm --filter @davrabox/api migrate
       - name: Graceful shutdown of the real API image (distroless, SIGTERM, healthcheck)
         env:
           DATABASE_URL: postgres://davra_app:ci-app-password@127.0.0.1:55432/davra
@@ -130,6 +210,26 @@ jobs:
         run: |
           docker build -f apps/api/Dockerfile -t davra-api:check .
           scripts/check-graceful-shutdown.sh davra-api:check
+
+  # The required check: green when every job passed, or when the heavy jobs were skipped for a docs-only change.
+  verify:
+    needs: [changes, web, api, image]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          RESULTS: ${{ needs.web.result }} ${{ needs.api.result }} ${{ needs.image.result }}
+        run: |
+          echo "changes=$CHANGES code=$CODE web/api/image=$RESULTS"
+          [ "$CHANGES" = success ] || exit 1
+          for r in $RESULTS; do
+            [ "$r" = success ] && continue
+            [ "$r" = skipped ] && [ "$CODE" = false ] && continue
+            exit 1
+          done
 
   security:
     runs-on: ubuntu-24.04
