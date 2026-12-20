@@ -17,6 +17,9 @@ export const PROD_SETTINGS = Object.freeze({
   accessTokenLifespan: 300, // 5 min
   ssoSessionIdleTimeout: 604800, // 7 days of inactivity (live realm; 8 h signed people out of a working week)
   ssoSessionMaxLifespan: 2592000, // 30 days absolute
+  // "Remember me" sessions are shorter in production: 8 h idle, 7 days absolute (owner decision).
+  ssoSessionIdleTimeoutRememberMe: 28800,
+  ssoSessionMaxLifespanRememberMe: 604800,
   accessCodeLifespan: 60,
   accessCodeLifespanLogin: 1800,
   actionTokenGeneratedByUserLifespan: 900, // reset links live 15 min

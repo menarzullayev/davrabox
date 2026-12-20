@@ -13,3 +13,15 @@ updates:
     directory: "/deploy/compose"
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: "/deploy/prod"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/apps/api"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/apps/web"
+    schedule:
+      interval: weekly
