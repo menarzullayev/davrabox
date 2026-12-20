@@ -1,0 +1,108 @@
+# Employee attendance (HR module)
+
+Status: planned. Decision record: [ADR 0007](adr/0007-employee-attendance-module.md). Updated 2026-12-20.
+
+This document is for developers. It describes the concepts, flows, stored data and contracts of the HR attendance module.
+Meeting attendance (who joined which call) is not part of this module.
+
+## Concepts
+
+- **Employee:** a person whose work attendance is recorded. Either an organisation member (has a SamMeet account) or an
+  accountless employee (no account; used mainly with the office kiosk).
+- **Office zone:** a geofence made of one or more points and a radius. An organisation can have several branches, each with
+  one or more zones.
+- **Schedule template:** weekday working hours, lunch break and grace minutes. Assigned to an employee or a department.
+- **Check-in event:** one check-in or check-out, with time, location, device, verification result and an optional face crop.
+- **Day status:** computed from events and the schedule: on time, late, left early, absent, overtime, or unclosed (no
+  check-out).
+- **Request:** an employee's correction or absence request. It is approved or rejected by the department manager (or the
+  administrator). Absence types are defined by the administrator.
+- **Reference photos:** photos uploaded by the administrator for face verification, stored with recorded consent.
+
+## Roles
+
+| Role | Can do |
+|---|---|
+| Employee | See own history; check in and out; file requests |
+| Department manager | See own department; approve corrections and absences |
+| Administrator | Everything in the module: employees, reference photos, zones, schedules, settings, retention, reports |
+
+Every correction is written to the audit log. The original event is kept and the correction is stored as a new record.
+
+## Flows
+
+**Admin setup**
+1. Create employees (members or accountless) and departments.
+2. Upload reference photos per employee; consent is recorded at upload.
+3. Define office zones (points and radius) per branch.
+4. Create schedule templates and assign them to employees or departments.
+5. Set the retention period for check-in face crops and the remote-work exceptions.
+
+**Check-in (Android app or phone browser)**
+1. The user taps "Keldim" or "Ketdim".
+2. The device reads its location. Low accuracy: the user is asked to retry. Mock location (Android): refused.
+3. The server checks the location against the employee's zones. Outside all zones: refused, unless remote work is allowed for
+   that employee.
+4. The device captures frames, checks face quality and performs the random head-pose challenge.
+5. The server matches the frames against the employee's reference embeddings, checks the challenge and returns a decision.
+6. On success, the event is stored with the location, device and face crop.
+
+**Request and approval**
+1. The employee files a correction (for example a missed check-out) or an absence request.
+2. The department manager approves or rejects it. Both the decision and the original data are kept.
+
+**Unclosed days**
+A day without a check-out stays open as "unclosed". The employee is reminded. The system does not close it automatically.
+
+**Reports**
+- Today dashboard: who is in, late, absent.
+- Monthly timesheet in Excel and CSV (phase 1).
+- PDF reports (phase 2).
+
+## Data stored and why
+
+| Data | Why | Protection |
+|---|---|---|
+| Employee identity and department | Who the attendance belongs to | Access by role |
+| Reference photos | Face verification reference | Encrypted at rest |
+| Face embeddings (from reference photos) | Matching without re-reading photos | Encrypted at rest |
+| Face crop per check-in | Evidence for disputes and review | Encrypted; retention set by the administrator |
+| Location (coordinates, accuracy) per check-in | Geofence proof | Access by role |
+| Check-in events and corrections (with originals) | Timesheet and audit | Append-only history; every change audited |
+| Consent record per employee | Legal basis for face data | Kept with the reference photos |
+
+## Devices
+
+- Android app: full flow (location, face, challenge).
+- Phone browser: same flow, subject to browser location and camera support.
+- Computer: organisation opt-in (phase 2).
+- Office kiosk: one-to-many identification (phase 2).
+
+## Face service contract (high level)
+
+The face service is a separate internal Python service on ONNX Runtime (CPU). It is reachable only from the internal network;
+the API is its only caller. The contract has three operations:
+
+- **Enroll:** input is a reference photo. Output is a face embedding, or a rejection reason (no face, several faces, low
+  quality). The API stores the embedding encrypted.
+- **Verify:** input is a set of captured frames, the challenge sequence that was issued, and the employee's reference
+  embeddings. Output is a decision (accepted or rejected), with a reason code and a quality summary. The challenge is checked
+  here, not on the device.
+- **Identify** (phase 2, kiosk): input is a frame; output is the best candidate among enrolled employees, or none.
+
+Match thresholds are not fixed yet. They are set after accuracy is measured on office data.
+
+## Phases
+
+1. **Core flow:** employees, reference photos, zones, schedules, Android and phone-browser check-in (geofence, face,
+   active challenge), stored crops, requests and approvals, today dashboard, monthly Excel/CSV.
+2. **Hardening and reach:** passive anti-spoof model, office kiosk and accountless employees, computer check-in, PDF reports.
+3. **Planning:** shifts, leave balances.
+
+## Open questions
+
+- Default retention for check-in face crops.
+- Login method for accountless employees.
+- Match thresholds (after accuracy measurement).
+- Legal review of the consent text and of biometric data handling.
+- Licence of the face models: owner checks.

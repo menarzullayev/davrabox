@@ -48,6 +48,8 @@ Details and evidence for every row: [`docs/audit/FEATURE_GAP.md`](audit/FEATURE_
 - **Browser tests:** four core suites (call, guest, E2EE, admin) in CI on Linux/Chromium; other suites retired while a
   replacement is built ([ADR 0005](adr/0005-core-e2e-suites-in-ci.md)).
 - **Backups:** off for staging until launch preparation ([ADR 0006](adr/0006-launch-timeline-and-pre-launch-list.md)).
+- **Employee attendance (HR):** planned as a separate module; geofence, face and challenge check-in, three phases
+  ([ADR 0007](adr/0007-employee-attendance-module.md), overview in [`docs/attendance.md`](attendance.md)).
 
 ## Pre-launch list (mandatory)
 
