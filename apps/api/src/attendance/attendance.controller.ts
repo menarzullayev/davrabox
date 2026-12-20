@@ -25,16 +25,16 @@ function wrap<T>(p: Promise<T>): Promise<T> {
 }
 
 /** Reads the raw body, refusing as soon as it exceeds the cap. */
-function readCapped(req: IncomingMessage, max: number): Promise<Buffer> {
+export function readCapped(req: IncomingMessage, max: number, what = 'photo'): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const declared = Number(req.headers['content-length']);
-    if (Number.isFinite(declared) && declared > max) return reject(new AttendanceError(413, 'photo too large'));
+    if (Number.isFinite(declared) && declared > max) return reject(new AttendanceError(413, `${what} too large`));
     const parts: Buffer[] = [];
     let size = 0;
     req.on('data', (d: Buffer) => {
       size += d.length;
       if (size > max) {
-        reject(new AttendanceError(413, 'photo too large'));
+        reject(new AttendanceError(413, `${what} too large`));
         req.destroy();
         return;
       }

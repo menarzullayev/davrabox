@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../http';
+import type { CheckinClient, CheckinMe, CheckinResult } from './api';
+import { CheckInPanel, refusalText, type CheckinDeps } from './CheckInPanel';
+import { LocationError } from './location';
+
+afterEach(cleanup);
+
+const emp = (over: Partial<Extract<CheckinMe, { isEmployee: true }>> = {}): CheckinMe => ({
+  isEmployee: true,
+  employee: { id: 'e1', displayName: 'A', remoteAllowed: false },
+  settings: { faceRequired: true, computerAllowed: false },
+  today: { date: '2026-12-21', events: [], workday: null },
+  next: 'in',
+  ...over,
+});
+const result: CheckinResult = { id: 'c1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: false, zone: null, distanceM: 3 };
+
+function setup(o: { me?: CheckinMe | Error; checkin?: () => Promise<CheckinResult>; deps?: Partial<CheckinDeps> } = {}) {
+  const client = {
+    me: vi.fn(async () => {
+      if (o.me instanceof Error) throw o.me;
+      return o.me ?? emp();
+    }),
+    challenge: vi.fn(async () => ({ id: 'ch1', items: ['front', 'left', 'front'], expiresAt: '2099-01-01T00:00:00Z' })),
+    checkin: vi.fn(o.checkin ?? (async () => result)),
+  };
+  const cam = { assess: vi.fn(async () => null), grab: vi.fn(async () => 'QUJD'), stop: vi.fn() };
+  const deps: CheckinDeps = {
+    locate: vi.fn(async () => ({ lat: 41.3, lng: 69.2, accuracy_m: 10, mock: false, source: 'android' as const })),
+    openCamera: vi.fn(async () => cam),
+    sleep: async () => undefined,
+    ...o.deps,
+  };
+  render(<CheckInPanel client={client as unknown as CheckinClient} lang="en" deps={deps} />);
+  return { client, deps, cam };
+}
+const press = async (label: RegExp) => fireEvent.click(await screen.findByRole('button', { name: label }));
+
+describe('CheckInPanel', () => {
+  it('says so when the person is not an employee, and offers no button', async () => {
+    setup({ me: { isEmployee: false } });
+    expect(await screen.findByText(/not part of attendance tracking/i)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+  it('shows today\'s events with their verdict and offers the next action', async () => {
+    setup({ me: emp({ today: { date: 'd', events: [{ id: '1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: true }], workday: null }, next: 'out' }) });
+    expect(await screen.findByText(/Arrived.*late.*outside the office/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /I am leaving/ })).toBeTruthy();
+  });
+  it('a failed load shows an error', async () => {
+    setup({ me: new Error('x') });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+  it('success: location, challenge, one frame per item, then the check-in with the kind and the location source', async () => {
+    const { client, deps, cam } = setup();
+    await press(/I have arrived/);
+    await screen.findByText(/Recorded/);
+    expect(deps.locate).toHaveBeenCalledTimes(1);
+    expect(client.challenge).toHaveBeenCalledTimes(1);
+    expect(cam.grab).toHaveBeenCalledTimes(3);
+    expect(cam.stop).toHaveBeenCalled();
+    expect(client.checkin).toHaveBeenCalledWith(expect.objectContaining({ kind: 'in', challengeId: 'ch1', frames: ['QUJD', 'QUJD', 'QUJD'], location: { lat: 41.3, lng: 69.2, accuracy_m: 10, mock: false, source: 'android' } }));
+    expect(screen.getByText(/late/)).toBeTruthy();
+    await waitFor(() => expect(client.me).toHaveBeenCalledTimes(2)); // reloaded after the check-in
+  });
+  it('location failure stops before any challenge and says what to do', async () => {
+    const { client } = setup({ deps: { locate: async () => Promise.reject(new LocationError('permission_denied')) } });
+    await press(/I have arrived/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Turn location on/);
+    expect(client.challenge).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+  });
+  it('camera refusal is reported with the camera help text and the camera is not left open', async () => {
+    const { client } = setup({ deps: { openCamera: async () => Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })) } });
+    await press(/I have arrived/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/camera|microphone|access/i);
+    expect(client.checkin).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['low_accuracy', 422, /accuracy is too low/],
+    ['mock_location', 403, /fake location/],
+    ['face_mismatch', 422, /did not match/],
+    ['face_unavailable', 503, /not available right now/],
+    ['challenge_expired', 410, /expired/],
+    ['computer_not_allowed', 403, /not allowed/],
+  ])('server refusal %s is shown precisely', async (code, status, text) => {
+    setup({ checkin: async () => Promise.reject(new ApiError(status, code, code, { code })) });
+    await press(/I have arrived/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(text);
+  });
+  it('outside the zone tells how far', async () => {
+    setup({ checkin: async () => Promise.reject(new ApiError(403, 'outside_zone', 'outside_zone', { code: 'outside_zone', distanceM: 420 })) });
+    await press(/I have arrived/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/about 420 m/);
+  });
+  it('an unknown refusal and a rate limit still say something useful', () => {
+    expect(refusalText('en', new ApiError(500, 'boom'))).toMatch(/Try again/);
+    expect(refusalText('en', new ApiError(429, 'x'))).toMatch(/Too many attempts/);
+  });
+});

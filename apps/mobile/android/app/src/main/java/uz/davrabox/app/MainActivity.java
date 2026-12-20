@@ -35,6 +35,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PowerSavePlugin.class); // battery saver on/off for the page (liquid-glass falls back to CSS glass)
         registerPlugin(FileSavePlugin.class); // files made in the page (exports, recordings) go to Downloads
         registerPlugin(CallServicePlugin.class); // an ongoing call keeps microphone and camera alive in the background
+        registerPlugin(LocationCheckPlugin.class); // one fresh position with mock detection for the employee check-in
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         splash.setKeepOnScreenCondition(() -> !pageVisible);
         new Handler(Looper.getMainLooper()).postDelayed(() -> pageVisible = true, SPLASH_MAX_MS);

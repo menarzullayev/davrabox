@@ -5,6 +5,7 @@ import { adminRu } from './admin/i18n-admin.ru';
 import { admAsRu } from './admin/i18n-assistant-admin.ru';
 import { byokRu } from './admin/i18n-byok.ru';
 import { attRu } from './admin/i18n-attendance.ru';
+import { chkRu } from './attendance/i18n-checkin.ru';
 import { integrationsRu } from './admin/i18n-integrations.ru';
 import { calRu } from './calendar/i18n-calendar.ru';
 import { callRu } from './call/i18n-call.ru';
@@ -136,6 +137,7 @@ export const ru: Record<Key, string> = {
   ...integrationsRu,
   ...byokRu,
   ...attRu,
+  ...chkRu,
   ...calRu,
   ...platformRu,
   ...e2eeRu,

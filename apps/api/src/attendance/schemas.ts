@@ -59,3 +59,26 @@ export const settingsSchema = z
     computerCheckin: z.boolean(),
   })
   .strict();
+
+export const CHALLENGE_ITEMS = ['front', 'left', 'right', 'up'] as const;
+export const MAX_CHECKIN_BODY_BYTES = 6 * 1024 * 1024;
+export const MAX_FRAME_BYTES = 1_500_000;
+
+export const checkinSchema = z
+  .object({
+    kind: z.enum(['in', 'out']),
+    challengeId: uuid,
+    // Base64 only; the decoded bytes are checked again (size, image type) by the service.
+    frames: z.array(z.string().min(100).max(Math.ceil((MAX_FRAME_BYTES * 4) / 3) + 4).regex(/^[A-Za-z0-9+/]+={0,2}$/)).min(2).max(4),
+    location: z
+      .object({
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+        accuracy_m: z.number().min(0).max(1_000_000),
+        mock: z.boolean().nullable(),
+        source: z.enum(['android', 'browser', 'desktop']),
+      })
+      .strict(),
+    device: z.string().trim().max(300).refine(noControl).optional(),
+  })
+  .strict();
