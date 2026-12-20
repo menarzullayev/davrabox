@@ -16,7 +16,7 @@
     "@anthropic-ai/sdk": "^1.21.0",
     "@aws-sdk/client-s3": "^3.1190.0",
     "@davrabox/help-content": "workspace:*",
-    "@nestjs/common": "^12.6.3",
+    "@nestjs/common": "^12.7.2",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@sentry/node": "11.21.0",
