@@ -207,6 +207,7 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn?: Fet
   const call = <T>(path: string, init?: { method?: string; body?: unknown }) => json<T>(path, { ...init, token: getToken, fetchFn });
 
   return {
+    attendance: createAttendanceClient(getToken, fetchFn),
     overview: () => call<Overview>('/v1/admin/overview'),
     renameOrganization: (name: string) => call<Overview['org']>('/v1/admin/organization', { method: 'PATCH', body: { name } }),
     listUsers: (p: UserListFilters & { limit?: number; cursor?: string | null }) =>
@@ -305,3 +306,98 @@ export interface AssistantMessage {
   text: string;
   at: string;
 }
+
+// ---- Attendance (HR) -------------------------------------------------------------------------------------------
+export interface AttEmployee {
+  id: string;
+  userId: string | null;
+  displayName: string;
+  email: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  scheduleId: string | null;
+  remoteAllowed: boolean;
+  active: boolean;
+  photoCount: number;
+  createdAt: string;
+}
+export interface AttPhoto {
+  id: string;
+  quality: number;
+  consentAt: string;
+  consentBy: string;
+  consentVersion: string;
+  createdAt: string;
+}
+export interface AttZone {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  radiusM: number;
+}
+export interface AttDay {
+  start: string;
+  end: string;
+}
+export interface AttSchedule {
+  id: string;
+  name: string;
+  /** Keys "1" (Monday) .. "7"; a missing day is a day off. */
+  weekly: Record<string, AttDay>;
+  lunchStart: string | null;
+  lunchEnd: string | null;
+  graceMinutes: number;
+}
+export type AttScheduleInput = Omit<AttSchedule, 'id'>;
+export interface AttAbsenceType {
+  id: string;
+  name: string;
+  paid: boolean;
+}
+export interface AttSettings {
+  faceRequired: boolean;
+  /** null = keep check-in photos until they are deleted. */
+  photoRetentionDays: number | null;
+  computerCheckin: boolean;
+}
+
+/** The attendance admin calls; a separate factory so the main client stays readable. */
+export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?: FetchFn) {
+  const P = '/v1/admin/attendance';
+  const call = <T>(path: string, init?: { method?: string; body?: unknown }) => json<T>(`${P}${path}`, { ...init, token: getToken, fetchFn });
+  return {
+    listEmployees: () => call<{ items: AttEmployee[] }>('/employees'),
+    addMember: (userId: string) => call<AttEmployee>('/employees', { method: 'POST', body: { userId } }),
+    addAccountless: (displayName: string) => call<AttEmployee>('/employees', { method: 'POST', body: { displayName } }),
+    updateEmployee: (id: string, body: Partial<Pick<AttEmployee, 'departmentId' | 'scheduleId' | 'remoteAllowed' | 'active'>>) =>
+      call<AttEmployee>(`/employees/${enc(id)}`, { method: 'PUT', body }),
+    deleteEmployee: (id: string) => call<{ ok: true }>(`/employees/${enc(id)}`, { method: 'DELETE' }),
+    listPhotos: (id: string) => call<{ items: AttPhoto[] }>(`/employees/${enc(id)}/photos`),
+    /** The consent checkbox is mandatory: the server refuses an upload without it. */
+    uploadPhoto: (id: string, file: Blob, consentVersion: string) =>
+      json<AttPhoto>(`${P}/employees/${enc(id)}/photos${buildQuery({ consent: 'true', consentVersion })}`, { method: 'PUT', raw: file, token: getToken, fetchFn }),
+    /** The photo bytes through fetch (the Authorization header is needed, so an <img src> cannot load it). */
+    async photoBlob(id: string, photoId: string): Promise<Blob> {
+      return (await request(`${P}/employees/${enc(id)}/photos/${enc(photoId)}`, { token: getToken, fetchFn })).blob();
+    },
+    deletePhoto: (id: string, photoId: string) => call<{ ok: true }>(`/employees/${enc(id)}/photos/${enc(photoId)}`, { method: 'DELETE' }),
+    recordConsent: (id: string, consentVersion: string) => call<{ updated: number }>(`/employees/${enc(id)}/consent`, { method: 'POST', body: { consentVersion } }),
+    listZones: () => call<{ items: AttZone[] }>('/zones'),
+    createZone: (z: Omit<AttZone, 'id'>) => call<AttZone>('/zones', { method: 'POST', body: z }),
+    updateZone: (id: string, z: Omit<AttZone, 'id'>) => call<AttZone>(`/zones/${enc(id)}`, { method: 'PUT', body: z }),
+    deleteZone: (id: string) => call<{ ok: true }>(`/zones/${enc(id)}`, { method: 'DELETE' }),
+    listSchedules: () => call<{ items: AttSchedule[]; departments: Array<{ departmentId: string; scheduleId: string }> }>('/schedules'),
+    createSchedule: (s: AttScheduleInput) => call<AttSchedule>('/schedules', { method: 'POST', body: s }),
+    updateSchedule: (id: string, s: AttScheduleInput) => call<AttSchedule>(`/schedules/${enc(id)}`, { method: 'PUT', body: s }),
+    deleteSchedule: (id: string) => call<{ ok: true }>(`/schedules/${enc(id)}`, { method: 'DELETE' }),
+    assignDepartment: (departmentId: string, scheduleId: string | null) => call<{ departmentId: string; scheduleId: string | null }>(`/department-schedules/${enc(departmentId)}`, { method: 'PUT', body: { scheduleId } }),
+    listAbsenceTypes: () => call<{ items: AttAbsenceType[] }>('/absence-types'),
+    createAbsenceType: (name: string, paid: boolean) => call<AttAbsenceType>('/absence-types', { method: 'POST', body: { name, paid } }),
+    updateAbsenceType: (id: string, name: string, paid: boolean) => call<AttAbsenceType>(`/absence-types/${enc(id)}`, { method: 'PUT', body: { name, paid } }),
+    deleteAbsenceType: (id: string) => call<{ ok: true }>(`/absence-types/${enc(id)}`, { method: 'DELETE' }),
+    getSettings: () => call<AttSettings>('/settings'),
+    putSettings: (s: AttSettings) => call<AttSettings>('/settings', { method: 'PUT', body: s }),
+  };
+}
+export type AttendanceClient = ReturnType<typeof createAttendanceClient>;

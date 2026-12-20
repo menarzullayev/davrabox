@@ -1,0 +1,61 @@
+import { z } from 'zod';
+import { noControl } from '../common/text.js';
+
+const uuid = z.string().uuid();
+const name = z.string().trim().min(1).max(80).refine(noControl);
+const hhmm = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
+
+export const employeeCreateSchema = z
+  .object({
+    userId: uuid.optional(),
+    displayName: z.string().trim().min(1).max(120).refine(noControl).optional(),
+    departmentId: uuid.nullable().optional(),
+    scheduleId: uuid.nullable().optional(),
+    remoteAllowed: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Boolean(v.userId) !== Boolean(v.displayName), 'give either userId (a member) or displayName (no account)');
+
+export const employeeUpdateSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(120).refine(noControl).optional(),
+    departmentId: uuid.nullable().optional(),
+    scheduleId: uuid.nullable().optional(),
+    remoteAllowed: z.boolean().optional(),
+    active: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'empty update');
+
+export const consentSchema = z.object({ consentVersion: z.string().trim().min(1).max(40).refine(noControl) }).strict();
+
+export const zoneSchema = z
+  .object({
+    name,
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    radiusM: z.number().int().min(20).max(5000),
+  })
+  .strict();
+
+export const scheduleSchema = z
+  .object({
+    name,
+    weekly: z.record(z.string().regex(/^[1-7]$/), z.object({ start: hhmm, end: hhmm }).strict().refine((d) => d.start < d.end, 'start must be before end')),
+    lunchStart: hhmm.nullable().optional(),
+    lunchEnd: hhmm.nullable().optional(),
+    graceMinutes: z.number().int().min(0).max(240).default(0),
+  })
+  .strict()
+  .refine((v) => Object.keys(v.weekly).length > 0, 'at least one working day')
+  .refine((v) => Boolean(v.lunchStart) === Boolean(v.lunchEnd) && (!v.lunchStart || v.lunchStart < v.lunchEnd!), 'lunch needs a start before its end');
+
+export const departmentScheduleSchema = z.object({ scheduleId: uuid.nullable() }).strict();
+export const absenceTypeSchema = z.object({ name, paid: z.boolean().default(true) }).strict();
+export const settingsSchema = z
+  .object({
+    faceRequired: z.boolean(),
+    photoRetentionDays: z.number().int().min(1).max(3650).nullable(),
+    computerCheckin: z.boolean(),
+  })
+  .strict();

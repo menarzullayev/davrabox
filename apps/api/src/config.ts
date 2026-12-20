@@ -25,6 +25,9 @@ const schema = z.object({
   CLAMAV_HOST: z.string().min(1).optional(),
   CLAMAV_PORT: z.coerce.number().int().default(3310),
   FILE_MASTER_KEY: z.string().min(1).optional(),
+  // Face service for employee attendance (reference photo enrolment). Optional: without both, photo upload answers 503.
+  FACE_SERVICE_URL: z.string().url().optional(),
+  FACE_SERVICE_TOKEN: z.string().min(8).optional(),
   // Key for the recoverable copy of meeting passcodes (host/co-host "show passcode"): base64 of 32 bytes. Optional: when
   // unset, a key derived from FILE_MASTER_KEY is used; with neither, passcodes are kept as a hash only.
   PASSCODE_KEY: z.string().min(1).optional(),

@@ -8,6 +8,7 @@ import { freshToken } from '../auth';
 import { t, type Lang } from '../i18n';
 import { Avatar, Button, Select, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLayoutRing, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, IconUsers, Logo } from '../ui';
 import { AssistantLog } from './AssistantLog';
+import { Attendance } from './Attendance';
 import { Audit } from './Audit';
 import { createAdminClient, type AdminClient } from './client';
 import { Departments } from './Departments';
@@ -29,11 +30,11 @@ const orgSettingsApi = {
 
 // Owner request 2026-12-17 ("like Zoom"): "Policies" and "Meeting settings" are one Settings page with tabs, and "Privacy"
 // left the menu (its export and erase are in every user's "more" menu). Old links (#policies, #privacy) still land right.
-const SECTIONS = ['overview', 'users', 'departments', 'settings', 'audit', 'integrations', 'encryption', 'assistant'] as const;
+const SECTIONS = ['overview', 'users', 'departments', 'attendance', 'settings', 'audit', 'integrations', 'encryption', 'assistant'] as const;
 type Section = (typeof SECTIONS)[number];
 /** The menu in three short groups (owner request: clearer than one long list). Every section is in exactly one. */
 export const GROUPS = [
-  { label: 'admGroupOrg', sections: ['overview', 'users', 'departments'] },
+  { label: 'admGroupOrg', sections: ['overview', 'users', 'departments', 'attendance'] },
   { label: 'admGroupSecurity', sections: ['settings', 'audit'] },
   // Keys and connected systems are the IT department's business, so they wait at the bottom (owner request 2026-12-09).
   { label: 'admGroupSetup', sections: ['integrations', 'encryption', 'assistant'] },
@@ -42,6 +43,7 @@ const ICON = {
   overview: IconLayoutGrid,
   users: IconUsers,
   departments: IconLayoutRing,
+  attendance: IconShieldCheck,
   integrations: IconLink,
   audit: IconShieldCheck,
   encryption: IconLock,
@@ -52,6 +54,7 @@ const LABEL = {
   overview: 'admOverview',
   users: 'admUsers',
   departments: 'admDepartments',
+  attendance: 'admAttendance',
   integrations: 'admIntegrations',
   audit: 'admAudit',
   encryption: 'admEncryption',
@@ -184,6 +187,7 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected, 
             {section === 'overview' && <Overview />}
             {section === 'users' && <Users />}
             {section === 'departments' && <Departments />}
+            {section === 'attendance' && <Attendance />}
             {section === 'integrations' && <Integrations />}
             {section === 'audit' && <Audit />}
             {section === 'encryption' && <Encryption />}

@@ -7,6 +7,6 @@ describe('admin menu groups', () => {
     const all = GROUPS.flatMap((g) => [...g.sections]);
     expect(GROUPS).toHaveLength(3);
     expect(new Set(all).size).toBe(all.length);
-    expect([...all].sort()).toEqual(['assistant', 'audit', 'departments', 'encryption', 'integrations', 'overview', 'settings', 'users']);
+    expect([...all].sort()).toEqual(['assistant', 'attendance', 'audit', 'departments', 'encryption', 'integrations', 'overview', 'settings', 'users']);
   });
 });

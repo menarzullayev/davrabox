@@ -14,6 +14,7 @@ export const OUTBOUND = {
   s3ConnectMs: 5_000,
   s3RequestMs: 60_000,
   s3MaxAttempts: 2,
+  faceServiceMs: 15_000,
 } as const;
 
 export function livekitClientOptions(): ClientOptions {

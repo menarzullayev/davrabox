@@ -11,6 +11,7 @@ import { integrationsUz } from './admin/i18n-integrations';
 import { calUz } from './calendar/i18n-calendar';
 import { platformUz } from './platform/i18n-platform';
 import { byokUz } from './admin/i18n-byok';
+import { attUz } from './admin/i18n-attendance';
 import { e2eeUz } from './e2ee/i18n-e2ee';
 import { privacyUz } from './privacy/i18n-privacy';
 import { helpUz } from './help/i18n-help';
@@ -135,6 +136,7 @@ const uz = {
   ...admAsUz,
   ...integrationsUz,
   ...byokUz,
+  ...attUz,
   ...calUz,
   ...platformUz,
   ...e2eeUz,
