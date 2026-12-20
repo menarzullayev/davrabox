@@ -374,7 +374,7 @@ export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?
       call<AttEmployee>(`/employees/${enc(id)}`, { method: 'PUT', body }),
     deleteEmployee: (id: string) => call<{ ok: true }>(`/employees/${enc(id)}`, { method: 'DELETE' }),
     /** Monthly timesheet file; fetched with the token so the Authorization header is sent. */
-    async exportTimesheet(month: string, format: 'csv' | 'xlsx'): Promise<{ blob: Blob; filename: string }> {
+    async exportTimesheet(month: string, format: 'csv' | 'xlsx' | 'pdf'): Promise<{ blob: Blob; filename: string }> {
       const res = await request(`${P}/timesheet${buildQuery({ month, format })}`, { token: getToken, fetchFn });
       return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), `timesheet-${month}.${format}`) };
     },
