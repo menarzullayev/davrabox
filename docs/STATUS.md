@@ -22,8 +22,9 @@ staging. The feature-by-feature audit with evidence is [`docs/audit/FEATURE_GAP.
 - **Chat and files:** public and private chat kept 24 hours for a reload or a late joiner, with the host's chat policy
   applied by the server; file sharing with size and type limits and malware scanning (off in E2EE meetings).
 - **Recording:** local recording in the recorder's browser with a consent badge for everyone; the server keeps none.
-- **End-to-end encryption, stage 1** ([ADR 0003](adr/0003-e2ee-in-stages.md), [`docs/e2ee.md`](e2ee.md)): key in the link,
+- **End-to-end encryption, stages 1 and 2** ([ADR 0003](adr/0003-e2ee-in-stages.md), [`docs/e2ee.md`](e2ee.md)): key in the link,
   media and data channel encrypted, plaintext data dropped, the browser decides encryption whatever the server says.
+  **Stage 2:** a sender key per participant, new keys whenever someone joins or leaves, and a security code to compare.
 - **Sign-in:** email and password, TOTP and passkey; Google; SSO through SAML and OIDC; multi-organization accounts and
   invitations. The database is the source of roles ([ADR 0004](adr/0004-database-is-the-role-source.md)).
 - **Administration:** users, departments, roles, licences, policies, organization owner; audit log with SIEM export;
@@ -40,7 +41,7 @@ staging. The feature-by-feature audit with evidence is [`docs/audit/FEATURE_GAP.
 
 - Passcode is optional by default (owner decision; the plan asked for on). Screen-share sound only for a shared tab.
 - Capacity is not measured: the plan targets 300 participants per meeting.
-- E2EE: no per-participant keys, rekey, security code or MLS yet (stages 2 and 3); no mandatory-E2EE policy.
+- E2EE: no MLS and no independent review yet (stage 3); no mandatory-E2EE policy.
 - Browsers: Chromium is tested; Firefox and Safari are not. Android has no store build; the latest app changes (#237)
   are not yet checked on a device.
 - Attendance: not yet tested on real faces and devices; the face thresholds are provisional.
@@ -56,7 +57,7 @@ Details and evidence for every row: [`docs/audit/FEATURE_GAP.md`](audit/FEATURE_
 
 - **Deployment:** Compose only; Helm, Terraform and ArgoCD are frozen ([ADR 0001](adr/0001-compose-is-the-deployment.md)).
 - **Events:** in-process; no NATS ([ADR 0002](adr/0002-no-nats-for-now.md)).
-- **E2EE:** stage 1 done; per-participant keys and security code next; MLS and independent review before launch
+- **E2EE:** stages 1 and 2 done (per-participant keys, re-key, security code); MLS and independent review before launch
   ([ADR 0003](adr/0003-e2ee-in-stages.md)).
 - **Roles:** the database is the role source; the token identifies the user
   ([ADR 0004](adr/0004-database-is-the-role-source.md)). Done.

@@ -34,6 +34,8 @@ import { HistoryRetentionJob } from './meetings/history.job.js';
 import { HistoryService } from './meetings/history.service.js';
 import { POLLS, GuestPollsController, PollsController } from './meetings/polls.controller.js';
 import { PollsService } from './meetings/polls.service.js';
+import { E2EE_RELAY, E2eeRelayController, GuestE2eeRelayController } from './meetings/e2ee-relay.controller.js';
+import { E2eeRelayService } from './meetings/e2ee-relay.service.js';
 import { GuestService } from './meetings/guest.service.js';
 import { PREFS, PrefsController } from './prefs/prefs.controller.js';
 import { PrefsService } from './prefs/prefs.service.js';
@@ -66,7 +68,7 @@ export const CONFIG = Symbol('CONFIG');
 
 @Module({
   imports: [RateLimitModule.forRoot(), SignupModule, ExtApiModule],
-  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, PollsController, GuestPollsController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers, ...attendanceControllers],
+  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, PollsController, GuestPollsController, E2eeRelayController, GuestE2eeRelayController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers, ...attendanceControllers],
   providers: [
     ...recordingProviders,
     ...byokProviders,
@@ -125,6 +127,7 @@ export const CONFIG = Symbol('CONFIG');
       inject: [POOL, RateLimitService, SETTINGS_SVC],
     },
     { provide: POLLS, useFactory: (pool: Pool, rate: RateLimitService, history: HistoryService) => new PollsService(pool, rate.limiter({ name: 'polls', max: 600, windowMs: 60_000 }), history), inject: [POOL, RateLimitService, HISTORY] },
+    { provide: E2EE_RELAY, useFactory: (pool: Pool, rate: RateLimitService, history: HistoryService) => new E2eeRelayService(pool, rate.limiter({ name: 'e2ee-relay', max: 1200, windowMs: 60_000 }), history), inject: [POOL, RateLimitService, HISTORY] },
     { provide: HISTORY_JOB, useFactory: (pool: Pool) => new HistoryRetentionJob(pool), inject: [POOL] },
     HistoryLifecycle,
     { provide: PROFILE, useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ProfileService(pool, cfg, rate), inject: [POOL, CONFIG, RateLimitService] },

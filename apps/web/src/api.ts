@@ -65,6 +65,14 @@ export interface OrgMembership {
 }
 
 /** A poll as the API holds it: `def` is the opaque definition (JSON, or ciphertext in an encrypted meeting); the API counts the ballots. */
+export interface E2eeKeyItem {
+  to: string;
+  payload: string;
+}
+export interface E2eeRelayState {
+  hellos: Array<{ identity: string; payload: string }>;
+  keys: Array<{ from: string; payload: string }>;
+}
 export interface PollView {
   id: string;
   def: string;
@@ -311,6 +319,13 @@ export const api = {
   pollList: (token: string, code: string) => call<{ polls: PollView[] }>(token, `/v1/meetings/${enc(code)}/polls`),
   guestPollVote: (guestToken: string, id: string, choices: number[]) => guestCall<{ ok: true }>(`/v1/guest/polls/${enc(id)}/vote`, { method: 'PUT', body: { choices }, bearer: guestToken }),
   guestPollList: (guestToken: string) => guestCall<{ polls: PollView[] }>('/v1/guest/polls', { bearer: guestToken }),
+  // E2EE stage 2: the API only relays announcements and sealed sender keys (ciphertext) between the people in a meeting.
+  e2eeHello: (token: string, code: string, payload: string) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/e2ee/hello`, { method: 'PUT', body: { payload } }),
+  e2eeKeys: (token: string, code: string, items: E2eeKeyItem[]) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/e2ee/keys`, { method: 'PUT', body: { items } }),
+  e2eeState: (token: string, code: string) => call<E2eeRelayState>(token, `/v1/meetings/${enc(code)}/e2ee`),
+  guestE2eeHello: (guestToken: string, payload: string) => guestCall<{ ok: true }>('/v1/guest/e2ee/hello', { method: 'PUT', body: { payload }, bearer: guestToken }),
+  guestE2eeKeys: (guestToken: string, items: E2eeKeyItem[]) => guestCall<{ ok: true }>('/v1/guest/e2ee/keys', { method: 'PUT', body: { items }, bearer: guestToken }),
+  guestE2eeState: (guestToken: string) => guestCall<E2eeRelayState>('/v1/guest/e2ee', { bearer: guestToken }),
   guestStatus: (guestToken: string, id: string) => guestCall<JoinedResult | { status: 'waiting' }>(`/v1/guest/requests/${enc(id)}`, { bearer: guestToken }),
   create: (token: string, body: { title: string; passcode?: string; waitingRoom?: boolean; e2ee?: boolean; guests?: GuestMode; scheduledAt?: string }) =>
     call<Meeting>(token, '/v1/meetings', { method: 'POST', body }),

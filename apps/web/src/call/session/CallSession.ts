@@ -8,6 +8,7 @@ import { startCallService, stopCallService } from '../../platform/call-service';
 import { pauseCameraInBackground } from '../background-camera';
 import { chime } from '../chime';
 import { leaveNotice } from '../disconnect';
+import { relayFor } from '../../e2ee/relay-client';
 import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored, type HistoryAccess, type Sealer } from '../history';
 import { publishDefaults } from '../media-options';
 import { OPEN_POLICY, parseLivePerms, parseRoomLocked, parseRoomPolicy, startMedia, type LivePerms, type RoomPolicy } from '../policy';
@@ -77,6 +78,8 @@ export interface CallState {
   unread: number;
   askUnmute: boolean;
   e2eeOn: boolean;
+  /** The security code everyone compares (E2EE stage 2), or null while someone is not yet announced. */
+  e2eeCode: string | null;
   e2eeUnsupported: boolean;
   error: string | null;
   /** The error needs the person's action (a wrong key): it stays until closed. */
@@ -173,6 +176,7 @@ export class CallSession {
       unread: 0,
       askUnmute: false,
       e2eeOn: false,
+      e2eeCode: null,
       e2eeUnsupported: false,
       error: null,
       errorPersistent: false,
@@ -278,14 +282,10 @@ export class CallSession {
     const on = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A): void => {
       if (!this.disposed) fn(...a);
     };
-    let keyErrorShown = false;
+    // Decryption failures are normal for a moment after someone joins or leaves (their newest key is on its way); the key
+    // exchange fetches on them. A wrong link shows up as an announcement made with another key (onWrongKey below).
     if (encrypted) {
       room
-        .on(RoomEvent.EncryptionError, on(() => {
-          if (keyErrorShown) return;
-          keyErrorShown = true;
-          this.fail(this.tr('e2eeWrongKey'), true);
-        }))
         .on(RoomEvent.ParticipantEncryptionStatusChanged, on((enabled: boolean, p?: Participant) => {
           if (p?.isLocal) this.store.patch({ e2eeOn: enabled });
         }));
@@ -377,11 +377,25 @@ export class CallSession {
         void room.prepareConnection(url, token).catch(() => undefined);
         // Order matters: the key is in the provider and encryption is on BEFORE connecting and before any track is
         // published, so no frame leaves this browser unencrypted. A failure here throws and nothing connects.
-        await e2ee.installKey();
+        const identity = this.cfg.e2ee?.mod?.tokenIdentity(token);
+        if (!identity) throw new Error('media token without identity');
+        let wrongShown = false;
+        await e2ee.installKey({
+          identity,
+          meetingId: this.inputs.meetingId,
+          relay: relayFor(this.historyAccess),
+          onCode: (code) => !this.disposed && this.store.patch({ e2eeCode: code }),
+          onWrongKey: () => {
+            if (this.disposed || wrongShown) return;
+            wrongShown = true;
+            this.fail(this.tr('e2eeWrongKey'), true);
+          },
+        });
         await room.setE2EEEnabled(true);
       }
       await room.connect(url, token, relay ? { rtcConfig: { iceTransportPolicy: 'relay' } } : undefined);
       if (this.disposed) return;
+      e2ee?.attach(room);
       this.store.patch({ connected: true });
       this.restoreHistory(room);
       this.applyMetadata(room.metadata);

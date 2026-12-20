@@ -96,6 +96,15 @@ const remoteVideoAlive = (page, who = null) =>
     }
     return { ok: mean > 8 && spread > 12 && changed, why: `mean=${mean.toFixed(1)} distinct=${spread} changed=${changed} decodedFrames=${d0}->${decoded()}` };
   }, who);
+/** The security code behind the E2EE badge, once everyone in the call is announced (stage 2). */
+async function securityCodeOf(page) {
+  await page.getByTestId('e2ee-badge').click();
+  const ready = page.locator('[data-testid=e2ee-code][data-ready=true]');
+  const ok = await ready.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  const text = ok ? (await ready.innerText()).trim() : '';
+  await page.keyboard.press('Escape');
+  return text;
+}
 const sharpness = (page, who = null) =>
   page.evaluate(async (who) => {
     const v = Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).filter((t) => !who || t.getAttribute('data-identity') === who).map((t) => t.querySelector('video')).find(Boolean);
@@ -212,6 +221,10 @@ try {
   const strAlive = await remoteVideoAlive(str.page);
   check('pasting the full link into the gate lets the person in and shows video', strAlive.ok, strAlive.why);
 
+  // Stage 2: one sender key per person, exchanged through the API as ciphertext. All three see the same security code.
+  const codes3 = [await securityCodeOf(host.page), await securityCodeOf(mem.page), await securityCodeOf(str.page)];
+  check('stage 2: the three people see the same security code (three groups of four digits)', /^\d{4} \d{4} \d{4}$/.test(codes3[0]) && codes3.every((c) => c === codes3[0]), codes3.join(' / '));
+
   // 7. Chat over the encrypted data channel; no file attach.
   await host.page.getByTestId('chat-toggle').click();
   await mem.page.getByTestId('chat-toggle').click();
@@ -239,6 +252,16 @@ try {
   check('the member still receives live decrypted video while the host is blurred', alive2.ok, alive2.why);
   const after = await sharpness(mem.page, hostId);
   check('the received picture is measurably softer (the blur ran before encoding)', after < before * 0.9, `sharpness ${before.toFixed(2)} -> ${after.toFixed(2)}`);
+
+  // Stage 2: the stranger leaves; the others make new keys (the stranger gets none), the code changes the same way for both,
+  // and the member still sees the host's video through the new keys.
+  await str.ctx.close();
+  await mem.page.waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]').length === 2, null, { timeout: 30000 });
+  await mem.page.waitForTimeout(6000); // re-key (1 s), hand-over, switch after 2 s
+  const codes2 = [await securityCodeOf(host.page), await securityCodeOf(mem.page)];
+  check('stage 2: after someone leaves, both remaining people see the same new code', codes2[0] !== '' && codes2[0] === codes2[1] && codes2[0] !== codes3[0], codes2.join(' / '));
+  const afterLeave = await remoteVideoAlive(mem.page, hostId);
+  check('stage 2: after the re-key the member still receives live decrypted video', afterLeave.ok, afterLeave.why);
 
   // 4. The key never crossed the wire.
   const leaks = wire.filter((w) => w.text.includes(key) || w.text.includes(encodeURIComponent(key)));
