@@ -266,6 +266,7 @@ export class PrivacyService {
       await c.query('DELETE FROM user_prefs WHERE user_id = $1', [userId]); // display choices go with the person
       await c.query('DELETE FROM user_onboarding WHERE user_id = $1', [userId]); // and so does the "Get started" progress
       await c.query('DELETE FROM meeting_session_participants WHERE user_id = $1', [userId]); // attendance in "Recent activity"
+      await c.query('DELETE FROM meeting_poll_ballots WHERE voter = $1', [userId]); // poll ballots
       await c.query('DELETE FROM user_profiles WHERE user_id = $1', [userId]); // title, phone, time zone (the picture went above)
       await c.query('DELETE FROM user_settings WHERE user_id = $1', [userId]); // "My settings"
       await c.query('DELETE FROM user_session_devices WHERE user_id = $1', [userId]); // "Where you're signed in"

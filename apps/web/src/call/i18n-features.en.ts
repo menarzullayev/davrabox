@@ -55,6 +55,7 @@ export const featEn: Record<FeatKey, string> = {
   pollVotes: 'Votes: {n}',
   pollEmpty: 'No polls yet',
   pollEmptyHost: 'Create a poll: participants can vote right away.',
+  pollError: 'The poll could not be saved. Try again.',
   pollInvalid: 'Write a question and at least two options',
   annPoll: 'New poll: {q}',
   qaTitle: 'Q&A',

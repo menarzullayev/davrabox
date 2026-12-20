@@ -656,7 +656,7 @@ export function Call({
     [guest, getToken, code],
   );
   const liveRoom = connected ? roomRef.current : null;
-  const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'));
+  const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'), { ...historyAccess, sealer });
   const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'), persistState('board'));
   restoreRef.current = { act: activity.restore, board: board.restore };
   // Local recording (owner decision 2026-12-15): whoever the host's "Who may record" names, or someone the host side allowed,
@@ -1167,10 +1167,10 @@ export function Call({
             lang={lang}
             polls={activity.state.polls}
             manager={activity.manager}
-            managersPresent={activity.managersPresent}
-            onCreate={(poll) => activity.send({ t: 'poll.open', poll })}
-            onEnd={(id) => activity.send({ t: 'poll.close', id })}
-            onVote={(id, choices) => activity.send({ t: 'poll.vote', id, choices })}
+            error={activity.pollError}
+            onCreate={activity.createPoll}
+            onEnd={activity.endPoll}
+            onVote={activity.votePoll}
             onCsv={() => saveBlob(new Blob([pollsCsv(activity.state.polls, nameOf)], { type: 'text/csv;charset=utf-8' }), `${fileBase(join.title, 'meeting')}-polls-${stamp()}.csv`)}
             onClose={() => setPanel(null)}
           />
