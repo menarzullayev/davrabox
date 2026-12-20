@@ -14,7 +14,7 @@ import { RecordingLive } from './RecordingBadge';
 import { Stage } from './Stage';
 import type { DevicesControl } from './DeviceBlock';
 import { ReadyCard, type InviteInfo } from './InviteBlock';
-import { TopBar } from './TopBar';
+import { TopBar, type E2eeState } from './TopBar';
 import { useCallShortcuts } from './shortcuts';
 import type { JoinRequestView, ManageActions, PanelId, ParticipantView, Quality, RecordingView, Role } from './types';
 
@@ -89,7 +89,7 @@ export interface CallViewProps {
   invite?: InviteInfo;
   devices?: DevicesControl;
   /** End-to-end encrypted meeting: a persistent badge; `on` turns true once the encryption is confirmed active. */
-  e2ee?: { on: boolean };
+  e2ee?: E2eeState;
 
   /** Host spotlight (everyone's stage) and this person's own pin. */
   spotlightId?: string | null;

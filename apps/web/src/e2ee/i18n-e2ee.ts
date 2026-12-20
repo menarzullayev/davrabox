@@ -9,6 +9,10 @@ export const e2eeUz = {
   e2eeBadgePending: 'Uchidan-uchiga shifrlash yoqilmoqda — hali tasdiqlanmagan',
   e2eeRowBadge: 'Shifrlangan',
   e2eeAnnOn: 'Uchidan-uchiga shifrlash yoqilgan',
+  e2eePlain: 'Shifrlanmagan',
+  e2eePlainHint: 'Bu uchrashuv uchidan-uchiga shifrlanmagan: server video, ovoz va xabarlarni ko‘ra oladi',
+  e2eeMismatchHint:
+    'Server bu uchrashuvni shifrlanmagan deyapti, lekin havolangizda kalit bor, shuning uchun baribir shifrlanadi. Kalitsiz kirganlar sizni ko‘rmaydi va eshitmaydi. Administratorga xabar bering.',
   e2eeLinkTitle: 'Shifrlangan uchrashuv havolasi',
   e2eeLinkLead:
     'Kalit havolaning # belgisidan keyingi qismida va hech qachon serverga yuborilmaydi. Havolani faqat ishonchli kanal orqali yuboring: havolaga ega har bir kishi uchrashuvni ocha oladi.',

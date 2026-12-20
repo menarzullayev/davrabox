@@ -36,7 +36,11 @@ vi.mock('livekit-client', async () => {
     connect = vi.fn(async () => void h.log.push('connect'));
     prepareConnection = vi.fn(async () => undefined);
     disconnect = vi.fn(async () => undefined);
-    setE2EEEnabled = vi.fn(async (on: boolean) => void h.log.push(`enable:${on}`));
+    isE2EEEnabled = false;
+    setE2EEEnabled = vi.fn(async (on: boolean) => {
+      this.isE2EEEnabled = on;
+      h.log.push(`enable:${on}`);
+    });
     constructor(public options: Record<string, unknown>) {
       super();
       if (h.unsupported && options.encryption) throw new Error('tried to setup end-to-end encryption on an unsupported browser');
@@ -255,8 +259,23 @@ describe('a normal meeting is untouched', () => {
     expect(Object.keys(h.rooms[0]!.options)).not.toContain('encryption');
     expect(h.log.slice(0, 3)).toEqual(['connect', 'mic', 'cam']);
     expect(screen.queryByTestId('e2ee-badge')).toBeNull();
+    expect(screen.getByTestId('e2ee-plain').textContent).toContain('Not encrypted'); // the plain state is shown, not just absent
     fireEvent.click(screen.getByTestId('chat-toggle'));
     expect(screen.getByTestId('attach')).toBeTruthy();
+  });
+
+  it('a tab holding the key encrypts anyway when the server calls the meeting plain, and says so (decision 142)', async () => {
+    storeKey(CODE, key);
+    mount({ e2ee: false });
+    await flush();
+    await waitFor(() => expect(h.log).toContain('cam'));
+    expect(h.log.slice(0, 3)).toEqual(['installKey', 'enable:true', 'connect']);
+    expect(Object.keys(h.rooms[0]!.options)).toContain('encryption');
+    expect(screen.getByTestId('e2ee-badge').getAttribute('data-state')).toBe('mismatch');
+    expect(screen.queryByTestId('e2ee-plain')).toBeNull();
+    expect(document.body.textContent).toContain('your link has a key, so it is encrypted anyway');
+    fireEvent.click(screen.getByTestId('chat-toggle'));
+    expect(screen.queryByTestId('attach')).toBeNull(); // files stay off, as in any encrypted meeting
   });
 
   it('treats a missing e2ee field (an API that predates the feature) as a normal meeting', async () => {

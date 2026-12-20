@@ -9,7 +9,7 @@ import { copyJoinLink, fullJoinLink } from './home/copyLink';
 import { formatCode } from './home/logic';
 import { fileErrorKey } from './call/fileErrors';
 import { leaveNotice } from './call/disconnect';
-import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, VideoPresets, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
+import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, VideoPresets, type Encryption_Type, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
 import { t, type Key, type Lang } from './i18n';
 import { ApiError, api, type GuestMode, type JoinedResult } from './api';
 import { MAX_FILE_BYTES, cleanChatText, decode, encode, parseRoomSpotlight, type Reaction, type Signal } from './signals';
@@ -33,6 +33,7 @@ import { LiveMedia } from './call/LiveMedia';
 import { loadLayout, saveLayout } from './call/prefs';
 import type { LayoutMode } from './call/layout';
 import { E2eeGate } from './e2ee/E2eeGate';
+import { isPlaintextInE2ee } from './e2ee/inbound';
 import { loadStoredKey, storeKey } from './e2ee/keys';
 import type { ChatLineView, ManageActions, PanelId, ParticipantView, Quality } from './call/types';
 import { useLocalRecording, type LocalRecError } from './call/local-recording/useLocalRecording';
@@ -205,7 +206,11 @@ export function Call({
   // Recording happens in the recorder's browser (call/local-recording); this is only the "Record this meeting?" question.
   const [recAsk, setRecAsk] = useState(false);
   // End-to-end encryption: the key comes from this tab (link fragment, kept in sessionStorage), never from the server.
-  const [e2eeKey, setE2eeKey] = useState<string | null>(() => (join.e2ee ? loadStoredKey(code) : null));
+  // The tab is the authority (decision 142): holding a key for this code means the call is encrypted, whatever the
+  // server's flag says (E2EE cannot be switched off after creation, so a mismatch means the server is wrong or hostile).
+  const [e2eeKey, setE2eeKey] = useState<string | null>(() => loadStoredKey(code));
+  const e2eeMeeting = join.e2ee === true || e2eeKey !== null;
+  const e2eeMismatch = join.e2ee !== true && e2eeKey !== null;
   const [e2eeMod, setE2eeMod] = useState<typeof import('./e2ee/provider') | null>(null);
   const [e2eeOn, setE2eeOn] = useState(false);
   const [e2eeUnsupported, setE2eeUnsupported] = useState(false);
@@ -213,7 +218,7 @@ export function Call({
   // Chat is also kept on the server for 24 hours (decisions 74-76): written as it is sent, read back when this tab connects.
   const seenMsg = useRef(new Set<string>());
   const historyAccess = { code, getToken, ...(guest && join.guestToken ? { guestToken: join.guestToken } : {}) };
-  const sealer = { e2ee: join.e2ee === true, key: e2eeKey, meetingId: join.meetingId };
+  const sealer = { e2ee: e2eeMeeting, key: e2eeKey, meetingId: join.meetingId };
   const restoreRef = useRef<{ act?: (t: string) => void; board?: (t: string) => void }>({});
   /** The lead manager's snapshots of polls/Q&A and of the whiteboard (decision 77); ballots are never part of them. */
   const persistState = (kind: 'activity' | 'board') => (text: string) => {
@@ -245,34 +250,37 @@ export function Call({
   useParticipantEvents(participants);
   // Android Back: the innermost open thing closes first (a menu, then a side panel); with nothing open it asks before leaving.
   // Registered first, so every layer opened later is asked before it.
-  const gateOpen = join.e2ee === true && (!e2eeKey || e2eeUnsupported);
+  const gateOpen = e2eeMeeting && (!e2eeKey || e2eeUnsupported);
   useBackLayer(true, () => (gateOpen ? onLeave() : setLeaveAsk(true)));
   useEffect(() => {
     patchActiveCall({ mic, cam, panel, pin: pinnedId }); // what a reload of this tab brings back
   }, [mic, cam, panel, pinnedId]);
   useBackLayer(panel !== null, () => setPanel(null));
   useEffect(() => holdUpdates(), []); // a new deploy never reloads the page during a call
+  useEffect(() => {
+    if (e2eeMismatch) setNotice(t(lang, 'e2eeMismatchHint')); // the badge stays red for the whole call
+  }, [e2eeMismatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The E2EE provider (and its worker) is a separate chunk that only E2EE meetings download.
   useEffect(() => {
-    if (!join.e2ee || !e2eeKey || e2eeMod) return;
+    if (!e2eeMeeting || !e2eeKey || e2eeMod) return;
     let stop = false;
     import('./e2ee/provider').then((m) => !stop && setE2eeMod(m)).catch(() => !stop && setE2eeUnsupported(true));
     return () => {
       stop = true;
     };
-  }, [join.e2ee, e2eeKey, e2eeMod]);
+  }, [e2eeMeeting, e2eeKey, e2eeMod]);
 
   useEffect(() => {
     // An encrypted meeting is never joined without its key (the gate below is shown instead) and never without the
     // encryption code loaded: there is no plaintext fallback.
-    if (join.e2ee && (!e2eeKey || !e2eeMod)) return;
+    if (e2eeMeeting && (!e2eeKey || !e2eeMod)) return;
     // Browser audio DSP is on by default; the toggle below restarts the microphone with the chosen setting.
     let e2ee: ReturnType<NonNullable<typeof e2eeMod>['createE2eeRoomOptions']> | null = null;
     let room: Room;
     const bgCamera = new Map<object, () => void>(); // stop functions of pauseCameraInBackground, per camera track
     try {
-      e2ee = join.e2ee && e2eeMod && e2eeKey ? e2eeMod.createE2eeRoomOptions(e2eeKey) : null;
+      e2ee = e2eeMeeting && e2eeMod && e2eeKey ? e2eeMod.createE2eeRoomOptions(e2eeKey) : null;
       room = new Room({
         adaptiveStream: true,
         dynacast: true,
@@ -326,8 +334,8 @@ export function Call({
       });
     };
     // Data-channel signals: the sender comes from the SFU-verified participant, never from the payload.
-    const onData = (payload: Uint8Array, participant?: RemoteParticipant, _kind?: unknown, topic?: string) => {
-      if (!participant) return;
+    const onData = (payload: Uint8Array, participant?: RemoteParticipant, _kind?: unknown, topic?: string, encryptionType?: Encryption_Type) => {
+      if (!participant || isPlaintextInE2ee(room, encryptionType)) return;
       const sig: Signal | null = decode(payload);
       if (!sig) return;
       const id = participant.identity;
@@ -676,7 +684,7 @@ export function Call({
   const [mutedTalk, hideMutedTalk] = useTalkingWhileMuted(liveRoom?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack, !mic);
 
   const room = roomRef.current;
-  if (join.e2ee && (!e2eeKey || e2eeUnsupported)) {
+  if (e2eeMeeting && (!e2eeKey || e2eeUnsupported)) {
     return (
       <E2eeGate
         lang={lang}
@@ -1188,13 +1196,13 @@ export function Call({
             board={board}
             others={participants.filter((x) => !x.isLocal).map((x) => ({ id: x.identity, name: x.name || x.identity, manager: isManagerRole(x.attributes?.role) }))}
             title={join.title}
-            e2ee={join.e2ee === true}
+            e2ee={e2eeMeeting}
             onClose={() => setPanel(null)}
           />
         ) : null
       }
       unread={unread}
-      chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: join.e2ee === true || guest, guest, blocked: chatBlocked, fetchBlob: async (f) => api.downloadFile(await getToken(), code, f.id) }}
+      chat={{ lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void attach(f), onSave: (f) => void saveFile(f), noFiles: e2eeMeeting || guest, guest, blocked: chatBlocked, fetchBlob: async (f) => api.downloadFile(await getToken(), code, f.id) }}
       layout={layout}
       onLayout={setLayout}
       invite={
@@ -1227,7 +1235,7 @@ export function Call({
             }
           : undefined
       }
-      e2ee={join.e2ee ? { on: e2eeOn } : undefined}
+      e2ee={e2eeMeeting ? { on: e2eeOn, mismatch: e2eeMismatch } : { off: true }}
       guests={
         !guest && guestMode !== undefined && (guestMax !== 'off' || guestMode !== 'off')
           ? { value: guestMode, max: guestMax, onChange: (m) => void hostCall((tk) => api.setGuests(tk, code, m).then((r) => setGuestMode(r.guest_mode))) }

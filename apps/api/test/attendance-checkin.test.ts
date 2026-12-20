@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Pool } from 'pg';
@@ -12,6 +12,7 @@ import { CHECKIN, CLIENT_IP, CheckinController } from '../src/attendance/checkin
 import { CheckinService, haversineM } from '../src/attendance/checkin.service.js';
 import { FaceUnavailableError, type FaceEnroller, type FaceVerifier, type VerifyInput, type VerifyResult } from '../src/attendance/face-client.js';
 import type { AttendanceStore } from '../src/attendance/store.js';
+import { localTime } from '../src/attendance/schedule.js';
 import { KeyResolver } from '../src/byok/key-resolver.js';
 import { masterKeyFrom, openWith } from '../src/files/crypto.js';
 import { MemoryStore } from '../src/rate-limit/memory-store.js';
@@ -64,7 +65,15 @@ const faces = {
 const master = masterKeyFrom(randomBytes(32).toString('base64'));
 const keys = new KeyResolver(pool, master);
 const mkLimiter = (name: string, max: number) => new RateLimiter(new MemoryStore(), { name, max, windowMs: 60_000 });
-const svc = new CheckinService(pool, { faces, storage: { store, keys }, limiter: mkLimiter('c', 1000), challengeLimiter: mkLimiter('ch', 1000) });
+// Before local noon yesterday's 23:59 plan is nearer than today's (planForInstant picks the nearest), so tests about 23:59 /
+// 00:00 schedules run with a clock moved forward (never back: challenges expire against the database clock) to 12:00-23:00.
+let clock: (() => Date) | null = null;
+function daytime(): Date {
+  const t = Date.now();
+  const h = Math.floor(localTime(new Date(t)).minutes / 60);
+  return new Date(h < 12 ? t + (12 - h) * 3_600_000 : h >= 23 ? t + (36 - h) * 3_600_000 : t);
+}
+const svc = new CheckinService(pool, { faces, storage: { store, keys }, limiter: mkLimiter('c', 1000), challengeLimiter: mkLimiter('ch', 1000), now: () => clock?.() ?? new Date() });
 const attSvc = new AttendanceService(pool, { faces: enroller, storage: { store, keys } });
 
 const fakeVerifier = async (token: string): Promise<Identity> => JSON.parse(Buffer.from(token, 'base64url').toString('utf8')) as Identity;
@@ -218,7 +227,11 @@ describe('POST /challenge', () => {
 });
 
 describe('POST /checkins success', () => {
+  afterEach(() => {
+    clock = null;
+  });
   it('stores an encrypted front frame and a row with the verdict, and verifies with the issued challenge and the stored reference', async () => {
+    clock = daytime;
     const e = await mkEmployee({ schedule: { start: '23:59', end: '23:59' } });
     const ch = await newChallenge(e);
     const frames = ch.items.map(() => fakeJpeg());
@@ -242,6 +255,7 @@ describe('POST /checkins success', () => {
     expect(await auditOf(e.actor.orgId, 'attendance.checkin')).toContain(`${e.empId}:in:${row.id}`);
   });
   it('late and early are recorded from the schedule; no schedule is "unscheduled"', async () => {
+    clock = daytime;
     const late = await mkEmployee({ schedule: { start: '00:00', end: '00:01' } });
     expect((await checkin(late)).body.scheduleStatus).toBe('late');
     const early = await mkEmployee({ schedule: { start: '23:59', end: '23:59', grace: 0 } });

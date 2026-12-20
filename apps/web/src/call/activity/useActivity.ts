@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RoomEvent, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
+import { RoomEvent, type Encryption_Type, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
+import { isPlaintextInE2ee } from '../../e2ee/inbound';
 import { ACT_TOPIC, EMPTY_ACT, isManagerRole, leadManager, parseAct, reduceAct, snapshot, type ActMsg, type ActState, type Sender } from './protocol';
 
 /** Audited events (the API records that they happened, never their content). */
@@ -104,7 +105,8 @@ export function useActivity(room: Room | null, connected: boolean, openPanel: st
 
   useEffect(() => {
     if (!room || !connected) return undefined;
-    const handler = (reader: { readAll(): Promise<string> }, info: { identity: string }) => {
+    const handler = (reader: { readAll(): Promise<string>; info: { encryptionType: Encryption_Type } }, info: { identity: string }) => {
+      if (isPlaintextInE2ee(room, reader.info.encryptionType)) return;
       void reader
         .readAll()
         .then((text) => {
