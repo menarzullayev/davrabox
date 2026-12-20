@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { RoomEvent, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
+import { RoomEvent, type Encryption_Type, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
+import { isPlaintextInE2ee } from '../../e2ee/inbound';
 import { RecordingEngine, type EngineError } from './engine';
 import { RoomSources } from './room-sources';
 import { MEMORY_WARN_BYTES, bytesPerHour, isLive, pickFormat, pickQuality, recNext, recordingFileName, type Quality, type RecEvent, type RecState } from './pure';
@@ -191,8 +192,8 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
   // Others' recordings: the data channel (sender verified by the SFU), joins and leaves, the server-written metadata.
   useEffect(() => {
     if (!room) return;
-    const onData = (payload: Uint8Array, p?: RemoteParticipant, _k?: unknown, topic?: string) => {
-      if (topic !== REC_TOPIC || !p) return;
+    const onData = (payload: Uint8Array, p?: RemoteParticipant, _k?: unknown, topic?: string, encryptionType?: Encryption_Type) => {
+      if (topic !== REC_TOPIC || !p || isPlaintextInE2ee(room, encryptionType)) return;
       const s = decodeRec(payload);
       if (s) setLive((m) => new Map(m).set(p.identity, s));
     };

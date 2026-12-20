@@ -36,7 +36,11 @@ vi.mock('livekit-client', async () => {
     connect = vi.fn(async () => void h.log.push('connect'));
     prepareConnection = vi.fn(async () => undefined);
     disconnect = vi.fn(async () => undefined);
-    setE2EEEnabled = vi.fn(async (on: boolean) => void h.log.push(`enable:${on}`));
+    isE2EEEnabled = false;
+    setE2EEEnabled = vi.fn(async (on: boolean) => {
+      this.isE2EEEnabled = on;
+      h.log.push(`enable:${on}`);
+    });
     constructor(public options: Record<string, unknown>) {
       super();
       if (h.unsupported && options.encryption) throw new Error('tried to setup end-to-end encryption on an unsupported browser');
