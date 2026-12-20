@@ -27,6 +27,8 @@
   /* Green only once encryption is confirmed; while it starts the badge stays neutral and pulses, so it never claims too early. */
   .dv-e2ee { color: var(--text-muted); border-color: var(--border); font-weight: var(--weight-semibold); }
   .dv-e2ee[data-state='on'] { color: var(--success, var(--text)); border-color: var(--success, var(--border)); }
+  /* Server and link disagree: encrypted anyway, but loud. Plain meetings say so in the muted style. */
+  .dv-e2ee[data-state='mismatch'] { color: var(--danger-fg, var(--danger)); border-color: var(--danger, var(--border)); background: var(--danger-soft, transparent); }
   .dv-e2ee[data-state='pending'] > svg { animation: dv-e2ee-wait 1.2s var(--ease-in-out, ease-in-out) infinite alternate; }
   @keyframes dv-e2ee-wait { from { opacity: 1; } to { opacity: 0.35; } }
   @media (prefers-reduced-motion: reduce) { .dv-e2ee[data-state='pending'] > svg { animation: none; } }

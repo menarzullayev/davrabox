@@ -193,6 +193,9 @@ overrides:
   tar@<8.0.0: ^8.0.5
   semver@>=7.0.0 <7.8.6: ^7.8.6
 
+patchedDependencies:
+  livekit-client@2.26.3: 078fb367210ee4829c48cda52732ac55b291cc1de0732f48629024d95bccee0a
+
 importers:
 
   .: {}
@@ -370,7 +373,7 @@ importers:
         version: 0.18.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@livekit/track-processors':
         specifier: ^0.9.1
-        version: 0.9.1(@types/dom-mediacapture-transform@0.1.12)(livekit-client@2.26.3(@types/dom-mediacapture-record@1.0.22))
+        version: 0.9.1(@types/dom-mediacapture-transform@0.1.12)(livekit-client@2.26.3(patch_hash=078fb367210ee4829c48cda52732ac55b291cc1de0732f48629024d95bccee0a)(@types/dom-mediacapture-record@1.0.22))
       '@sentry/browser':
         specifier: 11.27.0
         version: 11.27.0
@@ -379,7 +382,7 @@ importers:
         version: 5.108.4(@types/react@19.3.4)(react@19.3.1)
       livekit-client:
         specifier: ^2.26.3
-        version: 2.26.3(@types/dom-mediacapture-record@1.0.22)
+        version: 2.26.3(patch_hash=078fb367210ee4829c48cda52732ac55b291cc1de0732f48629024d95bccee0a)(@types/dom-mediacapture-record@1.0.22)
       oidc-client-ts:
         specifier: ^3.5.0
         version: 3.5.0
@@ -5449,11 +5452,11 @@ snapshots:
       pino: 9.14.0
       pino-pretty: 13.2.0
 
-  '@livekit/track-processors@0.9.1(@types/dom-mediacapture-transform@0.1.12)(livekit-client@2.26.3(@types/dom-mediacapture-record@1.0.22))':
+  '@livekit/track-processors@0.9.1(@types/dom-mediacapture-transform@0.1.12)(livekit-client@2.26.3(patch_hash=078fb367210ee4829c48cda52732ac55b291cc1de0732f48629024d95bccee0a)(@types/dom-mediacapture-record@1.0.22))':
     dependencies:
       '@mediapipe/tasks-vision': 0.10.14
       '@types/dom-mediacapture-transform': 0.1.12
-      livekit-client: 2.26.3(@types/dom-mediacapture-record@1.0.22)
+      livekit-client: 2.26.3(patch_hash=078fb367210ee4829c48cda52732ac55b291cc1de0732f48629024d95bccee0a)(@types/dom-mediacapture-record@1.0.22)
 
   '@livekit/typed-emitter@3.0.0': {}
 
@@ -7938,7 +7941,7 @@ snapshots:
     dependencies:
       unicode-trie: 3.0.0
 
-  livekit-client@2.26.3(@types/dom-mediacapture-record@1.0.22):
+  livekit-client@2.26.3(patch_hash=078fb367210ee4829c48cda52732ac55b291cc1de0732f48629024d95bccee0a)(@types/dom-mediacapture-record@1.0.22):
     dependencies:
       '@livekit/mutex': 1.1.1
       '@livekit/protocol': 1.56.0

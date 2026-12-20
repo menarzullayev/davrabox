@@ -38,11 +38,16 @@ export interface TopBarProps {
   recording?: boolean;
   /** Who records, named on the badge. */
   recordingBy?: Array<{ name: string; paused: boolean }>;
-  /** End-to-end encrypted meeting: persistent badge plus a polite live announcement when the encryption becomes active. */
-  e2ee?: { on: boolean };
+  /**
+   * End-to-end encrypted meeting: persistent badge plus a polite live announcement when the encryption becomes active;
+   * `mismatch` when the server calls it plain but this tab holds the key. `{ off: true }`: plainly marked as not encrypted.
+   */
+  e2ee?: E2eeState;
   /** The meeting timer and, for a trial, the time left (from the join answer). */
   clock?: { startedAt?: string; endsAt?: string };
 }
+
+export type E2eeState = { on: boolean; mismatch?: boolean } | { off: true };
 
 export function TopBar({ lang, title, count, role, locked, onLock, quality, recording, recordingBy, e2ee, clock }: TopBarProps) {
   const manages = role !== 'member';
@@ -55,10 +60,16 @@ export function TopBar({ lang, title, count, role, locked, onLock, quality, reco
       <div className="dv-top-right">
         {clock ? <MeetingClock lang={lang} startedAt={clock.startedAt} endsAt={clock.endsAt} /> : null}
         <RecordingBadge lang={lang} on={!!recording} by={recordingBy} />
-        {e2ee ? (
-          <span className="dv-pill dv-e2ee" data-testid="e2ee-badge" data-state={e2ee.on ? 'on' : 'pending'} title={t(lang, e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending')}>
+        {e2ee && 'off' in e2ee ? (
+          <span className="dv-pill dv-e2ee" data-testid="e2ee-plain" data-state="off" title={t(lang, 'e2eePlainHint')}>
+            <IconUnlock size={16} />
+            <span className="dv-pill__text">{t(lang, 'e2eePlain')}</span>
+            <span className="dx-sr-only">: {t(lang, 'e2eePlainHint')}</span>
+          </span>
+        ) : e2ee ? (
+          <span className="dv-pill dv-e2ee" data-testid="e2ee-badge" data-state={e2ee.mismatch ? 'mismatch' : e2ee.on ? 'on' : 'pending'} title={t(lang, e2ee.mismatch ? 'e2eeMismatchHint' : e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending')}>
             <IconLock size={16} />
-            <span className="dv-pill__text">{t(lang, 'e2eeBadge')}</span>
+            <span className="dv-pill__text">{t(lang, 'e2eeBadge')}{e2ee.mismatch ? ' !' : ''}</span>
             <span className="dx-sr-only">: {t(lang, e2ee.on ? 'e2eeBadgeHint' : 'e2eeBadgePending')}</span>
             <span className="dx-sr-only" role="status" aria-live="polite" data-testid="e2ee-status">{e2ee.on ? t(lang, 'e2eeAnnOn') : ''}</span>
           </span>

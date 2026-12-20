@@ -105,7 +105,8 @@ export function HomeContainer(p: {
       onStart={(c, pw) => p.onJoin(c, pw, false, true)}
       onCreate={async (d: NewMeetingData): Promise<Meeting> => {
         p.onDismissError();
-        const m = await createMeetingWithKey((body) => api.create(token, body), d); // E2EE: the key is made here and never sent
+        // E2EE: the key is made here and never sent; a plain answer to an E2EE request is cancelled and fails.
+        const m = await createMeetingWithKey((body) => api.create(token, body), d, (code) => api.cancelMeeting(token, code));
         await refresh();
         loadOnboarding();
         return m;

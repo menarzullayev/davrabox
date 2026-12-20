@@ -10,6 +10,10 @@ export const e2eeEn: Record<keyof typeof e2eeUz, string> = {
   e2eeBadgePending: 'End-to-end encryption is starting — not confirmed yet',
   e2eeRowBadge: 'Encrypted',
   e2eeAnnOn: 'End-to-end encryption is on',
+  e2eePlain: 'Not encrypted',
+  e2eePlainHint: 'This meeting is not end-to-end encrypted: the server can see video, audio and messages',
+  e2eeMismatchHint:
+    'The server says this meeting is not encrypted, but your link has a key, so it is encrypted anyway. People who joined without the key cannot see or hear you. Tell your administrator.',
   e2eeLinkTitle: 'Link to the encrypted meeting',
   e2eeLinkLead:
     'The key is the part of the link after the # sign and is never sent to any server. Share the link only over a channel you trust: everyone who has it can open the meeting.',

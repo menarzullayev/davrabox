@@ -23,12 +23,15 @@ what that protects, what it does not, and how it works.
    paste the full link. No room is created, no connection is opened and no camera or microphone is requested until a valid
    key is present. A browser that cannot encrypt media gets a clear message instead of an unencrypted call.
 
-### What the installed SDK supports (livekit-client 2.25.0, checked in `node_modules`)
+### What the installed SDK supports (livekit-client 2.26.3, checked in `node_modules`)
 
 - `ExternalE2EEKeyProvider` with a shared key; the worker `livekit-client/e2ee-worker`; `Room.setE2EEEnabled(true)`.
 - Data-channel encryption is **on** with the `encryption` room option and **off** with the deprecated `e2ee` option
   (`dcEncryptionEnabled = !room.options.e2ee` in the SDK). We use `encryption`. A unit test builds a real `Room` with
   both options and asserts the difference, so an SDK change that breaks this is noticed.
+- Each incoming data packet and data stream reports its `encryptionType`. Version 2.26.3 sends encrypted packets without
+  that field, so the receiver sees `NONE` even for encrypted ones; `patches/livekit-client@2.26.3.patch` sets `GCM` on the
+  sending side, as upstream `main` already does. Drop the patch with the next release (the e2e suite proves it either way).
 - `Room` throws on a browser without insertable streams or `RTCRtpScriptTransform`; the call screen turns that into
   the "your browser does not support encrypted meetings" message.
 - The worker is bundled by Vite from the installed package as a same-origin classic worker (`/assets/livekit-client.e2ee.worker-*.js`), which the
@@ -47,7 +50,15 @@ what that protects, what it does not, and how it works.
   fields on meeting creation (400), so a client that ever sent a key by mistake fails loudly instead of the server
   silently dropping it.
 - A visible **E2EE badge** with a polite `aria-live` announcement shows when encryption is confirmed active on this
-  browser.
+  browser. A meeting without E2EE shows a muted **Not encrypted** marker instead, so the plain state is visible rather than
+  just a missing badge.
+- **The tab, not the server, decides that a call is encrypted** (decision 142). A tab that holds a key for the meeting code
+  encrypts even if the server's join answer says `e2ee: false`, and shows a red badge plus a notice that the server and the
+  link disagree (E2EE cannot be switched off after creation, so the server is wrong or hostile). Creating a meeting with
+  E2EE fails, and the plain meeting the server made is cancelled, if the server answers without `e2ee: true`.
+- **Plaintext data is dropped in an encrypted meeting.** Chat, signals, polls and Q&A, whiteboard and recording-state
+  messages that did not arrive encrypted are ignored before they are decoded (`apps/web/src/e2ee/inbound.ts`), so the media
+  server cannot inject messages of its own. Who sent a message (identity, role) is still asserted by the server.
 
 ## Threat model (what you get, what you do not)
 
@@ -100,7 +111,8 @@ picture). Unit tests cannot prove it: it needs real WebRTC, which only the integ
 | key format, parsing, link building, no key in the query, sessionStorage only | `apps/web/src/e2ee/keys.test.ts` |
 | SDK options: `encryption` (data channel on), HKDF raw key, fail on invalid key, unsupported browser throws | `apps/web/src/e2ee/provider.test.ts` (real livekit-client, fake worker) |
 | key never in any request; guard refuses a key in URL/header/body | `apps/web/src/e2ee/guard.test.ts` |
-| gate without key, no `Room` built, order install-key / enable / connect / publish, fail closed, badge, no console leak | `apps/web/src/Call.e2ee.test.tsx` |
-| create dialog, full link shown once, copy link with key, paste link into join field | `apps/web/src/e2ee/home.e2ee.test.tsx` |
+| gate without key, no `Room` built, order install-key / enable / connect / publish, fail closed, badge, no console leak, key in the tab wins over `e2ee: false`, plain marker | `apps/web/src/Call.e2ee.test.tsx` |
+| plaintext data and streams dropped in an E2EE meeting, kept in a plain one | `apps/web/src/e2ee/inbound.test.ts`; end to end by the poll, vote and whiteboard checks of `apps/e2e/e2ee.e2e.mjs` |
+| create dialog, full link shown once, copy link with key, paste link into join field, plain answer to an E2EE request cancelled | `apps/web/src/e2ee/home.e2ee.test.tsx` |
 | `e2ee` persisted, returned on create/list/join, 409 on change, strict body, 409 file upload and recording | `apps/api/test/e2ee.test.ts` |
-| two real browsers, pixel check of decrypted video, third context without the key, no key on the wire, blur, chat | `apps/e2e/e2ee.e2e.mjs` (real stack; written and syntax-checked here, run by the integrator) |
+| two real browsers, pixel check of decrypted video, third context without the key, no key on the wire, blur, chat | `apps/e2e/e2ee.e2e.mjs` (real stack, Chromium; `.github/workflows/e2e.yml` nightly and after each merge to main) |

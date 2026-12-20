@@ -1,0 +1,12 @@
+diff --git a/dist/livekit-client.esm.mjs b/dist/livekit-client.esm.mjs
+index 44ba0b5486766f54b64adc06fba73be9f05abf61..fd852005b3c36008f2fb3b87f6d4a75b426f942e 100644
+--- a/dist/livekit-client.esm.mjs
++++ b/dist/livekit-client.esm.mjs
+@@ -24361,6 +24361,7 @@ class RTCEngine extends eventsExports.EventEmitter {
+           packet.value = {
+             case: 'encryptedPacket',
+             value: new EncryptedPacket({
++              encryptionType: Encryption_Type.GCM,
+               encryptedValue: encryptedData.payload,
+               iv: encryptedData.iv,
+               keyIndex: encryptedData.keyIndex

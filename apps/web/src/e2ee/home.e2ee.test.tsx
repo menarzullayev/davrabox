@@ -110,6 +110,14 @@ describe('createMeetingWithKey', () => {
     await expect(createMeetingWithKey(create, { title: 'X', waitingRoom: true, e2ee: true })).rejects.toThrow('boom');
     expect(sessionStorage.length).toBe(0);
   });
+
+  it('a plain answer to an E2EE request is cancelled and fails, and keeps no key (decision 142)', async () => {
+    const create = vi.fn(async (b: { title: string }) => ({ id: 'i', code: CODE, title: b.title, waiting_room: true, locked: false, scheduled_at: null, has_passcode: false, e2ee: false }) as Meeting);
+    const cancel = vi.fn(async () => ({ cancelled: true }));
+    await expect(createMeetingWithKey(create, { title: 'Secret', waitingRoom: true, e2ee: true }, cancel)).rejects.toThrow(/without end-to-end encryption/);
+    expect(cancel).toHaveBeenCalledWith(CODE);
+    expect(loadStoredKey(CODE)).toBeNull();
+  });
 });
 
 describe('the list', () => {
