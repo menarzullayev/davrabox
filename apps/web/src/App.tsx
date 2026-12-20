@@ -5,7 +5,8 @@ import { api, onSessionLost, type OrgMembership, type GuestMode, type JoinedResu
 import { appErrorKey as errorKey } from './errors';
 import { trialBanner } from './landing/trial';
 import { consumeReturnPath, isAdminPath, rememberReturnPath } from './admin/helpers';
-import { isOrgAdmin, needsOrganization } from './admin/jwt';
+import { needsOrganization } from './admin/jwt';
+import { isActiveOrgAdmin } from './admin/helpers';
 import { currentUser, freshToken, manager, renewAfterRefusal, signIn, takeRefusedUrlState, takeReturnTo } from './auth';
 import { profileApiFor } from './profile/profileApi';
 import { setDisplay } from './profile/display';
@@ -176,6 +177,9 @@ export function App() {
     );
   }, [token, loc.path]);
   const qc = useQueryClient();
+  // Admin-ness comes from the role the API reads from the database, not from the token (docs/adr/0004). Same key as the switcher.
+  const orgsQ = useQuery({ queryKey: ['orgs'], queryFn: async () => (await api.orgs(await freshToken())).items, enabled: Boolean(token), ...FRESH.quiet, retry: false });
+  const isAdmin = isActiveOrgAdmin(orgsQ.data);
   const scope = user?.profile.sub ?? '';
   // The card is optional: no card on failure. It reloads whenever the tab returns (staleTime 0): the verification link is
   // usually clicked in another tab.
@@ -574,7 +578,7 @@ export function App() {
           onTheme={changeTheme}
           relay={{ value: relayMode, onChange: changeRelay }}
           current="admin"
-          isAdmin={isOrgAdmin(token)}
+          isAdmin={isAdmin}
           who={displayName(user.profile)}
           whoId={user.profile.sub}
           onSignOut={() => void manager.signoutRedirect()}
@@ -641,7 +645,7 @@ export function App() {
       relayMode={relayMode}
       onRelayMode={changeRelay}
       profile={user.profile}
-      isAdmin={isOrgAdmin(token)}
+      isAdmin={isAdmin}
       meetings={meetings}
       meetingsFailed={meetingsFailed}
       onRetryMeetings={() => void meetingsQ.refetch()}

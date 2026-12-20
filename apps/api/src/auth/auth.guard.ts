@@ -65,12 +65,11 @@ export class AuthGuard implements CanActivate {
         throw new UnauthorizedException();
       }
     }
-    const orgName = identity.orgSlug;
     let row: { org_id: string; user_id: string; role: 'org_admin' | 'member'; disabled: boolean } | undefined;
     try {
       const res = await this.pool.query(
-        'SELECT org_id, user_id, role, disabled FROM provision_user($1, $2, $3, $4, $5, $6)',
-        [identity.orgSlug, orgName, identity.sub, identity.email, identity.name, identity.role],
+        'SELECT org_id, user_id, role, disabled FROM member_lookup($1, $2, $3, $4)',
+        [identity.orgSlug, identity.sub, identity.email, identity.name],
       );
       row = res.rows[0];
     } catch (e) {
@@ -80,6 +79,7 @@ export class AuthGuard implements CanActivate {
       if ((e as { code?: string }).code === 'DB001') throw new ForbiddenException('organization closed');
       throw e;
     }
+    // No row: the organisation does not exist (closed or never created). Organisations come only from sign-up, never from a token.
     if (!row) throw new UnauthorizedException();
     if (row.disabled) throw new ForbiddenException('account is disabled');
     req.user = { ...identity, role: row.role, orgId: row.org_id, userId: row.user_id } satisfies AuthedUser;

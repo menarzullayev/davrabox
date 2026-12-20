@@ -51,7 +51,6 @@ const svc = new AssistantService(pool, settings, content as HelpContent, { rate,
 const TOKENS: Record<string, Identity> = {
   owner: { sub: OWNER_SUB, email: `owner-${sfx}@example.org`, name: 'Owner', orgSlug: ORG, role: 'org_admin' },
   admin: { sub: `admin-${sfx}`, email: `admin-${sfx}@example.org`, name: 'Admin', orgSlug: ORG, role: 'org_admin' },
-  ownerMember: { sub: OWNER_SUB, email: `owner-${sfx}@example.org`, name: 'Owner', orgSlug: ORG, role: 'member' },
 };
 const fakeVerifier = async (t: string): Promise<Identity> => {
   const id = TOKENS[t];
@@ -92,6 +91,9 @@ const created: string[] = [];
 const storedTexts = async (conv: string) => (await owner.query<{ role: string; source: string | null; text: string }>('SELECT role, source, text FROM assistant_messages WHERE conversation_id = $1 ORDER BY id', [conv])).rows;
 
 beforeAll(async () => {
+  // The role comes from the database: the organisation and its two admins exist before the first request (a token creates nothing).
+  const orgId = (await owner.query('INSERT INTO organizations (slug, name) VALUES ($1,$1) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id', [ORG])).rows[0].id;
+  for (const t of [TOKENS.owner!, TOKENS.admin!]) await owner.query("INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1,$2,$3,$4,'org_admin') ON CONFLICT DO NOTHING", [orgId, t.sub, t.email, t.name]);
   app = await NestFactory.create(TestModule, { logger: false });
   await app.listen(0);
   base = (await app.getUrl()).replace('[::1]', 'localhost');
@@ -100,7 +102,7 @@ afterAll(async () => {
   await app.close();
   if (created.length) await owner.query('DELETE FROM assistant_conversations WHERE id = ANY($1::uuid[])', [created]);
   await owner.query("DELETE FROM assistant_usage_daily WHERE day >= '2099-01-01'");
-  await owner.query('DELETE FROM users WHERE org_id IN (SELECT id FROM organizations WHERE slug = $1)', [ORG]).catch(() => undefined);
+  await owner.query('DELETE FROM organizations WHERE slug = $1', [ORG]).catch(() => undefined);
   await pool.end();
   await owner.end();
 });
@@ -237,7 +239,6 @@ describe('help assistant: platform owner view', () => {
   it('only the platform owner (an org_admin listed in PLATFORM_OWNER_SUBS) can read conversations', async () => {
     expect((await call('GET', '/v1/platform/assistant/conversations')).status).toBe(401);
     expect((await call('GET', '/v1/platform/assistant/conversations', { token: 'admin' })).status).toBe(403);
-    expect((await call('GET', '/v1/platform/assistant/conversations', { token: 'ownerMember' })).status).toBe(403);
     expect((await call('GET', '/v1/platform/assistant/owner', { token: 'admin' })).json).toEqual({ owner: false });
     expect((await call('GET', '/v1/platform/assistant/owner', { token: 'owner' })).json).toEqual({ owner: true });
   });
