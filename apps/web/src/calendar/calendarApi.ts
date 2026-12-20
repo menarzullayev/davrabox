@@ -1,4 +1,4 @@
-import { ApiError } from '../api';
+import { json } from '../http';
 import type { CalProvider, EventBody } from './logic';
 
 export interface ProviderStatus {
@@ -7,19 +7,8 @@ export interface ProviderStatus {
   connected: boolean;
 }
 
-async function call<T>(token: string, path: string, init?: { method?: string; body?: unknown; json?: boolean }): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method: init?.method ?? 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(init?.json ? { Accept: 'application/json' } : {}),
-      ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
-  });
-  if (!res.ok) throw new ApiError(res.status);
-  return (await res.json()) as T;
-}
+const call = <T>(token: string, path: string, init?: { method?: string; body?: unknown; json?: boolean }) =>
+  json<T>(path, { method: init?.method, body: init?.body, token, headers: init?.json ? { Accept: 'application/json' } : undefined });
 
 const enc = encodeURIComponent;
 

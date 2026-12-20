@@ -1,4 +1,4 @@
-import { ApiError } from '../api';
+import { errorDetail, json, request } from '../http';
 import type { Lang } from '../i18n';
 import type { ApiKeyScope, DeliveryStatus, WebhookEvent } from './integrations-helpers';
 
@@ -173,13 +173,7 @@ export function buildQuery(params: Query): string {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-/** Pulls `message` out of a `{statusCode,message}` error body (Nest validation errors use an array). */
-export function errorDetail(body: unknown): string {
-  if (body === null || typeof body !== 'object') return '';
-  const m = (body as { message?: unknown }).message;
-  if (Array.isArray(m)) return m.map(String).join('; ');
-  return typeof m === 'string' ? m : '';
-}
+export { errorDetail };
 
 export function filenameFromDisposition(header: string | null, fallback: string): string {
   if (!header) return fallback;
@@ -208,31 +202,9 @@ export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 const enc = encodeURIComponent;
 
-export function createAdminClient(getToken: () => Promise<string>, fetchFn: FetchFn = (i, init) => fetch(i, init)) {
-  async function raw(path: string, init?: { method?: string; body?: unknown }): Promise<Response> {
-    const token = await getToken();
-    const res = await fetchFn(`/api${path}`, {
-      method: init?.method ?? 'GET',
-      headers: { Authorization: `Bearer ${token}`, ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-      body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
-    });
-    if (!res.ok) {
-      let detail = '';
-      try {
-        detail = errorDetail(await res.json());
-      } catch {
-        /* body was not JSON */
-      }
-      throw new ApiError(res.status, detail);
-    }
-    return res;
-  }
-
-  async function call<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-    const res = await raw(path, init);
-    const text = await res.text();
-    return (text ? JSON.parse(text) : undefined) as T;
-  }
+export function createAdminClient(getToken: () => Promise<string>, fetchFn?: FetchFn) {
+  const raw = (path: string, init?: { method?: string; body?: unknown }) => request(path, { ...init, token: getToken, fetchFn });
+  const call = <T>(path: string, init?: { method?: string; body?: unknown }) => json<T>(path, { ...init, token: getToken, fetchFn });
 
   return {
     overview: () => call<Overview>('/v1/admin/overview'),

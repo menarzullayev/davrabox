@@ -5,7 +5,7 @@ import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadLang } from './i18n';
 import { getPrefs } from './prefs/store';
-import { isHelpPath, isJoinOrgPath, isKnownPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyJoinRedirect } from './routes';
+import { isHelpPath, isJoinOrgPath, isKnownPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyAdminRedirect, legacyJoinRedirect } from './routes';
 import '@davrabox/design-tokens/tokens.css';
 import './fonts.css';
 import './styles.css';
@@ -48,7 +48,7 @@ const isAdminLab = AdminLab !== null && location.pathname.replace(/\/+$/, '') ==
 
 // "/" is the landing page and "/app/signup" the trial sign-up, both lazy chunks that cost the application nothing; every
 // other path (/app, /admin) is the application. Old meeting links (/j/<code>, /?join=<code>, /?code=<code>) are sent to /app.
-const legacy = legacyJoinRedirect(location);
+const legacy = legacyJoinRedirect(location) ?? legacyAdminRedirect(location); // old meeting links and the old /admin console address
 if (legacy) location.replace(legacy);
 // The application (call SDK, admin, OIDC) is a chunk of its own, so a visitor of the landing page does not download it.
 const App = lazy(() => import('./AppWithData'));

@@ -1,5 +1,6 @@
 import { Button, ButtonLink, IconButton, IconEdit, IconPlus, IconSettings, IconShieldCheck, IconUsers, TextField } from '../ui';
 import { OPEN_INVITE } from './helpers';
+import { onLinkClick } from '../shell/nav';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import type { Overview as OverviewData } from './client';
@@ -155,12 +156,12 @@ export function Overview() {
           <div className="ov-actions" data-testid="ov-actions">
             <h3 className="sub-title">{t(lang, 'admQuickActions')}</h3>
             <div className="ov-actions__row">
-              <ButtonLink href="#users" variant="primary" icon={<IconPlus size={16} />} onClick={() => sessionStorage.setItem(OPEN_INVITE, '1')} data-testid="ov-invite">
+              <ButtonLink href="/app/admin/users" variant="primary" icon={<IconPlus size={16} />} onClick={(e) => { sessionStorage.setItem(OPEN_INVITE, '1'); onLinkClick(e, '/app/admin/users'); }} data-testid="ov-invite">
                 {t(lang, 'admInvite')}
               </ButtonLink>
-              <ButtonLink href="#users" icon={<IconUsers size={16} />}>{t(lang, 'admUsers')}</ButtonLink>
-              <ButtonLink href="#settings" icon={<IconSettings size={16} />}>{t(lang, 'admSettings')}</ButtonLink>
-              <ButtonLink href="#audit" icon={<IconShieldCheck size={16} />}>{t(lang, 'admAudit')}</ButtonLink>
+              <ButtonLink href="/app/admin/users" icon={<IconUsers size={16} />} onClick={(e) => onLinkClick(e, '/app/admin/users')}>{t(lang, 'admUsers')}</ButtonLink>
+              <ButtonLink href="/app/admin/settings" icon={<IconSettings size={16} />} onClick={(e) => onLinkClick(e, '/app/admin/settings')}>{t(lang, 'admSettings')}</ButtonLink>
+              <ButtonLink href="/app/admin/audit" icon={<IconShieldCheck size={16} />} onClick={(e) => onLinkClick(e, '/app/admin/audit')}>{t(lang, 'admAudit')}</ButtonLink>
             </div>
           </div>
         </>

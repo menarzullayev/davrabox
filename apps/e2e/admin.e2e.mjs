@@ -12,9 +12,9 @@ const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
 const browser = await launchBrowser();
 
-// Sections are reached through their address (#users, #audit, ...): the menu order is not part of what this suite tests.
+// Sections are reached through their address (/app/admin/users, /app/admin/audit, ...): the menu order is not part of what this suite tests.
 const openRowMenu = (page, email) => page.locator(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${email}")`).getByTestId('user-more').click();
-const gotoSection = (page, hash) => page.evaluate((h) => { location.hash = h; }, hash);
+const gotoSection = (page, section) => page.evaluate((h) => { history.pushState({}, '', '/app/admin/' + h); window.dispatchEvent(new PopStateEvent('popstate')); }, section);
 
 async function openAdmin(username, password, locale = 'en-US') {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale });
@@ -27,7 +27,7 @@ async function openAdmin(username, password, locale = 'en-US') {
   await page.fill('#password', password);
   await page.click('#kc-login');
   await page.waitForSelector('.home', { timeout: 30000 });
-  await page.goto(BASE + '/admin');
+  await page.goto(BASE + '/app/admin');
   return { ctx, page };
 }
 

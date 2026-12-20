@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppearanceControls } from '../home/AppearanceControls';
+import { send } from '../http';
 import { tx } from '../home/text';
 import type { Key } from '../i18n';
 import { Alert, Button, Logo, Spinner, TextField } from '../ui';
@@ -31,7 +32,7 @@ export interface JoinOrgDeps {
 
 const defaultDeps: JoinOrgDeps = {
   post: async (path, body, token) => {
-    const res = await fetch(`/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const res = await send(path, { method: 'POST', body, token, unauthorized: 'throw' });
     return { status: res.status, body: await res.json().catch(() => ({})) };
   },
   signIn: (email) => void import('../auth').then((m) => m.signIn({ loginHint: email })),

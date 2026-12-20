@@ -163,7 +163,7 @@ export function createFlowReducer(state: CreateFlow, action: CreateFlowAction): 
 const RETURN_KEY = 'postLoginPath';
 
 export function isAdminPath(pathname: string): boolean {
-  return pathname === '/admin' || pathname.startsWith('/admin/');
+  return pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/app/admin' || pathname.startsWith('/app/admin/');
 }
 
 /** The pages a sign-in may come back to (a fixed list, so the stored value can never send anyone elsewhere). */

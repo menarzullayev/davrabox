@@ -1,5 +1,7 @@
-import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts';
+import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { detectLang, type Lang } from './i18n';
+import { setRenewer } from './http';
+import { LOCK_NAME, browserLock, createRenewer, isNewer } from './renewLock';
 import { isCapacitorShell } from './platform/capacitor';
 
 /**
@@ -21,7 +23,7 @@ export const manager = new UserManager({
   response_type: 'code', // authorization code + PKCE (S256 is the library default)
   scope: 'openid profile email',
   userStore: new WebStorageStateStore({ store: userStorage() ?? window.sessionStorage }),
-  automaticSilentRenew: true,
+  automaticSilentRenew: false, // renewal is scheduled below, through the cross-tab lock (renewLock.ts)
 });
 
 /**
@@ -230,17 +232,47 @@ export function isSessionRefused(e: unknown): boolean {
 }
 
 let renewing: Promise<User | null> | null = null;
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(LOCK_NAME);
 
 /**
- * One renewal at a time. The library's automatic renewal, the restore on load and the 401 recovery would otherwise use the same
- * refresh token concurrently, which a rotating-token realm treats as a replay and answers by ending the whole session.
+ * One renewal at a time, in this tab and across tabs (Web Locks, else a localStorage lock). The scheduled renewal, the restore on
+ * load and the 401 recovery would otherwise use the same rotating refresh token concurrently, which the realm treats as a
+ * replay and answers by ending the whole session. A tab that finds a newer stored user after the lock uses it instead.
  */
-export function renewOnce(mgr: Pick<UserManager, 'signinSilent'>): Promise<User | null> {
-  renewing ??= mgr.signinSilent().finally(() => {
+export function renewOnce(mgr: Pick<UserManager, 'signinSilent'> & Partial<Pick<UserManager, 'getUser'>>): Promise<User | null> {
+  renewing ??= createRenewer<User>({
+    getUser: async () => (await mgr.getUser?.()) ?? null,
+    signinSilent: () => mgr.signinSilent(),
+    publish: (u) => {
+      try {
+        channel?.postMessage({ user: u.toStorageString() });
+      } catch {
+        /* the other tabs then renew for themselves, after the lock */
+      }
+    },
+    lock: browserLock(),
+  })().finally(() => {
     renewing = null;
   });
   return renewing;
 }
+
+/** A renewed user from another tab (tabs keep their own storage; the refresh token is shared, so the new tokens must be too). */
+async function adoptPeerUser(raw: unknown): Promise<void> {
+  try {
+    const peer = User.fromStorageString(String((raw as { user?: unknown } | null)?.user));
+    const mine = await manager.getUser();
+    if (!mine || mine.profile.sub !== peer.profile.sub || !isNewer(mine, peer)) return;
+    await manager.storeUser(peer);
+    await manager.events.load(peer);
+  } catch {
+    /* a malformed message changes nothing */
+  }
+}
+channel?.addEventListener('message', (e) => void adoptPeerUser(e.data));
+
+// The library's own timer announces the expiry; the renewal itself goes through the lock.
+manager.events.addAccessTokenExpiring(() => void renewOnce(manager).catch(() => undefined));
 
 /**
  * Called when the API refused our token (401). Tries one renewal first: the token may only have expired a moment before the
@@ -255,3 +287,6 @@ export async function renewAfterRefusal(mgr: Pick<UserManager, 'getUser' | 'sign
     return null;
   }
 }
+
+// One 401 policy for every API client (http.ts): renew once through the shared renewal, then the session-lost path.
+setRenewer(async (sent) => (await renewAfterRefusal(manager, sent))?.access_token ?? null);

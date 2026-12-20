@@ -46,19 +46,3 @@ export function bindOrgToUser(sub: string | null | undefined): void {
 export function needsOrgHeader(url: string, hasBearer: boolean): boolean {
   return hasBearer && url.startsWith('/api/v1/') && !url.startsWith('/api/v1/guest') && !url.startsWith('/api/v1/public/');
 }
-
-let installed = false;
-/** Wraps fetch once so EVERY signed-in call (the many small clients included) carries the same organisation. */
-export function installOrgHeader(): void {
-  if (installed || typeof window === 'undefined') return;
-  installed = true;
-  const real = window.fetch.bind(window);
-  window.fetch = (input, init) => {
-    const org = activeOrg();
-    if (!org || typeof input !== 'string') return real(input, init);
-    const headers = new Headers(init?.headers);
-    if (!needsOrgHeader(input, headers.has('Authorization')) || headers.has('X-Org')) return real(input, init);
-    headers.set('X-Org', org);
-    return real(input, { ...init, headers });
-  };
-}

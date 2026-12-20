@@ -56,8 +56,8 @@ describe('GetStarted card', () => {
     expect(p.onTestDevices).toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('gs-action-meeting'));
     expect(p.onNewMeeting).toHaveBeenCalled();
-    expect(screen.getByTestId('gs-action-guests').getAttribute('href')).toBe('/admin#settings/security');
-    expect(STEP_LINK.invite).toBe('/admin?invite=1#users');
+    expect(screen.getByTestId('gs-action-guests').getAttribute('href')).toBe('/app/admin/settings/security');
+    expect(STEP_LINK.invite).toBe('/app/admin/users?invite=1');
     fireEvent.click(screen.getByTestId('gs-action-email'));
     await waitFor(() => expect(screen.getByTestId('gs-sent').textContent).toContain(en.obEmailSent));
     expect(p.onSendVerification).toHaveBeenCalledTimes(1);

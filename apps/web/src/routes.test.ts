@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appUrl, isAppPath, isKnownPath, isLandingPath, isSignupPath, legacyJoinRedirect } from './routes';
+import { adminPath, appUrl, isAppPath, isKnownPath, isLandingPath, isSignupPath, legacyAdminRedirect, legacyJoinRedirect, meetingPath, parseAppRoute } from './routes';
 import { SECTIONS, pathFor } from './shell/nav';
 
 const loc = (pathname: string, search = '', hash = '') => ({ pathname, search, hash });
@@ -92,5 +92,34 @@ describe('legacyJoinRedirect', () => {
     expect(legacyJoinRedirect({ ...loc('/j/12345678901'), hash: '#k=short' })).toBe('/app?join=12345678901');
     expect(legacyJoinRedirect({ ...loc('/j/12345678901'), hash: '#other=1' })).toBe('/app?join=12345678901');
     expect(legacyJoinRedirect({ ...loc('/j/12345678901'), hash: '#k=' + k + '&evil=//x.example' })).toBe('/app?join=12345678901#k=' + k);
+  });
+});
+
+describe('app routes (call, waiting room, pre-join, admin)', () => {
+  const C = '12345678901';
+  it('names the screen by its address', () => {
+    expect(parseAppRoute('/app')).toEqual({ kind: 'page' });
+    expect(parseAppRoute(`/app/m/${C}`)).toEqual({ kind: 'meeting', code: C, stage: 'prejoin' });
+    expect(parseAppRoute(`/app/m/${C}/wait`)).toEqual({ kind: 'meeting', code: C, stage: 'wait' });
+    expect(parseAppRoute(`/app/m/${C}/call/`)).toEqual({ kind: 'meeting', code: C, stage: 'call' });
+    expect(parseAppRoute('/app/admin/settings/security')).toEqual({ kind: 'admin', section: 'settings', tab: 'security' });
+    expect(parseAppRoute('/app/admin')).toEqual({ kind: 'admin', section: '', tab: '' });
+  });
+  it('rejects malformed codes and extra segments', () => {
+    for (const p of ['/app/m/123', `/app/m/${C}/other`, `/app/m/${C}/call/x`, '/app/m/abc']) expect(parseAppRoute(p).kind).toBe('page');
+  });
+  it('builds the same addresses and knows them as pages of the site', () => {
+    expect(meetingPath(C, 'prejoin')).toBe(`/app/m/${C}`);
+    expect(meetingPath(C, 'call')).toBe(`/app/m/${C}/call`);
+    expect(adminPath('users')).toBe('/app/admin/users');
+    expect(adminPath('', 'x')).toBe('/app/admin');
+    for (const p of [meetingPath(C, 'wait'), adminPath('audit')]) expect(isKnownPath(p)).toBe(true);
+    expect(isKnownPath('/app/m/1')).toBe(false);
+  });
+  it('maps the old admin console addresses', () => {
+    expect(legacyAdminRedirect({ pathname: '/admin', hash: '#users' })).toBe('/app/admin/users');
+    expect(legacyAdminRedirect({ pathname: '/admin', hash: '#settings/security' })).toBe('/app/admin/settings/security');
+    expect(legacyAdminRedirect({ pathname: '/admin/' })).toBe('/app/admin');
+    expect(legacyAdminRedirect({ pathname: '/app/admin' })).toBeNull();
   });
 });
