@@ -83,4 +83,7 @@ export const attUz = {
   attRetentionDays: 'Kirish rasmlarini saqlash muddati, kun',
   attRetentionHint: 'Avtomatik muddat hali tanlanmagan: belgilamasangiz rasmlar siz o‘chirmaguningizcha saqlanadi.',
   attSaved: 'Saqlandi',
+  attTimesheetMonth: 'Oy',
+  attTimesheetFormat: 'Format',
+  attTimesheetDownload: 'Oylik tabelni yuklab olish',
 } as const;

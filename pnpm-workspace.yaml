@@ -10,6 +10,8 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - tar@8.0.5
 overrides:
+  # Timesheet export (exceljs 4.4.0) pulls unzipper <=0.12.4 (Zip Slip advisory); patched line. We only write workbooks.
+  "exceljs>unzipper": "^0.12.5"
   "app-builder-lib>minimatch": "^11.0.1"
   "@electron/universal>minimatch": "^11.0.1"
   # Whiteboard (Excalidraw 0.18.1) pins vulnerable releases (GHSA-xwg4-73v4-xw9w, lodash-es advisories): patched lines.

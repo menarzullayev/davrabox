@@ -17,6 +17,7 @@ import { UnclosedDaysJob } from './unclosed.job.js';
 import { Notifier } from '../notify/notifier.js';
 import { createMailer } from '../notify/mailer.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { TimesheetController } from './timesheet.controller.js';
 
 function storageFrom(pool: Pool, cfg: Config) {
   if (!cfg.S3_ENDPOINT || !cfg.S3_ACCESS_KEY || !cfg.S3_SECRET_KEY || !cfg.FILE_MASTER_KEY) return null;
@@ -56,7 +57,7 @@ export class UnclosedLifecycle implements OnApplicationBootstrap, OnApplicationS
   }
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, HrController];
+export const attendanceControllers = [AttendanceController, CheckinController, HrController, TimesheetController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },

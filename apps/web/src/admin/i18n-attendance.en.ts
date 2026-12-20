@@ -84,4 +84,7 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attRetentionDays: 'Keep check-in photos for, days',
   attRetentionHint: 'No automatic period is chosen yet: unless you set one, photos are kept until you delete them.',
   attSaved: 'Saved',
+  attTimesheetMonth: 'Month',
+  attTimesheetFormat: 'Format',
+  attTimesheetDownload: 'Download timesheet',
 };
