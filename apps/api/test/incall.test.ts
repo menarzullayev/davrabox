@@ -3,7 +3,7 @@ import { Pool } from 'pg';
 import { decodeJwt } from 'jose';
 import { RoomServiceClient } from 'livekit-server-sdk';
 import { loadConfig } from '../src/config.js';
-import { MeetingError, MeetingsService } from '../src/meetings/meetings.service.js';
+import { MeetingError, MeetingsService, tokenCard } from '../src/meetings/meetings.service.js';
 import type { AuthedUser } from '../src/auth/auth.guard.js';
 import { livekitClientOptions } from '../src/common/timeouts.js';
 
@@ -194,5 +194,63 @@ describe('local recording: "who may record"', () => {
     rule = 'all';
     expect(await code(ruled.setLocalRecording(member, m.code, 'recording'))).toBe('409:');
     expect(await code(ruled.setLocalRecording(member, m.code, 'off'))).toBe('ok');
+  });
+});
+
+describe('profile card attributes in the join token', () => {
+  const card = { avatar: 'a'.repeat(32), title: 'Engineer', dept: 'Platform' };
+
+  it('carries picture, job title and department, so the call screen needs no per-person lookups', async () => {
+    svc.cardOf = async () => card;
+    try {
+      const m = await svc.create(host, { title: 'IC card', waitingRoom: false });
+      const a = claimsOf(await svc.join(member, m.code)).attributes;
+      expect(a).toEqual({ role: 'member', avatar: card.avatar, title: 'Engineer', dept: 'Platform' });
+    } finally {
+      svc.cardOf = null;
+    }
+  });
+
+  it('a person without a profile gets only the role, and a failing lookup does not block the join', async () => {
+    svc.cardOf = async () => ({ avatar: null, title: null, dept: null });
+    try {
+      const m = await svc.create(host, { title: 'IC card empty', waitingRoom: false });
+      expect(claimsOf(await svc.join(member, m.code)).attributes).toEqual({ role: 'member' });
+      svc.cardOf = async () => {
+        throw new Error('down');
+      };
+      expect(claimsOf(await svc.join(member, m.code)).attributes).toEqual({ role: 'member' });
+    } finally {
+      svc.cardOf = null;
+    }
+  });
+
+  it('job title and department are left out while guests may join (attributes reach everyone in the room); long values are cut', () => {
+    expect(tokenCard(card, false)).toEqual({ avatar: card.avatar });
+    expect(tokenCard({ avatar: null, title: 'x'.repeat(200), dept: 'd' }, true)).toEqual({ title: 'x'.repeat(80), dept: 'd' });
+    expect(tokenCard(null, true)).toEqual({});
+  });
+});
+
+describe('live role attribute', () => {
+  it('granting and revoking co-host rewrites the participant role attribute at once (the call screen follows it without polling)', async () => {
+    const m = await svc.create(host, { title: 'IC live role', waitingRoom: false });
+    const priv = svc as unknown as { rooms: { updateParticipant: (room: string, id: string, u: { attributes?: Record<string, string> }) => Promise<unknown> } };
+    const real = priv.rooms.updateParticipant.bind(priv.rooms);
+    const seen: Array<[string, Record<string, string> | undefined]> = [];
+    priv.rooms.updateParticipant = async (room, id, u) => {
+      if (u.attributes) seen.push([id, u.attributes]);
+      return real(room, id, u);
+    };
+    try {
+      await svc.setCohost(host, m.code, co.userId, true);
+      await svc.setCohost(host, m.code, co.userId, false);
+    } finally {
+      priv.rooms.updateParticipant = real;
+    }
+    expect(seen).toEqual([
+      [co.userId, { role: 'cohost' }],
+      [co.userId, { role: 'member' }],
+    ]);
   });
 });
