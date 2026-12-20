@@ -8,6 +8,7 @@ import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { localDayRange, localTime, type DayEvent, type DayState } from './schedule.js';
 import { planDayStatus } from './shifts.js';
+import { dayHours } from './timesheet.hours.js';
 import { loadPlans } from './shifts.store.js';
 
 export const TIMESHEET_FORMATS = ['csv', 'xlsx', 'pdf'] as const;
@@ -28,6 +29,12 @@ export interface TimesheetRow {
   lateMinutes: number;
   absentDays: number;
   overtimeHours: number;
+  plannedHours: number;
+  nightHours: number;
+  /** Worked hours on holidays, days off and days with holiday work. */
+  holidayHours: number;
+  /** Days covered by an approved absence request (leave). */
+  leaveDays: number;
 }
 
 export interface Timesheet {
@@ -89,10 +96,14 @@ function headerRows(t: Timesheet): Array<Array<string | number>> {
   ];
 }
 
+/** Total columns after the day cells, in order. Shared by CSV, XLSX and PDF. */
+const TOTAL_HEADERS = ['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours', 'Planned hours', 'Night hours', 'Holiday hours', 'Leave days'];
+const totalValues = (r: TimesheetRow): Array<string | number> => [r.workedHours, r.lateMinutes, r.absentDays, r.overtimeHours, r.plannedHours, r.nightHours, r.holidayHours, r.leaveDays];
+
 function tableRows(t: Timesheet): Array<Array<string | number>> {
   return [
-    ['Employee', 'Department', ...t.days, 'Worked hours', 'Late minutes', 'Absent days', 'Overtime hours'],
-    ...t.rows.map((r) => [r.employee, r.department, ...r.cells, r.workedHours, r.lateMinutes, r.absentDays, r.overtimeHours]),
+    ['Employee', 'Department', ...t.days, ...TOTAL_HEADERS],
+    ...t.rows.map((r) => [r.employee, r.department, ...r.cells, ...totalValues(r)]),
   ];
 }
 
@@ -123,8 +134,8 @@ const require = createRequire(import.meta.url);
 const PDF_FONT = join(dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf', 'DejaVuSans.ttf');
 const PDF_MARGIN = 14;
 const PDF_NAME_W = 115;
-const PDF_DEPT_W = 85;
-const PDF_TOTAL_W = 40;
+const PDF_DEPT_W = 80;
+const PDF_TOTAL_W = 32;
 const PDF_HEAD_H = 26;
 const PDF_ROW_H = 15;
 const PDF_FOOT_H = 24;
@@ -142,9 +153,8 @@ export function toPdf(t: Timesheet): Promise<Buffer> {
     const width = doc.page.width;
     const height = doc.page.height;
     const dayW = (width - 2 * PDF_MARGIN - PDF_NAME_W - PDF_DEPT_W - 4 * PDF_TOTAL_W) / t.days.length;
-    const totals = ['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours'];
-    // Column i: 0 employee, 1 department, then one per day, then the four totals.
-    const widths = [PDF_NAME_W, PDF_DEPT_W, ...t.days.map(() => dayW), ...totals.map(() => PDF_TOTAL_W)];
+    // Column i: 0 employee, 1 department, then one per day, then the total columns.
+    const widths = [PDF_NAME_W, PDF_DEPT_W, ...t.days.map(() => dayW), ...TOTAL_HEADERS.map(() => PDF_TOTAL_W)];
     const xs = widths.reduce<number[]>((acc, w, i) => [...acc, i === 0 ? PDF_MARGIN : acc[i - 1]! + widths[i - 1]!], []);
     const limit = height - PDF_MARGIN - PDF_FOOT_H;
 
@@ -153,7 +163,7 @@ export function toPdf(t: Timesheet): Promise<Buffer> {
 
     const headerRow = (y: number) => {
       doc.rect(PDF_MARGIN, y, width - 2 * PDF_MARGIN, PDF_HEAD_H).fill('#e5e7eb').fillColor('#000');
-      const labels = ['Employee', 'Department', ...t.days.map(String), ...totals];
+      const labels = ['Employee', 'Department', ...t.days.map(String), ...TOTAL_HEADERS];
       labels.forEach((label, i) => cell(label, i, y, PDF_HEAD_H, i < 2 ? 'left' : 'center', 6.5));
     };
 
@@ -169,12 +179,12 @@ export function toPdf(t: Timesheet): Promise<Buffer> {
     info.forEach((line, i) => doc.text(line, PDF_MARGIN, PDF_MARGIN + 18 + i * 11, { lineBreak: false }));
     const legendY = PDF_MARGIN + 18 + info.length * 11;
     doc.fontSize(7).text(
-      'Codes: P present, L late, E left early, A absent, U check-in without check-out, - day off or not scheduled, 3-letter code = approved absence type. Worked and overtime hours exclude the lunch break.',
+      'Codes: P present, L late, E left early, A absent, U check-in without check-out, - day off or not scheduled, 3-letter code = approved absence type. Worked and overtime hours exclude the lunch break. Holiday hours: worked on a holiday, a day off or a day with holiday work.',
       PDF_MARGIN,
       legendY,
       { width: width - 2 * PDF_MARGIN },
     );
-    let y = legendY + 20; // room for a legend that wraps to two lines
+    let y = legendY + 30; // room for a legend that wraps to up to three lines
 
     headerRow(y);
     y += PDF_HEAD_H;
@@ -185,7 +195,7 @@ export function toPdf(t: Timesheet): Promise<Buffer> {
         headerRow(y);
         y += PDF_HEAD_H;
       }
-      bodyRow([r.employee, r.department, ...r.cells, String(r.workedHours), String(r.lateMinutes), String(r.absentDays), String(r.overtimeHours)], y);
+      bodyRow([r.employee, r.department, ...r.cells, ...totalValues(r).map(String)], y);
       y += PDF_ROW_H;
     }
 
@@ -261,24 +271,28 @@ export class TimesheetService {
 
     const rows: TimesheetRow[] = emps.map((e) => {
       const evs = events.get(e.id) ?? [];
-      const row: TimesheetRow = { employee: e.name, department: e.department ?? '', cells: [], workedHours: 0, lateMinutes: 0, absentDays: 0, overtimeHours: 0 };
-      let worked = 0;
-      let overtime = 0;
+      const row: TimesheetRow = { employee: e.name, department: e.department ?? '', cells: [], workedHours: 0, lateMinutes: 0, absentDays: 0, overtimeHours: 0, plannedHours: 0, nightHours: 0, holidayHours: 0, leaveDays: 0 };
+      const sum = { planned: 0, worked: 0, night: 0, holiday: 0, overtime: 0 };
       for (const date of dates) {
         const s = planDayStatus(evs, book.ctx(e.id, date));
         const absence = absences.get(`${e.id}|${date}`);
         if (s.state === 'absent' && absence) {
           row.cells.push(absence);
+          row.leaveDays += 1;
         } else {
           if (s.state === 'absent') row.absentDays += 1;
           row.cells.push(CODE[s.state]);
         }
-        worked += s.workedMinutes;
         row.lateMinutes += s.lateMinutes;
-        overtime += s.overtimeMinutes;
+        const h = dayHours(s, book.settings.nightStart, book.settings.nightEnd);
+        for (const k of Object.keys(sum) as Array<keyof typeof sum>) sum[k] += h[k];
       }
-      row.workedHours = Math.round((worked / 60) * 100) / 100;
-      row.overtimeHours = Math.round((overtime / 60) * 100) / 100;
+      const hours = (min: number) => Math.round((min / 60) * 100) / 100;
+      row.workedHours = hours(sum.worked);
+      row.overtimeHours = hours(sum.overtime);
+      row.plannedHours = hours(sum.planned);
+      row.nightHours = hours(sum.night);
+      row.holidayHours = hours(sum.holiday);
       return row;
     });
 
