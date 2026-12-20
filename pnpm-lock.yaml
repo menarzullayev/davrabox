@@ -322,8 +322,8 @@ importers:
   apps/mobile:
     dependencies:
       '@capacitor/android':
-        specifier: 9.0.0
-        version: 9.0.0(@capacitor/core@9.0.0)
+        specifier: 9.2.0
+        version: 9.2.0(@capacitor/core@9.0.0)
       '@capacitor/app':
         specifier: 9.0.2
         version: 9.0.2(@capacitor/core@9.0.0)
@@ -557,10 +557,10 @@ packages:
   '@bufbuild/protobuf@1.10.1':
     resolution: {integrity: sha512-wJ8ReQbHxsAfXhrf9ixl0aYbZorRuOWpBNzm8pL8ftmSxQx/wnJD5Eg861NwJU/czy2VXFIebCeZnZrI9rktIQ==}
 
-  '@capacitor/android@9.0.0':
-    resolution: {integrity: sha512-Utw6UPfVUytTRgcaN7ijBci8YJGLqQnzpvfYIvmSwjm/3h4i9AHoUNlae+rlCoDbgXfVTYpoCkH9Z+hthLZDmQ==}
+  '@capacitor/android@9.2.0':
+    resolution: {integrity: sha512-vhBUIK8FPp2fMJdCUMoaEKw6Rc775360Jvyn8rUaY8HlB+sEdToPu1WHThWjivF4Xne7MkQigsMoQU+cZD+53w==}
     peerDependencies:
-      '@capacitor/core': ^9.0.0
+      '@capacitor/core': ^9.2.0
 
   '@capacitor/app@9.0.2':
     resolution: {integrity: sha512-uTlqFQC+bEBcTyH04CuxlObCEpM4vckKTsydJmt7jZViKv/+j1unhqIRI85EPB7DBnEDq+mfJBKksvdEEfJMqA==}
@@ -4795,7 +4795,7 @@ snapshots:
 
   '@bufbuild/protobuf@1.10.1': {}
 
-  '@capacitor/android@9.0.0(@capacitor/core@9.0.0)':
+  '@capacitor/android@9.2.0(@capacitor/core@9.0.0)':
     dependencies:
       '@capacitor/core': 9.0.0
 
