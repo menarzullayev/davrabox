@@ -7,6 +7,7 @@ import {
   consumeReturnPath,
   createFlowReducer,
   fmt,
+  isActiveOrgAdmin,
   formatTimestamp,
   localInputToIso,
   mergePage,
@@ -15,36 +16,33 @@ import {
   toAuditFilters,
   type CreateFlow,
 } from './helpers';
-import { decodeJwtPayload, isOrgAdmin } from './jwt';
+import { decodeJwtPayload } from './jwt';
 
 function jwt(payload: unknown, raw = false): string {
   const b64 = (s: string) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return `${b64('{"alg":"none"}')}.${raw ? b64(payload as string) : b64(JSON.stringify(payload))}.sig`;
 }
 
-describe('isOrgAdmin', () => {
-  it('is true only with realm_access.roles containing org_admin', () => {
-    expect(isOrgAdmin(jwt({ realm_access: { roles: ['member', 'org_admin'] } }))).toBe(true);
-    expect(isOrgAdmin(jwt({ realm_access: { roles: ['member'] } }))).toBe(false);
+describe('isActiveOrgAdmin', () => {
+  const org = (role: string, active: boolean, disabled = false) => ({ role, active, disabled });
+  it('follows the role the API returned for the active organisation, whatever the token says', () => {
+    // A token that still carries org_admin is irrelevant: only the API's answer is read.
+    const staleAdminToken = jwt({ realm_access: { roles: ['org_admin'] } });
+    expect(decodeJwtPayload(staleAdminToken)).not.toBeNull();
+    expect(isActiveOrgAdmin([org('member', true)])).toBe(false);
+    expect(isActiveOrgAdmin([org('org_admin', true)])).toBe(true);
   });
-  it('is false for missing or malformed claims', () => {
-    expect(isOrgAdmin(jwt({}))).toBe(false);
-    expect(isOrgAdmin(jwt({ realm_access: null }))).toBe(false);
-    expect(isOrgAdmin(jwt({ realm_access: { roles: 'org_admin' } }))).toBe(false);
-    expect(isOrgAdmin(jwt({ realm_access: { roles: [{ x: 1 }] } }))).toBe(false);
-    expect(isOrgAdmin(jwt({ roles: ['org_admin'] }))).toBe(false);
+  it('ignores other organisations, disabled memberships and a missing answer', () => {
+    expect(isActiveOrgAdmin([org('org_admin', false), org('member', true)])).toBe(false);
+    expect(isActiveOrgAdmin([org('org_admin', true, true)])).toBe(false);
+    expect(isActiveOrgAdmin(undefined)).toBe(false);
   });
-  it('is false for malformed tokens', () => {
-    for (const t of ['', 'abc', 'a.b', 'a.b.c.d', '..', 'a.!!!.c', jwt('not json', true), jwt('[1]', true), jwt('null', true)]) {
-      expect(isOrgAdmin(t), t).toBe(false);
-    }
-    expect(isOrgAdmin(null)).toBe(false);
-    expect(isOrgAdmin(undefined)).toBe(false);
-  });
+});
+
+describe('decodeJwtPayload', () => {
   it('decodes base64url payloads with non-ASCII text', () => {
     const bytes = new TextEncoder().encode(JSON.stringify({ name: 'Ўзбек', realm_access: { roles: ['org_admin'] } }));
     const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    expect(isOrgAdmin(`x.${b64}.y`)).toBe(true);
     expect(decodeJwtPayload(`x.${b64}.y`)?.['name']).toBe('Ўзбек');
   });
 });

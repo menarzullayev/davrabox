@@ -113,11 +113,18 @@ beforeAll(async () => {
     SIGNUP_IP_PER_HOUR: '10000',
   });
 
+  // Organisations and roles live in the database; a token creates neither.
+  for (const [slug, pfx] of [[slugA, 'a'], [slugB, 'b']] as const) {
+    const org = (await owner.query('INSERT INTO organizations (slug, name) VALUES ($1,$1) RETURNING id', [slug])).rows[0].id;
+    for (const [who, role] of [['admin', 'org_admin'], ['member', 'member']] as const) {
+      await owner.query('INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1,$2,$3,$2,$4)', [org, `${pfx}${who}-${sfx}`, `${pfx}${who}-${sfx}@t.local`, role]);
+    }
+  }
   users.aAdmin = await mint({ sub: `aadmin-${sfx}`, org: slugA, role: 'org_admin' });
   users.aMember = await mint({ sub: `amember-${sfx}`, org: slugA, role: 'member' });
   users.bAdmin = await mint({ sub: `badmin-${sfx}`, org: slugB, role: 'org_admin' });
   users.bMember = await mint({ sub: `bmember-${sfx}`, org: slugB, role: 'member' });
-  for (const t of Object.values(users)) expect((await call('GET', '/v1/meetings', t)).status).toBe(200); // provisions the user and the organization
+  for (const t of Object.values(users)) expect((await call('GET', '/v1/meetings', t)).status).toBe(200); 
 });
 
 afterAll(async () => {
