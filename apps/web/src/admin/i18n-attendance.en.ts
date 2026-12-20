@@ -87,4 +87,5 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attTimesheetMonth: 'Month',
   attTimesheetFormat: 'Format',
   attTimesheetDownload: 'Download timesheet',
+  attTimesheetPdf: 'PDF (.pdf)',
 };

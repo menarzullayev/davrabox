@@ -87,4 +87,5 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attTimesheetMonth: 'Месяц',
   attTimesheetFormat: 'Формат',
   attTimesheetDownload: 'Скачать табель',
+  attTimesheetPdf: 'PDF (.pdf)',
 };
