@@ -106,4 +106,5 @@ export const attUz = {
   attOfficeCidrs: 'Ofis tarmog‘i (har qatorda bitta, masalan 203.0.113.0/24)',
   attOfficeCidrsHint: 'Kompyuterdan belgilash faqat shu tarmoqlardan qabul qilinadi. Ro‘yxat bo‘sh bo‘lsa, kompyuterdan belgilab bo‘lmaydi.',
   attOfficeCidrsBad: 'Tarmoq noto‘g‘ri yozilgan. Namuna: 203.0.113.0/24 yoki 2001:db8::/32.',
+  attTimesheetPdf: 'PDF (.pdf)',
 } as const;

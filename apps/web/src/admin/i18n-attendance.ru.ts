@@ -107,4 +107,5 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attOfficeCidrs: 'Сети офиса (по одной в строке, например 203.0.113.0/24)',
   attOfficeCidrsHint: 'Отметка с компьютера принимается только из этих сетей. Если список пуст, отметиться с компьютера нельзя.',
   attOfficeCidrsBad: 'Сеть записана неверно. Примеры: 203.0.113.0/24 или 2001:db8::/32.',
+  attTimesheetPdf: 'PDF (.pdf)',
 };

@@ -107,4 +107,5 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attOfficeCidrs: 'Office networks (one per line, for example 203.0.113.0/24)',
   attOfficeCidrsHint: 'Check-in from a computer is accepted only from these networks. With an empty list, computer check-in is not possible.',
   attOfficeCidrsBad: 'A network is written wrongly. Examples: 203.0.113.0/24 or 2001:db8::/32.',
+  attTimesheetPdf: 'PDF (.pdf)',
 };

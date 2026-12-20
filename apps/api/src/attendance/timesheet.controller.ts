@@ -5,13 +5,14 @@ import type { Pool } from 'pg';
 import { AuthGuard, POOL, type AuthedUser } from '../auth/auth.guard.js';
 import { AdminGuard } from '../admin/admin.controller.js';
 import { AttendanceError } from './attendance.service.js';
-import { parseTimesheetQuery, toCsv, toXlsx, TimesheetService } from './timesheet.service.js';
+import { parseTimesheetQuery, toCsv, toPdf, toXlsx, TimesheetService } from './timesheet.service.js';
 
 type Request = IncomingMessage & { user: AuthedUser };
 
 const CONTENT_TYPE = {
   csv: 'text/csv; charset=utf-8',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pdf: 'application/pdf',
 } as const;
 
 /** Monthly timesheet export (org admins only). Every download is audited without personal data. */
@@ -39,7 +40,7 @@ export class TimesheetController {
       throw e;
     }
     const sheet = await this.svc.export(req.user, q);
-    const body = q.format === 'csv' ? Buffer.from(toCsv(sheet), 'utf8') : await toXlsx(sheet);
+    const body = q.format === 'csv' ? Buffer.from(toCsv(sheet), 'utf8') : q.format === 'pdf' ? await toPdf(sheet) : await toXlsx(sheet);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
     return new StreamableFile(body, { type: CONTENT_TYPE[q.format], disposition: `attachment; filename="timesheet-${q.month}.${q.format}"` });

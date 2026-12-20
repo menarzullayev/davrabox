@@ -54,7 +54,7 @@ export function Attendance() {
 function TimesheetDownload() {
   const { client, lang, report } = useAdmin();
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [format, setFormat] = useState<'csv' | 'xlsx'>('xlsx');
+  const [format, setFormat] = useState<'csv' | 'xlsx' | 'pdf'>('xlsx');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -75,9 +75,10 @@ function TimesheetDownload() {
     <div className="adm-stack">
       <div className="row toolbar">
         <TextField label={t(lang, 'attTimesheetMonth')} type="month" required value={month} onChange={(e) => setMonth(e.target.value)} data-testid="att-timesheet-month" />
-        <Select label={t(lang, 'attTimesheetFormat')} value={format} onChange={(e) => setFormat(e.target.value as 'csv' | 'xlsx')} data-testid="att-timesheet-format">
+        <Select label={t(lang, 'attTimesheetFormat')} value={format} onChange={(e) => setFormat(e.target.value as 'csv' | 'xlsx' | 'pdf')} data-testid="att-timesheet-format">
           <option value="xlsx">Excel (.xlsx)</option>
           <option value="csv">CSV</option>
+          <option value="pdf">{t(lang, 'attTimesheetPdf')}</option>
         </Select>
         <Button variant="primary" disabled={busy || !month} loading={busy} data-testid="att-timesheet-download" onClick={() => void download()}>{t(lang, 'attTimesheetDownload')}</Button>
       </div>

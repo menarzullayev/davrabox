@@ -4,6 +4,7 @@ import { Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Pool, type PoolClient } from 'pg';
 import ExcelJS from 'exceljs';
+import { inflateSync } from 'node:zlib';
 import { loadConfig } from '../src/config.js';
 import { AuthGuard, POOL, VERIFIER } from '../src/auth/auth.guard.js';
 import type { Identity } from '../src/auth/jwt.js';
@@ -22,6 +23,7 @@ const owner = new Pool({ connectionString: adminUrl, max: 2 });
 const sfx = Math.random().toString(36).slice(2, 8);
 const slugA = `tsh-a-${sfx}`;
 const slugB = `tsh-b-${sfx}`;
+const slugC = `tsh-c-${sfx}`;
 const MONTH = '2026-03';
 
 const fakeVerifier = async (token: string): Promise<Identity> => JSON.parse(Buffer.from(token, 'base64url').toString('utf8')) as Identity;
@@ -83,7 +85,7 @@ function parseCsv(text: string): string[][] {
 /** Runs fn as the org (RLS on), so fixtures go through the same policy as the app. */
 const inOrg = <T>(orgId: string, fn: (c: PoolClient) => Promise<T>) => withTenant(pool, orgId, fn);
 
-let adminA: Actor, memberA: Actor, adminB: Actor;
+let adminA: Actor, memberA: Actor, adminB: Actor, adminC: Actor;
 let deptId = '';
 let emp1 = '';
 let emp2 = '';
@@ -97,6 +99,18 @@ beforeAll(async () => {
   adminA = await mkUser(slugA, `tsa-${sfx}`, 'org_admin');
   memberA = await mkUser(slugA, `tsm-${sfx}`, 'member');
   adminB = await mkUser(slugB, `tsb-${sfx}`, 'org_admin');
+  adminC = await mkUser(slugC, `tsc-${sfx}`, 'org_admin');
+  // Org C: 60 employees (the PDF runs over several pages) and one Cyrillic + Uzbek Latin name.
+  // Every employee has an account (decision 166): users are inserted directly (no seat limit in this fixture).
+  const names = [...Array.from({ length: 60 }, (_, i) => `Worker ${String(i + 1).padStart(2, '0')}`), 'Нодира G‘ulomova'];
+  const userIds: string[] = [];
+  for (const [i, name] of names.entries()) {
+    const u = await owner.query("INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'member') RETURNING id", [adminC.orgId, `tsc-w${i}-${sfx}`, `tsc-w${i}-${sfx}@t.local`, name]);
+    userIds.push(u.rows[0].id as string);
+  }
+  await inOrg(adminC.orgId, async (c) => {
+    for (const [i, uid] of userIds.entries()) await c.query('INSERT INTO attendance_employees (org_id, user_id, display_name) VALUES ($1, $2, $3)', [adminC.orgId, uid, names[i]]);
+  });
 
   // Every employee has an account; the names matter to the export (a comma, a formula).
   const person = async (sub: string, name: string) => (await pool.query('SELECT user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slugA, slugA, `${sub}-${sfx}`, `${sub}-${sfx}@t.local`, name, 'member'])).rows[0].user_id as string;
@@ -142,7 +156,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app.close();
-  await owner.query('DELETE FROM organizations WHERE slug = ANY($1)', [[slugA, slugB]]);
+  await owner.query('DELETE FROM organizations WHERE slug = ANY($1)', [[slugA, slugB, slugC]]);
   await pool.end();
   await owner.end();
 });
@@ -167,7 +181,7 @@ describe('query validation', () => {
     ['day included', 'month=2026-03-01&format=csv'],
     ['text month', 'month=march&format=csv'],
     ['missing format', `month=${MONTH}`],
-    ['pdf format', `month=${MONTH}&format=pdf`],
+    ['docx format', `month=${MONTH}&format=docx`],
     ['bad department', `month=${MONTH}&format=csv&departmentId=not-a-uuid`],
   ])('refuses %s with 400', async (_label, q) => {
     expect((await get(`?${q}`, adminA.token)).status).toBe(400);
@@ -262,6 +276,99 @@ describe('XLSX', () => {
     expect(r2).toBeGreaterThan(0);
     expect(ws.getCell(r2, 1).type).not.toBe(ExcelJS.ValueType.Formula);
     expect(ws.getCell(r2, 34).value).toBe(8);
+  });
+});
+
+/** Test-only PDF reader: inflates the streams and decodes glyph codes through the ToUnicode map pdfkit writes (one font per document). */
+function pdfStreams(pdf: Buffer): Buffer[] {
+  const out: Buffer[] = [];
+  let i = 0;
+  for (let s = pdf.indexOf('stream', 0, 'latin1'); s >= 0; s = pdf.indexOf('stream', i, 'latin1')) {
+    if (pdf.subarray(s - 3, s).toString('latin1') === 'end') {
+      i = s + 6;
+      continue;
+    }
+    let start = s + 6;
+    if (pdf[start] === 0x0d) start++;
+    if (pdf[start] === 0x0a) start++;
+    const end = pdf.indexOf('endstream', start, 'latin1');
+    try {
+      out.push(inflateSync(pdf.subarray(start, end)));
+    } catch {
+      // Not flate-compressed (not text): skip.
+    }
+    i = end + 9;
+  }
+  return out;
+}
+const fromUtf16 = (hex: string) => String.fromCharCode(...(hex.match(/.{4}/g) ?? []).map((h) => parseInt(h, 16)));
+/** Text per page content stream, in document order of the streams. */
+function pdfTexts(pdf: Buffer): { pages: number; texts: string[] } {
+  const streams = pdfStreams(pdf);
+  const map = new Map<string, string>();
+  for (const s of streams) {
+    const body = s.toString('latin1');
+    if (!body.includes('beginbfrange')) continue;
+    for (const m of body.matchAll(/<([0-9a-f]{4})> <([0-9a-f]{4})> \[([^\]]*)\]/gi)) {
+      const start = parseInt(m[1]!, 16);
+      // One entry per glyph, in code order; an entry can hold several UTF-16 units (ligatures such as ff): <0066 0066>.
+      [...m[3]!.matchAll(/<([0-9a-f ]+)>/gi)].forEach((v, k) => map.set((start + k).toString(16).padStart(4, '0'), fromUtf16(v[1]!.replace(/ /g, ''))));
+    }
+  }
+  // pdfkit shows text as [<glyph> kern <glyph> ...] TJ with 4 hex digits per glyph (2-byte codespace).
+  const glyphText = (arr: string) => [...arr.matchAll(/<([0-9a-f]+)>/gi)].map((h) => (h[1]!.match(/.{4}/g) ?? []).map((g) => map.get(g.toLowerCase()) ?? '\uFFFD').join('')).join('');
+  const texts = streams
+    .filter((s) => s.toString('latin1').includes('TJ'))
+    .map((s) => [...s.toString('latin1').matchAll(/\[([^\]]*)\]\s*TJ/g)].map((m) => glyphText(m[1]!)).join('\n'));
+  const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  return { pages, texts };
+}
+
+describe('PDF', () => {
+  it('is an A4 landscape PDF with the same codes as the CSV, a department header and no-store caching', async () => {
+    const r = await get(`?month=${MONTH}&format=pdf&departmentId=${deptId}`, adminA.token);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toBe('application/pdf');
+    expect(r.headers.get('content-disposition')).toBe(`attachment; filename="timesheet-${MONTH}.pdf"`);
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(r.buf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(r.buf.subarray(-8).toString('latin1')).toContain('%%EOF');
+    const { pages, texts } = pdfTexts(r.buf);
+    expect(pages).toBe(1);
+    const all = texts.join('\n');
+    expect(all).toContain(`Department: Sales-${sfx}`);
+    expect(all).toContain('Test, Alisher');
+    expect(all).toContain('Month: 2026-03');
+    // The same numbers as the CSV row: 15.25 worked hours, 10 late minutes, 18 absent days, 0.33 overtime hours.
+    expect(all).toContain('15.25');
+    expect(all).toContain('0.33');
+    // Day codes: P (2 March), L (3 March), U (4 March), SIC (6 March, approved sick leave).
+    expect(all).toContain('SIC');
+    expect(all).toContain('Page 1 of 1');
+  });
+
+  it('repeats the table header on every page and numbers the pages', async () => {
+    const parsed = pdfTexts((await get(`?month=${MONTH}&format=pdf`, adminC.token)).buf);
+    expect(parsed.pages).toBeGreaterThan(1);
+    expect(parsed.texts.filter((t) => t.includes('Employee')).length).toBe(parsed.pages);
+    for (let p = 1; p <= parsed.pages; p++) expect(parsed.texts.some((t) => t.includes(`Page ${p} of ${parsed.pages}`))).toBe(true);
+    const everyName = parsed.texts.join('\n');
+    for (let i = 1; i <= 60; i++) expect(everyName.split(`Worker ${String(i).padStart(2, '0')}`).length - 1).toBe(1);
+  });
+
+  it('renders Cyrillic and Uzbek Latin (o‘, g‘) names exactly, not as missing glyphs', async () => {
+    const all = pdfTexts((await get(`?month=${MONTH}&format=pdf`, adminC.token)).buf).texts.join('\n');
+    expect(all).toContain('Нодира G‘ulomova');
+  });
+
+  it('refuses a bad month with 400 and a member with 403', async () => {
+    expect((await get(`?month=2026-13&format=pdf`, adminA.token)).status).toBe(400);
+    expect((await get(`?month=${MONTH}&format=pdf`, memberA.token)).status).toBe(403);
+  });
+
+  it('is audited with the month and format only', async () => {
+    await get(`?month=${MONTH}&format=pdf`, adminA.token);
+    expect((await auditRows(adminA.orgId)).map((r) => r.target)).toContain(`${MONTH}:pdf`);
   });
 });
 
