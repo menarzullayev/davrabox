@@ -3,6 +3,7 @@ import { ApiError } from '../http';
 import { t, type Key } from '../i18n';
 import { Button, Checkbox, Select, Tabs, TextField } from '../ui';
 import type { AdminUser, AttAbsenceType, AttEmployee, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
+import { saveBlob } from './download';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
 const TABS = ['employees', 'zones', 'schedules', 'absence', 'settings'] as const;
@@ -34,10 +35,47 @@ export function Attendance() {
     <section aria-labelledby="sec-att" data-testid="admin-attendance">
       <h2 id="sec-att" className="sec-title">{t(lang, 'admAttendance')}</h2>
       <p className="muted sec-lead">{t(lang, 'attLead')}</p>
+      <TimesheetDownload />
       <Tabs label={t(lang, 'admAttendance')} value={tab} onChange={(id) => setTab(id as Tab)} tabs={TABS.map((id) => ({ id, label: t(lang, TAB_LABEL[id]), panel: tab === id ? panelOf(id) : null }))} />
     </section>
   );
 }
+/** Monthly timesheet (Excel or CSV) for one calendar month. The server audits every download. */
+function TimesheetDownload() {
+  const { client, lang, report } = useAdmin();
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [format, setFormat] = useState<'csv' | 'xlsx'>('xlsx');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const download = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const { blob, filename } = await client.attendance.exportTimesheet(month, format);
+      saveBlob(blob, filename);
+    } catch (e) {
+      setErr(t(lang, report(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="adm-stack">
+      <div className="row toolbar">
+        <TextField label={t(lang, 'attTimesheetMonth')} type="month" required value={month} onChange={(e) => setMonth(e.target.value)} data-testid="att-timesheet-month" />
+        <Select label={t(lang, 'attTimesheetFormat')} value={format} onChange={(e) => setFormat(e.target.value as 'csv' | 'xlsx')} data-testid="att-timesheet-format">
+          <option value="xlsx">Excel (.xlsx)</option>
+          <option value="csv">CSV</option>
+        </Select>
+        <Button variant="primary" disabled={busy || !month} loading={busy} data-testid="att-timesheet-download" onClick={() => void download()}>{t(lang, 'attTimesheetDownload')}</Button>
+      </div>
+      <ErrorBox text={err} />
+    </div>
+  );
+}
+
 function panelOf(id: Tab) {
   return id === 'employees' ? <Employees /> : id === 'zones' ? <Zones /> : id === 'schedules' ? <Schedules /> : id === 'absence' ? <Absence /> : <Settings />;
 }
