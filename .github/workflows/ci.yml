@@ -109,6 +109,9 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
+      - name: Keep test ports out of the ephemeral range
+        # The test services publish ports 53310-59000, inside Linux's default ephemeral range: an outbound connection could take one first.
+        run: sudo sysctl -w net.ipv4.ip_local_port_range="60001 65535"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
