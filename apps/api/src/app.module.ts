@@ -225,7 +225,9 @@ export class AppModule implements OnApplicationBootstrap, OnApplicationShutdown 
   constructor(
     @Inject(ACTIVITY) private readonly activity: ActivityTracker,
     @Inject(MEETINGS) meetings: MeetingsService,
+    @Inject(ADMIN) admin: AdminService,
   ) {
+    admin.onUserDisabled = (id) => meetings.ejectEverywhere(id);
     // Wired here (the services depend on each other): the start state of newcomers.
     activity.onFirstSeen = (orgId, meetingId, identity) => meetings.enforceStartState(orgId, meetingId, identity);
   }

@@ -5,6 +5,8 @@ import { Pool } from 'pg';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { loadConfig } from '../src/config.js';
 import { MeetingError, MeetingsService } from '../src/meetings/meetings.service.js';
+import type { HttpException } from '@nestjs/common';
+import { FilesController } from '../src/files/files.controller.js';
 import { FilesService } from '../src/files/files.service.js';
 import { open, seal } from '../src/files/crypto.js';
 import { isBlockedName, MAX_FILE_BYTES, sanitizeName } from '../src/files/policy.js';
@@ -245,6 +247,53 @@ describe('file sharing against real MinIO and ClamAV', () => {
     for (let i = 0; i < 22; i++) r2.push(await status(files.upload(bob, m.code, `g${i}.txt`, Buffer.from('x'))));
     expect(r2.filter((x) => x === 200).length).toBe(20);
     expect(r2.slice(20)).toEqual([429, 429]);
+  });
+
+  describe('the body is not read for callers who may not upload', () => {
+    // A stand-in request that records whether anything subscribed to the body.
+    const fakeReq = (user: AuthedUser, headers: Record<string, string> = {}) => {
+      const read: string[] = [];
+      const req = { user, headers, on: (ev: string) => (read.push(ev), req), destroy: () => undefined };
+      return { req: req as never, read };
+    };
+    const httpStatus = async (p: unknown): Promise<number> => {
+      try {
+        await p;
+        return 200;
+      } catch (e) {
+        return (e as HttpException).getStatus();
+      }
+    };
+    const ctl = new FilesController(files);
+
+    it('prepare refuses a member who has not entered, an outsider and a bad name with the usual errors', async () => {
+      const m = await openMeeting('secret-pass');
+      expect(await status(files.prepare(stranger, m.code, 'x.txt'))).toBe(403);
+      expect(await status(files.prepare(outsider, m.code, 'x.txt'))).toBe(404);
+      expect(await status(files.prepare(alice, m.code, '   '))).toBe(400);
+      expect(await status(files.prepare(alice, m.code, 'setup.exe'))).toBe(415);
+      expect((await files.prepare(alice, m.code, '../a.txt')).name).not.toMatch(/[\\/]/);
+    });
+
+    it('prepare refuses an end-to-end encrypted meeting', async () => {
+      const m = await openMeeting();
+      await admin.query('UPDATE meetings SET e2ee = true WHERE id = $1', [m.id]);
+      expect(await status(files.prepare(alice, m.code, 'a.txt'))).toBe(409);
+    });
+
+    it('the controller refuses a member who has not entered without consuming the body', async () => {
+      const m = await openMeeting('secret-pass');
+      const { req, read } = fakeReq(stranger, { 'content-length': '10' });
+      expect(await httpStatus(ctl.upload(req, m.code, 'x.txt'))).toBe(403);
+      expect(read).toEqual([]);
+    });
+
+    it('a Content-Length above the limit is refused with 413 before the body is read', async () => {
+      const m = await openMeeting();
+      const { req, read } = fakeReq(alice, { 'content-length': String(MAX_FILE_BYTES + 1) });
+      expect(await httpStatus(ctl.upload(req, m.code, 'a.txt'))).toBe(413);
+      expect(read).toEqual([]);
+    });
   });
 
   it('writes upload and download to the audit log', async () => {

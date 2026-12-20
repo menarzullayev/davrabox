@@ -2,9 +2,9 @@ import { Controller, Delete, Get, HttpException, Inject, Param, Post, Query, Req
 import type { Response } from 'express';
 import { AuthGuard, type AuthedUser } from '../auth/auth.guard.js';
 import { MeetingError } from '../meetings/meetings.service.js';
-import { isProvider } from './providers/types.js';
+import { isProvider, type Provider } from './providers/types.js';
 import { CalendarEventsService } from './events.service.js';
-import { CalendarOAuthService } from './oauth.service.js';
+import { CalendarOAuthService, STATE_TTL_SECONDS } from './oauth.service.js';
 
 export const CALENDAR_OAUTH = Symbol('CALENDAR_OAUTH');
 export const CALENDAR_EVENTS = Symbol('CALENDAR_EVENTS');
@@ -17,6 +17,9 @@ function wrap<T>(p: Promise<T>): Promise<T> {
     throw e;
   });
 }
+
+const BIND_COOKIE = 'davra_cal_bind';
+const cookie = (value: string, maxAge: number, path: string) => `${BIND_COOKIE}=${value}; HttpOnly; Secure; SameSite=Lax; Path=${path}; Max-Age=${maxAge}`;
 
 const one = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
@@ -39,8 +42,10 @@ export class CalendarController {
   @Get(':provider/start')
   @UseGuards(AuthGuard)
   async start(@Req() req: Req, @Param('provider') provider: string, @Res() res: Response) {
-    const { url } = await wrap(this.oauth.start(req.user, provider));
+    const { url, state } = await wrap(this.oauth.start(req.user, provider));
     res.setHeader('Cache-Control', 'no-store');
+    // Ties the flow to this browser: the callback only proceeds when the same browser presents it.
+    res.setHeader('Set-Cookie', cookie(this.oauth.browserBinding(state), STATE_TTL_SECONDS, this.oauth.bindingCookiePath(provider as Provider)));
     if (String(req.headers['accept'] ?? '').includes('application/json')) {
       res.status(200).json({ url });
       return;
@@ -58,11 +63,18 @@ export class CalendarController {
     @Query('code') code: unknown,
     @Query('state') state: unknown,
     @Query('error') error: unknown,
+    @Req() req: { headers: Record<string, string | string[] | undefined> },
     @Res() res: Response,
   ) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer'); // the url carries the authorization code
-    const out = await wrap(this.oauth.callback(provider, { code: one(code), state: one(state), error: one(error) }));
+    if (isProvider(provider)) res.setHeader('Set-Cookie', cookie('', 0, this.oauth.bindingCookiePath(provider)));
+    const bound = String(req.headers['cookie'] ?? '')
+      .split(';')
+      .map((p) => p.trim())
+      .find((p) => p.startsWith(`${BIND_COOKIE}=`))
+      ?.slice(BIND_COOKIE.length + 1);
+    const out = await wrap(this.oauth.callback(provider, { code: one(code), state: one(state), error: one(error) }, bound ?? ''));
     if (!isProvider(provider)) throw new HttpException('unknown calendar provider', 404);
     res.redirect(302, this.oauth.appRedirect(out.ok ? 'connected' : out.reason === 'denied' ? 'denied' : 'error', provider));
   }
