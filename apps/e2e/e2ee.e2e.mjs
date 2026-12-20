@@ -77,17 +77,24 @@ const remoteVideoAlive = (page, who = null) =>
     c.width = 160;
     c.height = 90;
     const g = c.getContext('2d', { willReadFrequently: true });
-    const frames = [];
-    for (let k = 0; k < 8; k++) {
+    const grab = () => {
       g.drawImage(v, 0, 0, 160, 90);
-      frames.push(Array.from(g.getImageData(0, 0, 160, 90).data));
-      await new Promise((r) => setTimeout(r, 150));
-    }
-    const mean = frames[0].reduce((a, b) => a + b, 0) / frames[0].length;
-    const spread = new Set(frames[0].filter((_, i) => i % 4 !== 3)).size; // distinct channel values: a flat or black frame has very few
+      return Array.from(g.getImageData(0, 0, 160, 90).data);
+    };
+    const first = grab();
+    const mean = first.reduce((a, b) => a + b, 0) / first.length;
+    const spread = new Set(first.filter((_, i) => i % 4 !== 3)).size; // distinct channel values: a flat or black frame has very few
+    // Moving means some later frame differs. Watch up to 3 s: right after it starts, an encrypted stream can hold one picture
+    // for about a second until the next key frame decrypts.
+    const decoded = () => v.getVideoPlaybackQuality?.().totalVideoFrames ?? -1;
+    const d0 = decoded();
     let changed = false;
-    for (let k = 1; k < frames.length && !changed; k++) for (let i = 0; i < frames[k].length; i += 97) if (Math.abs(frames[k][i] - frames[0][i]) > 12) changed = true;
-    return { ok: mean > 8 && spread > 12 && changed, why: `mean=${mean.toFixed(1)} distinct=${spread} changed=${changed}` };
+    for (let k = 0; k < 20 && !changed; k++) {
+      await new Promise((r) => setTimeout(r, 150));
+      const f = grab();
+      for (let i = 0; i < f.length && !changed; i += 97) if (Math.abs(f[i] - first[i]) > 12) changed = true;
+    }
+    return { ok: mean > 8 && spread > 12 && changed, why: `mean=${mean.toFixed(1)} distinct=${spread} changed=${changed} decodedFrames=${d0}->${decoded()}` };
   }, who);
 const sharpness = (page, who = null) =>
   page.evaluate(async (who) => {
