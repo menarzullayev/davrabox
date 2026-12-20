@@ -21,6 +21,16 @@ class Settings:
     min_face_px: int = 60
     # A second face counts as "many faces" only when it is at least this share of the biggest one's area (ignores tiny background faces).
     other_face_area_ratio: float = 0.25
+    # PROVISIONAL, UNMEASURED: passive anti-spoof live score (mean MiniFASNet class-1 probability) at or above which a frame is live.
+    # 0.5 equals the original repo's argmax rule for two models; calibrate on real bona fide / attack captures.
+    antispoof_threshold: float = 0.5
+    # True: verify/identify refuse (reason antispoof_unavailable) when the model is missing, instead of silently skipping.
+    antispoof_required: bool = True
+    # PROVISIONAL: identify accepts only when best - second-best cosine is at least this; a smaller gap asks for confirmation.
+    identify_margin: float = 0.08
+    max_gallery_ids: int = 2000
+    max_gallery_embeddings: int = 6000  # total, and at most 10 per id
+    max_identify_body_bytes: int = 48 * 1024 * 1024
     # Pose thresholds in estimated degrees (rough, from 5 landmarks; see logic.estimate_pose). Provisional.
     yaw_front_max: float = 12.0
     pitch_front_max: float = 12.0
@@ -46,6 +56,10 @@ class Settings:
             match_threshold=_f("FACE_MATCH_THRESHOLD", 0.40),
             match_threshold_turned=_f("FACE_MATCH_THRESHOLD_TURNED", 0.35),
             min_quality=_f("FACE_MIN_QUALITY", 0.35),
+            antispoof_threshold=_f("FACE_ANTISPOOF_THRESHOLD", 0.5),
+            antispoof_required=os.environ.get("FACE_ANTISPOOF_REQUIRED", "1").lower() not in ("0", "false", "no"),
+            identify_margin=_f("FACE_IDENTIFY_MARGIN", 0.08),
+            max_identify_body_bytes=int(os.environ.get("FACE_MAX_IDENTIFY_BODY_BYTES", 48 * 1024 * 1024)),
             mirror=os.environ.get("FACE_MIRROR", "") in ("1", "true"),
             threads=int(os.environ.get("FACE_THREADS", 2)),
             max_concurrency=int(os.environ.get("FACE_MAX_CONCURRENCY", 2)),

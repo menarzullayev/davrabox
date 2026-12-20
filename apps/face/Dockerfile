@@ -18,6 +18,21 @@ for name, sha in want.items():
     open("/" + name, "wb").write(data)
 PY
 
+# Anti-spoof: official Silent-Face-Anti-Spoofing repo, pinned commit; every downloaded file is sha256-verified. torch lives
+# only in this builder stage; the final image gets just the two .onnx files.
+FROM python:3.12-slim AS antispoof
+ARG SF=https://raw.githubusercontent.com/minivision-ai/Silent-Face-Anti-Spoofing/b6d5f04ad78778917853b25c778acef6d5626d15
+ADD --checksum=sha256:a5eb02e1843f19b5386b953cc4c9f011c3f985d0ee2bb9819eea9a142099bec0 ${SF}/resources/anti_spoof_models/2.7_80x80_MiniFASNetV2.pth /src/
+ADD --checksum=sha256:84ee1d37d96894d5e82de5a57df044ef80a58be2b218b5ed7cdfd875ec2f5990 ${SF}/resources/anti_spoof_models/4_0_0_80x80_MiniFASNetV1SE.pth /src/
+ADD --checksum=sha256:e498c4ec5e1ddfaba62b941a126c19d65aa564999f3309661fe43ee8bf38acd7 ${SF}/src/model_lib/MiniFASNet.py /src/
+COPY requirements.txt requirements-export.txt /
+# PyPI's linux torch pulls ~3 GB of CUDA wheels; the export only needs the CPU-only wheel of the same version from the
+# official PyTorch index (builder stage only). Pass --build-arg TORCH_INDEX= to use PyPI alone.
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir ${TORCH_INDEX:+--extra-index-url $TORCH_INDEX} -r /requirements.txt -r /requirements-export.txt
+COPY export/export_antispoof.py /export_antispoof.py
+RUN mkdir /out && python -I /export_antispoof.py /src /out
+
 FROM python:3.12-slim AS deps
 COPY requirements.txt /requirements.txt
 RUN pip install --no-cache-dir --target /deps -r /requirements.txt
@@ -27,6 +42,7 @@ FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin face
 COPY --from=models /det_500m.onnx /w600k_mbf.onnx /models/
+COPY --from=antispoof /out/*.onnx /models/
 COPY --from=deps /deps /deps
 COPY app /srv/app
 ENV PYTHONPATH=/deps:/srv PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 FACE_MODEL_DIR=/models
