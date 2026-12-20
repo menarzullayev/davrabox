@@ -269,3 +269,16 @@ describe('audit', () => {
     expect(targets.join(' ')).not.toContain('Alisher');
   });
 });
+
+describe('approved corrections', () => {
+  it('count like check-ins: the unclosed 4 March becomes present after an approved check-out correction', async () => {
+    const out = new Date('2026-03-04T13:00:00Z'); // 18:00 in Tashkent
+    const req = await owner.query(
+      "INSERT INTO attendance_requests (org_id, employee_id, type, correction_kind, from_at, to_at, state) VALUES ($1, $2, 'correction', 'out', $3, $3, 'approved') RETURNING id",
+      [adminA.orgId, emp1, out],
+    );
+    await owner.query('INSERT INTO attendance_corrections (org_id, request_id, employee_id, kind, at, decided_by) VALUES ($1, $2, $3, $4, $5, $6)', [adminA.orgId, req.rows[0].id, emp1, 'out', out, adminA.userId]);
+    const rows = parseCsv((await get(`?month=${MONTH}&format=csv`, adminA.token)).text.slice(1));
+    expect(rows.find((x) => x[0] === 'Test, Alisher')!.slice(2, 33)[3]).toBe('P');
+  });
+});

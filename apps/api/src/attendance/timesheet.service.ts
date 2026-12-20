@@ -150,7 +150,13 @@ export class TimesheetService {
     ).rows;
 
     const events = new Map<string, DayEvent[]>();
-    for (const r of (await c.query("SELECT employee_id, kind, at FROM attendance_checkins WHERE at >= $1 AND at < $2 AND status <> 'rejected' ORDER BY at", [from, to])).rows) {
+    for (const r of (
+      await c.query(
+        // Approved corrections are separate records (originals stay untouched); they count like check-ins.
+        "SELECT employee_id, kind, at FROM attendance_checkins WHERE at >= $1 AND at < $2 AND status <> 'rejected' UNION ALL SELECT employee_id, kind, at FROM attendance_corrections WHERE at >= $1 AND at < $2 ORDER BY at",
+        [from, to],
+      )
+    ).rows) {
       const list = events.get(r.employee_id) ?? [];
       list.push({ kind: r.kind, at: r.at });
       events.set(r.employee_id, list);
