@@ -64,6 +64,29 @@ export interface OrgMembership {
   active: boolean;
 }
 
+/** A poll as the API holds it: `def` is the opaque definition (JSON, or ciphertext in an encrypted meeting); the API counts the ballots. */
+export interface PollView {
+  id: string;
+  def: string;
+  open: boolean;
+  multi: boolean;
+  anon: boolean;
+  optionCount: number;
+  by: string | null;
+  at: string;
+  counts: number[];
+  voters: number;
+  mine: number[] | null;
+  ballots?: Array<{ voter: string; choices: number[] }>;
+}
+export interface PollCreate {
+  id: string;
+  def: string;
+  optionCount: number;
+  multi: boolean;
+  anon: boolean;
+}
+
 /** Call history (chat, polls, Q&A, whiteboard) kept 24 hours on the server so a reload can bring it back. */
 export type HistoryKind = 'chat' | 'private' | 'activity' | 'board';
 export interface HistoryInput {
@@ -292,6 +315,12 @@ export const api = {
   historyList: (token: string, code: string) => call<{ items: HistoryItem[] }>(token, `/v1/meetings/${enc(code)}/history`),
   guestHistoryAdd: (guestToken: string, body: HistoryInput) => guestCall<{ id: string }>('/v1/guest/history', { method: 'POST', body, bearer: guestToken }),
   guestHistoryList: (guestToken: string) => guestCall<{ items: HistoryItem[] }>('/v1/guest/history', { bearer: guestToken }),
+  pollCreate: (token: string, code: string, body: PollCreate) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/polls`, { method: 'POST', body }),
+  pollClose: (token: string, code: string, id: string) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/polls/${enc(id)}/close`, { method: 'POST', body: {} }),
+  pollVote: (token: string, code: string, id: string, choices: number[]) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/polls/${enc(id)}/vote`, { method: 'PUT', body: { choices } }),
+  pollList: (token: string, code: string) => call<{ polls: PollView[] }>(token, `/v1/meetings/${enc(code)}/polls`),
+  guestPollVote: (guestToken: string, id: string, choices: number[]) => guestCall<{ ok: true }>(`/v1/guest/polls/${enc(id)}/vote`, { method: 'PUT', body: { choices }, bearer: guestToken }),
+  guestPollList: (guestToken: string) => guestCall<{ polls: PollView[] }>('/v1/guest/polls', { bearer: guestToken }),
   guestStatus: (guestToken: string, id: string) => guestCall<JoinedResult | { status: 'waiting' }>(`/v1/guest/requests/${enc(id)}`, { bearer: guestToken }),
   create: (token: string, body: { title: string; passcode?: string; waitingRoom?: boolean; e2ee?: boolean; guests?: GuestMode; scheduledAt?: string }) =>
     call<Meeting>(token, '/v1/meetings', { method: 'POST', body }),

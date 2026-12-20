@@ -4,7 +4,7 @@ import { keyToBytes } from './keys';
 // keeps for a reload, so the browser seals every item before it leaves. The chat key is derived from the meeting key by HKDF
 // with an `info` label of its own, so it is never the key that protects the media. AES-GCM, a fresh random 12-byte nonce per
 // item, and the meeting id, message id, kind and recipient are bound in as additional authenticated data: the server cannot
-// move an item to another meeting, swap its kind (private to public) or its recipient without the opening failing.
+// move an item to another meeting, swap its kind (private to public), its recipient or its sender without the opening failing.
 //
 // Stored text: `v1.<message id>.<base64 of nonce + ciphertext + tag>`.
 
@@ -17,6 +17,8 @@ export interface SealContext {
   meetingId: string;
   /** The message id: a UUID the sender made (it travels in the clear next to the ciphertext). */
   messageId: string;
+  /** The writer's LiveKit identity; the reader passes the server-asserted sender, so a re-attributed item does not open. */
+  sender: string;
   kind: string;
   /** Recipient identity of a private item, otherwise empty. */
   to: string;
@@ -27,7 +29,7 @@ async function chatKey(meetingKey: string): Promise<CryptoKey> {
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: SALT, info: INFO }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-const aad = (c: SealContext): BufferSource => new TextEncoder().encode(`${c.meetingId}|${c.messageId}|${c.kind}|${c.to}`) as BufferSource;
+const aad = (c: SealContext): BufferSource => new TextEncoder().encode(`${c.meetingId}|${c.messageId}|${c.sender}|${c.kind}|${c.to}`) as BufferSource;
 
 function toBase64(bytes: Uint8Array): string {
   let s = '';

@@ -218,7 +218,7 @@ export function Call({
   // Chat is also kept on the server for 24 hours (decisions 74-76): written as it is sent, read back when this tab connects.
   const seenMsg = useRef(new Set<string>());
   const historyAccess = { code, getToken, ...(guest && join.guestToken ? { guestToken: join.guestToken } : {}) };
-  const sealer = { e2ee: e2eeMeeting, key: e2eeKey, meetingId: join.meetingId };
+  const sealer = { get me() { return room?.localParticipant.identity ?? ''; }, e2ee: e2eeMeeting, key: e2eeKey, meetingId: join.meetingId };
   const restoreRef = useRef<{ act?: (t: string) => void; board?: (t: string) => void }>({});
   /** The lead manager's snapshots of polls/Q&A and of the whiteboard (decision 77); ballots are never part of them. */
   const persistState = (kind: 'activity' | 'board') => (text: string) => {
@@ -228,7 +228,7 @@ export function Call({
   };
   const persistChat = (s: Signal, to?: string) => {
     // The live message already went out: a lost copy only means it is not restored. Encrypted meetings store ciphertext only.
-    void toStored(sealer, s, room?.localParticipant.name ?? '', to)
+    void toStored(sealer, s, to)
       .then((input) => (input ? saveHistory(historyAccess, input) : undefined))
       .catch(() => undefined);
   };
@@ -656,7 +656,7 @@ export function Call({
     [guest, getToken, code],
   );
   const liveRoom = connected ? roomRef.current : null;
-  const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'));
+  const activity = useActivity(liveRoom, connected && policy.activities, panel, recordActivity, persistState('activity'), { ...historyAccess, sealer });
   const board = useBoard(liveRoom, connected && policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'), persistState('board'));
   restoreRef.current = { act: activity.restore, board: board.restore };
   // Local recording (owner decision 2026-12-15): whoever the host's "Who may record" names, or someone the host side allowed,
@@ -1167,10 +1167,10 @@ export function Call({
             lang={lang}
             polls={activity.state.polls}
             manager={activity.manager}
-            managersPresent={activity.managersPresent}
-            onCreate={(poll) => activity.send({ t: 'poll.open', poll })}
-            onEnd={(id) => activity.send({ t: 'poll.close', id })}
-            onVote={(id, choices) => activity.send({ t: 'poll.vote', id, choices })}
+            error={activity.pollError}
+            onCreate={activity.createPoll}
+            onEnd={activity.endPoll}
+            onVote={activity.votePoll}
             onCsv={() => saveBlob(new Blob([pollsCsv(activity.state.polls, nameOf)], { type: 'text/csv;charset=utf-8' }), `${fileBase(join.title, 'meeting')}-polls-${stamp()}.csv`)}
             onClose={() => setPanel(null)}
           />

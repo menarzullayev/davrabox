@@ -59,6 +59,8 @@ what that protects, what it does not, and how it works.
 - **Plaintext data is dropped in an encrypted meeting.** Chat, signals, polls and Q&A, whiteboard and recording-state
   messages that did not arrive encrypted are ignored before they are decoded (`apps/web/src/e2ee/inbound.ts`), so the media
   server cannot inject messages of its own. Who sent a message (identity, role) is still asserted by the server.
+- **Stored chat history is sealed per sender.** The 24-hour history for reloads is AES-GCM ciphertext whose authenticated data include the meeting id, message id, sender identity, kind and recipient, so the server cannot re-attribute a stored item to another sender (it then fails to open). Items written before this change do not open; they are at most 24 hours old.
+- **Polls are sealed, counted by the API.** The poll definition is encrypted in the browser with the chat-history key (the poll id and its creator are bound in); the API stores it as opaque text and counts ballots by option number only. The option count and the single/multiple and anonymous flags are visible to the server.
 
 ## Threat model (what you get, what you do not)
 

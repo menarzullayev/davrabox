@@ -3,7 +3,7 @@ import { generateMeetingKey } from './keys';
 import { openHistory, sealHistory, sealedMessageId, type SealContext } from './history-crypto';
 
 const ID = '8f14e45f-ceea-4670-a3b1-2b5f6a0c1d11';
-const ctx: SealContext = { meetingId: 'meeting-1', messageId: ID, kind: 'chat', to: '' };
+const ctx: SealContext = { meetingId: 'meeting-1', messageId: ID, sender: 'u1', kind: 'chat', to: '' };
 const { messageId: _m, ...open } = ctx;
 
 describe('encrypted call history', () => {
@@ -37,12 +37,13 @@ describe('encrypted call history', () => {
   it('does not open when moved to another meeting, kind (private to public) or recipient, or given another message id', async () => {
     const key = generateMeetingKey();
     const stored = await sealHistory(key, { ...ctx, kind: 'private', to: 'bob' }, 'secret');
-    expect(await openHistory(key, { meetingId: 'meeting-1', kind: 'private', to: 'bob' }, stored)).toBe('secret');
-    expect(await openHistory(key, { meetingId: 'meeting-2', kind: 'private', to: 'bob' }, stored)).toBeNull();
-    expect(await openHistory(key, { meetingId: 'meeting-1', kind: 'chat', to: '' }, stored)).toBeNull();
-    expect(await openHistory(key, { meetingId: 'meeting-1', kind: 'private', to: 'eve' }, stored)).toBeNull();
+    expect(await openHistory(key, { meetingId: 'meeting-1', sender: 'u1', kind: 'private', to: 'bob' }, stored)).toBe('secret');
+    expect(await openHistory(key, { meetingId: 'meeting-2', sender: 'u1', kind: 'private', to: 'bob' }, stored)).toBeNull();
+    expect(await openHistory(key, { meetingId: 'meeting-1', sender: 'u1', kind: 'chat', to: '' }, stored)).toBeNull();
+    expect(await openHistory(key, { meetingId: 'meeting-1', sender: 'u1', kind: 'private', to: 'eve' }, stored)).toBeNull();
+    expect(await openHistory(key, { meetingId: 'meeting-1', sender: 'u2', kind: 'private', to: 'bob' }, stored)).toBeNull(); // another sender
     const other = stored.replace(ID, '00000000-0000-4000-8000-000000000000');
-    expect(await openHistory(key, { meetingId: 'meeting-1', kind: 'private', to: 'bob' }, other)).toBeNull();
+    expect(await openHistory(key, { meetingId: 'meeting-1', sender: 'u1', kind: 'private', to: 'bob' }, other)).toBeNull();
   });
 
   it.each(['', 'plain text', 'v1.', 'v1.not-an-id.AAAA', `v1.${ID}.`, `v1.${ID}.!!!`])('rejects %j without throwing', async (bad) => {

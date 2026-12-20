@@ -160,6 +160,16 @@ GET  /v1/guest/requests/:id          Authorization: Bearer <guestToken>         
 - The host side lists waiting guests in `GET /v1/meetings/:code/requests` (`guest: true`, `user_id: null`) and admits or denies them with the same endpoints. Muting or removing a guest uses the identity `guest:<id>`; removal ends the session and bans a keyed hash of the guest's address for that meeting only. Honest limit: a guest who changes address gets in again if the policy allows, so lock the meeting when that matters.
 - Audit: `guest.join`, `guest.admit`, `guest.deny`, `guest.remove` (no actor id for the join).
 
+### Call polls
+
+Polls and ballots are held by the API (tables `meeting_polls`, `meeting_poll_ballots`), not by a browser, so a reload of anyone or a new lead manager shows the same result and nobody votes twice. Members use `/v1/meetings/:code/polls`, guests (guest session token) `/v1/guest/polls`.
+
+- `POST /v1/meetings/:code/polls` (host, co-host, org admin): `{id, def, optionCount (2-10), multi, anon}`. `def` is opaque text (JSON in a plain meeting, ciphertext sealed in the browser in an encrypted one; the server never parses it). `409` for a repeated id, `429` past 50 polls.
+- `POST /v1/meetings/:code/polls/:id/close` (managers).
+- `PUT /v1/meetings/:code/polls/:id/vote` and `PUT /v1/guest/polls/:id/vote`: `{choices: [option index, ...]}`. One ballot per person, changeable while the poll is open. `400` for an index out of range, a repeated index or more than one choice in a single-choice poll; `409` on a closed poll; `410` after the meeting ended.
+- `GET /v1/meetings/:code/polls` and `GET /v1/guest/polls`: each poll with `counts` per option, `voters` and the caller's own `mine`. Managers also get named `ballots`, never for an anonymous poll.
+- Audit actions `meeting.poll.create` and `meeting.poll.close`. Polls are removed with the call history (24 hours) and with the meeting. After any change the browser sends a content-free `poll.poke` on the data channel and everyone refetches (debounced, one request at a time).
+
 ## 7. Display preferences
 
 `GET /v1/me/prefs` returns the signed-in person's saved `prefs` (`lang`, `theme`, `style`, `density`; `null` = never chose) and the organization's `org` rules (`defaultStyle`, `defaultDensity`, `allowedStyles`, `null` = every style). `PUT /v1/me/prefs` stores any of the four (strict body, `null` clears one); a style outside `allowedStyles` is `403` and nothing is stored. A stored style the organization no longer allows is not returned. Admins set `defaultStyle`, `defaultDensity` and `allowedStyles` with `PUT /v1/admin/policies` (the default must be among the allowed styles). The style ids are the design tokens' list.

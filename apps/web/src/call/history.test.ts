@@ -12,12 +12,12 @@ const ctx = (over: Partial<LineContext> = {}): LineContext => {
 };
 
 describe('chat history payload', () => {
-  it('round-trips a chat signal with its id and the sender name', () => {
-    const t = chatPayload({ t: 'chat', text: 'salom', i: ID }, 'Ali');
-    expect(parseChatPayload(t)).toEqual({ s: { t: 'chat', text: 'salom', i: ID }, n: 'Ali' });
+  it('round-trips a chat signal with its id; an old payload name is ignored', () => {
+    const t = chatPayload({ t: 'chat', text: 'salom', i: ID });
+    expect(parseChatPayload(t)).toEqual({ s: { t: 'chat', text: 'salom', i: ID } });
   });
   it('round-trips a file line', () => {
-    const t = chatPayload({ t: 'file', id: ID, name: 'a.pdf', size: 10 }, 'Vali');
+    const t = chatPayload({ t: 'file', id: ID, name: 'a.pdf', size: 10 });
     expect(parseChatPayload(t)?.s).toMatchObject({ t: 'file', name: 'a.pdf', size: 10 });
   });
   it.each(['not json', '{"s":{"t":"hand","up":true},"n":"x"}', '{"s":{"t":"chat","text":""},"n":"x"}', 'null', '{"n":"x"}'])('rejects %s', (bad) => {
@@ -29,8 +29,8 @@ describe('chatLines', () => {
   it('turns stored items into lines: names, mine, private with the recipient name', () => {
     const lines = chatLines(
       [
-        { item: item({ sender: 'u1' }), text: chatPayload({ t: 'chat', text: 'hello' }, 'Ann') },
-        { item: item({ sender: 'me', kind: 'private', to: 'u2' }), text: chatPayload({ t: 'chat', text: 'psst' }, 'Me') },
+        { item: item({ sender: 'u1' }), text: chatPayload({ t: 'chat', text: 'hello' }) },
+        { item: item({ sender: 'me', kind: 'private', to: 'u2' }), text: chatPayload({ t: 'chat', text: 'psst' }) },
       ],
       ctx({ nameOf: (id) => (id === 'u1' ? 'Ann' : `name:${id}`) }),
     );
@@ -42,8 +42,8 @@ describe('chatLines', () => {
   it('falls back to the identity name when the stored name is empty, and skips other kinds', () => {
     const lines = chatLines(
       [
-        { item: item({ sender: 'u9' }), text: chatPayload({ t: 'chat', text: 'x' }, '') },
-        { item: item({ kind: 'activity' }), text: chatPayload({ t: 'chat', text: 'no' }, 'A') },
+        { item: item({ sender: 'u9' }), text: chatPayload({ t: 'chat', text: 'x' }) },
+        { item: item({ kind: 'activity' }), text: chatPayload({ t: 'chat', text: 'no' }) },
       ],
       ctx(),
     );
@@ -51,7 +51,7 @@ describe('chatLines', () => {
   });
   it('shows the author by the sender identity, never the name written in the payload', () => {
     const away = ctx({ nameOf: () => '' });
-    const forged = chatPayload({ t: 'chat', text: 'do this' }, 'Host');
+    const forged = chatPayload({ t: 'chat', text: 'do this' });
     // Not in the call any more: the server's record of the sender, else a neutral mark.
     expect(chatLines([{ item: item({ sender: 'mallory', name: 'Mallory' }), text: forged }], away).map((l) => l.from)).toEqual(['Mallory']);
     expect(chatLines([{ item: item({ sender: 'mallory' }), text: forged }], away).map((l) => l.from)).toEqual(['?']);
@@ -60,7 +60,7 @@ describe('chatLines', () => {
   });
   it('drops a message that is already on the screen and remembers the new ones', () => {
     const c = ctx();
-    const e = [{ item: item({}), text: chatPayload({ t: 'chat', text: 'once', i: ID }, 'Ann') }];
+    const e = [{ item: item({}), text: chatPayload({ t: 'chat', text: 'once', i: ID }) }];
     expect(chatLines(e, c)).toHaveLength(1);
     expect(chatLines(e, c)).toHaveLength(0);
     expect(c.seen.has(ID)).toBe(true);
@@ -69,11 +69,11 @@ describe('chatLines', () => {
 
 describe('toStored / fromStored', () => {
   const sig = { t: 'chat' as const, text: 'salom', i: ID };
-  const plain: Sealer = { e2ee: false, key: null, meetingId: 'm1' };
-  const secret = (): Sealer => ({ e2ee: true, key: generateMeetingKey(), meetingId: 'm1' });
+  const plain: Sealer = { me: 'u', e2ee: false, key: null, meetingId: 'm1' };
+  const secret = (): Sealer => ({ me: 'u', e2ee: true, key: generateMeetingKey(), meetingId: 'm1' });
 
   it('plain meeting: stores readable text, reads it back', async () => {
-    const input = await toStored(plain, sig, 'Ali');
+    const input = await toStored(plain, sig);
     expect(input).toMatchObject({ kind: 'chat' });
     expect(input?.enc).toBeUndefined();
     const items = [{ id: 'a', seq: 1, kind: 'chat' as const, sender: 'u', to: null, enc: false, payload: input!.payload, at: '' }];
@@ -82,7 +82,7 @@ describe('toStored / fromStored', () => {
 
   it('encrypted meeting: stores ciphertext only, private keeps its recipient, reads it back', async () => {
     const s = secret();
-    const input = await toStored(s, sig, 'Ali', 'bob');
+    const input = await toStored(s, sig, 'bob');
     expect(input).toMatchObject({ kind: 'private', to: 'bob', enc: true });
     expect(input!.payload).not.toContain('salom');
     const items = [{ id: 'a', seq: 1, kind: 'private' as const, sender: 'u', to: 'bob', enc: true, payload: input!.payload, at: '' }];
@@ -90,24 +90,25 @@ describe('toStored / fromStored', () => {
   });
 
   it('encrypted meeting: nothing is stored without the key or a message id', async () => {
-    expect(await toStored({ e2ee: true, key: null, meetingId: 'm1' }, sig, 'Ali')).toBeNull();
-    expect(await toStored(secret(), { t: 'chat', text: 'x' }, 'Ali')).toBeNull();
+    expect(await toStored({ me: 'u', e2ee: true, key: null, meetingId: 'm1' }, sig)).toBeNull();
+    expect(await toStored(secret(), { t: 'chat', text: 'x' })).toBeNull();
   });
 
   it('drops what does not fit the meeting: plain text in an encrypted one, ciphertext in a plain one, ciphertext of another key, a swapped kind', async () => {
     const s = secret();
-    const input = (await toStored(s, sig, 'Ali', 'bob'))!;
+    const input = (await toStored(s, sig, 'bob'))!;
     const sealed = { id: 'a', seq: 1, kind: 'private' as const, sender: 'u', to: 'bob', enc: true, payload: input.payload, at: '' };
-    expect(await fromStored(s, [{ ...sealed, enc: false, payload: chatPayload(sig, 'Ali') }])).toHaveLength(0);
+    expect(await fromStored(s, [{ ...sealed, enc: false, payload: chatPayload(sig) }])).toHaveLength(0);
     expect(await fromStored(plain, [sealed])).toHaveLength(0);
     expect(await fromStored(secret(), [sealed])).toHaveLength(0);
     expect(await fromStored(s, [{ ...sealed, kind: 'chat', to: null }])).toHaveLength(0);
+    expect(await fromStored(s, [{ ...sealed, sender: 'someone-else' }])).toHaveLength(0); // re-attributed to another sender
   });
 });
 
 describe('stored snapshots (polls, Q&A, whiteboard)', () => {
-  const plain: Sealer = { e2ee: false, key: null, meetingId: 'm1' };
-  const secret = (): Sealer => ({ e2ee: true, key: generateMeetingKey(), meetingId: 'm1' });
+  const plain: Sealer = { me: 'u1', e2ee: false, key: null, meetingId: 'm1' };
+  const secret = (): Sealer => ({ me: 'u1', e2ee: true, key: generateMeetingKey(), meetingId: 'm1' });
   const it_ = (kind: 'activity' | 'board', payload: string, over: Partial<HistoryItem> = {}): HistoryItem => item({ kind, payload, ...over });
 
   it('plain meeting: the newest snapshot of the kind comes back, other kinds are ignored', async () => {
@@ -131,17 +132,16 @@ describe('stored snapshots (polls, Q&A, whiteboard)', () => {
 
   it('is not stored when it is too big or the encrypted meeting has no key', async () => {
     expect(await sealState(plain, 'board', 'x'.repeat(STATE_MAX_CHARS + 1))).toBeNull();
-    expect(await sealState({ e2ee: true, key: null, meetingId: 'm1' }, 'board', 'x')).toBeNull();
+    expect(await sealState({ me: 'u1', e2ee: true, key: null, meetingId: 'm1' }, 'board', 'x')).toBeNull();
   });
 
-  it('a stored poll snapshot puts the polls and questions back without any ballot', () => {
-    const host = { id: 'h', name: 'Host', role: 'host' };
-    let s = reduceAct(EMPTY_ACT, { t: 'poll.open', poll: { id: 'p1', q: 'Q?', options: ['a', 'b'], multi: false, anon: false, open: true, counts: [0, 0], voters: 0, ts: 1 } } as never, host, 1);
-    s = reduceAct(s, { t: 'qa.ask', q: { id: 'q1', text: 'why', by: 'Ann', ts: 2, votes: 0, hidden: false, answered: false } } as never, { id: 'a', name: 'Ann', role: undefined }, 2);
-    const text = JSON.stringify(snapshot(s));
-    expect(text).not.toContain('votes":{');
+  it('a stored snapshot puts the questions back and carries no poll or ballot', () => {
+    const s = reduceAct(EMPTY_ACT, { t: 'qa.ask', id: 'q-000001', text: 'why', anon: false }, { id: 'a', name: 'Ann', role: undefined }, 2);
+    const text = JSON.stringify(snapshot({ ...s, polls: [{ id: 'poll-000001', q: 'Q?', options: ['a', 'b'], multi: false, anon: false, open: true, by: 'h', ts: 1, counts: [1, 0], voters: 1, votes: { a: [0] }, mine: [0] }] }));
+    expect(text).not.toContain('Q?');
+    expect(text).not.toContain('votes');
     const back = reduceAct(EMPTY_ACT, JSON.parse(text), { id: 'history', name: '', role: 'host' }, 3);
-    expect(back.polls.map((p) => p.q)).toEqual(s.polls.map((p) => p.q));
-    expect(back.qa).toHaveLength(s.qa.length);
+    expect(back.qa).toHaveLength(1);
+    expect(back.polls).toHaveLength(0);
   });
 });

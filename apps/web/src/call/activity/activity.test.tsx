@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canDraw, mergeInto, newer, ordered, parseBoard, sanitizeElement, type BoardElement } from '../board/protocol';
 import { PollsPanel, QaPanel } from './ActivityPanels';
-import { EMPTY_ACT, csvCell, leadManager, parseAct, pollsCsv, qaCsv, reduceAct, snapshot, visibleQuestions, type ActMsg, type ActState, type Sender } from './protocol';
+import { EMPTY_ACT, csvCell, leadManager, parseAct, parsePollDef, pollsCsv, qaCsv, reduceAct, snapshot, visibleQuestions, type ActMsg, type ActState, type Poll, type Sender } from './protocol';
 
 afterEach(cleanup);
 
@@ -12,24 +12,21 @@ const co: Sender = { id: 'c', name: 'Co', role: 'cohost' };
 const ann: Sender = { id: 'a', name: 'Ann', role: 'member' };
 const bob: Sender = { id: 'b', name: 'Bob', role: 'guest' };
 const POLL = { id: 'poll-000001', q: 'Lunch?', options: ['Plov', 'Lagman'], multi: false, anon: false };
+const mkPoll = (over: Partial<Poll> = {}): Poll => ({ ...POLL, open: true, by: 'h', ts: 1, counts: [0, 0], voters: 0, votes: {}, mine: null, ...over });
 const run = (msgs: Array<[ActMsg, Sender]>, s: ActState = EMPTY_ACT) => msgs.reduce((st, [m, f], i) => reduceAct(st, m, f, 1000 + i), s);
 
 describe('activity message validation', () => {
   it('accepts well-formed messages and normalises them', () => {
-    expect(parseAct(JSON.stringify({ t: 'poll.open', poll: { ...POLL, q: '  Lunch?\n ' } }))).toEqual({ t: 'poll.open', poll: POLL });
-    expect(parseAct(JSON.stringify({ t: 'poll.vote', id: 'poll-000001', choices: [1, 1, 0] }))).toEqual({ t: 'poll.vote', id: 'poll-000001', choices: [0, 1] });
+    expect(parseAct(JSON.stringify({ t: 'poll.poke' }))).toEqual({ t: 'poll.poke' });
+    expect(parsePollDef({ ...POLL, q: '  Lunch?\n ' })).toEqual(POLL);
     expect(parseAct(JSON.stringify({ t: 'qa.ask', id: 'q-0000001', text: 'line1\nline2', anon: false }))).toMatchObject({ text: 'line1\nline2' });
   });
   it('rejects malformed, oversized and unknown messages', () => {
     const bad = [
       'not json',
       '[]',
-      JSON.stringify({ t: 'poll.open', poll: { ...POLL, options: ['only one'] } }),
-      JSON.stringify({ t: 'poll.open', poll: { ...POLL, options: Array.from({ length: 11 }, (_, i) => `o${i}`) } }),
-      JSON.stringify({ t: 'poll.open', poll: { ...POLL, q: 'x'.repeat(301) } }),
-      JSON.stringify({ t: 'poll.open', poll: { ...POLL, id: '../../x' } }),
-      JSON.stringify({ t: 'poll.vote', id: 'poll-000001', choices: [] }),
-      JSON.stringify({ t: 'poll.vote', id: 'poll-000001', choices: [-1] }),
+      JSON.stringify({ t: 'poll.vote', id: 'poll-000001', choices: [0] }), // ballots no longer travel over the data channel
+      JSON.stringify({ t: 'poll.tally', id: 'poll-000001', counts: [1, 0], voters: 1 }),
       JSON.stringify({ t: 'qa.ask', id: 'q-0000001', text: 'x'.repeat(501), anon: false }),
       JSON.stringify({ t: 'qa.ask', id: 'q-0000001', text: '\u0000\u0001', anon: false }),
       JSON.stringify({ t: 'qa.mod', id: 'q-0000001', op: 'promote' }),
@@ -38,41 +35,25 @@ describe('activity message validation', () => {
     ];
     for (const b of bad) expect(parseAct(b), b.slice(0, 60)).toBeNull();
   });
+  it('rejects a poll definition that is malformed or too big', () => {
+    for (const bad of [{ ...POLL, options: ['only one'] }, { ...POLL, options: Array.from({ length: 11 }, (_, i) => `o${i}`) }, { ...POLL, q: 'x'.repeat(301) }, { ...POLL, id: '../../x' }]) {
+      expect(parsePollDef(bad)).toBeNull();
+    }
+  });
 });
 
 describe('polls', () => {
-  it('only a host or co-host can open and end a poll', () => {
-    expect(run([[{ t: 'poll.open', poll: POLL }, ann]]).polls).toHaveLength(0);
-    expect(run([[{ t: 'poll.open', poll: POLL }, bob]]).polls).toHaveLength(0);
-    const s = run([[{ t: 'poll.open', poll: POLL }, co]]);
-    expect(s.polls[0]).toMatchObject({ open: true, by: 'c', counts: [0, 0] });
-    expect(run([[{ t: 'poll.close', id: POLL.id }, ann]], s).polls[0]!.open).toBe(true);
-    expect(run([[{ t: 'poll.close', id: POLL.id }, host]], s).polls[0]!.open).toBe(false);
-  });
-  it('counts one ballot per participant, refuses invalid choices and votes after the end', () => {
-    let s = run([[{ t: 'poll.open', poll: POLL }, host]]);
-    s = run([
-      [{ t: 'poll.vote', id: POLL.id, choices: [1] }, ann],
-      [{ t: 'poll.vote', id: POLL.id, choices: [0] }, ann], // second ballot ignored
-      [{ t: 'poll.vote', id: POLL.id, choices: [0, 1] }, bob], // single-choice poll
-      [{ t: 'poll.vote', id: POLL.id, choices: [5] }, bob], // no such option
-      [{ t: 'poll.vote', id: POLL.id, choices: [0] }, bob],
-    ], s);
-    expect(s.polls[0]).toMatchObject({ counts: [1, 1], voters: 2 });
-    s = run([[{ t: 'poll.close', id: POLL.id }, host], [{ t: 'poll.vote', id: POLL.id, choices: [0] }, co]], s);
-    expect(s.polls[0]!.voters).toBe(2);
-  });
-  it('participants take the counts from a manager only; a manager with ballots keeps its own count', () => {
-    const s = run([[{ t: 'poll.open', poll: POLL }, host]]);
-    expect(run([[{ t: 'poll.tally', id: POLL.id, counts: [9, 9], voters: 18 }, ann]], s).polls[0]!.voters).toBe(0);
-    expect(run([[{ t: 'poll.tally', id: POLL.id, counts: [3, 1], voters: 4 }, host]], s).polls[0]).toMatchObject({ counts: [3, 1], voters: 4 });
-    const withBallots = run([[{ t: 'poll.vote', id: POLL.id, choices: [0] }, ann]], s);
-    expect(run([[{ t: 'poll.tally', id: POLL.id, counts: [0, 1], voters: 1 }, co]], withBallots).polls[0]!.counts).toEqual([1, 0]);
+  it('a poke changes no state: the result always comes from the API', () => {
+    const s = { ...EMPTY_ACT, polls: [mkPoll({ counts: [3, 1], voters: 4 })] };
+    expect(run([[{ t: 'poll.poke' }, ann]], s)).toBe(s);
+    expect(run([[{ t: 'poll.poke' }, host]], s)).toBe(s);
   });
   it('the CSV has the counts, named ballots only for non-anonymous polls, and defuses formulas', () => {
-    let s = run([[{ t: 'poll.open', poll: { ...POLL, q: '=HYPERLINK("x")' } }, host], [{ t: 'poll.open', poll: { ...POLL, id: 'poll-000002', anon: true } }, host]]);
-    s = run([[{ t: 'poll.vote', id: POLL.id, choices: [0] }, ann], [{ t: 'poll.vote', id: 'poll-000002', choices: [1] }, ann]], s);
-    const csv = pollsCsv(s.polls, (id) => (id === 'a' ? 'Ann' : id));
+    const polls = [
+      mkPoll({ q: '=HYPERLINK("x")', counts: [1, 0], voters: 1, votes: { a: [0] } }),
+      mkPoll({ id: 'poll-000002', anon: true, counts: [0, 1], voters: 1, votes: { a: [1] } }),
+    ];
+    const csv = pollsCsv(polls, (id) => (id === 'a' ? 'Ann' : id));
     expect(csv.startsWith('﻿poll,question')).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     const named = csv.split('\r\n').filter((l) => l.includes('Ann'));
@@ -113,23 +94,28 @@ describe('Q&A', () => {
     expect(s.qa.map((q) => q.id)).toEqual(['q-0000002']);
     expect(qaCsv(s.qa, 'Anonymous')).toContain('question q-0000002,Bob,2,false,true');
   });
-  it('a late joiner gets a snapshot from a manager only, without ballots', () => {
-    let s = run([[{ t: 'poll.open', poll: POLL }, host], [{ t: 'poll.vote', id: POLL.id, choices: [1] }, ann], [ask('q-0000001'), ann]]);
+  it('a late joiner gets a snapshot from a manager only; it carries no poll and no ballot', () => {
+    let s = run([[ask('q-0000001'), ann]], { ...EMPTY_ACT, polls: [mkPoll({ counts: [0, 1], voters: 1, votes: { a: [1] } })] });
     const snap = snapshot(s);
-    expect(JSON.stringify(snap)).not.toContain('"votes"');
+    expect(JSON.stringify(snap)).not.toContain('Lunch');
+    expect(JSON.stringify(snap)).not.toContain('votes');
     const parsed = parseAct(JSON.stringify(snap))!;
-    expect(run([[parsed, ann]]).polls).toHaveLength(0);
+    expect(run([[parsed, ann]]).qa).toHaveLength(0);
     s = run([[parsed, host]]);
-    expect(s.polls[0]).toMatchObject({ counts: [0, 1], voters: 1, open: true });
     expect(s.qa).toHaveLength(1);
+  });
+  it('a snapshot never changes the polls already read from the API, and an old stored one with polls still parses', () => {
+    const polls = [mkPoll({ counts: [5, 2], voters: 7 })];
+    const old = parseAct(JSON.stringify({ t: 'snap', polls: [{ ...POLL, open: true, by: 'h', ts: 1, counts: [1, 1], voters: 2 }], qa: [], anon: true }))!;
+    const s = run([[old, host]], { ...EMPTY_ACT, polls });
+    expect(s.polls).toBe(polls);
+    expect(s.anon).toBe(true);
   });
   it('a snapshot with real epoch-millisecond times survives parsing (they are times, not counts)', () => {
     const now = 1_796_208_352_461;
-    let s = reduceAct(EMPTY_ACT, { t: 'poll.open', poll: POLL }, host, now);
-    s = reduceAct(s, ask('q-0000001'), ann, now + 1);
+    const s = reduceAct(EMPTY_ACT, ask('q-0000001'), ann, now + 1);
     const parsed = parseAct(JSON.stringify(snapshot(s)))!;
     const back = reduceAct(EMPTY_ACT, parsed, host, now + 2);
-    expect(back.polls).toHaveLength(1);
     expect(back.qa).toHaveLength(1);
   });
   it('the lead manager is the present manager with the smallest identity', () => {
@@ -174,9 +160,9 @@ describe('whiteboard sync', () => {
 describe('panels', () => {
   const base = { lang: 'en' as const, onClose: () => {}, onCsv: () => {} };
   it('a member votes once and then sees the results; the host creates and ends polls', () => {
-    const s = run([[{ t: 'poll.open', poll: POLL }, host]]);
+    const s = { polls: [mkPoll()] };
     const onVote = vi.fn();
-    const { unmount } = render(<PollsPanel {...base} polls={s.polls} manager={false} managersPresent onCreate={() => {}} onEnd={() => {}} onVote={onVote} />);
+    const { unmount } = render(<PollsPanel {...base} polls={s.polls} manager={false} onCreate={() => {}} onEnd={() => {}} onVote={onVote} />);
     expect(screen.queryByTestId('poll-new')).toBeNull();
     expect(screen.queryByTestId('poll-results')).toBeNull();
     fireEvent.click(screen.getAllByTestId('poll-choice')[1]!);
@@ -185,7 +171,7 @@ describe('panels', () => {
     unmount();
     const onCreate = vi.fn();
     const onEnd = vi.fn();
-    render(<PollsPanel {...base} polls={s.polls} manager managersPresent onCreate={onCreate} onEnd={onEnd} onVote={() => {}} />);
+    render(<PollsPanel {...base} polls={s.polls} manager onCreate={onCreate} onEnd={onEnd} onVote={() => {}} />);
     expect(screen.getByTestId('poll-results')).toBeTruthy();
     fireEvent.click(screen.getByTestId('poll-end'));
     expect(onEnd).toHaveBeenCalledWith(POLL.id);
@@ -199,6 +185,13 @@ describe('panels', () => {
     fireEvent.click(screen.getByTestId('poll-launch'));
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ q: 'Coffee?', options: ['Yes', 'No'], multi: false, anon: false }));
     expect(screen.getByTestId('polls-csv')).toBeTruthy();
+  });
+  it('a voter who already voted (mine, from the API) sees no ballot, only the result; a failed call shows a note', () => {
+    render(<PollsPanel {...base} polls={[mkPoll({ mine: [1], counts: [0, 1], voters: 1 })]} manager={false} error onCreate={() => {}} onEnd={() => {}} onVote={() => {}} />);
+    expect(screen.queryByTestId('poll-vote')).toBeNull();
+    expect(screen.getByTestId('poll-voted')).toBeTruthy();
+    expect(screen.getAllByTestId('poll-count').map((e) => e.textContent)).toEqual(['0 · 0%', '1 · 100%']);
+    expect(screen.getByTestId('poll-error')).toBeTruthy();
   });
   it('Q&A: the anonymous option appears only when allowed; moderation tools only for managers', () => {
     const s = run([[{ t: 'qa.ask', id: 'q-0000001', text: 'Why?', anon: false }, ann]]);

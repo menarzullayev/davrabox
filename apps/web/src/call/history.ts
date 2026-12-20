@@ -4,21 +4,22 @@ import { decode, encode, type Signal } from '../signals';
 import type { ChatLineView } from './types';
 
 // Chat kept on the server for 24 hours so a reload (or a late join) can bring it back (decisions 74-76). What is stored is the
-// same signal that travels over the data channel plus the sender's display name: `{"s":{...signal},"n":"Ali"}`. In an
+// same signal that travels over the data channel: `{"s":{...signal}}`. The sender's name is never stored by the client: the server
+// names the sender on read (`name`). Older items may still carry an `n`; it is ignored. In an
 // end-to-end encrypted meeting this text is encrypted in the browser before it leaves (see e2ee/history-crypto.ts).
 
-export function chatPayload(s: Signal, name: string): string {
-  return JSON.stringify({ s: JSON.parse(new TextDecoder().decode(encode(s))) as unknown, n: name.slice(0, 120) });
+export function chatPayload(s: Signal): string {
+  return JSON.stringify({ s: JSON.parse(new TextDecoder().decode(encode(s))) as unknown });
 }
 
-/** The stored text back into a chat or file signal and the sender's name; anything else (or anything malformed) is null. */
-export function parseChatPayload(text: string): { s: Extract<Signal, { t: 'chat' | 'file' }>; n: string } | null {
+/** The stored text back into a chat or file signal; anything else (or anything malformed) is null. */
+export function parseChatPayload(text: string): { s: Extract<Signal, { t: 'chat' | 'file' }> } | null {
   try {
-    const o = JSON.parse(text) as { s?: unknown; n?: unknown } | null;
+    const o = JSON.parse(text) as { s?: unknown } | null;
     if (!o || typeof o !== 'object') return null;
     const s = decode(new TextEncoder().encode(JSON.stringify(o.s)));
     if (!s || (s.t !== 'chat' && s.t !== 'file')) return null;
-    return { s, n: typeof o.n === 'string' ? o.n : '' };
+    return { s };
   } catch {
     return null;
   }
@@ -71,20 +72,22 @@ export function readHistory(a: HistoryAccess): Promise<HistoryItem[]> {
 
 /** What it takes to store and read items for this meeting: in an end-to-end encrypted one, the meeting key and id. */
 export interface Sealer {
+  /** This person's LiveKit identity: the sender bound into what is sealed. */
+  me: string;
   e2ee: boolean;
   key: string | null;
   meetingId: string;
 }
 
 /** The item to send to the server: plain text, or in an encrypted meeting ciphertext (never plain text there). Null when it cannot be stored. */
-export async function toStored(s: Sealer, signal: Signal, name: string, to?: string): Promise<HistoryInput | null> {
+export async function toStored(s: Sealer, signal: Signal, to?: string): Promise<HistoryInput | null> {
   const kind = to ? ('private' as const) : ('chat' as const);
-  const text = chatPayload(signal, name);
+  const text = chatPayload(signal);
   const head = { kind, ...(to ? { to } : {}) };
   if (!s.e2ee) return { ...head, payload: text };
   const id = signal.t === 'chat' || signal.t === 'file' ? signal.i : undefined;
   if (!s.key || !id) return null;
-  return { ...head, enc: true, payload: await sealHistory(s.key, { meetingId: s.meetingId, messageId: id, kind, to: to ?? '' }, text) };
+  return { ...head, enc: true, payload: await sealHistory(s.key, { meetingId: s.meetingId, messageId: id, sender: s.me, kind, to: to ?? '' }, text) };
 }
 
 /** The readable text of the stored chat items. An item that does not fit the meeting (plain in an encrypted one or the other way round, or one that fails to open) is dropped. */
@@ -95,7 +98,7 @@ export async function fromStored(s: Sealer, items: readonly HistoryItem[]): Prom
     if (!s.e2ee) {
       if (!item.enc) out.push({ item, text: item.payload });
     } else if (item.enc && s.key) {
-      const text = await openHistory(s.key, { meetingId: s.meetingId, kind: item.kind, to: item.to ?? '' }, item.payload);
+      const text = await openHistory(s.key, { meetingId: s.meetingId, sender: item.sender, kind: item.kind, to: item.to ?? '' }, item.payload);
       if (text !== null) out.push({ item, text });
     }
   }
@@ -111,7 +114,7 @@ export async function sealState(s: Sealer, kind: 'activity' | 'board', text: str
   if (!s.e2ee) return { kind, payload: text };
   if (!s.key) return null;
   const messageId = crypto.randomUUID();
-  return { kind, enc: true, payload: await sealHistory(s.key, { meetingId: s.meetingId, messageId, kind, to: '' }, text) };
+  return { kind, enc: true, payload: await sealHistory(s.key, { meetingId: s.meetingId, messageId, sender: s.me, kind, to: '' }, text) };
 }
 
 /** The newest stored snapshot of this kind, opened; null when there is none or it does not fit the meeting. */
@@ -121,7 +124,7 @@ export async function latestState(s: Sealer, items: readonly HistoryItem[], kind
     if (item.kind !== kind) continue;
     if (!s.e2ee) return item.enc ? null : item.payload;
     if (!item.enc || !s.key) return null;
-    return openHistory(s.key, { meetingId: s.meetingId, kind, to: '' }, item.payload);
+    return openHistory(s.key, { meetingId: s.meetingId, sender: item.sender, kind, to: '' }, item.payload);
   }
   return null;
 }
