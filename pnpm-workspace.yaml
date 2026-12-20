@@ -28,3 +28,6 @@ overrides:
 # tell them from plaintext the media server injects. Fixed upstream (main, unreleased): drop this patch on the next release.
 patchedDependencies:
   livekit-client@2.26.3: patches/livekit-client@2.26.3.patch
+# Only the web app depends on livekit-client: `pnpm deploy` of the API would otherwise fail on the unused patch. The web test
+# e2ee/inbound.test.ts checks that the installed livekit-client tags encrypted packets, so a bump cannot drop the fix silently.
+allowUnusedPatches: true
