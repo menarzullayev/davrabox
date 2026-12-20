@@ -1,0 +1,288 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { t, type Key, type Lang } from '../i18n';
+import { Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
+import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
+
+// The attendance time zone of the server (one place there too: schedule.ts); days are grouped by it.
+const TZ = 'Asia/Tashkent';
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+const time = (iso: string | null, lang: Lang) => (iso ? new Date(iso).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '–');
+const dateTime = (iso: string, lang: Lang) => new Date(iso).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short', timeZone: TZ });
+const day = (iso: string, lang: Lang) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString(lang, { dateStyle: 'medium', timeZone: iso.length === 10 ? 'UTC' : TZ });
+const minutes = (n: number, lang: Lang) => (n >= 60 ? fill(t(lang, 'hrHM'), { h: Math.floor(n / 60), m: n % 60 }) : fill(t(lang, 'hrMin'), { n }));
+export const thisMonth = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: TZ }).slice(0, 7);
+
+const STATE: Record<DayState, { key: Key; tone: Tone }> = {
+  present: { key: 'hrStPresent', tone: 'success' },
+  late: { key: 'hrStLate', tone: 'warning' },
+  left_early: { key: 'hrStLeftEarly', tone: 'warning' },
+  absent: { key: 'hrStAbsent', tone: 'danger' },
+  unclosed: { key: 'hrStUnclosed', tone: 'danger' },
+  in_progress: { key: 'hrStInProgress', tone: 'accent' },
+  day_off: { key: 'hrStDayOff', tone: 'neutral' },
+  unscheduled: { key: 'hrStUnscheduled', tone: 'neutral' },
+};
+const REQ: Record<RequestState, { key: Key; tone: Tone }> = { pending: { key: 'hrReqPending', tone: 'warning' }, approved: { key: 'hrReqApproved', tone: 'success' }, rejected: { key: 'hrReqRejected', tone: 'danger' } };
+
+/** Loads once and on demand; the error is shown as text, never as an empty result. */
+function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
+  const [data, setData] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      setData(await fn());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return { data, failed, load };
+}
+
+function Loading({ lang, failed, ready }: { lang: Lang; failed: boolean; ready: boolean }) {
+  if (failed) return <Alert tone="danger">{t(lang, 'hrError')}</Alert>;
+  return ready ? null : <p className="muted" role="status">{t(lang, 'hrLoading')}</p>;
+}
+
+export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) {
+  const [month, setMonth] = useState(thisMonth());
+  const h = useLoad(() => client.history(month), [client, month]);
+  const days = h.data?.days.slice().reverse() ?? [];
+  return (
+    <section aria-labelledby="hr-hist" className="adm-stack">
+      <h3 id="hr-hist">{t(lang, 'hrTabHistory')}</h3>
+      <TextField label={t(lang, 'hrMonth')} type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
+      <Loading lang={lang} failed={h.failed} ready={h.data !== null} />
+      {h.data && days.length === 0 && <p className="muted">{t(lang, 'hrNoDays')}</p>}
+      {days.length > 0 && (
+        <table className="data">
+          <thead>
+            <tr>
+              {(['hrColDate', 'hrColStatus', 'hrColIn', 'hrColOut', 'hrColWorked', 'hrColLate'] as const).map((k) => (
+                <th key={k} scope="col">{t(lang, k)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <DayRow key={d.date} d={d} lang={lang} />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function DayRow({ d, lang }: { d: HistoryDay; lang: Lang }) {
+  const s = STATE[d.state];
+  return (
+    <tr data-testid="hr-day">
+      <th scope="row">{day(d.date, lang)}</th>
+      <td>
+        <Badge tone={s.tone}>{t(lang, s.key)}</Badge>
+        {d.corrected && <Badge>{t(lang, 'hrBadgeCorrected')}</Badge>}
+        {d.absence && <Badge tone="accent">{fill(t(lang, 'hrBadgeAbsence'), { name: d.absence.typeName ?? '' })}</Badge>}
+        {d.requests.map((r) => (
+          <Badge key={r.id} tone={REQ[r.state].tone}>
+            {t(lang, r.type === 'correction' ? 'hrBadgeCorrection' : 'hrBadgeAbsenceReq')}: {t(lang, REQ[r.state].key)}
+          </Badge>
+        ))}
+      </td>
+      <td>{time(d.firstIn, lang)}</td>
+      <td>{time(d.lastOut, lang)}</td>
+      <td>{d.workedMinutes ? minutes(d.workedMinutes, lang) : '–'}</td>
+      <td>{d.lateMinutes ? minutes(d.lateMinutes, lang) : '–'}</td>
+    </tr>
+  );
+}
+
+function RequestLine({ r, lang, children }: { r: HrRequest; lang: Lang; children?: React.ReactNode }) {
+  const what = r.type === 'correction' ? fill(t(lang, 'hrCorrectionOf'), { kind: t(lang, r.correctionKind === 'in' ? 'hrKindIn' : 'hrKindOut'), at: dateTime(r.from, lang) }) : `${r.absenceName ?? ''}, ${day(r.from, lang)} – ${day(r.to, lang)}`;
+  return (
+    <li data-testid="hr-request">
+      <strong>{r.employee.name}</strong>: {what} <Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge>
+      {r.reason && <p className="muted">{r.reason}</p>}
+      {r.note && <p className="muted">{r.note}</p>}
+      {children}
+    </li>
+  );
+}
+
+export function RequestsView({ client, lang }: { client: HrClient; lang: Lang }) {
+  const list = useLoad(() => client.requests(), [client]);
+  const types = useLoad(() => client.absenceTypes(), [client]);
+  const [type, setType] = useState<'correction' | 'absence'>('correction');
+  const [kind, setKind] = useState<'in' | 'out'>('out');
+  const [at, setAt] = useState('');
+  const [absenceType, setAbsenceType] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<'sent' | 'failed' | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setResult(null);
+    try {
+      // The wall-clock time the person picks is the attendance zone's (UTC+5, no daylight saving): the API takes an instant with an offset.
+      await client.createRequest(type === 'correction' ? { type, kind, at: `${at}:00+05:00`, reason: reason.trim() } : { type, absenceTypeId: absenceType, from, to, reason: reason.trim() });
+      setResult('sent');
+      setReason('');
+      await list.load();
+    } catch {
+      setResult('failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const ready = type === 'correction' ? Boolean(at) : Boolean(absenceType && from && to);
+  const mine = list.data?.items.filter((r) => r.mine) ?? [];
+  return (
+    <section aria-labelledby="hr-req" className="adm-stack">
+      <h3 id="hr-req">{t(lang, 'hrNewRequest')}</h3>
+      <form onSubmit={(e) => void submit(e)} className="form" data-testid="hr-request-form">
+        <Select label={t(lang, 'hrReqType')} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+          <option value="correction">{t(lang, 'hrTypeCorrection')}</option>
+          <option value="absence">{t(lang, 'hrTypeAbsence')}</option>
+        </Select>
+        {type === 'correction' ? (
+          <>
+            <Select label={t(lang, 'hrReqKind')} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+              <option value="in">{t(lang, 'hrKindIn')}</option>
+              <option value="out">{t(lang, 'hrKindOut')}</option>
+            </Select>
+            <DateTimePicker label={t(lang, 'hrReqAt')} required lang={lang} value={at} onChange={(e) => setAt(e.target.value)} data-testid="hr-at" />
+          </>
+        ) : (
+          <>
+            <Select label={t(lang, 'hrReqAbsenceType')} required value={absenceType} onChange={(e) => setAbsenceType(e.target.value)} data-testid="hr-absence-type">
+              <option value="">{t(lang, 'hrReqAbsenceType')}</option>
+              {types.data?.items.map((x) => (
+                <option key={x.id} value={x.id}>{x.name}</option>
+              ))}
+            </Select>
+            {types.data?.items.length === 0 && <p className="muted">{t(lang, 'hrNoAbsenceTypes')}</p>}
+            <TextField label={t(lang, 'hrReqFrom')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} data-testid="hr-from" />
+            <TextField label={t(lang, 'hrReqTo')} type="date" required value={to} onChange={(e) => setTo(e.target.value)} data-testid="hr-to" />
+          </>
+        )}
+        <TextField label={t(lang, 'hrReqReason')} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="hr-reason" />
+        <Button type="submit" variant="primary" loading={busy} disabled={busy || !ready} data-testid="hr-send">{t(lang, 'hrReqSend')}</Button>
+      </form>
+      <div role="status">
+        {result === 'sent' && <Alert tone="success">{t(lang, 'hrReqSent')}</Alert>}
+        {result === 'failed' && <Alert tone="danger">{t(lang, 'hrReqFailed')}</Alert>}
+      </div>
+      <h3>{t(lang, 'hrMyRequests')}</h3>
+      <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
+      {list.data && mine.length === 0 && <p className="muted">{t(lang, 'hrNoRequests')}</p>}
+      {mine.length > 0 && (
+        <ul>
+          {mine.map((r) => (
+            <RequestLine key={r.id} r={r} lang={lang} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Pending requests the person may decide, with an optional note. */
+export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }) {
+  const list = useLoad(() => client.requests('pending'), [client]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<'ok' | 'failed' | null>(null);
+  const decide = async (r: HrRequest, decision: 'approve' | 'reject') => {
+    try {
+      await client.decide(r.id, decision, (notes[r.id] ?? '').trim());
+      setMsg('ok');
+    } catch {
+      setMsg('failed');
+    }
+    await list.load();
+  };
+  const items = list.data?.items.filter((r) => r.canDecide) ?? [];
+  return (
+    <section aria-labelledby="hr-appr" className="adm-stack">
+      <h3 id="hr-appr">{t(lang, 'hrApprovals')}</h3>
+      <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
+      <div role="status">
+        {msg === 'ok' && <Alert tone="success">{t(lang, 'hrDecided')}</Alert>}
+        {msg === 'failed' && <Alert tone="danger">{t(lang, 'hrDecideFailed')}</Alert>}
+      </div>
+      {list.data && items.length === 0 && <p className="muted">{t(lang, 'hrNoApprovals')}</p>}
+      {items.length > 0 && (
+        <ul>
+          {items.map((r) => (
+            <RequestLine key={r.id} r={r} lang={lang}>
+              <TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
+              <Button variant="primary" onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
+              <Button variant="secondary" onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
+            </RequestLine>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const COUNTS: Array<[keyof Counts, Key]> = [['expected', 'hrExpected'], ['present', 'hrPresent'], ['late', 'hrLate'], ['absent', 'hrAbsent'], ['onAbsence', 'hrOnAbsence'], ['remote', 'hrRemote'], ['unclosed', 'hrUnclosed']];
+const LISTS: Array<[keyof TodayView['lists'], Key]> = [['late', 'hrLate'], ['absent', 'hrAbsent'], ['remote', 'hrRemote'], ['unclosed', 'hrUnclosed']];
+
+/** Today's counts and lists for the departments the person may see. */
+export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }) {
+  const today = useLoad(() => client.today(), [client]);
+  const v = today.data;
+  return (
+    <section aria-labelledby="hr-today" className="adm-stack">
+      <h3 id="hr-today">{t(lang, 'hrToday')}{v ? `, ${day(v.date, lang)}` : ''}</h3>
+      <Button variant="secondary" onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
+      <Loading lang={lang} failed={today.failed} ready={v !== null} />
+      {v && (
+        <>
+          <dl data-testid="hr-totals">
+            {COUNTS.map(([k, label]) => (
+              <div key={k}>
+                <dt>{t(lang, label)}</dt>
+                <dd>{v.totals[k]}</dd>
+              </div>
+            ))}
+          </dl>
+          <h4>{t(lang, 'hrByDepartment')}</h4>
+          <ul>
+            {v.departments.map((d) => (
+              <li key={d.departmentId ?? 'none'}>
+                <strong>{d.name ?? t(lang, 'hrNoDepartment')}</strong>: {COUNTS.map(([k, label]) => `${t(lang, label)} ${d[k]}`).join(', ')}
+              </li>
+            ))}
+          </ul>
+          {LISTS.map(([k, label]) => (
+            <div key={k}>
+              <h4>{t(lang, label)}</h4>
+              {v.lists[k].length === 0 ? (
+                <p className="muted">{t(lang, 'hrNobody')}</p>
+              ) : (
+                <ul>
+                  {v.lists[k].map((p) => (
+                    <li key={p.employeeId}>
+                      {p.name}
+                      {p.firstIn ? `, ${time(p.firstIn, lang)}` : ''}
+                      {k === 'late' ? `, ${minutes(p.lateMinutes, lang)}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}

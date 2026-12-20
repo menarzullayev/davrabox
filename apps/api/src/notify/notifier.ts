@@ -4,9 +4,14 @@ import type { SettingsService } from '../settings/settings.service.js';
 import type { Mailer } from './mailer.js';
 
 type Lang = 'uz' | 'ru' | 'en';
-type Kind = 'lobby' | 'cancelled' | 'newDevice';
+type Kind = 'lobby' | 'cancelled' | 'newDevice' | 'unclosed';
 
 const TEXT: Record<Kind, Record<Lang, { subject: string; body: string }>> = {
+  unclosed: {
+    uz: { subject: 'Davomat: {day} kuni «Ketdim» belgilanmagan', body: '{day} kuni kelganingiz belgilangan, lekin ketganingiz yo‘q. Kun o‘zi yopilmaydi: tuzatish so‘rovini yuboring: {link}' },
+    ru: { subject: 'Посещаемость: за {day} нет отметки об уходе', body: 'За {day} есть отметка о приходе, но нет отметки об уходе. День сам не закроется: отправьте запрос на исправление: {link}' },
+    en: { subject: 'Attendance: no check-out on {day}', body: 'You checked in on {day} but there is no check-out. The day is not closed automatically: send a correction request: {link}' },
+  },
   lobby: {
     uz: { subject: '{who} «{title}» uchrashuvida kutmoqda', body: '{who} «{title}» uchrashuvingizning kutish xonasida turibdi.\n\nQabul qilish uchun uchrashuvga kiring: {link}' },
     ru: { subject: '{who} ждёт во встрече «{title}»', body: '{who} ждёт в зале ожидания вашей встречи «{title}».\n\nЧтобы впустить, войдите во встречу: {link}' },
@@ -53,7 +58,7 @@ export class Notifier {
     return this.mailer.enabled;
   }
 
-  private async recipients(c: PoolClient, ids: string[], setting: string): Promise<Recipient[]> {
+  private async recipients(c: PoolClient, ids: string[], setting: string | null): Promise<Recipient[]> {
     if (!ids.length) return [];
     const r = await c.query(
       `SELECT u.id, u.email, p.lang FROM users u LEFT JOIN user_prefs p ON p.user_id = u.id
@@ -64,7 +69,7 @@ export class Notifier {
     for (const x of r.rows as Array<{ id: string; email: string; lang: string | null }>) {
       if (!x.email || !/@/.test(x.email)) continue;
       const eff = await this.settings.effectiveIn(c, x.id);
-      if (eff[setting] !== true) continue;
+      if (setting && eff[setting] !== true) continue;
       out.push({ id: x.id, email: x.email, lang: x.lang === 'uz' || x.lang === 'ru' ? x.lang : 'en' });
     }
     return out;
@@ -135,6 +140,17 @@ export class Notifier {
     try {
       const to = await withTenant(this.pool, orgId, (c) => this.recipients(c, [userId], 'emailNewDevice'));
       return await this.send('newDevice', to, { device: clean(device, 80), place: place ? `, ${clean(place, 80)}` : '', link: `${this.publicUrl}/app/profile` });
+    } catch {
+      return 0;
+    }
+  }
+
+  /** An attendance day without a check-out: a work notice, so it does not depend on a personal mail setting. */
+  async attendanceUnclosed(orgId: string, userId: string, day: string): Promise<number> {
+    if (!this.mailer.enabled) return 0;
+    try {
+      const to = await withTenant(this.pool, orgId, (c) => this.recipients(c, [userId], null));
+      return await this.send('unclosed', to, { day: clean(day, 10), link: `${this.publicUrl}/app/attendance` });
     } catch {
       return 0;
     }

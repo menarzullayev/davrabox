@@ -396,6 +396,9 @@ export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?
     createAbsenceType: (name: string, paid: boolean) => call<AttAbsenceType>('/absence-types', { method: 'POST', body: { name, paid } }),
     updateAbsenceType: (id: string, name: string, paid: boolean) => call<AttAbsenceType>(`/absence-types/${enc(id)}`, { method: 'PUT', body: { name, paid } }),
     deleteAbsenceType: (id: string) => call<{ ok: true }>(`/absence-types/${enc(id)}`, { method: 'DELETE' }),
+    listManagers: () => call<{ items: Array<{ departmentId: string; userId: string; name: string }> }>('/department-managers'),
+    addManager: (departmentId: string, userId: string) => call<{ departmentId: string; userId: string }>('/department-managers', { method: 'POST', body: { departmentId, userId } }),
+    removeManager: (departmentId: string, userId: string) => call<{ ok: true }>(`/department-managers/${enc(departmentId)}/${enc(userId)}`, { method: 'DELETE' }),
     getSettings: () => call<AttSettings>('/settings'),
     putSettings: (s: AttSettings) => call<AttSettings>('/settings', { method: 'PUT', body: s }),
   };

@@ -3,7 +3,7 @@
 // and one event. Pure path helpers are exported for tests.
 import { useEffect, useState } from 'react';
 
-export const SECTIONS = ['home', 'meetings', 'recordings', 'whiteboards', 'settings', 'devices', 'profile', 'appearance'] as const;
+export const SECTIONS = ['home', 'meetings', 'recordings', 'whiteboards', 'attendance', 'settings', 'devices', 'profile', 'appearance'] as const;
 export type AppSection = (typeof SECTIONS)[number];
 
 const PATH: Record<AppSection, string> = {
@@ -11,6 +11,7 @@ const PATH: Record<AppSection, string> = {
   meetings: '/app/meetings',
   recordings: '/app/recordings',
   whiteboards: '/app/whiteboards',
+  attendance: '/app/attendance',
   settings: '/app/settings',
   devices: '/app/devices',
   profile: '/app/profile',

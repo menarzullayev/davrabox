@@ -6,6 +6,7 @@ import { admAsEn } from './admin/i18n-assistant-admin.en';
 import { byokEn } from './admin/i18n-byok.en';
 import { attEn } from './admin/i18n-attendance.en';
 import { chkEn } from './attendance/i18n-checkin.en';
+import { hrEn } from './attendance/i18n-hr.en';
 import { integrationsEn } from './admin/i18n-integrations.en';
 import { calEn } from './calendar/i18n-calendar.en';
 import { callEn } from './call/i18n-call.en';
@@ -138,6 +139,7 @@ export const en: Record<Key, string> = {
   ...byokEn,
   ...attEn,
   ...chkEn,
+  ...hrEn,
   ...calEn,
   ...platformEn,
   ...e2eeEn,

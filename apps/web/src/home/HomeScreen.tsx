@@ -1,3 +1,6 @@
+import { HrPage } from '../attendance/HrPage';
+import type { CheckinClient } from '../attendance/api';
+import type { HrAccess, HrClient } from '../attendance/hrApi';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GuestMode, Meeting, OnboardingView, TrialStatus } from '../api';
 import { GetStarted, VerifyReminder } from './GetStarted';
@@ -45,6 +48,8 @@ export interface HomeScreenProps {
   onRelayMode: (v: boolean) => void;
   profile: ProfileLike | undefined;
   isAdmin: boolean;
+  /** The HR tab: what the API says the person may use, and the clients for it (absent = no tab). */
+  hr?: { access: HrAccess | null; client: HrClient; checkin: CheckinClient };
   /** null while the first load is running. */
   meetings: Meeting[] | null;
   /** The list could not be loaded: the timeline says so and offers Retry. */
@@ -324,6 +329,8 @@ function HomeBody(props: HomeScreenProps) {
     page = <RecordingsPage lang={lang} api={props.homeApi} />;
   } else if (section === 'whiteboards') {
     page = <WhiteboardsPage lang={lang} />;
+  } else if (section === 'attendance' && props.hr) {
+    page = <HrPage lang={lang} access={props.hr.access} hr={props.hr.client} checkin={props.hr.checkin} />;
   } else if (section === 'settings') {
     page = <SettingsPage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={relay} settingsApi={props.settingsApi} />;
   } else if (section === 'appearance') {
@@ -452,6 +459,7 @@ function HomeBody(props: HomeScreenProps) {
       relay={relay}
       current={section}
       isAdmin={props.isAdmin}
+      hr={Boolean(props.hr?.access && (props.hr.access.isEmployee || props.hr.access.isManager || props.hr.access.isAdmin))}
       who={displayName(props.profile)}
       whoId={typeof props.profile?.sub === 'string' ? props.profile.sub : undefined}
       whoAvatar={props.avatarUrl ?? undefined}

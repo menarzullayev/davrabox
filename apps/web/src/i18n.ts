@@ -13,6 +13,7 @@ import { platformUz } from './platform/i18n-platform';
 import { byokUz } from './admin/i18n-byok';
 import { attUz } from './admin/i18n-attendance';
 import { chkUz } from './attendance/i18n-checkin';
+import { hrUz } from './attendance/i18n-hr';
 import { e2eeUz } from './e2ee/i18n-e2ee';
 import { privacyUz } from './privacy/i18n-privacy';
 import { helpUz } from './help/i18n-help';
@@ -139,6 +140,7 @@ const uz = {
   ...byokUz,
   ...attUz,
   ...chkUz,
+  ...hrUz,
   ...calUz,
   ...platformUz,
   ...e2eeUz,
