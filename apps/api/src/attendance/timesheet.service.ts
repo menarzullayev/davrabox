@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
-import { ATTENDANCE_TIME_ZONE, dayStatus, localDayRange, localTime, type DayEvent, type DayState, type ScheduleDef } from './schedule.js';
+import { localDayRange, localTime, type DayEvent, type DayState } from './schedule.js';
+import { planDayStatus } from './shifts.js';
+import { loadPlans } from './shifts.store.js';
 
 export const TIMESHEET_FORMATS = ['csv', 'xlsx', 'pdf'] as const;
 export type TimesheetFormat = (typeof TIMESHEET_FORMATS)[number];
@@ -62,8 +64,6 @@ export function monthDates(month: string): string[] {
 function nextDate(d: string): string {
   return new Date(new Date(`${d}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
 }
-
-const toDef = (r: Record<string, any>): ScheduleDef => ({ weekly: r.weekly, lunchStart: r.lunch_start, lunchEnd: r.lunch_end, graceMinutes: r.grace_minutes });
 
 /**
  * Formula-injection guard: a text cell that starts with = + - @ or a tab/CR gets a leading apostrophe, so Excel and
@@ -220,14 +220,6 @@ export class TimesheetService {
     const org = (await c.query('SELECT name FROM organizations WHERE id = $1', [orgId])).rows[0];
     const departmentName = q.departmentId ? ((await c.query('SELECT name FROM departments WHERE id = $1', [q.departmentId])).rows[0]?.name ?? null) : null;
 
-    const schedules = new Map<string, ScheduleDef>();
-    for (const r of (await c.query('SELECT * FROM attendance_schedules')).rows) schedules.set(r.id, toDef(r));
-    const deptSchedules = new Map<string, ScheduleDef>();
-    for (const r of (await c.query('SELECT department_id, schedule_id FROM attendance_department_schedules')).rows) {
-      const s = schedules.get(r.schedule_id);
-      if (s) deptSchedules.set(r.department_id, s);
-    }
-
     const emps = (
       await c.query(
         `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id
@@ -238,12 +230,14 @@ export class TimesheetService {
       )
     ).rows;
 
+    const book = await loadPlans(c, emps.map((e) => ({ id: e.id, scheduleId: e.schedule_id, departmentId: e.department_id })), dates[0]!, dates[dates.length - 1]!);
+    const eventsTo = localDayRange(nextDate(dates[dates.length - 1]!)).from; // a night shift's departure falls on the next date
     const events = new Map<string, DayEvent[]>();
     for (const r of (
       await c.query(
         // Approved corrections are separate records (originals stay untouched); they count like check-ins.
         "SELECT employee_id, kind, at FROM attendance_checkins WHERE at >= $1 AND at < $2 AND status <> 'rejected' UNION ALL SELECT employee_id, kind, at FROM attendance_corrections WHERE at >= $1 AND at < $2 ORDER BY at",
-        [from, to],
+        [from, eventsTo],
       )
     ).rows) {
       const list = events.get(r.employee_id) ?? [];
@@ -266,16 +260,12 @@ export class TimesheetService {
     }
 
     const rows: TimesheetRow[] = emps.map((e) => {
-      const schedule = {
-        own: e.schedule_id ? (schedules.get(e.schedule_id) ?? null) : null,
-        department: e.department_id ? (deptSchedules.get(e.department_id) ?? null) : null,
-      };
       const evs = events.get(e.id) ?? [];
       const row: TimesheetRow = { employee: e.name, department: e.department ?? '', cells: [], workedHours: 0, lateMinutes: 0, absentDays: 0, overtimeHours: 0 };
       let worked = 0;
       let overtime = 0;
       for (const date of dates) {
-        const s = dayStatus(evs, schedule, date, ATTENDANCE_TIME_ZONE);
+        const s = planDayStatus(evs, book.ctx(e.id, date));
         const absence = absences.get(`${e.id}|${date}`);
         if (s.state === 'absent' && absence) {
           row.cells.push(absence);

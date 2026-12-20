@@ -5,10 +5,11 @@ import { KeyUnavailableError, type KeyResolver } from '../byok/key-resolver.js';
 import { sealWith } from '../files/crypto.js';
 import type { RateLimiter } from '../rate-limit/limiter.js';
 import { AttendanceError } from './attendance.service.js';
-import { checkFrames, employeeSchedules, openEmbeddings, randomChallengeItems, refuse, CHALLENGE_TTL_MS } from './checkin.service.js';
+import { checkFrames, openEmbeddings, randomChallengeItems, refuse, CHALLENGE_TTL_MS } from './checkin.service.js';
 import type { FaceIdentifier, FaceVerifier, IdentifyResult } from './face-client.js';
 import { hashSecret, normalizeCode, type KioskPrincipal } from './kiosk-auth.js';
-import { eventStatus, localTime, resolveScheduleForDay } from './schedule.js';
+import { statusForPlan } from './shifts.js';
+import { arrivalOutsideWindow, planAround } from './shifts.store.js';
 import type { AttendanceStore } from './store.js';
 
 export const CONFIRM_TTL_MS = 60_000;
@@ -230,8 +231,9 @@ export class KioskService {
         if (!e) throw refuse(403, 'not_an_employee');
         const zone = (await c.query('SELECT lat, lng FROM attendance_zones WHERE id = $1', [k.zoneId])).rows[0];
         if (!zone) throw refuse(409, 'zone_missing');
-        const sch = await employeeSchedules(c, { scheduleId: e.schedule_id, departmentId: e.department_id });
-        const scheduleStatus = eventStatus(kind, now, resolveScheduleForDay(sch.own, sch.dept, localTime(now).date));
+        const around = await planAround(c, { id: employeeId, scheduleId: e.schedule_id, departmentId: e.department_id }, now);
+        if (arrivalOutsideWindow(kind, now, around)) throw refuse(403, 'outside_checkin_window');
+        const scheduleStatus = statusForPlan(kind, now, around.plan);
         await c.query(
           `INSERT INTO attendance_checkins (id, org_id, employee_id, kind, at, lat, lng, accuracy_m, zone_id, distance_m, outside_zone, face_score, liveness_ok,
              crop_object_key, crop_wrapped_key, crop_kek_id, device, client_ip, status, schedule_status)

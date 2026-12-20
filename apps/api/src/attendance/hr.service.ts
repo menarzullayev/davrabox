@@ -2,7 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
-import { dayStatus, localDayRange, localTime, resolveScheduleForDay, type DayEvent, type DayState, type ScheduleDef } from './schedule.js';
+import { localDayRange, localTime, type DayEvent, type DayState, type ScheduleDef } from './schedule.js';
+import { planDayStatus, type PlanCtx } from './shifts.js';
+import { loadPlans } from './shifts.store.js';
 
 type Row = Record<string, any>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,6 +31,8 @@ export interface DayData {
   sched: { own: ScheduleDef | null; department: ScheduleDef | null };
   absences: Array<{ from: Date; to: Date; typeName: string | null; paid: boolean | null }>;
   requests: Array<{ id: string; type: string; state: string; from: Date; to: Date }>;
+  /** The day plan of a local date (override > pattern > weekly, holidays applied) with its previous day, for planDayStatus. */
+  ctx(date: string): PlanCtx;
 }
 
 /** The next calendar date ("YYYY-MM-DD") after a date. */
@@ -44,9 +48,11 @@ export async function loadEmployeeDays(c: PoolClient, emps: EmpRef[], fromDate: 
   const ids = emps.map((e) => e.id);
   const from = localDayRange(fromDate).from;
   const to = localDayRange(toDate).from;
+  const eventsTo = localDayRange(nextDate(toDate)).from; // a night shift's departure falls on the next date
+  const book = await loadPlans(c, emps, fromDate, toDate);
   const [ev, cor, sch, dsch, abs, req] = await Promise.all([
-    c.query("SELECT employee_id, kind, at, outside_zone, zone_id FROM attendance_checkins WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3 AND status <> 'rejected'", [ids, from, to]),
-    c.query('SELECT employee_id, kind, at FROM attendance_corrections WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3', [ids, from, to]),
+    c.query("SELECT employee_id, kind, at, outside_zone, zone_id FROM attendance_checkins WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3 AND status <> 'rejected'", [ids, from, eventsTo]),
+    c.query('SELECT employee_id, kind, at FROM attendance_corrections WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3', [ids, from, eventsTo]),
     c.query('SELECT * FROM attendance_schedules'),
     c.query('SELECT department_id, schedule_id FROM attendance_department_schedules'),
     c.query(
@@ -64,6 +70,7 @@ export async function loadEmployeeDays(c: PoolClient, emps: EmpRef[], fromDate: 
       sched: { own: e.scheduleId ? (defs.get(e.scheduleId) ?? null) : null, department: e.departmentId && deptSched.has(e.departmentId) ? (defs.get(deptSched.get(e.departmentId)!) ?? null) : null },
       absences: [],
       requests: [],
+      ctx: (date) => book.ctx(e.id, date),
     });
   }
   for (const r of ev.rows as Row[]) out.get(r.employee_id)?.events.push({ kind: r.kind, at: r.at, outside: r.outside_zone, corrected: false, zoneId: r.zone_id });
@@ -137,7 +144,7 @@ export class HrService {
       const days = [];
       for (let d = first; d < end; d = nextDate(d)) {
         if (d > today) break;
-        const sum = dayStatus(data.events, data.sched, d);
+        const sum = planDayStatus(data.events, data.ctx(d));
         const abs = data.absences.find((x) => covers(x, d));
         // The day is not over: a check-in without a check-out is "in progress", not yet "unclosed".
         const state: DayState | 'in_progress' = sum.state === 'unclosed' && d === today ? 'in_progress' : sum.state;
@@ -287,7 +294,7 @@ export class HrService {
       if (!s.admin && !s.managed.length) throw refuse(403, 'not_a_manager');
       if (f.departmentId && !s.admin && !s.managed.includes(f.departmentId)) throw new AttendanceError(404, 'department not found');
       const now = this.now();
-      const { date, minutes } = localTime(now);
+      const { date } = localTime(now);
       const emps = (await c.query(
         `${EMP_SELECT} WHERE e.active AND ($1::boolean OR e.department_id = ANY($2::uuid[])) AND ($3::uuid IS NULL OR e.department_id = $3) ORDER BY lower(COALESCE(NULLIF(u.display_name, ''), e.display_name)), e.id`,
         [s.admin, s.managed, f.departmentId ?? null],
@@ -304,8 +311,11 @@ export class HrService {
       for (const e of emps) {
         const d = data.get(e.id)!;
         if (f.zoneId && !d.events.some((x) => x.zoneId === f.zoneId)) continue; // a zone filter keeps the people who checked in at that zone
-        const sum = dayStatus(d.events, d.sched, date);
-        const day = resolveScheduleForDay(d.sched.own, d.sched.department, date);
+        const ctx = d.ctx(date);
+        const sum = planDayStatus(d.events, ctx);
+        const plan = ctx.plan;
+        const working = !plan.off && plan.start !== null && plan.end !== null;
+        const grace = plan.graceMinutes * 60_000;
         const key = e.departmentId ?? '';
         const dep = per.get(key) ?? { ...empty(), departmentId: e.departmentId, name: e.departmentId ? (names.get(e.departmentId) ?? null) : null };
         per.set(key, dep);
@@ -316,14 +326,14 @@ export class HrService {
           if (list && lists[list].length < LIST_CAP) lists[list].push(person);
         };
         const away = d.absences.some((x) => covers(x, date));
-        if (day && !away) hit('expected');
+        if (working && !away) hit('expected');
         if (sum.firstIn) {
           hit('present', 'present');
           if (sum.lateMinutes > 0) hit('late', 'late');
           if (d.events.some((x) => x.outside && localTime(x.at).date === date)) hit('remote', 'remote');
-          if (day && !sum.lastOut && minutes > day.endMin + day.graceMinutes) hit('unclosed', 'unclosed');
+          if (working && !sum.lastOut && now.getTime() > plan.end!.getTime() + grace) hit('unclosed', 'unclosed');
         } else if (away) hit('onAbsence');
-        else if (day && minutes > day.startMin + day.graceMinutes) hit('absent', 'absent'); // scheduled, past start + grace, nobody has checked in
+        else if (working && now.getTime() > plan.start!.getTime() + grace) hit('absent', 'absent'); // scheduled, past start + grace, nobody has checked in
       }
       return { date, totals: total, departments: [...per.values()], lists };
     });
