@@ -41,8 +41,13 @@ def face(emb, kps=None, quality=0.9) -> Face:
 class FakeEngine:
     """Hands out prepared (count, face) answers, one per analysed image."""
 
-    def __init__(self, answers=()):
+    def __init__(self, answers=(), spoof_score=0.9, spoof_available=True):
         self.answers = list(answers)
+        self.spoof_score = spoof_score
+        self.antispoof_available = spoof_available
+
+    def antispoof_score(self, img, bbox):
+        return self.spoof_score
 
     def analyze(self, img):
         return self.answers.pop(0)
@@ -53,8 +58,8 @@ class FakeEngine:
 
 @pytest.fixture
 def make_client():
-    def _make(answers=(), **kw):
-        eng = FakeEngine(answers)
+    def _make(answers=(), spoof_score=0.9, spoof_available=True, **kw):
+        eng = FakeEngine(answers, spoof_score, spoof_available)
         return TestClient(create_app(eng, settings(**kw))), eng
 
     return _make

@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
+from . import antispoof
 from .settings import Settings
 
 DET_FILE, REC_FILE = "det_500m.onnx", "w600k_mbf.onnx"
@@ -57,9 +58,22 @@ class Engine:
         self.det_in = self.det.get_inputs()[0].name
         self.rec_in = self.rec.get_inputs()[0].name
         self._anchors: dict[tuple[int, int], np.ndarray] = {}
+        self.spoof = antispoof.AntiSpoof.load(s.model_dir, opts) if antispoof.models_present(s.model_dir) else None
 
     def info(self) -> dict:
-        return {"detector": DET_FILE, "recognizer": REC_FILE, "runtime": "onnxruntime-cpu"}
+        return {
+            "detector": DET_FILE,
+            "recognizer": REC_FILE,
+            "antiSpoof": {"available": self.spoof is not None, "required": self.s.antispoof_required},
+            "runtime": "onnxruntime-cpu",
+        }
+
+    @property
+    def antispoof_available(self) -> bool:
+        return self.spoof is not None
+
+    def antispoof_score(self, img: np.ndarray, bbox) -> float:
+        return self.spoof.score(img, bbox)
 
     def _centers(self, h: int, w: int, stride: int) -> np.ndarray:
         key = (h, stride)

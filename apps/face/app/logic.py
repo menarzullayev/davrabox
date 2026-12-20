@@ -76,7 +76,37 @@ class FrameResult:
     reasons: list[str] = field(default_factory=list)
 
 
-def decide(frames: list[FrameResult], challenge: list[str], dups: list[tuple[int, int]], s: Settings) -> dict:
+def score_gallery(emb: np.ndarray, matrix: np.ndarray, starts: np.ndarray) -> np.ndarray:
+    """Best cosine per id. matrix: all gallery embeddings, L2-normalised, rows grouped by id; starts: first row of each id.
+    One matrix-vector product, then a segmented max: no per-id Python loop."""
+    sims = matrix @ (emb / (np.linalg.norm(emb) + 1e-9)).astype(matrix.dtype)
+    return np.maximum.reduceat(sims, starts)
+
+
+def top_two(scores: np.ndarray) -> tuple[int, int | None]:
+    if scores.size == 1:
+        return 0, None
+    a, b = np.argpartition(scores, -2)[-2:]
+    return (int(a), int(b)) if scores[a] >= scores[b] else (int(b), int(a))
+
+
+def spoof_verdict(score: float | None, s: Settings) -> dict:
+    """antiSpoof block. score None = no model: only possible when it is not required, then the check is skipped."""
+    if score is None:
+        return {"live": True, "score": 0.0, "skipped": True}
+    return {"live": bool(score >= s.antispoof_threshold), "score": round(score, 4)}
+
+
+def identify_decision(out: dict, best: float, second: float | None, s: Settings) -> str:
+    """out = decide() result computed against the best id. accept / confirm (best id likely but margin small) / reject."""
+    if out["decision"] != "accept":
+        return "reject"
+    return "accept" if best - (second if second is not None else -1.0) >= s.identify_margin else "confirm"
+
+
+def decide(
+    frames: list[FrameResult], challenge: list[str], dups: list[tuple[int, int]], s: Settings, spoof: dict | None = None
+) -> dict:
     reasons: list[str] = []
     liveness_reasons: list[str] = []
     for i, (f, c) in enumerate(zip(frames, challenge)):
@@ -89,6 +119,10 @@ def decide(frames: list[FrameResult], challenge: list[str], dups: list[tuple[int
             reasons.append(f"frame{i}:no_match")
     for i, j in dups:
         liveness_reasons.append(f"frame{i}_frame{j}:duplicate")
+    spoof = spoof or {"live": True, "score": 0.0, "skipped": True}
+    front_f = next((f for f, c in zip(frames, challenge) if c == "front"), None)
+    if not spoof["live"] and front_f is not None and front_f.face:  # a missing face is already reported as no_face
+        liveness_reasons.append("front:antispoof")
     liveness_ok = not liveness_reasons and all(f.face for f in frames)
     reasons += liveness_reasons
     front = next((f for f, c in zip(frames, challenge) if c == "front"), None)
@@ -102,6 +136,7 @@ def decide(frames: list[FrameResult], challenge: list[str], dups: list[tuple[int
             for f in frames
         ],
         "liveness": {"active": liveness_ok, "reasons": liveness_reasons},
+        "antiSpoof": spoof,
         "decision": "accept" if accept else "reject",
         "reasons": reasons,
     }

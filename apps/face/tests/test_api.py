@@ -97,3 +97,20 @@ def test_verify_no_face_frame(make_client):
     c, _ = make_client([(1, face(unit(1))), (0, None)])
     j = verify(c).json()
     assert j["decision"] == "reject" and j["perFrame"][1]["face"] is False
+
+
+def test_verify_requires_antispoof_on_front_frame(make_client):
+    c, _ = make_client([(1, face(unit(1), kps_for(0, 0.6))), (1, face(unit(1), kps_for(0.5, 0.6)))], spoof_score=0.2)
+    j = verify(c).json()
+    assert j["decision"] == "reject" and j["antiSpoof"]["live"] is False and "front:antispoof" in j["liveness"]["reasons"]
+    c, _ = make_client([(1, face(unit(1), kps_for(0, 0.6))), (1, face(unit(1), kps_for(0.5, 0.6)))], spoof_score=0.9)
+    j = verify(c).json()
+    assert j["decision"] == "accept" and j["antiSpoof"] == {"live": True, "score": 0.9}
+
+
+def test_verify_refuses_when_model_missing_unless_switched_off(make_client):
+    c, eng = make_client([], spoof_available=False)
+    j = verify(c).json()
+    assert j["decision"] == "reject" and j["reasons"] == ["antispoof_unavailable"] and eng.answers == []
+    c, _ = make_client([(1, face(unit(1), kps_for(0, 0.6))), (1, face(unit(1), kps_for(0.5, 0.6)))], spoof_available=False, antispoof_required=False)
+    assert verify(c).json()["decision"] == "accept"
