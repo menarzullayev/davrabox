@@ -50,7 +50,19 @@ export const scheduleSchema = z
   .refine((v) => Boolean(v.lunchStart) === Boolean(v.lunchEnd) && (!v.lunchStart || v.lunchStart < v.lunchEnd!), 'lunch needs a start before its end');
 
 export const departmentScheduleSchema = z.object({ scheduleId: uuid.nullable() }).strict();
-export const absenceTypeSchema = z.object({ name, paid: z.boolean().default(true) }).strict();
+const dayCount = z.number().min(0).max(366).refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'at most two decimals');
+// The balance rule is optional: an update that leaves a field out keeps it (carryOverCap null = unlimited, 0 = none).
+export const absenceTypeSchema = z
+  .object({
+    name,
+    paid: z.boolean().default(true),
+    tracksBalance: z.boolean().optional(),
+    quotaDays: dayCount.optional(),
+    unit: z.enum(['calendar', 'working']).optional(),
+    accrual: z.enum(['monthly', 'upfront']).optional(),
+    carryOverCap: dayCount.nullable().optional(),
+  })
+  .strict();
 export const settingsSchema = z
   .object({
     faceRequired: z.boolean(),

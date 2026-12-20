@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
 import type { AdminClient, AttEmployee, AttKiosk } from './client';
-import { Attendance, CONSENT_VERSION, isCidr, zoneInputError } from './Attendance';
+import { Attendance, CONSENT_VERSION, dayCountOk, isCidr, zoneInputError } from './Attendance';
 import { saveBlob } from './download';
 import { AdminCtx } from './ui';
 
@@ -58,6 +58,60 @@ describe('zone input rule (mirrors the API)', () => {
   it('accepts the edges', () => {
     expect(zoneInputError({ lat: -90, lng: 180, radiusM: 20 })).toBe(false);
     expect(zoneInputError({ lat: 90, lng: -180, radiusM: 5000 })).toBe(false);
+  });
+});
+
+describe('leave balance rule editor', () => {
+  const annual = { id: 'a1', name: 'Annual', paid: true, tracksBalance: false, quotaDays: 0, unit: 'calendar' as const, accrual: 'monthly' as const, carryOverCap: 0 };
+  it('turns tracking on with the rule fields and saves them; the other fields stay out of an untracked save', async () => {
+    const a = setup({ listAbsenceTypes: vi.fn(async () => ({ items: [annual] })), updateAbsenceType: vi.fn(async () => annual) }) as unknown as Record<'updateAbsenceType', ReturnType<typeof vi.fn>>;
+    fireEvent.click(await screen.findByRole('tab', { name: 'Absence types' }));
+    await screen.findByTestId('att-absence');
+    expect(screen.queryByTestId('att-rule-quota')).toBeNull();
+    fireEvent.click(screen.getByTestId('att-rule-tracks'));
+    fireEvent.change(screen.getByTestId('att-rule-quota'), { target: { value: '25' } });
+    fireEvent.click(screen.getByTestId('att-rule-unlimited'));
+    fireEvent.submit(screen.getByTestId('att-rule'));
+    await waitFor(() => expect(a.updateAbsenceType).toHaveBeenCalledWith('a1', 'Annual', true, { tracksBalance: true, quotaDays: 25, unit: 'calendar', accrual: 'monthly', carryOverCap: null }));
+  });
+  it('refuses a quota outside 0..366 or with more than two decimals before the server', async () => {
+    const a = setup({ listAbsenceTypes: vi.fn(async () => ({ items: [annual] })), updateAbsenceType: vi.fn() }) as unknown as Record<'updateAbsenceType', ReturnType<typeof vi.fn>>;
+    fireEvent.click(await screen.findByRole('tab', { name: 'Absence types' }));
+    await screen.findByTestId('att-absence');
+    fireEvent.click(screen.getByTestId('att-rule-tracks'));
+    for (const bad of ['367', '-1', '1.234', '']) {
+      fireEvent.change(screen.getByTestId('att-rule-quota'), { target: { value: bad } });
+      fireEvent.submit(screen.getByTestId('att-rule'));
+      expect((await screen.findByRole('alert')).textContent).toContain('0 to 366');
+    }
+    expect(a.updateAbsenceType).not.toHaveBeenCalled();
+    expect(dayCountOk('0')).toBe(true);
+    expect(dayCountOk('366')).toBe(true);
+    expect(dayCountOk('12.5')).toBe(true);
+  });
+  it('the balances tab lists everyone, opens a ledger, requires a note and a non-zero amount for an adjustment, and saves it', async () => {
+    const team = { year: 2026, types: [{ typeId: 'a1', name: 'Annual', unit: 'calendar', accrual: 'monthly', quotaDays: 21, carryOverCap: 0 }], items: [{ employeeId: 'e1', name: 'Office Person', departmentId: null, hiredOn: null, balances: [{ typeId: 'a1', balance: 4, carriedIn: 0, accrued: 21, adjusted: 0, used: 17, pending: 1 }] }] };
+    const a = setup({
+      balancesTeam: vi.fn(async () => team),
+      balanceLedger: vi.fn(async () => ({ items: [{ id: 'l1', kind: 'adjustment', days: 2, year: 2026, period: null, requestId: null, note: 'extra', by: 'Admin', createdAt: '2026-12-10T08:00:00Z' }] })),
+      adjustBalance: vi.fn(async () => ({ id: 'x', balance: 3 })),
+      setHiredOn: vi.fn(async () => ({ employeeId: 'e1', hiredOn: '2026-03-01' })),
+    }) as unknown as Record<'adjustBalance' | 'setHiredOn', ReturnType<typeof vi.fn>>;
+    fireEvent.click(await screen.findByRole('tab', { name: 'Leave balances' }));
+    const row = await screen.findByTestId('att-bal-row');
+    expect(row.textContent).toContain('4 days');
+    fireEvent.click(screen.getByTestId('att-bal-open'));
+    expect((await screen.findByTestId('bal-ledger')).textContent).toContain('extra');
+    fireEvent.change(screen.getByTestId('att-adj-days'), { target: { value: '-1' } });
+    fireEvent.submit(screen.getByTestId('att-adj-save').closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toContain('a note is required');
+    expect(a.adjustBalance).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('att-adj-note'), { target: { value: ' worked a holiday ' } });
+    fireEvent.submit(screen.getByTestId('att-adj-save').closest('form')!);
+    await waitFor(() => expect(a.adjustBalance).toHaveBeenCalledWith({ employeeId: 'e1', absenceTypeId: 'a1', days: -1, note: 'worked a holiday' }));
+    fireEvent.change(screen.getByTestId('att-hired'), { target: { value: '2026-03-01' } });
+    fireEvent.click(screen.getByTestId('att-hired-save'));
+    await waitFor(() => expect(a.setHiredOn).toHaveBeenCalledWith('e1', '2026-03-01'));
   });
 });
 

@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key } from '../i18n';
 import { Button, Checkbox, Select, Tabs, TextField } from '../ui';
-import type { AdminUser, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
+import { days as dayText, LedgerList } from '../attendance/BalancesViews';
+import type { TeamBalances } from '../attendance/hrApi';
+import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
 import { saveBlob } from './download';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
-const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'managers', 'settings'] as const;
+const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'balances', 'managers', 'settings'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL = { employees: 'attTabEmployees', zones: 'attTabZones', kiosks: 'attTabKiosks', schedules: 'attTabSchedules', absence: 'attTabAbsence', managers: 'attTabManagers', settings: 'attTabSettings' } as const;
+const TAB_LABEL = { employees: 'attTabEmployees', zones: 'attTabZones', kiosks: 'attTabKiosks', schedules: 'attTabSchedules', absence: 'attTabAbsence', balances: 'balTabBalances', managers: 'attTabManagers', settings: 'attTabSettings' } as const;
 /** The consent text the admin confirms for the employee; stored with every photo so a later text change can be told apart. */
 export const CONSENT_VERSION = 'v1';
 const NONE = '';
@@ -88,7 +90,7 @@ function TimesheetDownload() {
 }
 
 function panelOf(id: Tab) {
-  return id === 'employees' ? <Employees /> : id === 'zones' ? <Zones /> : id === 'kiosks' ? <Kiosks /> : id === 'schedules' ? <Schedules /> : id === 'absence' ? <Absence /> : id === 'managers' ? <Managers /> : <Settings />;
+  return id === 'employees' ? <Employees /> : id === 'zones' ? <Zones /> : id === 'kiosks' ? <Kiosks /> : id === 'schedules' ? <Schedules /> : id === 'absence' ? <Absence /> : id === 'balances' ? <Balances /> : id === 'managers' ? <Managers /> : <Settings />;
 }
 
 /** Shared by the tabs: load once, keep the error, reload on demand. */
@@ -710,13 +712,169 @@ function Absence() {
       {types.data && types.data.length > 0 && (
         <ul className="adm-stack" style={{ listStyle: 'none', padding: 0 }}>
           {types.data.map((x) => (
-            <li className="row toolbar" key={x.id} data-testid="att-absence">
-              <span>{x.name}</span>
-              <Checkbox label={t(lang, 'attPaid')} checked={x.paid} onChange={(e) => void act(() => a.updateAbsenceType(x.id, x.name, e.target.checked))} />
-              <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.deleteAbsenceType(x.id))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
+            <li className="adm-stack" key={x.id} data-testid="att-absence">
+              <div className="row toolbar">
+                <span>{x.name}</span>
+                <Checkbox label={t(lang, 'attPaid')} checked={x.paid} onChange={(e) => void act(() => a.updateAbsenceType(x.id, x.name, e.target.checked))} />
+                <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.deleteAbsenceType(x.id))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
+              </div>
+              <RuleEditor type={x} save={(rule) => act(() => a.updateAbsenceType(x.id, x.name, x.paid, rule))} />
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/** Yearly quota and carry-over cap: whole days or hundredths, 0 to 366 (the server checks again). */
+export function dayCountOk(v: string): boolean {
+  const n = Number(v);
+  return v.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 366 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+}
+
+/** The leave-balance rule of one absence type: whether it keeps a balance, the yearly quota, the unit, the accrual and the carry-over cap. */
+function RuleEditor({ type, save }: { type: AttAbsenceType; save: (rule: Partial<AttAbsenceRule>) => Promise<void> }) {
+  const { lang } = useAdmin();
+  const [tracks, setTracks] = useState(type.tracksBalance ?? false);
+  const [quota, setQuota] = useState(String(type.quotaDays ?? 21));
+  const [unit, setUnit] = useState<AttAbsenceRule['unit']>(type.unit ?? 'calendar');
+  const [accrual, setAccrual] = useState<AttAbsenceRule['accrual']>(type.accrual ?? 'monthly');
+  const [unlimited, setUnlimited] = useState(type.carryOverCap === null);
+  const [cap, setCap] = useState(String(type.carryOverCap ?? 0));
+  const [bad, setBad] = useState(false);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (tracks && !(dayCountOk(quota) && (unlimited || dayCountOk(cap)))) return setBad(true);
+    setBad(false);
+    void save(tracks ? { tracksBalance: true, quotaDays: Number(quota), unit, accrual, carryOverCap: unlimited ? null : Number(cap) } : { tracksBalance: false });
+  };
+  return (
+    <form className="row toolbar" onSubmit={submit} noValidate data-testid="att-rule">
+      <Checkbox label={t(lang, 'balTracks')} checked={tracks} onChange={(e) => setTracks(e.target.checked)} data-testid="att-rule-tracks" />
+      {tracks && (
+        <>
+          <TextField label={t(lang, 'balQuota')} type="number" min={0} max={366} step="0.01" value={quota} onChange={(e) => setQuota(e.target.value)} data-testid="att-rule-quota" />
+          <Select label={t(lang, 'balUnit')} value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)} data-testid="att-rule-unit">
+            <option value="calendar">{t(lang, 'balUnitCalendar')}</option>
+            <option value="working">{t(lang, 'balUnitWorking')}</option>
+          </Select>
+          <Select label={t(lang, 'balAccrual')} value={accrual} onChange={(e) => setAccrual(e.target.value as typeof accrual)} data-testid="att-rule-accrual">
+            <option value="monthly">{t(lang, 'balAccrualMonthly')}</option>
+            <option value="upfront">{t(lang, 'balAccrualUpfront')}</option>
+          </Select>
+          <Checkbox label={t(lang, 'balCapUnlimited')} checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} data-testid="att-rule-unlimited" />
+          {!unlimited && <TextField label={t(lang, 'balCap')} type="number" min={0} max={366} step="0.01" value={cap} onChange={(e) => setCap(e.target.value)} data-testid="att-rule-cap" />}
+        </>
+      )}
+      <Button type="submit" size="sm" variant="secondary" data-testid="att-rule-save">{t(lang, 'balRuleSave')}</Button>
+      {bad && <span role="alert" className="muted">{t(lang, 'balRuleBad')}</span>}
+    </form>
+  );
+}
+
+// ---- Leave balances ---------------------------------------------------------------------------------------------
+
+function Balances() {
+  const { client, lang, report } = useAdmin();
+  const a = client.attendance;
+  const team = useLoad<TeamBalances>(() => a.balancesTeam());
+  const [typeId, setTypeId] = useState('');
+  const [open, setOpen] = useState<{ id: string; name: string; hiredOn: string | null } | null>(null);
+  const [ledger, setLedger] = useState<Awaited<ReturnType<typeof a.balanceLedger>>['items'] | null>(null);
+  const [hired, setHired] = useState('');
+  const [adjDays, setAdjDays] = useState('');
+  const [adjNote, setAdjNote] = useState('');
+  const [notice, setNotice] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const types = team.data?.types ?? [];
+  const current = types.find((x) => x.typeId === typeId) ?? types[0];
+  const openLedger = async (e: { id: string; name: string; hiredOn: string | null }) => {
+    setOpen(e);
+    setHired(e.hiredOn ?? '');
+    setNotice('');
+    setErr(null);
+    setLedger(null);
+    if (current) setLedger((await a.balanceLedger(e.id, current.typeId).catch((x) => (setErr(t(lang, report(x))), { items: [] }))).items);
+  };
+  if (!team.data) return <><ErrorBox text={team.err} /><p className="muted" role="status">{t(lang, 'admLoading')}</p></>;
+  const adjust = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const n = Number(adjDays);
+    if (!open || !current || !adjDays.trim() || !Number.isFinite(n) || n === 0 || !adjNote.trim()) return setErr(t(lang, 'balAdjustBad'));
+    try {
+      await a.adjustBalance({ employeeId: open.id, absenceTypeId: current.typeId, days: n, note: adjNote.trim() });
+      setErr(null);
+      setNotice(t(lang, 'balAdjustSaved'));
+      setAdjDays('');
+      setAdjNote('');
+      await team.load();
+      await openLedger(open);
+    } catch (x) {
+      setErr(t(lang, report(x)));
+    }
+  };
+  const saveHired = async () => {
+    if (!open) return;
+    try {
+      await a.setHiredOn(open.id, hired || null);
+      setErr(null);
+      setNotice(t(lang, 'attSaved'));
+      await team.load();
+    } catch (x) {
+      setErr(t(lang, report(x)));
+    }
+  };
+  return (
+    <div className="adm-stack" data-testid="att-balances">
+      {types.length === 0 ? (
+        <p className="muted">{t(lang, 'balNone')}</p>
+      ) : (
+        <>
+          <Select label={t(lang, 'balType')} value={current!.typeId} onChange={(e) => { setTypeId(e.target.value); setOpen(null); }} data-testid="att-bal-type">
+            {types.map((x) => (
+              <option key={x.typeId} value={x.typeId}>{x.name}</option>
+            ))}
+          </Select>
+          <TableWrap label={t(lang, 'admTableScroll')}>
+            <table className="adm-table">
+              <thead>
+                <tr><th>{t(lang, 'balEmployee')}</th><th>{t(lang, 'balAvailable')}</th><th>{t(lang, 'balUsed')}</th><th>{t(lang, 'balPending')}</th><th /></tr>
+              </thead>
+              <tbody>
+                {team.data.items.map((e) => {
+                  const l = e.balances.find((b) => b.typeId === current!.typeId);
+                  return (
+                    <tr key={e.employeeId} data-testid="att-bal-row">
+                      <td>{e.name}</td>
+                      <td>{dayText(l?.balance ?? 0, lang)}</td>
+                      <td>{dayText(l?.used ?? 0, lang)}</td>
+                      <td>{dayText(l?.pending ?? 0, lang)}</td>
+                      <td><Button size="sm" variant="secondary" onClick={() => void openLedger({ id: e.employeeId, name: e.name, hiredOn: e.hiredOn })} data-testid="att-bal-open">{t(lang, 'balHistory')}</Button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableWrap>
+        </>
+      )}
+      {open && current && (
+        <div className="adm-stack">
+          <h4>{t(lang, 'balHistoryOf').replace('{name}', open.name)}</h4>
+          <Status text={notice} />
+          <ErrorBox text={err} />
+          <form className="row toolbar" onSubmit={(ev) => void adjust(ev)} noValidate>
+            <TextField label={t(lang, 'balAdjustDays')} type="number" step="0.01" value={adjDays} onChange={(e) => setAdjDays(e.target.value)} data-testid="att-adj-days" />
+            <TextField label={t(lang, 'balAdjustNote')} maxLength={500} value={adjNote} onChange={(e) => setAdjNote(e.target.value)} data-testid="att-adj-note" />
+            <Button type="submit" variant="primary" data-testid="att-adj-save">{t(lang, 'balAdjustSave')}</Button>
+          </form>
+          <div className="row toolbar">
+            <TextField label={t(lang, 'balHiredOn')} type="date" value={hired} onChange={(e) => setHired(e.target.value)} data-testid="att-hired" />
+            <Button variant="secondary" onClick={() => void saveHired()} data-testid="att-hired-save">{t(lang, 'balHiredOnSave')}</Button>
+          </div>
+          {ledger && <LedgerList items={ledger} lang={lang} />}
+        </div>
       )}
     </div>
   );

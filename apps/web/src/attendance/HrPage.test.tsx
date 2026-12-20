@@ -20,6 +20,7 @@ const admin: HrAccess = { ...none, isAdmin: true };
 
 const checkinClient = (): CheckinClient => ({ me: vi.fn(async () => ({ isEmployee: false as const })), challenge: vi.fn(), checkin: vi.fn() }) as unknown as CheckinClient;
 const req = (o: Partial<HrRequest> = {}): HrRequest => ({ id: 'r1', type: 'correction', correctionKind: 'out', absenceName: null, from: '2026-12-15T13:00:00Z', to: '2026-12-15T13:00:00Z', reason: 'forgot', state: 'pending', note: null, employee: { id: 'e1', name: 'Dilnoza' }, mine: false, canDecide: true, ...o });
+const annualType = { typeId: 'a2', name: 'Annual', unit: 'calendar' as const, accrual: 'monthly' as const, quotaDays: 21, carryOverCap: 0 };
 const counts = { expected: 5, present: 3, late: 1, absent: 1, onAbsence: 1, remote: 0, unclosed: 0 };
 const today: TodayView = {
   date: '2026-12-16',
@@ -37,7 +38,11 @@ function hrClient(o: Partial<Record<keyof HrClient, unknown>> = {}): HrClient {
         { date: `${month}-02`, state: 'unclosed', firstIn: '2026-12-02T04:00:00Z', lastOut: null, workedMinutes: 0, lateMinutes: 0, corrected: false, absence: null, requests: [{ id: 'r9', type: 'correction', state: 'pending' }] },
       ],
     })),
-    absenceTypes: vi.fn(async () => ({ items: [{ id: 'a1', name: 'Sick', paid: true }] })),
+    absenceTypes: vi.fn(async () => ({ items: [{ id: 'a1', name: 'Sick', paid: true }, { id: 'a2', name: 'Annual', paid: true, tracksBalance: true, unit: 'calendar' as const }] })),
+    balances: vi.fn(async () => ({ year: 2026, types: [annualType], balances: [{ typeId: 'a2', balance: 10.5, carriedIn: 0, accrued: 21, adjusted: 0, used: 10.5, pending: 2 }] })),
+    previewBalance: vi.fn(async () => ({ tracked: true as const, unit: 'calendar' as const, days: 2, balance: 10.5, pending: 0, over: 0 })),
+    teamBalances: vi.fn(async () => ({ year: 2026, types: [annualType], items: [{ employeeId: 'e1', name: 'Dilnoza', departmentId: 'd1', hiredOn: null, balances: [{ typeId: 'a2', balance: -1.5, carriedIn: 0, accrued: 21, adjusted: 0, used: 22.5, pending: 0 }] }] })),
+    ledger: vi.fn(async () => ({ items: [{ id: 'l1', kind: 'deduction' as const, days: -5, year: 2026, period: null, requestId: 'r1', note: null, by: 'Boss', createdAt: '2026-12-10T08:00:00Z' }] })),
     createRequest: vi.fn(async () => ({ id: 'new' })),
     requests: vi.fn(async () => ({ items: [req(), req({ id: 'r2', mine: true, canDecide: false, state: 'approved', employee: { id: 'me', name: 'Me' } })] })),
     decide: vi.fn(async () => ({ id: 'r1', state: 'approved' })),
@@ -149,6 +154,72 @@ describe('requests', () => {
     await screen.findByTestId('hr-request-form');
     fireEvent.change(screen.getByTestId('hr-reason'), { target: { value: 'x' } });
     expect((screen.getByTestId('hr-send') as HTMLButtonElement).disabled).toBe(true); // a correction needs its time
+  });
+});
+
+describe('leave balances', () => {
+  it('the requests tab shows the employee\'s balance per tracked type: available, carried, accrued, used, pending', async () => {
+    show(employee);
+    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    const panel = await screen.findByTestId('bal-mine');
+    const row = await within(panel).findByTestId('bal-type');
+    expect(row.textContent).toContain('Annual');
+    expect(row.textContent).toContain('10.5 days');
+    expect(within(row).getByText('Pending').nextSibling?.textContent).toBe('2 days');
+    expect(within(row).getByText('Used').nextSibling?.textContent).toBe('10.5 days');
+  });
+  it('the form warns "N days over" before sending, and sending is still allowed', async () => {
+    const hr = hrClient({ previewBalance: vi.fn(async () => ({ tracked: true as const, unit: 'calendar' as const, days: 5, balance: 1.75, pending: 0, over: 3.25 })) });
+    show(employee, hr);
+    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    await screen.findByTestId('hr-request-form');
+    fireEvent.click(screen.getByRole('combobox', { name: /Request type/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Absence/ }));
+    fireEvent.click(screen.getByTestId('hr-absence-type'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Annual' }));
+    expect(screen.queryByTestId('bal-over')).toBeNull(); // no dates yet
+    fireEvent.change(screen.getByTestId('hr-from'), { target: { value: '2026-12-21' } });
+    fireEvent.change(screen.getByTestId('hr-to'), { target: { value: '2026-12-25' } });
+    expect((await screen.findByTestId('bal-over')).textContent).toBe('Balance insufficient: 3.25 days over.');
+    expect(hr.previewBalance).toHaveBeenLastCalledWith('a2', '2026-12-21', '2026-12-25');
+    await act(async () => fireEvent.click(screen.getByTestId('hr-send')));
+    await waitFor(() => expect(hr.createRequest).toHaveBeenCalledWith({ type: 'absence', absenceTypeId: 'a2', from: '2026-12-21', to: '2026-12-25', reason: '' }));
+  });
+  it('a type without a balance asks for no preview; a fitting request shows days and balance without a warning', async () => {
+    const hr = hrClient();
+    show(employee, hr);
+    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    await screen.findByTestId('hr-request-form');
+    fireEvent.click(screen.getByRole('combobox', { name: /Request type/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Absence/ }));
+    fireEvent.click(screen.getByTestId('hr-absence-type'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Sick' }));
+    fireEvent.change(screen.getByTestId('hr-from'), { target: { value: '2026-12-21' } });
+    fireEvent.change(screen.getByTestId('hr-to'), { target: { value: '2026-12-22' } });
+    expect(hr.previewBalance).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('hr-absence-type'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Annual' }));
+    expect((await screen.findByTestId('bal-fits')).textContent).toBe('This request takes 2 days, balance 10.5 days.');
+    expect(screen.queryByTestId('bal-over')).toBeNull();
+  });
+  it('the manager sees the same warning on a pending absence request, and the team balances with a history', async () => {
+    const pending = req({ type: 'absence', correctionKind: null, absenceName: 'Annual', balance: { typeId: 'a2', unit: 'calendar', days: 5, balance: 1.75, over: 3.25 } });
+    const hr = hrClient({ requests: vi.fn(async () => ({ items: [pending] })) });
+    show(manager, hr);
+    expect((await screen.findByTestId('bal-request-over')).textContent).toBe('Balance 1.75 days, request 5 days: 3.25 days over, the balance will go negative.');
+    const row = await screen.findByTestId('bal-team-row');
+    expect(row.textContent).toContain('Dilnoza');
+    expect(row.textContent).toContain('-1.5 days');
+    fireEvent.click(within(row).getByTestId('bal-open'));
+    const list = await screen.findByTestId('bal-ledger');
+    expect(list.textContent).toContain('Deduction (approved request)');
+    expect(list.textContent).toContain('-5');
+    expect(hr.ledger).toHaveBeenCalledWith('a2', 'e1');
+  });
+  it('a failed load is said, not shown as an empty balance', async () => {
+    show(employee, hrClient({ balances: vi.fn(async () => { throw new Error('x'); }) }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    expect(await screen.findByText('Could not load the balance.')).toBeTruthy();
   });
 });
 

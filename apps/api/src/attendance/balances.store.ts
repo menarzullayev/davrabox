@@ -1,0 +1,160 @@
+import type { PoolClient } from 'pg';
+import { ATTENDANCE_TIME_ZONE, localTime } from './schedule.js';
+import { accrualsDue, countLeaveDays, expiriesDue, leaveDayOf, round2, type AccrualMode, type BalanceRule, type LeaveUnit } from './balances.js';
+import { loadPlans } from './shifts.store.js';
+
+type Row = Record<string, any>;
+const ORG = "nullif(current_setting('app.current_org', true), '')::uuid";
+
+export interface TrackedType extends BalanceRule {
+  id: string;
+  name: string;
+}
+const toType = (r: Row): TrackedType => ({
+  id: r.id,
+  name: r.name,
+  quotaDays: Number(r.quota_days),
+  unit: r.unit as LeaveUnit,
+  accrual: r.accrual as AccrualMode,
+  carryOverCap: r.carry_over_cap === null ? null : Number(r.carry_over_cap),
+  fromYear: r.balance_from_year ?? 2000,
+});
+
+/** The absence types that keep a balance (RLS limits them to the organization). */
+export async function trackedTypes(c: PoolClient, ids?: string[]): Promise<TrackedType[]> {
+  const r = await c.query('SELECT id, name, quota_days, unit, accrual, carry_over_cap, balance_from_year FROM attendance_absence_types WHERE tracks_balance AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[])) ORDER BY lower(name)', [ids ?? null]);
+  return r.rows.map(toType);
+}
+
+/**
+ * Writes the accruals and year-end expiries owed up to `today` for the given employees. Idempotent: every row has a unique period key,
+ * so repeated or racing calls add nothing twice. Called by every balance read (no daily job to miss a day). Past entries are never
+ * rewritten: a changed quota or start date applies from the next period on; an admin corrects history with an adjustment.
+ */
+export async function syncBalances(c: PoolClient, employeeIds: string[], today: string): Promise<void> {
+  if (!employeeIds.length) return;
+  const types = await trackedTypes(c);
+  if (!types.length) return;
+  const emps = (await c.query(`SELECT id, COALESCE(hired_on, (created_at AT TIME ZONE '${ATTENDANCE_TIME_ZONE}')::date)::text AS start FROM attendance_employees WHERE id = ANY($1::uuid[])`, [employeeIds])).rows as Row[];
+  const led = (await c.query('SELECT employee_id, absence_type_id, kind, year, period, days FROM attendance_balance_entries WHERE employee_id = ANY($1::uuid[])', [employeeIds])).rows as Row[];
+  const rows: Array<[string, string, string, number, number, string]> = []; // employee, type, kind, days, year, period
+  for (const e of emps) {
+    for (const t of types) {
+      const mine = led.filter((x) => x.employee_id === e.id && x.absence_type_id === t.id);
+      const have = new Set(mine.filter((x) => x.period !== null).map((x) => `${x.kind}|${x.period}`));
+      const net = new Map<number, number>();
+      const add = (y: number, d: number) => net.set(y, round2((net.get(y) ?? 0) + d));
+      for (const x of mine) add(x.year, Number(x.days));
+      for (const a of accrualsDue(t, e.start, today)) {
+        if (have.has(`accrual|${a.period}`)) continue;
+        rows.push([e.id, t.id, 'accrual', a.days, a.year, a.period]);
+        add(a.year, a.days);
+      }
+      const expired = new Set<number>(mine.filter((x) => x.kind === 'expiry').map((x) => x.year as number));
+      for (const x of expiriesDue(t, net, expired, Number(today.slice(0, 4)))) rows.push([e.id, t.id, 'expiry', -x.days, x.year, String(x.year)]);
+    }
+  }
+  if (!rows.length) return;
+  await c.query(
+    `INSERT INTO attendance_balance_entries (org_id, employee_id, absence_type_id, kind, days, year, period)
+     SELECT ${ORG}, e, t, k, d, y, p FROM unnest($1::uuid[], $2::uuid[], $3::text[], $4::numeric[], $5::int[], $6::text[]) AS u(e, t, k, d, y, p)
+     ON CONFLICT DO NOTHING`,
+    [0, 1, 2, 3, 4, 5].map((i) => rows.map((r) => r[i])),
+  );
+}
+
+export interface BalanceSummary {
+  employeeId: string;
+  typeId: string;
+  /** The ledger total: what can still be taken (negative = over). */
+  balance: number;
+  /** Net of earlier years (carry-over after expiry). */
+  carriedIn: number;
+  accrued: number;
+  adjusted: number;
+  used: number;
+  /** Days of the employee's pending requests of the type. */
+  pending: number;
+}
+
+/** Per employee and tracked type: totals of the ledger and the days still waiting for approval. Call syncBalances first. */
+export async function summaries(c: PoolClient, employeeIds: string[], year: number): Promise<BalanceSummary[]> {
+  if (!employeeIds.length) return [];
+  const sums = (await c.query(
+    `SELECT employee_id, absence_type_id, sum(days) AS balance,
+            coalesce(sum(days) FILTER (WHERE year < $2), 0) AS carried,
+            coalesce(sum(days) FILTER (WHERE kind = 'accrual' AND year = $2), 0) AS accrued,
+            coalesce(sum(days) FILTER (WHERE kind = 'adjustment' AND year = $2), 0) AS adjusted,
+            coalesce(-sum(days) FILTER (WHERE kind = 'deduction' AND year = $2), 0) AS used
+       FROM attendance_balance_entries WHERE employee_id = ANY($1::uuid[]) GROUP BY employee_id, absence_type_id`,
+    [employeeIds, year],
+  )).rows as Row[];
+  const types = await trackedTypes(c);
+  const pend = (await c.query("SELECT employee_id, absence_type_id, from_at, to_at FROM attendance_requests WHERE type = 'absence' AND state = 'pending' AND employee_id = ANY($1::uuid[]) AND absence_type_id = ANY($2::uuid[])", [employeeIds, types.map((t) => t.id)])).rows as Row[];
+  const unit = new Map(types.map((t) => [t.id, t.unit]));
+  const pendDays = await requestDays(c, pend.map((p) => ({ employeeId: p.employee_id, unit: unit.get(p.absence_type_id)!, fromAt: p.from_at, toAt: p.to_at })));
+  const out: BalanceSummary[] = [];
+  for (const id of employeeIds) {
+    for (const t of types) {
+      const s = sums.find((x) => x.employee_id === id && x.absence_type_id === t.id);
+      let pending = 0;
+      pend.forEach((p, i) => {
+        if (p.employee_id === id && p.absence_type_id === t.id) pending += pendDays[i]!;
+      });
+      out.push({ employeeId: id, typeId: t.id, balance: round2(Number(s?.balance ?? 0)), carriedIn: round2(Number(s?.carried ?? 0)), accrued: round2(Number(s?.accrued ?? 0)), adjusted: round2(Number(s?.adjusted ?? 0)), used: round2(Number(s?.used ?? 0)), pending });
+    }
+  }
+  return out;
+}
+
+/** The deducted days of each request (the counting rule of balances.ts over the employee's day plans); one load of plans for all. */
+export async function requestDays(c: PoolClient, items: Array<{ employeeId: string; unit: LeaveUnit; fromAt: Date; toAt: Date }>): Promise<number[]> {
+  if (!items.length) return [];
+  const ids = [...new Set(items.map((i) => i.employeeId))];
+  const emps = (await c.query('SELECT id, schedule_id, department_id FROM attendance_employees WHERE id = ANY($1::uuid[])', [ids])).rows.map((r: Row) => ({ id: r.id as string, scheduleId: r.schedule_id as string | null, departmentId: r.department_id as string | null }));
+  const spans = items.map((i) => [localTime(i.fromAt).date, localTime(i.toAt).date] as const);
+  const book = await loadPlans(c, emps, spans.reduce((m, s) => (s[0] < m ? s[0] : m), spans[0]![0]), spans.reduce((m, s) => (s[1] > m ? s[1] : m), spans[0]![1]));
+  return items.map((i, k) => countLeaveDays(spans[k]![0], spans[k]![1], i.unit, (d) => leaveDayOf(book.plan(i.employeeId, d))));
+}
+
+/** Deducts the days of an approved request from the ledger (once per request, whatever the retries). Returns the days, or null when the type keeps no balance. */
+export async function deductForApproval(c: PoolClient, actorId: string, r: { id: string; employeeId: string; absenceTypeId: string | null; fromAt: Date; toAt: Date }): Promise<number | null> {
+  if (!r.absenceTypeId) return null;
+  const t = (await trackedTypes(c, [r.absenceTypeId]))[0];
+  if (!t) return null;
+  const days = (await requestDays(c, [{ employeeId: r.employeeId, unit: t.unit, fromAt: r.fromAt, toAt: r.toAt }]))[0]!;
+  await c.query(
+    `INSERT INTO attendance_balance_entries (org_id, employee_id, absence_type_id, kind, days, year, request_id, created_by)
+     VALUES (${ORG}, $1, $2, 'deduction', $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+    [r.employeeId, t.id, -days, Number(localTime(r.fromAt).date.slice(0, 4)), r.id, actorId],
+  );
+  return days;
+}
+
+export interface RequestBalance {
+  typeId: string;
+  unit: LeaveUnit;
+  days: number;
+  balance: number;
+  /** Days the request would take beyond the balance (0 when it fits). */
+  over: number;
+}
+
+/** For the pending absence requests of balance-tracked types among `rows`: the days, the balance now and how far over it would go. */
+export async function pendingWarnings(c: PoolClient, rows: Row[], today: string): Promise<Map<string, RequestBalance>> {
+  const out = new Map<string, RequestBalance>();
+  const open = rows.filter((x) => x.type === 'absence' && x.state === 'pending' && x.absence_type_id);
+  if (!open.length) return out;
+  const types = new Map((await trackedTypes(c, [...new Set(open.map((x) => x.absence_type_id as string))])).map((t) => [t.id, t]));
+  const mine = open.filter((x) => types.has(x.absence_type_id));
+  if (!mine.length) return out;
+  const empIds = [...new Set(mine.map((x) => x.employee_id as string))];
+  await syncBalances(c, empIds, today);
+  const sums = await summaries(c, empIds, Number(today.slice(0, 4)));
+  const days = await requestDays(c, mine.map((x) => ({ employeeId: x.employee_id, unit: types.get(x.absence_type_id)!.unit, fromAt: x.from_at, toAt: x.to_at })));
+  mine.forEach((x, i) => {
+    const balance = sums.find((s) => s.employeeId === x.employee_id && s.typeId === x.absence_type_id)?.balance ?? 0;
+    out.set(x.id, { typeId: x.absence_type_id, unit: types.get(x.absence_type_id)!.unit, days: days[i]!, balance, over: round2(Math.max(0, days[i]! - balance)) });
+  });
+  return out;
+}

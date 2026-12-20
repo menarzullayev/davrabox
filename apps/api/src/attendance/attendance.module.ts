@@ -7,6 +7,8 @@ import { KeyResolver } from '../byok/key-resolver.js';
 import { RateLimitService } from '../rate-limit/service.js';
 import { ATTENDANCE, AttendanceController } from './attendance.controller.js';
 import { AttendanceService } from './attendance.service.js';
+import { BALANCES, BalancesController } from './balances.controller.js';
+import { BalancesService } from './balances.service.js';
 import { CHECKIN, CLIENT_IP, CheckinController } from './checkin.controller.js';
 import { CheckinService } from './checkin.service.js';
 import { FaceClient } from './face-client.js';
@@ -71,12 +73,13 @@ export class UnclosedLifecycle implements OnApplicationBootstrap, OnApplicationS
   }
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController, ShiftsController];
+export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController, ShiftsController, BalancesController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
   { provide: KIOSK, useFactory: (pool: Pool, rate: RateLimitService) => createKioskService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
   { provide: SHIFTS, useFactory: (pool: Pool) => new ShiftsService(pool), inject: [POOL] },
+  { provide: BALANCES, useFactory: (pool: Pool) => new BalancesService(pool), inject: [POOL] },
   { provide: HR, useFactory: (pool: Pool) => new HrService(pool), inject: [POOL] },
   {
     provide: UNCLOSED_JOB,

@@ -1,5 +1,6 @@
 import { errorDetail, json, request } from '../http';
 import type { Lang } from '../i18n';
+import type { LedgerEntry, TeamBalances } from '../attendance/hrApi';
 import type { ApiKeyScope, DeliveryStatus, WebhookEvent } from './integrations-helpers';
 
 export type Role = 'org_admin' | 'member';
@@ -350,7 +351,15 @@ export interface AttSchedule {
   graceMinutes: number;
 }
 export type AttScheduleInput = Omit<AttSchedule, 'id'>;
-export interface AttAbsenceType {
+/** The leave-balance rule of an absence type (carryOverCap null = unlimited, 0 = none). */
+export interface AttAbsenceRule {
+  tracksBalance: boolean;
+  quotaDays: number;
+  unit: 'calendar' | 'working';
+  accrual: 'monthly' | 'upfront';
+  carryOverCap: number | null;
+}
+export interface AttAbsenceType extends Partial<AttAbsenceRule> {
   id: string;
   name: string;
   paid: boolean;
@@ -418,8 +427,13 @@ export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?
     deleteSchedule: (id: string) => call<{ ok: true }>(`/schedules/${enc(id)}`, { method: 'DELETE' }),
     assignDepartment: (departmentId: string, scheduleId: string | null) => call<{ departmentId: string; scheduleId: string | null }>(`/department-schedules/${enc(departmentId)}`, { method: 'PUT', body: { scheduleId } }),
     listAbsenceTypes: () => call<{ items: AttAbsenceType[] }>('/absence-types'),
-    createAbsenceType: (name: string, paid: boolean) => call<AttAbsenceType>('/absence-types', { method: 'POST', body: { name, paid } }),
-    updateAbsenceType: (id: string, name: string, paid: boolean) => call<AttAbsenceType>(`/absence-types/${enc(id)}`, { method: 'PUT', body: { name, paid } }),
+    createAbsenceType: (name: string, paid: boolean, rule?: Partial<AttAbsenceRule>) => call<AttAbsenceType>('/absence-types', { method: 'POST', body: { name, paid, ...rule } }),
+    updateAbsenceType: (id: string, name: string, paid: boolean, rule?: Partial<AttAbsenceRule>) => call<AttAbsenceType>(`/absence-types/${enc(id)}`, { method: 'PUT', body: { name, paid, ...rule } }),
+    /** Everyone's leave balances (an administrator sees all) and one employee's ledger; these paths are shared with the HR tab. */
+    balancesTeam: () => json<TeamBalances>('/v1/attendance/balances/team', { token: getToken, fetchFn }),
+    balanceLedger: (employeeId: string, absenceTypeId: string) => json<{ items: LedgerEntry[] }>(`/v1/attendance/balances/ledger${buildQuery({ absenceTypeId, employeeId })}`, { token: getToken, fetchFn }),
+    adjustBalance: (b: { employeeId: string; absenceTypeId: string; days: number; note: string }) => call<{ id: string; balance: number }>('/balances/adjustments', { method: 'POST', body: b }),
+    setHiredOn: (employeeId: string, hiredOn: string | null) => call<{ employeeId: string; hiredOn: string | null }>(`/balances/employees/${enc(employeeId)}/hired-on`, { method: 'PUT', body: { hiredOn } }),
     deleteAbsenceType: (id: string) => call<{ ok: true }>(`/absence-types/${enc(id)}`, { method: 'DELETE' }),
     listManagers: () => call<{ items: Array<{ departmentId: string; userId: string; name: string }> }>('/department-managers'),
     addManager: (departmentId: string, userId: string) => call<{ departmentId: string; userId: string }>('/department-managers', { method: 'POST', body: { departmentId, userId } }),
