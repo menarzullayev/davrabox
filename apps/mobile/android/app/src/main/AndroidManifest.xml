@@ -31,6 +31,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${davraHost}" android:pathPrefix="/app" />
+                <!-- Invite links: https://<host>/j/<code>[#k=key] -->
+                <data android:scheme="https" android:host="${davraHost}" android:pathPrefix="/j/" />
             </intent-filter>
 
         </activity>
@@ -64,6 +66,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Saving files to Downloads: MediaStore needs no permission on Android 10+; only 8-9 (minSdk 26) need the legacy one. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
