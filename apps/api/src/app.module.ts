@@ -116,7 +116,12 @@ export const CONFIG = Symbol('CONFIG');
       }),
       inject: [SETTINGS_SVC, NOTIFIER],
     },
-    { provide: HISTORY, useFactory: (pool: Pool, rate: RateLimitService) => new HistoryService(pool, rate.limiter({ name: 'history', max: 1200, windowMs: 60_000 })), inject: [POOL, RateLimitService] },
+    {
+      provide: HISTORY,
+      useFactory: (pool: Pool, rate: RateLimitService, settings: SettingsService) =>
+        new HistoryService(pool, rate.limiter({ name: 'history', max: 1200, windowMs: 60_000 }), (orgId, hostUserId) => settings.effectiveFor(orgId, hostUserId)),
+      inject: [POOL, RateLimitService, SETTINGS_SVC],
+    },
     { provide: HISTORY_JOB, useFactory: (pool: Pool) => new HistoryRetentionJob(pool), inject: [POOL] },
     HistoryLifecycle,
     { provide: PROFILE, useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ProfileService(pool, cfg, rate), inject: [POOL, CONFIG, RateLimitService] },

@@ -1,5 +1,8 @@
 import type { Pool } from 'pg';
+import { z } from 'zod';
 import { withTenant } from '../db/tenant.js';
+import type { Effective } from '../settings/catalog.js';
+import { roomPolicy } from './meeting-policy.js';
 import type { RateLimiter } from '../rate-limit/limiter.js';
 import { MeetingError } from './meetings.service.js';
 
@@ -34,11 +37,39 @@ export interface HistoryItem {
 export const HISTORY_MAX_PER_MEETING = 20_000;
 export const HISTORY_PAGE = 5_000;
 
+// What the browser writes for a plain (not encrypted) chat line: the signal of the data channel (web/src/signals.ts). The
+// sender's name is never part of it; an old client may still send `n`, which is ignored on read.
+const msgId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const chatPayloadSchema = z
+  .object({
+    s: z.union([
+      z.object({ t: z.literal('chat'), text: z.string().min(1).max(1000), i: msgId.optional() }).strict(),
+      z.object({ t: z.literal('file'), id: msgId, name: z.string().min(1).max(200), size: z.number().int().min(1).max(25 * 1024 * 1024), i: msgId.optional() }).strict(),
+    ]),
+    n: z.string().max(120).optional(),
+  })
+  .strict();
+
+/** The shape of a plain chat item, or null when it is not one the browser would write. */
+function parseChatItem(payload: string): { file: boolean } | null {
+  try {
+    const r = chatPayloadSchema.safeParse(JSON.parse(payload));
+    return r.success ? { file: r.data.s.t === 'file' } : null;
+  } catch {
+    return null;
+  }
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE_RE = /^\d{11,12}$/;
 
 export class HistoryService {
-  constructor(private readonly pool: Pool, private readonly limiter: RateLimiter) {}
+  /** `hostSettings`: the host's effective settings (the room policy); without it chat is unrestricted (tests of other areas). */
+  constructor(
+    private readonly pool: Pool,
+    private readonly limiter: RateLimiter,
+    private readonly hostSettings?: (orgId: string, hostUserId: string) => Promise<Effective>,
+  ) {}
 
   /** A member: the meeting is found by its code inside the member's organization. */
   async addForMember(orgId: string, userId: string, role: string, code: string, input: HistoryInput): Promise<{ id: string }> {
@@ -86,6 +117,7 @@ export class HistoryService {
     if (snapshot && !manager) throw new MeetingError(403, 'only the host side keeps polls and the whiteboard');
     if (!(await this.limiter.hit(identity)).allowed) throw new MeetingError(429, 'too many requests');
     if ((input.kind === 'private') !== (input.to !== undefined)) throw new MeetingError(400, 'invalid input');
+    if (input.kind === 'chat' || input.kind === 'private') await this.checkChat(orgId, meetingId, input, manager);
     return withTenant(this.pool, orgId, async (c) => {
       const m = await c.query('SELECT ended_at, cancelled_at FROM meetings WHERE id = $1', [meetingId]);
       const row = m.rows[0] as { ended_at: Date | null; cancelled_at: Date | null } | undefined;
@@ -101,6 +133,43 @@ export class HistoryService {
       );
       return { id: (r.rows[0] as { id: string }).id };
     });
+  }
+
+  /**
+   * The room policy applied to what is written, the same rules the browser applies to what it receives (web/src/call/policy.ts
+   * `accepts`): the host side always writes; others need chat on ("host only" lets them write only privately to the host
+   * side), private chat for a private item to another participant, and file sending (never in an encrypted meeting) for a file.
+   * Encrypted items are opaque: only their kind and recipient are checked.
+   */
+  private async checkChat(orgId: string, meetingId: string, input: HistoryInput, manager: boolean): Promise<void> {
+    const file = input.enc === true ? false : (() => {
+      const shape = parseChatItem(input.payload);
+      if (!shape) throw new MeetingError(400, 'invalid input');
+      return shape.file;
+    })();
+    const m = await withTenant(this.pool, orgId, async (c) => {
+      const r = await c.query('SELECT host_user_id, e2ee FROM meetings WHERE id = $1', [meetingId]);
+      const row = r.rows[0] as { host_user_id: string; e2ee: boolean } | undefined;
+      if (!row) return null;
+      let toManager = false;
+      if (input.to && UUID_RE.test(input.to)) {
+        const t = await c.query(
+          `SELECT (u.id = $2 OR u.role = 'org_admin' OR EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = $1 AND ch.user_id = u.id)) AS manager FROM users u WHERE u.id = $3`,
+          [meetingId, row.host_user_id, input.to],
+        );
+        toManager = (t.rows[0] as { manager: boolean } | undefined)?.manager === true;
+      }
+      return { ...row, toManager };
+    });
+    if (!m) throw new MeetingError(404, 'not found');
+    if (file && m.e2ee) throw new MeetingError(403, 'files are not sent in an encrypted meeting', { code: 'files_off' });
+    if (manager || !this.hostSettings) return;
+    const p = roomPolicy(await this.hostSettings(orgId, m.host_user_id));
+    if (file && !p.fileSending) throw new MeetingError(403, 'file sending is turned off in this meeting', { code: 'files_off' });
+    if (p.chat === 'off') throw new MeetingError(403, 'chat is turned off in this meeting', { code: 'chat_off' });
+    if (input.kind === 'chat' ? p.chat !== 'everyone' : !m.toManager && !(p.chat === 'everyone' && p.privateChat)) {
+      throw new MeetingError(403, input.kind === 'chat' ? 'chat is for the host side only in this meeting' : 'private chat is turned off in this meeting', { code: input.kind === 'chat' ? 'chat_host_only' : 'private_off' });
+    }
   }
 
   private async list(orgId: string, meetingId: string, identity: string): Promise<{ items: HistoryItem[] }> {

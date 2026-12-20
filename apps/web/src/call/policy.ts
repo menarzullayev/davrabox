@@ -1,6 +1,7 @@
 // The meeting's rules from the host's "My settings", written into the room metadata by the server only (participants cannot
-// change room metadata). Every client applies them to what it RECEIVES, so a modified client cannot get around them; LiveKit
-// grants cover what LiveKit can enforce itself (screen sharing).
+// change room metadata). Every client applies them to what it RECEIVES, so a modified sender cannot get around them on screen;
+// the call history API applies the chat rules again when a line is stored, and LiveKit grants cover what LiveKit can enforce
+// itself (screen sharing).
 export interface RoomPolicy {
   chat: 'off' | 'host' | 'everyone';
   privateChat: boolean;
