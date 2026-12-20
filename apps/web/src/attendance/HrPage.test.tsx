@@ -51,15 +51,15 @@ const show = (access: HrAccess | null, hr = hrClient(), checkin = checkinClient(
 
 describe('tab visibility by role', () => {
   it('maps the API role to the tabs: employees check in and see their own; managers get Team; administrators get Team and Today overview', () => {
-    expect(tabsFor(employee)).toEqual(['checkin', 'history', 'requests']);
-    expect(tabsFor(manager)).toEqual(['team']);
-    expect(tabsFor(admin)).toEqual(['team', 'dashboard']);
-    expect(tabsFor({ ...employee, isManager: true })).toEqual(['checkin', 'history', 'requests', 'team']);
+    expect(tabsFor(employee)).toEqual(['checkin', 'history', 'requests', 'schedule']);
+    expect(tabsFor(manager)).toEqual(['team', 'roster']);
+    expect(tabsFor(admin)).toEqual(['team', 'roster', 'setup', 'dashboard']);
+    expect(tabsFor({ ...employee, isManager: true })).toEqual(['checkin', 'history', 'requests', 'schedule', 'team', 'roster']);
     expect(tabsFor(none)).toEqual([]);
   });
   it('renders only those tabs, and a "not set up" text for nobody', () => {
     show(employee);
-    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Check in', 'My history', 'Requests']);
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Check in', 'My history', 'Requests', 'My schedule']);
     cleanup();
     show(none);
     expect(screen.queryByRole('tab')).toBeNull();
@@ -192,5 +192,32 @@ describe('unclosed-day notices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(hr.readNotice).toHaveBeenCalledWith('n1'));
     expect(screen.queryByText(/On 2026-12-15/)).toBeNull();
+  });
+});
+
+describe('roster notices and tabs', () => {
+  it('words the roster-change and swap notices, and an employee reaches My schedule', async () => {
+    const hr = hrClient({
+      notices: vi.fn(async () => ({ items: [{ id: 'n2', kind: 'roster_change', day: '2026-12-15' }, { id: 'n3', kind: 'swap', day: '2026-12-21' }] })),
+      myPlan: vi.fn(async () => ({ from: '2026-12-01', to: '2026-12-31', days: [] })),
+      swaps: vi.fn(async () => ({ items: [] })),
+      swapColleagues: vi.fn(async () => ({ items: [] })),
+    });
+    show(employee, hr);
+    expect(await screen.findByText(/Your shift roster was changed/)).toBeTruthy();
+    expect(screen.getByText('Your shift swap for 2026-12-21 was approved.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'My schedule' }));
+    expect(await screen.findByTestId('my-roster')).toBeTruthy();
+    expect(await screen.findByTestId('swaps-view')).toBeTruthy();
+  });
+  it('a manager gets the swap approvals under Team and the roster tab; an administrator also Shift setup', async () => {
+    const hr = hrClient({ swaps: vi.fn(async () => ({ items: [] })), roster: vi.fn(async () => ({ month: '2026-12', departments: [], published: false, publications: [], holidays: [], employees: [] })), shiftTypes: vi.fn(async () => ({ items: [] })), patterns: vi.fn(async () => ({ items: [] })) });
+    show(manager, hr);
+    expect(await screen.findByTestId('swap-approvals')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Shift roster' }));
+    expect(await screen.findByTestId('roster-view')).toBeTruthy();
+    cleanup();
+    show(admin, hr);
+    expect(screen.getByRole('tab', { name: 'Shift setup' })).toBeTruthy();
   });
 });

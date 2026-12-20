@@ -5,13 +5,14 @@ import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
 import type { HrAccess, HrClient, Notice } from './hrApi';
 import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrViews';
+import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 
-type Tab = 'checkin' | 'history' | 'requests' | 'team' | 'dashboard';
-const LABEL: Record<Tab, Key> = { checkin: 'hrTabCheckin', history: 'hrTabHistory', requests: 'hrTabRequests', team: 'hrTabTeam', dashboard: 'hrTabDashboard' };
+type Tab = 'checkin' | 'history' | 'requests' | 'schedule' | 'team' | 'roster' | 'setup' | 'dashboard';
+const LABEL: Record<Tab, Key> = { checkin: 'hrTabCheckin', history: 'hrTabHistory', requests: 'hrTabRequests', schedule: 'roTabSchedule', team: 'hrTabTeam', roster: 'roTabRoster', setup: 'roTabSetup', dashboard: 'hrTabDashboard' };
 
 /** The tabs a person gets: employees check in and see their own days and requests; managers decide; administrators see today. */
 export function tabsFor(a: HrAccess): Tab[] {
-  return [...(a.isEmployee ? (['checkin', 'history', 'requests'] as const) : []), ...(a.isManager || a.isAdmin ? (['team'] as const) : []), ...(a.isAdmin ? (['dashboard'] as const) : [])];
+  return [...(a.isEmployee ? (['checkin', 'history', 'requests', 'schedule'] as const) : []), ...(a.isManager || a.isAdmin ? (['team', 'roster'] as const) : []), ...(a.isAdmin ? (['setup', 'dashboard'] as const) : [])];
 }
 
 /** Unclosed-day reminders: shown until the person dismisses them. */
@@ -32,7 +33,7 @@ function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
             void client.readNotice(n.id).catch(() => undefined);
           }}
         >
-          {t(lang, 'hrNoticeUnclosed').replace('{day}', n.day)}
+          {t(lang, n.kind === 'roster_change' ? 'hrNoticeRoster' : n.kind === 'swap' ? 'hrNoticeSwap' : 'hrNoticeUnclosed').replace('{day}', n.day)}
         </Alert>
       ))}
     </>
@@ -45,9 +46,15 @@ export function HrPage({ lang, access, hr, checkin }: { lang: Lang; access: HrAc
   const [tab, setTab] = useState<Tab | null>(null);
   const current = tab && tabs.includes(tab) ? tab : tabs[0];
   const panel = (id: Tab) =>
-    id === 'checkin' ? <CheckInPanel client={checkin} lang={lang} /> : id === 'history' ? <HistoryView client={hr} lang={lang} /> : id === 'requests' ? <RequestsView client={hr} lang={lang} /> : id === 'team' ? (
+    id === 'checkin' ? <CheckInPanel client={checkin} lang={lang} /> : id === 'history' ? <HistoryView client={hr} lang={lang} /> : id === 'requests' ? <RequestsView client={hr} lang={lang} /> : id === 'schedule' ? (
+      <div className="adm-stack">
+        <MyRoster client={hr} lang={lang} />
+        <SwapsView client={hr} lang={lang} />
+      </div>
+    ) : id === 'roster' ? <RosterView client={hr} lang={lang} isAdmin={access?.isAdmin === true} /> : id === 'setup' ? <RosterSetup client={hr} lang={lang} /> : id === 'team' ? (
       <div className="adm-stack">
         <ApprovalsView client={hr} lang={lang} />
+        <SwapApprovals client={hr} lang={lang} />
         {access?.isManager && <TodayOverview client={hr} lang={lang} />}
       </div>
     ) : <TodayOverview client={hr} lang={lang} />;

@@ -1,9 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpException, Inject, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpException, Inject, Param, Post, Put, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import type { IncomingMessage } from 'node:http';
 import { z } from 'zod';
 import { AuthGuard, type AuthedUser } from '../auth/auth.guard.js';
+import { readCapped } from './attendance.controller.js';
 import { AttendanceError } from './attendance.service.js';
-import { holidaySchema, monthSchema, shiftAssignmentSchema, shiftAssignmentUpdateSchema, shiftOverrideSchema, shiftPatternSchema, shiftQuerySchemas as q, shiftSettingsSchema, shiftTypeSchema } from './schemas.js';
+import { MAX_ROSTER_FILE_BYTES } from './roster-xlsx.js';
+import { holidaySchema, monthSchema, rosterImportQuery, shiftAssignmentSchema, shiftAssignmentUpdateSchema, shiftOverrideSchema, shiftPatternSchema, shiftQuerySchemas as q, shiftSettingsSchema, shiftTypeSchema } from './schemas.js';
 import { ShiftsService } from './shifts.service.js';
 
 export const SHIFTS = Symbol('SHIFTS');
@@ -150,5 +153,23 @@ export class ShiftsController {
   myPlan(@Req() req: Request, @Query() query: unknown) {
     const p = parse(q.range, query);
     return wrap(this.svc.myPlan(req.user, p.from, p.to));
+  }
+
+  /** The month grid as an .xlsx template (named roster-export, not roster/export, which roster/:month would take). */
+  @Get('roster-export')
+  async exportRoster(@Req() req: Request, @Query() query: unknown, @Res({ passthrough: true }) res: Response) {
+    const p = parse(q.month, query);
+    const body = await wrap(this.svc.exportRoster(req.user, p.month, p.departmentId));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(body, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: `attachment; filename="roster-${p.month}.xlsx"` });
+  }
+
+  /** The body is the .xlsx file sent as application/octet-stream (capped). A file with errors answers 200 { applied: false, errors } and changes nothing. */
+  @Post('roster-import')
+  @HttpCode(200)
+  importRoster(@Req() req: Request, @Query() query: unknown) {
+    const p = parse(rosterImportQuery, query);
+    return wrap(readCapped(req, MAX_ROSTER_FILE_BYTES, 'file').then((file) => this.svc.importRoster(req.user, p.month, p.departmentId, file)));
   }
 }

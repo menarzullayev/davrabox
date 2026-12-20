@@ -341,3 +341,14 @@
 .adm .pol-card .sec-lead { margin-bottom: var(--space-4); }
 .adm .pol-form--one { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
 .adm .pol-form--one > .pol-col { grid-column: 1; }
+
+/* Roster grid (HR tab, rendered inside .adm): horizontal scroll at 320 px, first column stays in view. */
+.adm .ro-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; }
+.adm .ro-scroll { overflow-x: auto; max-inline-size: 100%; border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
+.adm .ro-scroll:focus-visible { outline: var(--space-1) solid var(--accent); outline-offset: var(--space-1); }
+.adm table.ro-grid { min-width: 0; inline-size: max-content; }
+.adm table.ro-grid th, .adm table.ro-grid td { min-width: 0; padding: var(--space-1) var(--space-2); text-align: center; white-space: nowrap; }
+.adm table.ro-grid th[scope="row"] { position: sticky; inset-inline-start: 0; text-align: start; background: var(--surface-2); text-transform: none; font-size: var(--text-sm); z-index: 1; }
+.adm .ro-cell { min-inline-size: 3.5rem; }
+.adm .ro-off { color: var(--text-muted); }
+.adm .ro-holiday { background: color-mix(in srgb, var(--accent) 12%, transparent); }

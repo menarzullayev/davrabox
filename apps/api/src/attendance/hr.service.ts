@@ -273,7 +273,7 @@ export class HrService {
   notices(a: AuthedUser) {
     return withTenant(this.pool, a.orgId, async (c) => {
       const r = await c.query('SELECT id, kind, day::text AS day, created_at FROM attendance_notices WHERE user_id = $1 AND read_at IS NULL ORDER BY day DESC LIMIT 30', [a.userId]);
-      return { items: r.rows.map((x: Row) => ({ id: x.id as string, kind: x.kind as 'unclosed', day: x.day as string, createdAt: (x.created_at as Date).toISOString() })) };
+      return { items: r.rows.map((x: Row) => ({ id: x.id as string, kind: x.kind as 'unclosed' | 'roster_change' | 'swap', day: x.day as string, createdAt: (x.created_at as Date).toISOString() })) };
     });
   }
 
