@@ -6,7 +6,7 @@ only a behavioural reference. Security findings are kept outside this public rep
 
 **Status:** IMPLEMENTED, PARTIAL, BROKEN (reproduced defect), MISSING (no code and no design for it found), NOT_PLANNED
 (not in the plan), UNKNOWN. **Verification:** CODE (read in source), TEST (automated test: CI on the audit commit, or the
-browser e2e suites, last recorded run 2026-11-24 on an older commit, see `docs/PROGRESS.md`), RUNTIME (observed on a running
+browser e2e suites, last recorded run 2026-11-24 on an older commit, see `docs/archive/PROGRESS-2026-11.md`), RUNTIME (observed on a running
 system: the staging2 end-to-end run of 2026-12-02 on davrabox.bugvector.uz, or a local probe), NOT_VERIFIED.
 **Owner:** A DavraBox code, B LiveKit configuration/integration, C infrastructure/external setup, D third-party behaviour.
 
@@ -43,7 +43,7 @@ Waiting-room defaults and caption plans could not be confirmed on an official pa
 | 12 | Raise hand, reactions | IMPLEMENTED | TEST | e2e `chat`, `incall` | A | - |
 | 13 | Host controls: mute, camera off, remove, lock, co-host, permissions | IMPLEMENTED | TEST | e2e `hostcontrols`, `cohost`; LiveKit grants in `meetings.service.ts:777-785` | A, B | Alternative host (Zoom) is NOT_PLANNED. Browser tokens no longer carry LiveKit admin rights (SEC-001, fixed in PR #148). |
 | 14 | A removed participant cannot rejoin | IMPLEMENTED | TEST, RUNTIME | member bans (`meeting_bans`), guest bans by address hash (`meetings.service.ts:523`) | A | The guest ban covers everyone behind the same public address: see BUG_REGISTER R-001. |
-| 15 | Public and private chat | IMPLEMENTED | TEST | e2e `chat` | A | No history for late joiners by design; a client can label a public message "private" (label only), see `docs/PROGRESS.md`. |
+| 15 | Public and private chat | IMPLEMENTED | TEST | e2e `chat` | A | No history for late joiners by design; a client can label a public message "private" (label only), see `docs/archive/PROGRESS-2026-11.md`. |
 | 16 | File sharing with limits | IMPLEMENTED | TEST | `apps/api/src/files/` (ClamAV, size/type rules); e2e `files` | A | Refused in E2EE meetings by design. |
 | 17 | Email and password, TOTP, passkey | IMPLEMENTED | TEST | Keycloak; e2e `totp`, `passkey`, `signup` | A, D | Email verification after password sign-up was seen missing on 2026-12-02 (BUG_REGISTER R-007). |
 | 18 | Admin 2FA on 100% of admin accounts (plan KPI) | PARTIAL | CODE | switchable (`scripts/keycloak-admin-2fa.mjs`), currently off by the owner's decision (accepted risk) | A | Turn it back on before customers, or keep the recorded acceptance. |

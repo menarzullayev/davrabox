@@ -1,0 +1,13 @@
+# Architecture decision records
+
+Decisions are recorded as numbered records. A changed decision gets a new record that supersedes the old one; the old record
+is not rewritten.
+
+| No. | Decision | Status |
+|---|---|---|
+| [0001](0001-compose-is-the-deployment.md) | Docker Compose is the deployment; Kubernetes artefacts are frozen | Accepted, 2026-12-20 |
+| [0002](0002-no-nats-for-now.md) | No NATS for now; events stay in-process | Accepted, 2026-12-20 |
+| [0003](0003-e2ee-in-stages.md) | End-to-end encryption is delivered in three stages | Accepted, 2026-12-20 |
+| [0004](0004-database-is-the-role-source.md) | The database is the source of truth for a member's role | Accepted, 2026-12-20 |
+| [0005](0005-core-e2e-suites-in-ci.md) | Four core browser end-to-end suites run in CI | Accepted, 2026-12-20 |
+| [0006](0006-launch-timeline-and-pre-launch-list.md) | Launch timeline and mandatory pre-launch list | Accepted, 2026-12-20 |
