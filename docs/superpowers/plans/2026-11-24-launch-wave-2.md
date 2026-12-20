@@ -98,4 +98,4 @@
 
 ## Integration (me, after the four PRs)
 - [ ] Merge in the order S, M, B, E on an integration branch, resolving additive conflicts in `app.module.ts`, `i18n.ts`, `Call.tsx`, `NewMeetingDialog.tsx`; run all unit suites, CI, and the real-stack e2e (including the new `e2ee.e2e.mjs`) before opening the integration PR.
-- [ ] Update `docs/PROGRESS.md` and the local readiness ledger. The landing page stays private until the spec section 10 checks pass; Google Play and certificate purchases remain the user's actions.
+- [ ] Update `docs/STATUS.md` and the local readiness ledger. The landing page stays private until the spec section 10 checks pass; Google Play and certificate purchases remain the user's actions.

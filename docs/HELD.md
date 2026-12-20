@@ -12,7 +12,7 @@
 | Hiring, sales, support, 24/7 on-call | user | none |
 | Figma design system (UI kit, brand identity, logo) | designer/user | design tokens with WCAG-tested light/dark palettes in packages/design-tokens |
 | Wazuh SIEM host (about 4 GB RAM) | user, server | none |
-| Staging cluster, remote repository, ArgoCD | user | Helm chart validated on kind, Terraform validated, ArgoCD manifest written |
+| Staging cluster, remote repository | user | Helm chart validated on kind, Terraform validated; ArgoCD frozen per [ADR 0001](adr/0001-compose-is-the-deployment.md) |
 | Media for participants outside the LAN (UDP/TCP reach to the server or a TURN relay on a public IP) | user: public IP / port forwarding or a small VPS (paid, needs approval) | tunnel carries web + signalling only; TURN is a phase 2 task |
 | Media through TURN end to end, and TURN over TLS on 443 | a Linux host or public IP with media ports reachable, a domain and certificate | TURN enabled and verified up to relay allocation; Helm values for UDP and TLS; firewall-mode switch in the app |
 | Real capacity and quality numbers (100-300 participants per node, KPIs under load) | a separate load-generator machine and a dedicated Linux media server | load test tool exists (apps/loadtest); results so far in PROGRESS.md |

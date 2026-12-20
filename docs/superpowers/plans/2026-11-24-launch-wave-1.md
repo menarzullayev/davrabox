@@ -137,7 +137,7 @@
 ---
 
 ## Integration (me, after all four PRs)
-- [ ] Merge PRs one at a time in the order A, D, C, Cal, resolving `app.module.ts`, `i18n.ts`, `main.tsx` conflicts by keeping every addition; run the full CI and the full e2e suite after each merge; update `docs/PROGRESS.md` and the local readiness ledger.
+- [ ] Merge PRs one at a time in the order A, D, C, Cal, resolving `app.module.ts`, `i18n.ts`, `main.tsx` conflicts by keeping every addition; run the full CI and the full e2e suite after each merge; update `docs/STATUS.md` and the local readiness ledger.
 - [ ] Do not publish the landing page publicly until every capability on it is verified (spec section 10); wave 2 (E2EE, BYOK, Android app, signed desktop) is brainstormed after this merge.
 
 ## Self-review notes

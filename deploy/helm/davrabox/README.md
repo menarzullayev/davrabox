@@ -1,0 +1,1 @@
+> **Frozen, not production-ready: see [docs/adr/0001-compose-is-the-deployment.md](../../../docs/adr/0001-compose-is-the-deployment.md).** The Docker Compose bundle in `deploy/prod` is the supported deployment. This chart is kept for parity work that starts when an on-premise customer needs Kubernetes.

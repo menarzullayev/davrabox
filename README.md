@@ -1,7 +1,10 @@
-# DavraBox
+# SamMeet
 
-Security-first corporate video conferencing platform (web + desktop). Status: early development (phase 1 of 8).
-All rights reserved. See `docs/GOAL.md` for scope and rules, `docs/PROGRESS.md` for current state.
+Security-first corporate video conferencing platform (web, desktop, Android). Public site: sammeet.uz (formerly DavraBox).
+
+**Status (2026-12-20):** staging only, no real users yet. Launch is planned for 2028-2029. The Docker Compose bundle in `deploy/prod` is the only supported deployment.
+Current status: `docs/STATUS.md`. Decisions: `docs/adr/`.
+All rights reserved. See `docs/GOAL.md` for scope and rules.
 
 ## Run the dev stack (Windows + Docker Desktop)
 1. `cp deploy/compose/dev.env.example deploy/compose/dev.env` and fill in values (git-ignored).
@@ -10,10 +13,9 @@ All rights reserved. See `docs/GOAL.md` for scope and rules, `docs/PROGRESS.md` 
 3b. `. scripts/devenv.sh` (exports API/test variables), then `pnpm install`, `pnpm --filter @davrabox/api migrate`
 4. API: `API_PORT=3000 pnpm --filter @davrabox/api start`; web: `pnpm --filter @davrabox/web dev`
 5. Open `https://localhost:8443` (accept the local certificate).
-6. Tests: `pnpm --filter @davrabox/api test`, `pnpm --filter @davrabox/web test`, ``pnpm --filter @davrabox/e2e test` (call, TOTP and admin-2FA suites).
+6. Tests: `pnpm --filter @davrabox/api test`, `pnpm --filter @davrabox/web test`, `pnpm --filter @davrabox/e2e test` (core browser suites: call, guest, E2EE, admin; CI runs them nightly).
 
 ## Staging flow
 A green CI run on `main` publishes `ghcr.io/menarzullayev/davrabox-{api,web}:sha-<commit>` (multi-arch, plus `:main`). Nothing is
 committed back to `main` (it is protected). The compose deployment picks a tag through `DAVRA_TAG` in `deploy/prod/.env`. The Helm
-values in `deploy/helm/davrabox/values-staging.yaml` (read by ArgoCD, `deploy/argocd/application.yaml`) are updated by a normal PR
-when that staging is in use.
+chart, Terraform and ArgoCD files are frozen and not production-ready (`docs/adr/0001-compose-is-the-deployment.md`).
