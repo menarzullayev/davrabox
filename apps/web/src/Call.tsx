@@ -9,7 +9,7 @@ import { copyJoinLink, fullJoinLink } from './home/copyLink';
 import { formatCode } from './home/logic';
 import { fileErrorKey } from './call/fileErrors';
 import { leaveNotice } from './call/disconnect';
-import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, VideoPresets, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
+import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, VideoPresets, type Encryption_Type, type LocalVideoTrack, type Participant, type RemoteParticipant } from 'livekit-client';
 import { t, type Key, type Lang } from './i18n';
 import { ApiError, api, type GuestMode, type JoinedResult } from './api';
 import { MAX_FILE_BYTES, cleanChatText, decode, encode, parseRoomSpotlight, type Reaction, type Signal } from './signals';
@@ -33,6 +33,7 @@ import { LiveMedia } from './call/LiveMedia';
 import { loadLayout, saveLayout } from './call/prefs';
 import type { LayoutMode } from './call/layout';
 import { E2eeGate } from './e2ee/E2eeGate';
+import { isPlaintextInE2ee } from './e2ee/inbound';
 import { loadStoredKey, storeKey } from './e2ee/keys';
 import type { ChatLineView, ManageActions, PanelId, ParticipantView, Quality } from './call/types';
 import { useLocalRecording, type LocalRecError } from './call/local-recording/useLocalRecording';
@@ -326,8 +327,8 @@ export function Call({
       });
     };
     // Data-channel signals: the sender comes from the SFU-verified participant, never from the payload.
-    const onData = (payload: Uint8Array, participant?: RemoteParticipant, _kind?: unknown, topic?: string) => {
-      if (!participant) return;
+    const onData = (payload: Uint8Array, participant?: RemoteParticipant, _kind?: unknown, topic?: string, encryptionType?: Encryption_Type) => {
+      if (!participant || isPlaintextInE2ee(room, encryptionType)) return;
       const sig: Signal | null = decode(payload);
       if (!sig) return;
       const id = participant.identity;

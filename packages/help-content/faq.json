@@ -89,9 +89,9 @@
     {
       "id": "files-chat",
       "cat": "meetings",
-      "uz": { "q": "Chat va fayllar qanday ishlaydi?", "a": "Chatda hammaga yoki bitta odamga yozish mumkin; chat xabarlari saqlanmaydi. Fayllar 25 MB gacha bo‘ladi, zararli dasturga tekshiriladi, shifrlangan holda saqlanadi va 90 kundan keyin o‘chiriladi. Fayllar uchun hisob kerak, mehmonlar fayl ulasha olmaydi.", "k": "chat xabar fayl yuborish hajm 25" },
-      "ru": { "q": "Как работают чат и файлы?", "a": "В чате можно писать всем или одному человеку; сообщения чата не сохраняются. Файлы — до 25 МБ, проверяются на вредоносные программы, хранятся зашифрованными и удаляются через 90 дней. Для файлов нужен аккаунт, гости не могут делиться файлами.", "k": "чат сообщение файл отправить размер 25" },
-      "en": { "q": "How do chat and files work?", "a": "In chat you can write to everyone or to one person; chat messages are not stored. Files can be up to 25 MB, are scanned for malware, stored encrypted and deleted after 90 days. Files need an account; guests cannot share files.", "k": "chat message file send size 25 upload" }
+      "uz": { "q": "Chat va fayllar qanday ishlaydi?", "a": "Chatda hammaga yoki bitta odamga yozish mumkin; chat xabarlari server tomonida 24 soat saqlanadi, so‘ng avtomatik o‘chiriladi. Fayllar 25 MB gacha bo‘ladi, zararli dasturga tekshiriladi, shifrlangan holda saqlanadi va 90 kundan keyin o‘chiriladi. Fayllar uchun hisob kerak, mehmonlar fayl ulasha olmaydi.", "k": "chat xabar fayl yuborish hajm 25" },
+      "ru": { "q": "Как работают чат и файлы?", "a": "В чате можно писать всем или одному человеку; сообщения чата хранятся на сервере 24 часа, затем удаляются автоматически. Файлы — до 25 МБ, проверяются на вредоносные программы, хранятся зашифрованными и удаляются через 90 дней. Для файлов нужен аккаунт, гости не могут делиться файлами.", "k": "чат сообщение файл отправить размер 25" },
+      "en": { "q": "How do chat and files work?", "a": "In chat you can write to everyone or to one person; chat messages are kept on the server for 24 hours, then deleted automatically. Files can be up to 25 MB, are scanned for malware, stored encrypted and deleted after 90 days. Files need an account; guests cannot share files.", "k": "chat message file send size 25 upload" }
     },
     {
       "id": "data-location",
