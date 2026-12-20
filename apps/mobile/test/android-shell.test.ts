@@ -50,9 +50,11 @@ describe('AndroidManifest.xml', () => {
   const manifest = read('android', 'app', 'src', 'main', 'AndroidManifest.xml');
   const permissions = [...manifest.matchAll(/<uses-permission\s+android:name="([^"]+)"/g)].map((m) => m[1]).sort();
 
-  it('declares only the permissions a call needs', () => {
+  it('declares only the permissions a call and the attendance check-in need', () => {
     expect(permissions).toEqual(
       [
+        'android.permission.ACCESS_COARSE_LOCATION',
+        'android.permission.ACCESS_FINE_LOCATION',
         'android.permission.ACCESS_NETWORK_STATE',
         'android.permission.CAMERA',
         'android.permission.INTERNET',
@@ -68,7 +70,7 @@ describe('AndroidManifest.xml', () => {
       ].sort(),
     );
     expect(manifest).toMatch(/WRITE_EXTERNAL_STORAGE"\s+android:maxSdkVersion="28"/);
-    expect(manifest).not.toMatch(/READ_EXTERNAL|LOCATION|CONTACTS|READ_MEDIA|MANAGE_EXTERNAL/);
+    expect(manifest).not.toMatch(/READ_EXTERNAL|BACKGROUND_LOCATION|CONTACTS|READ_MEDIA|MANAGE_EXTERNAL/);
   });
 
   it('forbids cleartext traffic and backups', () => {
@@ -150,7 +152,7 @@ describe('native plugins the web client uses', () => {
   it('registers ThemeBars and PowerSave before the bridge starts', () => {
     const main = java('MainActivity.java');
     const created = main.indexOf('super.onCreate(savedInstanceState)');
-    for (const p of ['ThemeBarsPlugin', 'PowerSavePlugin', 'CallServicePlugin', 'FileSavePlugin']) {
+    for (const p of ['ThemeBarsPlugin', 'PowerSavePlugin', 'CallServicePlugin', 'FileSavePlugin', 'LocationCheckPlugin']) {
       const at = main.indexOf(`registerPlugin(${p}.class)`);
       expect(at, p).toBeGreaterThan(-1);
       expect(at, p).toBeLessThan(created);
@@ -172,6 +174,16 @@ describe('native plugins the web client uses', () => {
     expect(service).toContain('FOREGROUND_SERVICE_TYPE_CAMERA');
     expect(service).toMatch(/if \(grantedTypes\(c\) == 0\) return;/); // never asks Android to start without a granted permission
     expect(service).toContain('setOngoing(true)'); // the person always sees that the call is running
+  });
+  it('LocationCheck reads one foreground position, reports mock providers and takes nothing from the page', () => {
+    const src = java('LocationCheckPlugin.java');
+    expect(src).toContain('@CapacitorPlugin(');
+    expect(src).toContain('name = "LocationCheck"');
+    expect(src).toContain('isMock()');
+    expect(src).toContain('isFromMockProvider()');
+    expect(src).toContain('requestSingleUpdate'); // one reading, no continuous tracking
+    expect(src).not.toMatch(/call\.get(String|Int|Boolean|Object|Array|Data)/);
+    expect(src).not.toMatch(/BACKGROUND_LOCATION/);
   });
   it('ThemeBars accepts a style only to look it up in the generated table', () => {
     const src = java('ThemeBarsPlugin.java');

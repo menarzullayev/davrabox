@@ -1,0 +1,248 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import type { Pool, PoolClient } from 'pg';
+import { withTenant } from '../db/tenant.js';
+import type { AuthedUser } from '../auth/auth.guard.js';
+import { openWith, sealWith, type KeyWrapper } from '../files/crypto.js';
+import { KeyResolver, KeyUnavailableError } from '../byok/key-resolver.js';
+import type { RateLimiter } from '../rate-limit/limiter.js';
+import type { FaceVerifier } from './face-client.js';
+import { AttendanceError, imageMime } from './attendance.service.js';
+import { eventStatus, localDayRange, localTime, resolveScheduleForDay, type EventStatus, type ScheduleDef } from './schedule.js';
+import { CHALLENGE_ITEMS, MAX_FRAME_BYTES } from './schemas.js';
+import type { AttendanceStore } from './store.js';
+
+export const CHALLENGE_TTL_MS = 90_000;
+export const MAX_ACCURACY_M = 100;
+
+export interface CheckinDeps {
+  faces: FaceVerifier;
+  /** null = object storage or the master key is not configured: a check-in always keeps a face crop, so it answers 503. */
+  storage: { store: AttendanceStore; keys: KeyResolver } | null;
+  /** Per employee, for check-ins; challenges have their own counter. */
+  limiter: RateLimiter;
+  challengeLimiter: RateLimiter;
+  now?: () => Date;
+}
+
+export interface CheckinInput {
+  kind: 'in' | 'out';
+  challengeId: string;
+  frames: string[];
+  location: { lat: number; lng: number; accuracy_m: number; mock: boolean | null; source: 'android' | 'browser' | 'desktop' };
+  device?: string;
+}
+
+type Row = Record<string, any>;
+const refuse = (status: number, code: string, extra?: Record<string, unknown>) => new AttendanceError(status, code, { code, ...extra });
+
+/** Great-circle distance in metres. */
+export function haversineM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+const toDef = (r: Row | undefined): ScheduleDef | null => (r ? { weekly: r.weekly, lunchStart: r.lunch_start, lunchEnd: r.lunch_end, graceMinutes: r.grace_minutes } : null);
+
+/** Employee-side attendance: today's state, single-use challenges and the check-in itself. The server decides everything. */
+export class CheckinService {
+  private readonly now: () => Date;
+  constructor(private readonly pool: Pool, private readonly deps: CheckinDeps) {
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  private async employee(c: PoolClient, a: AuthedUser): Promise<{ id: string; displayName: string; remoteAllowed: boolean; scheduleId: string | null; departmentId: string | null }> {
+    const r = await c.query(
+      `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS display_name, e.remote_allowed, e.schedule_id, e.department_id
+       FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.user_id = $1 AND e.active`,
+      [a.userId],
+    );
+    if (!r.rows[0]) throw refuse(403, 'not_an_employee');
+    const x = r.rows[0];
+    return { id: x.id, displayName: x.display_name, remoteAllowed: x.remote_allowed, scheduleId: x.schedule_id, departmentId: x.department_id };
+  }
+
+  private async settings(c: PoolClient) {
+    const x = (await c.query('SELECT face_required, computer_checkin FROM attendance_settings')).rows[0];
+    return { faceRequired: (x?.face_required ?? true) as boolean, computerAllowed: (x?.computer_checkin ?? false) as boolean };
+  }
+
+  /** The schedule definitions that apply to the employee: their own and their department's. */
+  private async schedules(c: PoolClient, e: { scheduleId: string | null; departmentId: string | null }) {
+    const own = e.scheduleId ? toDef((await c.query('SELECT * FROM attendance_schedules WHERE id = $1', [e.scheduleId])).rows[0]) : null;
+    const dept = e.departmentId
+      ? toDef((await c.query('SELECT s.* FROM attendance_schedules s JOIN attendance_department_schedules d ON d.schedule_id = s.id WHERE d.department_id = $1', [e.departmentId])).rows[0])
+      : null;
+    return { own, dept };
+  }
+
+  private audit(c: PoolClient, a: AuthedUser, action: string, target: string) {
+    return c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [a.orgId, a.userId, action, target.slice(0, 500)]);
+  }
+
+  async me(a: AuthedUser) {
+    return withTenant(this.pool, a.orgId, async (c) => {
+      const emp = await c.query('SELECT 1 FROM attendance_employees WHERE user_id = $1 AND active', [a.userId]);
+      if (!emp.rowCount) return { isEmployee: false as const };
+      const e = await this.employee(c, a);
+      const s = await this.settings(c);
+      const date = localTime(this.now()).date;
+      const range = localDayRange(date);
+      const ev = await c.query('SELECT id, kind, at, schedule_status, outside_zone FROM attendance_checkins WHERE employee_id = $1 AND at >= $2 AND at < $3 ORDER BY at, id', [e.id, range.from, range.to]);
+      const events = ev.rows.map((r) => ({ id: r.id as string, kind: r.kind as 'in' | 'out', at: (r.at as Date).toISOString(), scheduleStatus: (r.schedule_status ?? null) as EventStatus | null, outsideZone: r.outside_zone as boolean }));
+      const sch = await this.schedules(c, e);
+      const day = resolveScheduleForDay(sch.own, sch.dept, date);
+      return {
+        isEmployee: true as const,
+        employee: { id: e.id, displayName: e.displayName, remoteAllowed: e.remoteAllowed },
+        settings: { faceRequired: s.faceRequired, computerAllowed: s.computerAllowed },
+        today: { date, events, workday: day ? { startMin: day.startMin, endMin: day.endMin } : null },
+        next: (events.length && events[events.length - 1]!.kind === 'in' ? 'out' : 'in') as 'in' | 'out',
+      };
+    });
+  }
+
+  /** A random head-pose sequence: always starts with the front view, then two more that differ from their predecessor. */
+  async challenge(a: AuthedUser) {
+    if (!(await this.deps.challengeLimiter.hit(a.userId)).allowed) throw refuse(429, 'rate_limited');
+    const items: string[] = ['front'];
+    const sides = CHALLENGE_ITEMS.filter((x) => x !== 'front');
+    items.push(sides[randomInt(sides.length)]!);
+    const rest = CHALLENGE_ITEMS.filter((x) => x !== items[1]);
+    items.push(rest[randomInt(rest.length)]!);
+    const expiresAt = new Date(this.now().getTime() + CHALLENGE_TTL_MS);
+    return withTenant(this.pool, a.orgId, async (c) => {
+      const e = await this.employee(c, a);
+      await c.query("DELETE FROM attendance_challenges WHERE employee_id = $1 AND expires_at < now() - interval '1 day'", [e.id]);
+      const r = await c.query('INSERT INTO attendance_challenges (org_id, employee_id, items, expires_at) VALUES ($1, $2, $3, $4) RETURNING id', [a.orgId, e.id, items, expiresAt]);
+      return { id: r.rows[0].id as string, items, expiresAt: expiresAt.toISOString() };
+    });
+  }
+
+  async checkin(a: AuthedUser, i: CheckinInput, meta: { ip: string }) {
+    let employeeId: string | undefined;
+    try {
+      return await this.run(a, i, meta, (id) => (employeeId = id));
+    } catch (e) {
+      const code = e instanceof AttendanceError ? (e.extra?.code as string | undefined) : undefined;
+      // Refusals are traced (who and why, never an image or an embedding); the trace is its own transaction because the attempt's one rolled back.
+      if (code && employeeId && code !== 'rate_limited') await withTenant(this.pool, a.orgId, (c) => this.audit(c, a, 'attendance.checkin.refused', `${employeeId}:${i.kind}:${code}`)).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  private async run(a: AuthedUser, i: CheckinInput, meta: { ip: string }, seen: (employeeId: string) => void) {
+    if (!(await this.deps.limiter.hit(a.userId)).allowed) throw refuse(429, 'rate_limited');
+    if (!this.deps.storage) throw refuse(503, 'storage_unavailable');
+    const { store, keys } = this.deps.storage;
+    const now = this.now();
+
+    // One transaction for everything that can refuse without side effects; the challenge is consumed last, so a location
+    // refusal does not burn it, while any later failure (face, storage) does.
+    const gate = await withTenant(this.pool, a.orgId, async (c) => {
+      const emp = await this.employee(c, a);
+      seen(emp.id);
+      const s = await this.settings(c);
+      if (i.location.source === 'desktop' && !s.computerAllowed) throw refuse(403, 'computer_not_allowed');
+      if (i.location.mock === true) throw refuse(403, 'mock_location');
+      if (i.location.accuracy_m > MAX_ACCURACY_M) throw refuse(422, 'low_accuracy', { accuracyM: Math.round(i.location.accuracy_m), maxM: MAX_ACCURACY_M });
+
+      const zones = (await c.query('SELECT id, name, lat, lng, radius_m FROM attendance_zones')).rows as Row[];
+      let nearest: { id: string; name: string; radiusM: number; distanceM: number } | null = null;
+      for (const z of zones) {
+        const d = haversineM(i.location, z as { lat: number; lng: number });
+        if (!nearest || d < nearest.distanceM) nearest = { id: z.id, name: z.name, radiusM: z.radius_m, distanceM: d };
+      }
+      const outside = !nearest || nearest.distanceM > nearest.radiusM;
+      if (outside && !emp.remoteAllowed) throw refuse(403, 'outside_zone', nearest ? { distanceM: Math.round(nearest.distanceM), radiusM: nearest.radiusM, zone: nearest.name } : {});
+
+      const used = await c.query(
+        'UPDATE attendance_challenges SET used_at = now() WHERE id = $1 AND employee_id = $2 AND used_at IS NULL AND expires_at > now() RETURNING items',
+        [i.challengeId, emp.id],
+      );
+      if (!used.rows[0]) {
+        const why = (await c.query('SELECT used_at, expires_at <= now() AS expired FROM attendance_challenges WHERE id = $1 AND employee_id = $2', [i.challengeId, emp.id])).rows[0];
+        throw why ? (why.used_at ? refuse(409, 'challenge_used') : refuse(410, 'challenge_expired')) : refuse(400, 'challenge_invalid');
+      }
+      const photos = s.faceRequired ? (await c.query('SELECT id, kek_id, embedding_enc, embedding_wrapped_key FROM attendance_photos WHERE employee_id = $1 ORDER BY created_at, id', [emp.id])).rows : [];
+      const sch = await this.schedules(c, emp);
+      return { emp, faceRequired: s.faceRequired, nearest, outside, items: used.rows[0].items as string[], photos, sch };
+    });
+
+    // The challenge is spent from here on. Every frame is checked before anything is sent anywhere.
+    if (i.frames.length !== gate.items.length) throw refuse(400, 'frame_count');
+    const bytes = i.frames.map((f) => Buffer.from(f, 'base64'));
+    if (bytes.some((b) => b.length > MAX_FRAME_BYTES || !imageMime(b))) throw refuse(400, 'bad_frame');
+
+    let faceScore: number | null = null;
+    let liveness: boolean | null = null;
+    if (gate.faceRequired) {
+      if (!gate.photos.length) throw refuse(409, 'no_reference_photo');
+      let references: number[][];
+      try {
+        const wrappers = new Map<string, KeyWrapper>();
+        references = [];
+        for (const p of gate.photos) {
+          const k = (p.kek_id ?? '') as string;
+          if (!wrappers.has(k)) wrappers.set(k, await keys.wrapperForRead(a.orgId, p.kek_id));
+          const raw = await openWith(wrappers.get(k)!, `${p.id}:emb`, p.embedding_enc, p.embedding_wrapped_key);
+          references.push(Array.from(new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))));
+        }
+      } catch (e) {
+        if (e instanceof KeyUnavailableError) throw new AttendanceError(e.status, e.message, { code: 'key_unavailable' });
+        throw refuse(500, 'reference_unreadable');
+      }
+      let res;
+      try {
+        res = await this.deps.faces.verify({ frames: i.frames, challenge: gate.items, references });
+      } catch {
+        throw refuse(503, 'face_unavailable'); // never accept without the decision
+      }
+      faceScore = res.score;
+      liveness = res.liveness.active;
+      if (res.decision !== 'accept') {
+        const code = res.reasons.some((r) => /:(no_face|many_faces|low_quality)$/.test(r)) || res.reasons.includes('invalid_input') ? 'face_quality' : !res.match ? 'face_mismatch' : 'liveness_failed';
+        throw refuse(422, code);
+      }
+    }
+
+    // Decision 157: every check-in keeps its front frame, encrypted like a reference photo.
+    const id = randomUUID();
+    let wrapper;
+    try {
+      wrapper = await keys.wrapperForWrite(a.orgId);
+    } catch (e) {
+      if (e instanceof KeyUnavailableError) throw new AttendanceError(e.status, e.message, { code: 'key_unavailable' });
+      throw e;
+    }
+    const sealed = await sealWith(wrapper, id, bytes[Math.max(0, gate.items.indexOf('front'))]!);
+    const objectKey = `attendance/${a.orgId}/${gate.emp.id}/checkins/${id}`;
+    await store.put(objectKey, sealed.blob);
+    const day = resolveScheduleForDay(gate.sch.own, gate.sch.dept, localTime(now).date);
+    const scheduleStatus = eventStatus(i.kind, now, day);
+    try {
+      await withTenant(this.pool, a.orgId, async (c) => {
+        await c.query(
+          `INSERT INTO attendance_checkins (id, org_id, employee_id, kind, at, lat, lng, accuracy_m, zone_id, distance_m, outside_zone, face_score, liveness_ok,
+             crop_object_key, crop_wrapped_key, crop_kek_id, device, client_ip, status, schedule_status)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'accepted',$19)`,
+          [id, a.orgId, gate.emp.id, i.kind, now, i.location.lat, i.location.lng, i.location.accuracy_m, gate.nearest?.id ?? null, gate.nearest?.distanceM ?? null, gate.outside, faceScore, liveness,
+            objectKey, sealed.wrappedKey, wrapper.kekId, (i.device ?? i.location.source).slice(0, 300), meta.ip.slice(0, 64), scheduleStatus],
+        );
+        await this.audit(c, a, 'attendance.checkin', `${gate.emp.id}:${i.kind}:${id}`);
+      });
+    } catch (e) {
+      await store.delete(objectKey).catch(() => undefined); // no orphan object without its row
+      throw e;
+    }
+    return {
+      id,
+      kind: i.kind,
+      at: now.toISOString(),
+      scheduleStatus,
+      outsideZone: gate.outside,
+      zone: gate.nearest ? { id: gate.nearest.id, name: gate.nearest.name } : null,
+      distanceM: gate.nearest ? Math.round(gate.nearest.distanceM) : null,
+    };
+  }
+}
