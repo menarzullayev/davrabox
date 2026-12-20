@@ -29,7 +29,7 @@ describe('e2e selectors on the home screens', () => {
         if (HOME_IDS.includes(id)) used.add(id);
       }
     }
-    expect([...used].sort()).toEqual(['join-form', 'meeting-title', 'new-meeting', 'settings', 'settings-all', 'waiting', 'waiting-room']);
+    expect([...used].sort()).toEqual(['join-form', 'meeting-title', 'new-meeting', 'waiting', 'waiting-room']);
     for (const id of used) expect(homeSource, `data-testid="${id}" is rendered by src/home`).toContain(`data-testid="${id}"`);
   });
 
@@ -47,15 +47,5 @@ describe('e2e selectors on the home screens', () => {
       const opens = text.match(/getByTestId\('(new-meeting|gs-action-meeting)'\)\.click\(\)/g)?.length ?? 0;
       expect(opens, `${f}: opens the new-meeting dialog before each title fill`).toBe(fills);
     }
-  });
-
-  it('the firewall-mode test goes through the settings menu to the Settings page before using the switch', () => {
-    const turn = e2e.find((x) => x.f === 'turn.e2e.mjs')!.text;
-    const open = turn.indexOf("getByTestId('settings').click()");
-    const all = turn.indexOf("getByTestId('settings-all').click()");
-    expect(open).toBeGreaterThan(-1);
-    expect(open).toBeLessThan(all);
-    expect(all).toBeLessThan(turn.indexOf("getByTestId('st-relay').check()"));
-    expect(turn).not.toContain("getByTestId('relay-mode')");
   });
 });

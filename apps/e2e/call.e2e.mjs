@@ -2,23 +2,11 @@
 // meeting, the other joins, and both must see each other's video. Runs against the local dev
 // stack (https://localhost:8443). Chromium is started with fake media devices so no hardware is needed.
 // The self-signed Caddy certificate is accepted ONLY for this local test browser.
-import { chromium } from 'playwright-core';
-import { readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { createUser } from './kc.mjs';
+import { createUser, launchBrowser } from './kc.mjs';
 
 const BASE = process.env.E2E_BASE_URL ?? 'https://localhost:8443';
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
-
-function findChromium() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const root = join(process.env.LOCALAPPDATA ?? '', 'ms-playwright');
-  const dir = readdirSync(root).filter((d) => d.startsWith('chromium-')).sort().pop();
-  const exe = join(root, dir, 'chrome-win64', 'chrome.exe');
-  if (!existsSync(exe)) throw new Error(`chromium not found at ${exe}`);
-  return exe;
-}
 
 const SECRET = 'input[type=password], input[data-1p-ignore]'; // passcode fields are masked text inputs where the browser can mask (PR #143)
 const results = [];
@@ -27,12 +15,7 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASSED' : 'FAILED'}  ${name}${detail ? ' :: ' + detail : ''}`);
 }
 
-// Prefer the system Edge (Chromium) when CHROMIUM_PATH is not given: it needs no download.
-const launchBase = process.env.CHROMIUM_PATH ? { executablePath: findChromium() } : { channel: 'msedge' };
-const browser = await chromium.launch({
-  ...launchBase,
-  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
-});
+const browser = await launchBrowser();
 
 async function newUser(username, password = PASSWORD) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', permissions: ['camera', 'microphone'] });
@@ -93,7 +76,7 @@ try {
   await user.page.waitForSelector('[data-testid=waiting]', { timeout: 20000 });
   check('with the correct passcode the member lands in the waiting room, not in the call', (await user.page.locator('.call').count()) === 0);
   await admin.page.waitForSelector('[data-testid=join-request]', { timeout: 20000 });
-  await admin.page.locator('[data-testid=join-request] button.primary').click();
+  await admin.page.locator('[data-testid=join-request] button[data-variant="primary"]').click();
   await user.page.waitForSelector('.call', { timeout: 30000 });
   check('after the host admits, the member joins the call', true);
 
@@ -112,9 +95,10 @@ try {
       .catch(() => false);
     check(`${who} sees two participants with live video`, ok);
   }
-  const hostBadge = await admin.page.locator('.badge').count();
-  const memberBadge = await user.page.locator('.badge').count();
-  check('only the host has the host badge', hostBadge === 1 && memberBadge === 0);
+  // No role badge any more (owner request 2026-12-09): the host tools, such as the lock button, show who manages the meeting.
+  const hostTools = await admin.page.getByTestId('lock').count();
+  const memberTools = await user.page.getByTestId('lock').count();
+  check('only the host has the host tools', hostTools === 1 && memberTools === 0);
 
   await admin.ctx.close();
   await user.ctx.close();

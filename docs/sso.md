@@ -141,7 +141,7 @@ claim), sign the assertion. If the customer uses `signAuthnRequests`, upload the
 
 * Unit (no network): `pnpm --filter @davrabox/scripts test` (validation, mapper construction, flow shape, idempotent diffing).
 * End to end against the dev stack (needs the shared Keycloak, Docker, Edge): `source scripts/devenv.sh` then
-  `node apps/e2e/sso.e2e.mjs`. It starts the OpenLDAP test container `davra-ldap` from
+  `apps/e2e/sso.e2e.mjs` (retired 2026-12-20, see docs/adr/0005; in git history). It starts the OpenLDAP test container `davra-ldap` from
   `deploy/compose/docker-compose.sso.yml` when absent (removes it afterwards unless `E2E_KEEP_LDAP` is set), creates the
   throw-away realms `sso-test-ldap`, `sso-test-idp`, `sso-test-sp` (all deleted at the end) and verifies, through real
   browser logins, claims, tenant override, role mapping, account-takeover refusal and idempotency. The produced tokens

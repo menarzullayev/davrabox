@@ -11,8 +11,7 @@
 //  6. Recording is unavailable: the record control is soft-disabled and explains why.
 //  7. Chat works through the encrypted data channel; file attach is not offered.
 //  8. A normal meeting is unaffected (no badge, no gate).
-import { chromium } from 'playwright-core';
-import { BASE, createUser } from './kc.mjs';
+import { BASE, createUser, launchBrowser } from './kc.mjs';
 
 const results = [];
 const check = (name, ok, d = '') => {
@@ -21,10 +20,7 @@ const check = (name, ok, d = '') => {
 };
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
-const browser = await chromium.launch({
-  channel: 'msedge',
-  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
-});
+const browser = await launchBrowser();
 
 /** Everything a context sends: URLs, headers, bodies, WebSocket URLs. Searched for the key at the end. */
 const wire = [];
@@ -206,14 +202,11 @@ try {
   const got = await mem.page.waitForFunction(() => Array.from(document.querySelectorAll('[data-testid=chat-line]')).some((l) => l.textContent?.includes('secret hello')), null, { timeout: 20000 }).then(() => true).catch(() => false);
   check('chat reaches the other participant through the encrypted data channel', got);
 
-  // 6. Recording is not available.
+  // 6. Recording is made in the recorder's own browser (owner decision 2026-12-15): the server never records, so an encrypted
+  // meeting offers the normal record control and nothing is sent in the clear. The old server-side refusal note is gone.
   await host.page.getByTestId('more').click();
   const rec = host.page.getByTestId('record');
-  if ((await rec.count()) > 0) {
-    check('the record control is soft-disabled with the E2EE reason', (await rec.getAttribute('aria-disabled')) === 'true' && (await host.page.getByTestId('rec-e2ee-note').count()) === 1);
-  } else {
-    check('the record control is absent (recording not configured on this stack)', true);
-  }
+  check('the record control is the normal local one: shown, enabled, and no server-recording refusal note', (await rec.count()) === 1 && (await rec.getAttribute('aria-disabled')) === null && (await host.page.getByTestId('rec-e2ee-note').count()) === 0);
 
   // 5. Background blur with E2EE on.
   const before = await sharpness(mem.page);

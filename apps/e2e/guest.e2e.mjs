@@ -1,8 +1,7 @@
 // End-to-end: guest mode (join with a code and a name, no account) through the real UI.
 // The admin sets the organization policy, the host picks a mode inside it, a guest waits, is admitted, talks, cannot
 // manage anything, is removed and cannot come back from the same address; with the policy off the guest is refused.
-import { chromium } from 'playwright-core';
-import { BASE } from './kc.mjs';
+import { BASE, launchBrowser } from './kc.mjs';
 import { listOptions, pickOption } from './pick.mjs';
 
 // A refused join shows the reason under its field (code, name, passcode) or above the buttons (role=alert).
@@ -15,10 +14,7 @@ const check = (name, ok, d = '') => {
 
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
-const browser = await chromium.launch({
-  channel: 'msedge',
-  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
-});
+const browser = await launchBrowser();
 
 async function login(username, password, path = '/app') {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', permissions: ['camera', 'microphone'] });
@@ -38,10 +34,10 @@ async function login(username, password, path = '/app') {
 async function setGuestPolicy(admin, value) {
   await admin.page.goto(BASE + '/admin');
   await admin.page.waitForSelector('.adm-nav', { timeout: 20000 });
-  await admin.page.locator('.adm-nav button', { hasText: /Polic|Siyosat|Политик/i }).click();
+  await admin.page.evaluate(() => { location.hash = 'settings/security'; }); // the policies live in Settings > Security
   await admin.page.waitForSelector('[data-testid=guest-policy]', { timeout: 15000 });
   await pickOption(admin.page, '[data-testid=guest-policy]', value);
-  await admin.page.getByRole('button', { name: /Save|Saqlash|Сохранить/ }).click();
+  await admin.page.getByTestId('pol-save').click();
   await admin.page.waitForSelector('[role=status]:has-text("aved"), [role=status]:has-text("aqlandi"), [role=status]:has-text("охранено")', { timeout: 15000 });
 }
 
@@ -89,13 +85,10 @@ try {
   await host.page.waitForSelector('[data-testid=join-request]', { timeout: 20000 });
   const reqText = await host.page.locator('[data-testid=join-request]').first().innerText();
   check('the host sees the request labelled as a guest', /Guest Gulnora \(guest\)/.test(reqText), reqText.replace(/\s+/g, ' '));
-  await host.page.locator('[data-testid=join-request] button.primary').click();
-  await g.waitForSelector('[data-testid=prejoin]', { timeout: 30000 });
-  check('once admitted the guest first sees the pre-join screen, not the call', (await g.locator('.call').count()) === 0);
-  await g.waitForFunction(() => !document.querySelector('[data-testid=prejoin-mic]')?.disabled, null, { timeout: 15000 });
-  check('the pre-join screen offers the microphone and the camera (fake devices here)', (await g.getByTestId('prejoin-cam').isEnabled()) && (await g.getByTestId('prejoin-mic').isEnabled()));
-  await g.getByTestId('prejoin-join').click();
+  await host.page.locator('[data-testid=join-request] button[data-variant="primary"]').click();
+  // Let in from the waiting room: straight into the call with the last-used switches, no second pre-join check (App.tsx admittedMedia).
   await g.waitForSelector('.call', { timeout: 30000 });
+  check('once admitted the guest goes straight into the call, without a second pre-join screen', (await g.getByTestId('prejoin').count()) === 0);
   await host.page.waitForFunction(() => document.querySelectorAll('.grid .tile').length >= 2, null, { timeout: 30000 });
   check('after the host admits, the guest is in the call and both see each other', true);
 
