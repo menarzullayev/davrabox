@@ -61,7 +61,7 @@ Every tenant table has `FORCE ROW LEVEL SECURITY` keyed on `app.current_org`; th
 | files bucket (`S3_BUCKET`) | files shared in a meeting, envelope-encrypted per object (platform master key or the customer's Vault key) | 90 days (`RETENTION_FILES_DAYS`) | the API only, after an authorization check on every download | retention job deletes the object, then the row; erasure does the same for the person's uploads |
 | recordings bucket (`RECORDING_BUCKET`) | legacy meeting recordings (MP4, encrypted) made before 2026-12-15; nothing new is written | 90 days after the end | the API only (host, co-hosts, org admins) | retention job and erasure delete the final and the staging object |
 
-Chat messages are not stored by DavraBox (they travel over the media server's data channel; in E2EE meetings they are encrypted end to end). Only files are stored.
+Call history (chat, private messages, polls, Q&A and whiteboard events, see `meeting_history`) is stored for 24 hours so it survives a reload or a late join, then purged. Private messages go only to the sender and the recipient. In E2EE meetings the stored payload is ciphertext made in the browser, which the server cannot read. Files are kept for 90 days.
 
 ## 3. Other systems that hold personal data
 
