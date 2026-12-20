@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
-    "@aws-sdk/client-s3": "^3.1190.0",
+    "@aws-sdk/client-s3": "^3.1192.0",
     "@davrabox/help-content": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
