@@ -112,6 +112,9 @@ export async function assertSeatFree(c: PoolClient, orgId: string): Promise<void
 }
 
 export class AdminService {
+  /** Wired in AppModule (the services depend on each other): drops a freshly disabled user from live calls. */
+  onUserDisabled?: (userId: string) => Promise<unknown>;
+
   constructor(private readonly pool: Pool, private readonly idp: IdentityAdmin | null) {}
 
   private assertUuid(id: string, what: string): void {
@@ -278,7 +281,8 @@ export class AdminService {
     const touchesIdp = patch.role !== undefined || patch.disabled !== undefined;
     if (touchesIdp && !this.idp) throw new AdminError(503, NOT_CONFIGURED);
 
-    return withTenant(this.pool, actor.orgId, async (c) => {
+    let nowDisabled = false;
+    const item = await withTenant(this.pool, actor.orgId, async (c) => {
       const cur = await c.query('SELECT id, role, disabled, external_sub, department_id FROM users WHERE id = $1 FOR UPDATE', [id]);
       const target = cur.rows[0] as
         | { id: string; role: OrgRole; disabled: boolean; external_sub: string; department_id: string | null }
@@ -340,8 +344,18 @@ export class AdminService {
         patch.departmentId !== undefined ? `department=${patch.departmentId ?? 'none'}` : null,
       ].filter(Boolean);
       await this.audit(c, actor, disabledChange === true ? 'admin.user.disable' : 'admin.user.update', `${id}:${changes.join(',')}`);
+      nowDisabled = disabledChange === true;
       return this.userItem(c, id);
     });
+    // After the commit, so a media-server failure or delay can never undo or block the disable; the token stays valid otherwise.
+    if (nowDisabled) {
+      try {
+        await this.onUserDisabled?.(id);
+      } catch {
+        /* best effort */
+      }
+    }
+    return item;
   }
 
   /**

@@ -48,7 +48,15 @@ export class FilesController {
   upload(@Req() req: Req, @Param('code') code: string, @Query('name') name: string) {
     if (!this.svc.enabled) throw new HttpException('file sharing is not configured', 503);
     if (typeof name !== 'string' || name.length === 0 || name.length > 400) throw new HttpException('invalid file name', 400);
-    return wrap(readCapped(req, MAX_FILE_BYTES + 1).then((data) => this.svc.upload(req.user, code, name, data)));
+    // Authorize and validate first: the body is only buffered for callers who may upload.
+    return wrap(
+      (async () => {
+        const declared = Number(req.headers['content-length']);
+        if (Number.isFinite(declared) && declared > MAX_FILE_BYTES) throw new MeetingError(413, 'file too large');
+        const prepared = await this.svc.prepare(req.user, code, name);
+        return this.svc.store(req.user, prepared, await readCapped(req, MAX_FILE_BYTES + 1));
+      })(),
+    );
   }
 
   @Get(':code/files/:id')

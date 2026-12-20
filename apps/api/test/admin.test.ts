@@ -457,6 +457,33 @@ describe('users: update', () => {
     expect((await api('GET', '/v1/meetings', u.token)).status).toBe(200);
   });
 
+  it('disabling calls onUserDisabled once, after the update is stored; other changes do not; a throwing hook does not fail', async () => {
+    const u = await mkUser(slugs.a, `hook-${sfx}`, 'member', 'Hook');
+    const svc = new AdminService(pool, new FakeIdp());
+    const seen: boolean[] = [];
+    const spy = vi.fn(async (id: string) => {
+      seen.push((await owner.query('SELECT disabled FROM users WHERE id = $1', [id])).rows[0].disabled);
+    });
+    svc.onUserDisabled = spy;
+    await svc.updateUser(adminA, u.userId, { departmentId: null });
+    await svc.updateUser(adminA, u.userId, { role: 'org_admin' });
+    expect(spy).not.toHaveBeenCalled();
+    await svc.updateUser(adminA, u.userId, { disabled: true });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(u.userId);
+    expect(seen).toEqual([true]);
+    await svc.updateUser(adminA, u.userId, { disabled: true }); // no change
+    await svc.updateUser(adminA, u.userId, { disabled: false });
+    expect(spy).toHaveBeenCalledTimes(1);
+    svc.onUserDisabled = () => {
+      throw new Error('media server down');
+    };
+    await expect(svc.updateUser(adminA, u.userId, { disabled: true })).resolves.toMatchObject({ disabled: true });
+    svc.onUserDisabled = async () => Promise.reject(new Error('rejected'));
+    await svc.updateUser(adminA, u.userId, { disabled: false });
+    await expect(svc.updateUser(adminA, u.userId, { disabled: true })).resolves.toMatchObject({ disabled: true });
+  });
+
   it('an admin cannot demote or disable themselves (400), but may re-assert their own role', async () => {
     const before = idp.updates.length;
     expect((await api('PATCH', `/v1/admin/users/${adminA.userId}`, adminA.token, { role: 'member' })).status).toBe(400);

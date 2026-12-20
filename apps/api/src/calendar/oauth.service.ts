@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Pool } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { RateLimiter } from '../rate-limit/limiter.js';
@@ -12,7 +12,7 @@ import { microsoft } from './providers/microsoft.js';
 import { isProvider, type FetchLike, type Provider, type ProviderDef } from './providers/types.js';
 
 const DEFS: Record<Provider, ProviderDef> = { google, microsoft };
-const STATE_TTL_SECONDS = 600; // 10 minutes
+export const STATE_TTL_SECONDS = 600; // 10 minutes
 const ACCESS_TOKEN_SKEW_MS = 60_000;
 
 export interface OAuthDeps {
@@ -21,7 +21,7 @@ export interface OAuthDeps {
   rate?: RateLimitService;
 }
 
-export type CallbackResult = { ok: true; provider: Provider } | { ok: false; reason: 'denied' | 'exchange' | 'scope' };
+export type CallbackResult = { ok: true; provider: Provider } | { ok: false; reason: 'denied' | 'exchange' | 'scope' | 'binding' };
 
 export interface ProviderStatus {
   provider: Provider;
@@ -94,6 +94,18 @@ export class CalendarOAuthService {
     return `${this.cfg.CALENDAR_PUBLIC_URL!.replace(/\/+$/, '')}/api/v1/calendar/${provider}/callback`;
   }
 
+  /** Value of the cookie that ties a state to the browser that started the flow (separate key derived from the master key). */
+  browserBinding(state: string): string {
+    if (!this.master) throw new MeetingError(503, 'calendar integration is not configured');
+    const key = Buffer.from(hkdfSync('sha256', this.master, '', 'davra-calendar-browser-binding', 32));
+    return createHmac('sha256', key).update(state).digest('base64url');
+  }
+
+  /** Browser-visible directory of the callback url, the Path of the binding cookie. */
+  bindingCookiePath(provider: Provider): string {
+    return new URL(this.redirectUri(provider)).pathname.replace(/\/[^/]+\/callback$/, '') || '/';
+  }
+
   /** Where the browser is sent after the callback (a constant on our own origin; nothing from the request is reflected). */
   appRedirect(result: 'connected' | 'denied' | 'error', provider: Provider): string {
     const base = this.cfg.CALENDAR_PUBLIC_URL!.replace(/\/+$/, '');
@@ -107,7 +119,7 @@ export class CalendarOAuthService {
   }
 
   /** Step 1: the URL the browser is sent to. */
-  async start(user: AuthedUser, rawProvider: string): Promise<{ url: string }> {
+  async start(user: AuthedUser, rawProvider: string): Promise<{ url: string; state: string }> {
     const { provider, def, clientId, master, redirectUri } = this.requireProvider(rawProvider);
     if (!(await this.startLimiter.hit(user.userId)).allowed) throw new MeetingError(429, 'too many attempts, try again in a minute');
 
@@ -135,18 +147,26 @@ export class CalendarOAuthService {
     u.searchParams.set('code_challenge', challenge);
     u.searchParams.set('code_challenge_method', 'S256');
     for (const [k, v] of Object.entries(def.authParams)) u.searchParams.set(k, v);
-    return { url: u.toString() };
+    return { url: u.toString(), state };
   }
 
   /**
    * Step 2, called by the browser coming back from the provider (no bearer token: the state row identifies the user).
    * Throws 400 for an unknown, expired, reused or foreign-provider state; returns ok:false for provider-side failures.
+   * `binding` is the browser cookie value; when given (the controller always gives it) it must match the state, and a
+   * mismatch returns ok:false before the state is consumed. Omitting it skips the check (service-level callers only).
    */
-  async callback(rawProvider: string, q: { code?: string; state?: string; error?: string }): Promise<CallbackResult> {
+  async callback(rawProvider: string, q: { code?: string; state?: string; error?: string }, binding?: string): Promise<CallbackResult> {
     const { provider, def, clientId, clientSecret, master, redirectUri } = this.requireProvider(rawProvider);
     const state = q.state;
     if (typeof state !== 'string' || !/^[A-Za-z0-9_-]{20,128}$/.test(state)) throw new MeetingError(400, 'invalid or expired state');
     if (!(typeof q.code === 'string' && q.code.length > 0 && q.code.length <= 2048) && typeof q.error !== 'string') throw new MeetingError(400, 'invalid or expired state');
+
+    if (binding !== undefined) {
+      const want = Buffer.from(this.browserBinding(state));
+      const got = Buffer.from(binding);
+      if (want.length !== got.length || !timingSafeEqual(want, got)) return { ok: false, reason: 'binding' };
+    }
 
     const stateHash = sha256hex(state);
     // Consuming deletes the row: from here on this state can never be used again, whatever happens next.

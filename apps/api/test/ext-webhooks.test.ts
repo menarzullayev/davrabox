@@ -429,6 +429,13 @@ describe('D3 media server (LiveKit) webhook ingestion', () => {
     expect((await hook(null, { raw: JSON.stringify({ pad: 'x'.repeat(1_200_000) }) })).status).toBe(413);
   });
 
+  it('answers 401 to an unsigned request carrying a large body and 413 to a declared oversize length', async () => {
+    const big = JSON.stringify({ pad: 'x'.repeat(2_000_000) });
+    expect((await hook(null, { raw: big, token: null })).status).toBe(401); // the body is never read
+    expect((await hook(null, { raw: big, token: 'garbage' })).status).toBe(401);
+    expect((await hook(null, { raw: big })).status).toBe(413); // validly signed, Content-Length above the limit
+  });
+
   it('acknowledges but ignores unknown rooms, foreign identities and uninteresting events', async () => {
     const m = await newMeeting(writeKeyA);
     const e = await addEndpoint(adminA, ['participant.joined', 'meeting.ended']);

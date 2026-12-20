@@ -22,6 +22,13 @@ export interface SharedFile {
   size: number;
 }
 
+/** The outcome of the checks that run before the body is read. */
+export interface PreparedUpload {
+  code: string;
+  meeting: { id: string; e2ee: boolean };
+  name: string;
+}
+
 /**
  * Files shared in a meeting chat. Upload path: authorize (the user must have really entered the meeting and not be
  * banned) -> size/name policy -> ClamAV scan (fail closed) -> envelope encryption -> object storage. Download streams
@@ -94,8 +101,9 @@ export class FilesService {
     });
   }
 
-  async upload(user: AuthedUser, code: string, rawName: string, data: Buffer): Promise<SharedFile> {
-    const { s3, keys } = this.require();
+  /** Everything that does not need the bytes. The controller calls this before it reads the body. */
+  async prepare(user: AuthedUser, code: string, rawName: string): Promise<PreparedUpload> {
+    this.require();
     const meeting = await this.authorize(user, code);
     // Files are stored by the server (envelope-encrypted with a server key), which contradicts the promise of an E2EE meeting.
     if (meeting.e2ee) throw new MeetingError(409, 'file sharing is turned off in end-to-end encrypted meetings');
@@ -104,9 +112,16 @@ export class FilesService {
     if (!(await this.limiter.hit(user.userId)).allowed) throw new MeetingError(429, 'too many uploads, try again in a minute'); // counts every attempt
     const name = sanitizeName(rawName);
     if (!name) throw new MeetingError(400, 'invalid file name');
+    if (isBlockedName(name)) throw new MeetingError(415, 'this file type is not allowed');
+    return { code, meeting, name };
+  }
+
+  /** Checks that need the bytes, then scan, encrypt and store. */
+  async store(user: AuthedUser, prepared: PreparedUpload, data: Buffer): Promise<SharedFile> {
+    const { s3, keys } = this.require();
+    const { code, meeting, name } = prepared;
     if (data.length === 0) throw new MeetingError(400, 'empty file');
     if (data.length > MAX_FILE_BYTES) throw new MeetingError(413, 'file too large');
-    if (isBlockedName(name)) throw new MeetingError(415, 'this file type is not allowed');
 
     let scan;
     try {
@@ -141,6 +156,10 @@ export class FilesService {
       await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [user.orgId, user.userId, 'file.upload', `${code}:${id}`]);
     });
     return { id, name, size: data.length };
+  }
+
+  async upload(user: AuthedUser, code: string, rawName: string, data: Buffer): Promise<SharedFile> {
+    return this.store(user, await this.prepare(user, code, rawName), data);
   }
 
   async download(user: AuthedUser, code: string, fileId: string): Promise<{ name: string; data: Buffer }> {

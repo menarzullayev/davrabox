@@ -4,6 +4,8 @@ import { Pool } from 'pg';
 import { loadConfig } from '../src/config.js';
 import { MeetingError, MeetingsService } from '../src/meetings/meetings.service.js';
 import { open } from '../src/files/crypto.js';
+import type { Response as ExpressResponse } from 'express';
+import { CalendarController } from '../src/calendar/calendar.controller.js';
 import { CalendarOAuthService } from '../src/calendar/oauth.service.js';
 import { CalendarEventsService } from '../src/calendar/events.service.js';
 import { loadCalendarConfig, type CalendarConfig } from '../src/calendar/config.js';
@@ -286,6 +288,75 @@ describe('K1 callback: state, PKCE and token storage', () => {
     const rows = (await admin.query('SELECT * FROM calendar_connections WHERE user_id = $1 AND provider = $2', [host.userId, 'google'])).rows;
     expect(rows).toHaveLength(1);
     expect(open(master, `calendar:${host.userId}:google`, Buffer.from(rows[0].refresh_token_enc, 'base64'), rows[0].wrapped_key).toString()).toBe('second');
+  });
+});
+
+/** Drives the controller with a bare request/response pair: no HTTP server, the cookie header is passed by hand. */
+function fakeRes() {
+  const r = { headers: {} as Record<string, string>, redirected: '', body: undefined as unknown };
+  const res = {
+    setHeader: (k: string, v: string) => void (r.headers[k] = v),
+    status: () => res,
+    json: (b: unknown) => void (r.body = b),
+    redirect: (_c: number, u: string) => void (r.redirected = u),
+  };
+  return { r, res: res as unknown as ExpressResponse };
+}
+
+describe('K1 browser binding of the OAuth flow', () => {
+  const setup = () => {
+    const mock = mockProviders();
+    const oauth = new CalendarOAuthService(pool, calCfg, { fetch: mock.fetchFn });
+    return { mock, oauth, ctl: new CalendarController(oauth) };
+  };
+  const startVia = async (ctl: CalendarController) => {
+    const { r, res } = fakeRes();
+    await ctl.start({ user: host, headers: { accept: 'application/json' } }, 'google', res);
+    const state = new URL((r.body as { url: string }).url).searchParams.get('state')!;
+    return { r, state, cookie: r.headers['Set-Cookie']!.split(';')[0]! };
+  };
+  const callbackVia = async (ctl: CalendarController, state: string, cookie?: string) => {
+    const { r, res } = fakeRes();
+    await ctl.callback('google', 'c', state, undefined, { headers: cookie ? { cookie: `a=b; ${cookie}; z=y` } : {} }, res);
+    return r;
+  };
+
+  it('start sets an HttpOnly, Secure, SameSite=Lax cookie on the public callback directory, valid for the state lifetime', async () => {
+    const { ctl, oauth } = setup();
+    const { r, state } = await startVia(ctl);
+    const c = r.headers['Set-Cookie']!;
+    expect(c.startsWith(`davra_cal_bind=${oauth.browserBinding(state)};`)).toBe(true);
+    for (const a of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/api/v1/calendar', 'Max-Age=600']) expect(c.split('; ')).toContain(a);
+  });
+
+  it('callback with the right cookie connects as before and clears the cookie', async () => {
+    const { ctl, mock } = setup();
+    const { state, cookie } = await startVia(ctl);
+    mock.on(G_TOKEN, json(200, { access_token: 'a', refresh_token: 'r', expires_in: 3600, scope: GOOGLE_SCOPE }));
+    const r = await callbackVia(ctl, state, cookie);
+    expect(r.redirected).toContain('calendar=connected');
+    expect(r.headers['Set-Cookie']).toContain('Max-Age=0');
+  });
+
+  it('callback without the cookie redirects with error, keeps the state unused and stores nothing', async () => {
+    const { ctl, mock } = setup();
+    await admin.query('DELETE FROM calendar_connections WHERE user_id = $1', [host.userId]);
+    const { state, cookie } = await startVia(ctl);
+    mock.on(G_TOKEN, json(200, { access_token: 'a', refresh_token: 'r', expires_in: 3600, scope: GOOGLE_SCOPE }));
+    const r = await callbackVia(ctl, state);
+    expect(r.redirected).toContain('calendar=error');
+    expect(r.headers['Set-Cookie']).toContain('Max-Age=0');
+    expect(mock.to(G_TOKEN).length).toBe(0);
+    expect((await admin.query('SELECT 1 FROM calendar_connections WHERE user_id = $1', [host.userId])).rowCount).toBe(0);
+    expect((await callbackVia(ctl, state, cookie)).redirected).toContain('calendar=connected'); // not consumed
+  });
+
+  it('callback with a cookie made for a different state redirects with error', async () => {
+    const { ctl, mock } = setup();
+    const a = await startVia(ctl);
+    const b = await startVia(ctl);
+    expect((await callbackVia(ctl, a.state, b.cookie)).redirected).toContain('calendar=error');
+    expect(mock.to(G_TOKEN).length).toBe(0);
   });
 });
 

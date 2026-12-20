@@ -61,6 +61,12 @@
 		reverse_proxy livekit:7880
 	}
 
+	# The media server posts webhooks to the API container directly; the public site never needs this path.
+	@lk_webhook path /api/v1/livekit/webhook /api/v1/livekit/webhook/*
+	handle @lk_webhook {
+		respond 404
+	}
+
 	handle_path /api/* {
 		reverse_proxy api:3000
 	}

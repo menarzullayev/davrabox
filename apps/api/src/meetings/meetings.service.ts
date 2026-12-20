@@ -823,6 +823,26 @@ export class MeetingsService {
     return { removed: true };
   }
 
+  /** Removes a user from every live room (used when an admin disables them; their token would otherwise outlive the call). */
+  async ejectEverywhere(userId: string): Promise<number> {
+    let names: string[];
+    try {
+      names = (await this.rooms.listRooms()).map((r) => r.name);
+    } catch {
+      return 0; // media server down: the disable itself must still succeed
+    }
+    let removed = 0;
+    for (const name of names) {
+      try {
+        await this.rooms.removeParticipant(name, userId);
+        removed++;
+      } catch {
+        /* not in this room */
+      }
+    }
+    return removed;
+  }
+
   /** The caller's role in this meeting, so a client can follow promotions and demotions while connected. */
   async myRole(user: AuthedUser, code: string): Promise<{ role: 'host' | 'cohost' | 'member'; passcode?: string }> {
     return withTenant(this.pool, user.orgId, async (c) => {
