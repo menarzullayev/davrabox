@@ -90,3 +90,40 @@ export const kioskCreateSchema = z.object({ name, zoneId: uuid }).strict();
 export const kioskPairSchema = z.object({ code: z.string().trim().min(6).max(20) }).strict();
 export const kioskCheckinSchema = z.object({ kind: z.enum(['in', 'out']), challengeId: uuid, frames: frameList }).strict();
 export const kioskConfirmSchema = z.object({ confirmationId: uuid, employeeId: uuid, frames: frameList }).strict();
+
+// --- shifts (phase 3) ------------------------------------------------------------------------------------------
+
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), 'not a date');
+export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const hmMin = (s: string): number => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+
+export const shiftTypeSchema = z
+  .object({ name, start: hhmm, end: hhmm, breakMinutes: z.number().int().min(0).max(600).default(0), graceMinutes: z.number().int().min(0).max(240).default(0) })
+  .strict()
+  .refine((v) => {
+    const a = hmMin(v.start);
+    const b = hmMin(v.end);
+    return v.breakMinutes < (a === b ? 1440 : b > a ? b - a : 1440 - a + b);
+  }, 'the break must be shorter than the shift');
+
+export const shiftPatternSchema = z.object({ name, days: z.array(uuid.nullable()).min(1).max(62) }).strict();
+export const shiftAssignmentSchema = z
+  .object({ employeeId: uuid, patternId: uuid, startDate: ymd, endDate: ymd.nullable().default(null) })
+  .strict()
+  .refine((v) => v.endDate === null || v.endDate >= v.startDate, 'the end date is before the start date');
+export const shiftAssignmentUpdateSchema = z
+  .object({ patternId: uuid, startDate: ymd, endDate: ymd.nullable().default(null) })
+  .strict()
+  .refine((v) => v.endDate === null || v.endDate >= v.startDate, 'the end date is before the start date');
+export const shiftOverrideSchema = z.object({ employeeId: uuid, day: ymd, shiftTypeId: uuid.nullable() }).strict();
+export const holidaySchema = z.object({ day: ymd, name: z.string().trim().min(1).max(120).refine(noControl), kind: z.enum(['holiday', 'transferred_day_off', 'working_day']) }).strict();
+export const shiftSettingsSchema = z
+  .object({ nightStart: hhmm, nightEnd: hhmm, checkinBeforeMin: z.number().int().min(0).max(720), checkinAfterMin: z.number().int().min(0).max(720) })
+  .strict();
+export const shiftQuerySchemas = {
+  month: z.object({ month: monthSchema, departmentId: uuid.optional() }).strict(),
+  pub: z.object({ departmentId: z.union([uuid, z.literal('all')]).optional() }).strict(),
+  optMonth: z.object({ month: monthSchema.optional(), employeeId: uuid.optional() }).strict(),
+  year: z.object({ year: z.coerce.number().int().min(2000).max(2100) }).strict(),
+  range: z.object({ from: ymd, to: ymd }).strict().refine((v) => v.to >= v.from && (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 92, 'range of at most 93 days'),
+};

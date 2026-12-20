@@ -2,7 +2,8 @@ import { Logger } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import { loadEmployeeDays, nextDate, type EmpRef } from './hr.service.js';
-import { dayStatus, localDayRange, localTime } from './schedule.js';
+import { localDayRange, localTime } from './schedule.js';
+import { planDayStatus } from './shifts.js';
 
 /** Advisory-lock key: one API instance looks for unclosed days at a time. */
 export const UNCLOSED_LOCK = 'davrabox.attendance_unclosed';
@@ -39,7 +40,7 @@ export class UnclosedDaysJob {
         for (const orgId of orgs) {
           if (this.deps.onlyOrgs && !this.deps.onlyOrgs.includes(orgId)) continue;
           try {
-            notified += await this.sweep(orgId, yesterday);
+            notified += await this.sweep(orgId, yesterday, now);
           } catch (e) {
             this.log.warn(`unclosed days failed for one organization: ${e instanceof Error ? e.message : 'error'}`);
           }
@@ -53,16 +54,21 @@ export class UnclosedDaysJob {
     }
   }
 
-  private async sweep(orgId: string, day: string): Promise<number> {
+  private async sweep(orgId: string, day: string, now: Date): Promise<number> {
     const fresh = await withTenant(this.pool, orgId, async (c) => {
       const emps: EmpRef[] = (await c.query(
         `SELECT e.id, e.user_id, e.display_name AS name, e.department_id, e.schedule_id FROM attendance_employees e JOIN users u ON u.id = e.user_id WHERE e.active AND NOT u.disabled`,
       )).rows.map((r) => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id }));
-      const data = await loadEmployeeDays(c, emps, day, nextDate(day));
+      const data = await loadEmployeeDays(c, emps, day, nextDate(day)); // events run into the next morning, for night shifts
       const out: string[] = [];
       for (const e of emps) {
         const d = data.get(e.id)!;
-        if (dayStatus(d.events, d.sched, day).state !== 'unclosed') continue;
+        const ctx = d.ctx(day);
+        const sum = planDayStatus(d.events, ctx);
+        if (sum.state !== 'unclosed') continue;
+        // A shift (not the weekly schedule) may still be running or inside its check-out window: judge it once that has passed.
+        const p = ctx.plan;
+        if ((p.source === 'override' || p.source === 'pattern') && p.end && now.getTime() < p.end.getTime() + ctx.afterMin * 60_000) continue;
         const r = await c.query("INSERT INTO attendance_notices (org_id, employee_id, user_id, kind, day) VALUES ($1, $2, $3, 'unclosed', $4) ON CONFLICT DO NOTHING", [orgId, e.id, e.userId, day]);
         if (r.rowCount) out.push(e.userId!);
       }

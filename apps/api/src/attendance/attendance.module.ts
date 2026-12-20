@@ -15,6 +15,8 @@ import { KioskService } from './kiosk.service.js';
 import { S3AttendanceStore } from './store.js';
 import { HR, HrController } from './hr.controller.js';
 import { HrService } from './hr.service.js';
+import { SHIFTS, ShiftsController } from './shifts.controller.js';
+import { ShiftsService } from './shifts.service.js';
 import { UnclosedDaysJob } from './unclosed.job.js';
 import { Notifier } from '../notify/notifier.js';
 import { createMailer } from '../notify/mailer.js';
@@ -69,11 +71,12 @@ export class UnclosedLifecycle implements OnApplicationBootstrap, OnApplicationS
   }
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController];
+export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController, ShiftsController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
   { provide: KIOSK, useFactory: (pool: Pool, rate: RateLimitService) => createKioskService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
+  { provide: SHIFTS, useFactory: (pool: Pool) => new ShiftsService(pool), inject: [POOL] },
   { provide: HR, useFactory: (pool: Pool) => new HrService(pool), inject: [POOL] },
   {
     provide: UNCLOSED_JOB,

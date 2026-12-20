@@ -8,7 +8,9 @@ import type { RateLimiter } from '../rate-limit/limiter.js';
 import type { FaceVerifier } from './face-client.js';
 import { AttendanceError, imageMime } from './attendance.service.js';
 import { ipAllowed } from './ip-allow.js';
-import { eventStatus, localDayRange, localTime, resolveScheduleForDay, type EventStatus, type ScheduleDef } from './schedule.js';
+import { localDayRange, localTime, type EventStatus } from './schedule.js';
+import { statusForPlan } from './shifts.js';
+import { arrivalOutsideWindow, loadPlans, planAround } from './shifts.store.js';
 import { CHALLENGE_ITEMS, MAX_FRAME_BYTES } from './schemas.js';
 import type { AttendanceStore } from './store.js';
 
@@ -43,7 +45,6 @@ export function haversineM(a: { lat: number; lng: number }, b: { lat: number; ln
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-export const toDef = (r: Row | undefined): ScheduleDef | null => (r ? { weekly: r.weekly, lunchStart: r.lunch_start, lunchEnd: r.lunch_end, graceMinutes: r.grace_minutes } : null);
 
 /** A random head-pose sequence: always starts with the front view, then two more that differ from their predecessor. */
 export function randomChallengeItems(): string[] {
@@ -81,15 +82,6 @@ export async function openEmbeddings(keys: KeyResolver, orgId: string, photos: R
   }
 }
 
-/** The schedule definitions that apply to an employee: their own and their department's. */
-export async function employeeSchedules(c: PoolClient, e: { scheduleId: string | null; departmentId: string | null }) {
-  const own = e.scheduleId ? toDef((await c.query('SELECT * FROM attendance_schedules WHERE id = $1', [e.scheduleId])).rows[0]) : null;
-  const dept = e.departmentId
-    ? toDef((await c.query('SELECT s.* FROM attendance_schedules s JOIN attendance_department_schedules d ON d.schedule_id = s.id WHERE d.department_id = $1', [e.departmentId])).rows[0])
-    : null;
-  return { own, dept };
-}
-
 /** Employee-side attendance: today's state, single-use challenges and the check-in itself. The server decides everything. */
 export class CheckinService {
   private readonly now: () => Date;
@@ -113,10 +105,6 @@ export class CheckinService {
     return { faceRequired: (x?.face_required ?? true) as boolean, computerAllowed: (x?.computer_checkin ?? false) as boolean, officeCidrs: (x?.office_cidrs ?? []) as string[] };
   }
 
-  private schedules(c: PoolClient, e: { scheduleId: string | null; departmentId: string | null }) {
-    return employeeSchedules(c, e);
-  }
-
   private audit(c: PoolClient, a: AuthedUser, action: string, target: string) {
     return c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [a.orgId, a.userId, action, target.slice(0, 500)]);
   }
@@ -131,13 +119,12 @@ export class CheckinService {
       const range = localDayRange(date);
       const ev = await c.query('SELECT id, kind, at, schedule_status, outside_zone FROM attendance_checkins WHERE employee_id = $1 AND at >= $2 AND at < $3 ORDER BY at, id', [e.id, range.from, range.to]);
       const events = ev.rows.map((r) => ({ id: r.id as string, kind: r.kind as 'in' | 'out', at: (r.at as Date).toISOString(), scheduleStatus: (r.schedule_status ?? null) as EventStatus | null, outsideZone: r.outside_zone as boolean }));
-      const sch = await this.schedules(c, e);
-      const day = resolveScheduleForDay(sch.own, sch.dept, date);
+      const plan = (await loadPlans(c, [e], date, date)).plan(e.id, date);
       return {
         isEmployee: true as const,
         employee: { id: e.id, displayName: e.displayName, remoteAllowed: e.remoteAllowed },
         settings: { faceRequired: s.faceRequired, computerAllowed: s.computerAllowed },
-        today: { date, events, workday: day ? { startMin: day.startMin, endMin: day.endMin } : null },
+        today: { date, events, workday: plan.start && plan.end ? { startMin: localTime(plan.start).minutes, endMin: localTime(plan.end).minutes } : null, plan: { source: plan.source, off: plan.off, start: plan.start?.toISOString() ?? null, end: plan.end?.toISOString() ?? null, isNight: plan.isNight, holidayKind: plan.holidayKind } },
         next: (events.length && events[events.length - 1]!.kind === 'in' ? 'out' : 'in') as 'in' | 'out',
       };
     });
@@ -183,6 +170,8 @@ export class CheckinService {
         if (!s.computerAllowed) throw refuse(403, 'computer_not_allowed');
         if (!ipAllowed(meta.ip, s.officeCidrs)) throw refuse(403, 'ip_not_allowed');
       }
+      const around = await planAround(c, emp, now);
+      if (arrivalOutsideWindow(i.kind, now, around)) throw refuse(403, 'outside_checkin_window', { start: around.plan!.start!.toISOString(), end: around.plan!.end!.toISOString(), beforeMin: around.settings.checkinBeforeMin, afterMin: around.settings.checkinAfterMin });
       if (i.location.mock === true) throw refuse(403, 'mock_location');
       if (i.location.accuracy_m > MAX_ACCURACY_M) throw refuse(422, 'low_accuracy', { accuracyM: Math.round(i.location.accuracy_m), maxM: MAX_ACCURACY_M });
 
@@ -204,8 +193,7 @@ export class CheckinService {
         throw why ? (why.used_at ? refuse(409, 'challenge_used') : refuse(410, 'challenge_expired')) : refuse(400, 'challenge_invalid');
       }
       const photos = s.faceRequired ? (await c.query('SELECT id, kek_id, embedding_enc, embedding_wrapped_key FROM attendance_photos WHERE employee_id = $1 ORDER BY created_at, id', [emp.id])).rows : [];
-      const sch = await this.schedules(c, emp);
-      return { emp, faceRequired: s.faceRequired, nearest, outside, items: used.rows[0].items as string[], photos, sch };
+      return { emp, faceRequired: s.faceRequired, nearest, outside, items: used.rows[0].items as string[], photos, plan: around.plan };
     });
 
     // The challenge is spent from here on. Every frame is checked before anything is sent anywhere.
@@ -243,8 +231,7 @@ export class CheckinService {
     const sealed = await sealWith(wrapper, id, bytes[Math.max(0, gate.items.indexOf('front'))]!);
     const objectKey = `attendance/${a.orgId}/${gate.emp.id}/checkins/${id}`;
     await store.put(objectKey, sealed.blob);
-    const day = resolveScheduleForDay(gate.sch.own, gate.sch.dept, localTime(now).date);
-    const scheduleStatus = eventStatus(i.kind, now, day);
+    const scheduleStatus = statusForPlan(i.kind, now, gate.plan);
     try {
       await withTenant(this.pool, a.orgId, async (c) => {
         await c.query(

@@ -59,6 +59,30 @@ A day without a check-out stays open as "unclosed". The employee is reminded. Th
 - Monthly timesheet in Excel and CSV (phase 1).
 - PDF reports (phase 2).
 
+## Shifts (phase 3, wave 1: backend)
+
+- **Shift type:** org-level name, start, end, break and grace minutes. End <= start crosses midnight (a night shift belongs to the
+  day it starts; equal = 24 h).
+- **Pattern:** a cycle of 1..62 days, each a shift type or off (2/2, 3/3, 24/48, 5/2, custom). **Assignment:** a pattern for an
+  employee from a start date (cycle day 0) to an optional end date; assignments of one employee never overlap.
+- **Override:** one employee and day set to a shift type or off; beats any pattern.
+- **Draft and publish:** assignments and overrides count only in months an admin or manager published
+  per department (`attendance_roster_months`, department NULL = employees without a department; a manager publishes only
+  their own departments, the no-department group and `departmentId=all` are admin-only). Editing a month published for the employee's department applies at once and is logged in `attendance_roster_changes` (wave 2
+  turns these into employee notices; shift-type and pattern edits write one row per month published for any department, employee NULL). Weekly schedules and holidays are not drafts.
+- **Day plan (one resolver, `shifts.ts` `resolveDayPlan`):** published override > published pattern > employee or department weekly
+  schedule > none. A holiday or transferred day off is a day off unless an override schedules a shift (then `holidayWork`). A
+  `working_day` row makes a weekly day off a working day with the weekly template's Monday hours (else its most common hours). Pattern days on a holiday are off.
+- **Holidays:** `attendance_holidays` per organization. The fixed Uzbek public holidays are added once per year on first read
+  (a deleted row stays deleted); the admin adds Hayit dates, transferred days off and working Saturdays.
+- **Wired in:** check-in status and the check-in window (shifts only: from `checkin_before_min` = 120 before the start to
+  `checkin_after_min` = 240 after the end, admin-editable), the unclosed-day job (a shift is judged after its window), the HR history
+  and today views, and the timesheet (a holiday is never absent). Without shifts and holidays behaviour is unchanged.
+- **Night hours:** `attendance_shift_settings` night window (default 22:00-06:00); `nightMinutes()` splits a worked interval.
+- **API** (`/v1/attendance/shifts/...`): settings, types, patterns, holidays: admin writes, staff read (holidays: any employee);
+  assignments, overrides, publish/unpublish (`?departmentId=<id>|all`), roster, changes: admin or the manager of the employee's department (others 403);
+  `my-plan?from=&to=`: the employee's own published plan.
+
 ## Data stored and why
 
 | Data | Why | Protection |
@@ -101,7 +125,7 @@ Match thresholds are not fixed yet. They are set after accuracy is measured on o
 1. **Core flow:** employees, reference photos, zones, schedules, Android and phone-browser check-in (geofence, face,
    active challenge), stored crops, requests and approvals, today dashboard, monthly Excel/CSV.
 2. **Hardening and reach:** passive anti-spoof model, office kiosk and accountless employees, computer check-in, PDF reports.
-3. **Planning:** shifts, leave balances.
+3. **Planning:** shifts (wave 1 backend done), leave balances.
 
 ## Open questions
 
