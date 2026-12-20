@@ -7,6 +7,7 @@ import { KeyResolver, KeyUnavailableError } from '../byok/key-resolver.js';
 import { FaceRefusedError, type FaceEnroller } from './face-client.js';
 import { hashSecret, newPairingCode, PAIRING_TTL_MS, showCode } from './kiosk-auth.js';
 import type { AttendanceStore } from './store.js';
+import { localTime } from './schedule.js';
 
 export class AttendanceError extends Error {
   constructor(public readonly status: number, message: string, public readonly extra?: Record<string, unknown>) {
@@ -70,6 +71,28 @@ const toPhoto = (r: Row) => ({
   consentVersion: r.consent_version as string,
   createdAt: (r.created_at as Date).toISOString(),
 });
+
+const ABSENCE_COLS = 'id, name, paid, tracks_balance, quota_days, unit, accrual, carry_over_cap';
+interface AbsenceTypeInput {
+  name: string;
+  paid: boolean;
+  tracksBalance?: boolean;
+  quotaDays?: number;
+  unit?: 'calendar' | 'working';
+  accrual?: 'monthly' | 'upfront';
+  carryOverCap?: number | null;
+}
+const toAbsenceType = (r: Record<string, any>) => ({
+  id: r.id as string,
+  name: r.name as string,
+  paid: r.paid as boolean,
+  tracksBalance: r.tracks_balance as boolean,
+  quotaDays: Number(r.quota_days),
+  unit: r.unit as 'calendar' | 'working',
+  accrual: r.accrual as 'monthly' | 'upfront',
+  carryOverCap: r.carry_over_cap === null ? null : Number(r.carry_over_cap),
+});
+const ruleSummary = (r: Record<string, any>) => `tracks=${r.tracks_balance},quota=${Number(r.quota_days)},unit=${r.unit},accrual=${r.accrual},cap=${r.carry_over_cap === null ? 'unlimited' : Number(r.carry_over_cap)}`;
 
 export class AttendanceService {
   constructor(private readonly pool: Pool, private readonly deps: AttendanceDeps) {}
@@ -334,20 +357,33 @@ export class AttendanceService {
   }
 
   async listAbsenceTypes(a: AuthedUser) {
-    return withTenant(this.pool, a.orgId, async (c) => ({ items: (await c.query('SELECT id, name, paid FROM attendance_absence_types ORDER BY lower(name)')).rows.map((r) => ({ id: r.id as string, name: r.name as string, paid: r.paid as boolean })) }));
+    return withTenant(this.pool, a.orgId, async (c) => ({ items: (await c.query(`SELECT ${ABSENCE_COLS} FROM attendance_absence_types ORDER BY lower(name)`)).rows.map(toAbsenceType) }));
   }
-  createAbsenceType(a: AuthedUser, t: { name: string; paid: boolean }) {
+  createAbsenceType(a: AuthedUser, t: AbsenceTypeInput) {
     return this.write(a, 'attendance.absence_type.create', async (c) => {
-      const r = await c.query('INSERT INTO attendance_absence_types (org_id, name, paid) VALUES ($1, $2, $3) RETURNING id, name, paid', [a.orgId, t.name, t.paid]);
-      return [r.rows[0], r.rows[0].id];
+      const tracks = t.tracksBalance ?? false;
+      const r = await c.query(
+        `INSERT INTO attendance_absence_types (org_id, name, paid, tracks_balance, quota_days, unit, accrual, carry_over_cap, balance_from_year)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${ABSENCE_COLS}`,
+        [a.orgId, t.name, t.paid, tracks, t.quotaDays ?? 21, t.unit ?? 'calendar', t.accrual ?? 'monthly', t.carryOverCap === undefined ? 0 : t.carryOverCap, tracks ? Number(localTime(new Date()).date.slice(0, 4)) : null],
+      );
+      return [toAbsenceType(r.rows[0]), `${r.rows[0].id}:${ruleSummary(r.rows[0])}`];
     });
   }
-  updateAbsenceType(a: AuthedUser, id: string, t: { name: string; paid: boolean }) {
+  updateAbsenceType(a: AuthedUser, id: string, t: AbsenceTypeInput) {
     this.uuid(id, 'absence type');
     return this.write(a, 'attendance.absence_type.update', async (c) => {
-      const r = await c.query('UPDATE attendance_absence_types SET name = $2, paid = $3 WHERE id = $1 RETURNING id, name, paid', [id, t.name, t.paid]);
+      // Switching tracking on starts accrual in the current year (earlier years are never back-filled); a field left out keeps its value.
+      const r = await c.query(
+        `UPDATE attendance_absence_types SET name = $2, paid = $3,
+                balance_from_year = CASE WHEN $4::boolean IS TRUE AND NOT tracks_balance THEN $9::int ELSE balance_from_year END,
+                tracks_balance = COALESCE($4, tracks_balance), quota_days = COALESCE($5, quota_days), unit = COALESCE($6, unit), accrual = COALESCE($7, accrual),
+                carry_over_cap = CASE WHEN $8::boolean THEN $10 ELSE carry_over_cap END
+          WHERE id = $1 RETURNING ${ABSENCE_COLS}`,
+        [id, t.name, t.paid, t.tracksBalance ?? null, t.quotaDays ?? null, t.unit ?? null, t.accrual ?? null, t.carryOverCap !== undefined, Number(localTime(new Date()).date.slice(0, 4)), t.carryOverCap ?? null],
+      );
       if (!r.rows[0]) throw new AttendanceError(404, 'absence type not found');
-      return [r.rows[0], id];
+      return [toAbsenceType(r.rows[0]), `${id}:${ruleSummary(r.rows[0])}`];
     });
   }
   deleteAbsenceType(a: AuthedUser, id: string) {

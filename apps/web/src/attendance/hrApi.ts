@@ -38,6 +38,48 @@ export interface HrRequest {
   employee: { id: string; name: string };
   mine: boolean;
   canDecide: boolean;
+  /** Pending absence request of a type that keeps a balance: its days, the balance now and the days beyond it (0 = fits). */
+  balance?: { typeId: string; unit: LeaveUnit; days: number; balance: number; over: number } | null;
+}
+export type LeaveUnit = 'calendar' | 'working';
+export interface BalanceType {
+  typeId: string;
+  name: string;
+  unit: LeaveUnit;
+  accrual: 'monthly' | 'upfront';
+  quotaDays: number;
+  carryOverCap: number | null;
+}
+export interface BalanceLine {
+  typeId: string;
+  balance: number;
+  carriedIn: number;
+  accrued: number;
+  adjusted: number;
+  used: number;
+  pending: number;
+}
+export interface MyBalances {
+  year: number;
+  types: BalanceType[];
+  balances: BalanceLine[];
+}
+export interface TeamBalances {
+  year: number;
+  types: BalanceType[];
+  items: Array<{ employeeId: string; name: string; departmentId: string | null; hiredOn: string | null; balances: BalanceLine[] }>;
+}
+export type BalancePreview = { tracked: false } | { tracked: true; unit: LeaveUnit; days: number; balance: number; pending: number; over: number };
+export interface LedgerEntry {
+  id: string;
+  kind: 'accrual' | 'deduction' | 'adjustment' | 'expiry';
+  days: number;
+  year: number;
+  period: string | null;
+  requestId: string | null;
+  note: string | null;
+  by: string | null;
+  createdAt: string;
 }
 export type NewRequest = { type: 'correction'; kind: 'in' | 'out'; at: string; reason: string } | { type: 'absence'; absenceTypeId: string; from: string; to: string; reason: string };
 export interface Person {
@@ -75,11 +117,15 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
   return {
     access: () => json<HrAccess>(`${P}/access`, o),
     history: (month: string, employeeId?: string) => json<{ month: string; days: HistoryDay[] }>(`${P}/history${buildQuery({ month, employeeId })}`, o),
-    absenceTypes: () => json<{ items: Array<{ id: string; name: string; paid: boolean }> }>(`${P}/absence-types`, o),
+    absenceTypes: () => json<{ items: Array<{ id: string; name: string; paid: boolean; tracksBalance?: boolean; unit?: LeaveUnit }> }>(`${P}/absence-types`, o),
     createRequest: (body: NewRequest) => json<{ id: string }>(`${P}/requests`, { ...o, method: 'POST', body }),
     requests: (state?: RequestState) => json<{ items: HrRequest[] }>(`${P}/requests${buildQuery({ state })}`, o),
     decide: (id: string, decision: 'approve' | 'reject', note: string) => json<{ id: string; state: RequestState }>(`${P}/requests/${encodeURIComponent(id)}/decision`, { ...o, method: 'POST', body: { decision, note } }),
     today: (f: { departmentId?: string } = {}) => json<TodayView>(`${P}/today${buildQuery(f)}`, o),
+    balances: () => json<MyBalances>(`${P}/balances`, o),
+    previewBalance: (absenceTypeId: string, from: string, to: string) => json<BalancePreview>(`${P}/balances/preview${buildQuery({ absenceTypeId, from, to })}`, o),
+    teamBalances: (departmentId?: string) => json<TeamBalances>(`${P}/balances/team${buildQuery({ departmentId })}`, o),
+    ledger: (absenceTypeId: string, employeeId?: string) => json<{ items: LedgerEntry[] }>(`${P}/balances/ledger${buildQuery({ absenceTypeId, employeeId })}`, o),
     notices: () => json<{ items: Notice[] }>(`${P}/notices`, o),
     readNotice: (id: string) => json<{ ok: true }>(`${P}/notices/${encodeURIComponent(id)}/read`, { ...o, method: 'POST' }),
   };

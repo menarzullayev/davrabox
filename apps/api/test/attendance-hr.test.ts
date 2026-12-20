@@ -106,7 +106,7 @@ describe('GET /attendance/access', () => {
 describe('GET /attendance/absence-types', () => {
   it('lists the types for an employee only', async () => {
     const e = await mkEmp(deptX);
-    expect((await call('GET', '/attendance/absence-types', e.actor.token)).body.items).toEqual([{ id: absenceTypeId, name: 'Sick', paid: true }]);
+    expect((await call('GET', '/attendance/absence-types', e.actor.token)).body.items).toEqual([{ id: absenceTypeId, name: 'Sick', paid: true, tracksBalance: false, unit: 'calendar' }]);
     expect((await call('GET', '/attendance/absence-types', plain.token)).status).toBe(403);
   });
 });
