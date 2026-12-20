@@ -190,15 +190,6 @@ export interface SecurityView {
   links: Array<{ provider: string; userName: string | null }>;
   providers: string[];
 }
-export interface PersonCard {
-  id: string;
-  name: string;
-  avatarUrl: string | null;
-  jobTitle?: string | null;
-  department?: string | null;
-  email?: string;
-  phone?: string | null;
-}
 
 /** One setting of "My settings" as the API lists it (src/settings/catalog.ts on the server). */
 export interface SettingItem {
@@ -297,7 +288,6 @@ export const api = {
   endSession: async (token: string, sid: string): Promise<void> => void (await request(`/v1/me/security/sessions/${enc(sid)}/end`, { method: 'POST', token })),
   endAllSessions: async (token: string): Promise<void> => void (await request('/v1/me/security/sessions/end-all', { method: 'POST', token })),
   unlinkProvider: async (token: string, provider: string): Promise<void> => void (await request(`/v1/me/security/links/${enc(provider)}`, { method: 'DELETE', token })),
-  person: (token: string, userId: string) => call<PersonCard>(token, `/v1/people/${enc(userId)}`),
   myRecordings: (token: string) => call<{ enabled: boolean; items: MyRecording[] }>(token, '/v1/recordings'),
   trial: (token: string) => call<TrialStatus>(token, '/v1/trial'),
   onboarding: (token: string) => call<OnboardingView>(token, '/v1/me/onboarding'),

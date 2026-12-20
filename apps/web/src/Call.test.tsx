@@ -7,13 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => {
   const rooms: Array<{ emit(e: string, ...a: unknown[]): boolean; connect: ReturnType<typeof import('vitest').vi.fn>; disconnect: ReturnType<typeof import('vitest').vi.fn>; localParticipant: unknown; remoteParticipants: Map<string, unknown> }> = [];
-  return { rooms, failConnect: false, failMedia: false, failScreenAudio: false, roomMetadata: '' };
+  return { rooms, failConnect: false, failMedia: false, failScreenAudio: false, roomMetadata: '', localRole: '' };
 });
 
 vi.mock('livekit-client', async () => {
   const { EventEmitter } = await import('node:events');
   class FakeParticipant extends EventEmitter {
     isSpeaking = false;
+    /** The server-written participant attributes (the role is what the call screen follows). */
+    attributes: Record<string, string> = {};
     constructor(public identity: string, public name: string, public isLocal = false) {
       super();
     }
@@ -41,6 +43,7 @@ vi.mock('livekit-client', async () => {
     disconnect = vi.fn(async () => undefined);
     constructor() {
       super();
+      if (h.localRole) this.localParticipant.attributes = { role: h.localRole };
       h.rooms.push(this as never);
     }
   }
@@ -106,6 +109,7 @@ beforeEach(() => {
   h.failMedia = false;
   h.failScreenAudio = false;
   h.roomMetadata = '';
+  h.localRole = '';
   localStorage.clear();
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 1280, bottom: 560, width: 1280, height: 560, toJSON: () => ({}) });
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -482,6 +486,11 @@ describe('Call with a fake room', () => {
     pick('pm-cohost');
     await flush();
     expect(api.setCohost).toHaveBeenCalledWith('jwt', '12345678901', 'a', true);
+    // The server rewrites the person's role attribute; the tile and its menu follow it (nothing is polled).
+    act(() => {
+      (a as unknown as { attributes: Record<string, string> }).attributes = { role: 'cohost' };
+      r.emit('participantAttributesChanged', { role: 'cohost' }, a);
+    });
     fireEvent.click(within(tile()).getByTestId('tile-menu'));
     await waitFor(() => expect(screen.getByTestId('pm-cohost').textContent).toMatch(/^Remove co-host/));
     fireEvent.click(screen.getByTestId('pm-remove'));
@@ -493,21 +502,19 @@ describe('Call with a fake room', () => {
   });
 
   it('shows a plain member no manager controls', async () => {
-    (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'member' });
     render(<Call join={{ ...join, isHost: false }} code="1" getToken={async () => 'jwt'} lang="en" onLeave={vi.fn()} />);
     await flush();
     expect(screen.queryByTestId('lock')).toBeNull();
     expect(screen.queryByTestId('role-badge')).toBeNull();
     expect(document.querySelectorAll('.badge')).toHaveLength(0);
-    (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'host' });
   });
 
   it('follows a promotion to co-host while connected', async () => {
-    (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'cohost' });
+    h.localRole = 'cohost'; // the role the server wrote into the token
     render(<Call join={{ ...join, isHost: false }} code="1" getToken={async () => 'jwt'} lang="en" onLeave={vi.fn()} />);
     await flush();
     await waitFor(() => expect(screen.getByTestId('lock')).toBeTruthy());
-    (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'host' });
+    expect(api.me).not.toHaveBeenCalled();
   });
 
   it('shows the reconnecting notice and the connection quality, and an error when the room cannot be joined', async () => {
@@ -588,11 +595,8 @@ describe('Call: sharing a tab with its sound', () => {
 
 describe('recording in the call (local recording)', () => {
   const localRec = api.localRecording as ReturnType<typeof vi.fn>;
-  const asMember = () => (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'member' });
+  const asMember = () => undefined; // a join without the host flag and without a role attribute is a plain member
   beforeEach(() => localRec.mockClear());
-  afterEach(() => {
-    (api.me as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'host' });
-  });
   const memberCall = () => render(<Call join={{ ...join, isHost: false }} code="1" getToken={async () => 'jwt'} lang="en" onLeave={vi.fn()} />);
   const recSignal = (s: string) => new TextEncoder().encode(JSON.stringify({ t: 'rec', s }));
   const join2 = (id: string, name: string) => {
@@ -756,7 +760,7 @@ describe('recording in the call (local recording)', () => {
     asMember();
     memberCall();
     await flush();
-    await waitFor(() => expect(api.me).toHaveBeenCalled());
+    await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
     const locked = await screen.findByTestId('record');
     expect(locked.textContent).toContain('ask the host');
     fireEvent.click(locked);
@@ -771,7 +775,7 @@ describe('recording in the call (local recording)', () => {
     asMember();
     memberCall();
     await flush();
-    await waitFor(() => expect(api.me).toHaveBeenCalled());
+    await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
     act(() => void lkRoom().emit('roomMetadataChanged', '{"policy":{"record":"all"}}'));
     await waitFor(() => expect(screen.getByTestId('record').textContent).not.toContain('ask the host'));
   });
@@ -817,19 +821,150 @@ describe('Call as a member with a guest in the waiting room', () => {
   });
 });
 
-describe('Call role check', () => {
-  it('re-checks the role at once when the server marks a promotion on the local participant', async () => {
-    (api.me as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'member' });
+describe('Call role check (the role follows the server-written attribute; nothing is polled for it)', () => {
+  const memberCall = () => render(<Call join={{ ...join, isHost: false }} code="1" getToken={async () => 'jwt'} lang="en" onLeave={vi.fn()} />);
+  const setRole = (role: string) => {
+    const room = lkRoom() as unknown as { localParticipant: { attributes: Record<string, string> }; emit(e: string, ...a: unknown[]): boolean };
+    act(() => {
+      room.localParticipant.attributes = { role };
+      room.emit('participantAttributesChanged', { role }, room.localParticipant);
+    });
+  };
+
+  it('a promotion shows the host tools and says so once; a demotion takes them away; the waiting list is asked for only while managing', async () => {
+    memberCall();
+    await flush();
+    await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
+    expect(screen.queryByTestId('lock')).toBeNull();
+    expect(api.listRequests).not.toHaveBeenCalled();
+    setRole('cohost');
+    await waitFor(() => expect(screen.getByTestId('lock')).toBeTruthy());
+    expect(document.body.textContent).toContain('You are now a co-host');
+    await waitFor(() => expect(api.listRequests).toHaveBeenCalled());
+    setRole('member');
+    await waitFor(() => expect(screen.queryByTestId('lock')).toBeNull());
+    expect(document.body.textContent).toContain('You are no longer a co-host');
+    expect(api.me).not.toHaveBeenCalled();
+  });
+
+  it('the host is never told they were demoted or promoted, and a plain member starts without any request for the role', async () => {
     mount();
     await flush();
     await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
-    await waitFor(() => expect(api.me).toHaveBeenCalled());
-    const before = (api.me as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
-    (api.me as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'cohost' });
-    const room = lkRoom() as unknown as { localParticipant: unknown; emit(e: string, ...a: unknown[]): boolean };
-    await act(async () => { room.emit('participantAttributesChanged', { role: 'cohost' }, room.localParticipant); });
-    await waitFor(() => expect((api.me as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before + 1));
-    await waitFor(() => expect(api.listRequests).toHaveBeenCalled());
-    (api.me as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ role: 'host' });
+    expect(screen.getByTestId('lock')).toBeTruthy();
+    expect(api.me).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toMatch(/co-host/);
+  });
+
+  it('asks for the waiting list every 10 s while managing and not while the tab is hidden', async () => {
+    vi.useFakeTimers();
+    try {
+      mount();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
+      const calls = () => (api.listRequests as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+      const before = calls();
+      expect(before).toBe(1);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(9_000)));
+      expect(calls()).toBe(before); // no 3 s poll any more
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1_500)));
+      expect(calls()).toBe(before + 1);
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)));
+      expect(calls()).toBe(before + 1);
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      document.dispatchEvent(new Event('visibilitychange')); // coming back asks at once
+      await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+      expect(calls()).toBe(before + 2);
+    } finally {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Call: what the others show comes from the join token, not from per-person lookups', () => {
+  const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const addMembers = (count: number, attrs: Record<number, Record<string, string>> = {}) => {
+    const r = lkRoom();
+    act(() => {
+      for (let n = 1; n <= count; n++) {
+        const p = new Fake(uuid(n), `Member ${n}`) as unknown as import('node:events').EventEmitter & { identity: string; attributes: Record<string, string> };
+        p.attributes = attrs[n] ?? {};
+        (r.remoteParticipants as Map<string, unknown>).set(p.identity, p);
+        r.emit('participantConnected', p);
+      }
+    });
+  };
+
+  it('shows job title and department from the participant attributes and asks the API about nobody (no per-person requests)', async () => {
+    const person = vi.fn();
+    (api as unknown as { person: typeof person }).person = person;
+    mount();
+    await flush();
+    await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
+    addMembers(5, { 1: { title: 'Engineer', dept: 'Platform' }, 2: { title: 'Analyst' } });
+    fireEvent.click(screen.getByTestId('people-toggle'));
+    await waitFor(() => expect(screen.getAllByTestId('roster-subtitle').map((x) => x.textContent)).toEqual(['Engineer · Platform', 'Analyst']));
+    await flush();
+    expect(person).not.toHaveBeenCalled();
+    expect(api.me).not.toHaveBeenCalled();
+  });
+
+  it('a guest never sees job titles or departments, even if the attributes were there', async () => {
+    render(<Call join={{ status: 'joined', token: 'gtok', url: 'wss://x', meetingId: 'm', title: 'Weekly sync', isHost: false, guest: true, guestToken: 'gs' }} code="12345678901" guest getToken={async () => 'gs'} lang="en" onLeave={vi.fn()} />);
+    await flush();
+    addMembers(2, { 1: { title: 'Engineer', dept: 'Platform' } });
+    fireEvent.click(screen.getByTestId('people-toggle'));
+    await waitFor(() => expect(screen.getAllByTestId('roster-person').length).toBe(3));
+    expect(screen.queryAllByTestId('roster-subtitle')).toHaveLength(0);
+  });
+});
+
+describe('Call: one session per connection', () => {
+  const dataHand = (up: boolean) => new TextEncoder().encode(JSON.stringify({ t: 'hand', up }));
+
+  it('a new token builds a new room and starts from scratch: not connected, nobody else, no raised hands, the old room disconnected', async () => {
+    const el = (token: string) => <Call join={{ ...join, token }} code="12345678901" getToken={async () => 'jwt'} lang="en" onLeave={vi.fn()} />;
+    const { rerender } = render(el('tok1'));
+    await flush();
+    await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
+    const first = room();
+    const a = new Fake('a', 'Aziz Karimov');
+    act(() => {
+      (first.remoteParticipants as Map<string, unknown>).set('a', a);
+      first.emit('participantConnected', a);
+    });
+    act(() => void first.emit('dataReceived', dataHand(true), a));
+    await waitFor(() => expect(document.querySelector('.tile[data-identity="a"] .label')!.textContent).toContain('✋'));
+
+    rerender(el('tok2'));
+    expect(h.rooms).toHaveLength(2);
+    expect(first.disconnect).toHaveBeenCalled();
+    // Right after the rebuild nothing of the old connection is on screen.
+    expect(document.querySelector('.dv-connecting')).not.toBeNull();
+    expect(document.querySelector('.tile[data-identity="a"]')).toBeNull();
+    await flush();
+    await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
+    expect(Array.from(document.querySelectorAll('.tile[data-identity]')).map((x) => x.getAttribute('data-identity'))).toEqual(['me']);
+    expect(document.querySelector('.tile ✋')).toBeNull();
+  });
+
+  it('nothing is sent after the call ended: the pending "tell the latecomer about my hand" never fires', async () => {
+    vi.useFakeTimers();
+    try {
+      mount();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
+      const r = lkRoom();
+      fireEvent.click(screen.getByTestId('hand'));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+      act(() => void r.emit('participantConnected', new Fake('late', 'Late'))); // schedules telling them about my hand
+      cleanup();
+      r.localParticipant.publishData.mockClear();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(r.localParticipant.publishData).not.toHaveBeenCalled();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 });

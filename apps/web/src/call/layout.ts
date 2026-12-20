@@ -60,6 +60,16 @@ export const COMPACT_RING_MAX = 8;
 /** A stage narrower than this (CSS px) counts as a phone. */
 export const COMPACT_WIDTH = 520;
 
+/** Gallery tiles per page: a full desktop stage, a tablet-sized one, a phone. More people than that are reached with the page controls. */
+export const GALLERY_PAGE = { desktop: 25, tablet: 12, compact: 6 } as const;
+/** Width (CSS px) from which a stage counts as desktop-sized for paging. */
+export const DESKTOP_WIDTH = 900;
+export function galleryPageSize(stageWidth: number): number {
+  return stageWidth < COMPACT_WIDTH ? GALLERY_PAGE.compact : stageWidth < DESKTOP_WIDTH ? GALLERY_PAGE.tablet : GALLERY_PAGE.desktop;
+}
+/** Height (CSS px) the page controls take from the bottom of a paged gallery. */
+export const PAGER_HEIGHT = 48;
+
 /** Translation key of the note explaining why another view than the requested one is drawn. */
 export function hintKey(r: FallbackReason): 'clHintTooMany' | 'clHintCompact' | 'clHintShare' {
   return r === 'too-many' ? 'clHintTooMany' : r === 'share' ? 'clHintShare' : 'clHintCompact';

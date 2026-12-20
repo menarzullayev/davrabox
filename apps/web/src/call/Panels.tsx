@@ -1,5 +1,5 @@
 import { formatFileSize } from './fileSize';
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { memo, useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { MAX_CHAT_LENGTH } from '../signals';
 import { Avatar, Badge, Button, IconButton, IconChat, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconRecord, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
@@ -7,6 +7,7 @@ import { fmt } from './announcer';
 import { ChatImage, isPreviewable } from './ChatImage';
 import { InviteBlock, type InviteInfo } from './InviteBlock';
 import { PersonMenu } from './PersonMenu';
+import { useLiveView } from './useLive';
 import type { ChatLineView, JoinRequestView, ManageActions, ParticipantView } from './types';
 
 export function Drawer({ id, label, title, onClose, lang, testId, children }: { id: string; label: string; title: string; onClose(): void; lang: Lang; testId: string; children: ReactNode }) {
@@ -176,6 +177,52 @@ export interface PeoplePanelProps {
   onClose(): void;
 }
 
+/** One row of the roster. Memoised and reading its own person's live state, so a speaking change redraws one row, not the list. */
+const RosterRow = memo(function RosterRow({ base, lang, manage, onPin, onRenameSelf }: { base: ParticipantView; lang: Lang; manage: ManageActions | null; onPin?(id: string): void; onRenameSelf?(): void }) {
+  const p = useLiveView(base);
+  return (
+    <li className="dv-person" data-testid="roster-person">
+      <Avatar name={p.name || '?'} id={p.id} size={36} src={p.avatarUrl} decorative />
+      <div className="dv-person__name">
+        <strong>{p.name || p.id}{p.local ? ` (${t(lang, 'you')})` : ''}</strong>
+        {p.subtitle ? <span className="dv-person__sub" data-testid="roster-subtitle">{p.subtitle}</span> : null}
+        <span className="dv-person__state">
+          {p.isCohost ? <span><IconShield size={14} />{t(lang, 'cohostBadge')}</span> : null}
+          {p.sharing ? <span><IconScreenShare size={14} />{t(lang, 'hcSharing')}</span> : null}
+          {p.micMuted ? <span><IconMicOff size={14} />{p.may && !p.may.mic ? t(lang, 'hcNoTalk') : t(lang, 'clWordMuted')}</span> : null}
+          {manage && p.allowed?.mic && manage.perms?.unmute === false ? <span data-testid="roster-can-talk"><IconMic size={14} />{t(lang, 'hcCanTalk')}</span> : null}
+          {manage && p.allowed?.screen && manage.perms?.share === 'host' ? <span data-testid="roster-can-share"><IconScreenShare size={14} />{t(lang, 'hcCanShare')}</span> : null}
+          {manage && p.allowed?.record && manage.recordRule !== 'all' ? <span data-testid="roster-can-record"><IconRecord size={14} />{t(lang, 'hcCanRecord')}</span> : null}
+          {p.handUp ? <span className="dv-person__hand"><IconHand size={14} />{t(lang, 'clWordHand')}</span> : null}
+          {p.spotlit ? <span><IconSpotlight size={14} />{t(lang, 'spotTag')}</span> : p.pinned ? <span><IconPin size={14} />{t(lang, 'pinnedTag')}</span> : null}
+        </span>
+        {manage && p.handUp && manage.onAllow && p.may && !p.may.mic ? (
+          <span className="dv-person__cta">
+            <Button size="sm" variant="primary" icon={<IconMic size={16} />} onClick={() => manage.onAllow?.(p.id, 'mic', true)} data-testid="roster-allow-talk">
+              {t(lang, 'hcAllowTalk')}
+            </Button>
+          </span>
+        ) : null}
+      </div>
+      {p.local && onRenameSelf ? (
+        <span className="dv-person__actions">
+          <Button size="sm" variant="ghost" onClick={onRenameSelf} data-testid="roster-rename">
+            {t(lang, 'clRename')}
+          </Button>
+        </span>
+      ) : null}
+      {!p.local && (manage || onPin) ? (
+        <span className="dv-person__actions">
+          {onPin ? (
+            <IconButton label={`${p.pinned ? t(lang, 'pinOff') : t(lang, 'pinOn')}: ${p.name}`} icon={<IconPin size={16} />} size="sm" variant="ghost" tooltip={false} aria-pressed={!!p.pinned} onClick={() => onPin(p.id)} data-testid="roster-pin" />
+          ) : null}
+          {manage ? <PersonMenu lang={lang} p={p} manage={manage} testId="roster-menu" /> : null}
+        </span>
+      ) : null}
+    </li>
+  );
+});
+
 /**
  * Roster with state and, for the host side, the meeting-wide permissions (who may unmute and share), mute all / lower all
  * hands, the waiting room, and one actions menu per person (the same menu as on the tiles).
@@ -230,45 +277,7 @@ export function PeoplePanel({ lang, participants, invite, manage, onPin, onRenam
       ) : null}
       <ul className="dv-roster" aria-label={t(lang, 'clParticipants')}>
         {participants.map((p) => (
-          <li key={p.id} className="dv-person" data-testid="roster-person">
-            <Avatar name={p.name || '?'} id={p.id} size={36} src={p.avatarUrl} decorative />
-            <div className="dv-person__name">
-              <strong>{p.name || p.id}{p.local ? ` (${t(lang, 'you')})` : ''}</strong>
-              {p.subtitle ? <span className="dv-person__sub" data-testid="roster-subtitle">{p.subtitle}</span> : null}
-              <span className="dv-person__state">
-                {p.isCohost ? <span><IconShield size={14} />{t(lang, 'cohostBadge')}</span> : null}
-                {p.sharing ? <span><IconScreenShare size={14} />{t(lang, 'hcSharing')}</span> : null}
-                {p.micMuted ? <span><IconMicOff size={14} />{p.may && !p.may.mic ? t(lang, 'hcNoTalk') : t(lang, 'clWordMuted')}</span> : null}
-                {manage && p.allowed?.mic && manage.perms?.unmute === false ? <span data-testid="roster-can-talk"><IconMic size={14} />{t(lang, 'hcCanTalk')}</span> : null}
-                {manage && p.allowed?.screen && manage.perms?.share === 'host' ? <span data-testid="roster-can-share"><IconScreenShare size={14} />{t(lang, 'hcCanShare')}</span> : null}
-                {manage && p.allowed?.record && manage.recordRule !== 'all' ? <span data-testid="roster-can-record"><IconRecord size={14} />{t(lang, 'hcCanRecord')}</span> : null}
-                {p.handUp ? <span className="dv-person__hand"><IconHand size={14} />{t(lang, 'clWordHand')}</span> : null}
-                {p.spotlit ? <span><IconSpotlight size={14} />{t(lang, 'spotTag')}</span> : p.pinned ? <span><IconPin size={14} />{t(lang, 'pinnedTag')}</span> : null}
-              </span>
-              {manage && p.handUp && manage.onAllow && p.may && !p.may.mic ? (
-                <span className="dv-person__cta">
-                  <Button size="sm" variant="primary" icon={<IconMic size={16} />} onClick={() => manage.onAllow?.(p.id, 'mic', true)} data-testid="roster-allow-talk">
-                    {t(lang, 'hcAllowTalk')}
-                  </Button>
-                </span>
-              ) : null}
-            </div>
-            {p.local && onRenameSelf ? (
-              <span className="dv-person__actions">
-                <Button size="sm" variant="ghost" onClick={onRenameSelf} data-testid="roster-rename">
-                  {t(lang, 'clRename')}
-                </Button>
-              </span>
-            ) : null}
-            {!p.local && (manage || onPin) ? (
-              <span className="dv-person__actions">
-                {onPin ? (
-                  <IconButton label={`${p.pinned ? t(lang, 'pinOff') : t(lang, 'pinOn')}: ${p.name}`} icon={<IconPin size={16} />} size="sm" variant="ghost" tooltip={false} aria-pressed={!!p.pinned} onClick={() => onPin(p.id)} data-testid="roster-pin" />
-                ) : null}
-                {manage ? <PersonMenu lang={lang} p={p} manage={manage} testId="roster-menu" /> : null}
-              </span>
-            ) : null}
-          </li>
+          <RosterRow key={p.id} base={p} lang={lang} manage={manage} onPin={onPin} onRenameSelf={onRenameSelf} />
         ))}
       </ul>
       </div>
