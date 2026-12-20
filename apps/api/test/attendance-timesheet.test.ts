@@ -148,6 +148,22 @@ beforeAll(async () => {
     await c.query("INSERT INTO attendance_requests (org_id, employee_id, type, absence_type_id, from_at, to_at, state) VALUES ($1, $2, 'absence', $3, $4, $5, 'pending')", [adminA.orgId, emp1, sick, at('2026-03-09', '09:00'), at('2026-03-09', '18:00')]);
   });
 
+  // Org A, third employee (no department, no schedule): a night shift 22:00-06:00 on 10 March, checked out 06:30 on 11 March, and a
+  // short shift on Sunday 8 March, a public holiday (holiday work). Both come from published overrides (March is published org-wide).
+  const user3 = await person('ts-e3', 'Night Worker');
+  await inOrg(adminA.orgId, async (c) => {
+    const night = (await c.query("INSERT INTO attendance_shift_types (org_id, name, start_time, end_time, break_minutes, grace_minutes) VALUES ($1, $2, '22:00', '06:00', 0, 0) RETURNING id", [adminA.orgId, `Night-${sfx}`])).rows[0].id as string;
+    const short = (await c.query("INSERT INTO attendance_shift_types (org_id, name, start_time, end_time, break_minutes, grace_minutes) VALUES ($1, $2, '09:00', '13:00', 0, 0) RETURNING id", [adminA.orgId, `Short-${sfx}`])).rows[0].id as string;
+    const emp3 = (await c.query('INSERT INTO attendance_employees (org_id, user_id) VALUES ($1, $2) RETURNING id', [adminA.orgId, user3])).rows[0].id as string;
+    await c.query('INSERT INTO attendance_roster_months (org_id, month) VALUES ($1, $2)', [adminA.orgId, MONTH]);
+    await c.query('INSERT INTO attendance_shift_overrides (org_id, employee_id, day, shift_type_id) VALUES ($1, $2, $3, $4), ($1, $2, $5, $6)', [adminA.orgId, emp3, '2026-03-10', night, '2026-03-08', short]);
+    const checkin = (kind: 'in' | 'out', when: Date) => c.query('INSERT INTO attendance_checkins (org_id, employee_id, kind, at) VALUES ($1, $2, $3, $4)', [adminA.orgId, emp3, kind, when]);
+    await checkin('in', at('2026-03-08', '08:55'));
+    await checkin('out', at('2026-03-08', '13:00'));
+    await checkin('in', at('2026-03-10', '22:00'));
+    await checkin('out', at('2026-03-11', '06:30'));
+  });
+
   // Org B: an employee that must never appear in org A's export.
   const orgBUser = (await pool.query('SELECT user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slugB, slugB, `ts-b-${sfx}`, `ts-b-${sfx}@t.local`, 'OrgB Person', 'member'])).rows[0].user_id as string;
   await inOrg(adminB.orgId, async (c) => {
@@ -200,7 +216,7 @@ describe('CSV', () => {
     expect(rows[1]).toEqual(['Month', MONTH]);
     const header = rows.find((x) => x[0] === 'Employee')!;
     expect(header.slice(2, 33)).toEqual(monthDates(MONTH).map((d) => String(Number(d.slice(8)))));
-    expect(header.slice(33)).toEqual(['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours']);
+    expect(header.slice(33)).toEqual(['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours', 'Planned hours', 'Night hours', 'Holiday hours', 'Leave days']);
 
     const e1 = rows.find((x) => x[0] === 'Test, Alisher')!;
     const cells = e1.slice(2, 33);
@@ -213,8 +229,9 @@ describe('CSV', () => {
     expect(cells[5]).toBe('SIC'); // 6 March approved sick leave
     expect(cells[6]).toBe('-'); // Saturday
     expect(cells[8]).toBe('A'); // 9 March: pending absence does not count
-    // 22 weekdays - 3 with events - 1 approved absence = 18 absent days.
-    expect(e1.slice(33)).toEqual(['15.25', '10', '18', '0.33']);
+    // 22 weekdays - 3 with events - 1 approved absence = 18 absent days. Planned: 22 weekdays x 8 h (9-18 minus 1 h lunch) = 176 h.
+    // No night or holiday hours; one leave day (6 March).
+    expect(e1.slice(33)).toEqual(['15.25', '10', '18', '0.33', '176', '0', '0', '1']);
   });
 
   it('escapes formula-like names and counts worked hours for an unscheduled employee', async () => {
@@ -223,7 +240,8 @@ describe('CSV', () => {
     expect(e2).toBeDefined();
     expect(e2[0]).toBe(`'=HYPERLINK("a,b")`);
     expect(new Set(e2.slice(2, 33))).toEqual(new Set(['-']));
-    expect(e2.slice(33)).toEqual(['8', '0', '0', '0']);
+    // No schedule at all: the 8 worked hours on 2 March are unscheduled work, neither holiday hours nor overtime.
+    expect(e2.slice(33)).toEqual(['8', '0', '0', '0', '0', '0', '0', '0']);
     expect(guardText('-')).toBe('-');
     expect(guardText('+1')).toBe(`'+1`);
     expect(guardText('@a')).toBe(`'@a`);
@@ -272,10 +290,22 @@ describe('XLSX', () => {
     expect(ws.getCell(r1, 35).value).toBe(10);
     expect(ws.getCell(r1, 36).value).toBe(18);
     expect(ws.getCell(r1, 37).value).toBe(0.33);
+    expect(ws.getCell(r1, 38).value).toBe(176); // planned
+    expect(ws.getCell(r1, 39).value).toBe(0); // night
+    expect(ws.getCell(r1, 40).value).toBe(0); // holiday
+    expect(ws.getCell(r1, 41).value).toBe(1); // leave days
     const r2 = find(`'=HYPERLINK("a,b")`);
     expect(r2).toBeGreaterThan(0);
     expect(ws.getCell(r2, 1).type).not.toBe(ExcelJS.ValueType.Formula);
     expect(ws.getCell(r2, 34).value).toBe(8);
+    expect(ws.getCell(r2, 40).value).toBe(0); // no schedule: not holiday hours
+    const r3 = find('Night Worker');
+    expect(r3).toBeGreaterThan(0);
+    expect(ws.getCell(r3, 34).value).toBe(12.58);
+    expect(ws.getCell(r3, 37).value).toBe(0.5);
+    expect(ws.getCell(r3, 38).value).toBe(12);
+    expect(ws.getCell(r3, 39).value).toBe(8);
+    expect(ws.getCell(r3, 40).value).toBe(4.08);
   });
 });
 
@@ -345,6 +375,8 @@ describe('PDF', () => {
     // Day codes: P (2 March), L (3 March), U (4 March), SIC (6 March, approved sick leave).
     expect(all).toContain('SIC');
     expect(all).toContain('Page 1 of 1');
+    expect(all).toContain('Planned');
+    expect(all).toContain('Holiday');
   });
 
   it('repeats the table header on every page and numbers the pages', async () => {
