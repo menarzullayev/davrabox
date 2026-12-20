@@ -1,8 +1,7 @@
 // End-to-end: the admin console in a real browser against the real API and Keycloak.
 // An organization admin sees every section and can open the create-user dialog; a plain member gets the "no access" page.
 // Privacy section: export of a person's data as a file, erasure behind a typed confirmation (the person is then gone from the identity provider).
-import { chromium } from 'playwright-core';
-import { BASE, KC, adminHeaders, createUser } from './kc.mjs';
+import { BASE, KC, adminHeaders, createUser, launchBrowser } from './kc.mjs';
 
 const results = [];
 const check = (name, ok, d = '') => {
@@ -11,7 +10,11 @@ const check = (name, ok, d = '') => {
 };
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await launchBrowser();
+
+// Sections are reached through their address (#users, #audit, ...): the menu order is not part of what this suite tests.
+const openRowMenu = (page, email) => page.locator(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${email}")`).getByTestId('user-more').click();
+const gotoSection = (page, hash) => page.evaluate((h) => { location.hash = h; }, hash);
 
 async function openAdmin(username, password, locale = 'en-US') {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale });
@@ -35,15 +38,16 @@ try {
   const a = await openAdmin('admin.demo', PASSWORD);
   await a.page.waitForSelector('.adm-nav', { timeout: 20000 });
   const items = await a.page.locator('.adm-nav button').count();
-  check('an organization admin sees the nine sections (incl. "Meeting settings")', items === 9, `sections=${items}`);
+  check('an organization admin sees the seven sections (overview, users, departments, settings, audit, integrations, encryption keys)', items === 7, `sections=${items}`);
 
   await a.page.waitForSelector('.stat', { timeout: 15000 });
   check('the overview shows the organization numbers', (await a.page.locator('.stat').count()) >= 4);
 
-  await a.page.locator('.adm-nav button').nth(1).click();
+  await gotoSection(a.page, 'users');
   await a.page.waitForSelector('table.data tbody tr', { timeout: 15000 });
   check('the users table lists people with a role badge and a status badge', (await a.page.locator('table.data tbody tr .dx-badge').count()) >= 2);
 
+  await a.page.getByTestId('add-user').click();
   await a.page.getByTestId('invite-open').click(); // "Invite colleague" is the main action; creating with a one-time password is under "Another way"
   await a.page.waitForSelector('dialog.dx-dialog[open]', { timeout: 5000 });
   check('the invite dialog opens as a modal', (await a.page.locator('dialog.dx-dialog[open] form').count()) === 1);
@@ -51,12 +55,12 @@ try {
   await a.page.waitForFunction(() => !document.querySelector('dialog.dx-dialog[open]'), null, { timeout: 5000 });
   check('Escape closes the dialog', true);
 
-  await a.page.locator('.adm-nav button').nth(4).click();
+  await gotoSection(a.page, 'audit');
   await a.page.waitForSelector('#sec-audit', { timeout: 15000 });
   check('the audit section opens', true);
 
   // Integrations: API keys and webhooks (secrets are shown once).
-  await a.page.locator('.adm-nav button').nth(5).click();
+  await gotoSection(a.page, 'integrations');
   await a.page.waitForSelector('#sec-integrations', { timeout: 15000 });
   check('the integrations section opens with both blocks', (await a.page.locator('#sec-int-keys, #sec-int-hooks').count()) === 2);
 
@@ -84,7 +88,7 @@ try {
 
   await a.page.getByRole('button', { name: new RegExp(`(Revoke|Bekor qilish|Отозвать): ${keyName}`) }).click();
   await a.page.waitForSelector('dialog.dx-dialog[open]', { timeout: 5000 });
-  await a.page.locator('dialog.dx-dialog[open] button.danger').click();
+  await a.page.locator('dialog.dx-dialog[open] button[data-variant="danger"]').click();
   await a.page.waitForFunction(() => !document.querySelector('dialog.dx-dialog[open]'), null, { timeout: 10000 });
   const afterRevoke = await a.page.evaluate(async (k) => (await fetch('/api/v1/ext/meetings?limit=1', { headers: { Authorization: `Bearer ${k}` } })).status, secret);
   check('a revoked key stops working at once', afterRevoke === 401, `status=${afterRevoke}`);
@@ -113,12 +117,12 @@ try {
   await a.page.waitForFunction(() => !document.querySelector('dialog.dx-dialog[open]'), null, { timeout: 5000 });
   await a.page.getByRole('button', { name: /(Delete|O‘chirish|Удалить): example\.com/ }).first().click();
   await a.page.waitForSelector('dialog.dx-dialog[open]', { timeout: 5000 });
-  await a.page.locator('dialog.dx-dialog[open] button.danger').click();
+  await a.page.locator('dialog.dx-dialog[open] button[data-variant="danger"]').click();
   await a.page.waitForFunction(() => !document.querySelector('dialog.dx-dialog[open]'), null, { timeout: 10000 });
   check('the webhook can be deleted', !(await a.page.locator('[data-testid=int-hooks]').innerText().catch(() => '')).includes(hookUrl));
 
   // Encryption keys (BYOK): the section opens; a private Vault address is refused by the server and the token never lingers.
-  await a.page.locator('.adm-nav button').nth(6).click();
+  await gotoSection(a.page, 'encryption');
   await a.page.waitForSelector('#sec-encryption', { timeout: 15000 });
   await a.page.waitForSelector('[data-testid=kms-platform], [data-testid=kms-status], [role=alert]', { timeout: 15000 });
   check('the encryption keys section opens', (await a.page.locator('#sec-encryption').count()) === 1);
@@ -144,23 +148,24 @@ try {
   const v = await openAdmin(victim.username, victim.password);
   await v.ctx.close();
   const victimEmail = `${victim.username}@davrabox.local`;
-  await a.page.locator('.adm-nav button').nth(7).click();
-  await a.page.waitForSelector('#sec-privacy', { timeout: 15000 });
-  check('the privacy section opens', true);
-  await a.page.fill('section[aria-labelledby="sec-privacy"] input[type=search]', victim.username);
-  await a.page.locator('section[aria-labelledby="sec-privacy"] form[role=search] button[type=submit]').click();
-  await a.page.waitForSelector(`section[aria-labelledby="sec-privacy"] table.data tbody tr:has-text("${victimEmail}")`, { timeout: 15000 });
+  await gotoSection(a.page, 'users');
+  await a.page.waitForSelector('#sec-users', { timeout: 15000 });
+  check('the users section opens (export and erasure live in each row\'s menu)', true);
+  await a.page.fill('section[aria-labelledby="sec-users"] input[type=search]', victim.username);
+  await a.page.locator('section[aria-labelledby="sec-users"] form[role=search] button[type=submit]').click();
+  await a.page.waitForSelector(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${victimEmail}")`, { timeout: 15000 });
   const [download] = await Promise.all([
     a.page.waitForEvent('download', { timeout: 15000 }),
-    a.page.getByRole('button', { name: new RegExp(`(Export data|Ma.lumotlarni yuklab olish|Выгрузить данные): ${victimEmail}`) }).click(),
+    openRowMenu(a.page, victimEmail).then(() => a.page.getByTestId('user-export').click()),
   ]);
   const exported = JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'));
   check('the export is a JSON file of that person only', exported.profile?.email === victimEmail && Array.isArray(exported.auditAsActor), String(download.suggestedFilename()));
   check('the export holds no secret material', !JSON.stringify(exported).match(/refresh_token|secret_hash|wrapped_key|object_key/));
 
-  await a.page.getByRole('button', { name: new RegExp(`(Erase|O.chirish|Удалить): ${victimEmail}`) }).click();
+  await openRowMenu(a.page, victimEmail);
+  await a.page.getByTestId('user-erase').click();
   await a.page.waitForSelector('dialog.dx-dialog[open] form', { timeout: 5000 });
-  const go = a.page.locator('dialog.dx-dialog[open] button.danger');
+  const go = a.page.locator('dialog.dx-dialog[open] button[data-variant="danger"]');
   check('the erase button is disabled until the e-mail address is typed', await go.isDisabled());
   await a.page.fill('dialog.dx-dialog[open] input', 'someone.else@davrabox.local');
   check('a wrong address keeps it disabled', await go.isDisabled());
@@ -168,7 +173,7 @@ try {
   check('the exact address enables it', !(await go.isDisabled()));
   await go.click();
   await a.page.waitForFunction(() => !document.querySelector('dialog.dx-dialog[open]'), null, { timeout: 30000 });
-  const rowText = await a.page.locator('section[aria-labelledby="sec-privacy"] table.data tbody').innerText();
+  const rowText = await a.page.locator('section[aria-labelledby="sec-users"] table.data tbody').innerText();
   check('the row shows the person as erased and the address is gone from the page', !rowText.includes(victimEmail) && /Erased|O.chirilgan|Удалён/.test(rowText));
   const kcUsers = await (await fetch(`${KC}/admin/realms/davrabox/users?username=${encodeURIComponent(victim.username)}&exact=true`, { headers: await adminHeaders() })).json();
   check('the account is deleted in the identity provider', Array.isArray(kcUsers) && kcUsers.length === 0);

@@ -1,0 +1,30 @@
+# Browser e2e stack (apps/e2e/ci-stack.sh, .github/workflows/e2e.yml). Layered over docker-compose.yml:
+#   docker compose -p davra-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d postgres keycloak livekit minio caddy
+# Everything is bound to loopback only (LAN_IP=127.0.0.1) and named davra-e2e-*, so it never collides with the dev stack.
+services:
+  postgres:
+    container_name: davra-e2e-postgres
+    restart: "no"
+  redis:
+    container_name: davra-e2e-redis
+    restart: "no"
+  keycloak:
+    container_name: davra-e2e-keycloak
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:8180:8080"
+  livekit:
+    container_name: davra-e2e-livekit
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
+  minio:
+    container_name: davra-e2e-minio
+    restart: "no"
+  caddy:
+    container_name: davra-e2e-caddy
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:8443:8443"

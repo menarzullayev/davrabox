@@ -1,0 +1,62 @@
+name: E2E
+
+# Real-browser suites (call, guest, e2ee, admin) against a throw-away full stack. Not on pull requests: they take several
+# minutes and would slow every PR; they run nightly, after each merge to main, and on demand.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: "1"
+      E2E_BROWSER: chromium
+      E2E_STACK_DIR: ${{ runner.temp }}/davra-e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build web (and the design tokens it depends on)
+        run: pnpm --filter "@davrabox/web..." build
+      - name: Install Chromium for Playwright
+        run: pnpm --filter @davrabox/e2e exec playwright-core install --with-deps chromium
+      - name: Start the stack (Postgres, Keycloak with the dev realm, LiveKit, MinIO, Caddy, API, web)
+        # Passwords are generated for this run only (apps/e2e/ci-stack.sh) and never printed.
+        run: bash apps/e2e/ci-stack.sh up
+      - name: Run the four suites (call, guest, e2ee, admin)
+        run: |
+          set -a; . "$E2E_STACK_DIR/env"; set +a
+          bash apps/e2e/run-suite.sh 2>&1 | tee "$E2E_STACK_DIR/suites.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Collect container logs
+        if: failure()
+        run: |
+          for c in postgres keycloak livekit minio caddy; do docker logs "davra-e2e-$c" >"$E2E_STACK_DIR/$c.log" 2>&1 || true; done
+      - name: Upload logs (the generated env files are left out)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: e2e-logs
+          path: |
+            ${{ runner.temp }}/davra-e2e/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop the stack
+        if: always()
+        run: bash apps/e2e/ci-stack.sh down

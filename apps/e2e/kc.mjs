@@ -1,5 +1,6 @@
-// Keycloak admin helpers for e2e tests (local dev stack only).
+// Keycloak admin helpers and the browser launcher for e2e tests (local dev stack, or the throw-away stack of .github/workflows/e2e.yml).
 import { randomBytes } from 'node:crypto';
+import { chromium } from 'playwright-core';
 
 // Certificates are always checked. The local stack's Caddy root CA is trusted through NODE_EXTRA_CA_CERTS, which
 // scripts/devenv.sh exports; source it before running an e2e suite.
@@ -50,4 +51,14 @@ export async function createUser({ roles = ['member'], requiredActions = [] } = 
     password,
     cleanup: async () => void (await fetch(`${KC}/admin/realms/davrabox/users/${id}`, { method: 'DELETE', headers: h })),
   };
+}
+
+/** Launches the suite's browser: Chromium in CI (E2E_BROWSER=chromium), Edge locally; CHROMIUM_PATH picks an executable. Fake camera and microphone. */
+export async function launchBrowser() {
+  const which = process.env.E2E_BROWSER ?? (process.env.CI ? 'chromium' : 'msedge');
+  const target = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : which === 'chromium' ? {} : { channel: which };
+  return chromium.launch({
+    ...target,
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+  });
 }
