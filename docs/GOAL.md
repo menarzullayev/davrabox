@@ -43,13 +43,13 @@ Still requires explicit user approval first (do not do, add to HELD.md and conti
 
 ## 6. How to work
 1. Brainstorm/design per phase only where a real decision is open; otherwise follow the plan.
-2. Keep `docs/PROGRESS.md` updated after every milestone: phase, done items, evidence (command + result), failures, next step, open decisions. It must let a fresh session resume.
-3. Follow the plan's phase gates. A gate counts as passed only with evidence (tests/logs), recorded in PROGRESS.md. If a gate depends on something external, record the software part as done and the rest in HELD.md.
+2. Keep `docs/STATUS.md` updated after every milestone: what works, what is partial or missing, decisions and the pre-launch list (it replaced `docs/PROGRESS.md`, archived as `docs/archive/PROGRESS-2026-11.md`). Evidence goes into the pull request and `docs/audit/`.
+3. Follow the plan's phase gates. A gate counts as passed only with evidence (tests/logs), recorded in the pull request and `docs/STATUS.md`. If a gate depends on something external, record the software part as done and the rest in HELD.md.
 4. TDD for backend logic; negative tests for every validation and security rule; never weaken or delete tests to make them pass.
 5. Security from day one per plan section 4 (ASVS L2, L3 for auth/crypto). E2EE: SFrame via WebRTC encoded transforms plus MLS (RFC 9420) for group keys, using a maintained library (e.g. OpenMLS) rather than hand-rolled crypto; state honestly in docs that it needs independent review before being marketed as audited.
 6. Legal facts (localisation law etc.) are not decided by the agent: the plan claims all personal data must stay in Uzbekistan, newer reporting suggests a narrower rule since March 2026. Build configurable data residency; record the open question in HELD.md for a lawyer.
 7. Report each check as PASSED / FAILED / SKIPPED / BLOCKED with the exact command. Never claim PASS without running and reading the output.
-8. Context is large: work in focused sessions, summarise large inputs, checkpoint in PROGRESS.md. Do not spawn subagents unless the user asks.
+8. Context is large: work in focused sessions, summarise large inputs, checkpoint in `docs/STATUS.md`. Do not spawn subagents unless the user asks.
 
 ## 7. Definition of done
 - All software items of plan sections 2-5 implemented and tested, or listed in HELD.md with the precise blocker.
@@ -64,5 +64,5 @@ Still requires explicit user approval first (do not do, add to HELD.md and conti
 - Confirm trademark/name: `davrabox` is free on .uz, .com and Telegram as of 2026-11-23; Instagram and Facebook not machine-checked; company-registry name unchecked.
 
 ## 9. User decisions that amend the rules above
-- 2026-11-23, phase 1 closure: the user decided that phase 1 is closed even though five items stay open (Figma design system, Wazuh SIEM, real-device and external-network testing, admin passkey-or-TOTP, an independent staging environment), because none of them stops the system from working. They stay in `docs/HELD.md` with their blockers and are revisited when they matter (external reachability before any customer pilot, Wazuh in production, Figma with a designer). This is the gate-with-external-dependency case of section 6.3: the software part is done with evidence (see `docs/PROGRESS.md`), the remainder is recorded, not claimed.
-- 2026-11-23, repository and tunnel: the user approved a public GitHub repository and the Cloudflare Tunnel for `sammeet.uz`; both are done (see PROGRESS.md).
+- 2026-11-23, phase 1 closure: the user decided that phase 1 is closed even though five items stay open (Figma design system, Wazuh SIEM, real-device and external-network testing, admin passkey-or-TOTP, an independent staging environment), because none of them stops the system from working. They stay in `docs/HELD.md` with their blockers and are revisited when they matter (external reachability before any customer pilot, Wazuh in production, Figma with a designer). This is the gate-with-external-dependency case of section 6.3: the software part is done with evidence (see `docs/archive/PROGRESS-2026-11.md`), the remainder is recorded, not claimed.
+- 2026-11-23, repository and tunnel: the user approved a public GitHub repository and the Cloudflare Tunnel for `sammeet.uz`; both are done (see `docs/archive/PROGRESS-2026-11.md`).

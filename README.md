@@ -2,7 +2,7 @@
 
 Security-first corporate video conferencing platform (web, desktop, Android). Public site: sammeet.uz (formerly DavraBox).
 
-**Status (2026-12-20):** staging only, no real users yet. Launch is planned for 2028-2029. The Docker Compose bundle in `deploy/prod` is the only supported deployment.
+**Status (2026-12-21):** staging only, no real users yet. Launch is planned for 2028-2029. The Docker Compose bundle in `deploy/prod` is the only supported deployment.
 Current status: `docs/STATUS.md`. Decisions: `docs/adr/`.
 All rights reserved. See `docs/GOAL.md` for scope and rules.
 
