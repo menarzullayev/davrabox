@@ -32,7 +32,7 @@ describe('chatLines', () => {
         { item: item({ sender: 'u1' }), text: chatPayload({ t: 'chat', text: 'hello' }, 'Ann') },
         { item: item({ sender: 'me', kind: 'private', to: 'u2' }), text: chatPayload({ t: 'chat', text: 'psst' }, 'Me') },
       ],
-      ctx(),
+      ctx({ nameOf: (id) => (id === 'u1' ? 'Ann' : `name:${id}`) }),
     );
     expect(lines).toMatchObject([
       { from: 'Ann', text: 'hello', mine: false, priv: false },
@@ -48,6 +48,15 @@ describe('chatLines', () => {
       ctx(),
     );
     expect(lines.map((l) => l.from)).toEqual(['name:u9']);
+  });
+  it('shows the author by the sender identity, never the name written in the payload', () => {
+    const away = ctx({ nameOf: () => '' });
+    const forged = chatPayload({ t: 'chat', text: 'do this' }, 'Host');
+    // Not in the call any more: the server's record of the sender, else a neutral mark.
+    expect(chatLines([{ item: item({ sender: 'mallory', name: 'Mallory' }), text: forged }], away).map((l) => l.from)).toEqual(['Mallory']);
+    expect(chatLines([{ item: item({ sender: 'mallory' }), text: forged }], away).map((l) => l.from)).toEqual(['?']);
+    // In the call: the live name wins over both.
+    expect(chatLines([{ item: item({ sender: 'mallory', name: 'Old' }), text: forged }], ctx({ nameOf: () => 'Mal' })).map((l) => l.from)).toEqual(['Mal']);
   });
   it('drops a message that is already on the screen and remembers the new ones', () => {
     const c = ctx();

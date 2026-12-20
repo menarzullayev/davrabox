@@ -27,6 +27,7 @@ export function parseChatPayload(text: string): { s: Extract<Signal, { t: 'chat'
 export interface LineContext {
   /** The LiveKit identity of this person. */
   me: string;
+  /** The display name of a person in this meeting by identity, or '' when they are not here (never a name from the payload). */
   nameOf: (identity: string) => string;
   youLabel: string;
   nextId: () => number;
@@ -46,7 +47,8 @@ export function chatLines(entries: ReadonlyArray<{ item: HistoryItem; text: stri
       ctx.seen.add(p.s.i);
     }
     const mine = item.sender === ctx.me;
-    const base = { id: ctx.nextId(), from: mine ? ctx.youLabel : p.n || ctx.nameOf(item.sender), mine, priv: item.kind === 'private', ...(mine && item.to ? { to: ctx.nameOf(item.to) } : {}) };
+    // The author comes from the server-set sender identity (live name, else the server's record); the payload's name is not trusted.
+    const base = { id: ctx.nextId(), from: mine ? ctx.youLabel : ctx.nameOf(item.sender) || item.name || '?', mine, priv: item.kind === 'private', ...(mine && item.to ? { to: ctx.nameOf(item.to) || '?' } : {}) };
     out.push(p.s.t === 'chat' ? { ...base, text: p.s.text } : { ...base, text: '', file: { id: p.s.id, name: p.s.name, size: p.s.size } });
   }
   return out;

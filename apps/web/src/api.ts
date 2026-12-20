@@ -82,6 +82,8 @@ export interface HistoryItem {
   enc: boolean;
   payload: string;
   at: string;
+  /** The sender's name from the server's records (absent on an older API). */
+  name?: string | null;
 }
 // `title`: the meeting's name for the waiting screen (absent on an older API).
 export type JoinResult = JoinedResult | { status: 'waiting'; requestId: string; title?: string };
