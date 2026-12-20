@@ -55,7 +55,7 @@ Request bodies are strict: unknown fields are rejected with `400`. The meeting p
 
 **Pagination.** List endpoints return `{ "items": [...], "next": "<cursor>" | null }`. Pass `next` as `cursor` to read the following page. The cursor is stable: meetings created while you are paging do not shift or duplicate pages. `limit` is 1-100 (default 25).
 
-**Deleting meetings.** A meeting that has shared files cannot be deleted through the API (`409`), because the stored encrypted files would be orphaned; remove it in the app.
+**Deleting meetings.** A meeting that has shared files or recordings cannot be deleted through the API (`409`), because the stored encrypted files and recordings would be orphaned; remove it in the app.
 
 **Errors.** `{ "statusCode": 400, "message": "..." }`. Codes used: `400` invalid input, `401` bad key, `403` missing scope, `404` not found (including other organizations' objects), `409` conflict, `422` idempotency mismatch, `429` rate limit.
 
