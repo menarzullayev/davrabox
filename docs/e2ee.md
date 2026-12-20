@@ -59,6 +59,7 @@ what that protects, what it does not, and how it works.
 - **Plaintext data is dropped in an encrypted meeting.** Chat, signals, polls and Q&A, whiteboard and recording-state
   messages that did not arrive encrypted are ignored before they are decoded (`apps/web/src/e2ee/inbound.ts`), so the media
   server cannot inject messages of its own. Who sent a message (identity, role) is still asserted by the server.
+- **Polls are sealed, counted by the API.** The poll definition is encrypted in the browser with the chat-history key (the poll id is bound in); the API stores it as opaque text and counts ballots by option number only. The option count and the single/multiple and anonymous flags are visible to the server.
 
 ## Threat model (what you get, what you do not)
 

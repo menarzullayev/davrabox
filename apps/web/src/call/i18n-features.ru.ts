@@ -55,6 +55,7 @@ export const featRu: Record<FeatKey, string> = {
   pollVotes: 'Голосов: {n}',
   pollEmpty: 'Опросов пока нет',
   pollEmptyHost: 'Создайте опрос: участники смогут сразу проголосовать.',
+  pollError: 'Не удалось сохранить опрос. Попробуйте ещё раз.',
   pollInvalid: 'Напишите вопрос и хотя бы два варианта',
   annPoll: 'Новый опрос: {q}',
   qaTitle: 'Вопросы и ответы',

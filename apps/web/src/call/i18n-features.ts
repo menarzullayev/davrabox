@@ -55,6 +55,7 @@ export const featUz = {
   pollVotes: 'Ovozlar: {n}',
   pollEmpty: 'Hozircha so‘rovnoma yo‘q',
   pollEmptyHost: 'So‘rovnoma yarating: ishtirokchilar darhol ovoz bera oladi.',
+  pollError: 'So‘rovnoma saqlanmadi. Qayta urinib ko‘ring.',
   pollInvalid: 'Savol va kamida ikkita variant yozing',
   annPoll: 'Yangi so‘rovnoma: {q}',
   qaTitle: 'Savol-javob',

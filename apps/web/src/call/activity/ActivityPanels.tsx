@@ -10,8 +10,8 @@ export interface PollsPanelProps {
   lang: Lang;
   polls: Poll[];
   manager: boolean;
-  /** Someone who can count the votes is in the room. */
-  managersPresent: boolean;
+  /** The last call to the API failed (the vote or the poll was not saved). */
+  error?: boolean;
   onCreate(def: PollDef): void;
   onEnd(id: string): void;
   onVote(id: string, choices: number[]): void;
@@ -49,7 +49,7 @@ function PollResults({ lang, p }: { lang: Lang; p: Poll }) {
   );
 }
 
-function PollBallot({ lang, p, onVote, disabled }: { lang: Lang; p: Poll; onVote(choices: number[]): void; disabled: boolean }) {
+function PollBallot({ lang, p, onVote }: { lang: Lang; p: Poll; onVote(choices: number[]): void }) {
   const [pick, setPick] = useState<number[]>([]);
   const toggle = (i: number) => setPick((cur) => (p.multi ? (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]) : [i]));
   return (
@@ -75,7 +75,7 @@ function PollBallot({ lang, p, onVote, disabled }: { lang: Lang; p: Poll; onVote
           ))}
         </div>
       )}
-      <Button type="submit" variant="primary" disabled={!pick.length || disabled} data-testid="poll-vote">
+      <Button type="submit" variant="primary" disabled={!pick.length} data-testid="poll-vote">
         {t(lang, 'pollVote')}
       </Button>
     </form>
@@ -157,6 +157,7 @@ export function PollsPanel(p: PollsPanelProps) {
               </Button>
             )
           ) : null}
+          {p.error ? <p className="dv-act__note" role="alert" data-testid="poll-error">{t(lang, 'pollError')}</p> : null}
           {list.length === 0 && !creating ? <p className="dv-empty">{t(lang, p.manager ? 'pollEmptyHost' : 'pollEmpty')}</p> : null}
           {list.map((poll) => {
             const showResults = p.manager || !!poll.mine || !poll.open;
@@ -168,7 +169,7 @@ export function PollsPanel(p: PollsPanelProps) {
                   <span data-testid="poll-voters">{fmt(t(lang, 'pollVotes'), { n: poll.voters })}</span>
                   {poll.anon ? <span>{t(lang, 'pollAnon')}</span> : null}
                 </div>
-                {poll.open && !poll.mine ? <PollBallot lang={lang} p={poll} onVote={(c) => p.onVote(poll.id, c)} disabled={!p.managersPresent} /> : null}
+                {poll.open && !poll.mine ? <PollBallot lang={lang} p={poll} onVote={(c) => p.onVote(poll.id, c)} /> : null}
                 {poll.mine && poll.open ? <p className="dv-act__note" data-testid="poll-voted">{t(lang, 'pollVoted')}</p> : null}
                 {showResults ? <PollResults lang={lang} p={poll} /> : null}
                 {p.manager && poll.open ? (

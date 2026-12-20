@@ -134,14 +134,13 @@ describe('stored snapshots (polls, Q&A, whiteboard)', () => {
     expect(await sealState({ e2ee: true, key: null, meetingId: 'm1' }, 'board', 'x')).toBeNull();
   });
 
-  it('a stored poll snapshot puts the polls and questions back without any ballot', () => {
-    const host = { id: 'h', name: 'Host', role: 'host' };
-    let s = reduceAct(EMPTY_ACT, { t: 'poll.open', poll: { id: 'p1', q: 'Q?', options: ['a', 'b'], multi: false, anon: false, open: true, counts: [0, 0], voters: 0, ts: 1 } } as never, host, 1);
-    s = reduceAct(s, { t: 'qa.ask', q: { id: 'q1', text: 'why', by: 'Ann', ts: 2, votes: 0, hidden: false, answered: false } } as never, { id: 'a', name: 'Ann', role: undefined }, 2);
-    const text = JSON.stringify(snapshot(s));
-    expect(text).not.toContain('votes":{');
+  it('a stored snapshot puts the questions back and carries no poll or ballot', () => {
+    const s = reduceAct(EMPTY_ACT, { t: 'qa.ask', id: 'q-000001', text: 'why', anon: false }, { id: 'a', name: 'Ann', role: undefined }, 2);
+    const text = JSON.stringify(snapshot({ ...s, polls: [{ id: 'poll-000001', q: 'Q?', options: ['a', 'b'], multi: false, anon: false, open: true, by: 'h', ts: 1, counts: [1, 0], voters: 1, votes: { a: [0] }, mine: [0] }] }));
+    expect(text).not.toContain('Q?');
+    expect(text).not.toContain('votes');
     const back = reduceAct(EMPTY_ACT, JSON.parse(text), { id: 'history', name: '', role: 'host' }, 3);
-    expect(back.polls.map((p) => p.q)).toEqual(s.polls.map((p) => p.q));
-    expect(back.qa).toHaveLength(s.qa.length);
+    expect(back.qa).toHaveLength(1);
+    expect(back.polls).toHaveLength(0);
   });
 });

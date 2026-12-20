@@ -60,7 +60,7 @@ export class HistoryService {
    * The meeting and whether this person manages it (host, co-host or organization admin): only they keep polls and the board.
    * Anyone else must have entered the meeting (a meeting_access row, written when the join token is issued).
    */
-  private async meetingOfMember(orgId: string, userId: string, role: string, code: string): Promise<{ id: string; manager: boolean }> {
+  async meetingOfMember(orgId: string, userId: string, role: string, code: string): Promise<{ id: string; manager: boolean }> {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'not found');
     return withTenant(this.pool, orgId, async (c) => {
       const m = await c.query(
