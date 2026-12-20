@@ -70,7 +70,7 @@ Wave 2 (after wave 1 merges, because they touch the call screen and the encrypti
 - Native-language review of the Uzbek, Russian and English copy.
 
 ## 10. Verification before the page goes public
-Per capability: a real-browser (or real-client) end-to-end check recorded in docs/PROGRESS.md; landing audit (axe, keyboard, 360/768/1280/1920, three languages, dark and light, performance budget, no third-party requests); sign-up abuse tests (rate limit, replayed captcha, disposable email, duplicate email, Keycloak failure rollback); full CI green; a second independent critic pass.
+Per capability: a real-browser (or real-client) end-to-end check recorded in docs/STATUS.md; landing audit (axe, keyboard, 360/768/1280/1920, three languages, dark and light, performance budget, no third-party requests); sign-up abuse tests (rate limit, replayed captcha, disposable email, duplicate email, Keycloak failure rollback); full CI green; a second independent critic pass.
 
 ## 11. Left to the builders
 Copy wording within the agreed structure, exact component composition on the design system, ALTCHA library version and difficulty, slug rules, table layouts for the new modules, OpenAPI details, Egress layout, OAuth scopes.

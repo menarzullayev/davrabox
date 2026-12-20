@@ -63,9 +63,12 @@ describe('AndroidManifest.xml', () => {
         'android.permission.FOREGROUND_SERVICE_CAMERA',
         'android.permission.FOREGROUND_SERVICE_MICROPHONE',
         'android.permission.POST_NOTIFICATIONS',
+        // Saving to Downloads: Android 8-9 only; Android 10+ uses MediaStore without a permission.
+        'android.permission.WRITE_EXTERNAL_STORAGE',
       ].sort(),
     );
-    expect(manifest).not.toMatch(/STORAGE|LOCATION|CONTACTS|READ_MEDIA|MANAGE_EXTERNAL/);
+    expect(manifest).toMatch(/WRITE_EXTERNAL_STORAGE"\s+android:maxSdkVersion="28"/);
+    expect(manifest).not.toMatch(/READ_EXTERNAL|LOCATION|CONTACTS|READ_MEDIA|MANAGE_EXTERNAL/);
   });
 
   it('forbids cleartext traffic and backups', () => {
@@ -81,6 +84,7 @@ describe('AndroidManifest.xml', () => {
     expect(filter).toContain('android:scheme="https"');
     expect(filter).toContain('android:host="${davraHost}"');
     expect(filter).toContain('android:pathPrefix="/app"');
+    expect(filter).toContain('android:pathPrefix="/j/"');
     expect(filter).not.toContain('android:scheme="http"');
   });
 
@@ -146,7 +150,7 @@ describe('native plugins the web client uses', () => {
   it('registers ThemeBars and PowerSave before the bridge starts', () => {
     const main = java('MainActivity.java');
     const created = main.indexOf('super.onCreate(savedInstanceState)');
-    for (const p of ['ThemeBarsPlugin', 'PowerSavePlugin', 'CallServicePlugin']) {
+    for (const p of ['ThemeBarsPlugin', 'PowerSavePlugin', 'CallServicePlugin', 'FileSavePlugin']) {
       const at = main.indexOf(`registerPlugin(${p}.class)`);
       expect(at, p).toBeGreaterThan(-1);
       expect(at, p).toBeLessThan(created);

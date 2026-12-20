@@ -27,6 +27,30 @@ export function isAllowedNavigation(target: string, appOrigin: string): boolean 
   }
 }
 
+/** How long a sign-in may take from its start on APP_ORIGIN/auth/ until the window is back on the app origin. */
+export const AUTH_FLOW_MS = 5 * 60_000;
+
+/**
+ * Sign-in is brokered by Keycloak under APP_ORIGIN/auth/ and may bounce through Google, Microsoft or a corporate IdP.
+ * `flow` is the time the sign-in started (null = none). Off-origin https pages are allowed only while it is active.
+ */
+export function isAllowedAuthNavigation(target: string, appOrigin: string, flow: number | null, now: number): boolean {
+  if (isAllowedNavigation(target, appOrigin)) return true;
+  if (flow === null || now - flow > AUTH_FLOW_MS || now < flow) return false;
+  try {
+    const u = new URL(target);
+    return u.protocol === 'https:' && !u.username && !u.password && u.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** The sign-in state after the window moves to `target`: starts at APP_ORIGIN/auth/, ends on any other app-origin page or on timeout. */
+export function nextAuthFlow(target: string, appOrigin: string, flow: number | null, now: number): number | null {
+  if (isAllowedNavigation(target, appOrigin)) return new URL(target).pathname.startsWith('/auth/') ? now : null;
+  return flow !== null && now - flow <= AUTH_FLOW_MS ? flow : null;
+}
+
 /** Links that may be opened in the user's default browser: plain https without embedded credentials. */
 export function isSafeExternalUrl(target: string): boolean {
   try {

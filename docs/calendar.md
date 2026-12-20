@@ -67,7 +67,7 @@ The redirect URI is the same host the web app is served from, plus `/api/v1/cale
 | `FILE_MASTER_KEY` | Already required for file sharing; it also wraps the stored refresh tokens. Without it calendar answers 503. |
 
 Empty values count as "not set". After the user supplies the values, run the manual check at the end of this file and
-record the result in `docs/PROGRESS.md`.
+record the result in `docs/STATUS.md`.
 
 ## HTTP API
 

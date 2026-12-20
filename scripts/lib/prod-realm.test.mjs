@@ -12,6 +12,11 @@ describe('toProdRealm', () => {
     expect(auditProdRealm(prod)).toEqual([]);
   });
 
+  it('remember-me sessions end after 8 h idle and 7 days absolute', () => {
+    expect(prod.ssoSessionIdleTimeoutRememberMe).toBe(28800);
+    expect(prod.ssoSessionMaxLifespanRememberMe).toBe(604800);
+  });
+
   it('drops every demo user but keeps the API service account', () => {
     expect(prod.users.map((u) => u.username)).toEqual(['service-account-davrabox-admin-api']);
     expect(JSON.stringify(prod)).not.toMatch(/DEMO_USER_PASSWORD/);

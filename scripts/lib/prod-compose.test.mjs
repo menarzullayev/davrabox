@@ -60,4 +60,19 @@ describe('production compose: least privilege', () => {
     expect(published.length).toBeGreaterThan(0);
     for (const p of published) expect(p.startsWith('127.0.0.1:')).toBe(true);
   });
+
+  it('postgres, redis, minio and clamav are only on the internal data network; redis needs a password', () => {
+    for (const name of ['postgres', 'redis', 'minio', 'clamav']) expect(service(name), name).toMatch(/networks: \[data\]/);
+    for (const name of ['api', 'migrate', 'keycloak', 'livekit']) expect(service(name), name).toMatch(/networks: \[default, data\]/);
+    for (const name of ['caddy', 'web']) expect(service(name), name).not.toMatch(/networks:/);
+    expect(compose).toMatch(/^networks:\n {2}data:\n {4}internal: true/m);
+    expect(service('redis')).toMatch(/--requirepass/);
+    expect(service('redis')).toMatch(/REDIS_PASSWORD: \$\{REDIS_PASSWORD:\?/);
+    expect(service('api')).toMatch(/REDIS_URL: redis:\/\/:\$\{REDIS_PASSWORD:\?[^}]*\}@redis:6379/);
+    expect(service('livekit')).toMatch(/REDIS_PASSWORD: \$\{REDIS_PASSWORD:\?/);
+  });
+
+  it('third-party images are pinned by digest', () => {
+    for (const name of ['caddy', 'keycloak', 'postgres', 'livekit', 'redis', 'minio', 'clamav']) expect(service(name), name).toMatch(/image: \S+@sha256:[0-9a-f]{64}/);
+  });
 });

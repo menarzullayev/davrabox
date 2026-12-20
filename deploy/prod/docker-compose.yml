@@ -3,6 +3,8 @@
 #   docker compose --env-file .env up -d
 # Public ports: 80 and 443 (Caddy, automatic TLS), 7881/tcp, 7882/udp, 3478/udp and 52000-52019/udp (LiveKit media + TURN).
 # Everything else (Postgres, MinIO, ClamAV, Keycloak, API, metrics) stays on the internal network.
+# Postgres, Redis, MinIO and ClamAV sit on `data` only (internal: no route out, not reachable from Caddy or web); the services
+# that use them join `data` as well as the default network.
 # BACKUPS ARE OFF BY USER DECISION (2026-11-24, reviewed after 12 months): a lost disk loses all data.
 name: davrabox
 x-restart: &restart
@@ -15,7 +17,7 @@ x-logging: &logging
 services:
   caddy:
     <<: [*restart, *logging]
-    image: caddy:2.10-alpine
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST}
       SITE_ADDRESS: ${SITE_ADDRESS:-${PUBLIC_HOST}}
@@ -59,6 +61,7 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
     depends_on:
       postgres: { condition: service_healthy }
+    networks: [default, data]
     restart: "no"
     mem_limit: 256m
 
@@ -107,7 +110,7 @@ services:
       GLITCHTIP_RELEASE: ${DAVRA_TAG}
       # Shared rate-limit counters (keys are prefixed davra:rl:). The LiveKit redis below is reused; it has no persistence,
       # so counters reset when it restarts. Without REDIS_URL the API counts in memory and logs a warning.
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
       # Proxies in front of the API that append to X-Forwarded-For: Caddy alone = 1 (Cloudflare tunnel + Caddy = 2).
       SIGNUP_TRUSTED_PROXY_HOPS: ${SIGNUP_TRUSTED_PROXY_HOPS:-1}
       # Help assistant (docs/help-assistant.md). Without ANTHROPIC_API_KEY it answers from the FAQ only (no language model).
@@ -133,11 +136,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    networks: [default, data]
     mem_limit: 512m
 
   keycloak:
     <<: [*restart, *logging]
-    image: quay.io/keycloak/keycloak:26.0
+    image: quay.io/keycloak/keycloak:26.0@sha256:09a381c715ab0b111835b70f2905955274843a219c6f27efb348e4d9f4086858
     # Production mode (not start-dev): TLS is terminated by Caddy, Keycloak trusts only its forwarded headers.
     command:
       - start
@@ -167,11 +171,12 @@ services:
       - "127.0.0.1:8180:8080"
     depends_on:
       postgres: { condition: service_healthy }
+    networks: [default, data]
     mem_limit: 1536m
 
   postgres:
     <<: [*restart, *logging]
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment:
       POSTGRES_USER: davra_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -182,6 +187,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ../compose/initdb:/docker-entrypoint-initdb.d:ro
+    networks: [data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U davra_admin -d davra"]
       interval: 5s
@@ -191,10 +197,13 @@ services:
 
   livekit:
     <<: [*restart, *logging]
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
     command: ["--config", "/etc/livekit.yaml"]
     environment:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+      # LiveKit maps REDIS_PASSWORD to redis.password and it overrides the file, so livekit.yaml and the shared-host
+      # LIVEKIT_CONFIG need no secret in them.
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
     ports:
@@ -203,13 +212,23 @@ services:
       - "3478:3478/udp" # TURN
       - "52000-52019:52000-52019/udp" # TURN relay range
     depends_on: [redis]
+    networks: [default, data]
     mem_limit: 2g
 
   # LiveKit's room state and the API's shared rate limits (internal network, no persistence).
   redis:
     <<: [*restart, *logging]
-    image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    # The password comes from the environment (not argv: `ps` and `docker inspect` of the command would show it).
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --save '' --appendonly no --requirepass \"$$REDIS_PASSWORD\""]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [data]
     mem_limit: 128m
 
   minio:
@@ -221,13 +240,15 @@ services:
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
     volumes:
       - minio-data:/data
+    networks: [data]
     mem_limit: 512m
 
   clamav:
     <<: [*restart, *logging]
-    image: clamav/clamav:1.4.7
+    image: clamav/clamav:1.4.7@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
     volumes:
       - clamav-db:/var/lib/clamav
+    networks: [data]
     healthcheck:
       test: ["CMD", "clamdcheck.sh"]
       interval: 30s
@@ -235,6 +256,10 @@ services:
       retries: 40
       start_period: 120s
     mem_limit: 2g
+
+networks:
+  data:
+    internal: true
 
 volumes:
   pgdata:
