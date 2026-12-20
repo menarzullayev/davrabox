@@ -33,7 +33,7 @@ describe('admin, simpler for a manager (2026-12-09)', () => {
   it('the overview offers the everyday jobs as buttons; "Invite" opens the invite dialog on the users page', async () => {
     renderOverview();
     const invite = await screen.findByTestId('ov-invite');
-    expect(invite.getAttribute('href')).toBe('#users');
+    expect(invite.getAttribute('href')).toBe('/app/admin/users');
     invite.click();
     expect(sessionStorage.getItem(OPEN_INVITE)).toBe('1');
     expect(screen.getByTestId('ov-actions').querySelectorAll('a')).toHaveLength(4);

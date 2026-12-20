@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useShellSlot } from '../shell/AppShell';
+import { navigate, useLocationPath } from '../shell/nav';
+import { adminPath, parseAppRoute } from '../routes';
 import type { User } from 'oidc-client-ts';
 import { freshToken } from '../auth';
 import { t, type Lang } from '../i18n';
@@ -72,33 +74,33 @@ export function routeFromHash(hash: string): { section: Section; tab: SettingsTa
   return { section, tab };
 }
 
+/** The section and tab an address names: "/app/admin/settings/security" (the old "#settings/security" still reads). */
+export function routeFromLocation(path: string, hash: string): { section: Section; tab: SettingsTab } {
+  const r = parseAppRoute(path);
+  return r.kind === 'admin' ? routeFromHash(`#${r.section}${r.tab ? `/${r.tab}` : ''}`) : routeFromHash(hash);
+}
+
 export function AdminApp({ lang, langPicker, user, onSignOut, client: injected, settingsApi = orgSettingsApi }: { lang: Lang; langPicker: ReactNode; user: User; onSignOut: () => void; client?: AdminClient; settingsApi?: SettingsApi }) {
-  const [section, setSection] = useState<Section>(() => sectionFromHash(typeof location === 'undefined' ? '' : location.hash));
-  const [tab, setTab] = useState<SettingsTab>(() => routeFromHash(typeof location === 'undefined' ? '' : location.hash).tab);
+  const loc = useLocationPath();
+  const [section, setSection] = useState<Section>(() => routeFromLocation(loc.path, loc.hash).section);
+  const [tab, setTab] = useState<SettingsTab>(() => routeFromLocation(loc.path, loc.hash).tab);
   const [forbidden, setForbidden] = useState(false);
   // Inside the signed-in shell the section list lives in the left panel (owner decision 1) and the shell has the header.
   const shell = useShellSlot();
   useEffect(() => {
-    // pushState below gives every section its own history entry, so the browser Back button returns to the previous one.
-    const on = () => {
-      const r = routeFromHash(location.hash);
-      setSection(r.section);
-      setTab(r.tab);
-    };
-    window.addEventListener('hashchange', on);
-    window.addEventListener('popstate', on);
-    return () => {
-      window.removeEventListener('hashchange', on);
-      window.removeEventListener('popstate', on);
-    };
-  }, []);
+    // Every section has its own address and history entry, so Back and reload return to it.
+    if (parseAppRoute(loc.path).kind !== 'admin' && !loc.hash) return;
+    const r = routeFromLocation(loc.path, loc.hash);
+    setSection(r.section);
+    setTab(r.tab);
+  }, [loc.path, loc.hash]);
   const pick = (s: Section) => {
     setSection(s);
-    if (shell.inShell && location.hash !== `#${s}`) history.pushState({}, document.title, `${location.pathname}${location.search}#${s}`);
+    if (shell.inShell) navigate(adminPath(s));
   };
   const pickTab = (next: SettingsTab) => {
     setTab(next);
-    if (shell.inShell) history.replaceState({}, document.title, `${location.pathname}${location.search}#settings/${next}`);
+    if (shell.inShell) navigate(adminPath('settings', next), { replace: true });
   };
   // `client` is injected only by the admin lab (fake data for the demo clips); the product always talks to the API.
   const client = useMemo(() => injected ?? createAdminClient(freshToken), [injected]);

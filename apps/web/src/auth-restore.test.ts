@@ -46,6 +46,7 @@ describe('renewOnce / renewAfterRefusal', () => {
     const signinSilent = vi.fn(() => new Promise<User>((r) => (release = r)));
     const a = renewOnce({ signinSilent });
     const b = renewOnce({ signinSilent });
+    await vi.waitFor(() => expect(signinSilent).toHaveBeenCalled()); // the call waits for the cross-tab lock first
     release(user({ access_token: 'n' }));
     expect(await a).toBe(await b);
     expect(signinSilent).toHaveBeenCalledOnce();

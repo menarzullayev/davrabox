@@ -1,5 +1,4 @@
-import { activeOrg, setActiveOrg } from './platform/org';
-import { assertNoMeetingKey } from './e2ee/guard';
+import { json, request, send, ApiError, onSessionLost } from './http';
 
 export type GuestMode = 'off' | 'waiting_room' | 'open';
 
@@ -198,52 +197,9 @@ export interface SettingsView {
   mailEnabled: boolean;
 }
 
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly detail: string = '',
-    /** The API's stable machine-readable code, when it sent one (e.g. "email_taken"). */
-    public readonly code?: string,
-    /** Further details the API sent with the refusal (e.g. the organization's join notice). */
-    public readonly extra?: Record<string, unknown>,
-  ) {
-    super(`api ${status} ${detail}`);
-  }
-}
+export { ApiError, onSessionLost };
 
-let sessionLost: ((token: string) => void) | null = null;
-/** The app registers what to do when the API refuses the signed-in person's token (401). Guest tokens never reach it. */
-export function onSessionLost(fn: ((token: string) => void) | null): void {
-  sessionLost = fn;
-}
-
-async function call<T>(token: string, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  const headers = { Authorization: `Bearer ${token}`, ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}) };
-  const body = init?.body !== undefined ? JSON.stringify(init.body) : undefined;
-  assertNoMeetingKey({ url: `/api${path}`, headers, body }); // an E2EE meeting key never leaves the browser
-  const res = await fetch(`/api${path}`, { method: init?.method ?? 'GET', headers, body });
-  if (!res.ok) {
-    if (res.status === 401) sessionLost?.(token);
-    let detail = '';
-    let code: string | undefined;
-    let extra: Record<string, unknown> | undefined;
-    try {
-      const b = (await res.json()) as { message?: unknown; code?: unknown };
-      detail = String(b.message ?? '');
-      code = typeof b.code === 'string' ? b.code : undefined;
-      extra = b as Record<string, unknown>;
-    } catch {
-      /* body was not JSON */
-    }
-    // The remembered organisation is not one of this account's (removed, or left over from another account): forget it, start again.
-    if (res.status === 403 && detail === 'not a member of this organization' && activeOrg()) {
-      setActiveOrg(null);
-      location.reload();
-    }
-    throw new ApiError(res.status, detail, code, extra);
-  }
-  return (await res.json()) as T;
-}
+const call = <T>(token: string, path: string, init?: { method?: string; body?: unknown }) => json<T>(path, { ...init, token });
 
 /** The "Get started" checklist (GET/PUT /v1/me/onboarding). */
 export type OnboardingStepId = 'devices' | 'invite' | 'meeting' | 'guests' | 'email';
@@ -259,11 +215,7 @@ export interface OnboardingView {
  * must not end the session (unlike call()): the caller shows the message instead.
  */
 async function setupOrganization(token: string, orgName?: string, lang?: 'uz' | 'ru' | 'en'): Promise<{ slug: string }> {
-  const res = await fetch('/api/v1/onboarding/organization', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...(orgName ? { orgName } : {}), ...(lang ? { lang } : {}) }),
-  });
+  const res = await send('/v1/onboarding/organization', { method: 'POST', token, unauthorized: 'throw', body: { ...(orgName ? { orgName } : {}), ...(lang ? { lang } : {}) } });
   const b = (await res.json().catch(() => ({}))) as { slug?: string; code?: unknown; message?: unknown };
   if (res.status !== 201) throw new ApiError(res.status, String(b.message ?? ''), typeof b.code === 'string' ? b.code : undefined);
   return { slug: String(b.slug) };
@@ -272,50 +224,16 @@ async function setupOrganization(token: string, orgName?: string, lang?: 'uz' | 
 const enc = encodeURIComponent;
 
 /** Calls for people without an account: no sign-in, so no Authorization header (a guest session token only for polling). */
-async function guestCall<T>(path: string, init: { method?: string; body?: unknown; bearer?: string }): Promise<T> {
-  const headers = { ...(init.bearer ? { Authorization: `Bearer ${init.bearer}` } : {}), ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}) };
-  const body = init.body !== undefined ? JSON.stringify(init.body) : undefined;
-  assertNoMeetingKey({ url: `/api${path}`, headers, body });
-  const res = await fetch(`/api${path}`, { method: init.method ?? 'GET', headers, body });
-  if (!res.ok) {
-    let detail = '';
-    let code: string | undefined;
-    let extra: Record<string, unknown> | undefined;
-    try {
-      const b = (await res.json()) as { message?: unknown; code?: unknown };
-      detail = String(b.message ?? '');
-      code = typeof b.code === 'string' ? b.code : undefined;
-      extra = b as Record<string, unknown>;
-    } catch {
-      /* body was not JSON */
-    }
-    throw new ApiError(res.status, detail, code, extra);
-  }
-  return (await res.json()) as T;
-}
+const guestCall = <T>(path: string, init: { method?: string; body?: unknown; bearer?: string }) =>
+  json<T>(path, { method: init.method, body: init.body, token: init.bearer, unauthorized: 'throw' });
 
 /** Uploads a file to the meeting (raw body, authorised by the bearer token). */
 async function uploadFile(token: string, code: string, file: File): Promise<{ id: string; name: string; size: number }> {
-  const url = `/api/v1/meetings/${enc(code)}/files?name=${enc(file.name)}`;
-  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' };
-  assertNoMeetingKey({ url, headers });
-  const res = await fetch(url, { method: 'PUT', headers, body: file });
-  if (!res.ok) {
-    let detail = '';
-    try {
-      detail = String(((await res.json()) as { message?: unknown }).message ?? '');
-    } catch {
-      /* not JSON */
-    }
-    throw new ApiError(res.status, detail);
-  }
-  return (await res.json()) as { id: string; name: string; size: number };
+  return (await request(`/v1/meetings/${enc(code)}/files?name=${enc(file.name)}`, { method: 'PUT', token, raw: file })).json();
 }
 
 async function downloadFile(token: string, code: string, id: string): Promise<Blob> {
-  const res = await fetch(`/api/v1/meetings/${enc(code)}/files/${enc(id)}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new ApiError(res.status);
-  return res.blob();
+  return (await request(`/v1/meetings/${enc(code)}/files/${enc(id)}`, { token })).blob();
 }
 
 export interface TrialStatus {
@@ -327,9 +245,7 @@ export interface TrialStatus {
 }
 
 async function downloadRecording(token: string, id: string): Promise<Blob> {
-  const res = await fetch(`/api/v1/recordings/${enc(id)}/download`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new ApiError(res.status);
-  return res.blob();
+  return (await request(`/v1/recordings/${enc(id)}/download`, { token })).blob();
 }
 
 export const api = {
@@ -352,44 +268,12 @@ export const api = {
   connectionTest: (token: string) => call<{ url: string; token: string; room: string }>(token, '/v1/me/connection-test', { method: 'POST', body: {} }),
   profile: (token: string) => call<Profile>(token, '/v1/me/profile'),
   saveProfile: (token: string, patch: ProfilePatch) => call<Profile>(token, '/v1/me/profile', { method: 'PUT', body: patch }),
-  uploadAvatar: async (token: string, image: Blob): Promise<{ avatarUrl: string }> => {
-    const res = await fetch('/api/v1/me/avatar', { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' }, body: image });
-    if (!res.ok) {
-      let code: string | undefined;
-      try {
-        code = ((await res.json()) as { code?: string }).code;
-      } catch {
-        /* not JSON */
-      }
-      throw new ApiError(res.status, '', code);
-    }
-    return (await res.json()) as { avatarUrl: string };
-  },
-  removeAvatar: async (token: string): Promise<void> => {
-    const res = await fetch('/api/v1/me/avatar', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new ApiError(res.status);
-  },
+  uploadAvatar: (token: string, image: Blob) => json<{ avatarUrl: string }>('/v1/me/avatar', { method: 'PUT', token, raw: image }),
+  removeAvatar: async (token: string): Promise<void> => void (await request('/v1/me/avatar', { method: 'DELETE', token })),
   security: (token: string) => call<SecurityView>(token, '/v1/me/security'),
-  endSession: async (token: string, sid: string): Promise<void> => {
-    const res = await fetch(`/api/v1/me/security/sessions/${enc(sid)}/end`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new ApiError(res.status);
-  },
-  endAllSessions: async (token: string): Promise<void> => {
-    const res = await fetch('/api/v1/me/security/sessions/end-all', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new ApiError(res.status);
-  },
-  unlinkProvider: async (token: string, provider: string): Promise<void> => {
-    const res = await fetch(`/api/v1/me/security/links/${enc(provider)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) {
-      let code: string | undefined;
-      try {
-        code = ((await res.json()) as { code?: string }).code;
-      } catch {
-        /* not JSON */
-      }
-      throw new ApiError(res.status, '', code);
-    }
-  },
+  endSession: async (token: string, sid: string): Promise<void> => void (await request(`/v1/me/security/sessions/${enc(sid)}/end`, { method: 'POST', token })),
+  endAllSessions: async (token: string): Promise<void> => void (await request('/v1/me/security/sessions/end-all', { method: 'POST', token })),
+  unlinkProvider: async (token: string, provider: string): Promise<void> => void (await request(`/v1/me/security/links/${enc(provider)}`, { method: 'DELETE', token })),
   person: (token: string, userId: string) => call<PersonCard>(token, `/v1/people/${enc(userId)}`),
   myRecordings: (token: string) => call<{ enabled: boolean; items: MyRecording[] }>(token, '/v1/recordings'),
   trial: (token: string) => call<TrialStatus>(token, '/v1/trial'),

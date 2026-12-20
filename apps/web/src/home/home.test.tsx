@@ -204,7 +204,7 @@ describe('HomeScreen content', () => {
     const { rerender } = render(<HomeScreen {...props()} />);
     expect(screen.queryByTestId('admin-link')).toBeNull();
     rerender(<HomeScreen {...props({ isAdmin: true })} />);
-    expect(screen.getByTestId('admin-link').getAttribute('href')).toBe('/admin');
+    expect(screen.getByTestId('admin-link').getAttribute('href')).toBe('/app/admin');
     // The label is its own element: the icon rail of mid widths hides it and leaves the icon.
     expect(screen.getByTestId('admin-link').querySelector('.sh-link__label')?.textContent).toBe('Admin');
   });

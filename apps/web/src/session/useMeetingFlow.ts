@@ -1,0 +1,311 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, type JoinedResult, type OrgMembership } from '../api';
+import { appErrorKey as errorKey } from '../errors';
+import { readMediaChoice, readSkipPreJoin, type MediaChoice } from '../home/PreJoin';
+import type { Key } from '../i18n';
+import { activeOrg, setActiveOrg } from '../platform/org';
+import { meetingPath, parseAppRoute } from '../routes';
+import { navigate, useLocationPath } from '../shell/nav';
+import { clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './activeCall';
+
+export interface Joined {
+  result: JoinedResult;
+  code: string;
+  media?: MediaChoice;
+}
+
+/** Skips the pre-join screen for someone who ticked "do not show this next time"; they join with what they last left switched on or off (decision 42). */
+function withMedia(v: Joined): Joined {
+  return readSkipPreJoin() ? { ...v, media: readMediaChoice() } : v;
+}
+
+/**
+ * Let in from the waiting room: straight into the call with the switches the person last used. The pre-join check after
+ * minutes of waiting made them wait a second time (and the host saw an admitted person who never arrived).
+ */
+export function admittedMedia(v: { result: JoinedResult; code: string }): Joined & { media: MediaChoice } {
+  return { ...v, media: readMediaChoice() };
+}
+
+/** The meeting title the API sent with a "host has not started" refusal (absent when a passcode guards it). */
+function titleOf(e: ApiError): string | undefined {
+  const v = e.extra?.['title'];
+  return typeof v === 'string' && v ? v : undefined;
+}
+
+const forgetPendingJoin = () => {
+  try {
+    sessionStorage.removeItem('pendingJoin');
+  } catch {
+    /* ignore */
+  }
+};
+
+/**
+ * Where the person is in a meeting (pre-join, waiting room, in the call; member or guest) and the address that shows it:
+ * /app/m/<code>, /app/m/<code>/wait, /app/m/<code>/call. The state holds the session data (tokens); the address says which
+ * screen. Back leaves pre-join and the waiting room, never a running call; a link to a meeting address enters that meeting.
+ * The passcode and the E2EE key never go into the address.
+ */
+export function useMeetingFlow(env: { token: string; loading: boolean; pendingCode: string; setPendingCode: (c: string) => void; pendingPwd: string }) {
+  const { token, loading, pendingCode, setPendingCode, pendingPwd } = env;
+  const qc = useQueryClient();
+  const loc = useLocationPath();
+  const [err, setErr] = useState<Key | null>(null);
+  // Organization join rules (settings package): the notice to accept, and waiting while the host has not started.
+  const [notice, setNotice] = useState<{ text: string; retry: () => void } | null>(null);
+  const [hostWait, setHostWait] = useState<{ retry: () => void; title?: string } | null>(null);
+  const [joined, setJoined] = useState<Joined | null>(null);
+  const [waiting, setWaiting] = useState<{ code: string; requestId: string; title?: string } | null>(null);
+  // Guest (no account) state: a joined call or a waiting request with its own session token.
+  const [guestJoined, setGuestJoined] = useState<Joined | null>(null);
+  const [guestWaiting, setGuestWaiting] = useState<{ code: string; requestId: string; guestToken: string; title?: string } | null>(null);
+  // Set when the host ended the call for everyone; shown once on the screen the person lands on.
+  const [ended, setEnded] = useState<Key | null>(null);
+  const lastPass = useRef<string | undefined>(undefined);
+  const joining = useRef<string | null>(null);
+
+  /** `direct`: "New meeting" by its host, straight into the call with the last microphone and camera choice (no camera check). */
+  const doJoin = async (c: string, p?: string, accepted = false, direct = false) => {
+    const clean = c.replace(/\s+/g, '');
+    if (joining.current === clean) return; // the address and the sign-in return may both ask for the same meeting
+    joining.current = clean;
+    lastPass.current = p || undefined;
+    setErr(null);
+    setEnded(null);
+    try {
+      const res = await api.join(token, clean, p || undefined, accepted);
+      setHostWait(null);
+      forgetPendingJoin();
+      setPendingCode('');
+      if (res.status === 'joined') setJoined(direct ? admittedMedia({ result: res, code: clean }) : withMedia({ result: res, code: clean }));
+      else setWaiting({ code: clean, requestId: res.requestId, ...(res.title ? { title: res.title } : {}) });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'disclaimer') {
+        setNotice({ text: String(e.extra?.['disclaimer'] ?? ''), retry: () => void doJoin(clean, p, true, direct) });
+        return;
+      }
+      if (e instanceof ApiError && e.code === 'host_absent') {
+        setHostWait({ retry: () => void doJoin(clean, p, accepted, direct), title: titleOf(e) });
+        return;
+      }
+      setHostWait(null);
+      // A code of ANOTHER organisation of the same account (decision 91): find it there, switch to it and join.
+      if (e instanceof ApiError && e.status === 404) {
+        const mine = activeOrg();
+        const others = (qc.getQueryData<OrgMembership[]>(['orgs']) ?? []).filter((o) => !o.disabled && !o.active);
+        for (const o of others) {
+          setActiveOrg(o.slug);
+          try {
+            await api.join(token, clean, p || undefined, accepted);
+            try {
+              sessionStorage.setItem('pendingJoin', clean);
+              sessionStorage.setItem('autoJoin', '1');
+            } catch {
+              /* the code is asked for again */
+            }
+            location.assign('/app'); // a clean start in that organisation; the join then runs by itself
+            return;
+          } catch (x) {
+            if (!(x instanceof ApiError && x.status === 404)) break;
+          }
+        }
+        setActiveOrg(mine);
+      }
+      setErr(errorKey(e));
+      if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/app', { replace: true }); // the address of a meeting we could not enter
+    } finally {
+      joining.current = null;
+    }
+  };
+
+  const doGuestJoin = async (rawCode: string, name: string, passcode?: string, accepted = false): Promise<void> => {
+    const clean = rawCode.replace(/\s+/g, '');
+    lastPass.current = passcode || undefined;
+    let res;
+    try {
+      res = await api.guestJoin(clean, name, passcode || undefined, accepted);
+      setHostWait(null);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'disclaimer') {
+        setNotice({ text: String(e.extra?.['disclaimer'] ?? ''), retry: () => void doGuestJoin(clean, name, passcode, true).catch(() => undefined) });
+        return;
+      }
+      if (e instanceof ApiError && e.code === 'host_absent') {
+        setHostWait({ retry: () => void doGuestJoin(clean, name, passcode, accepted).catch(() => undefined), title: titleOf(e) });
+        return;
+      }
+      setHostWait(null);
+      throw e;
+    }
+    forgetPendingJoin();
+    setPendingCode('');
+    if (res.status === 'joined') setGuestJoined(withMedia({ result: res, code: clean }));
+    else setGuestWaiting({ code: clean, requestId: res.requestId, guestToken: res.guestToken, ...(res.title ? { title: res.title } : {}) });
+  };
+
+  // Reload (F5) or a restored Chrome tab: go back to the call, the waiting room or the pre-join screen this tab was in
+  // (decisions 70-78). The marker only says where to return; the server checks everything again. An address that names
+  // ANOTHER meeting than the marker wins (a link was opened in this tab).
+  const restore = useRef<ActiveCall | null>(null);
+  const [restoring, setRestoring] = useState(() => {
+    const m = loadActiveCall();
+    const r = parseAppRoute(location.pathname);
+    if (m && r.kind === 'meeting' && r.code !== m.code) clearActiveCall();
+    else restore.current = m;
+    return restore.current !== null;
+  });
+  const synced = useRef(false);
+  const restoreStarted = useRef(false);
+  useEffect(() => {
+    if (loading || restoreStarted.current) return; // once: the token renewing must not start a second restore
+    restoreStarted.current = true;
+    const m = restore.current;
+    restore.current = null;
+    const done = () => {
+      synced.current = true;
+      setRestoring(false);
+    };
+    if (!m) return done();
+    const media = m.stage === 'call' ? { mic: m.mic ?? true, cam: m.cam ?? true } : undefined;
+    lastPass.current = m.pass;
+    if (m.role === 'guest') {
+      if (!m.requestId || !m.guestToken) {
+        clearActiveCall();
+        return done();
+      }
+      const guestToken = m.guestToken;
+      const requestId = m.requestId;
+      if (m.stage === 'waiting') {
+        setGuestWaiting({ code: m.code, requestId, guestToken });
+        return done();
+      }
+      api
+        .guestStatus(guestToken, requestId)
+        .then((r) => (r.status === 'joined' ? setGuestJoined({ result: r, code: m.code, ...(media ? { media } : {}) }) : setGuestWaiting({ code: m.code, requestId, guestToken })))
+        .catch((e) => {
+          if (e instanceof ApiError && e.code === 'ended') setEnded('meetingEndedByHost');
+          clearActiveCall();
+        })
+        .finally(done);
+      return;
+    }
+    if (!token) {
+      // Signed out meanwhile: after signing in the person comes back to the join form with the code filled in.
+      try {
+        sessionStorage.setItem('pendingJoin', m.code);
+      } catch {
+        /* the code is asked for again */
+      }
+      clearActiveCall();
+      return done();
+    }
+    if (m.stage === 'waiting' && m.requestId) {
+      setWaiting({ code: m.code, requestId: m.requestId });
+      return done();
+    }
+    api
+      .join(token, m.code, m.pass, true)
+      .then((r) => (r.status === 'joined' ? setJoined({ result: r, code: m.code, ...(media ? { media } : {}) }) : setWaiting({ code: m.code, requestId: r.requestId })))
+      .catch((e) => {
+        setErr(errorKey(e));
+        clearActiveCall();
+      })
+      .finally(done);
+  }, [loading, token]);
+
+  // "Sign in and join": back from the sign-in the person goes straight on to the meeting they asked for (pre-join or waiting
+  // room) instead of the home page with the code filled in. Only when that button was pressed (a plain visit is unchanged).
+  const autoJoined = useRef(false);
+  useEffect(() => {
+    if (loading || restoring || !token || autoJoined.current || !pendingCode) return;
+    let want = false;
+    try {
+      want = sessionStorage.getItem('autoJoin') === '1';
+      sessionStorage.removeItem('autoJoin');
+    } catch {
+      /* ignore */
+    }
+    if (!want) return;
+    autoJoined.current = true;
+    void doJoin(pendingCode, pendingPwd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, restoring, token, pendingCode]);
+
+  // Keep the marker in step with the screen: written at every entry, removed when the person leaves or is removed.
+  useEffect(() => {
+    if (!synced.current) return;
+    const pass = lastPass.current ? { pass: lastPass.current } : {};
+    if (joined) saveActiveCall({ role: 'member', stage: joined.media ? 'call' : 'prejoin', code: joined.code, ...pass, ...(joined.media ?? {}) });
+    else if (waiting) saveActiveCall({ role: 'member', stage: 'waiting', code: waiting.code, requestId: waiting.requestId, ...pass });
+    else if (guestJoined && guestJoined.result.guestToken && guestJoined.result.requestId)
+      saveActiveCall({ role: 'guest', stage: guestJoined.media ? 'call' : 'prejoin', code: guestJoined.code, guestToken: guestJoined.result.guestToken, requestId: guestJoined.result.requestId, ...pass, ...(guestJoined.media ?? {}) });
+    else if (guestWaiting) saveActiveCall({ role: 'guest', stage: 'waiting', code: guestWaiting.code, requestId: guestWaiting.requestId, guestToken: guestWaiting.guestToken, ...pass });
+    else clearActiveCall();
+  }, [joined, waiting, guestJoined, guestWaiting, restoring]);
+
+  // ---- The address follows the state, and the state follows the address --------------------------------------------------
+  const here = joined ?? waiting ?? guestJoined ?? guestWaiting;
+  const inCall = Boolean(joined?.media ?? guestJoined?.media);
+  const wanted = here
+    ? meetingPath(here.code, joined?.media || guestJoined?.media ? 'call' : joined || guestJoined ? 'prejoin' : 'wait')
+    : null;
+  const own = useRef<string | null>(null);
+  const hadFlow = useRef(false);
+  /** Our own address change: the effect below must not take it for the person pressing Back. */
+  const go = (path: string, replace: boolean) => {
+    if (location.pathname === path) return;
+    own.current = path;
+    navigate(path, { replace });
+  };
+  useEffect(() => {
+    if (loading || restoring) return;
+    if (wanted) go(wanted, parseAppRoute(location.pathname).kind === 'meeting');
+    else if (hadFlow.current && parseAppRoute(location.pathname).kind === 'meeting') go('/app', true);
+    hadFlow.current = wanted !== null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, loading, restoring]);
+
+  const leaveFlow = () => {
+    if (waiting && token) void api.withdrawRequest(token, waiting.code, waiting.requestId).catch(() => undefined);
+    if (guestWaiting) void api.guestWithdraw(guestWaiting.guestToken, guestWaiting.requestId).catch(() => undefined);
+    setJoined(null);
+    setWaiting(null);
+    setGuestJoined(null);
+    setGuestWaiting(null);
+  };
+  useEffect(() => {
+    if (loading || restoring) return;
+    if (own.current === loc.path) {
+      own.current = null;
+      return;
+    }
+    const r = parseAppRoute(loc.path);
+    if (r.kind === 'meeting') {
+      if (here && here.code === r.code) {
+        if (wanted && wanted !== loc.path) go(wanted, true); // Back/Forward inside the meeting (a running call stays on its screen)
+        return;
+      }
+      if (inCall && wanted) return go(wanted, true); // another meeting's address never replaces a running call
+      if (here) leaveFlow();
+      if (token && !joining.current) void doJoin(r.code, pendingPwd);
+    } else if (here) {
+      if (inCall && wanted) go(wanted, true); // Back never leaves a running call: "Leave" does
+      else leaveFlow();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.path, token, loading, restoring]);
+
+  /** Closes the waiting-for-the-host and notice dialogs; an address of a meeting we are not in goes home. */
+  const cancelPending = useCallback(() => {
+    setHostWait(null);
+    setNotice(null);
+    if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/app', { replace: true });
+  }, []);
+
+  return {
+    err, setErr, notice, setNotice, hostWait, joined, setJoined, waiting, setWaiting, guestJoined, setGuestJoined, guestWaiting, setGuestWaiting,
+    ended, setEnded, doJoin, doGuestJoin, restoring, inCall, leaveFlow, cancelPending,
+  };
+}

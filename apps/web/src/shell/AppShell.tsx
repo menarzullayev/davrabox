@@ -88,7 +88,7 @@ function NavLink({ href, label, icon: Icon, current, testId, onClick }: { href: 
       title={label}
       onClick={(e) => {
         onClick?.();
-        if (href.startsWith('/app') || href.startsWith('/admin')) onLinkClick(e, href);
+        if (href.startsWith('/app')) onLinkClick(e, href);
       }}
     >
       <Icon size={20} />
@@ -179,10 +179,10 @@ export function AppShell(props: AppShellProps) {
                   <li className="sh-admin">
                     <a
                       className="sh-link"
-                      href="/admin"
+                      href="/app/admin"
                       data-testid="admin-link"
                       title={t(lang, 'shAdmin')}
-                      onClick={(e) => onLinkClick(e, '/admin')}
+                      onClick={(e) => onLinkClick(e, '/app/admin')}
                     >
                       <IconShieldCheck size={20} />
                       <span className="sh-link__label">{t(lang, 'shAdmin')}</span>
@@ -245,7 +245,7 @@ export function AppShell(props: AppShellProps) {
             </li>
             {props.isAdmin ? (
               <li>
-                <NavLink href="/admin" label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={current === 'admin'} testId="more-admin" onClick={() => setMore(false)} />
+                <NavLink href="/app/admin" label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={current === 'admin'} testId="more-admin" onClick={() => setMore(false)} />
               </li>
             ) : null}
             <li>

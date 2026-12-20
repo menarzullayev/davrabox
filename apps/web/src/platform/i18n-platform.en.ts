@@ -3,4 +3,7 @@ import type { PlatformKey } from './i18n-platform';
 
 export const platformEn: Record<PlatformKey, string> = {
   errMediaApp: 'Camera or microphone access is blocked. In your phone settings open Apps, SamMeet, Permissions, allow the camera and microphone, then try again.',
+  joinLinkAsk: 'Join meeting {code}? You will leave this call.',
+  joinLinkGo: 'Join',
+  joinLinkStay: 'Stay',
 };

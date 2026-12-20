@@ -44,6 +44,43 @@ export function isHelpPath(pathname: string): boolean {
 /** The addresses under /app the application has (its sections and the two public pages); anything else is "not found". */
 const APP_PAGES = ['', 'meetings', 'recordings', 'whiteboards', 'settings', 'devices', 'profile', 'appearance', 'signup', 'join-org'];
 
+// The signed-in application's own screens. The URL says WHICH screen; secrets (passcode, E2EE key) never ride in it.
+export type MeetingStage = 'prejoin' | 'wait' | 'call';
+export type AppRoute =
+  | { kind: 'page' }
+  | { kind: 'meeting'; code: string; stage: MeetingStage }
+  | { kind: 'admin'; section: string; tab: string };
+
+const MEETING_RE = /^\/app\/m\/(\d{11,12})(?:\/(wait|call))?$/;
+const ADMIN_RE = /^\/app\/admin(?:\/([a-z-]+))?(?:\/([a-z-]+))?$/;
+
+export function parseAppRoute(pathname: string): AppRoute {
+  const p = trim(pathname);
+  const m = MEETING_RE.exec(p);
+  if (m) return { kind: 'meeting', code: m[1]!, stage: m[2] === 'wait' ? 'wait' : m[2] === 'call' ? 'call' : 'prejoin' };
+  const a = ADMIN_RE.exec(p);
+  if (a) return { kind: 'admin', section: a[1] ?? '', tab: a[2] ?? '' };
+  return { kind: 'page' };
+}
+
+export function meetingPath(code: string, stage: MeetingStage): string {
+  return `/app/m/${code}${stage === 'prejoin' ? '' : `/${stage}`}`;
+}
+
+/** `/app/admin/users`, `/app/admin/settings/security`; no section gives the overview address. */
+export function adminPath(section = '', tab = ''): string {
+  return `/app/admin${section ? `/${section}` : ''}${section && tab ? `/${tab}` : ''}`;
+}
+
+/** The addresses of the retired admin console ("/admin#users", "/admin#settings/security") on the new ones; null for anything else. */
+export function legacyAdminRedirect(loc: { pathname: string; hash?: string }): string | null {
+  const p = trim(loc.pathname);
+  if (p !== '/admin' && !p.startsWith('/admin/')) return null;
+  const [section = '', tab = ''] = (loc.hash ?? '').replace(/^#/, '').split('/');
+  const sub = p.slice('/admin'.length).replace(/^\//, '');
+  return adminPath(section || sub.split('/')[0] || '', tab);
+}
+
 /**
  * Whether the site has a page at this address. Unknown addresses get the "not found" page instead of the application
  * quietly showing its home screen under a wrong URL. Labs and the style guide are checked by main.tsx before this.
@@ -54,6 +91,7 @@ export function isKnownPath(pathname: string): boolean {
   if (p === '/admin' || p.startsWith('/admin/')) return true;
   if (/^\/j\/[^/]+$/.test(p)) return true;
   if (!isAppPath(p)) return false;
+  if (parseAppRoute(p).kind !== 'page') return true;
   return APP_PAGES.includes(p.slice('/app/'.length)) || p === '/app';
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { send } from '../http';
 import { tx } from '../home/text';
 import { AppearanceControls } from '../home/AppearanceControls';
 import type { Key, Lang } from '../i18n';
@@ -36,11 +37,7 @@ export interface SignupDeps {
 
 const defaultDeps: SignupDeps = {
   post: async (path, body) => {
-    const res = await fetch(`/api${path}`, {
-      method: 'POST',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const res = await send(path, { method: 'POST', body });
     return { status: res.status, body: await res.json().catch(() => ({})) };
   },
   solve: solveInWorker,
@@ -48,7 +45,7 @@ const defaultDeps: SignupDeps = {
   signIn: (email) => void import('../auth').then((m) => m.signIn({ loginHint: email })),
   providers: async () => {
     try {
-      const res = await fetch('/api/v1/public/signin-options');
+      const res = await send('/v1/public/signin-options');
       if (!res.ok) return [];
       const list = ((await res.json()) as { providers?: unknown }).providers;
       return Array.isArray(list) ? list.filter((p): p is SocialProvider => p === 'google' || p === 'microsoft') : [];
