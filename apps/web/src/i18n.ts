@@ -15,6 +15,7 @@ import { attUz } from './admin/i18n-attendance';
 import { chkUz } from './attendance/i18n-checkin';
 import { hrUz } from './attendance/i18n-hr';
 import { rosterUz } from './attendance/i18n-roster';
+import { balUz } from './attendance/i18n-balances';
 import { kioUz } from './kiosk/i18n-kiosk';
 import { e2eeUz } from './e2ee/i18n-e2ee';
 import { privacyUz } from './privacy/i18n-privacy';
@@ -144,6 +145,7 @@ const uz = {
   ...chkUz,
   ...hrUz,
   ...rosterUz,
+  ...balUz,
   ...kioUz,
   ...calUz,
   ...platformUz,

@@ -5,6 +5,7 @@ import { AttendanceError } from './attendance.service.js';
 import { localDayRange, localTime, type DayEvent, type DayState, type ScheduleDef } from './schedule.js';
 import { planDayStatus, type PlanCtx } from './shifts.js';
 import { loadPlans } from './shifts.store.js';
+import { deductForApproval, pendingWarnings } from './balances.store.js';
 
 type Row = Record<string, any>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -169,7 +170,7 @@ export class HrService {
     return withTenant(this.pool, a.orgId, async (c) => {
       const s = await this.scope(c, a);
       if (!s.employee) throw refuse(403, 'not_an_employee');
-      return { items: (await c.query('SELECT id, name, paid FROM attendance_absence_types ORDER BY lower(name)')).rows.map((r: Row) => ({ id: r.id as string, name: r.name as string, paid: r.paid as boolean })) };
+      return { items: (await c.query('SELECT id, name, paid, tracks_balance, unit FROM attendance_absence_types ORDER BY lower(name)')).rows.map((r: Row) => ({ id: r.id as string, name: r.name as string, paid: r.paid as boolean, tracksBalance: r.tracks_balance as boolean, unit: r.unit as 'calendar' | 'working' })) };
     });
   }
 
@@ -218,6 +219,7 @@ export class HrService {
           ORDER BY r.created_at DESC, r.id LIMIT 200`,
         [state ?? null, s.admin, a.userId, s.managed],
       );
+      const balances = await pendingWarnings(c, r.rows, localTime(this.now()).date); // days, balance and "N days over" of pending absence requests
       return {
         items: r.rows.map((x: Row) => {
           const mine = x.user_id === a.userId;
@@ -238,6 +240,7 @@ export class HrService {
             employee: { id: x.employee_id as string, name: x.employee_name as string },
             mine,
             canDecide: x.state === 'pending' && manages && !mine,
+            balance: balances.get(x.id as string) ?? null,
           };
         }),
       };
@@ -249,7 +252,7 @@ export class HrService {
       if (!UUID_RE.test(id)) throw new AttendanceError(404, 'request not found');
       const s = await this.scope(c, a);
       const r = (await c.query(
-        `SELECT r.id, r.type, r.state, r.correction_kind, r.from_at, r.employee_id, e.user_id, e.department_id
+        `SELECT r.id, r.type, r.state, r.correction_kind, r.from_at, r.to_at, r.absence_type_id, r.employee_id, e.user_id, e.department_id
            FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE r.id = $1 FOR UPDATE OF r`,
         [id],
       )).rows[0] as Row | undefined;
@@ -264,6 +267,11 @@ export class HrService {
         await c.query('INSERT INTO attendance_corrections (org_id, request_id, employee_id, kind, at, decided_by) VALUES ($1, $2, $3, $4, $5, $6)', [a.orgId, id, r.employee_id, r.correction_kind, r.from_at, a.userId]);
       }
       await this.audit(c, a, `attendance.request.${decision}`, `${id}:${r.type}:${r.employee_id}`);
+      // A tracked leave type: the days of the range leave the balance now (it may go negative; later accruals repay it).
+      if (decision === 'approve' && r.type === 'absence') {
+        const days = await deductForApproval(c, a.userId, { id, employeeId: r.employee_id, absenceTypeId: r.absence_type_id, fromAt: r.from_at, toAt: r.to_at });
+        if (days !== null) await this.audit(c, a, 'attendance.balance.deduct', `${id}:${r.employee_id}:${days}`);
+      }
       return { id, state };
     });
   }

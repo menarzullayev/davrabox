@@ -4,6 +4,7 @@ import { Alert, Tabs } from '../ui';
 import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
 import type { HrAccess, HrClient, Notice } from './hrApi';
+import { TeamBalancesView } from './BalancesViews';
 import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrViews';
 import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 
@@ -55,6 +56,7 @@ export function HrPage({ lang, access, hr, checkin }: { lang: Lang; access: HrAc
       <div className="adm-stack">
         <ApprovalsView client={hr} lang={lang} />
         <SwapApprovals client={hr} lang={lang} />
+        <TeamBalancesView client={hr} lang={lang} />
         {access?.isManager && <TodayOverview client={hr} lang={lang} />}
       </div>
     ) : <TodayOverview client={hr} lang={lang} />;

@@ -218,7 +218,7 @@ describe('roster Excel template', () => {
   });
 
   it('refuses a file over the size cap and a file with too many rows', async () => {
-    const big = await raw('POST', `/shifts/roster-import?month=${MONTH}&departmentId=${deptX}`, adminA.token, Buffer.alloc(1024 * 1024 + 10));
+    const big = await raw('POST', `/shifts/roster-import?month=${MONTH}&departmentId=${deptX}`, adminA.token, Buffer.alloc(256 * 1024 + 10));
     expect(big.status).toBe(413);
     const { wb, ws } = await download(deptX);
     for (let i = 0; i < 520; i++) ws.addRow([crypto.randomUUID()]);

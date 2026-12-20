@@ -3,7 +3,7 @@ import { guardText } from './timesheet.service.js';
 
 /** The cell that means "day off" in the roster template (a shift type name means that shift; an empty cell means "leave as it is"). */
 export const OFF_TOKEN = 'OFF';
-export const MAX_ROSTER_FILE_BYTES = 1024 * 1024;
+export const MAX_ROSTER_FILE_BYTES = 256 * 1024; // a 500-row month template is ~60 KB; small cap bounds in-memory unzip
 export const MAX_ROSTER_ROWS = 500;
 const MAX_ERRORS = 100;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
+import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
 
 // The attendance time zone of the server (one place there too: schedule.ts); days are grouped by it.
@@ -108,6 +109,7 @@ function RequestLine({ r, lang, children }: { r: HrRequest; lang: Lang; children
       <strong>{r.employee.name}</strong>: {what} <Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge>
       {r.reason && <p className="muted">{r.reason}</p>}
       {r.note && <p className="muted">{r.note}</p>}
+      {r.type === 'absence' && <RequestBalanceNote r={r} lang={lang} />}
       {children}
     </li>
   );
@@ -125,6 +127,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<'sent' | 'failed' | null>(null);
+  const [sentCount, setSentCount] = useState(0); // refreshes the balances after a request is sent
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -134,6 +137,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
       // The wall-clock time the person picks is the attendance zone's (UTC+5, no daylight saving): the API takes an instant with an offset.
       await client.createRequest(type === 'correction' ? { type, kind, at: `${at}:00+05:00`, reason: reason.trim() } : { type, absenceTypeId: absenceType, from, to, reason: reason.trim() });
       setResult('sent');
+      setSentCount((n) => n + 1);
       setReason('');
       await list.load();
     } catch {
@@ -144,8 +148,10 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
   }
   const ready = type === 'correction' ? Boolean(at) : Boolean(absenceType && from && to);
   const mine = list.data?.items.filter((r) => r.mine) ?? [];
+  const picked = types.data?.items.find((x) => x.id === absenceType);
   return (
     <section aria-labelledby="hr-req" className="adm-stack">
+      <MyBalancesPanel client={client} lang={lang} version={sentCount} />
       <h3 id="hr-req">{t(lang, 'hrNewRequest')}</h3>
       <form onSubmit={(e) => void submit(e)} className="form" data-testid="hr-request-form">
         <Select label={t(lang, 'hrReqType')} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
@@ -171,6 +177,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
             {types.data?.items.length === 0 && <p className="muted">{t(lang, 'hrNoAbsenceTypes')}</p>}
             <TextField label={t(lang, 'hrReqFrom')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} data-testid="hr-from" />
             <TextField label={t(lang, 'hrReqTo')} type="date" required value={to} onChange={(e) => setTo(e.target.value)} data-testid="hr-to" />
+            {picked?.tracksBalance && from && to && to >= from && <RequestBalanceHint client={client} lang={lang} absenceTypeId={picked.id} from={from} to={to} version={sentCount} />}
           </>
         )}
         <TextField label={t(lang, 'hrReqReason')} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="hr-reason" />

@@ -91,7 +91,7 @@ A day without a check-out stays open as "unclosed". The employee is reminded. Th
   Employees get **My schedule** (own published month from `my-plan`) and their swaps.
 - **Excel template** (`GET shifts/roster-export`, `POST shifts/roster-import`): one sheet; row 1 = `employee_id`, `name`, then one ISO date per day;
   one row per employee; a cell is a shift type name, `OFF`, or empty (= leave as it is). Importing an untouched export changes nothing.
-  The file (octet-stream body, at most 1 MiB, at most 500 rows) is checked as a whole: any bad header, employee (not of the chosen department,
+  The file (octet-stream body, at most 256 KiB, at most 500 rows) is checked as a whole: any bad header, employee (not of the chosen department,
   unknown, duplicated) or shift name returns `200 { applied: false, errors: [{ row, col, code }] }` and writes nothing; otherwise the
   differing cells become draft overrides (logged like manual edits when the month is already published).
 - **Swaps** (`/v1/attendance/swaps`): requester and a colleague of the same department exchange their plans on the requested day(s).
@@ -104,6 +104,37 @@ A day without a check-out stays open as "unclosed". The employee is reminded. Th
   per affected employee and day, then `notified_at` is set, in one transaction per organization. Organization-wide rows (a shift type or pattern edited)
   carry `ref_id` and reach the employees of published departments whose assignments or overrides in that month use it (rows without `ref_id`:
   everyone with an assignment or override that month). A second change on the same day marks the notice unread again (unique key unchanged).
+
+## Leave balances (phase 3, wave 2)
+
+- **Rule per absence type** (admin-editable, `attendance_absence_types`): `tracks_balance`, `quota_days` (default 21 when a tracked type is
+  created without one), `unit` (`calendar` | `working` days), `accrual` (`monthly` = quota/12 at the start of each month, or
+  `upfront` = the year's quota on 1 January), `carry_over_cap` (0 = none, NULL = unlimited). Balance year = calendar year. Switching tracking
+  on starts accrual in the current year (`balance_from_year`); earlier years are never back-filled. Untracked types are unchanged.
+- **Ledger** (`attendance_balance_entries`, append-only, RLS): `accrual`, `deduction` (one per approved request, unique on the
+  request), `adjustment` (admin only, note required, audited `attendance.balance.adjust`; the audit entry holds ids and days, not the note), `expiry`
+  (year rollover). Balance = sum of all rows. Past rows are never rewritten: a changed quota or hiring date applies to periods not
+  accrued yet; history is corrected by an adjustment. Deleting an absence type deletes its ledger (the audit log keeps the delete).
+  No cancel or revert flow exists for decided requests, so there is no reversal entry; an admin corrects with an adjustment.
+- **Accrual mechanism:** computed on read and written idempotently. Every balance read (own, preview, team, ledger, the pending list,
+  adjustment) first inserts the accruals and expiries owed up to today; each has a unique period key (`2026-03`, `2026`), so repeated or
+  racing reads add nothing twice. No daily job.
+- **Start and pro-rating:** accrual starts at the employee's `hired_on` (set by an admin: `PUT /v1/admin/attendance/balances/employees/:id/hired-on`),
+  else the day the employee was added. The start year is pro-rated by whole months, the start month counted in full: `quota x (13 - month) / 12`;
+  monthly amounts are rounded so the year adds up exactly.
+- **Rollover:** when a year is closed, what the balance holds above `carry_over_cap` expires (`expiry` entry for that year); the rest
+  carries on. A negative balance carries on in full and later accruals repay it. A request approved after its year has rolled over
+  is deducted in its own year and can make that year's expiry too large; an admin corrects it with an adjustment.
+- **Counting rule** (`balances.ts` `countLeaveDays` + `leaveDayOf`, the one place to change after HR or the lawyer confirms the legal rule):
+  the days of the request (local dates from..to) minus holidays and transferred days off; with the `working` unit also only days the employee's
+  day plan (`resolveDayPlan`: published shift, else weekly schedule) works; an employee with no schedule at all counts Monday to Friday.
+  A `working_day` row counts as a normal working day. Holiday work (a shift on a holiday) is still not deducted. The deduction is booked in the year the request starts.
+- **Over balance:** never blocks. The request form calls `preview` and shows "N days over"; the approvals list carries the same `balance` per pending
+  absence request; approval may make the balance negative.
+- **API:** `GET /v1/attendance/balances` (own: per tracked type balance, carriedIn, accrued, adjusted, used, pending), `GET /v1/attendance/balances/preview?absenceTypeId&from&to`
+  (own), `GET /v1/attendance/balances/team?departmentId` (managers: their departments, others 403; admins: all), `GET /v1/attendance/balances/ledger?absenceTypeId&employeeId`
+  (own, a manager's department, any for an admin; others 403), `POST /v1/admin/attendance/balances/adjustments` and `PUT /v1/admin/attendance/balances/employees/:id/hired-on` (admin);
+  the rule is edited with the existing `POST/PUT /v1/admin/attendance/absence-types`. Not built: a CSV export of balances.
 
 ## Data stored and why
 
