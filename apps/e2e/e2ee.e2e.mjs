@@ -54,32 +54,51 @@ const joinByCode = async (page, text) => {
   await form.getByRole('button').click();
 };
 const waitCall = (page) => page.waitForSelector('.call', { timeout: 30000 });
-/** True when a remote (unmuted) video element shows real, changing, non-black pixels. */
-const remoteVideoAlive = (page) =>
-  page.evaluate(async () => {
+/**
+ * Waits until every remote tile's video plays (at least one). With several remote people the first tile in the DOM may still
+ * be decoding while another already plays, so the wait and the measurement below look at the same, playing elements.
+ */
+const remoteVideosPlaying = (page) =>
+  page.waitForFunction(() => {
+    const vs = Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).map((t) => t.querySelector('video')).filter(Boolean);
+    return vs.length > 0 && vs.every((v) => v.videoWidth > 0 && !v.paused);
+  }, null, { timeout: 40000 }).then(() => true).catch(() => false);
+/**
+ * True when a remote (unmuted) video element shows real, changing, non-black pixels. `who`: one remote person's identity
+ * (with three people "the first remote tile" is not always the host).
+ */
+const remoteVideoAlive = (page, who = null) =>
+  page.evaluate(async (who) => {
     // the local tile is first in the DOM; remote videos are muted on purpose (their audio plays in a separate <audio>)
-    const v = Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).map((t) => t.querySelector('video')).find(Boolean);
-    if (!v || v.videoWidth === 0 || v.paused) return { ok: false, why: 'no playing remote video' };
+    const vs = Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).filter((t) => !who || t.getAttribute('data-identity') === who).map((t) => t.querySelector('video')).filter(Boolean);
+    const v = vs.find((x) => x.videoWidth > 0 && !x.paused);
+    if (!v) return { ok: false, why: `no playing remote video: ${vs.map((x) => `${x.videoWidth}x${x.videoHeight} paused=${x.paused} ready=${x.readyState}`).join('; ') || 'no remote video element'}` };
     const c = document.createElement('canvas');
     c.width = 160;
     c.height = 90;
     const g = c.getContext('2d', { willReadFrequently: true });
-    const frames = [];
-    for (let k = 0; k < 8; k++) {
+    const grab = () => {
       g.drawImage(v, 0, 0, 160, 90);
-      frames.push(Array.from(g.getImageData(0, 0, 160, 90).data));
-      await new Promise((r) => setTimeout(r, 150));
-    }
-    const mean = frames[0].reduce((a, b) => a + b, 0) / frames[0].length;
-    const spread = new Set(frames[0].filter((_, i) => i % 4 !== 3)).size; // distinct channel values: a flat or black frame has very few
+      return Array.from(g.getImageData(0, 0, 160, 90).data);
+    };
+    const first = grab();
+    const mean = first.reduce((a, b) => a + b, 0) / first.length;
+    const spread = new Set(first.filter((_, i) => i % 4 !== 3)).size; // distinct channel values: a flat or black frame has very few
+    // Moving means some later frame differs. Watch up to 3 s: right after it starts, an encrypted stream can hold one picture
+    // for about a second until the next key frame decrypts.
+    const decoded = () => v.getVideoPlaybackQuality?.().totalVideoFrames ?? -1;
+    const d0 = decoded();
     let changed = false;
-    for (let k = 1; k < frames.length && !changed; k++) for (let i = 0; i < frames[k].length; i += 97) if (Math.abs(frames[k][i] - frames[0][i]) > 12) changed = true;
-    return { ok: mean > 8 && spread > 12 && changed, why: `mean=${mean.toFixed(1)} distinct=${spread} changed=${changed}` };
-  });
-const sharpness = (page) =>
-  page.evaluate(async () => {
-    // the local tile is first in the DOM; remote videos are muted on purpose (their audio plays in a separate <audio>)
-    const v = Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).map((t) => t.querySelector('video')).find(Boolean);
+    for (let k = 0; k < 20 && !changed; k++) {
+      await new Promise((r) => setTimeout(r, 150));
+      const f = grab();
+      for (let i = 0; i < f.length && !changed; i += 97) if (Math.abs(f[i] - first[i]) > 12) changed = true;
+    }
+    return { ok: mean > 8 && spread > 12 && changed, why: `mean=${mean.toFixed(1)} distinct=${spread} changed=${changed} decodedFrames=${d0}->${decoded()}` };
+  }, who);
+const sharpness = (page, who = null) =>
+  page.evaluate(async (who) => {
+    const v = Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).filter((t) => !who || t.getAttribute('data-identity') === who).map((t) => t.querySelector('video')).find(Boolean);
     const W = 640;
     const H = 360;
     const c = document.createElement('canvas');
@@ -96,7 +115,7 @@ const sharpness = (page) =>
       await new Promise((r) => setTimeout(r, 120));
     }
     return total / 6;
-  });
+  }, who);
 
 const member = await createUser();
 const stranger = await createUser();
@@ -134,7 +153,7 @@ try {
   check('after sign-in the member is taken into the meeting from the link', true);
   check('the address bar does not keep the key', !mem.page.url().includes(key));
   await mem.page.waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]').length >= 2, null, { timeout: 40000 });
-  await mem.page.waitForFunction(() => Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).some((t) => (t.querySelector('video')?.videoWidth ?? 0) > 0), null, { timeout: 40000 });
+  await remoteVideosPlaying(mem.page);
   const alive = await remoteVideoAlive(mem.page);
   check('the member sees the host video: decrypted, not black or flat, and moving', alive.ok, alive.why);
   check('the member sees the E2EE badge', (await mem.page.getByTestId('e2ee-badge').count()) === 1);
@@ -189,7 +208,7 @@ try {
   await str.page.getByTestId('e2ee-gate-input').fill(link);
   await str.page.getByTestId('e2ee-gate-submit').click();
   await str.page.waitForSelector('.call', { timeout: 30000 });
-  await str.page.waitForFunction(() => Array.from(document.querySelectorAll('.tile[data-identity]')).slice(1).some((t) => (t.querySelector('video')?.videoWidth ?? 0) > 0), null, { timeout: 40000 });
+  await remoteVideosPlaying(str.page);
   const strAlive = await remoteVideoAlive(str.page);
   check('pasting the full link into the gate lets the person in and shows video', strAlive.ok, strAlive.why);
 
@@ -208,16 +227,17 @@ try {
   const rec = host.page.getByTestId('record');
   check('the record control is the normal local one: shown, enabled, and no server-recording refusal note', (await rec.count()) === 1 && (await rec.getAttribute('aria-disabled')) === null && (await host.page.getByTestId('rec-e2ee-note').count()) === 0);
 
-  // 5. Background blur with E2EE on.
-  const before = await sharpness(mem.page);
+  // 5. Background blur with E2EE on. The stranger is in the call now, so the member's view is measured on the host's tile.
+  const hostId = await host.page.locator('.tile[data-identity]').first().getAttribute('data-identity');
+  const before = await sharpness(mem.page, hostId);
   if (!(await host.page.getByTestId('blur').isVisible())) await host.page.getByTestId('more').click();
   await host.page.locator('label:has([data-testid=blur])').click();
   const blurOn = await host.page.waitForFunction(() => document.querySelector('[data-testid=blur]')?.getAttribute('data-state') === 'true', null, { timeout: 60000 }).then(() => true).catch(() => false);
   check('the blur toggle turns on in an encrypted meeting', blurOn);
   await mem.page.waitForTimeout(4000);
-  const alive2 = await remoteVideoAlive(mem.page);
+  const alive2 = await remoteVideoAlive(mem.page, hostId);
   check('the member still receives live decrypted video while the host is blurred', alive2.ok, alive2.why);
-  const after = await sharpness(mem.page);
+  const after = await sharpness(mem.page, hostId);
   check('the received picture is measurably softer (the blur ran before encoding)', after < before * 0.9, `sharpness ${before.toFixed(2)} -> ${after.toFixed(2)}`);
 
   // 4. The key never crossed the wire.
