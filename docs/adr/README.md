@@ -11,3 +11,4 @@ is not rewritten.
 | [0004](0004-database-is-the-role-source.md) | The database is the source of truth for a member's role | Accepted, 2026-12-20 |
 | [0005](0005-core-e2e-suites-in-ci.md) | Four core browser end-to-end suites run in CI | Accepted, 2026-12-20 |
 | [0006](0006-launch-timeline-and-pre-launch-list.md) | Launch timeline and mandatory pre-launch list | Accepted, 2026-12-20 |
+| [0007](0007-employee-attendance-module.md) | Employee attendance module (HR): geofence and face check-in, in three phases | Accepted, 2026-12-20 |
