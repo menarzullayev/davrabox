@@ -41,10 +41,10 @@ variable "secret_values" {
 
   validation {
     condition = alltrue([
-      for k in ["POSTGRES_PASSWORD", "APP_DB_PASSWORD", "KEYCLOAK_ADMIN_PASSWORD", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "DEMO_USER_PASSWORD"] :
+      for k in ["POSTGRES_PASSWORD", "APP_DB_PASSWORD", "KEYCLOAK_DB_PASSWORD", "KEYCLOAK_ADMIN_PASSWORD", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "DEMO_USER_PASSWORD"] :
       contains(keys(var.secret_values), k)
     ])
-    error_message = "secret_values must contain all six required keys."
+    error_message = "secret_values must contain all seven required keys."
   }
 }
 
