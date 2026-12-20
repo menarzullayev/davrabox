@@ -1,6 +1,6 @@
 name: Publish images
 
-# Runs only after the CI workflow succeeded on main. Builds the api and web images for linux/amd64 and linux/arm64 (each on a
+# Runs only after the CI workflow succeeded on main. Builds the api, web and face images for linux/amd64 and linux/arm64 (each on a
 # native runner: argon2 is a native module) and pushes them to GHCR as one multi-arch tag per commit (sha-<7>) plus :main.
 # Deploys pick the tag themselves (DAVRA_TAG in deploy/prod/.env). No commit back to main: main is protected (decision 107).
 on:
@@ -46,6 +46,7 @@ jobs:
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           echo "api=ghcr.io/${owner}/davrabox-api" >> "$GITHUB_OUTPUT"
           echo "web=ghcr.io/${owner}/davrabox-web" >> "$GITHUB_OUTPUT"
+          echo "face=ghcr.io/${owner}/davrabox-face" >> "$GITHUB_OUTPUT"
       # Each architecture is pushed by digest only; the merge job below joins them under the commit tag.
       - id: api
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -64,11 +65,18 @@ jobs:
           build-args: |
             ANDROID_SHA256_CERT_FINGERPRINT=${{ vars.ANDROID_SHA256_CERT_FINGERPRINT }}
           outputs: type=image,name=${{ steps.names.outputs.web }},push-by-digest=true,name-canonical=true,push=true
+      - id: face
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: apps/face
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ steps.names.outputs.face }},push-by-digest=true,name-canonical=true,push=true
       - name: Record digests
         run: |
           mkdir -p digests
           echo "${{ steps.api.outputs.digest }}" > "digests/api-${{ matrix.arch }}"
           echo "${{ steps.web.outputs.digest }}" > "digests/web-${{ matrix.arch }}"
+          echo "${{ steps.face.outputs.digest }}" > "digests/face-${{ matrix.arch }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: digests-${{ matrix.arch }}
@@ -103,7 +111,7 @@ jobs:
       - name: Multi-arch tags (amd64 + arm64)
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
-          for img in api web; do
+          for img in api web face; do
             repo="ghcr.io/${owner}/davrabox-${img}"
             docker buildx imagetools create -t "${repo}:${TAG}" -t "${repo}:main"               "${repo}@$(cat "digests/${img}-amd64")" "${repo}@$(cat "digests/${img}-arm64")"
             docker buildx imagetools inspect "${repo}:${TAG}" | grep -E 'Platform: +linux/(amd64|arm64)$'
@@ -117,7 +125,7 @@ jobs:
       - name: Sign images
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
-          for img in api web; do
+          for img in api web face; do
             repo="ghcr.io/${owner}/davrabox-${img}"
             digest="$(docker buildx imagetools inspect "${repo}:${TAG}" --format '{{json .Manifest}}' | jq -r .digest)"
             cosign sign --yes "${repo}@${digest}"

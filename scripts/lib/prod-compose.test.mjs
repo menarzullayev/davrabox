@@ -45,7 +45,7 @@ describe('production compose: least privilege', () => {
   });
 
   it('the internet-facing containers keep their hardening', () => {
-    for (const name of ['api', 'web']) {
+    for (const name of ['api', 'web', 'face']) {
       const s = service(name);
       expect(s, name).toMatch(/read_only: true/);
       expect(s, name).toMatch(/cap_drop: \[ALL\]/);
@@ -54,7 +54,7 @@ describe('production compose: least privilege', () => {
   });
 
   it('databases, object storage, antivirus and redis publish no port; the identity provider only on loopback', () => {
-    for (const name of ['postgres', 'minio', 'clamav', 'redis']) expect(service(name), name).not.toMatch(/ports:/);
+    for (const name of ['postgres', 'minio', 'clamav', 'redis', 'face']) expect(service(name), name).not.toMatch(/ports:/);
     const kc = service('keycloak');
     const published = [...kc.matchAll(/- "([^"]+)"/g)].map((m) => m[1]).filter((p) => /^\d|^127\./.test(p));
     expect(published.length).toBeGreaterThan(0);
@@ -70,6 +70,18 @@ describe('production compose: least privilege', () => {
     expect(service('redis')).toMatch(/REDIS_PASSWORD: \$\{REDIS_PASSWORD:\?/);
     expect(service('api')).toMatch(/REDIS_URL: redis:\/\/:\$\{REDIS_PASSWORD:\?[^}]*\}@redis:6379/);
     expect(service('livekit')).toMatch(/REDIS_PASSWORD: \$\{REDIS_PASSWORD:\?/);
+  });
+
+  it('the face service is internal-only, token-protected, memory-limited, and the api reaches it with the same token', () => {
+    const face = service('face');
+    expect(face).toMatch(/networks: \[data\]/);
+    expect(face).toMatch(/FACE_SERVICE_TOKEN: \$\{FACE_SERVICE_TOKEN:\?/);
+    expect(face).toMatch(/mem_limit: \d+m/);
+    expect(face).toMatch(/image: ghcr\.io\/\S+\/davrabox-face:\$\{DAVRA_TAG:\?/);
+    expect(face).not.toMatch(/DATABASE_URL|S3_|REDIS|KEYCLOAK|LIVEKIT/);
+    const api = service('api');
+    expect(api).toMatch(/FACE_SERVICE_URL: http:\/\/face:8080/);
+    expect(api).toMatch(/FACE_SERVICE_TOKEN: \$\{FACE_SERVICE_TOKEN:\?/);
   });
 
   it('third-party images are pinned by digest', () => {

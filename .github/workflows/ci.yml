@@ -217,8 +217,24 @@ jobs:
           scripts/check-graceful-shutdown.sh davra-api:check
 
   # The required check: green when every job passed, or when the heavy jobs were skipped for a docs-only change.
+  # Python FACE service (employee attendance): unit tests only; the model smoke test skips without the model files.
+  face:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # ubuntu-24.04 ships Python 3.12, the version of the image.
+      - name: Python tests
+        working-directory: apps/face
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements-dev.txt
+          .venv/bin/python -m pytest -q
+
   verify:
-    needs: [changes, web, api, image]
+    needs: [changes, web, api, image, face]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -226,9 +242,9 @@ jobs:
       - env:
           CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
-          RESULTS: ${{ needs.web.result }} ${{ needs.api.result }} ${{ needs.image.result }}
+          RESULTS: ${{ needs.web.result }} ${{ needs.api.result }} ${{ needs.image.result }} ${{ needs.face.result }}
         run: |
-          echo "changes=$CHANGES code=$CODE web/api/image=$RESULTS"
+          echo "changes=$CHANGES code=$CODE web/api/image/face=$RESULTS"
           [ "$CHANGES" = success ] || exit 1
           for r in $RESULTS; do
             [ "$r" = success ] && continue

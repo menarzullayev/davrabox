@@ -36,6 +36,23 @@ services:
     mem_limit: 128m
     cpus: 0.5
 
+  # Employee attendance FACE service; off unless `--profile face`. Loopback port so an API running on the host can reach it.
+  face:
+    profiles: [face]
+    build: ../../apps/face
+    image: davra-face:dev
+    restart: unless-stopped
+    container_name: davra-face
+    environment:
+      FACE_SERVICE_TOKEN: ${FACE_SERVICE_TOKEN:?set FACE_SERVICE_TOKEN}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:58090:8080"
+    mem_limit: 768m
+    cpus: 2
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     restart: unless-stopped
