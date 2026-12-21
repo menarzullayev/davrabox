@@ -3,6 +3,7 @@ import { t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
+import './attendance.css';
 
 // The attendance time zone of the server (one place there too: schedule.ts); days are grouped by it.
 const TZ = 'Asia/Tashkent';
@@ -54,26 +55,28 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
   const h = useLoad(() => client.history(month), [client, month]);
   const days = h.data?.days.slice().reverse() ?? [];
   return (
-    <section aria-labelledby="hr-hist" className="adm-stack">
+    <section aria-labelledby="hr-hist" className="adm-stack hr-view">
       <h3 id="hr-hist">{t(lang, 'hrTabHistory')}</h3>
       <TextField label={t(lang, 'hrMonth')} type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
       <Loading lang={lang} failed={h.failed} ready={h.data !== null} />
       {h.data && days.length === 0 && <p className="muted">{t(lang, 'hrNoDays')}</p>}
       {days.length > 0 && (
-        <table className="data">
-          <thead>
-            <tr>
-              {(['hrColDate', 'hrColStatus', 'hrColIn', 'hrColOut', 'hrColWorked', 'hrColLate'] as const).map((k) => (
-                <th key={k} scope="col">{t(lang, k)}</th>
+        <div className="hr-scroll">
+          <table className="data">
+            <thead>
+              <tr>
+                {(['hrColDate', 'hrColStatus', 'hrColIn', 'hrColOut', 'hrColWorked', 'hrColLate'] as const).map((k) => (
+                  <th key={k} scope="col">{t(lang, k)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {days.map((d) => (
+                <DayRow key={d.date} d={d} lang={lang} />
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {days.map((d) => (
-              <DayRow key={d.date} d={d} lang={lang} />
-            ))}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -150,7 +153,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
   const mine = list.data?.items.filter((r) => r.mine) ?? [];
   const picked = types.data?.items.find((x) => x.id === absenceType);
   return (
-    <section aria-labelledby="hr-req" className="adm-stack">
+    <section aria-labelledby="hr-req" className="adm-stack hr-view">
       <MyBalancesPanel client={client} lang={lang} version={sentCount} />
       <h3 id="hr-req">{t(lang, 'hrNewRequest')}</h3>
       <form onSubmit={(e) => void submit(e)} className="form" data-testid="hr-request-form">
@@ -217,7 +220,7 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   };
   const items = list.data?.items.filter((r) => r.canDecide) ?? [];
   return (
-    <section aria-labelledby="hr-appr" className="adm-stack">
+    <section aria-labelledby="hr-appr" className="adm-stack hr-view">
       <h3 id="hr-appr">{t(lang, 'hrApprovals')}</h3>
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
       <div role="status">
@@ -248,7 +251,7 @@ export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }
   const today = useLoad(() => client.today(), [client]);
   const v = today.data;
   return (
-    <section aria-labelledby="hr-today" className="adm-stack">
+    <section aria-labelledby="hr-today" className="adm-stack hr-view">
       <h3 id="hr-today">{t(lang, 'hrToday')}{v ? `, ${day(v.date, lang)}` : ''}</h3>
       <Button variant="secondary" onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
       <Loading lang={lang} failed={today.failed} ready={v !== null} />
