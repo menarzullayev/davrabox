@@ -71,6 +71,22 @@ const SETTINGS: SettingsView = {
 };
 const fakeSettings: SettingsApi = { load: async () => SETTINGS, save: async () => SETTINGS };
 
+function fakeAttendance(): AdminClient['attendance'] {
+  const zones = [
+    { id: 'z1', name: 'Bosh ofis', lat: 41.311081, lng: 69.279737, radiusM: 150 },
+    { id: 'z2', name: 'Chilonzor filiali', lat: 41.285583, lng: 69.203491, radiusM: 300 },
+  ];
+  const known: Record<string, (...a: never[]) => Promise<unknown>> = {
+    listZones: async () => ({ items: zones }),
+    createZone: async (z: object) => ({ id: `z${zones.length + 1}`, ...z }),
+    updateZone: async (id: string, z: object) => ({ id, ...z }),
+    listSchedules: async () => ({ items: [], departments: [] }),
+  };
+  return new Proxy({} as AdminClient['attendance'], {
+    get: (_t, prop: string) => known[prop] ?? (async () => (prop.startsWith('list') ? { items: [] } : {})),
+  });
+}
+
 /** Answers the calls the console makes while browsing; anything else resolves to an empty value. */
 function fakeClient(): AdminClient {
   const known: Partial<Record<keyof AdminClient, (...a: never[]) => Promise<unknown>>> = {
@@ -85,6 +101,8 @@ function fakeClient(): AdminClient {
     // These two answer with a bare array, not a page.
     listApiKeys: async () => [],
     listWebhooks: async () => [],
+    // Attendance: two office zones for the Zones tab's maps; other attendance calls answer with empty lists.
+    attendance: fakeAttendance() as never,
   };
   return new Proxy({} as AdminClient, {
     get: (_t, prop: string) => known[prop as keyof AdminClient] ?? (async () => (prop.startsWith('list') ? page([]) : {})),
