@@ -7,7 +7,7 @@ import { useBackLayer } from '../platform/back';
 import { Popover, useEscapeLayer } from './Popover';
 import { dateText, monthYearText, weekdayShort } from './dates';
 
-/** `YYYY-MM-DDTHH:mm` (local time), the same text a datetime-local input uses; '' is "not set". */
+/** Calendar fields of a chosen value; the time fields are 0 in date and month modes. */
 export interface DateTimeParts {
   y: number;
   m: number; // 1-12
@@ -15,6 +15,11 @@ export interface DateTimeParts {
   h: number;
   min: number;
 }
+/**
+ * What the chooser picks: `datetime` = `YYYY-MM-DDTHH:mm` (datetime-local), `date` = `YYYY-MM-DD`, `time` = `HH:mm`,
+ * `month` = `YYYY-MM`. The values are the same text the native inputs used, so the API formats do not change.
+ */
+export type PickerMode = 'datetime' | 'date' | 'time' | 'month';
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function parseDateTime(v: string): DateTimeParts | null {
@@ -25,6 +30,30 @@ export function parseDateTime(v: string): DateTimeParts | null {
   return dt.getFullYear() === p.y && dt.getMonth() === p.m - 1 && dt.getDate() === p.d && p.h < 24 && p.min < 60 ? p : null;
 }
 export const formatDateTime = (p: DateTimeParts): string => `${p.y}-${pad(p.m)}-${pad(p.d)}T${pad(p.h)}:${pad(p.min)}`;
+
+/** Reads the text of a value in the given mode; null when it is empty or not a valid value of that mode. */
+export function parseValue(mode: PickerMode, v: string): DateTimeParts | null {
+  if (mode === 'datetime') return parseDateTime(v);
+  if (mode === 'date') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (!m) return null;
+    const p = { y: +m[1]!, m: +m[2]!, d: +m[3]!, h: 0, min: 0 };
+    const dt = new Date(p.y, p.m - 1, p.d);
+    return dt.getFullYear() === p.y && dt.getMonth() === p.m - 1 && dt.getDate() === p.d ? p : null;
+  }
+  if (mode === 'month') {
+    const m = /^(\d{4})-(\d{2})$/.exec(v);
+    return m && +m[2]! >= 1 && +m[2]! <= 12 ? { y: +m[1]!, m: +m[2]!, d: 1, h: 0, min: 0 } : null;
+  }
+  const m = /^(\d{2}):(\d{2})$/.exec(v);
+  return m && +m[1]! < 24 && +m[2]! < 60 ? { y: 2000, m: 1, d: 1, h: +m[1]!, min: +m[2]! } : null;
+}
+export function formatValue(mode: PickerMode, p: DateTimeParts): string {
+  if (mode === 'datetime') return formatDateTime(p);
+  if (mode === 'date') return `${p.y}-${pad(p.m)}-${pad(p.d)}`;
+  if (mode === 'month') return `${p.y}-${pad(p.m)}`;
+  return `${pad(p.h)}:${pad(p.min)}`;
+}
 
 /** The 6x7 grid of a month, Monday first; days outside the month are null. */
 export function monthGrid(y: number, m: number): Array<number | null> {
@@ -69,6 +98,8 @@ export interface DateTimePickerProps {
   value: string;
   onChange: (e: { target: { value: string } }) => void;
   lang: Lang;
+  /** What is chosen: a date and time (default), a date, a time or a month. */
+  mode?: PickerMode;
   id?: string;
   disabled?: boolean;
   'data-testid'?: string;
@@ -77,16 +108,19 @@ export interface DateTimePickerProps {
 const DEFAULT_TIME = { h: 9, min: 0 };
 
 /**
- * Date and time chooser (replaces `<input type="datetime-local">`): a month grid with a time column, in a popover or, on a
- * narrow screen, a bottom sheet. Value format is the same `YYYY-MM-DDTHH:mm` text. Arrow keys move the day, PageUp/PageDown the month.
+ * Date, time, month or date-and-time chooser (replaces the native `datetime-local`, `date`, `time` and `month` inputs, which
+ * show the browser's own language and clock). A month grid and/or time columns in a popover or, on a narrow screen, a bottom sheet.
+ * Arrow keys move the day, PageUp/PageDown the month. Dates and times are shown in the interface language, 24-hour clock.
  */
-export function DateTimePicker({ label, hint, error, required, value, onChange, lang, id, disabled, 'data-testid': testId }: DateTimePickerProps) {
+export function DateTimePicker({ label, hint, error, required, value, onChange, lang, mode = 'datetime', id, disabled, 'data-testid': testId }: DateTimePickerProps) {
   const auto = useId();
   const fid = id ?? auto;
   const labelId = `${fid}-label`;
   const hintId = `${fid}-hint`;
   const errId = `${fid}-err`;
-  const parsed = parseDateTime(value);
+  const parsed = parseValue(mode, value);
+  const hasDate = mode !== 'time';
+  const hasTime = mode === 'datetime' || mode === 'time';
   const today = new Date();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState({ y: today.getFullYear(), m: today.getMonth() + 1 });
@@ -97,16 +131,18 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
   useEscapeLayer(open && narrow);
   useBackLayer(open && narrow, () => close());
 
-  const monthName = useMemo(() => monthYearText(lang, new Date(view.y, view.m - 1, 1)), [lang, view]);
+  const monthName = useMemo(() => (mode === 'month' ? String(view.y) : monthYearText(lang, new Date(view.y, view.m - 1, 1))), [lang, view, mode]);
   const weekdays = useMemo(() => {
     return Array.from({ length: 7 }, (_, i) => weekdayShort(lang, new Date(2024, 0, 1 + i))); // 2024-01-01 is a Monday
   }, [lang]);
   const shown = useMemo(() => {
     if (!parsed) return t(lang, 'dtEmpty');
-    return dateText(lang, new Date(parsed.y, parsed.m - 1, parsed.d, parsed.h, parsed.min), { time: true });
-  }, [parsed, lang]);
+    if (mode === 'time') return `${pad(parsed.h)}:${pad(parsed.min)}`;
+    if (mode === 'month') return monthYearText(lang, new Date(parsed.y, parsed.m - 1, 1));
+    return dateText(lang, new Date(parsed.y, parsed.m - 1, parsed.d, parsed.h, parsed.min), { time: mode === 'datetime' });
+  }, [parsed, lang, mode]);
 
-  const commit = (p: DateTimeParts) => onChange({ target: { value: formatDateTime(p) } });
+  const commit = (p: DateTimeParts) => onChange({ target: { value: formatValue(mode, p) } });
   const openPanel = () => {
     if (disabled) return;
     const base = parsed ?? { y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate() };
@@ -126,7 +162,7 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
     panelRef.current?.querySelectorAll<HTMLElement>('.dx-dtp__col [aria-pressed="true"]').forEach((el) => el.scrollIntoView?.({ inline: 'center', block: 'nearest' }));
   }, [open]);
   useEffect(() => {
-    if (open) grid.current?.querySelector<HTMLElement>(`[data-day="${focusDay}"]`)?.focus({ preventScroll: true });
+    if (open && hasDate && mode !== 'month') grid.current?.querySelector<HTMLElement>(`[data-day="${focusDay}"]`)?.focus({ preventScroll: true });
     // Only when the panel opens or the focused day / month changes by keyboard.
   }, [open, focusDay, view.y, view.m]);
 
@@ -134,10 +170,22 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
     const time = parsed ?? DEFAULT_TIME;
     commit({ y: view.y, m: view.m, d, h: time.h, min: time.min });
     setFocusDay(d);
+    if (mode === 'date') close();
   };
   const pickTime = (h: number, min: number) => {
     const day = parsed ?? { y: view.y, m: view.m, d: Math.min(focusDay, new Date(view.y, view.m, 0).getDate()) };
     commit({ y: day.y, m: day.m, d: day.d, h, min });
+  };
+  const pickMonth = (m: number) => {
+    commit({ y: view.y, m, d: 1, h: 0, min: 0 });
+    close();
+  };
+  const stepView = (dir: -1 | 1) => {
+    if (mode === 'month') return setView((v) => ({ y: v.y + dir, m: v.m }));
+    setView((v) => {
+      const k = v.y * 12 + (v.m - 1) + dir;
+      return { y: Math.floor(k / 12), m: (k % 12) + 1 };
+    });
   };
 
   const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -164,71 +212,99 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
 
   const minutes = useMemo(() => {
     const base = Array.from({ length: 12 }, (_, i) => i * 5);
-    if (parsed && !base.includes(parsed.min)) base.push(parsed.min);
+    if (parsed && hasTime && !base.includes(parsed.min)) base.push(parsed.min);
     return base.sort((a, b) => a - b);
-  }, [parsed]);
+  }, [parsed, hasTime]);
+
+  const calendar = (
+    <div className="dx-dtp__cal" ref={grid} role="grid" aria-label={monthName} onKeyDown={onGridKey}>
+      <div className="dx-dtp__row" role="row">
+        {weekdays.map((w) => (
+          <span key={w} className="dx-dtp__wd" role="columnheader">
+            {w}
+          </span>
+        ))}
+      </div>
+      {Array.from({ length: Math.ceil(monthGrid(view.y, view.m).length / 7) }, (_, r) => (
+        <div className="dx-dtp__row" role="row" key={r}>
+          {monthGrid(view.y, view.m)
+            .slice(r * 7, r * 7 + 7)
+            .map((d, c) =>
+              d === null ? (
+                <span key={c} className="dx-dtp__blank" role="gridcell" />
+              ) : (
+                <span key={c} role="gridcell" aria-selected={parsed?.y === view.y && parsed.m === view.m && parsed.d === d}>
+                  <button
+                    type="button"
+                    className="dx-dtp__day"
+                    data-day={d}
+                    tabIndex={d === focusDay ? 0 : -1}
+                    aria-pressed={parsed?.y === view.y && parsed.m === view.m && parsed.d === d}
+                    aria-current={today.getFullYear() === view.y && today.getMonth() + 1 === view.m && today.getDate() === d ? 'date' : undefined}
+                    aria-label={dateText(lang, new Date(view.y, view.m - 1, d), { weekday: true })}
+                    onClick={() => pickDay(d)}
+                  >
+                    {d}
+                  </button>
+                </span>
+              ),
+            )}
+        </div>
+      ))}
+    </div>
+  );
+
+  const months = (
+    <div className="dx-dtp__months" role="group" aria-label={monthName}>
+      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+        <button
+          type="button"
+          key={m}
+          className="dx-dtp__cell"
+          data-month={m}
+          aria-pressed={parsed?.y === view.y && parsed.m === m}
+          onClick={() => pickMonth(m)}
+        >
+          {monthYearText(lang, new Date(view.y, m - 1, 1)).split(' ')[0]}
+        </button>
+      ))}
+    </div>
+  );
+
+  const timeColumns = (
+    <div className="dx-dtp__time">
+      <div className="dx-dtp__col" role="group" aria-label={t(lang, 'dtHour')}>
+        {Array.from({ length: 24 }, (_, h) => (
+          <button type="button" key={h} className="dx-dtp__cell" data-hour={h} aria-pressed={parsed?.h === h} onClick={() => pickTime(h, parsed?.min ?? DEFAULT_TIME.min)}>
+            {pad(h)}
+          </button>
+        ))}
+      </div>
+      <div className="dx-dtp__col" role="group" aria-label={t(lang, 'dtMinute')}>
+        {minutes.map((mm) => (
+          <button type="button" key={mm} className="dx-dtp__cell" data-minute={mm} aria-pressed={parsed?.min === mm} onClick={() => pickTime(parsed?.h ?? DEFAULT_TIME.h, mm)}>
+            {pad(mm)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   const panel = (
     <div className="dx-dtp" ref={panelRef} role="dialog" aria-label={typeof label === 'string' ? label : undefined} onKeyDown={onPanelKey}>
-      <div className="dx-dtp__head">
-        <IconButton variant="ghost" size="sm" tooltip={false} icon={<IconChevronLeft size={18} />} label={t(lang, 'dtPrev')} data-testid="dt-prev" onClick={() => setView((v) => ({ y: v.m === 1 ? v.y - 1 : v.y, m: v.m === 1 ? 12 : v.m - 1 }))} />
-        <div className="dx-dtp__month" aria-live="polite" data-ym={`${view.y}-${pad(view.m)}`}>
-          {monthName}
+      {hasDate ? (
+        <div className="dx-dtp__head">
+          <IconButton variant="ghost" size="sm" tooltip={false} icon={<IconChevronLeft size={18} />} label={t(lang, mode === 'month' ? 'dtPrevYear' : 'dtPrev')} data-testid="dt-prev" onClick={() => stepView(-1)} />
+          <div className="dx-dtp__month" aria-live="polite" data-ym={`${view.y}-${pad(view.m)}`}>
+            {monthName}
+          </div>
+          <IconButton variant="ghost" size="sm" tooltip={false} icon={<IconChevronRight size={18} />} label={t(lang, mode === 'month' ? 'dtNextYear' : 'dtNext')} data-testid="dt-next" onClick={() => stepView(1)} />
         </div>
-        <IconButton variant="ghost" size="sm" tooltip={false} icon={<IconChevronRight size={18} />} label={t(lang, 'dtNext')} data-testid="dt-next" onClick={() => setView((v) => ({ y: v.m === 12 ? v.y + 1 : v.y, m: v.m === 12 ? 1 : v.m + 1 }))} />
-      </div>
+      ) : null}
       <div className="dx-dtp__body">
-        <div className="dx-dtp__cal" ref={grid} role="grid" aria-label={monthName} onKeyDown={onGridKey}>
-          <div className="dx-dtp__row" role="row">
-            {weekdays.map((w) => (
-              <span key={w} className="dx-dtp__wd" role="columnheader">
-                {w}
-              </span>
-            ))}
-          </div>
-          {Array.from({ length: Math.ceil(monthGrid(view.y, view.m).length / 7) }, (_, r) => (
-            <div className="dx-dtp__row" role="row" key={r}>
-              {monthGrid(view.y, view.m)
-                .slice(r * 7, r * 7 + 7)
-                .map((d, c) =>
-                  d === null ? (
-                    <span key={c} className="dx-dtp__blank" role="gridcell" />
-                  ) : (
-                    <span key={c} role="gridcell" aria-selected={parsed?.y === view.y && parsed.m === view.m && parsed.d === d}>
-                      <button
-                        type="button"
-                        className="dx-dtp__day"
-                        data-day={d}
-                        tabIndex={d === focusDay ? 0 : -1}
-                        aria-pressed={parsed?.y === view.y && parsed.m === view.m && parsed.d === d}
-                        aria-current={today.getFullYear() === view.y && today.getMonth() + 1 === view.m && today.getDate() === d ? 'date' : undefined}
-                        aria-label={dateText(lang, new Date(view.y, view.m - 1, d), { weekday: true })}
-                        onClick={() => pickDay(d)}
-                      >
-                        {d}
-                      </button>
-                    </span>
-                  ),
-                )}
-            </div>
-          ))}
-        </div>
-        <div className="dx-dtp__time">
-          <div className="dx-dtp__col" role="group" aria-label={t(lang, 'dtHour')}>
-            {Array.from({ length: 24 }, (_, h) => (
-              <button type="button" key={h} className="dx-dtp__cell" data-hour={h} aria-pressed={parsed?.h === h} onClick={() => pickTime(h, parsed?.min ?? DEFAULT_TIME.min)}>
-                {pad(h)}
-              </button>
-            ))}
-          </div>
-          <div className="dx-dtp__col" role="group" aria-label={t(lang, 'dtMinute')}>
-            {minutes.map((mm) => (
-              <button type="button" key={mm} className="dx-dtp__cell" data-minute={mm} aria-pressed={parsed?.min === mm} onClick={() => pickTime(parsed?.h ?? DEFAULT_TIME.h, mm)}>
-                {pad(mm)}
-              </button>
-            ))}
-          </div>
-        </div>
+        {mode === 'month' ? months : null}
+        {mode === 'datetime' || mode === 'date' ? calendar : null}
+        {hasTime ? timeColumns : null}
       </div>
       <div className="dx-dtp__foot">
         {!required && parsed ? (
@@ -266,6 +342,7 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
           aria-describedby={[hint ? hintId : '', error ? errId : ''].filter(Boolean).join(' ') || undefined}
           data-testid={testId}
           data-value={value}
+          data-mode={mode}
           onClick={() => (open ? close() : openPanel())}
         >
           <span className="dx-select__value" id={`${fid}-value`}>

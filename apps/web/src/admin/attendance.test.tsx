@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { setPicker } from '../ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
 import type { AdminClient, AttEmployee, AttKiosk } from './client';
@@ -109,7 +110,7 @@ describe('leave balance rule editor', () => {
     fireEvent.change(screen.getByTestId('att-adj-note'), { target: { value: ' worked a holiday ' } });
     fireEvent.submit(screen.getByTestId('att-adj-save').closest('form')!);
     await waitFor(() => expect(a.adjustBalance).toHaveBeenCalledWith({ employeeId: 'e1', absenceTypeId: 'a1', days: -1, note: 'worked a holiday' }));
-    fireEvent.change(screen.getByTestId('att-hired'), { target: { value: '2026-03-01' } });
+    setPicker(screen.getByTestId('att-hired'), '2026-03-01');
     fireEvent.click(screen.getByTestId('att-hired-save'));
     await waitFor(() => expect(a.setHiredOn).toHaveBeenCalledWith('e1', '2026-03-01'));
   });
@@ -268,7 +269,7 @@ describe('timesheet download', () => {
   it('downloads the chosen month in the chosen format and saves the file', async () => {
     const exportTimesheet = vi.fn(async () => ({ blob: new Blob(['x']), filename: 'timesheet-2026-03.csv' }));
     setup({ exportTimesheet });
-    fireEvent.change(screen.getByTestId('att-timesheet-month'), { target: { value: '2026-03' } });
+    setPicker(screen.getByTestId('att-timesheet-month'), '2026-03');
     fireEvent.click(screen.getByRole('combobox', { name: /Format/ }));
     fireEvent.click(screen.getByRole('option', { name: 'CSV' }));
     fireEvent.click(screen.getByTestId('att-timesheet-download'));

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { setPicker } from '../ui/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HrClient, PlanDay, RosterGrid, Swap } from './hrApi';
 import { thisMonth } from './HrViews';
@@ -141,7 +142,7 @@ describe('roster grid', () => {
     expect((form.getByTestId('roster-assign') as HTMLButtonElement).disabled).toBe(true);
     await pick(/^Employee/, 'Dilnoza');
     await pick(/^Pattern/, '2/2');
-    fireEvent.change(form.getByTestId('roster-assign-start'), { target: { value: '2026-12-10' } });
+    setPicker(form.getByTestId('roster-assign-start'), '2026-12-10');
     await act(async () => fireEvent.click(form.getByTestId('roster-assign')));
     await waitFor(() => expect(c.createAssignment).toHaveBeenCalledWith({ employeeId: 'e1', patternId: 'p1', startDate: '2026-12-10', endDate: null }));
     expect(c.updateAssignment).toHaveBeenCalledWith('a1', { patternId: 'p0', startDate: '2026-01-01', endDate: '2026-12-09' });
@@ -197,8 +198,8 @@ describe('swaps', () => {
     await screen.findByTestId('swap-form');
     expect((screen.getByTestId('swap-send') as HTMLButtonElement).disabled).toBe(true);
     await pick(/Colleague/, 'Bobur');
-    fireEvent.change(screen.getByTestId('swap-mine'), { target: { value: '2026-12-21' } });
-    fireEvent.change(screen.getByTestId('swap-theirs'), { target: { value: '2026-12-22' } });
+    setPicker(screen.getByTestId('swap-mine'), '2026-12-21');
+    setPicker(screen.getByTestId('swap-theirs'), '2026-12-22');
     await act(async () => fireEvent.click(screen.getByTestId('swap-send')));
     await waitFor(() => expect(c.createSwap).toHaveBeenCalledWith({ partnerId: 'e2', requesterDay: '2026-12-21', partnerDay: '2026-12-22', reason: '' }));
     expect(await screen.findByText(/Request sent/)).toBeTruthy();
@@ -233,8 +234,8 @@ describe('swaps', () => {
     mount(<SwapsView client={client({ createSwap: vi.fn(async () => { throw new Error('409'); }) })} lang="en" />);
     await screen.findByTestId('swap-form');
     await pick(/Colleague/, 'Bobur');
-    fireEvent.change(screen.getByTestId('swap-mine'), { target: { value: '2026-12-21' } });
-    fireEvent.change(screen.getByTestId('swap-theirs'), { target: { value: '2026-12-22' } });
+    setPicker(screen.getByTestId('swap-mine'), '2026-12-21');
+    setPicker(screen.getByTestId('swap-theirs'), '2026-12-22');
     await act(async () => fireEvent.click(screen.getByTestId('swap-send')));
     expect(await screen.findByText(/Could not send the request/)).toBeTruthy();
   });
@@ -253,7 +254,7 @@ describe('setup', () => {
     await waitFor(() => expect(c.createShiftType).toHaveBeenCalledWith({ name: 'Night', start: '08:00', end: '17:00', breakMinutes: 60, graceMinutes: 10 }));
     expect((await screen.findAllByTestId('shift-pattern'))[0]!.textContent).toContain('2/2: Day 8-20, Day 8-20, Off, Off');
     expect((await screen.findByTestId('holiday')).textContent).toContain('Independence Day');
-    fireEvent.change(screen.getByTestId('holiday-date'), { target: { value: '2026-03-20' } });
+    setPicker(screen.getByTestId('holiday-date'), '2026-03-20');
     fireEvent.change(screen.getByTestId('holiday-name'), { target: { value: 'Hayit' } });
     await act(async () => fireEvent.click(screen.getByTestId('holiday-save')));
     await waitFor(() => expect(c.createHoliday).toHaveBeenCalledWith({ day: '2026-03-20', name: 'Hayit', kind: 'holiday' }));
