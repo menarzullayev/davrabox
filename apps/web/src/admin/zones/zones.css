@@ -1,0 +1,61 @@
+/* Office-zone maps (ZoneMap.tsx). Loaded with the map's lazy chunk. Sizes in rem and tokens: no literal px.
+   Layered (dx) like the rest of the app; leaflet.css itself is unlayered but touches only .leaflet-* names. */
+@layer dx {
+  .zm-map {
+    width: 100%;
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--surface-2);
+    /* Leaflet's panes use z-index up to 1000; keep them under the dialog's own layers. */
+    isolation: isolate;
+    z-index: 0;
+  }
+  .zm-map--edit { height: clamp(14rem, 42vh, 22rem); }
+  .zm-map--view { height: clamp(11rem, 28vh, 16rem); }
+  .zm-map:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
+
+  .zm-circle { stroke: var(--accent); stroke-width: 2; fill: var(--accent); fill-opacity: 0.16; }
+  .zm-dot { stroke: var(--surface-1); stroke-width: 2; fill: var(--accent); fill-opacity: 1; }
+
+  /* The draggable pin: a filled dot with a white ring, centred on the point (no marker images needed). */
+  .leaflet-marker-icon.zm-pin {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-left: -0.75rem;
+    margin-top: -0.75rem;
+    background: none;
+    border: 0;
+    cursor: grab;
+  }
+  .zm-pin:active { cursor: grabbing; }
+  .zm-pin__dot {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 0.1875rem solid var(--surface-1);
+    box-shadow: var(--shadow-2);
+  }
+  .zm-pin:focus-visible .zm-pin__dot { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
+
+  .zm-tip { font-size: var(--text-xs); }
+
+  /* The picker around the map: radius slider beside its number field, then the coordinates. */
+  .zm-radius { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 9rem); gap: var(--space-3); align-items: start; }
+  .zm-coords { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .zm-range.dx-input { padding-inline: 0; border-color: transparent; background: none; box-shadow: none; accent-color: var(--accent); cursor: pointer; }
+  .zm-search { display: flex; gap: var(--space-2); align-items: end; }
+  .zm-search > :first-child { flex: 1; }
+  .zm-results { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+  /* Nominatim labels are long: wrap them inside a full-width, start-aligned button instead of widening the dialog. */
+  .zm-results .dx-btn { width: 100%; justify-content: flex-start; text-align: start; white-space: normal; padding-block: var(--space-1); }
+  .zm-results .dx-btn__label { min-width: 0; overflow-wrap: anywhere; }
+  .zm-note { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+  .zm-note--warn { color: var(--danger); }
+  .zm-zones-map { margin-bottom: var(--space-3); }
+  @media (max-width: 639px) {
+    .zm-radius, .zm-coords { grid-template-columns: minmax(0, 1fr); }
+  }
+}

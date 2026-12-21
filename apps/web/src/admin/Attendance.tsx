@@ -8,6 +8,7 @@ import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, 
 import { saveBlob } from './download';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 import { dateText } from '../ui/dates';
+import { Zones } from './zones/Zones';
 
 const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'balances', 'managers', 'settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -26,9 +27,7 @@ export function isCidr(s: string): boolean {
   return bits <= 32 && o.length === 4 && o.every((x) => /^\d{1,3}$/.test(x) && Number(x) <= 255);
 }
 
-export function zoneInputError(z: { lat: number; lng: number; radiusM: number }): boolean {
-  return !(Number.isFinite(z.lat) && Number.isFinite(z.lng) && z.lat >= -90 && z.lat <= 90 && z.lng >= -180 && z.lng <= 180 && Number.isInteger(z.radiusM) && z.radiusM >= 20 && z.radiusM <= 5000);
-}
+export { zoneInputError } from './zones/Zones';
 
 function photoErrorKey(e: unknown): Key {
   if (e instanceof ApiError) {
@@ -297,100 +296,6 @@ function Photos({ employee, onClose }: { employee: AttEmployee; onClose: () => v
         </div>
       </div>
     </Modal>
-  );
-}
-
-// ---- Zones -------------------------------------------------------------------------------------------------------
-
-function ZoneDialog({ zone, onClose, onSaved }: { zone: AttZone | null; onClose: () => void; onSaved: () => void }) {
-  const { client, lang, report } = useAdmin();
-  const [name, setName] = useState(zone?.name ?? '');
-  const [lat, setLat] = useState(zone ? String(zone.lat) : '');
-  const [lng, setLng] = useState(zone ? String(zone.lng) : '');
-  const [radius, setRadius] = useState(zone ? String(zone.radiusM) : '100');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const body = { name: name.trim(), lat: lat.trim() === '' ? NaN : Number(lat), lng: lng.trim() === '' ? NaN : Number(lng), radiusM: Number(radius) };
-    if (!body.name || zoneInputError(body)) return setErr(t(lang, 'attZoneBad'));
-    setBusy(true);
-    try {
-      await (zone ? client.attendance.updateZone(zone.id, body) : client.attendance.createZone(body));
-      onSaved();
-    } catch (x) {
-      setErr(t(lang, report(x, { conflict: 'admErrConflict' })));
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal title={t(lang, zone ? 'attEdit' : 'attZoneAdd')} onClose={onClose} escape={!busy}>
-      <form onSubmit={(e) => void submit(e)} className="form" noValidate>
-        <TextField label={t(lang, 'attZoneName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-zone-name" />
-        <TextField label={t(lang, 'attLat')} type="number" step="any" min={-90} max={90} required value={lat} onChange={(e) => setLat(e.target.value)} data-testid="att-zone-lat" />
-        <TextField label={t(lang, 'attLng')} type="number" step="any" min={-180} max={180} required value={lng} onChange={(e) => setLng(e.target.value)} data-testid="att-zone-lng" />
-        <TextField label={t(lang, 'attRadius')} type="number" min={20} max={5000} required value={radius} onChange={(e) => setRadius(e.target.value)} data-testid="att-zone-radius" />
-        <ErrorBox text={err} />
-        <div className="modal-actions">
-          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" variant="primary" loading={busy} data-testid="att-zone-save">{t(lang, 'attSave')}</Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function Zones() {
-  const { client, lang, report } = useAdmin();
-  const zones = useLoad(async () => (await client.attendance.listZones()).items);
-  const [editing, setEditing] = useState<AttZone | 'new' | null>(null);
-  const del = async (z: AttZone) => {
-    try {
-      await client.attendance.deleteZone(z.id);
-      await zones.load();
-    } catch (e) {
-      zones.setErr(t(lang, report(e)));
-    }
-  };
-  return (
-    <div className="adm-stack">
-      <div className="row toolbar">
-        <h3 className="sec-title">{t(lang, 'attZones')}</h3>
-        <Button variant="primary" onClick={() => setEditing('new')} data-testid="att-zone-add">{t(lang, 'attZoneAdd')}</Button>
-      </div>
-      <ErrorBox text={zones.err} />
-      {zones.data?.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
-      {zones.data && zones.data.length > 0 && (
-        <TableWrap label={t(lang, 'admTableScroll')}>
-          <table className="data data--cards">
-            <thead>
-              <tr>
-                <th scope="col">{t(lang, 'attZoneName')}</th>
-                <th scope="col">{t(lang, 'attLat')}</th>
-                <th scope="col">{t(lang, 'attLng')}</th>
-                <th scope="col">{t(lang, 'attRadius')}</th>
-                <th scope="col">{t(lang, 'admActions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {zones.data.map((z) => (
-                <tr key={z.id} data-testid="att-zone">
-                  <td data-label={t(lang, 'attZoneName')}>{z.name}</td>
-                  <td data-label={t(lang, 'attLat')}>{z.lat}</td>
-                  <td data-label={t(lang, 'attLng')}>{z.lng}</td>
-                  <td data-label={t(lang, 'attRadius')}>{z.radiusM}</td>
-                  <td className="actions">
-                    <Button size="sm" onClick={() => setEditing(z)}>{t(lang, 'attEdit')}</Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => void del(z)} aria-label={`${t(lang, 'attDelete')}: ${z.name}`}>{t(lang, 'attDelete')}</Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableWrap>
-      )}
-      {editing && <ZoneDialog zone={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void zones.load(); }} />}
-    </div>
   );
 }
 
