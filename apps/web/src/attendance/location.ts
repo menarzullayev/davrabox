@@ -9,7 +9,8 @@ export interface Fix {
   mock: boolean | null;
   source: 'android' | 'browser' | 'desktop';
 }
-export type LocationFailure = 'permission_denied' | 'unavailable' | 'timeout' | 'unsupported';
+/** disabled = the phone's location switch is off (Android shell only; a browser cannot tell it from unavailable). */
+export type LocationFailure = 'permission_denied' | 'disabled' | 'unavailable' | 'timeout' | 'unsupported';
 export class LocationError extends Error {
   constructor(public readonly code: LocationFailure) {
     super(code);
@@ -34,7 +35,7 @@ export async function getFix(win: Env | undefined = typeof window === 'undefined
       return { lat: r.lat, lng: r.lng, accuracy_m: r.accuracy, mock: r.mock, source: 'android' };
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      throw new LocationError(m === 'permission_denied' ? 'permission_denied' : m === 'timeout' ? 'timeout' : 'unavailable');
+      throw new LocationError(m === 'permission_denied' ? 'permission_denied' : m === 'location_disabled' ? 'disabled' : m === 'timeout' ? 'timeout' : 'unavailable');
     }
   }
   if (!geo) throw new LocationError('unsupported');

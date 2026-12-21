@@ -313,7 +313,7 @@ describe('effect on status, unclosed days, timesheet and the check-in window', (
     expect((await job('2026-09-08T10:00:00Z').runOnce()).notified).toBe(0); // idempotent
 
     // the timesheet: holiday not absent, night shift present with its hours
-    const sheet = await sheets.export(adminA.user, { month: MONTH, format: 'csv', departmentId: null });
+    const sheet = await sheets.export(adminA.user, { month: MONTH, format: 'csv', departmentId: null, lang: 'en' });
     const orow = sheet.rows.find((r) => r.employee === office.actor.user.name)!;
     expect(orow.cells[0]).toBe('-'); // 1 September
     expect(orow.cells[1]).toBe('P');

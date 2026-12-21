@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { optionValues, pickOption } from '../ui/testing';
+import type { HistoryDay, HrClient, TimesheetGrid } from './hrApi';
+import { HistoryView, monthTotals } from './HrViews';
+import { TimesheetView } from './TimesheetView';
+
+afterEach(cleanup);
+
+const grid = (departmentId?: string): TimesheetGrid => ({
+  organization: 'Acme',
+  departmentName: departmentId ? 'Sales' : null,
+  month: '2026-12',
+  generatedAt: '2026-12-22T00:00:00Z',
+  days: [1, 2, 3, 4],
+  rows: [
+    { employee: 'Dilnoza', department: 'Sales', cells: ['P', 'L', 'A', 'SIC'], workedHours: 16.5, lateMinutes: 20, absentDays: 1, overtimeHours: 0, plannedHours: 32, nightHours: 0, holidayHours: 0, leaveDays: 1 },
+    ...(departmentId ? [] : [{ employee: 'Bobur', department: 'IT', cells: ['-', 'U', 'E', 'P'], workedHours: 8, lateMinutes: 0, absentDays: 0, overtimeHours: 1.5, plannedHours: 24, nightHours: 0, holidayHours: 0, leaveDays: 0 }]),
+  ],
+  departments: [{ id: 'd1', name: 'Sales' }, { id: 'd2', name: 'IT' }],
+});
+
+function client(o: Partial<Record<keyof HrClient, unknown>> = {}) {
+  return {
+    timesheet: vi.fn(async (_m: string, d?: string) => grid(d)),
+    exportTimesheet: vi.fn(async () => ({ blob: new Blob(['x']), filename: 'timesheet-2026-12.xlsx' })),
+    ...o,
+  } as unknown as HrClient & { timesheet: ReturnType<typeof vi.fn>; exportTimesheet: ReturnType<typeof vi.fn> };
+}
+
+describe('TimesheetView (HR month grid)', () => {
+  it('shows employees by days with the codes and the totals', async () => {
+    const c = client();
+    render(<TimesheetView client={c} lang="en" />);
+    const table = await screen.findByTestId('ts-grid');
+    const heads = within(table).getAllByRole('columnheader').map((x) => x.textContent);
+    expect(heads).toEqual(['Employee', '1', '2', '3', '4', 'Hours', 'Late, min', 'Absent', 'Overtime, h', 'Leave']);
+    const rows = screen.getAllByTestId('ts-row');
+    expect(rows).toHaveLength(2);
+    const cells = within(rows[0]!).getAllByRole('cell').map((x) => x.textContent);
+    expect(cells).toEqual(['P', 'L', 'A', 'SIC', '16.5', '20', '1', '0', '1']);
+    expect(within(rows[0]!).getAllByRole('cell')[2]!.className).toBe('ts-A');
+    expect(within(rows[0]!).getAllByRole('cell')[3]!.className).toBe('ts-leave');
+    expect(screen.getByText(/P present · L late/)).toBeTruthy();
+    expect(c.timesheet).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), undefined);
+  });
+
+  it('filters by department from the list the server sent', async () => {
+    const c = client();
+    render(<TimesheetView client={c} lang="en" />);
+    await screen.findByTestId('ts-grid');
+    expect(optionValues(screen.getByTestId('ts-dept'))).toEqual(['', 'd1', 'd2']);
+    pickOption('ts-dept', 'd1');
+    await waitFor(() => expect(c.timesheet).toHaveBeenLastCalledWith(expect.any(String), 'd1'));
+    await waitFor(() => expect(screen.getAllByTestId('ts-row')).toHaveLength(1));
+  });
+
+  it('downloads the chosen file in the admin language, with the department filter', async () => {
+    const c = client();
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    render(<TimesheetView client={c} lang="ru" />);
+    await screen.findByTestId('ts-grid');
+    pickOption('ts-format', 'pdf');
+    pickOption('ts-dept', 'd2');
+    await waitFor(() => expect(c.timesheet).toHaveBeenLastCalledWith(expect.any(String), 'd2'));
+    fireEvent.click(screen.getByTestId('ts-download'));
+    await waitFor(() => expect(c.exportTimesheet).toHaveBeenCalledWith(expect.any(String), 'pdf', 'ru', 'd2'));
+  });
+
+  it('says so when the month has no employees, and when loading fails', async () => {
+    render(<TimesheetView client={client({ timesheet: vi.fn(async () => ({ ...grid(), rows: [] })) })} lang="uz" />);
+    expect(await screen.findByText('Bu oy uchun xodimlar yo‘q.')).toBeTruthy();
+    cleanup();
+    render(<TimesheetView client={client({ timesheet: vi.fn(async () => Promise.reject(new Error('x'))) })} lang="en" />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+});
+
+describe("the employee's own month", () => {
+  const d = (o: Partial<HistoryDay>): HistoryDay => ({ date: '2026-12-01', state: 'present', firstIn: null, lastOut: null, workedMinutes: 0, lateMinutes: 0, corrected: false, absence: null, requests: [], ...o });
+  it('adds up days present, late, absent (approved leave is not absence) and time worked', () => {
+    expect(
+      monthTotals([
+        d({ state: 'present', workedMinutes: 480 }),
+        d({ state: 'late', lateMinutes: 15, workedMinutes: 465 }),
+        d({ state: 'absent' }),
+        d({ state: 'absent', absence: { typeName: 'Sick', paid: true } }),
+        d({ state: 'day_off' }),
+      ]),
+    ).toEqual({ present: 2, late: 1, absent: 1, worked: 945 });
+  });
+  it('shows the summary above the day list', async () => {
+    const hr = { history: vi.fn(async (month: string) => ({ month, days: [d({ date: `${month}-01`, state: 'late', lateMinutes: 30, workedMinutes: 500 })] })) } as unknown as HrClient;
+    render(<HistoryView client={hr} lang="en" />);
+    const sum = await screen.findByTestId('hr-month-summary');
+    expect(sum.textContent).toContain('Days present1');
+    expect(sum.textContent).toContain('Days late1');
+    expect(sum.textContent).toContain('Time worked8 h 20 min');
+  });
+});

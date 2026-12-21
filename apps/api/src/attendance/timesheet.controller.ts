@@ -9,13 +9,13 @@ import { parseTimesheetQuery, toCsv, toPdf, toXlsx, TimesheetService } from './t
 
 type Request = IncomingMessage & { user: AuthedUser };
 
-const CONTENT_TYPE = {
+const CONTENT_TYPE: Record<'csv' | 'xlsx' | 'pdf', string> = {
   csv: 'text/csv; charset=utf-8',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   pdf: 'application/pdf',
-} as const;
+};
 
-/** Monthly timesheet export (org admins only). Every download is audited without personal data. */
+/** Monthly timesheet: the on-screen grid (format=json) and the export files, in the requester's language (lang=uz|en|ru). Org admins only. Every download is audited without personal data. */
 @Controller('v1/admin/attendance/timesheet')
 @UseGuards(AuthGuard, AdminGuard)
 export class TimesheetController {
@@ -30,19 +30,22 @@ export class TimesheetController {
     @Query('month') month: unknown,
     @Query('format') format: unknown,
     @Query('departmentId') departmentId: unknown,
+    @Query('lang') lang: unknown,
     @Res({ passthrough: true }) res: Response,
   ) {
     let q;
     try {
-      q = parseTimesheetQuery(month, format, departmentId);
+      q = parseTimesheetQuery(month, format, departmentId, lang);
     } catch (e) {
       if (e instanceof AttendanceError) throw new HttpException(e.message, e.status);
       throw e;
     }
     const sheet = await this.svc.export(req.user, q);
-    const body = q.format === 'csv' ? Buffer.from(toCsv(sheet), 'utf8') : q.format === 'pdf' ? await toPdf(sheet) : await toXlsx(sheet);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
+    // The on-screen month grid of the HR page: the same sheet as the files, as JSON.
+    if (q.format === 'json') return sheet;
+    const body = q.format === 'csv' ? Buffer.from(toCsv(sheet, q.lang), 'utf8') : q.format === 'pdf' ? await toPdf(sheet, q.lang) : await toXlsx(sheet, q.lang);
     return new StreamableFile(body, { type: CONTENT_TYPE[q.format], disposition: `attachment; filename="timesheet-${q.month}.${q.format}"` });
   }
 }

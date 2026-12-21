@@ -167,6 +167,26 @@ const LAB_PROFILE: import('../profile/profileApi').ProfileApi = (() => {
   };
 })();
 
+/** ?checkin=in|out shows the check-in-first screen of an attendance employee (fake answers; the check-in itself is refused). */
+function labCheckin(kind: string | null) {
+  if (kind !== 'in' && kind !== 'out') return undefined;
+  const me = {
+    isEmployee: true as const,
+    employee: { id: 'e1', displayName: 'Alisher', remoteAllowed: false },
+    settings: { faceRequired: true, computerAllowed: false },
+    today: { date: '2026-11-24', events: kind === 'out' ? [{ id: 'c1', kind: 'in' as const, at: '2026-11-24T03:58:00Z', scheduleStatus: 'on_time' as const, outsideZone: false }] : [], workday: { startMin: 540, endMin: 1080 }, plan: { start: '2026-11-24T04:00:00Z', end: '2026-11-24T13:00:00Z', off: false } },
+    next: kind,
+    prompt: kind,
+    canSkip: true,
+  };
+  const checkin = {
+    me: async () => me,
+    challenge: async () => Promise.reject(new Error('lab')),
+    checkin: async () => Promise.reject(new Error('lab')),
+  } as unknown as import('../attendance/api').CheckinClient;
+  return { access: { isEmployee: true, isManager: false, isAdmin: false, managedDepartments: [] }, client: {} as import('../attendance/hrApi').HrClient, checkin };
+}
+
 export default function HomeLab() {
   const q = useMemo(() => new URLSearchParams(location.search), []);
   const screen = q.get('screen');
@@ -219,6 +239,7 @@ export default function HomeLab() {
       onSignOut={() => undefined}
       now={LAB_NOW}
       homeApi={LAB_API}
+      hr={labCheckin(q.get('checkin'))}
       section={(SECTIONS as readonly string[]).includes(q.get('section') ?? '') ? (q.get('section') as AppSection) : 'home'}
       onboarding={
         state === 'onboard'

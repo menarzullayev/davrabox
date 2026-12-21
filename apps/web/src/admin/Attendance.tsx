@@ -65,7 +65,7 @@ function TimesheetDownload() {
     setBusy(true);
     setErr(null);
     try {
-      const { blob, filename } = await client.attendance.exportTimesheet(month, format);
+      const { blob, filename } = await client.attendance.exportTimesheet(month, format, lang);
       saveBlob(blob, filename);
     } catch (e) {
       setErr(t(lang, report(e)));
