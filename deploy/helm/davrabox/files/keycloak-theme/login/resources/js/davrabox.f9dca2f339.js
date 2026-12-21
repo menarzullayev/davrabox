@@ -34,7 +34,11 @@
   box.className = 'dx-kc-langs';
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', select.getAttribute('aria-label') || 'Language');
-  Array.prototype.forEach.call(select.options, function (o) {
+  // Keycloak orders the languages by their names; the product order is fixed: Uzbek, English, Russian (owner decision 186).
+  var ORDER = ['uz', 'en', 'ru'];
+  var code = function (o) { var c = /[?&]kc_locale=([a-z-]+)/i.exec(o.value); return c ? c[1] : ''; };
+  var rank = function (o) { var i = ORDER.indexOf(code(o)); return i < 0 ? ORDER.length : i; };
+  Array.prototype.slice.call(select.options).sort(function (a, b) { return rank(a) - rank(b); }).forEach(function (o) {
     var m = /[?&]kc_locale=([a-z-]+)/i.exec(o.value);
     var a = document.createElement('a');
     a.href = o.value;
