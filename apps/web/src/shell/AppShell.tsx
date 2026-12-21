@@ -18,6 +18,7 @@ import {
   IconShieldCheck,
   IconUser,
   IconCalendar,
+  LanguageMenu,
   Logo,
   type IconComponent,
   type ThemeChoice,
@@ -145,6 +146,7 @@ export function AppShell(props: AppShellProps) {
               </span>
             ) : null}
             <OrgSwitcherSlot lang={lang} />
+            <LanguageMenu lang={lang} onLang={props.onLang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
             <Button variant="ghost" size="sm" icon={<IconLogout size={18} />} className="hm-signout" onClick={props.onSignOut} data-testid="signout">
               <span className="hm-signout__label">{t(lang, 'signOut')}</span>

@@ -31,7 +31,7 @@ import { startPrefsSync, usePrefs } from './prefs';
 import { AppearanceControls } from './home/AppearanceControls';
 import { AppShell } from './shell/AppShell';
 import { navigate, sectionFromPath, useLocationPath } from './shell/nav';
-import { ToastProvider } from './ui';
+import { LanguageMenu, ToastProvider } from './ui';
 import { displayName } from './home/logic';
 
 // The passcode of a join link, read when the module loads (before the join parameters are dropped from the address bar).
@@ -230,7 +230,12 @@ export function App() {
   };
 
   // The admin console header shows the same appearance controls as every other screen.
-  const langPicker = <AppearanceControls lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} />;
+  const langPicker = (
+    <>
+      <LanguageMenu lang={lang} onLang={changeLang} />
+      <AppearanceControls lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} />
+    </>
+  );
 
   // One sign-in window (owner decision 2026-12-21): with nothing else to show (no meeting link, no notice), /app goes straight to
   // the identity provider's sign-in page instead of a screen of its own with a "Sign in" button in front of it.
