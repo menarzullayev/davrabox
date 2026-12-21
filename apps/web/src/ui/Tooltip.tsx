@@ -47,6 +47,17 @@ export function Tooltip({ content, children, delay = 400, side = 'top' }: Toolti
     clearTimeout(timer.current);
     setOpen(false);
   };
+  // Keyboard focus only (what :focus-visible means for a button): a tap on a phone focuses the button too, and must not
+  // leave a bubble over the page; a mouse already opens it by hovering.
+  const pressed = useRef(false);
+  const setPressed = (v: boolean) => {
+    pressed.current = v; // focus lands between pointerdown and pointerup
+  };
+  const onFocus = () => {
+    const byPointer = pressed.current;
+    pressed.current = false;
+    if (!byPointer) show(true);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
     if (e.key === 'Escape' && open) {
       e.preventDefault();
@@ -55,7 +66,7 @@ export function Tooltip({ content, children, delay = 400, side = 'top' }: Toolti
   };
 
   return (
-    <span className="dx-tip" onMouseEnter={() => show(false)} onMouseLeave={hide} onFocus={() => show(true)} onBlur={hide} onKeyDown={onKeyDown}>
+    <span className="dx-tip" onMouseEnter={() => show(false)} onMouseLeave={hide} onPointerDown={() => setPressed(true)} onPointerUp={() => setPressed(false)} onPointerCancel={() => setPressed(false)} onFocus={onFocus} onBlur={hide} onKeyDown={onKeyDown}>
       {cloneElement(children, { 'aria-describedby': open ? id : undefined })}
       {open ? (
         <span ref={pop} className="dx-tip__pop" data-side={placed} role="tooltip" id={id} style={shift ? { transform: `translateX(calc(-50% + ${shift}px))` } : undefined}>

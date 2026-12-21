@@ -38,13 +38,21 @@
   border-color: transparent;
   background: var(--glass-sheen), var(--glass-regular);
   box-shadow: var(--glass-rim), var(--shadow-3);
+}
+/* The dialog's glass is on its ::before layer (ui.css): a filter on the box would make it the reference box of the
+   position:fixed dropdowns and pickers portaled into it. */
+:root[data-style='liquid-glass'] :is(
+    .dx-popover, .dx-sheet, .dv-drawer, .dv-requests, .dv-notice, .dx-toasts > *, .lg-panel, .pj__actions, .si__card
+  ),
+:root[data-style='liquid-glass'] .dx-dialog::before {
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
 }
 /* Refraction where the runtime has built the element's displacement filter (Chromium; not in degraded mode). */
 :root[data-style='liquid-glass'][data-glass='refract'] :is(
-    .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .dv-drawer, .dv-requests, .dv-notice, .dx-popover, .dx-dialog, .dx-sheet, .lg-glass, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__help, .pj__actions, .hm-tabbar, .si__card
-  ) {
+    .dv-toolbar, .dv-topbar .dv-pill, .dv-topbar .dv-lock, .hm-header, .ln-header, .adm-top, .dv-drawer, .dv-requests, .dv-notice, .dx-popover, .dx-sheet, .lg-glass, .pj__title, .pj__meeting, .pj__toggles > *, .pj__skip > *, .pj__help, .pj__actions, .hm-tabbar, .si__card
+  ),
+:root[data-style='liquid-glass'][data-glass='refract'] .dx-dialog::before {
   backdrop-filter: var(--lg-refract, ) blur(var(--glass-refract-blur)) saturate(var(--glass-sat));
 }
 :root[data-style='liquid-glass'] :is(
@@ -202,11 +210,13 @@
       box-shadow var(--dur-2) var(--ease-standard);
   }
   :root[data-style='liquid-glass'] :is(.dx-btn, .dv-ctl):active:not(:disabled):not([aria-disabled='true']) { transform: scale(0.94); }
-  /* Menus and popovers grow out of the control that opened them (morph); dialogs and sheets spring in. */
-  :root[data-style='liquid-glass'] .dx-popover { transform-origin: top center; animation: lg-morph var(--dur-spring) var(--ease-spring) both; }
-  :root[data-style='liquid-glass'] .dx-dialog[open] { animation: lg-pop var(--dur-spring) var(--ease-spring) both; }
-  :root[data-style='liquid-glass'] :is(.dx-sheet, .dv-drawer) { animation: lg-sheet var(--dur-spring) var(--ease-spring-calm) both; }
-  :root[data-style='liquid-glass'] .dx-toasts > * { animation: lg-pop var(--dur-spring) var(--ease-spring) both; }
+  /* Menus and popovers grow out of the control that opened them (morph); dialogs and sheets spring in.
+     Fill `backwards`, never `both`: a filled end state keeps an identity transform matrix (not `none`) on the box, which
+     makes the dialog the reference box of the position:fixed dropdowns portaled into it. */
+  :root[data-style='liquid-glass'] .dx-popover { transform-origin: top center; animation: lg-morph var(--dur-spring) var(--ease-spring) backwards; }
+  :root[data-style='liquid-glass'] .dx-dialog[open] { animation: lg-pop var(--dur-spring) var(--ease-spring) backwards; }
+  :root[data-style='liquid-glass'] :is(.dx-sheet, .dv-drawer) { animation: lg-sheet var(--dur-spring) var(--ease-spring-calm) backwards; }
+  :root[data-style='liquid-glass'] .dx-toasts > * { animation: lg-pop var(--dur-spring) var(--ease-spring) backwards; }
 }
 @keyframes lg-morph {
   from { opacity: 0; transform: scale(0.6, 0.2); filter: blur(var(--space-1)); }
@@ -234,7 +244,8 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  :root[data-style='liquid-glass'] body { background-image: none; }
+  :root[data-style='liquid-glass'] .dx-dialog::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-style='liquid-glass'] body::before { background-image: none; }
 }
 @media (forced-colors: active) {
   :root[data-style='liquid-glass'] :is(.dv-toolbar, .hm-header, .dx-dialog, .dx-popover, .dx-sheet, .dv-drawer, .hm-card, .hm-row__card, .si__card) {
@@ -242,4 +253,5 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  :root[data-style='liquid-glass'] .dx-dialog::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

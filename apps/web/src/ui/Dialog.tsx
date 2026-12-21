@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { useBackLayer } from '../platform/back';
 import { ActionBar } from './ActionBar';
 import { IconButton } from './Button';
@@ -38,13 +38,20 @@ export function Dialog({ open, onClose, title, children, footer, closeLabel, dis
     }
   }, [open]);
 
+  // Where the press started: a drag that begins inside (selecting text in a field) and ends on the backdrop is not a backdrop click.
+  const downOnSelf = useRef(false);
+  const onDown = (e: PointerEvent<HTMLDialogElement>) => {
+    downOnSelf.current = e.target === e.currentTarget;
+  };
   const onBackdrop = (e: MouseEvent<HTMLDialogElement>) => {
     // The dialog has no padding, so a click whose target is the element itself landed on ::backdrop.
-    if (dismissOnBackdrop && e.target === e.currentTarget) onClose();
+    const fromSelf = downOnSelf.current;
+    downOnSelf.current = false;
+    if (dismissOnBackdrop && fromSelf && e.target === e.currentTarget) onClose();
   };
 
   return (
-    <dialog ref={ref} className="dx-dialog" aria-labelledby={titleId} onClose={() => open && onClose()} onClick={onBackdrop}>
+    <dialog ref={ref} className="dx-dialog" aria-labelledby={titleId} onClose={() => open && onClose()} onPointerDown={onDown} onClick={onBackdrop}>
       {open ? (
         <>
           <div className="dx-dialog__head">

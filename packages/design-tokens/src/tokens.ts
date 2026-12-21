@@ -147,7 +147,7 @@ export const scales = {
   },
   weight: { regular: '400', medium: '500', semibold: '600', bold: '700' },
   font: {
-    sans: "'Onest', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+    sans: "'Onest', 'Onest Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
     mono: "ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Liberation Mono', monospace",
   },
   /** Minimum touch target on coarse pointers (WCAG 2.5.5 / platform guidance). */
