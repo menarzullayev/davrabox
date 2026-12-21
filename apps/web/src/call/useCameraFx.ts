@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Track, type LocalVideoTrack, type Room } from 'livekit-client';
 import { t, type Lang } from '../i18n';
 import { addCustom, builtInUrl, listCustom, loadFx, removeCustom, saveFx, type BgChoice, type BuiltInBackground, type CamFx } from './effects/backgrounds';
@@ -14,19 +14,29 @@ export function useCameraFx(room: Room | null, cam: boolean, lang: Lang, fail: (
   const [bgOpen, setBgOpen] = useState(false);
   const [customs, setCustoms] = useState<Array<{ id: string; url: string }>>([]);
   const [support] = useState(cameraFxSupport); // probed once (it creates a throw-away WebGL context)
+  // Every object URL made here and not yet revoked: the ones dropped are revoked at once, the rest when the call screen goes.
+  const urls = useRef(new Map<string, string>());
+  const revoke = (keep: (id: string) => boolean) =>
+    urls.current.forEach((url, id) => {
+      if (keep(id)) return;
+      URL.revokeObjectURL(url);
+      urls.current.delete(id);
+    });
 
   // The person's own background images: decoded once from this browser's storage into object URLs (never uploaded).
   useEffect(() => {
     let stop = false;
-    let urls: string[] = [];
     void listCustom().then((list) => {
       if (stop) return;
-      urls = list.map((c) => URL.createObjectURL(c.blob));
-      setCustoms(list.map((c, i) => ({ id: c.id, url: urls[i]! })));
+      const made = list.map((c) => ({ id: c.id, url: URL.createObjectURL(c.blob) }));
+      made.forEach((c) => urls.current.set(c.id, c.url));
+      setCustoms(made);
     });
+    const held = urls.current;
     return () => {
       stop = true;
-      urls.forEach((u) => URL.revokeObjectURL(u));
+      held.forEach((u) => URL.revokeObjectURL(u));
+      held.clear();
     };
   }, []);
 
@@ -81,7 +91,11 @@ export function useCameraFx(room: Room | null, cam: boolean, lang: Lang, fail: (
         const c = await addCustom(file);
         const url = URL.createObjectURL(c.blob);
         const kept = await listCustom();
-        setCustoms((list) => [...list.filter((x) => kept.some((k) => k.id === x.id)), { id: c.id, url }]);
+        revoke((id) => id === c.id || kept.some((k) => k.id === id)); // the oldest may have made room for this one
+        const old = urls.current.get(c.id);
+        if (old) URL.revokeObjectURL(old);
+        urls.current.set(c.id, url);
+        setCustoms((list) => [...list.filter((x) => x.id !== c.id && kept.some((k) => k.id === x.id)), { id: c.id, url }]);
         chooseBg(`custom:${c.id}`);
       } catch {
         fail(t(lang, 'fxErrImage'));
@@ -90,6 +104,7 @@ export function useCameraFx(room: Room | null, cam: boolean, lang: Lang, fail: (
     dropCustom: async (id: string) => {
       await removeCustom(id).catch(() => undefined);
       setCustoms((list) => list.filter((x) => x.id !== id));
+      revoke((x) => x !== id);
       if (fx.bg === `custom:${id}`) setFx({ ...fx, bg: 'none' });
     },
   };

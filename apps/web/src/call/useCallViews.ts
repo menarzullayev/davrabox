@@ -50,6 +50,7 @@ export function buildViews(i: ViewInput): ParticipantView[] {
     const isGuest = p.identity.startsWith('guest:');
     return {
       id: p.identity,
+      sid: p.sid,
       guest: isGuest,
       ...(i.manages && k !== 0 && !isManagerRole(attrs?.role)
         ? {
