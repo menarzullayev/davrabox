@@ -14,6 +14,7 @@
     /* storage unavailable: the default (dark) applies */
   }
   var root = document.documentElement;
+  root.classList.add('dx-js');
   function apply() {
     root.setAttribute('data-theme', theme);
     if (style) root.setAttribute('data-style', style);
@@ -33,7 +34,8 @@
   var box = document.createElement('div');
   box.className = 'dx-kc-langs';
   box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', select.getAttribute('aria-label') || 'Language');
+  var LABEL = { uz: 'Til', ru: 'Язык', en: 'Language' };
+  box.setAttribute('aria-label', LABEL[(document.documentElement.lang || 'en').slice(0, 2)] || LABEL.en);
   // Keycloak orders the languages by their names; the product order is fixed: Uzbek, English, Russian (owner decision 186).
   var ORDER = ['uz', 'en', 'ru'];
   var code = function (o) { var c = /[?&]kc_locale=([a-z-]+)/i.exec(o.value); return c ? c[1] : ''; };
@@ -101,6 +103,8 @@
     home.href = '/';
     home.textContent = '← ' + t.home;
     var form = document.getElementById('kc-form-login');
+    // Signing in again as a known person (re-authentication, linking a Google or Microsoft account): "No account yet?" would mislead.
+    if (form && document.getElementById('kc-attempted-username')) form = null;
     // Every other page (reset password, new password, a message or an error) gets only the way back to the home page.
     if (!form) {
       var card = document.querySelector('.pf-v5-c-login__main');
