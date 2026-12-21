@@ -19,7 +19,7 @@
     "@nestjs/common": "^12.7.2",
     "@nestjs/core": "^12.7.2",
     "@nestjs/platform-express": "^12.6.3",
-    "@sentry/node": "11.21.0",
+    "@sentry/node": "11.28.0",
     "argon2": "^0.45.3",
     "dejavu-fonts-ttf": "^2.37.3",
     "exceljs": "^4.4.0",
