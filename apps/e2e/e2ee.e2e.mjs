@@ -194,13 +194,21 @@ try {
   await host.page.getByTestId('board-canvas').locator('canvas').first().waitFor({ state: 'visible', timeout: 60000 });
   check('E2EE: the whiteboard says it is end-to-end encrypted', /encrypted|shifrlangan|шифрованием/i.test(await host.page.getByTestId('board-mode').innerText()));
   const box = await host.page.getByTestId('board-canvas').boundingBox();
-  await host.page.locator('label:has([data-testid=toolbar-ellipse])').click();
-  await host.page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
-  await host.page.mouse.down();
-  await host.page.mouse.move(box.x + box.width * 0.45 + 120, box.y + box.height * 0.45 + 80, { steps: 6 });
-  await host.page.mouse.up();
+  const boardCount = (p) => p.evaluate(() => window.__davraBoard?.count() ?? -1);
+  // The editor loads lazily: draw, and draw again only if the host's own board did not register the shape (the gesture
+  // landed before the editor was ready). The check below is unchanged: the member must receive and decrypt it.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await host.page.locator('label:has([data-testid=toolbar-ellipse])').click();
+    await host.page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+    await host.page.mouse.down();
+    await host.page.mouse.move(box.x + box.width * 0.45 + 120, box.y + box.height * 0.45 + 80, { steps: 6 });
+    await host.page.mouse.up();
+    const registered = await host.page.waitForFunction(() => window.__davraBoard?.count() >= 1, null, { timeout: 5000 }).then(() => true).catch(() => false);
+    if (registered) break;
+    console.log(`board: the host's editor did not register the shape on attempt ${attempt}`);
+  }
   const drawn = await mem.page.waitForFunction(() => window.__davraBoard?.count() === 1, null, { timeout: 15000 }).then(() => true).catch(() => false);
-  check('E2EE: the host’s drawing reaches the member (decrypted)', drawn);
+  check('E2EE: the host’s drawing reaches the member (decrypted)', drawn, `host board=${await boardCount(host.page)} member board=${await boardCount(mem.page)}`);
   await host.page.keyboard.press('Escape');
 
   // 3. A context without the key sees the gate, not a call.
