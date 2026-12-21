@@ -32,6 +32,8 @@ export interface SignInScreenProps {
  * attendance system", the same words as the landing page) with its two modules on the left, and the sign-in card on the
  * right: the primary "Sign in" and "Sign up" (creates an organisation). Step two (code, name, passcode) opens from a meeting link
  * (?join=) in its own view with a Back button.
+ * Since 2026-12-21 /app opens the identity provider's sign-in page directly (App.tsx, autoSignIn), so step one shows only when
+ * there is something to say first: a failed sign-in, an ended session or meeting, or Back from the join view.
  */
 export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, onSignInToJoin, onGuestJoin, initialCode = '' }: SignInScreenProps) {
   const canJoin = Boolean(onSignInToJoin || onGuestJoin);

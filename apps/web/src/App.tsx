@@ -232,7 +232,19 @@ export function App() {
   // The admin console header shows the same appearance controls as every other screen.
   const langPicker = <AppearanceControls lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} />;
 
-  if (loading) return <LoadingScreen lang={lang} />;
+  // One sign-in window (owner decision 2026-12-21): with nothing else to show (no meeting link, no notice), /app goes straight to
+  // the identity provider's sign-in page instead of a screen of its own with a "Sign in" button in front of it.
+  const autoSignIn =
+    !loading && !user && !flow.restoring && !flow.hostWait && !flow.notice && !guestJoined && !guestWaiting && !pendingCode && !ended && !authNotice && !linkPrompt;
+  const autoSignInStarted = useRef(false);
+  useEffect(() => {
+    if (!autoSignIn || autoSignInStarted.current) return;
+    autoSignInStarted.current = true;
+    rememberReturnPath(location.pathname);
+    void carryPasscode(pendingPwd).then((urlState) => signIn({ lang, urlState }).catch(() => setAuthNotice('authSignInFailed')));
+  }, [autoSignIn, lang, pendingPwd]);
+
+  if (loading || autoSignIn) return <LoadingScreen lang={lang} />;
   if (flow.restoring) return <ReconnectingScreen lang={lang} />;
 
   if (flow.hostWait && !joined && !guestJoined) return <HostWait lang={lang} title={flow.hostWait.title} onRetry={flow.hostWait.retry} onCancel={flow.cancelPending} />;
