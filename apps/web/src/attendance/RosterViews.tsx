@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
-import { ActionBar, Alert, Badge, Button, Dialog, Select, TextField, type Tone } from '../ui';
+import { ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, FileField, Select, TextField, type Tone } from '../ui';
 import type { Holiday, HolidayKind, HrClient, ImportResult, PlanDay, RosterEmployee, ShiftPattern, ShiftSettings, ShiftType, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import './roster.css';
@@ -124,7 +124,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
     <section aria-labelledby="ro-title" className="adm-stack" data-testid="roster-view">
       <h3 id="ro-title">{t(lang, 'roTabRoster')}</h3>
       <ActionBar context="form" align="start">
-        <TextField label={t(lang, 'hrMonth')} type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="roster-month" />
+        <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="roster-month" />
         <Select label={t(lang, 'roDepartment')} value={dept} onChange={(e) => setDept(e.target.value)} data-testid="roster-dept">
           {isAdmin && <option value="">{t(lang, 'roAllDepartments')}</option>}
           {g?.departments.map((d) => (
@@ -204,7 +204,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
       </Dialog>
       <ActionBar context="form" align="start">
         <Button variant="secondary" disabled={!dept || busy} onClick={() => void exportXlsx()} data-testid="roster-export">{t(lang, 'roExport')}</Button>
-        <TextField label={`${t(lang, 'roImport')} — ${t(lang, 'roImportFile')}`} type="file" accept=".xlsx" disabled={!dept || busy} data-testid="roster-import" onChange={(e) => { void importXlsx(e.target.files?.[0]); e.target.value = ''; }} />
+        <FileField label={`${t(lang, 'roImport')} — ${t(lang, 'roImportFile')}`} accept=".xlsx" disabled={!dept || busy} data-testid="roster-import" clearAfterPick onFile={(f) => void importXlsx(f)} />
       </ActionBar>
       {!dept && <p className="muted">{t(lang, 'roImportNeedDept')}</p>}
       <div role="status">
@@ -271,7 +271,7 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
           <option key={x.id} value={x.id}>{x.name}</option>
         ))}
       </Select>
-      <TextField label={t(lang, 'roStartDate')} type="date" required value={start} onChange={(e) => setStart(e.target.value)} data-testid="roster-assign-start" />
+      <DateTimePicker label={t(lang, 'roStartDate')} mode="date" lang={lang} required value={start} onChange={(e) => setStart(e.target.value)} data-testid="roster-assign-start" />
       <ActionBar>
         <Button type="submit" variant="primary" disabled={!emp || !pattern || !start} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
       </ActionBar>
@@ -292,7 +292,7 @@ export function MyRoster({ client, lang }: { client: HrClient; lang: Lang }) {
   return (
     <section aria-labelledby="ro-my" className="adm-stack" data-testid="my-roster">
       <h3 id="ro-my">{t(lang, 'roMyPlan')}</h3>
-      <TextField label={t(lang, 'hrMonth')} type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="my-roster-month" />
+      <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="my-roster-month" />
       <Loading lang={lang} failed={plan.failed} ready={plan.data !== null} />
       {plan.data && (
         <div className="ro-wrap">
@@ -389,8 +389,8 @@ export function SwapsView({ client, lang }: { client: HrClient; lang: Lang }) {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </Select>
-        <TextField label={t(lang, 'roMyDay')} type="date" required value={mine} onChange={(e) => setMine(e.target.value)} data-testid="swap-mine" />
-        <TextField label={t(lang, 'roTheirDay')} type="date" required value={theirs} onChange={(e) => setTheirs(e.target.value)} data-testid="swap-theirs" />
+        <DateTimePicker label={t(lang, 'roMyDay')} mode="date" lang={lang} required value={mine} onChange={(e) => setMine(e.target.value)} data-testid="swap-mine" />
+        <DateTimePicker label={t(lang, 'roTheirDay')} mode="date" lang={lang} required value={theirs} onChange={(e) => setTheirs(e.target.value)} data-testid="swap-theirs" />
         <TextField label={t(lang, 'roSwapReason')} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         <ActionBar>
           <Button type="submit" variant="primary" disabled={!partner || !mine || !theirs} data-testid="swap-send">{t(lang, 'roSwapSend')}</Button>
@@ -490,8 +490,8 @@ function SettingsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
       <Loading lang={lang} failed={s.failed} ready={v !== null} />
       {v && (
         <form onSubmit={(e) => void submit(e)} className="form" data-testid="shift-settings">
-          <TextField label={t(lang, 'roNightStart')} type="time" required value={v.nightStart} onChange={(e) => setV({ ...v, nightStart: e.target.value })} />
-          <TextField label={t(lang, 'roNightEnd')} type="time" required value={v.nightEnd} onChange={(e) => setV({ ...v, nightEnd: e.target.value })} />
+          <DateTimePicker label={t(lang, 'roNightStart')} mode="time" lang={lang} required value={v.nightStart} onChange={(e) => setV({ ...v, nightStart: e.target.value })} />
+          <DateTimePicker label={t(lang, 'roNightEnd')} mode="time" lang={lang} required value={v.nightEnd} onChange={(e) => setV({ ...v, nightEnd: e.target.value })} />
           <TextField label={t(lang, 'roBefore')} type="number" min={0} max={720} required value={String(v.checkinBeforeMin)} onChange={(e) => setV({ ...v, checkinBeforeMin: num(e.target.value) })} />
           <TextField label={t(lang, 'roAfter')} type="number" min={0} max={720} required value={String(v.checkinAfterMin)} onChange={(e) => setV({ ...v, checkinAfterMin: num(e.target.value) })} />
           <ActionBar>
@@ -549,8 +549,8 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
       </ul>
       <form onSubmit={(e) => void submit(e)} className="form" aria-label={t(lang, 'roTypes')} data-testid="shift-type-form">
         <TextField label={t(lang, 'roName')} required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="shift-type-name" />
-        <TextField label={t(lang, 'roStart')} type="time" required value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
-        <TextField label={t(lang, 'roEnd')} type="time" required value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
+        <DateTimePicker label={t(lang, 'roStart')} mode="time" lang={lang} required value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
+        <DateTimePicker label={t(lang, 'roEnd')} mode="time" lang={lang} required value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
         <TextField label={t(lang, 'roBreak')} type="number" min={0} max={600} value={String(form.breakMinutes)} onChange={(e) => setForm({ ...form, breakMinutes: num(e.target.value) })} />
         <TextField label={t(lang, 'roGrace')} type="number" min={0} max={240} value={String(form.graceMinutes)} onChange={(e) => setForm({ ...form, graceMinutes: num(e.target.value) })} />
         <ActionBar>
@@ -670,7 +670,7 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
         ))}
       </ul>
       <form onSubmit={(e) => void submit(e)} className="form" aria-label={t(lang, 'roHolidays')} data-testid="holiday-form">
-        <TextField label={t(lang, 'roHolidayDate')} type="date" required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} data-testid="holiday-date" />
+        <DateTimePicker label={t(lang, 'roHolidayDate')} mode="date" lang={lang} required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} data-testid="holiday-date" />
         <TextField label={t(lang, 'roName')} required maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="holiday-name" />
         <Select label={t(lang, 'roKind')} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as HolidayKind })}>
           {(Object.keys(HOLIDAY) as HolidayKind[]).map((k) => (

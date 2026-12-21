@@ -731,3 +731,14 @@
   }
   .dx-btn[data-variant='primary'], .dx-btn[data-variant='secondary'] { background-image: var(--sheen); }
 }
+
+/* File chooser (ui/FileField.tsx): the native input is transparent over the house button, so focus and clicks stay native. */
+@layer dx {
+  .dx-file { position: relative; display: grid; gap: var(--space-1); justify-items: start; }
+  .dx-file .dx-file__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .dx-file .dx-file__input:disabled { cursor: not-allowed; }
+  .dx-file__btn { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--target-coarse); padding-inline: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); color: var(--text); font-size: var(--text-sm); }
+  .dx-file:has(.dx-file__input:focus-visible) .dx-file__btn { outline: var(--space-1) solid var(--focus-ring); outline-offset: var(--space-1); }
+  .dx-file:has(.dx-file__input:disabled) .dx-file__btn { opacity: 0.5; }
+  .dx-file__name { color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+}

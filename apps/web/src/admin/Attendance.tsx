@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key } from '../i18n';
-import { Button, Checkbox, Select, Tabs, TextField } from '../ui';
+import { Button, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField } from '../ui';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
@@ -76,7 +76,7 @@ function TimesheetDownload() {
   return (
     <div className="adm-stack">
       <div className="row toolbar">
-        <TextField label={t(lang, 'attTimesheetMonth')} type="month" required value={month} onChange={(e) => setMonth(e.target.value)} data-testid="att-timesheet-month" />
+        <DateTimePicker label={t(lang, 'attTimesheetMonth')} mode="month" lang={lang} required value={month} onChange={(e) => setMonth(e.target.value)} data-testid="att-timesheet-month" />
         <Select label={t(lang, 'attTimesheetFormat')} value={format} onChange={(e) => setFormat(e.target.value as 'csv' | 'xlsx' | 'pdf')} data-testid="att-timesheet-format">
           <option value="xlsx">Excel (.xlsx)</option>
           <option value="csv">CSV</option>
@@ -288,7 +288,7 @@ function Photos({ employee, onClose }: { employee: AttEmployee; onClose: () => v
       </ul>
       <div className="form">
         <Checkbox label={t(lang, 'attConsent')} checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="att-consent" />
-        <TextField ref={file} type="file" label={t(lang, 'attUpload')} accept="image/jpeg,image/png" data-testid="att-file" />
+        <FileField ref={file} label={t(lang, 'attUpload')} accept="image/jpeg,image/png" data-testid="att-file" />
         {!consent && <p className="muted">{t(lang, 'attConsentNeeded')}</p>}
         <div className="modal-actions">
           <Button onClick={onClose}>{t(lang, 'admIntClose')}</Button>
@@ -433,13 +433,13 @@ function ScheduleDialog({ schedule, onClose, onSaved }: { schedule: AttSchedule 
         {DAYS.map((d) => (
           <div className="row toolbar" key={d}>
             <Checkbox label={t(lang, `attDay${d}` as Key)} checked={days[d]!.on} onChange={(e) => setDay(d, { on: e.target.checked })} />
-            <TextField type="time" label={t(lang, 'attDayStart')} value={days[d]!.start} disabled={!days[d]!.on} onChange={(e) => setDay(d, { start: e.target.value })} />
-            <TextField type="time" label={t(lang, 'attDayEnd')} value={days[d]!.end} disabled={!days[d]!.on} onChange={(e) => setDay(d, { end: e.target.value })} />
+            <DateTimePicker mode="time" lang={lang} label={t(lang, 'attDayStart')} value={days[d]!.start} disabled={!days[d]!.on} onChange={(e) => setDay(d, { start: e.target.value })} />
+            <DateTimePicker mode="time" lang={lang} label={t(lang, 'attDayEnd')} value={days[d]!.end} disabled={!days[d]!.on} onChange={(e) => setDay(d, { end: e.target.value })} />
           </div>
         ))}
         <div className="row toolbar">
-          <TextField type="time" label={t(lang, 'attLunchFrom')} value={lunchStart} onChange={(e) => setLunchStart(e.target.value)} />
-          <TextField type="time" label={t(lang, 'attLunchTo')} value={lunchEnd} onChange={(e) => setLunchEnd(e.target.value)} />
+          <DateTimePicker mode="time" lang={lang} label={t(lang, 'attLunchFrom')} value={lunchStart} onChange={(e) => setLunchStart(e.target.value)} />
+          <DateTimePicker mode="time" lang={lang} label={t(lang, 'attLunchTo')} value={lunchEnd} onChange={(e) => setLunchEnd(e.target.value)} />
         </div>
         <TextField label={t(lang, 'attGrace')} type="number" min={0} max={240} value={grace} onChange={(e) => setGrace(e.target.value)} />
         <ErrorBox text={err} />
@@ -870,7 +870,7 @@ function Balances() {
             <Button type="submit" variant="primary" data-testid="att-adj-save">{t(lang, 'balAdjustSave')}</Button>
           </form>
           <div className="row toolbar">
-            <TextField label={t(lang, 'balHiredOn')} type="date" value={hired} onChange={(e) => setHired(e.target.value)} data-testid="att-hired" />
+            <DateTimePicker label={t(lang, 'balHiredOn')} mode="date" lang={lang} value={hired} onChange={(e) => setHired(e.target.value)} data-testid="att-hired" />
             <Button variant="secondary" onClick={() => void saveHired()} data-testid="att-hired-save">{t(lang, 'balHiredOnSave')}</Button>
           </div>
           {ledger && <LedgerList items={ledger} lang={lang} />}
