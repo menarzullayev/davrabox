@@ -1,0 +1,6 @@
+@layer dx {
+  /* Phones: long text and badges wrap instead of widening the page; a wide table scrolls in its own box. */
+  .hr-view { min-width: 0; overflow-wrap: anywhere; }
+  .hr-view .dx-badge { white-space: normal; }
+  .hr-scroll { max-width: 100%; overflow-x: auto; }
+}
