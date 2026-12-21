@@ -9,7 +9,6 @@ export const rosterUz = {
   roEmployee: 'Xodim',
   roOff: 'Dam',
   roNoPlan: '–',
-  roHolidayMark: 'bayram',
   roOverrideMark: 'qo‘lda o‘zgartirilgan',
   roDraft: 'Qoralama',
   roPublished: 'E’lon qilingan',

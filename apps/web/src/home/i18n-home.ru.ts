@@ -58,7 +58,6 @@ export const homeRu: Record<HomeKey, string> = {
 
   hNewTitle: 'Новая встреча',
   hNewLead: 'Создайте встречу и поделитесь ссылкой. Код и ссылка готовы сразу.',
-  hNewTitlePlaceholder: 'Например, планёрка',
   hNewPasscodeHint: 'Создан автоматически, его можно изменить (не меньше 6 символов). По ссылке входят без пароля, по коду — с паролем.',
   hNewWaitingHint: 'Участники войдут после того, как вы их впустите.',
   hCreated: 'Встреча создана',
@@ -75,7 +74,7 @@ export const homeRu: Record<HomeKey, string> = {
   hGroupRecent: 'Последние встречи',
   hGroupEarlier: 'Прошедшие',
   hNowBadge: 'Идёт сейчас',
-  hHostYou: 'Вы хост',
+  hHostYou: 'Вы организатор',
   hLocked: 'Вход закрыт',
   hHasPasscode: 'С паролем',
   hPasscodeLabel: 'Пароль',
@@ -155,7 +154,7 @@ export const homeRu: Record<HomeKey, string> = {
   hEditGuestsFailed: 'Не удалось сохранить. Попробуйте ещё раз.',
   hEditGuestsAria: 'Гости встречи «{title}»',
 
-  hWaitTitle: 'Ждём, пока хост вас впустит',
+  hWaitTitle: 'Ждём, пока организатор вас впустит',
   hWaitText: 'Как только вас впустят, вы войдёте во встречу сами. Не закрывайте это окно.',
   hWaitCode: 'Код встречи',
   hWaitStatus: 'Ждём разрешения…',

@@ -207,8 +207,10 @@ describe('Privacy section of the admin console', () => {
   it('shows an erased account as erased and offers no action for it', async () => {
     setup();
     await screen.findByText('ann@example.com');
-    const row = screen.getByText(ERASED_EMAIL).closest('tr')!;
-    expect(within(row).getByText('Erased')).toBeTruthy();
+    // the erased person's placeholder address is not shown; the row names them as erased (name and status)
+    expect(screen.queryByText(ERASED_EMAIL)).toBeNull();
+    const row = screen.getAllByText('Erased')[0]!.closest('tr')!;
+    expect(within(row).getAllByText('Erased').length).toBe(2);
     expect(within(row).queryAllByRole('button').length).toBe(0);
   });
 
@@ -231,7 +233,8 @@ describe('Privacy section of the admin console', () => {
     await waitFor(() => expect(screen.getByText(/was erased/)).toBeTruthy());
     // the row now shows the tombstone: the address is gone from the page
     expect(screen.queryByText('ann@example.com')).toBeNull();
-    expect(screen.getAllByText('Erased').length).toBe(2);
+    // two erased rows now, each naming the person and the status as erased
+    expect(screen.getAllByText('Erased').length).toBe(4);
   });
 
   it('the last-admin refusal is explained and the dialog stays open for another try', async () => {

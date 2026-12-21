@@ -14,7 +14,7 @@ const DOMAIN: Record<Lang, Dict> = {
   en: {
     auth: 'Sign-in', user: 'User', department: 'Department', policy: 'Policy', meeting: 'Meeting', audit: 'Audit log',
     invitation: 'Invitation', api_key: 'API key', webhook: 'Webhook', kms: 'Encryption key', privacy: 'Privacy', recording: 'Recording',
-    file: 'File', settings: 'Settings', signup: 'Sign-up', org: 'Organization', sso: 'SSO',
+    file: 'File', settings: 'Settings', signup: 'Sign-up', org: 'Organisation', sso: 'SSO',
   },
   ru: {
     auth: 'Вход', user: 'Пользователь', department: 'Отдел', policy: 'Политика', meeting: 'Встреча', audit: 'Журнал аудита',

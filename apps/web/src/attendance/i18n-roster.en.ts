@@ -11,7 +11,6 @@ export const rosterEn: Record<RosterKey, string> = {
   roEmployee: 'Employee',
   roOff: 'Off',
   roNoPlan: '–',
-  roHolidayMark: 'holiday',
   roOverrideMark: 'changed by hand',
   roDraft: 'Draft',
   roPublished: 'Published',

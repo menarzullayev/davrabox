@@ -1,7 +1,7 @@
 // Leave balances (HR tab and admin console). Spread into the main dictionaries at the end of ../i18n.ts; Russian and English must have the same keys.
 export const balUz = {
-  balTitle: 'Ta‘til qoldig‘i',
-  balNone: 'Qoldiq yuritiladigan ta‘til turlari yo‘q.',
+  balTitle: 'Ta’til qoldig‘i',
+  balNone: 'Qoldiq yuritiladigan ta’til turlari yo‘q.',
   balAvailable: 'Mavjud',
   balAccrued: 'Hisoblangan',
   balUsed: 'Ishlatilgan',
@@ -13,7 +13,7 @@ export const balUz = {
   balOver: 'Qoldiq yetarli emas: {n} kun ortiqcha.',
   balRequestFits: 'Qoldiq {balance} kun, so‘rov {days} kun.',
   balRequestOver: 'Qoldiq {balance} kun, so‘rov {days} kun: {n} kun ortiqcha, qoldiq manfiy bo‘ladi.',
-  balTeam: 'Jamoa ta‘til qoldig‘i',
+  balTeam: 'Jamoa ta’til qoldig‘i',
   balNoTeam: 'Xodimlar yo‘q.',
   balEmployee: 'Xodim',
   balHistory: 'Tarix',
@@ -24,7 +24,7 @@ export const balUz = {
   balKindAdjustment: 'Qo‘lda tuzatish',
   balKindExpiry: 'Muddati o‘tdi',
   balLoadFailed: 'Qoldiqni yuklab bo‘lmadi.',
-  balTabBalances: 'Ta‘til qoldig‘i',
+  balTabBalances: 'Ta’til qoldig‘i',
   balTracks: 'Qoldiq yuritilsin',
   balQuota: 'Yillik kvota (kun)',
   balUnit: 'Hisob birligi',
@@ -37,7 +37,6 @@ export const balUz = {
   balCapUnlimited: 'Cheklovsiz',
   balRuleSave: 'Qoidani saqlash',
   balRuleBad: 'Kvota va chegara 0 dan 366 gacha, ikki xonagacha kasr.',
-  balAdjustTitle: 'Qo‘lda tuzatish',
   balAdjustDays: 'Kunlar (+ yoki −)',
   balAdjustNote: 'Izoh (majburiy)',
   balAdjustSave: 'Tuzatishni saqlash',
@@ -45,6 +44,5 @@ export const balUz = {
   balAdjustBad: 'Kunlar 0 dan farqli bo‘lsin va izoh yozilsin.',
   balHiredOn: 'Ishga olingan sana',
   balHiredOnSave: 'Sanani saqlash',
-  balType: 'Ta‘til turi',
-  balPickEmployee: 'Xodimni tanlang',
+  balType: 'Ta’til turi',
 };

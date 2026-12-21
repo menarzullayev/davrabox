@@ -188,7 +188,7 @@ describe('HomeScreen content', () => {
     expect(within(pass).getByText('Passcode')).toBeTruthy();
     openTab(/^Ongoing/);
     const host = screen.getByText('Haftalik yig‘ilish').closest('li')!;
-    expect(within(host).getByText('You host')).toBeTruthy();
+    expect(within(host).getByText("You're the host")).toBeTruthy();
     expect(within(host).getByText('In progress')).toBeTruthy();
   });
 
