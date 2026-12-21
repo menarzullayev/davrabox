@@ -88,6 +88,8 @@ describe('sender keys between three participants', () => {
     const beforeJoin = a.last('alice')!.key;
     a.keys.setPresent(['bob', 'carol']);
     b.keys.setPresent(['alice', 'carol']);
+    // Alice switches to the new key after a delay; wait for it instead of a fixed time (slow CI runners, as in the rollback test).
+    await until(() => a.keys.currentEpoch === 2 && a.last('alice')!.key !== beforeJoin);
     await settle();
     expect(a.keys.currentEpoch).toBe(2);
     expect(a.last('alice')!.key).not.toBe(beforeJoin); // switched to the new key after the delay
