@@ -76,6 +76,8 @@ describe('sender keys between three participants', () => {
     await a.keys.start(['bob']);
     await b.keys.start(['alice']);
     await settle();
+    // A loaded CI machine can need more real time for WebCrypto than the fixed budget: wait for the outcome itself.
+    await until(() => !!a.last('alice') && b.last('alice')?.key === a.last('alice')?.key && a.last('bob')?.key === b.last('bob')?.key);
     expect(b.last('alice')?.key).toBe(a.last('alice')?.key);
     expect(a.last('bob')?.key).toBe(b.last('bob')?.key);
     expect(a.codes.at(-1)).toMatch(/^\d{4} \d{4} \d{4}$/);
@@ -91,6 +93,13 @@ describe('sender keys between three participants', () => {
     // Alice switches to the new key after a delay; wait for it instead of a fixed time (slow CI runners, as in the rollback test).
     await until(() => a.keys.currentEpoch === 2 && a.last('alice')!.key !== beforeJoin);
     await settle();
+    await until(
+      () =>
+        c.last('alice')?.key === a.last('alice')!.key &&
+        b.last('alice')?.key === a.last('alice')!.key &&
+        c.last('bob')?.key === b.last('bob')?.key &&
+        a.last('carol')?.key === c.last('carol')?.key,
+    );
     expect(a.keys.currentEpoch).toBe(2);
     expect(a.last('alice')!.key).not.toBe(beforeJoin); // switched to the new key after the delay
     expect(c.last('alice')?.key).toBe(a.last('alice')!.key);
@@ -107,6 +116,7 @@ describe('sender keys between three participants', () => {
     a.keys.setPresent(['bob']);
     b.keys.setPresent(['alice']);
     await settle();
+    await until(() => a.keys.currentEpoch === 3 && b.last('alice')!.key === a.last('alice')!.key);
     expect(a.keys.currentEpoch).toBe(3);
     expect(b.last('alice')!.key).toBe(a.last('alice')!.key);
     const newAlice = a.last('alice')!.key;
