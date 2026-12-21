@@ -143,7 +143,7 @@ export interface EditedMeeting {
   passcode: string | null;
 }
 
-/** Inside a tenant transaction: whether the organisation is a personal workspace (migration 048). */
+/** Inside a tenant transaction: whether the organisation is a personal workspace (migration 049). */
 export async function isPersonalWorkspace(c: PoolClient): Promise<boolean> {
   const r = await c.query("SELECT kind FROM organizations");
   return (r.rows[0] as { kind?: string } | undefined)?.kind === 'personal';
@@ -197,7 +197,7 @@ export class MeetingsService {
     const wantedGuests = (input.guests ?? (mine?.['guestMode'] as GuestMode | undefined) ?? 'off') as GuestMode;
     // A default above the organization's limit is lowered to the limit (an explicit choice above it is refused below).
     let guests: GuestMode = input.guests === undefined && rank[wantedGuests] > rank[policy.guestPolicy] ? policy.guestPolicy : wantedGuests;
-    // A personal workspace has nobody else in it: its meetings are always "for everyone" (migration 048), through the
+    // A personal workspace has nobody else in it: its meetings are always "for everyone" (migration 049), through the
     // waiting room unless the host lets people straight in.
     if (personal && guests === 'off') guests = 'waiting_room';
     const waitingRoom = input.waitingRoom ?? (typeof mine?.['waitingRoom'] === 'boolean' ? (mine['waitingRoom'] as boolean) : policy.waitingRoomDefault);

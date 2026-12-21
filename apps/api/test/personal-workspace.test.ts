@@ -8,7 +8,7 @@ import { PERSONAL } from '../src/signup/limits.js';
 import { OrgsController } from '../src/auth/orgs.controller.js';
 import type { AuthedUser } from '../src/auth/auth.guard.js';
 
-// Integration (real Postgres RLS, real LiveKit): personal workspaces (migration 048) and meeting visibility.
+// Integration (real Postgres RLS, real LiveKit): personal workspaces (migration 049) and meeting visibility.
 const cfg = loadConfig();
 const adminUrl = process.env.MIGRATE_DATABASE_URL;
 if (!adminUrl) throw new Error('MIGRATE_DATABASE_URL is required for tests');

@@ -205,7 +205,7 @@ export function isActiveOrgAdmin(orgs: ReadonlyArray<{ role: string; active: boo
 }
 
 /**
- * The active workspace is the account's personal one (migration 048): no organisation, attendance or admin screens there,
+ * The active workspace is the account's personal one (migration 049): no organisation, attendance or admin screens there,
  * and its meetings are always "for everyone". UI only; the API enforces the same.
  */
 export function isActivePersonal(orgs: ReadonlyArray<{ active: boolean; kind?: string }> | undefined): boolean {

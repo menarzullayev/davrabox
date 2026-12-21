@@ -18,7 +18,7 @@ const noControl = (s: string) => !/[\u0000-\u001f\u007f]/.test(s);
 
 const signupSchema = z
   .object({
-    // Ignored since migration 048 (a sign-up opens a personal account); still accepted so an old cached page keeps working.
+    // Ignored since migration 049 (a sign-up opens a personal account); still accepted so an old cached page keeps working.
     orgName: z.string().trim().max(80).refine(noControl).optional(),
     name: z.string().trim().min(1).max(80).refine(noControl),
     email: z.string().trim().max(254).pipe(z.email()),

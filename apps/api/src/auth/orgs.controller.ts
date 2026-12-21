@@ -18,7 +18,7 @@ export class OrgsController {
       name: x.name,
       role: x.role,
       disabled: x.disabled,
-      // 'personal': the account's own workspace (migration 048); the organisation-only screens are hidden there.
+      // 'personal': the account's own workspace (migration 049); the organisation-only screens are hidden there.
       kind: x.kind === 'personal' ? 'personal' : 'organization',
       active: x.org_id === req.user.orgId,
     }));

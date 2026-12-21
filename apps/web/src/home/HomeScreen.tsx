@@ -76,7 +76,7 @@ export interface HomeScreenProps {
   calendarToken?: string;
   /** The most the organization allows for guests (shown in the new-meeting dialog). */
   guestMax?: 'off' | 'waiting_room' | 'open';
-  /** The account's personal workspace (migration 048): meetings are always for everyone; no organisation-only choice. */
+  /** The account's personal workspace (migration 049): meetings are always for everyone; no organisation-only choice. */
   personal?: boolean;
   /** Host side: change an existing meeting's guest setting (the list reloads afterwards). */
   onSetGuests?: (code: string, mode: GuestMode) => Promise<void>;

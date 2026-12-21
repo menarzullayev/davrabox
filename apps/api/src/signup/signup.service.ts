@@ -26,7 +26,7 @@ export class SignupError extends Error {
 }
 
 export interface SignupInput {
-  /** Ignored since migration 048: a sign-up opens a personal account, never an organisation (accepted for old pages). */
+  /** Ignored since migration 049: a sign-up opens a personal account, never an organisation (accepted for old pages). */
   orgName?: string;
   name: string;
   email: string;
@@ -47,7 +47,7 @@ export interface PersonalResult extends SignupResult {
   created: boolean;
 }
 
-/** The hash of the one-account-per-mailbox record of a personal workspace (trials use the bare hash; see migration 048). */
+/** The hash of the one-account-per-mailbox record of a personal workspace (trials use the bare hash; see migration 049). */
 export function personalEmailHash(email: string): string {
   return createHash('sha256').update(`personal:${normalizeEmail(email)}`).digest('hex');
 }
@@ -188,7 +188,7 @@ export class SignupService {
       slug = org.slug;
 
       try {
-        // A plain member of the personal workspace: no admin console, no invitations, no attendance (migration 048).
+        // A plain member of the personal workspace: no admin console, no invitations, no attendance (migration 049).
         kcId = (await this.identity!.createOrgAdmin({ email, name, orgSlug: slug, password: input.password, role: 'member', ...(input.lang ? { locale: input.lang } : {}) })).id;
       } catch (e) {
         if (e instanceof IdentityAdminError && e.status === 409) {
@@ -218,7 +218,7 @@ export class SignupService {
 
   /**
    * An account without an organisation of its own (a first sign-in through Google or Microsoft, or an account that only joined
-   * another organisation by invitation) gets its personal workspace (migration 048), and then lands on the meetings home.
+   * another organisation by invitation) gets its personal workspace (migration 049), and then lands on the meetings home.
    * Idempotent: an account that already has a workspace gets it back (`created: false`), also when two calls race. The same
    * abuse limits as the form apply to a real creation (minus the proof of work: the account already cost a sign-in).
    */
@@ -299,7 +299,7 @@ export class SignupService {
     }
   }
 
-  /** The workspace row, its licence and the mailbox record (create_personal_workspace, migration 048). */
+  /** The workspace row, its licence and the mailbox record (create_personal_workspace, migration 049). */
   private async createWorkspace(c: PoolClient, name: string, email: string, emailHash: string, ipHash: string): Promise<{ org_id: string; slug: string }> {
     const label = workspaceName(name, email);
     const r = await c.query('SELECT org_id, slug FROM create_personal_workspace($1, $2, $3, $4, $5, $6)', [

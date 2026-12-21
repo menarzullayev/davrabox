@@ -10,7 +10,7 @@ import { Select } from '../ui';
 /**
  * "Organisation" of a person who belongs to several (decision 91): shown only with two or more. Choosing one remembers it in
  * this browser and reloads, so nothing of the previous organisation stays on the screen or in a cache. The account's personal
- * workspace (migration 048) is listed as "Personal account", never under its internal name.
+ * workspace (migration 049) is listed as "Personal account", never under its internal name.
  */
 export function OrgSwitcher({ lang, orgs }: { lang: Lang; orgs: readonly OrgMembership[] }) {
   const usable = orgs.filter((o) => !o.disabled);

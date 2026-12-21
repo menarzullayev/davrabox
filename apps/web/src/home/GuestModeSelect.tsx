@@ -12,7 +12,7 @@ export function defaultGuestMode(max: GuestMode): GuestMode {
 
 /**
  * The choices a host has under the organization's limit; a current value above the limit stays listed so it is not hidden.
- * A personal workspace has no "only my organisation": its meetings are always for everyone (migration 048).
+ * A personal workspace has no "only my organisation": its meetings are always for everyone (migration 049).
  */
 export function guestModeChoices(max: GuestMode, current?: GuestMode, personal = false): GuestMode[] {
   return (['off', 'waiting_room', 'open'] as const).filter((m) => (RANK[m] <= RANK[max] || m === current) && !(personal && m === 'off'));

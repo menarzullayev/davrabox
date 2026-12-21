@@ -31,7 +31,7 @@ export interface NewOrgAdmin {
   password: string;
   /** The language the person signed up in: Keycloak writes its emails (verification, reset) in the account's locale. */
   locale?: 'uz' | 'ru' | 'en';
-  /** Default org_admin. A personal account (migration 048) is a plain member of its own personal workspace. */
+  /** Default org_admin. A personal account (migration 049) is a plain member of its own personal workspace. */
   role?: OrgRole;
 }
 

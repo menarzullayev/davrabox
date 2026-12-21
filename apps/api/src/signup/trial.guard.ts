@@ -51,7 +51,7 @@ export class TrialLimits {
 
   /**
    * The participant cap is the lower of the organization policy and the licence cap; the time limit is the licence's.
-   * Trials carry both caps; so does a personal workspace (migration 048), which never expires. Other organizations have none.
+   * Trials carry both caps; so does a personal workspace (migration 049), which never expires. Other organizations have none.
    */
   async effectiveLimits(orgId: string): Promise<EffectiveLimits> {
     const [policy, lic] = await Promise.all([withTenant(this.pool, orgId, (c) => loadPolicies(c)), this.license(orgId)]);
