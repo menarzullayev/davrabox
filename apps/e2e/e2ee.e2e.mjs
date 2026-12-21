@@ -11,7 +11,7 @@
 //  6. Recording is unavailable: the record control is soft-disabled and explains why.
 //  7. Chat works through the encrypted data channel; file attach is not offered.
 //  8. A normal meeting is unaffected (no badge, no gate).
-import { BASE, createUser, launchBrowser } from './kc.mjs';
+import { BASE, createUser, launchBrowser, newEnglishContext } from './kc.mjs';
 
 const results = [];
 const check = (name, ok, d = '') => {
@@ -25,7 +25,7 @@ const browser = await launchBrowser();
 /** Everything a context sends: URLs, headers, bodies, WebSocket URLs. Searched for the key at the end. */
 const wire = [];
 async function open(username, password, label, url = BASE + '/app') {
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', permissions: ['camera', 'microphone'] });
+  const ctx = await newEnglishContext(browser, { permissions: ['camera', 'microphone'] });
   await ctx.addInitScript(() => localStorage.setItem('skipPreJoin', '1'));
   const page = await ctx.newPage();
   const sockets = [];
