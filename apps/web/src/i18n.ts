@@ -213,6 +213,6 @@ export function detectLang(): Lang {
   } catch {
     /* storage unavailable */
   }
-  const n = navigator.language.slice(0, 2);
-  return n === 'ru' ? 'ru' : n === 'en' ? 'en' : 'uz';
+  // Uzbek for every new visitor: the browser language does not decide (owner decision 186).
+  return 'uz';
 }

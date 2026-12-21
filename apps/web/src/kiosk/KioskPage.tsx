@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { LANGS, usePrefs } from '../prefs';
+import { usePrefs } from '../prefs';
 import { refusalText } from '../attendance/CheckInPanel';
 import type { CheckKind } from '../attendance/api';
 import { openCamera, type CameraSession } from '../attendance/camera';
 import { captureSequence } from '../attendance/capture';
 import type { FrameIssue } from '../attendance/face-guide';
-import { Alert, Button, Segmented, Spinner, TextField } from '../ui';
+import { Alert, Button, LanguageMenu, Spinner, TextField } from '../ui';
 import { createKioskClient, kioskToken, type Candidate, type KioskClient, type KioskInfo, type KioskResult } from './api';
 import './kiosk.css';
 
@@ -192,7 +192,7 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
     <div className="ks-page">
       <header className="ks-top">
         <h1 className="ks-title">{info ? `${info.name} · ${t(lang, 'kioZone')}: ${info.zone.name}` : t(lang, 'kioTitle')}</h1>
-        <Segmented label={t(lang, 'kioLang')} mode="pressed" variant="pill" value={lang} onChange={setLang} options={LANGS.map((l) => ({ id: l.id, label: l.short, ariaLabel: l.name, lang: l.id }))} />
+        <LanguageMenu lang={lang} onLang={setLang} />
       </header>
       <main className="ks-main" id="ks-main">
         {problem && <Alert tone="danger">{problem}</Alert>}
