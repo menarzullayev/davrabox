@@ -39,6 +39,8 @@ export interface HttpOptions {
   body?: unknown;
   /** Raw body (file, image) sent as application/octet-stream. */
   raw?: BodyInit;
+  /** multipart/form-data (fields plus files); the browser sets the Content-Type with its boundary. */
+  form?: FormData;
   token?: TokenArg;
   /** 'throw' (default for calls without a signed-in token) leaves a 401 to the caller; 'session' renews once, then ends the session. */
   unauthorized?: 'session' | 'throw';
@@ -67,10 +69,10 @@ async function once(path: string, o: HttpOptions, token: string | null): Promise
   const headers: Record<string, string> = { ...o.headers };
   if (token) headers['Authorization'] = `Bearer ${token}`;
   if (o.raw !== undefined) headers['Content-Type'] = 'application/octet-stream';
-  else if (o.body !== undefined) headers['Content-Type'] = 'application/json';
+  else if (o.form === undefined && o.body !== undefined) headers['Content-Type'] = 'application/json';
   const org = activeOrg();
   if (org && needsOrgHeader(url, Boolean(token)) && !headers['X-Org']) headers['X-Org'] = org;
-  const body = o.raw !== undefined ? o.raw : o.body !== undefined ? JSON.stringify(o.body) : undefined;
+  const body = o.raw !== undefined ? o.raw : o.form !== undefined ? o.form : o.body !== undefined ? JSON.stringify(o.body) : undefined;
   assertNoMeetingKey({ url, headers, body: typeof body === 'string' ? body : undefined }); // an E2EE meeting key never leaves the browser
   let signal = o.signal;
   let timer: ReturnType<typeof setTimeout> | undefined;

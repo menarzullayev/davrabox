@@ -9,6 +9,7 @@ import { chkEn } from './attendance/i18n-checkin.en';
 import { hrEn } from './attendance/i18n-hr.en';
 import { rosterEn } from './attendance/i18n-roster.en';
 import { balEn } from './attendance/i18n-balances.en';
+import { empEn } from './admin/i18n-employee.en';
 import { kioEn } from './kiosk/i18n-kiosk.en';
 import { integrationsEn } from './admin/i18n-integrations.en';
 import { calEn } from './calendar/i18n-calendar.en';
@@ -145,6 +146,7 @@ export const en: Record<Key, string> = {
   ...hrEn,
   ...rosterEn,
   ...balEn,
+  ...empEn,
   ...kioEn,
   ...calEn,
   ...platformEn,

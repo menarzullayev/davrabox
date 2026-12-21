@@ -20,7 +20,10 @@ export interface IssuedInvitation {
 
 export interface AdminUser {
   id: string;
+  /** '' for a person created with a login and no e-mail address. */
   email: string;
+  /** The plain login an admin gave the person; null when they sign in with their e-mail (older servers leave it out). */
+  login?: string | null;
   displayName: string;
   role: Role;
   department: { id: string; name: string } | null;
@@ -29,6 +32,19 @@ export interface AdminUser {
   /** Latest audited action of the person; null when none (older servers leave it out). */
   lastActiveAt?: string | null;
 }
+/** The employee form's account view (GET /v1/admin/employees/:userId). Never carries a password. */
+export interface EmployeeDetails {
+  userId: string;
+  login: string | null;
+  email: string | null;
+  firstName: string;
+  lastName: string;
+  role: Role;
+  departmentId: string | null;
+  employeeId: string | null;
+  photos: Array<{ id: string; quality: number; createdAt: string }>;
+}
+
 export interface UserListFilters {
   search?: string;
   role?: Role;
@@ -215,6 +231,10 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn?: Fet
       call<Page<AdminUser> & { ownerId?: string | null; youAreOwner?: boolean }>(
         `/v1/admin/users${buildQuery({ search: p.search?.trim(), role: p.role, status: p.status, department: p.department, limit: p.limit, cursor: p.cursor })}`,
       ),
+    /** One request: account, membership, attendance employee and enrolled photos (fields + `photos` files). */
+    createEmployee: (form: FormData) => json<{ user: AdminUser; employeeId: string; photos: number }>('/v1/admin/employees', { method: 'POST', form, token: getToken, fetchFn }),
+    getEmployee: (userId: string) => call<EmployeeDetails>(`/v1/admin/employees/${enc(userId)}`),
+    updateEmployee: (userId: string, form: FormData) => json<EmployeeDetails>(`/v1/admin/employees/${enc(userId)}`, { method: 'PATCH', form, token: getToken, fetchFn }),
     createUser: (body: NewUser) => call<{ user: AdminUser; temporaryPassword: string }>('/v1/admin/users', { method: 'POST', body }),
     listInvitations: () => call<{ items: Invitation[] }>('/v1/admin/invitations'),
     createInvitation: (body: { email: string; sendEmail: boolean; lang: Lang }) => call<IssuedInvitation>('/v1/admin/invitations', { method: 'POST', body }),

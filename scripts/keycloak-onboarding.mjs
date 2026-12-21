@@ -25,6 +25,9 @@
 //    browser flow): a person who set up an authenticator app or a passkey on their profile is asked for it after the password.
 //    Nobody else is asked anything; organization-wide 2FA stays off. A realm that runs the enforced flow
 //    (scripts/keycloak-admin-2fa.mjs) is left alone.
+//  - employees with a plain login (owner decision 2026-12-22): the e-mail address is optional in the user profile, so a person
+//    an admin created with a login and no address is not asked for one at sign-in. Sign-in by username stays on (it is the
+//    default: registrationEmailAsUsername off), sign-in by e-mail stays on for everybody who has one.
 //
 // Environment (the server's .env; nothing is ever typed on the command line):
 //   KEYCLOAK_URL (default http://127.0.0.1:8180/auth), KEYCLOAK_REALM (default davrabox), KEYCLOAK_ADMIN_PASSWORD (required)
@@ -112,6 +115,18 @@ export function desiredProviders(env) {
     });
   }
   return out;
+}
+
+/**
+ * The realm's user-profile configuration with the e-mail attribute optional (no `required`). Returns null when nothing has to
+ * change. Pure. Everything else in the configuration is kept as it is.
+ */
+export function optionalEmailProfile(cfg) {
+  const attrs = Array.isArray(cfg?.attributes) ? cfg.attributes : [];
+  const email = attrs.find((a) => a?.name === 'email');
+  if (!email || email.required === undefined) return null;
+  const { required: _drop, ...rest } = email;
+  return { ...cfg, attributes: attrs.map((a) => (a === email ? rest : a)) };
 }
 
 /** Fields of `want` that differ from `have` (secrets compared only when Keycloak shows them; a mask counts as equal). */
@@ -265,6 +280,12 @@ async function main() {
     }
     note('personal second factor (app code or passkey, only for people who set one up)', fields);
   }
+
+  // 5. Employees with a plain login: the e-mail address is optional (otherwise Keycloak asks such a person for one at sign-in).
+  const up = await (await must(await api('/users/profile'), 'read user profile')).json();
+  const upNext = optionalEmailProfile(up);
+  if (upNext && !check) await must(await api('/users/profile', { method: 'PUT', body: JSON.stringify(upNext) }), 'update user profile');
+  note('user profile (e-mail optional for login-only employees)', upNext ? ['email.required'] : []);
 
   if (check && changes) process.exitCode = 1; // not process.exit(): it can abort on Windows while fetch handles close
 }

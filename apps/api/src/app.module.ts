@@ -51,6 +51,10 @@ import { AuditService } from './audit/audit.service.js';
 import { AuditForwarder } from './audit/forwarder.js';
 
 import { ADMIN, AdminController, AdminGuard } from './admin/admin.controller.js';
+import { EMPLOYEES, EmployeesController } from './admin/employees.controller.js';
+import { EmployeesService } from './admin/employees.js';
+import { ATTENDANCE } from './attendance/attendance.controller.js';
+import type { AttendanceService } from './attendance/attendance.service.js';
 import { AdminService } from './admin/admin.service.js';
 import { INVITES, InvitationService, InvitationsAdminController, InvitationsPublicController, InvitationsMeController } from './admin/invitations.js';
 import { KeycloakAdmin } from './admin/identity-admin.js';
@@ -68,7 +72,7 @@ export const CONFIG = Symbol('CONFIG');
 
 @Module({
   imports: [RateLimitModule.forRoot(), SignupModule, ExtApiModule],
-  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, PollsController, GuestPollsController, E2eeRelayController, GuestE2eeRelayController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers, ...attendanceControllers],
+  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, PollsController, GuestPollsController, E2eeRelayController, GuestE2eeRelayController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, EmployeesController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers, ...attendanceControllers],
   providers: [
     ...recordingProviders,
     ...byokProviders,
@@ -205,6 +209,19 @@ export const CONFIG = Symbol('CONFIG');
             : null,
         ),
       inject: [POOL, CONFIG],
+    },
+    {
+      provide: EMPLOYEES,
+      useFactory: (pool: Pool, cfg: Config, attendance: AttendanceService, admin: AdminService) =>
+        new EmployeesService(
+          pool,
+          cfg.KEYCLOAK_ADMIN_URL && cfg.KEYCLOAK_ADMIN_CLIENT_SECRET
+            ? new KeycloakAdmin({ baseUrl: cfg.KEYCLOAK_ADMIN_URL, realm: cfg.KEYCLOAK_ADMIN_REALM, clientId: cfg.KEYCLOAK_ADMIN_REALM_CLIENT_ID, clientSecret: cfg.KEYCLOAK_ADMIN_CLIENT_SECRET })
+            : null,
+          attendance,
+          (c, id) => admin.userItem(c, id),
+        ),
+      inject: [POOL, CONFIG, ATTENDANCE, ADMIN],
     },
     {
       provide: INVITES,

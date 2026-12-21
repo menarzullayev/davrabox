@@ -15,10 +15,12 @@ export function EraseDialog({ user, onClose, onDone }: { user: AdminUser; onClos
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const name = user.displayName || user.email;
+  // A person created with a login and no e-mail confirms with the login (the server accepts the same).
+  const confirmText = user.email || user.login || '';
+  const name = user.displayName || confirmText;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!confirmMatches(typed, user.email) || busy) return;
+    if (!confirmMatches(typed, confirmText) || busy) return;
     setBusy(true);
     setErr(null);
     try {
@@ -33,11 +35,11 @@ export function EraseDialog({ user, onClose, onDone }: { user: AdminUser; onClos
     <Modal title={tf(lang, 'admPrivEraseTitle', { name })} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
         <p>{t(lang, 'admPrivEraseBody')}</p>
-        <TextField label={tf(lang, 'admPrivEraseType', { email: user.email })} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} maxLength={320} autoFocus />
+        <TextField label={tf(lang, 'admPrivEraseType', { email: confirmText })} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} maxLength={320} autoFocus />
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" variant="danger" loading={busy} disabled={!confirmMatches(typed, user.email)}>{t(lang, 'admPrivEraseGo')}</Button>
+          <Button type="submit" variant="danger" loading={busy} disabled={!confirmMatches(typed, confirmText)}>{t(lang, 'admPrivEraseGo')}</Button>
         </div>
       </form>
     </Modal>
