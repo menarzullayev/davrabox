@@ -107,6 +107,8 @@
   .dx-btn:disabled,
   .dx-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; box-shadow: none; filter: saturate(0.4); }
   .dx-btn:is([data-variant='secondary'], [data-variant='danger-ghost']):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { background: transparent; border-style: dashed; }
+  /* A filled button (primary, highlight, danger) that is disabled goes flat and dashed like the others: opacity .5 on its colour made the label almost invisible. */
+  .dx-btn:is([data-variant='primary'], [data-variant='highlight'], [data-variant='danger']):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { opacity: 1; filter: none; background: var(--surface-3); color: var(--text-muted); border: var(--border-w) dashed var(--border-strong); }
   .dx-btn[aria-busy='true'] { filter: none; }
   .dx-btn[aria-busy='true'] { cursor: progress; opacity: 1; }
   .dx-btn__label { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -390,7 +392,53 @@
   .dx-dialog__head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-5) var(--space-5) var(--space-2); }
   .dx-dialog__title { color: var(--text); flex: 1; margin: 0; font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
   .dx-dialog__body { padding: var(--space-2) var(--space-5) var(--space-5); overflow: auto; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
-  .dx-dialog__foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-4) var(--space-5); border-top: var(--border-w) solid var(--border); background: var(--surface-1); }
+
+  /* ---- ActionBar, Form, Stack, plain layout classes ---------------------------------------------------------- */
+  /* One row of buttons (and the fields that belong with them). Primary last in the DOM; context says where the bar sits. */
+  .dx-actions { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: var(--space-3); margin: 0; min-inline-size: 0; }
+  .dx-actions[data-align='start'] { justify-content: flex-start; }
+  .dx-actions[data-align='between'] { justify-content: space-between; }
+  .dx-actions[data-align='center'] { justify-content: center; }
+  .dx-actions[data-stack='none'] { flex-wrap: nowrap; }
+  .dx-actions:is([data-context='form'], [data-context='dialog']) { margin-block-start: var(--space-4); }
+  /* A grid already spaces its children. */
+  :is(.dx-form, .form, .dx-stack, .adm-stack) > .dx-actions { margin-block-start: 0; }
+  .dx-actions:is([data-context='header'], [data-context='inline'], [data-context='row']) { align-items: center; }
+  .dx-actions[data-context='inline'] { gap: var(--space-2); }
+  .dx-actions[data-context='dialog'] { gap: var(--space-2); align-items: center; margin: 0; padding: var(--space-4) var(--space-5); border-top: var(--border-w) solid var(--border); background: var(--surface-1); }
+  /* Table cell: one line; in a card (see the container rule below) it may wrap. */
+  .dx-actions[data-context='row'] { display: inline-flex; flex-wrap: nowrap; gap: var(--space-2); white-space: nowrap; }
+  @container adm-content (max-width: 46rem) {
+    table.data--cards td > .dx-actions[data-context='row'] { flex-wrap: wrap; white-space: normal; justify-content: flex-end; }
+  }
+  @media (max-width: 40rem) {
+    .dx-actions[data-stack='phone'] { flex-direction: column-reverse; align-items: stretch; }
+    .dx-actions[data-stack='phone'] > .dx-btn { width: 100%; min-height: var(--target-coarse); }
+  }
+
+  /* Form and Stack, also by their older class names (form, adm-stack) so the HR screens get them without the admin root. */
+  :is(.dx-form, .form) { display: grid; gap: var(--space-4); }
+  :is(.dx-form--narrow, .form.narrow) { max-inline-size: 30rem; }
+  :is(.dx-form, .form) label { display: grid; gap: var(--space-1); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+  :is(.dx-form, .form) label.check { display: inline-flex; align-items: center; gap: var(--space-2); }
+  :is(.dx-stack, .adm-stack) { display: grid; gap: var(--space-5); }
+  .toolbar { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin: 0 0 var(--space-4); }
+  .toolbar .grow { flex: 1 1 16.25rem; }
+  .row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .row input { flex: 1 1 11.25rem; }
+
+  /* Data tables. :where() keeps these at the lowest specificity so a table's own class (ro-grid, cards mode) always wins. */
+  .table-wrap { overflow-x: auto; background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); margin: var(--space-3) 0; }
+  .table-wrap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  table:where(.data) { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: var(--text-sm); }
+  table:where(.data) :is(th, td) { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: var(--border-w) solid var(--border); vertical-align: middle; overflow-wrap: anywhere; min-width: 6rem; }
+  table:where(.data) th:not([scope='row']) { color: var(--text-muted); font-weight: var(--weight-semibold); background: var(--surface-2); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; overflow-wrap: normal; hyphens: auto; }
+  table:where(.data) tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+  table:where(.data) tr:last-child td { border-bottom: 0; }
+  table:where(.data) tr.is-disabled td { color: var(--text-muted); }
+  table:where(.data) td.actions { white-space: nowrap; min-width: 0; }
+  table:where(.data) td .dx-badge { white-space: normal; overflow-wrap: normal; text-align: left; }
+  table:where(.data) td.actions button + button { margin-left: var(--space-2); }
 
   /* ---- Popover and Menu ------------------------------------------------------------------------------------ */
   .dx-popover {

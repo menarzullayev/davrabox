@@ -7,14 +7,14 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { breakpoints } from '@davrabox/design-tokens';
-import { buttonProblems, countFile, scanAll, walk, type FileCounts } from './scan';
+import { adHocActionRows, buttonProblems, countFile, scanAll, walk, type FileCounts } from './scan';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const allowed = Object.values(breakpoints);
 const now = scanAll(join(here, '..'), allowed);
 if (process.env['UPDATE_DESIGN_LINT']) writeFileSync(join(here, 'baseline.json'), JSON.stringify(now, null, 1) + '\n');
 const baseline = JSON.parse(readFileSync(join(here, 'baseline.json'), 'utf8')) as Record<string, FileCounts>;
-const KINDS: Array<keyof FileCounts> = ['colours', 'offBreakpoints', 'literalPx', 'rawControls'];
+const KINDS: Array<keyof FileCounts> = ['colours', 'offBreakpoints', 'literalPx', 'rawControls', 'adHocActions'];
 
 describe('design lint (ratchet)', () => {
   for (const kind of KINDS) {
@@ -31,13 +31,22 @@ describe('design lint (ratchet)', () => {
     try {
       const css = join(dir, 'a.css');
       writeFileSync(css, '/* #fff */ .a { color: #fff; background: rgba(0,0,0,.5); margin: 12px; }\n@media (min-width: 960px) { .a { padding: 8px; } }\n@media (max-width: 479px) { .a { top: 1px; } }\n@media (min-width: 777px) { .a { top: 2px; } }\n');
-      expect(countFile(css, allowed)).toEqual({ colours: 2, offBreakpoints: 1, literalPx: 4, rawControls: 0 });
+      expect(countFile(css, allowed)).toEqual({ colours: 2, offBreakpoints: 1, literalPx: 4, rawControls: 0, adHocActions: 0 });
       const tsx = join(dir, 'b.tsx');
       writeFileSync(tsx, "const c = '#aabbcc'; export const x = <><button>a</button><select/><input/><Button/></>;");
-      expect(countFile(tsx, allowed)).toEqual({ colours: 1, offBreakpoints: 0, literalPx: 0, rawControls: 3 });
+      expect(countFile(tsx, allowed)).toEqual({ colours: 1, offBreakpoints: 0, literalPx: 0, rawControls: 3, adHocActions: 0 });
     } finally {
       rmSync(dir, { recursive: true });
     }
+  });
+});
+
+describe('ad-hoc button rows', () => {
+  it('flags the three hand-built patterns, however the classes are ordered', () => {
+    expect(adHocActionRows('<div className="row toolbar"/><div className="toolbar row grow"/><div className="modal-actions"/><div className={`ro-toolbar`}/>')).toBe(4);
+  });
+  it('leaves ActionBar and look-alike classes alone', () => {
+    expect(adHocActionRows('<ActionBar context="form"/><div className="row"/><div className="toolbar"/><div className="modal-actions-x"/><div className="ro-toolbar-x"/>')).toBe(0);
   });
 });
 

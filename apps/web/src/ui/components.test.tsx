@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Alert, Button, Dialog, IconButton, Menu, Switch, Tabs, TextField, Tooltip, IconMic } from '.';
+import { ActionBar, Alert, Button, Form, Stack, Dialog, IconButton, Menu, Switch, Tabs, TextField, Tooltip, IconMic } from '.';
 
 afterEach(cleanup);
 
@@ -230,5 +230,53 @@ describe('Dialog', () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(document.querySelector('dialog')!);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ActionBar', () => {
+  it('keeps DOM order (primary last) and defaults to the form context, aligned to the end', () => {
+    render(
+      <ActionBar data-testid="bar">
+        <Button>Cancel</Button>
+        <Button variant="primary">Save</Button>
+      </ActionBar>,
+    );
+    const bar = screen.getByTestId('bar');
+    expect(bar.className).toBe('dx-actions');
+    expect([bar.dataset['align'], bar.dataset['context'], bar.dataset['stack']]).toEqual(['end', 'form', 'wrap']);
+    const buttons = within(bar).getAllByRole('button');
+    expect(buttons[buttons.length - 1]?.getAttribute('data-variant')).toBe('primary');
+  });
+  it('passes align, context, stack and className through', () => {
+    render(<ActionBar data-testid="bar" align="between" context="row" stack="phone" className="x" />);
+    const bar = screen.getByTestId('bar');
+    expect([bar.dataset['align'], bar.dataset['context'], bar.dataset['stack']]).toEqual(['between', 'row', 'phone']);
+    expect(bar.className).toBe('dx-actions x');
+  });
+  it('the Dialog footer is laid out by an ActionBar in the dialog context', () => {
+    render(
+      <Dialog open onClose={() => {}} title="T" closeLabel="Close" footer={<Button>OK</Button>}>
+        body
+      </Dialog>,
+    );
+    const bar = screen.getByRole('button', { name: 'OK' }).parentElement;
+    expect(bar?.classList.contains('dx-actions')).toBe(true);
+    expect(bar?.dataset['context']).toBe('dialog');
+  });
+  it('has no footer bar when the Dialog has no footer', () => {
+    render(<Dialog open onClose={() => {}} title="T" closeLabel="Close">body</Dialog>);
+    expect(document.querySelector('.dx-actions')).toBeNull();
+  });
+});
+
+describe('Form and Stack', () => {
+  it('render the kit classes', () => {
+    render(
+      <Stack as="section" aria-label="s">
+        <Form narrow aria-label="f" />
+      </Stack>,
+    );
+    expect(screen.getByLabelText('s').className).toBe('dx-stack');
+    expect(screen.getByLabelText('f').className).toBe('dx-form dx-form--narrow');
   });
 });
