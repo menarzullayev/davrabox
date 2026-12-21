@@ -62,3 +62,20 @@ export async function launchBrowser() {
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
   });
 }
+
+/**
+ * A browser context whose app pages start in English. Since #298 the app opens in Uzbek for every new visitor and ignores
+ * the browser locale, so `locale: 'en-US'` alone no longer picks English: this saves the language choice the way the
+ * language menu does. Only when nothing is saved yet, so a suite that switches language keeps its own choice.
+ */
+export async function newEnglishContext(browser, options = {}) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', ...options });
+  await ctx.addInitScript(() => {
+    try {
+      if (!localStorage.getItem('lang')) localStorage.setItem('lang', 'en');
+    } catch {
+      /* storage unavailable (about:blank) */
+    }
+  });
+  return ctx;
+}

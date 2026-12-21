@@ -1,7 +1,7 @@
 // End-to-end: guest mode (join with a code and a name, no account) through the real UI.
 // The admin sets the organization policy, the host picks a mode inside it, a guest waits, is admitted, talks, cannot
 // manage anything, is removed and cannot come back from the same address; with the policy off the guest is refused.
-import { BASE, launchBrowser } from './kc.mjs';
+import { BASE, launchBrowser, newEnglishContext } from './kc.mjs';
 import { listOptions, pickOption } from './pick.mjs';
 
 // A refused join shows the reason under its field (code, name, passcode) or above the buttons (role=alert).
@@ -17,7 +17,7 @@ if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/d
 const browser = await launchBrowser();
 
 async function login(username, password, path = '/app') {
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', permissions: ['camera', 'microphone'] });
+  const ctx = await newEnglishContext(browser, { permissions: ['camera', 'microphone'] });
   await ctx.addInitScript(() => localStorage.setItem('skipPreJoin', '1')); // the host and the admin are not what this suite tests
   const page = await ctx.newPage();
   await page.goto(BASE + '/app');
@@ -68,7 +68,7 @@ try {
   await host.page.waitForSelector('.call', { timeout: 20000 });
 
   // The guest: no account, only the meeting link.
-  guestCtx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', permissions: ['camera', 'microphone'] });
+  guestCtx = await newEnglishContext(browser, { permissions: ['camera', 'microphone'] });
   const g = await guestCtx.newPage();
   await g.goto(`${BASE}/app?join=${code}`);
   await g.waitForSelector('[data-testid=signin]', { timeout: 30000 });
@@ -131,7 +131,7 @@ try {
 
   // Policy off: a fresh guest is refused with the "not found" answer, and the host's option disappears.
   await setGuestPolicy(admin, 'off');
-  const g2ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US' });
+  const g2ctx = await newEnglishContext(browser);
   const g2 = await g2ctx.newPage();
   await g2.goto(`${BASE}/app?join=${code}`);
   await g2.waitForSelector('[data-testid=signin]', { timeout: 30000 });
