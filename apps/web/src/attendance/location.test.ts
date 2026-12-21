@@ -43,7 +43,7 @@ describe('getFix', () => {
   it('plugin refusals are mapped; unknown ones are "unavailable"', async () => {
     await expect(getFix(shell(() => Promise.reject(new Error('permission_denied'))))).rejects.toMatchObject({ code: 'permission_denied' });
     await expect(getFix(shell(() => Promise.reject(new Error('timeout'))))).rejects.toMatchObject({ code: 'timeout' });
-    await expect(getFix(shell(() => Promise.reject(new Error('location_disabled'))))).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(getFix(shell(() => Promise.reject(new Error('location_disabled'))))).rejects.toMatchObject({ code: 'disabled' });
   });
   it('a page that merely has window.Capacitor but is not native uses the browser', async () => {
     const g = geo((ok) => ok({ coords: { latitude: 3, longitude: 4, accuracy: 9 } } as GeolocationPosition));

@@ -11,14 +11,74 @@ import { planDayStatus } from './shifts.js';
 import { dayHours } from './timesheet.hours.js';
 import { loadPlans } from './shifts.store.js';
 
-export const TIMESHEET_FORMATS = ['csv', 'xlsx', 'pdf'] as const;
+/** json = the same sheet for the on-screen month grid (HR page); the others are downloads. */
+export const TIMESHEET_FORMATS = ['csv', 'xlsx', 'pdf', 'json'] as const;
 export type TimesheetFormat = (typeof TIMESHEET_FORMATS)[number];
+export const TIMESHEET_LANGS = ['uz', 'en', 'ru'] as const;
+export type TimesheetLang = (typeof TIMESHEET_LANGS)[number];
 
 export interface TimesheetQuery {
   month: string;
   format: TimesheetFormat;
   departmentId: string | null;
+  /** Language of the column headers and labels in the file (the requester's UI language); English when not given. */
+  lang: TimesheetLang;
 }
+
+/** Every text of an exported file that is not data. Uzbek is the product's default language. */
+export interface TimesheetLabels {
+  title: string;
+  sheet: string;
+  organization: string;
+  month: string;
+  generatedAt: string;
+  department: string;
+  employee: string;
+  totals: [string, string, string, string, string, string, string, string];
+  legend: string;
+  page: string;
+}
+export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
+  uz: {
+    title: 'Davomat tabeli',
+    sheet: 'Tabel',
+    organization: 'Tashkilot',
+    month: 'Oy',
+    generatedAt: 'Tuzilgan vaqt',
+    department: 'Bo‘lim',
+    employee: 'Xodim',
+    totals: ['Ishlangan soat', 'Kechikish (daq.)', 'Kelmagan kunlar', 'Qo‘shimcha soat', 'Reja soat', 'Tungi soat', 'Bayram soat', 'Ta’til kunlari'],
+    legend:
+      'Kodlar: P keldi, L kechikdi, E erta ketdi, A kelmadi, U kelgan, lekin ketgani belgilanmagan, - dam olish yoki jadvalsiz kun, 3 harfli kod = tasdiqlangan sababli kelmaslik turi. Ishlangan va qo‘shimcha soatlarga tushlik kirmaydi. Bayram soat: bayram, dam olish yoki bayramdagi ish kunida ishlangan.',
+    page: 'Sahifa {p} / {n}',
+  },
+  en: {
+    title: 'Attendance timesheet',
+    sheet: 'Timesheet',
+    organization: 'Organization',
+    month: 'Month',
+    generatedAt: 'Generated at',
+    department: 'Department',
+    employee: 'Employee',
+    totals: ['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours', 'Planned hours', 'Night hours', 'Holiday hours', 'Leave days'],
+    legend:
+      'Codes: P present, L late, E left early, A absent, U check-in without check-out, - day off or not scheduled, 3-letter code = approved absence type. Worked and overtime hours exclude the lunch break. Holiday hours: worked on a holiday, a day off or a day with holiday work.',
+    page: 'Page {p} of {n}',
+  },
+  ru: {
+    title: 'Табель учёта рабочего времени',
+    sheet: 'Табель',
+    organization: 'Организация',
+    month: 'Месяц',
+    generatedAt: 'Сформирован',
+    department: 'Отдел',
+    employee: 'Сотрудник',
+    totals: ['Отработано, ч', 'Опоздания, мин', 'Неявки, дн', 'Сверхурочно, ч', 'По плану, ч', 'Ночные, ч', 'Праздничные, ч', 'Отпуск, дн'],
+    legend:
+      'Коды: P явка, L опоздание, E ранний уход, A неявка, U приход без ухода, - выходной или вне графика, код из 3 букв = одобренный вид отсутствия. Отработанные и сверхурочные часы без обеда. Праздничные часы: работа в праздник, выходной или в день праздничной работы.',
+    page: 'Стр. {p} из {n}',
+  },
+};
 
 export interface TimesheetRow {
   employee: string;
@@ -46,6 +106,8 @@ export interface Timesheet {
   /** Day-of-month numbers, one per cell. */
   days: number[];
   rows: TimesheetRow[];
+  /** The organization's departments, for the department filter of the on-screen grid. */
+  departments: Array<{ id: string; name: string }>;
 }
 
 /** Cell code per day state. A day off and an unscheduled day both show "-". */
@@ -54,11 +116,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 /** Checks the query string of the export. Throws AttendanceError 400 with the reason. */
-export function parseTimesheetQuery(month: unknown, format: unknown, departmentId: unknown): TimesheetQuery {
+export function parseTimesheetQuery(month: unknown, format: unknown, departmentId: unknown, lang?: unknown): TimesheetQuery {
   if (typeof month !== 'string' || !MONTH_RE.test(month)) throw new AttendanceError(400, 'month must be YYYY-MM');
-  if (typeof format !== 'string' || !(TIMESHEET_FORMATS as readonly string[]).includes(format)) throw new AttendanceError(400, 'format must be csv, xlsx or pdf');
+  if (typeof format !== 'string' || !(TIMESHEET_FORMATS as readonly string[]).includes(format)) throw new AttendanceError(400, 'format must be csv, xlsx, pdf or json');
   if (departmentId !== undefined && (typeof departmentId !== 'string' || !UUID_RE.test(departmentId))) throw new AttendanceError(400, 'departmentId must be a UUID');
-  return { month, format: format as TimesheetFormat, departmentId: (departmentId as string | undefined) ?? null };
+  if (lang !== undefined && (typeof lang !== 'string' || !(TIMESHEET_LANGS as readonly string[]).includes(lang))) throw new AttendanceError(400, 'lang must be uz, en or ru');
+  return { month, format: format as TimesheetFormat, departmentId: (departmentId as string | undefined) ?? null, lang: (lang as TimesheetLang | undefined) ?? 'en' };
 }
 
 /** The local dates of a month, "YYYY-MM-DD", in order. */
@@ -87,40 +150,40 @@ function csvField(v: string | number): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function headerRows(t: Timesheet): Array<Array<string | number>> {
+function headerRows(t: Timesheet, l: TimesheetLabels): Array<Array<string | number>> {
   return [
-    ['Organization', t.organization],
-    ['Month', t.month],
-    ['Generated at', t.generatedAt],
+    [l.organization, t.organization],
+    [l.month, t.month],
+    [l.generatedAt, t.generatedAt],
     [],
   ];
 }
 
-/** Total columns after the day cells, in order. Shared by CSV, XLSX and PDF. */
-const TOTAL_HEADERS = ['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours', 'Planned hours', 'Night hours', 'Holiday hours', 'Leave days'];
 const totalValues = (r: TimesheetRow): Array<string | number> => [r.workedHours, r.lateMinutes, r.absentDays, r.overtimeHours, r.plannedHours, r.nightHours, r.holidayHours, r.leaveDays];
 
-function tableRows(t: Timesheet): Array<Array<string | number>> {
+function tableRows(t: Timesheet, l: TimesheetLabels): Array<Array<string | number>> {
   return [
-    ['Employee', 'Department', ...t.days, ...TOTAL_HEADERS],
+    [l.employee, l.department, ...t.days, ...l.totals],
     ...t.rows.map((r) => [r.employee, r.department, ...r.cells, ...totalValues(r)]),
   ];
 }
 
 /** UTF-8 with a BOM so Excel opens Cyrillic and Uzbek text correctly. */
-export function toCsv(t: Timesheet): string {
-  const lines = [...headerRows(t), ...tableRows(t)].map((row) => row.map(csvField).join(','));
+export function toCsv(t: Timesheet, lang: TimesheetLang = 'en'): string {
+  const l = TIMESHEET_LABELS[lang];
+  const lines = [...headerRows(t, l), ...tableRows(t, l)].map((row) => row.map(csvField).join(','));
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-export async function toXlsx(t: Timesheet): Promise<Buffer> {
+export async function toXlsx(t: Timesheet, lang: TimesheetLang = 'en'): Promise<Buffer> {
+  const l = TIMESHEET_LABELS[lang];
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Timesheet');
+  const ws = wb.addWorksheet(l.sheet);
   const text = (row: Array<string | number>) => row.map((v) => (typeof v === 'string' ? guardText(v) : v));
-  const header = headerRows(t);
+  const header = headerRows(t, l);
   for (const row of header) ws.addRow(text(row));
   const first = ws.rowCount + 1;
-  const rows = tableRows(t);
+  const rows = tableRows(t, l);
   for (const row of rows) ws.addRow(text(row));
   ws.getRow(first).font = { bold: true };
   ws.views = [{ state: 'frozen', xSplit: 2, ySplit: first }];
@@ -141,9 +204,10 @@ const PDF_ROW_H = 15;
 const PDF_FOOT_H = 24;
 
 /** A4 landscape PDF of the same sheet the CSV and XLSX use. Text is drawn by pdfkit, so no HTML or layout engine is involved. */
-export function toPdf(t: Timesheet): Promise<Buffer> {
+export function toPdf(t: Timesheet, lang: TimesheetLang = 'en'): Promise<Buffer> {
+  const l = TIMESHEET_LABELS[lang];
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: PDF_MARGIN, bufferPages: true, info: { Title: `Timesheet ${t.month}` } });
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: PDF_MARGIN, bufferPages: true, info: { Title: `${l.title} ${t.month}` } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -154,7 +218,7 @@ export function toPdf(t: Timesheet): Promise<Buffer> {
     const height = doc.page.height;
     const dayW = (width - 2 * PDF_MARGIN - PDF_NAME_W - PDF_DEPT_W - 4 * PDF_TOTAL_W) / t.days.length;
     // Column i: 0 employee, 1 department, then one per day, then the total columns.
-    const widths = [PDF_NAME_W, PDF_DEPT_W, ...t.days.map(() => dayW), ...TOTAL_HEADERS.map(() => PDF_TOTAL_W)];
+    const widths = [PDF_NAME_W, PDF_DEPT_W, ...t.days.map(() => dayW), ...l.totals.map(() => PDF_TOTAL_W)];
     const xs = widths.reduce<number[]>((acc, w, i) => [...acc, i === 0 ? PDF_MARGIN : acc[i - 1]! + widths[i - 1]!], []);
     const limit = height - PDF_MARGIN - PDF_FOOT_H;
 
@@ -163,7 +227,7 @@ export function toPdf(t: Timesheet): Promise<Buffer> {
 
     const headerRow = (y: number) => {
       doc.rect(PDF_MARGIN, y, width - 2 * PDF_MARGIN, PDF_HEAD_H).fill('#e5e7eb').fillColor('#000');
-      const labels = ['Employee', 'Department', ...t.days.map(String), ...TOTAL_HEADERS];
+      const labels = [l.employee, l.department, ...t.days.map(String), ...l.totals];
       labels.forEach((label, i) => cell(label, i, y, PDF_HEAD_H, i < 2 ? 'left' : 'center', 6.5));
     };
 
@@ -173,13 +237,13 @@ export function toPdf(t: Timesheet): Promise<Buffer> {
     };
 
     // Title block on the first page only; the table header repeats on every page.
-    doc.fontSize(11).text('Attendance timesheet', PDF_MARGIN, PDF_MARGIN, { lineBreak: false });
-    const info = [`Organization: ${t.organization}`, `Month: ${t.month}`, `Generated at: ${t.generatedAt}`, ...(t.departmentName ? [`Department: ${t.departmentName}`] : [])];
+    doc.fontSize(11).text(l.title, PDF_MARGIN, PDF_MARGIN, { lineBreak: false });
+    const info = [`${l.organization}: ${t.organization}`, `${l.month}: ${t.month}`, `${l.generatedAt}: ${t.generatedAt}`, ...(t.departmentName ? [`${l.department}: ${t.departmentName}`] : [])];
     doc.fontSize(8);
     info.forEach((line, i) => doc.text(line, PDF_MARGIN, PDF_MARGIN + 18 + i * 11, { lineBreak: false }));
     const legendY = PDF_MARGIN + 18 + info.length * 11;
     doc.fontSize(7).text(
-      'Codes: P present, L late, E left early, A absent, U check-in without check-out, - day off or not scheduled, 3-letter code = approved absence type. Worked and overtime hours exclude the lunch break. Holiday hours: worked on a holiday, a day off or a day with holiday work.',
+      l.legend,
       PDF_MARGIN,
       legendY,
       { width: width - 2 * PDF_MARGIN },
@@ -204,7 +268,7 @@ export function toPdf(t: Timesheet): Promise<Buffer> {
     // No width option: with one, pdfkit wraps the footer and can add a page after the last one.
     for (let p = range.start; p < range.start + range.count; p++) {
       doc.switchToPage(p);
-      const label = `Page ${p + 1} of ${range.count}`;
+      const label = l.page.replace('{p}', String(p + 1)).replace('{n}', String(range.count));
       doc.fontSize(7).text(label, width - PDF_MARGIN - doc.widthOfString(label), height - PDF_MARGIN - 8, { lineBreak: false });
     }
     doc.end();
@@ -228,7 +292,8 @@ export class TimesheetService {
     const from = localDayRange(dates[0]!).from;
     const to = localDayRange(dates[dates.length - 1]!).to;
     const org = (await c.query('SELECT name FROM organizations WHERE id = $1', [orgId])).rows[0];
-    const departmentName = q.departmentId ? ((await c.query('SELECT name FROM departments WHERE id = $1', [q.departmentId])).rows[0]?.name ?? null) : null;
+    const departments = (await c.query('SELECT id, name FROM departments ORDER BY lower(name), id')).rows.map((r) => ({ id: r.id as string, name: r.name as string }));
+    const departmentName = q.departmentId ? (departments.find((d) => d.id === q.departmentId)?.name ?? null) : null;
 
     const emps = (
       await c.query(
@@ -303,6 +368,7 @@ export class TimesheetService {
       generatedAt: new Date().toISOString(),
       days: dates.map((d) => Number(d.slice(8))),
       rows,
+      departments,
     };
   }
 }

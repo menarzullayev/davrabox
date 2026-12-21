@@ -273,7 +273,7 @@ describe('timesheet download', () => {
     fireEvent.click(screen.getByRole('combobox', { name: /Format/ }));
     fireEvent.click(screen.getByRole('option', { name: 'CSV' }));
     fireEvent.click(screen.getByTestId('att-timesheet-download'));
-    await waitFor(() => expect(exportTimesheet).toHaveBeenCalledWith('2026-03', 'csv'));
+    await waitFor(() => expect(exportTimesheet).toHaveBeenCalledWith('2026-03', 'csv', expect.stringMatching(/^(uz|en|ru)$/)));
     await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'timesheet-2026-03.csv'));
   });
 
@@ -284,7 +284,7 @@ describe('timesheet download', () => {
     setup({ exportTimesheet });
     vi.mocked(saveBlob).mockClear();
     fireEvent.click(screen.getByTestId('att-timesheet-download'));
-    await waitFor(() => expect(exportTimesheet).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), 'xlsx'));
+    await waitFor(() => expect(exportTimesheet).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), 'xlsx', expect.stringMatching(/^(uz|en|ru)$/)));
     expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong');
     expect(saveBlob).not.toHaveBeenCalled();
   });

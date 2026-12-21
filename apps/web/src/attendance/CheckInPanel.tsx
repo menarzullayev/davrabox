@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { mediaErrorText } from '../platform/capacitor';
@@ -8,6 +8,7 @@ import type { CheckKind, CheckinClient, CheckinMe, CheckinResult } from './api';
 import { openCamera, type CameraSession } from './camera';
 import { captureSequence, CaptureError } from './capture';
 import type { FrameIssue } from './face-guide';
+import { canOpenSettings, openSettings } from './device-permissions';
 import { getFix, LocationError, type Fix } from './location';
 
 
@@ -35,11 +36,11 @@ export interface CheckinDeps {
   openCamera(video: HTMLVideoElement): Promise<CameraSession>;
   sleep(ms: number): Promise<void>;
 }
-const realDeps: CheckinDeps = { locate: () => getFix(), openCamera, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+export const realDeps: CheckinDeps = { locate: () => getFix(), openCamera, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 
 const PROMPT: Record<string, Key> = { front: 'chkPromptFront', left: 'chkPromptLeft', right: 'chkPromptRight', up: 'chkPromptUp' };
 const HINT: Record<FrameIssue, Key> = { no_face: 'chkHintNoFace', many_faces: 'chkHintMany', too_small: 'chkHintSmall', too_dark: 'chkHintDark', too_bright: 'chkHintBright' };
-const LOC_ERR: Record<LocationError['code'], Key> = { permission_denied: 'chkLocDenied', unavailable: 'chkLocUnavailable', timeout: 'chkLocTimeout', unsupported: 'chkLocUnsupported' };
+const LOC_ERR: Record<LocationError['code'], Key> = { permission_denied: 'chkLocDenied', disabled: 'chkLocDisabled', unavailable: 'chkLocUnavailable', timeout: 'chkLocTimeout', unsupported: 'chkLocUnsupported' };
 const API_ERR: Record<string, Key> = {
   mock_location: 'chkErrMock',
   low_accuracy: 'chkErrAccuracy',
@@ -61,7 +62,7 @@ const API_ERR: Record<string, Key> = {
   bad_frame: 'chkErrFrames',
   frame_count: 'chkErrFrames',
 };
-const STATUS: Record<string, Key> = { on_time: 'chkOnTime', late: 'chkLate', early: 'chkEarly', overtime: 'chkOvertime', unscheduled: 'chkUnscheduled' };
+export const STATUS: Record<string, Key> = { on_time: 'chkOnTime', late: 'chkLate', early: 'chkEarly', overtime: 'chkOvertime', unscheduled: 'chkUnscheduled' };
 
 // The attendance time zone of the server (schedule.ts): times are shown as the office clock shows them, whatever the device's zone.
 export const ATTENDANCE_TZ = 'Asia/Tashkent';
@@ -85,6 +86,9 @@ export function refusalText(lang: Lang, e: unknown): string {
   if (e instanceof ApiError) {
     const code = e.code ?? (typeof e.extra?.['code'] === 'string' ? (e.extra['code'] as string) : '');
     if (code === 'outside_checkin_window') return windowText(lang, e.extra);
+    if (code === 'low_accuracy' && typeof e.extra?.['accuracyM'] === 'number' && typeof e.extra?.['maxM'] === 'number') {
+      return t(lang, 'chkErrAccuracyM').replace('{m}', String(e.extra['accuracyM'])).replace('{max}', String(e.extra['maxM']));
+    }
     if (code === 'outside_zone') {
       const d = e.extra?.['distanceM'];
       return typeof d === 'number' ? t(lang, 'chkErrOutside').replace('{m}', String(d)) : t(lang, 'chkErrOutsideNoZone');
@@ -97,17 +101,25 @@ export function refusalText(lang: Lang, e: unknown): string {
   return t(lang, 'chkErrGeneric');
 }
 
+/** The system screen that fixes a refusal: the location switch, or the app's permissions. null = nothing to open. */
+export type FixTarget = 'location' | 'app' | null;
+export function fixFor(e: unknown): FixTarget {
+  if (e instanceof LocationError) return e.code === 'disabled' ? 'location' : e.code === 'permission_denied' ? 'app' : null;
+  const name = typeof e === 'object' && e !== null && 'name' in e ? String((e as { name: unknown }).name) : '';
+  return /NotAllowed|Security/.test(name) ? 'app' : null;
+}
+
 type Phase = 'idle' | 'locating' | 'challenge' | 'camera' | 'capturing' | 'sending';
 const PHASE_TEXT: Partial<Record<Phase, Key>> = { locating: 'chkStepLocating', challenge: 'chkStepChallenge', camera: 'chkStepCamera', sending: 'chkStepSending' };
 const fmtTime = (iso: string, lang: Lang) => attendanceTime(iso, lang);
 
-/** Today's attendance of the signed-in employee and the one button that checks them in or out. Mounted by the HR tab. */
-export function CheckInPanel({ client, lang, deps = realDeps }: { client: CheckinClient; lang: Lang; deps?: CheckinDeps }) {
-  const { me, error: loadFailed, reload } = useCheckinMe(client);
+/** One check-in or check-out from start to the server's answer: location, challenge, camera, head-pose frames, the POST. */
+export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinDeps, onDone?: (r: CheckinResult) => void) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [prompt, setPrompt] = useState<{ item: string; n: number; of: number } | null>(null);
   const [hint, setHint] = useState<FrameIssue | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [fix, setFix] = useState<FixTarget>(null);
   const [done, setDone] = useState<CheckinResult | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const session = useRef<CameraSession | null>(null);
@@ -122,6 +134,7 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
 
   async function start(kind: CheckKind) {
     setProblem(null);
+    setFix(null);
     setDone(null);
     try {
       setPhase('locating');
@@ -154,9 +167,12 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
       });
       if (!alive.current) return;
       setDone(res);
-      void reload();
+      onDone?.(res);
     } catch (e) {
-      if (alive.current) setProblem(refusalText(lang, e));
+      if (alive.current) {
+        setProblem(refusalText(lang, e));
+        setFix(fixFor(e));
+      }
     } finally {
       session.current?.stop();
       session.current = null;
@@ -168,7 +184,49 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
     }
   }
 
-  const busy = phase !== 'idle';
+  return { phase, busy: phase !== 'idle', prompt, hint, problem, fix, done, video, start };
+}
+
+/** The live part of a check-in: the mirrored preview, the head-pose prompt, the step, the refusal with its fix, the result. */
+export function CheckinLive({ flow, lang, showDone = true }: { flow: ReturnType<typeof useCheckinFlow>; lang: Lang; showDone?: boolean }) {
+  const { phase, prompt, hint, problem, fix, done } = flow;
+  return (
+    <>
+      {/* The preview is mirrored like a mirror; the frames sent are not. */}
+      <video ref={flow.video as RefObject<HTMLVideoElement>} className="chk-video" playsInline muted hidden={phase !== 'capturing'} aria-hidden={phase !== 'capturing'} />
+      {phase === 'capturing' && prompt && (
+        <div role="status" aria-live="polite" className="chk-prompt">
+          <strong>{t(lang, PROMPT[prompt.item] ?? 'chkPromptFront')}</strong> ({prompt.n}/{prompt.of})
+          {hint && <p className="muted">{t(lang, HINT[hint])}</p>}
+        </div>
+      )}
+      {PHASE_TEXT[phase] && <p className="muted" role="status">{t(lang, PHASE_TEXT[phase]!)}</p>}
+      {problem && (
+        <Alert tone="danger">
+          <span className="chk-problem">
+            <span>{problem}</span>
+            {fix && canOpenSettings() && (
+              <Button variant="secondary" size="sm" data-testid="chk-fix" onClick={() => void openSettings(fix)}>
+                {t(lang, fix === 'location' ? 'chkFixLocation' : 'chkFixAppSettings')}
+              </Button>
+            )}
+          </span>
+        </Alert>
+      )}
+      {showDone && done && (
+        <Alert tone="success">
+          {t(lang, 'chkDone')}: {t(lang, done.kind === 'in' ? 'chkKindIn' : 'chkKindOut')} {fmtTime(done.at, lang)}, {t(lang, STATUS[done.scheduleStatus]!)}
+        </Alert>
+      )}
+    </>
+  );
+}
+
+/** Today's attendance of the signed-in employee and the one button that checks them in or out. Mounted by the HR tab. */
+export function CheckInPanel({ client, lang, deps = realDeps }: { client: CheckinClient; lang: Lang; deps?: CheckinDeps }) {
+  const { me, error: loadFailed, reload } = useCheckinMe(client);
+  const flow = useCheckinFlow(client, lang, deps, () => void reload());
+  const { busy, problem } = flow;
   return (
     <section aria-labelledby="chk-title" className="adm-stack">
       <h2 id="chk-title" className="dx-sr-only">{t(lang, 'chkTitle')}</h2>
@@ -178,41 +236,31 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
       {me?.isEmployee && (
         <>
           <h3>{t(lang, 'chkToday')}</h3>
-          {me.today.events.length === 0 ? (
-            <p className="muted">{t(lang, 'chkNoEvents')}</p>
-          ) : (
-            <ul>
-              {me.today.events.map((e) => (
-                <li key={e.id}>
-                  {t(lang, e.kind === 'in' ? 'chkKindIn' : 'chkKindOut')} {fmtTime(e.at, lang)}
-                  {e.scheduleStatus ? `, ${t(lang, STATUS[e.scheduleStatus]!)}` : ''}
-                  {e.outsideZone ? `, ${t(lang, 'chkRemoteTag')}` : ''}
-                </li>
-              ))}
-            </ul>
-          )}
-          {/* The preview is mirrored like a mirror; the frames sent are not. */}
-          <video ref={video} playsInline muted hidden={phase !== 'capturing'} aria-hidden={phase !== 'capturing'} style={{ transform: 'scaleX(-1)', maxWidth: '100%', borderRadius: 12 }} />
-          {phase === 'capturing' && prompt && (
-            <div role="status" aria-live="polite">
-              <strong>{t(lang, PROMPT[prompt.item] ?? 'chkPromptFront')}</strong> ({prompt.n}/{prompt.of})
-              {hint && <p className="muted">{t(lang, HINT[hint])}</p>}
-            </div>
-          )}
-          {PHASE_TEXT[phase] && <p className="muted" role="status">{t(lang, PHASE_TEXT[phase]!)}</p>}
-          {problem && <Alert tone="danger">{problem}</Alert>}
-          {done && (
-            <Alert tone="success">
-              {t(lang, 'chkDone')}: {t(lang, done.kind === 'in' ? 'chkKindIn' : 'chkKindOut')} {fmtTime(done.at, lang)}, {t(lang, STATUS[done.scheduleStatus]!)}
-            </Alert>
-          )}
+          <TodayEvents me={me} lang={lang} />
+          <CheckinLive flow={flow} lang={lang} />
           <ActionBar align="start">
-            <Button variant="primary" loading={busy} disabled={busy} onClick={() => void start(me.next)}>
+            <Button variant="primary" loading={busy} disabled={busy} onClick={() => void flow.start(me.next)}>
               {problem ? t(lang, 'chkRetry') : t(lang, me.next === 'in' ? 'chkIn' : 'chkOut')}
             </Button>
           </ActionBar>
         </>
       )}
     </section>
+  );
+}
+
+/** Today's arrivals and departures, one line each. */
+export function TodayEvents({ me, lang }: { me: Extract<CheckinMe, { isEmployee: true }>; lang: Lang }) {
+  if (me.today.events.length === 0) return <p className="muted">{t(lang, 'chkNoEvents')}</p>;
+  return (
+    <ul>
+      {me.today.events.map((e) => (
+        <li key={e.id}>
+          {t(lang, e.kind === 'in' ? 'chkKindIn' : 'chkKindOut')} {fmtTime(e.at, lang)}
+          {e.scheduleStatus ? `, ${t(lang, STATUS[e.scheduleStatus]!)}` : ''}
+          {e.outsideZone ? `, ${t(lang, 'chkRemoteTag')}` : ''}
+        </li>
+      ))}
+    </ul>
   );
 }

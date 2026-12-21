@@ -199,6 +199,45 @@ describe('GET /me', () => {
   });
 });
 
+describe('GET /me prompt (the check-in-first screen)', () => {
+  it('asks for an arrival on a working day and stops asking once checked in', async () => {
+    clock = daytime;
+    try {
+      const e = await mkEmployee({ schedule: { start: '00:01', end: '23:58' } });
+      const me = (await call('GET', '/me', e.actor.token)).body;
+      expect(me).toMatchObject({ prompt: 'in', canSkip: true });
+      expect((await checkin(e)).status).toBe(200);
+      expect((await call('GET', '/me', e.actor.token)).body.prompt).toBeNull();
+    } finally {
+      clock = null;
+    }
+  });
+
+  it('asks someone with no schedule at all too', async () => {
+    const e = await mkEmployee();
+    expect((await call('GET', '/me', e.actor.token)).body.prompt).toBe('in');
+  });
+
+  it('after the working day: no arrival prompt, but a check-out prompt for someone still checked in, then nothing', async () => {
+    clock = daytime;
+    try {
+      const e = await mkEmployee({ schedule: { start: '00:01', end: '00:30' } });
+      expect((await call('GET', '/me', e.actor.token)).body.prompt).toBeNull();
+      expect((await checkin(e)).status).toBe(200);
+      expect((await call('GET', '/me', e.actor.token)).body.prompt).toBe('out');
+      expect((await checkin(e, { kind: 'out' })).status).toBe(200);
+      expect((await call('GET', '/me', e.actor.token)).body.prompt).toBeNull();
+    } finally {
+      clock = null;
+    }
+  });
+
+  it('a member who is not an employee gets no prompt field at all', async () => {
+    const m = await mkUser(slugA, `noprompt-${sfx}`);
+    expect((await call('GET', '/me', m.token)).body).toEqual({ isEmployee: false });
+  });
+});
+
 describe('POST /challenge', () => {
   it('issues random items starting with front, a 90 s expiry, stored unused', async () => {
     const e = await mkEmployee({ photo: false });

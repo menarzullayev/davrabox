@@ -9,12 +9,16 @@ import type { FaceVerifier } from './face-client.js';
 import { AttendanceError, imageMime } from './attendance.service.js';
 import { ipAllowed } from './ip-allow.js';
 import { localDayRange, localTime, type EventStatus } from './schedule.js';
-import { statusForPlan } from './shifts.js';
+import { statusForPlan, type DayPlan } from './shifts.js';
 import { arrivalOutsideWindow, loadPlans, planAround } from './shifts.store.js';
 import { CHALLENGE_ITEMS, MAX_FRAME_BYTES } from './schemas.js';
 import type { AttendanceStore } from './store.js';
 
 export const CHALLENGE_TTL_MS = 90_000;
+/** The check-out prompt appears this many minutes before the planned end of the working day. */
+export const CHECKOUT_LEAD_MIN = 15;
+/** An arrival older than this no longer counts as an open working day for the check-out prompt. */
+const OPEN_DAY_MS = 20 * 3_600_000;
 export const MAX_ACCURACY_M = 100;
 
 export interface CheckinDeps {
@@ -115,19 +119,44 @@ export class CheckinService {
       if (!emp.rowCount) return { isEmployee: false as const };
       const e = await this.employee(c, a);
       const s = await this.settings(c);
-      const date = localTime(this.now()).date;
+      const now = this.now();
+      const date = localTime(now).date;
       const range = localDayRange(date);
       const ev = await c.query('SELECT id, kind, at, schedule_status, outside_zone FROM attendance_checkins WHERE employee_id = $1 AND at >= $2 AND at < $3 ORDER BY at, id', [e.id, range.from, range.to]);
       const events = ev.rows.map((r) => ({ id: r.id as string, kind: r.kind as 'in' | 'out', at: (r.at as Date).toISOString(), scheduleStatus: (r.schedule_status ?? null) as EventStatus | null, outsideZone: r.outside_zone as boolean }));
       const plan = (await loadPlans(c, [e], date, date)).plan(e.id, date);
+      const prompt = await this.promptFor(c, e, events, plan, now);
       return {
         isEmployee: true as const,
         employee: { id: e.id, displayName: e.displayName, remoteAllowed: e.remoteAllowed },
         settings: { faceRequired: s.faceRequired, computerAllowed: s.computerAllowed },
         today: { date, events, workday: plan.start && plan.end ? { startMin: localTime(plan.start).minutes, endMin: localTime(plan.end).minutes } : null, plan: { source: plan.source, off: plan.off, start: plan.start?.toISOString() ?? null, end: plan.end?.toISOString() ?? null, isNight: plan.isNight, holidayKind: plan.holidayKind } },
         next: (events.length && events[events.length - 1]!.kind === 'in' ? 'out' : 'in') as 'in' | 'out',
+        // The check-in-first screen after sign-in: what to ask for now (null = nothing), and whether "Later" is offered.
+        prompt,
+        canSkip: true,
       };
     });
+  }
+
+  /**
+   * What the check-in-first screen asks for now. 'in': no arrival yet today on a working day (or for someone with no schedule at
+   * all), inside the check-in window. 'out': the person is checked in (a night shift's arrival yesterday counts) and the working
+   * day ends within CHECKOUT_LEAD_MIN or has ended. null otherwise (day off, window closed, day already closed).
+   */
+  private async promptFor(c: PoolClient, e: { id: string; scheduleId: string | null; departmentId: string | null }, events: Array<{ kind: 'in' | 'out' }>, plan: DayPlan, now: Date): Promise<'in' | 'out' | null> {
+    const last = (await c.query("SELECT kind FROM attendance_checkins WHERE employee_id = $1 AND at > $2 AND status <> 'rejected' ORDER BY at DESC, id DESC LIMIT 1", [e.id, new Date(now.getTime() - OPEN_DAY_MS)])).rows[0] as { kind: 'in' | 'out' } | undefined;
+    const around = await planAround(c, e, now);
+    if (last?.kind === 'in') {
+      const end = around.plan?.end;
+      return end && now.getTime() >= end.getTime() - CHECKOUT_LEAD_MIN * 60_000 ? 'out' : null;
+    }
+    if (events.some((x) => x.kind === 'in')) return null; // came and left already
+    if (plan.off && plan.source !== 'none') return null; // a day off or a holiday
+    if (arrivalOutsideWindow('in', now, around)) return null;
+    // A working day that has already ended (weekly schedule, which has no window of its own): too late to ask for an arrival.
+    if (around.plan?.end && now.getTime() > around.plan.end.getTime()) return null;
+    return 'in';
   }
 
   async challenge(a: AuthedUser) {

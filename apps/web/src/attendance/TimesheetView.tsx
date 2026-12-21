@@ -1,0 +1,108 @@
+import { useState } from 'react';
+import { saveBlob } from '../admin/download';
+import { t, type Lang } from '../i18n';
+import { ActionBar, Alert, Button, DateTimePicker, IconDownload, Select } from '../ui';
+import type { HrClient, TimesheetFile, TimesheetRow } from './hrApi';
+import { fill, Loading, thisMonth, useLoad } from './HrViews';
+import './attendance.css';
+
+const CODE_CLASS: Record<string, string> = { P: 'ts-P', L: 'ts-L', E: 'ts-E', A: 'ts-A', U: 'ts-U', '-': 'ts-off' };
+const codeClass = (c: string) => CODE_CLASS[c] ?? 'ts-leave';
+
+/** The month's timesheet on screen for org admins: employees by days with the status codes and the totals, the department filter
+ * and the same files as before (Excel, CSV, PDF), with headers in the admin's language. */
+export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }) {
+  const [month, setMonth] = useState(thisMonth());
+  const [dept, setDept] = useState('');
+  const [format, setFormat] = useState<TimesheetFile>('xlsx');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const g = useLoad(() => client.timesheet(month, dept || undefined), [client, month, dept]);
+  const sheet = g.data;
+
+  const download = async () => {
+    setBusy(true);
+    setErr(false);
+    try {
+      const f = await client.exportTimesheet(month, format, lang, dept || undefined);
+      saveBlob(f.blob, f.filename);
+    } catch {
+      setErr(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="ts-h" className="adm-stack hr-view" data-testid="hr-timesheet">
+      <h3 id="ts-h">{t(lang, 'hrTabTimesheet')}</h3>
+      <ActionBar align="start" context="row">
+        <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="ts-month" />
+        <Select label={t(lang, 'tsDepartment')} value={dept} onChange={(e) => setDept(e.target.value)} data-testid="ts-dept">
+          <option value="">{t(lang, 'tsAllDepartments')}</option>
+          {(sheet?.departments ?? []).map((d) => (
+            <option key={d.id} value={d.id}>{d.name}</option>
+          ))}
+        </Select>
+        <Select label={t(lang, 'tsFormat')} value={format} onChange={(e) => setFormat(e.target.value as TimesheetFile)} data-testid="ts-format">
+          <option value="xlsx">Excel (.xlsx)</option>
+          <option value="csv">CSV</option>
+          <option value="pdf">PDF</option>
+        </Select>
+        <Button variant="secondary" icon={<IconDownload size={18} />} loading={busy} disabled={busy} data-testid="ts-download" onClick={() => void download()}>
+          {t(lang, 'tsDownload')}
+        </Button>
+      </ActionBar>
+      {err && <Alert tone="danger">{t(lang, 'hrError')}</Alert>}
+      <Loading lang={lang} failed={g.failed} ready={sheet !== null} />
+      {sheet && sheet.rows.length === 0 && <p className="muted">{t(lang, 'tsEmpty')}</p>}
+      {sheet && sheet.rows.length > 0 && (
+        <>
+          <div className="hr-scroll">
+            <table className="ts-grid" data-testid="ts-grid">
+              <caption className="dx-sr-only">{fill(t(lang, 'tsCaption'), { month: sheet.month })}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t(lang, 'tsEmployee')}</th>
+                  {sheet.days.map((d) => (
+                    <th key={d} scope="col">{d}</th>
+                  ))}
+                  <th scope="col">{t(lang, 'tsColWorked')}</th>
+                  <th scope="col">{t(lang, 'tsColLate')}</th>
+                  <th scope="col">{t(lang, 'tsColAbsent')}</th>
+                  <th scope="col">{t(lang, 'tsColOvertime')}</th>
+                  <th scope="col">{t(lang, 'tsColLeave')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sheet.rows.map((r, i) => (
+                  <GridRow key={`${r.employee}-${i}`} r={r} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="ts-legend">{t(lang, 'tsLegend')}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function GridRow({ r }: { r: TimesheetRow }) {
+  return (
+    <tr data-testid="ts-row">
+      <th scope="row">
+        {r.employee}
+        {r.department ? <span className="muted"> · {r.department}</span> : null}
+      </th>
+      {r.cells.map((c, i) => (
+        <td key={i} className={codeClass(c)}>{c}</td>
+      ))}
+      <td>{r.workedHours}</td>
+      <td>{r.lateMinutes}</td>
+      <td>{r.absentDays}</td>
+      <td>{r.overtimeHours}</td>
+      <td>{r.leaveDays}</td>
+    </tr>
+  );
+}

@@ -16,8 +16,12 @@ export type CheckinMe =
       isEmployee: true;
       employee: { id: string; displayName: string; remoteAllowed: boolean };
       settings: { faceRequired: boolean; computerAllowed: boolean };
-      today: { date: string; events: CheckinEvent[]; workday: { startMin: number; endMin: number } | null };
+      today: { date: string; events: CheckinEvent[]; workday: { startMin: number; endMin: number } | null; plan?: { start: string | null; end: string | null; off: boolean } };
       next: CheckKind;
+      /** What the check-in-first screen after sign-in asks for now; null or absent = nothing (older API: absent). */
+      prompt?: CheckKind | null;
+      /** "Later" is offered on that screen. */
+      canSkip?: boolean;
     };
 export interface Challenge {
   id: string;
