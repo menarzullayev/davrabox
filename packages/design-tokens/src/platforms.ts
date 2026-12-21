@@ -98,9 +98,11 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { display: none; }
 /* The whole page fits one screen (a 1366x768 laptop included): tighter page, card and form spacing, a gap between each label and its field. */
 .pf-v5-c-login { padding-block: clamp(0.75rem, 3vh, 2rem); }
-#kc-header { margin-block: 0 clamp(0.75rem, 2.5vh, 1.5rem); }
-.pf-v5-c-login__main-body { padding: 1.5rem 2rem 1.75rem; }
-.pf-v5-c-form { gap: 1.125rem; }
+#kc-header { align-self: start; height: auto; margin-block: 0 clamp(0.75rem, 2vh, 1.25rem); }
+/* The stock brand block keeps a 48px bottom margin under the logo: the header margin above is the only gap. */
+#kc-header-wrapper { margin: 0; }
+.pf-v5-c-login__main-body { padding: 1.25rem 2rem; }
+.pf-v5-c-form { gap: 0.875rem; }
 .pf-v5-c-form__group > .pf-v5-c-form__label { padding-block-end: 0.5rem; }
 .pf-v5-c-form__label-text { font-weight: 600; }
 .pf-v5-c-form__helper-text { margin-block-start: 0.5rem; }
@@ -113,16 +115,17 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 /* The language choice: one compact segmented control beside the title. */
 .dx-kc-langs { display: flex; gap: 2px; flex-wrap: nowrap; padding: 3px; border-radius: 999px; }
 /* Social sign-in providers as two buttons side by side under "Or sign in with", each with its logo and name (davrabox.js adds the name). */
-#kc-social-providers ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0 2rem 1.75rem; }
+#kc-social-providers ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0 2rem 1.25rem; }
 #kc-social-providers li { width: 100%; margin: 0; padding: 0; }
 #kc-social-providers a.dx-kc-social { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid; border-radius: 999px; font-weight: 600; text-decoration: none; }
-.dx-kc-signup { margin-top: 1.5rem; padding-top: 1.25rem; text-align: center; }
+/* The stock ".pf-v5-c-login__main > :last-child" rule adds a 4rem bottom padding to the sign-up block: the longer selector wins. */
+.dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { margin: 0; padding: 1rem 2rem 1.25rem; text-align: center; }
 .dx-kc-signup__ask { margin: 0; font-size: 0.9375rem; }
 .dx-kc-signup__ask a { font-weight: 600; }
 .dx-kc-signup__hint { margin: 0.375rem 0 0; font-size: 0.8125rem; line-height: 1.4; }
-a.dx-kc-home { display: block; margin: 1.25rem auto 0; width: max-content; font-size: 0.875rem; text-decoration: none; }
+a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font-size: 0.875rem; text-decoration: none; }
 #kc-social-providers a.dx-kc-social svg { flex: none; width: 1.25rem; height: 1.25rem; fill: currentColor; }
-.pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.75rem 2rem 0; }
+.pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 2rem 0; }
 /* "Forgot password?" sits on the password label's row, at its end, so an error message appears straight under the field it is about. */
 .pf-v5-c-form__group:has(#password) { position: relative; }
 .pf-v5-c-form__group:has(#password) > .pf-v5-c-form__helper-text:has(a[href*='reset-credentials']) { position: absolute; inset-block-start: 0; inset-inline-end: 0; margin: 0; font-size: 0.875rem; line-height: 1.5; }
@@ -138,8 +141,10 @@ a.dx-kc-home { display: block; margin: 1.25rem auto 0; width: max-content; font-
   .pf-v5-c-form { gap: 0.75rem; }
   .pf-v5-c-form__group > .pf-v5-c-form__label { padding-block-end: 0.375rem; }
   .pf-v5-c-form-control, .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-height: 2.5rem; }
-  #kc-social-providers ul { padding-block-end: 1.25rem; }
+  #kc-social-providers ul { padding-block-end: 1rem; }
   #kc-social-providers a.dx-kc-social { min-height: 2.5rem; padding-inline: 0.5rem; font-size: 0.875rem; }
+  .dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { padding-block: 0.75rem 1rem; }
+  a.dx-kc-home { margin-top: 0.625rem; }
 }
 @media (max-width: 480px) {
   .pf-v5-c-login__main-header { padding: 1.25rem 1.25rem 0; gap: 0.75rem; }
@@ -148,6 +153,7 @@ a.dx-kc-home { display: block; margin: 1.25rem auto 0; width: max-content; font-
   .pf-v5-c-form { gap: 0.875rem; }
   .pf-v5-c-login__main-footer-band { padding-inline: 1.25rem; }
   #kc-social-providers ul { padding: 0 1.25rem 1.25rem; }
+  .dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { padding-inline: 1.25rem; }
 }
 `;
   return `/* Generated from packages/design-tokens (pnpm sync). Do not edit. */
