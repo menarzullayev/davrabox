@@ -34,9 +34,13 @@ describe('device permissions for the check-in', () => {
   });
 
   it('opens the settings only where the app can', async () => {
-    const open = vi.fn(async () => undefined);
-    expect(await openSettings('location', shell({ openSettings: open }))).toBe(true);
-    expect(open).toHaveBeenCalledWith({ target: 'location' });
+    const loc = vi.fn(async () => undefined);
+    const app = vi.fn(async () => undefined);
+    expect(await openSettings('location', shell({ openLocationSettings: loc, openAppSettings: app }))).toBe(true);
+    expect(loc).toHaveBeenCalledWith();
+    expect(app).not.toHaveBeenCalled();
+    expect(await openSettings('app', shell({ openLocationSettings: loc, openAppSettings: app }))).toBe(true);
+    expect(app).toHaveBeenCalledTimes(1);
     expect(await openSettings('app', shell({}))).toBe(false); // an older app build
     expect(await openSettings('app', undefined)).toBe(false); // a browser
     expect(canOpenSettings(undefined)).toBe(false);

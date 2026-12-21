@@ -29,7 +29,7 @@ import com.getcapacitor.annotation.PermissionCallback;
  * refuses a mock position. Foreground only: no background location, no tracking, nothing is read from the page.
  *
  * The check-in screen also uses the plugin's built-in checkPermissions / requestPermissions (aliases "location" and "camera") to
- * ask for both right after its explanation, and openSettings to send the person to the switch that fixes a refusal.
+ * ask for both right after its explanation, and openLocationSettings / openAppSettings to send the person to the switch that fixes a refusal.
  */
 @CapacitorPlugin(
     name = "LocationCheck",
@@ -50,12 +50,19 @@ public class LocationCheckPlugin extends Plugin {
         read(call);
     }
 
-    /** {target: "location"} opens the system location switch; anything else this app's settings page (Permissions). */
+    /** Opens the system location switch. Takes nothing from the page. */
     @PluginMethod
-    public void openSettings(final PluginCall call) {
-        final Intent intent = "location".equals(call.getString("target", "app"))
-            ? new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-            : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+    public void openLocationSettings(final PluginCall call) {
+        open(call, new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+    }
+
+    /** Opens this app's settings page (Permissions). Takes nothing from the page. */
+    @PluginMethod
+    public void openAppSettings(final PluginCall call) {
+        open(call, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null)));
+    }
+
+    private void open(final PluginCall call, final Intent intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             getContext().startActivity(intent);

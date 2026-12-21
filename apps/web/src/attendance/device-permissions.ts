@@ -1,7 +1,7 @@
 // Camera and location permission for the check-in screen. In the Android shell the LocationCheck plugin answers (its built-in
-// checkPermissions / requestPermissions with the aliases "location" and "camera", and openSettings); in a browser the
+// checkPermissions / requestPermissions with the aliases "location" and "camera", openAppSettings and openLocationSettings); in a browser the
 // Permissions API is asked where it exists, and the real prompts come from getUserMedia and geolocation themselves.
-// An older app build without the "camera" alias or openSettings still works: the answer is then 'unknown' / false.
+// An older app build without the "camera" alias or the settings methods still works: the answer is then 'unknown' / false.
 import { isCapacitorShell } from '../platform/capacitor';
 
 export type PermState = 'granted' | 'prompt' | 'denied' | 'unknown';
@@ -12,7 +12,8 @@ export interface PermStatus {
 interface LocationCheckPlugin {
   checkPermissions?: () => Promise<Record<string, string>>;
   requestPermissions?: (o?: { permissions: string[] }) => Promise<Record<string, string>>;
-  openSettings?: (o: { target: 'app' | 'location' }) => Promise<void>;
+  openAppSettings?: () => Promise<void>;
+  openLocationSettings?: () => Promise<void>;
 }
 export interface PermEnv {
   Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { LocationCheck?: LocationCheckPlugin } };
@@ -81,9 +82,10 @@ export async function requestPermissions(env: PermEnv | undefined = win(), query
 /** Opens the system screen that fixes a refusal. False when the app build cannot (a browser, an older app). */
 export async function openSettings(target: 'app' | 'location', env: PermEnv | undefined = win()): Promise<boolean> {
   const p = plugin(env);
-  if (!p?.openSettings) return false;
+  const open = target === 'location' ? p?.openLocationSettings : p?.openAppSettings;
+  if (!open) return false;
   try {
-    await p.openSettings({ target });
+    await open.call(p);
     return true;
   } catch {
     return false;
