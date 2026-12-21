@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ActionBar, Alert, Button, Form, Stack, Dialog, IconButton, Menu, Switch, Tabs, TextField, Tooltip, IconMic } from '.';
+import { ActionBar, Alert, Button, Form, LanguageMenu, Stack, Dialog, IconButton, Menu, Switch, Tabs, TextField, Tooltip, IconMic } from '.';
 
 afterEach(cleanup);
 
@@ -278,5 +278,21 @@ describe('Form and Stack', () => {
     );
     expect(screen.getByLabelText('s').className).toBe('dx-stack');
     expect(screen.getByLabelText('f').className).toBe('dx-form dx-form--narrow');
+  });
+});
+
+describe('LanguageMenu', () => {
+  it('shows the globe with the current code and lists each language in its own language', () => {
+    const onLang = vi.fn();
+    render(<LanguageMenu lang="uz" onLang={onLang} />);
+    const btn = screen.getByRole('button', { name: /Til: O‘zbekcha/ });
+    expect(btn.textContent).toContain('UZ');
+    fireEvent.click(btn);
+    const items = screen.getAllByRole('menuitemradio');
+    expect(items.map((i) => i.textContent)).toEqual(['O‘zbekcha', 'English', 'Русский']);
+    expect(items.map((i) => i.getAttribute('lang'))).toEqual(['uz', 'en', 'ru']);
+    expect(items.map((i) => i.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    fireEvent.click(items[2]!);
+    expect(onLang).toHaveBeenCalledWith('ru');
   });
 });

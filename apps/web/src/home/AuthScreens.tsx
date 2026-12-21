@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { t, type Lang } from '../i18n';
-import { Alert, Button, ConnectingRing, Davra, IconCamera, IconChevronRight, IconClock, Logo, LogoMark, TextField, type ThemeChoice } from '../ui';
+import { Alert, Button, ConnectingRing, Davra, IconCamera, IconChevronRight, IconClock, LanguageMenu, Logo, LogoMark, TextField, type ThemeChoice } from '../ui';
 import { ButtonLink } from '../ui/ButtonLink';
 import { extractKeyFromText, storeKey } from '../e2ee/keys';
 import { appUrl } from '../routes';
@@ -134,6 +134,7 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
           <a className="si__home" href="/">
             {tx(lang, 'hSiHome')}
           </a>
+          <LanguageMenu lang={lang} onLang={onLang} />
           <AppearanceControls lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
         </div>
       </header>

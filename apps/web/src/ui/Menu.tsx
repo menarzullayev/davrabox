@@ -11,6 +11,10 @@ export interface MenuItem {
   testId?: string;
   /** Draws a divider above this item. */
   separatorBefore?: boolean;
+  /** Language of the label when it differs from the page (screen readers switch voice). */
+  lang?: string;
+  /** A choice among several (menuitemradio): which one is the current one. */
+  checked?: boolean;
   onSelect: () => void;
 }
 
@@ -130,7 +134,9 @@ export function Menu({ items, align = 'start', trigger }: MenuProps) {
               {it.separatorBefore ? <hr className="dx-menu__sep" /> : null}
               <button
                 type="button"
-                role="menuitem"
+                role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={it.checked}
+                lang={it.lang}
                 className="dx-menu__item"
                 data-testid={it.testId}
                 data-tone={it.tone}

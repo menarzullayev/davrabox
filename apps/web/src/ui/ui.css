@@ -440,6 +440,10 @@
   table:where(.data) td .dx-badge { white-space: normal; overflow-wrap: normal; text-align: left; }
   table:where(.data) td.actions button + button { margin-left: var(--space-2); }
 
+  /* Language button: always the 44px touch size, also with a mouse. */
+  .dx-langmenu { --btn-h: var(--target-coarse); min-width: var(--target-coarse); }
+  .dx-menu__item[aria-checked='true'] { color: var(--accent); font-weight: var(--weight-semibold); }
+
   /* ---- Popover and Menu ------------------------------------------------------------------------------------ */
   .dx-popover {
     position: fixed;

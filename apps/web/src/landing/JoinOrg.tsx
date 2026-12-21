@@ -3,7 +3,7 @@ import { AppearanceControls } from '../home/AppearanceControls';
 import { send } from '../http';
 import { tx } from '../home/text';
 import type { Key } from '../i18n';
-import { Alert, Button, Logo, Spinner, TextField } from '../ui';
+import { Alert, Button, LanguageMenu, Logo, Spinner, TextField } from '../ui';
 import { weakPassword } from './passwordRules';
 import { usePrefs } from './usePrefs';
 import './landing.css';
@@ -201,6 +201,7 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
             <Logo height={30} />
           </a>
           <span className="ln-spacer" />
+          <LanguageMenu lang={lang} onLang={setLang} />
           <AppearanceControls lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
         </div>
       </header>
