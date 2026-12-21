@@ -109,7 +109,8 @@ function RequestLine({ r, lang, children }: { r: HrRequest; lang: Lang; children
   const what = r.type === 'correction' ? fill(t(lang, 'hrCorrectionOf'), { kind: t(lang, r.correctionKind === 'in' ? 'hrKindIn' : 'hrKindOut'), at: dateTime(r.from, lang) }) : `${r.absenceName ?? ''}, ${day(r.from, lang)} – ${day(r.to, lang)}`;
   return (
     <li data-testid="hr-request">
-      <strong>{r.employee.name}</strong>: {what} <Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge>
+      <strong>{r.employee.name}</strong><span className="dx-sr-only">: </span>
+      <span>{what} <Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge></span>
       {r.reason && <p className="muted">{r.reason}</p>}
       {r.note && <p className="muted">{r.note}</p>}
       {r.type === 'absence' && <RequestBalanceNote r={r} lang={lang} />}
@@ -275,7 +276,8 @@ export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }
           <ul className="hr-list">
             {v.departments.map((d) => (
               <li key={d.departmentId ?? 'none'}>
-                <strong>{d.name ?? t(lang, 'hrNoDepartment')}</strong>: {COUNTS.map(([k, label]) => `${t(lang, label)} ${d[k]}`).join(', ')}
+                <strong>{d.name ?? t(lang, 'hrNoDepartment')}</strong><span className="dx-sr-only">: </span>
+                <span>{COUNTS.map(([k, label]) => `${t(lang, label)} ${d[k]}`).join(', ')}</span>
               </li>
             ))}
           </ul>

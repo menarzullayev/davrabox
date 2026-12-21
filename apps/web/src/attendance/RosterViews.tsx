@@ -538,7 +538,8 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
       <ul className="hr-list">
         {list.data?.items.map((x) => (
           <li key={x.id} data-testid="shift-type">
-            <strong>{x.name}</strong> {x.start}–{x.end}, {x.breakMinutes}/{x.graceMinutes}{' '}
+            <strong>{x.name}</strong>
+            <span>{x.start}–{x.end}, {x.breakMinutes}/{x.graceMinutes}</span>
             <ActionBar context="row" align="start">
               <Button variant="secondary" size="sm" onClick={() => setForm({ id: x.id, name: x.name, start: x.start, end: x.end, breakMinutes: x.breakMinutes, graceMinutes: x.graceMinutes })}>{t(lang, 'roEdit')}</Button>
               <Button variant="secondary" size="sm" onClick={() => void remove(x.id)}>{t(lang, 'roDelete')}</Button>
@@ -594,7 +595,8 @@ function PatternsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
       <ul className="hr-list">
         {list.data?.items.map((p) => (
           <li key={p.id} data-testid="shift-pattern">
-            <strong>{p.name}</strong>: {p.days.map(typeName).join(', ')}{' '}
+            <strong>{p.name}</strong><span className="dx-sr-only">: </span>
+            <span>{p.days.map(typeName).join(', ')}</span>
             <ActionBar context="row" align="start">
               <Button variant="secondary" size="sm" onClick={() => setForm({ id: p.id, name: p.name, days: p.days })}>{t(lang, 'roEdit')}</Button>
               <Button variant="secondary" size="sm" onClick={() => void remove(p.id)}>{t(lang, 'roDelete')}</Button>
@@ -659,7 +661,7 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
       <ul className="hr-list">
         {list.data?.items.map((h) => (
           <li key={h.id} data-testid="holiday">
-            {day(h.day, lang)}: {h.name} <Badge tone="accent">{t(lang, HOLIDAY[h.kind])}</Badge>{' '}
+            <span>{day(h.day, lang)}: {h.name} <Badge tone="accent">{t(lang, HOLIDAY[h.kind])}</Badge></span>
             <ActionBar context="row" align="start">
               <Button variant="secondary" size="sm" onClick={() => setForm({ id: h.id, day: h.day, name: h.name, kind: h.kind })}>{t(lang, 'roEdit')}</Button>
               <Button variant="secondary" size="sm" onClick={() => void remove(h)}>{t(lang, 'roDelete')}</Button>
