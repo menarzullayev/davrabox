@@ -8,6 +8,7 @@ import { openCamera, type CameraSession } from '../attendance/camera';
 import { captureSequence } from '../attendance/capture';
 import type { FrameIssue } from '../attendance/face-guide';
 import { Alert, Button, LanguageMenu, Spinner, TextField } from '../ui';
+import { timeText } from '../ui/dates';
 import { createKioskClient, kioskToken, type Candidate, type KioskClient, type KioskInfo, type KioskResult } from './api';
 import './kiosk.css';
 
@@ -34,7 +35,7 @@ const KIOSK_ERR: Record<string, Key> = {
 
 const codeOf = (e: unknown) => (e instanceof ApiError ? (e.code ?? (typeof e.extra?.['code'] === 'string' ? (e.extra['code'] as string) : '')) : '');
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
-const fmtTime = (iso: string, lang: Lang) => new Date(iso).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+const fmtTime = (iso: string, lang: Lang) => timeText(lang, new Date(iso));
 
 type Screen =
   | { k: 'boot' }

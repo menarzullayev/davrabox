@@ -3,6 +3,7 @@ import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { mediaErrorText } from '../platform/capacitor';
 import { ActionBar, Alert, Button } from '../ui';
+import { timeText } from '../ui/dates';
 import type { CheckKind, CheckinClient, CheckinMe, CheckinResult } from './api';
 import { openCamera, type CameraSession } from './camera';
 import { captureSequence, CaptureError } from './capture';
@@ -80,7 +81,7 @@ export function refusalText(lang: Lang, e: unknown): string {
 
 type Phase = 'idle' | 'locating' | 'challenge' | 'camera' | 'capturing' | 'sending';
 const PHASE_TEXT: Partial<Record<Phase, Key>> = { locating: 'chkStepLocating', challenge: 'chkStepChallenge', camera: 'chkStepCamera', sending: 'chkStepSending' };
-const fmtTime = (iso: string, lang: Lang) => new Date(iso).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+const fmtTime = (iso: string, lang: Lang) => timeText(lang, new Date(iso));
 
 /** Today's attendance of the signed-in employee and the one button that checks them in or out. Mounted by the HR tab. */
 export function CheckInPanel({ client, lang, deps = realDeps }: { client: CheckinClient; lang: Lang; deps?: CheckinDeps }) {

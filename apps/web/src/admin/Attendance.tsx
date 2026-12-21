@@ -7,6 +7,7 @@ import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
 import { saveBlob } from './download';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
+import { dateText } from '../ui/dates';
 
 const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'balances', 'managers', 'settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -601,7 +602,7 @@ function Kiosks() {
     }
   };
   const d = list.data;
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(lang) : t(lang, 'attKioskNever'));
+  const when = (iso: string | null) => (iso ? dateText(lang, new Date(iso), { time: true }) : t(lang, 'attKioskNever'));
   return (
     <div className="adm-stack">
       <p className="muted">{t(lang, 'attKiosksLead')}</p>

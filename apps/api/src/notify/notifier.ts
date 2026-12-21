@@ -39,6 +39,11 @@ interface Recipient {
   lang: Lang;
 }
 
+/** The mail language of a person: their saved language, Uzbek when they have none (owner decision 186). */
+export function recipientLang(saved: string | null): 'uz' | 'ru' | 'en' {
+  return saved === 'ru' || saved === 'en' ? saved : 'uz';
+}
+
 /**
  * Email notifications of "My settings" (decision 2: lobby, cancelled meeting, sign-in from a new device). Each goes only to
  * people whose effective setting is on. Never throws: a mail problem must not break a join or a sign-in.
@@ -70,7 +75,7 @@ export class Notifier {
       if (!x.email || !/@/.test(x.email)) continue;
       const eff = await this.settings.effectiveIn(c, x.id);
       if (setting && eff[setting] !== true) continue;
-      out.push({ id: x.id, email: x.email, lang: x.lang === 'uz' || x.lang === 'ru' ? x.lang : 'en' });
+      out.push({ id: x.id, email: x.email, lang: recipientLang(x.lang) });
     }
     return out;
   }

@@ -3,6 +3,8 @@
 
 export const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'] as const;
 /** Indexed like Date#getDay (Sunday first). */
+/** Abbreviations for tables and narrow places ("21-dek"). */
+export const UZ_MONTHS_SHORT = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'] as const;
 export const UZ_WEEKDAYS = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'] as const;
 export const UZ_WEEKDAYS_SHORT = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'] as const;
 
@@ -18,6 +20,8 @@ export interface DateTextOptions {
   shortYear?: boolean;
   /** Format in this IANA zone (the profile's choice); the device zone when absent. */
   timeZone?: string;
+  /** Abbreviated month ("21-dek" in Uzbek, "Dec 21" elsewhere). */
+  short?: boolean;
 }
 
 /** The date's calendar fields in `timeZone` (or the device zone). */
@@ -34,7 +38,7 @@ export function dateText(lang: string, d: Date, o: DateTextOptions = {}): string
   const showYear = !o.shortYear || fields(d, o.timeZone).y !== fields(new Date(), o.timeZone).y;
   if (isUz(lang)) {
     const f = fields(d, o.timeZone);
-    let s = `${f.d}-${UZ_MONTHS[f.m - 1]}`;
+    let s = `${f.d}-${o.short ? UZ_MONTHS_SHORT[f.m - 1] : UZ_MONTHS[f.m - 1]}`;
     if (showYear) s += ` ${f.y}`;
     if (o.weekday) s = `${UZ_WEEKDAYS[f.wd]}, ${s}`;
     if (o.time) s += `, ${pad(f.h)}:${pad(f.min)}`;
@@ -52,6 +56,12 @@ export function dateText(lang: string, d: Date, o: DateTextOptions = {}): string
   } catch {
     return d.toISOString().slice(0, o.time ? 16 : 10).replace('T', ' ');
   }
+}
+
+/** 24-hour "18:05" in every language (the clock is not translated). */
+export function timeText(_lang: string, d: Date, o: { timeZone?: string } = {}): string {
+  const f = fields(d, o.timeZone);
+  return `${pad(f.h)}:${pad(f.min)}`;
 }
 
 /** "noyabr 2026" / "ноябрь 2026 г." / "November 2026" (calendar headers). */
