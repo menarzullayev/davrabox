@@ -86,13 +86,13 @@
 })();
 
 // One sign-in window (owner decision 2026-12-21): the app no longer shows a screen of its own before this page, so the two
-// links it had live here, under the form: "Sign up" (opens a new organisation; employees are added by their admin, so there is
-// no self-registration in this realm) and the way back to the home page. Same origin as the app, so plain relative links.
+// links it had live here, under the form: "Sign up" (opens a personal account, owner decision 2026-12-22; organisations and
+// their employees are created by the platform and organisation administrators, so there is no self-registration in this realm) and the way back to the home page. Same origin as the app, so plain relative links.
 (function () {
   var T = {
-    uz: { ask: 'Hisobingiz yo‘qmi?', signup: 'Ro‘yxatdan o‘tish', hint: 'Yangi tashkilot ochiladi. Xodimlarni tashkilot admini qo‘shadi.', home: 'Bosh sahifa' },
-    ru: { ask: 'Нет учётной записи?', signup: 'Зарегистрироваться', hint: 'Создаётся новая организация. Сотрудников добавляет администратор организации.', home: 'Главная' },
-    en: { ask: 'No account yet?', signup: 'Sign up', hint: 'This creates a new organisation. Employees are added by the organisation admin.', home: 'Home page' }
+    uz: { ask: 'Hisobingiz yo‘qmi?', signup: 'Ro‘yxatdan o‘tish', hint: 'Shaxsiy hisob ochiladi. Tashkilot xodimlarini ularning administratori qo‘shadi.', home: 'Bosh sahifa' },
+    ru: { ask: 'Нет учётной записи?', signup: 'Зарегистрироваться', hint: 'Создаётся личная учётная запись. Сотрудников организации добавляет её администратор.', home: 'Главная' },
+    en: { ask: 'No account yet?', signup: 'Sign up', hint: 'This creates a personal account. Employees of an organisation are added by its administrator.', home: 'Home page' }
   };
   function init() {
     if (document.querySelector('.dx-kc-home')) return;

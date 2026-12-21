@@ -252,8 +252,12 @@ describe('retention', () => {
   });
   it('retires the slug for good: it is never reused and provision_user will not re-create the organization', async () => {
     const retired = slugs.old;
-    // the purge test above already removed it; a new sign-up with the same name gets a different slug
-    const created = await pool.query('SELECT slug FROM create_trial_org($1, $2, $3, $4, 7, 10, 30)', [retired, 'Same name again', `hash2-${sfx}`, 'iphash']);
+    // the purge test above already removed it; a new organisation (or personal workspace) with the same name gets a different slug
+    const created = await pool.query('SELECT slug FROM create_platform_org($1, $2)', [retired, 'Same name again']);
+    const personal = await pool.query('SELECT slug FROM create_personal_workspace($1, $2, $3, $4, 10, 30)', [retired, 'Same name again', `hash3-${sfx}`, 'iphash']);
+    expect(personal.rows[0].slug).not.toBe(retired);
+    await owner.query('DELETE FROM organizations WHERE slug = $1', [personal.rows[0].slug]);
+    await owner.query('DELETE FROM trial_signups WHERE email_hash = $1', [`hash3-${sfx}`]);
     expect(created.rows[0].slug).not.toBe(retired);
     await owner.query('DELETE FROM organizations WHERE slug = $1', [created.rows[0].slug]);
     await owner.query('DELETE FROM trial_signups WHERE email_hash = $1', [`hash2-${sfx}`]);

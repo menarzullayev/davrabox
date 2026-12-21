@@ -1,3 +1,4 @@
+import { saUz } from './superadmin/i18n-superadmin';
 import { lrecUz } from './call/local-recording/i18n-localrec';
 import { adminUz } from './admin/i18n-admin';
 import { homeUz } from './home/i18n-home';
@@ -152,6 +153,7 @@ const uz = {
   ...kioUz,
   ...calUz,
   ...platformUz,
+  ...saUz,
   ...e2eeUz,
   ...privacyUz,
 } as const;

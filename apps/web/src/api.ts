@@ -55,6 +55,28 @@ export interface JoinedResult {
   requestId?: string;
 }
 /** One organisation of the signed-in account (multi-organisation accounts): `active` is the one this request worked in. */
+/** An organisation as the platform console lists it (owner decision 2026-12-22: only the super admin creates them). */
+export interface PlatformOrg {
+  id: string;
+  slug: string;
+  name: string;
+  createdAt: string;
+  suspended: boolean;
+  suspendedAt: string | null;
+  members: number;
+  admins: number;
+}
+export interface PlatformOrgDetail extends PlatformOrg {
+  adminList: Array<{ name: string; email: string; owner: boolean; disabled: boolean }>;
+}
+export interface NewPlatformOrg {
+  name: string;
+  adminName: string;
+  adminEmail: string;
+  adminPassword: string;
+  lang?: 'uz' | 'ru' | 'en';
+}
+
 export interface OrgMembership {
   orgId: string;
   slug: string;
@@ -311,6 +333,12 @@ export const api = {
   guestJoin: (code: string, name: string, passcode?: string, acceptDisclaimer?: boolean) =>
     guestCall<GuestJoinResult>(`/v1/guest/meetings/${enc(code)}/join`, { method: 'POST', body: { name, ...(passcode ? { passcode } : {}), ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) } }),
   orgs: (token: string) => call<{ items: OrgMembership[] }>(token, '/v1/me/orgs'),
+  // The platform console (super admin only; the API answers 403 to everybody else).
+  platformMe: (token: string) => call<{ owner: boolean }>(token, '/v1/platform/me'),
+  platformOrgs: (token: string) => call<{ items: PlatformOrg[] }>(token, '/v1/platform/orgs'),
+  platformOrg: (token: string, id: string) => call<PlatformOrgDetail>(token, `/v1/platform/orgs/${enc(id)}`),
+  platformCreateOrg: (token: string, body: NewPlatformOrg) => call<PlatformOrg>(token, '/v1/platform/orgs', { method: 'POST', body }),
+  platformUpdateOrg: (token: string, id: string, patch: { name?: string; suspended?: boolean }) => call<PlatformOrg>(token, `/v1/platform/orgs/${enc(id)}`, { method: 'PATCH', body: patch }),
   historyAdd: (token: string, code: string, body: HistoryInput) => call<{ id: string }>(token, `/v1/meetings/${enc(code)}/history`, { method: 'POST', body }),
   historyList: (token: string, code: string) => call<{ items: HistoryItem[] }>(token, `/v1/meetings/${enc(code)}/history`),
   guestHistoryAdd: (guestToken: string, body: HistoryInput) => guestCall<{ id: string }>('/v1/guest/history', { method: 'POST', body, bearer: guestToken }),

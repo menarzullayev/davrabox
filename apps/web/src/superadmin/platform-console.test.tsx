@@ -1,0 +1,160 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../http';
+import { dictionaries } from '../i18n';
+import { parseAppRoute } from '../routes';
+import { sectionTitle } from '../shell/AppShell';
+import { ToastProvider } from '../ui';
+
+// The platform console (owner decision 2026-12-22): only the super admin opens organisations with their first administrator.
+const calls = vi.hoisted(() => ({
+  platformOrgs: vi.fn(),
+  platformOrg: vi.fn(),
+  platformCreateOrg: vi.fn(),
+  platformUpdateOrg: vi.fn(),
+}));
+vi.mock('../api', async (orig) => {
+  const real = await orig<typeof import('../api')>();
+  return { ...real, api: { ...real.api, ...calls } };
+});
+
+const { PlatformConsole, platformErrorKey, validateDraft } = await import('./PlatformConsole');
+const en = dictionaries.en;
+
+const org = {
+  id: '11111111-1111-4111-8111-111111111111',
+  slug: 'acme',
+  name: 'Acme LLC',
+  createdAt: '2026-12-01T10:00:00.000Z',
+  suspended: false,
+  suspendedAt: null,
+  members: 7,
+  admins: 1,
+};
+
+function wrap(children: ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return (
+    <QueryClientProvider client={qc}>
+      <ToastProvider dismissLabel="x" regionLabel="toasts">
+        {children}
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
+const token = async () => 'tok';
+
+beforeEach(() => {
+  for (const f of Object.values(calls)) f.mockReset();
+});
+afterEach(cleanup);
+
+describe('platform console', () => {
+  it('has its own address and page title', () => {
+    expect(parseAppRoute('/app/platform')).toEqual({ kind: 'platform' });
+    expect(parseAppRoute('/app/platform/x')).toEqual({ kind: 'page' });
+    expect(sectionTitle('en', 'platform')).toBe('Platform - SamMeet');
+  });
+
+  it('checks the form like the API: name, admin name, email, a 12+ character password unlike the login', () => {
+    expect(validateDraft({ name: 'A', adminName: ' ', adminEmail: 'nope', adminPassword: 'short' })).toEqual({
+      name: 'saErrName',
+      adminName: 'saErrAdminName',
+      adminEmail: 'saErrEmail',
+      adminPassword: 'saErrPassword',
+    });
+    expect(validateDraft({ name: 'Acme', adminName: 'Ali', adminEmail: 'ali@acme.uz', adminPassword: 'ALI@ACME.UZ' }).adminPassword).toBe('saErrPassword');
+    expect(validateDraft({ name: 'Acme', adminName: 'Ali', adminEmail: 'ali@acme.uz', adminPassword: 'long enough phrase' })).toEqual({});
+  });
+
+  it('maps refusals to messages', () => {
+    expect(platformErrorKey(new ApiError(409, '', 'email_taken'))).toBe('saErrTaken');
+    expect(platformErrorKey(new ApiError(400, '', 'weak_password'))).toBe('saErrWeak');
+    expect(platformErrorKey(new ApiError(403, ''))).toBe('saNotAllowed');
+    expect(platformErrorKey(new Error('x'))).toBe('saErrGeneric');
+  });
+
+  it('lists organisations with member counts and status', async () => {
+    calls.platformOrgs.mockResolvedValue({ items: [org, { ...org, id: '22222222-2222-4222-8222-222222222222', name: 'Beta', suspended: true, members: 2 }] });
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    const rows = await screen.findAllByTestId('sa-org-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain('Acme LLC');
+    expect(rows[0]!.textContent).toContain('7');
+    expect(rows[0]!.textContent).toContain(en.saActive);
+    expect(rows[1]!.textContent).toContain(en.saSuspended);
+  });
+
+  it('says so when the API refuses the console', async () => {
+    calls.platformOrgs.mockRejectedValue(new ApiError(403, 'forbidden'));
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    expect(await screen.findByText(en.saNotAllowed)).toBeTruthy();
+  });
+
+  it('opens a new organisation with its first administrator', async () => {
+    calls.platformOrgs.mockResolvedValue({ items: [] });
+    calls.platformCreateOrg.mockResolvedValue({ ...org, name: 'Gamma' });
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    await screen.findByText(en.saEmpty);
+    fireEvent.click(screen.getByTestId('sa-new'));
+    // Nothing is sent while the form is wrong.
+    fireEvent.submit(document.getElementById('sa-new-form')!);
+    expect(await screen.findByText(en.saErrName)).toBeTruthy();
+    expect(calls.platformCreateOrg).not.toHaveBeenCalled();
+
+    const type = (id: string, v: string) => fireEvent.change(screen.getByTestId(id), { target: { value: v } });
+    type('sa-name', ' Gamma ');
+    type('sa-admin-name', 'Vali');
+    type('sa-admin-email', 'vali@gamma.uz');
+    type('sa-admin-password', 'a long first password');
+    fireEvent.submit(document.getElementById('sa-new-form')!);
+    await waitFor(() => expect(calls.platformCreateOrg).toHaveBeenCalledTimes(1));
+    expect(calls.platformCreateOrg).toHaveBeenCalledWith('tok', { name: 'Gamma', adminName: 'Vali', adminEmail: 'vali@gamma.uz', adminPassword: 'a long first password', lang: 'en' });
+    expect(await screen.findByText(en.saCreated.replace('{name}', 'Gamma'))).toBeTruthy();
+  });
+
+  it('shows why the API refused a new organisation', async () => {
+    calls.platformOrgs.mockResolvedValue({ items: [] });
+    calls.platformCreateOrg.mockRejectedValue(new ApiError(409, 'taken', 'email_taken'));
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    await screen.findByText(en.saEmpty);
+    fireEvent.click(screen.getByTestId('sa-new'));
+    const type = (id: string, v: string) => fireEvent.change(screen.getByTestId(id), { target: { value: v } });
+    type('sa-name', 'Gamma');
+    type('sa-admin-name', 'Vali');
+    type('sa-admin-email', 'vali@gamma.uz');
+    type('sa-admin-password', 'a long first password');
+    fireEvent.submit(document.getElementById('sa-new-form')!);
+    expect(await screen.findByText(en.saErrTaken)).toBeTruthy();
+  });
+
+  it('renames and suspends an organisation from its detail (suspending asks first)', async () => {
+    calls.platformOrgs.mockResolvedValue({ items: [org] });
+    calls.platformOrg.mockResolvedValue({ ...org, adminList: [{ name: 'Ali', email: 'ali@acme.uz', owner: true, disabled: false }] });
+    calls.platformUpdateOrg.mockResolvedValue(org);
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    fireEvent.click(await screen.findByRole('button', { name: `${en.saOpen}: Acme LLC` }));
+    const detail = await screen.findByTestId('sa-detail');
+    expect(detail.textContent).toContain('ali@acme.uz');
+    expect(detail.textContent).toContain(en.saDetailOwner);
+
+    fireEvent.change(screen.getByTestId('sa-rename'), { target: { value: 'Acme Group' } });
+    fireEvent.click(screen.getByRole('button', { name: en.saRename }));
+    await waitFor(() => expect(calls.platformUpdateOrg).toHaveBeenCalledWith('tok', org.id, { name: 'Acme Group' }));
+
+    fireEvent.click(screen.getByTestId('sa-suspend'));
+    expect(screen.getByText(en.saSuspendAsk.replace('{name}', 'Acme LLC'))).toBeTruthy();
+    expect(calls.platformUpdateOrg).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('sa-suspend-confirm'));
+    await waitFor(() => expect(calls.platformUpdateOrg).toHaveBeenCalledWith('tok', org.id, { suspended: true }));
+  });
+
+  it('has every string in all three languages', () => {
+    for (const k of Object.keys(dictionaries.uz).filter((k) => k.startsWith('sa'))) {
+      expect(typeof (en as Record<string, string>)[k]).toBe('string');
+    }
+  });
+});

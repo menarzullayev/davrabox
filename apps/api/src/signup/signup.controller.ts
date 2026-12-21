@@ -120,10 +120,14 @@ export class OrgSetupController {
     return this.ensure(req, body, res);
   }
 
-  /** The former "set up your organisation" call (old cached pages): it now opens the personal workspace too. */
+  /**
+   * The former self-serve "set up your organisation" call. Organisations are opened only by the platform administrator
+   * (/v1/platform/orgs, migration 049): this answers 410 and creates nothing.
+   */
   @Post('organization')
-  async organization(@Req() req: Req, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    return this.ensure(req, body, res);
+  organization(@Res({ passthrough: true }) res: Response): never {
+    res.setHeader('Cache-Control', 'no-store');
+    throw new HttpException({ statusCode: 410, code: 'gone', message: 'organisations are created by the platform administrator' }, 410);
   }
 
   private async ensure(req: Req, body: unknown, res: Response) {

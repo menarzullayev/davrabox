@@ -34,6 +34,8 @@ export interface NewOrgAdmin {
   locale?: 'uz' | 'ru' | 'en';
   /** Default org_admin. A personal account (migration 049) is a plain member of its own personal workspace. */
   role?: OrgRole;
+  /** Handed over by someone else (the platform administrator): the person must choose their own at first sign-in. */
+  temporary?: boolean;
 }
 
 /** Removes the identity-provider users of a purged organization (personal data must not outlive the trial). */
@@ -375,7 +377,8 @@ export class KeycloakAdmin implements IdentityAdmin, EmployeeIdentity, SignupIde
       enabled: true,
       emailVerified: false, // verified later through the link the product sends (nothing is blocked meanwhile)
       attributes: { org_slug: [u.orgSlug], ...(u.locale ? { locale: [u.locale] } : {}) },
-      credentials: [{ type: 'password', value: u.password, temporary: false }],
+      ...(u.temporary ? { requiredActions: ['UPDATE_PASSWORD'] } : {}),
+      credentials: [{ type: 'password', value: u.password, temporary: u.temporary === true }],
     });
     if (res.status === 409) throw new IdentityAdminError(409, 'a user with this email already exists');
     if (res.status === 400) throw new IdentityAdminError(400, 'identity provider rejected the user data');
