@@ -3,4 +3,12 @@
   .hr-view { min-width: 0; overflow-wrap: anywhere; }
   .hr-view .dx-badge { white-space: normal; }
   .hr-scroll { max-width: 100%; overflow-x: auto; }
+  /* Request, swap, shift and balance lines: one card per line, the line's own actions below the text. */
+  .hr-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .hr-list > li { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+  .hr-list > li > :is(p, label, .dx-field) { margin: 0; }
+  .hr-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-3); margin: 0; }
+  .hr-stats > div { padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+  .hr-stats dt { color: var(--text-muted); font-size: var(--text-sm); }
+  .hr-stats dd { margin: var(--space-1) 0 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
 }

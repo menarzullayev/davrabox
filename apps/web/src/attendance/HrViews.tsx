@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
+import { ActionBar, Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
 import './attendance.css';
@@ -184,7 +184,9 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
           </>
         )}
         <TextField label={t(lang, 'hrReqReason')} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="hr-reason" />
-        <Button type="submit" variant="primary" loading={busy} disabled={busy || !ready} data-testid="hr-send">{t(lang, 'hrReqSend')}</Button>
+        <ActionBar>
+          <Button type="submit" variant="primary" loading={busy} disabled={busy || !ready} data-testid="hr-send">{t(lang, 'hrReqSend')}</Button>
+        </ActionBar>
       </form>
       <div role="status">
         {result === 'sent' && <Alert tone="success">{t(lang, 'hrReqSent')}</Alert>}
@@ -194,7 +196,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
       {list.data && mine.length === 0 && <p className="muted">{t(lang, 'hrNoRequests')}</p>}
       {mine.length > 0 && (
-        <ul>
+        <ul className="hr-list">
           {mine.map((r) => (
             <RequestLine key={r.id} r={r} lang={lang} />
           ))}
@@ -229,12 +231,14 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
       </div>
       {list.data && items.length === 0 && <p className="muted">{t(lang, 'hrNoApprovals')}</p>}
       {items.length > 0 && (
-        <ul>
+        <ul className="hr-list">
           {items.map((r) => (
             <RequestLine key={r.id} r={r} lang={lang}>
               <TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
-              <Button variant="primary" onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
-              <Button variant="secondary" onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
+              <ActionBar align="start">
+                <Button variant="secondary" onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
+                <Button variant="primary" onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
+              </ActionBar>
             </RequestLine>
           ))}
         </ul>
@@ -253,11 +257,13 @@ export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }
   return (
     <section aria-labelledby="hr-today" className="adm-stack hr-view">
       <h3 id="hr-today">{t(lang, 'hrToday')}{v ? `, ${day(v.date, lang)}` : ''}</h3>
-      <Button variant="secondary" onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
+      <ActionBar context="header" align="start">
+        <Button variant="secondary" onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
+      </ActionBar>
       <Loading lang={lang} failed={today.failed} ready={v !== null} />
       {v && (
         <>
-          <dl data-testid="hr-totals">
+          <dl className="hr-stats" data-testid="hr-totals">
             {COUNTS.map(([k, label]) => (
               <div key={k}>
                 <dt>{t(lang, label)}</dt>
@@ -266,7 +272,7 @@ export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }
             ))}
           </dl>
           <h4>{t(lang, 'hrByDepartment')}</h4>
-          <ul>
+          <ul className="hr-list">
             {v.departments.map((d) => (
               <li key={d.departmentId ?? 'none'}>
                 <strong>{d.name ?? t(lang, 'hrNoDepartment')}</strong>: {COUNTS.map(([k, label]) => `${t(lang, label)} ${d[k]}`).join(', ')}

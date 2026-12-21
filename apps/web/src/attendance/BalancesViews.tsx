@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, Button, Select } from '../ui';
+import { ActionBar, Alert, Badge, Button, Select } from '../ui';
 import type { BalanceLine, BalanceType, HrClient, HrRequest, LedgerEntry, MyBalances, TeamBalances } from './hrApi';
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
@@ -124,13 +124,15 @@ export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lan
         <>
           <TypePicker types={types} lang={lang} value={current.typeId} onChange={setTypeId} />
           {r.data.items.length === 0 && <p className="muted">{t(lang, 'balNoTeam')}</p>}
-          <ul>
+          <ul className="hr-list">
             {r.data.items.map((e) => {
               const l = e.balances.find((b) => b.typeId === current.typeId);
               return (
                 <li key={e.employeeId} data-testid="bal-team-row">
-                  <strong>{e.name}</strong>: {t(lang, 'balAvailable')} <Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge>, {t(lang, 'balUsed')} {days(l?.used ?? 0, lang)}, {t(lang, 'balPending')} {days(l?.pending ?? 0, lang)}{' '}
-                  <Button size="sm" variant="secondary" onClick={() => setOpen({ id: e.employeeId, name: e.name })} data-testid="bal-open">{t(lang, 'balHistory')}</Button>
+                  <strong>{e.name}</strong>: {t(lang, 'balAvailable')} <Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge>, {t(lang, 'balUsed')} {days(l?.used ?? 0, lang)}, {t(lang, 'balPending')} {days(l?.pending ?? 0, lang)}
+                  <ActionBar context="row" align="start">
+                    <Button size="sm" variant="secondary" onClick={() => setOpen({ id: e.employeeId, name: e.name })} data-testid="bal-open">{t(lang, 'balHistory')}</Button>
+                  </ActionBar>
                 </li>
               );
             })}
