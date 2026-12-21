@@ -1,0 +1,17 @@
+/*
+ * Roster grids on the attendance (HR) tab. They render under `main.home`, not under `.adm`, so the rules live here.
+ * Each grid scrolls inside its own box: the page never gets wider than the window, and the employee column stays in view.
+ * Lives in the `dx` layer; only design tokens are used.
+ */
+@layer dx {
+  .ro-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; }
+  .ro-scroll, .ro-wrap { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
+  .ro-scroll { border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
+  .ro-scroll:focus-visible { outline: var(--space-1) solid var(--accent); outline-offset: var(--space-1); }
+  table.ro-grid { min-inline-size: 0; inline-size: max-content; border-collapse: collapse; font-size: var(--text-sm); }
+  table.ro-grid th, table.ro-grid td { min-inline-size: 0; padding: var(--space-1) var(--space-2); text-align: center; white-space: nowrap; }
+  table.ro-grid th[scope="row"] { position: sticky; inset-inline-start: 0; z-index: 1; text-align: start; background: var(--surface-2); }
+  .ro-cell { min-inline-size: 3.5rem; }
+  .ro-off { color: var(--text-muted); }
+  .ro-holiday { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+}

@@ -4,6 +4,7 @@ import { t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, Button, Dialog, Select, TextField, type Tone } from '../ui';
 import type { Holiday, HolidayKind, HrClient, ImportResult, PlanDay, RosterEmployee, ShiftPattern, ShiftSettings, ShiftType, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
+import './roster.css';
 
 const monthDates = (month: string): string[] => {
   const n = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
@@ -292,27 +293,29 @@ export function MyRoster({ client, lang }: { client: HrClient; lang: Lang }) {
       <TextField label={t(lang, 'hrMonth')} type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="my-roster-month" />
       <Loading lang={lang} failed={plan.failed} ready={plan.data !== null} />
       {plan.data && (
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">{t(lang, 'hrColDate')}</th>
-              <th scope="col">{t(lang, 'roColPlan')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plan.data.days.map((p) => (
-              <tr key={p.date} data-testid="my-roster-day">
-                <th scope="row">{day(p.date, lang)}</th>
-                <td>
-                  {p.source === 'override' || p.source === 'pattern' || p.source === 'weekly' ? planText(p, lang) : t(lang, 'roNoPlan')}
-                  {p.shiftName && p.start && p.end ? `, ${time(p.start, lang)}–${time(p.end, lang)}` : ''}
-                  {p.isNight && <Badge>{t(lang, 'roNightBadge')}</Badge>}
-                  {p.holidayKind && <Badge tone="accent">{t(lang, HOLIDAY[p.holidayKind])}</Badge>}
-                </td>
+        <div className="ro-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th scope="col">{t(lang, 'hrColDate')}</th>
+                <th scope="col">{t(lang, 'roColPlan')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {plan.data.days.map((p) => (
+                <tr key={p.date} data-testid="my-roster-day">
+                  <th scope="row">{day(p.date, lang)}</th>
+                  <td>
+                    {p.source === 'override' || p.source === 'pattern' || p.source === 'weekly' ? planText(p, lang) : t(lang, 'roNoPlan')}
+                    {p.shiftName && p.start && p.end ? `, ${time(p.start, lang)}–${time(p.end, lang)}` : ''}
+                    {p.isNight && <Badge>{t(lang, 'roNightBadge')}</Badge>}
+                    {p.holidayKind && <Badge tone="accent">{t(lang, HOLIDAY[p.holidayKind])}</Badge>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
