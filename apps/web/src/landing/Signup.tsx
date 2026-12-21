@@ -3,7 +3,7 @@ import { send } from '../http';
 import { tx } from '../home/text';
 import { AppearanceControls } from '../home/AppearanceControls';
 import type { Key, Lang } from '../i18n';
-import { Alert, Button, IconBook, IconCheck, IconClock, IconGlobe, IconLock, IconShieldCheck, IconUsers, Logo, Spinner, TextField } from '../ui';
+import { Alert, Button, IconBook, IconCheck, IconClock, IconGlobe, IconLock, IconShieldCheck, IconUsers, LanguageMenu, Logo, Spinner, TextField } from '../ui';
 import { solveInWorker, solveWithTimeout, SolveTimeoutError, type AltchaChallenge, type Solver } from './altcha';
 import { usePrefs } from './usePrefs';
 import { weakPassword } from './passwordRules';
@@ -164,6 +164,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
             <Logo height={30} />
           </a>
           <span className="ln-spacer" />
+          <LanguageMenu lang={lang} onLang={setLang} />
           <AppearanceControls lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
         </div>
       </header>

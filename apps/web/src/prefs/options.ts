@@ -10,8 +10,8 @@ export type ThemeChoice = 'dark' | 'light';
 
 export const LANGS: ReadonlyArray<{ id: Lang; short: string; name: string }> = [
   { id: 'uz', short: 'UZ', name: 'O‘zbekcha' },
-  { id: 'ru', short: 'RU', name: 'Русский' },
   { id: 'en', short: 'EN', name: 'English' },
+  { id: 'ru', short: 'RU', name: 'Русский' },
 ];
 export const THEMES: readonly ThemeChoice[] = ['dark', 'light'];
 /** Every style and density the design tokens define (the one list); the person's organisation may allow fewer. */

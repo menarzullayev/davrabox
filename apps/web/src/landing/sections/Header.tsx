@@ -1,7 +1,7 @@
 import { tx } from '../../home/text';
 import { AppearanceControls } from '../../home/AppearanceControls';
 import type { Lang } from '../../i18n';
-import { Logo, type ThemeChoice } from '../../ui';
+import { LanguageMenu, Logo, type ThemeChoice } from '../../ui';
 import { ButtonLink } from '../../ui/ButtonLink';
 import { hasLiveSession } from '../session';
 import { MegaMenu, MenuSheet } from './MegaMenu';
@@ -25,6 +25,7 @@ export function Header({ lang, onLang, theme, onTheme }: HeaderProps) {
         </a>
         <MegaMenu lang={lang} />
         <span className="ln-spacer" />
+        <LanguageMenu lang={lang} onLang={onLang} />
         <AppearanceControls lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
         {signedIn ? (
           <ButtonLink href="/app" variant="primary" data-testid="open-app">

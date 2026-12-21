@@ -10,6 +10,7 @@ export { Badge, Kbd, type BadgeProps, type Tone } from './Badge';
 export { Tooltip, type TooltipProps } from './Tooltip';
 export { Dialog, type DialogProps } from './Dialog';
 export { Popover, computePlacement, useEscapeLayer, type PopoverProps, type PopoverAlign } from './Popover';
+export { LanguageMenu, type LanguageMenuProps } from './LanguageMenu';
 export { Menu, nextEnabled, type MenuItem, type MenuProps, type MenuTriggerProps } from './Menu';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { Segmented, type SegmentedOption } from './Segmented';

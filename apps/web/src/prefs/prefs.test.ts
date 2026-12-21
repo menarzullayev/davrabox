@@ -18,7 +18,7 @@ afterEach(reset);
 
 describe('options: the one list of choices', () => {
   it('lists the three languages once, with a short code and a name', () => {
-    expect(LANGS.map((l) => l.id)).toEqual(['uz', 'ru', 'en']);
+    expect(LANGS.map((l) => l.id)).toEqual(['uz', 'en', 'ru']);
     for (const l of LANGS) expect(l.short).toBe(l.id.toUpperCase());
   });
   it('validators accept only listed values', () => {
