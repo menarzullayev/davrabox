@@ -249,18 +249,29 @@ describe('Privacy section of the admin console', () => {
 });
 
 describe('PrivacyPage: Back button', () => {
-  it('goes back in the history when there is one, and to the application when the page was opened directly', () => {
+  it('goes back only to a page of this site, otherwise to the application', () => {
     const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
+    const origin = window.location.origin;
+    vi.stubGlobal('location', { ...window.location, origin, assign });
+    const setReferrer = (v: string) => Object.defineProperty(document, 'referrer', { value: v, configurable: true });
     render(<PrivacyPage kind="privacy" initialLang="en" />);
     Object.defineProperty(history, 'length', { value: 3, configurable: true });
+    setReferrer(`${origin}/app`);
     fireEvent.click(screen.getByTestId('legal-back'));
     expect(back).toHaveBeenCalledTimes(1);
     expect(assign).not.toHaveBeenCalled();
+    // Came from another site: history has entries, but going back would leave SamMeet.
+    setReferrer('https://example.com/page');
+    fireEvent.click(screen.getByTestId('legal-back'));
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith('/app');
+    // Opened directly.
+    setReferrer('');
     Object.defineProperty(history, 'length', { value: 1, configurable: true });
     fireEvent.click(screen.getByTestId('legal-back'));
-    expect(assign).toHaveBeenCalledWith('/app');
+    expect(assign).toHaveBeenCalledTimes(2);
+    setReferrer('');
     vi.unstubAllGlobals();
     back.mockRestore();
   });

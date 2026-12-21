@@ -30,6 +30,8 @@ export const calUz = {
   calBadAttendees: 'Elektron pochta manzillari noto‘g‘ri yoki 50 tadan ko‘p.',
   calTooMany: 'So‘rovlar ko‘p, bir daqiqadan keyin qayta urining.',
   calFailed: 'Tadbir yaratib bo‘lmadi. Keyinroq qayta urining.',
+  calLoadFailed: 'Kalendar holatini yuklab bo‘lmadi.',
+  calRetry: 'Qayta urinish',
   calReturnConnected: 'Kalendar ulandi',
   calReturnDenied: 'Kalendarga ruxsat berilmadi',
   calReturnError: 'Kalendarni ulab bo‘lmadi',

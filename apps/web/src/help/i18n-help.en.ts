@@ -15,7 +15,7 @@ export const helpEn: Record<HelpKey, string> = {
   hpFaqTitle: 'Frequently asked questions',
   hpContactTitle: 'Did not find the answer?',
   hpContactText: 'Ask the help assistant or write to us. If you use an organisation account, ask your administrator first.',
-  hpContactMail: 'Write to hello@davrabox.uz',
+  hpContactMail: 'Write to {email}',
   hpStep: 'Step {n}',
 
   asOpen: 'Ask the assistant',

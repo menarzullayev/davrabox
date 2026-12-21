@@ -99,6 +99,27 @@ describe('AddToCalendarDialog', () => {
     fireEvent.click(screen.getByTestId('cal-create'));
     await waitFor(() => expect(api.createEvent).toHaveBeenCalled());
     expect(screen.queryByTestId('cal-event-link')).toBeNull();
+    // ...and says it failed, so Create is not silently pressed again (a duplicate event).
+    expect((await screen.findByTestId('cal-error')).textContent).toContain(dictionaries.en.calFailed);
+  });
+
+  it('a failed status load says so (not "could not be created") and retries on request', async () => {
+    const status = vi.fn().mockRejectedValueOnce(new ApiError(500)).mockResolvedValueOnce(both(true, false));
+    const api = fakeApi(both(true, false), { status });
+    renderDialog(api);
+    expect((await screen.findByTestId('cal-load-failed')).textContent).toContain(dictionaries.en.calLoadFailed);
+    fireEvent.click(screen.getByTestId('cal-retry'));
+    expect(await screen.findByTestId('cal-start')).toBeTruthy();
+    expect(status).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a start time in the past before calling the server', async () => {
+    const api = fakeApi(both(true, false));
+    renderDialog(api);
+    setDateTime(await screen.findByTestId('cal-start'), '2026-11-24T09:00');
+    fireEvent.click(screen.getByTestId('cal-create'));
+    expect((await screen.findByTestId('cal-error')).textContent).toContain(dictionaries.en.calBadTime);
+    expect(api.createEvent).not.toHaveBeenCalled();
   });
 
   it('disconnect calls the API and returns to the connect state', async () => {

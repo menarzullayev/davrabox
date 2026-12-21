@@ -98,7 +98,9 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   const [preJoin, setPreJoin] = useState(() => !readSkipPreJoin());
   const [camOk, setCamOk] = useState<boolean | null>(null);
   const [micOk, setMicOk] = useState<boolean | null>(null);
-  const [level, setLevel] = useState(0);
+  // The level meter is written straight to the DOM (60 times a second); a state update per frame re-rendered the whole page.
+  const meterRef = useRef<HTMLDivElement | null>(null);
+  const meterBarRef = useRef<HTMLSpanElement | null>(null);
   const [heardMic, setHeardMic] = useState(false);
   const [silent, setSilent] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -113,7 +115,10 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   const [camKey, setCamKey] = useState(0);
   const [checks, setChecks] = useState<Record<CheckId, Result>>(() => Object.fromEntries(CHECKS.map((c) => [c.id, 'pending'])) as Record<CheckId, Result>);
   const [netState, setNetState] = useState<'idle' | 'running' | 'done' | 'failed'>('idle');
-  const [problem, setProblem] = useState<string | null>(null);
+  // Camera and microphone errors are kept apart (the camera opening fine must not wipe the microphone's error) and kept as the
+  // raw error, so the text follows a language change without reopening the devices.
+  const [camErr, setCamErr] = useState<{ e: unknown } | null>(null);
+  const [micErr, setMicErr] = useState<{ e: unknown } | null>(null);
   useEffect(() => holdUpdates(), []);
 
   const refreshDevices = useCallback(async () => setDevices(await listDevices()), []);
@@ -140,12 +145,12 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
         setFacing(s.getVideoTracks()[0]?.getSettings().facingMode);
         if (videoRef.current) videoRef.current.srcObject = s;
         setCamOk(true);
-        setProblem(null);
+        setCamErr(null);
         void refreshDevices(); // labels appear once permission is given
       } catch (e) {
         if (!stop) {
           setCamOk(false);
-          setProblem(mediaErrorText(lang, undefined, e));
+          setCamErr({ e });
           // The choice goes back to the camera that worked, which reopens it (the selection must match the picture).
           if (lastGoodCam.current && lastGoodCam.current !== cam) setCam(lastGoodCam.current);
         }
@@ -154,54 +159,81 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
     return () => {
       stop = true;
     };
-  }, [cam, lang, refreshDevices, camKey]);
+  }, [cam, refreshDevices, camKey]);
 
   // Microphone: a level meter from an analyser; "silent" after a few seconds without any sound.
   useEffect(() => {
     let stop = false;
     let raf = 0;
     let quietSince = performance.now();
+    let src: MediaStreamAudioSourceNode | null = null;
+    let an: AnalyserNode | null = null;
+    let shown = -1;
+    let loud = false;
+    let quiet = false;
+    const show = (pct: number) => {
+      if (pct === shown) return;
+      shown = pct;
+      if (meterBarRef.current) meterBarRef.current.style.inlineSize = `${pct}%`;
+      meterRef.current?.setAttribute('aria-valuenow', String(pct));
+    };
     void (async () => {
+      // Like the camera, the old microphone is released before the new one is requested (one capture device at a time on phones).
+      micStream.current?.getTracks().forEach((x) => x.stop());
+      micStream.current = null;
+      show(0);
       try {
         const s = await navigator.mediaDevices.getUserMedia({ audio: mic ? { deviceId: { exact: mic } } : true });
         if (stop) return s.getTracks().forEach((x) => x.stop());
-        micStream.current?.getTracks().forEach((x) => x.stop());
         micStream.current = s;
         setMicOk(true);
+        setMicErr(null);
         void refreshDevices();
         const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!Ctx) return;
         const ctx = audioCtx.current ?? new Ctx();
         audioCtx.current = ctx;
-        const src = ctx.createMediaStreamSource(s);
-        const an = ctx.createAnalyser();
-        an.fftSize = 512;
-        src.connect(an);
-        const buf = new Uint8Array(an.fftSize);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        src = ctx.createMediaStreamSource(s);
+        an = analyser;
+        src.connect(analyser);
+        const buf = new Uint8Array(analyser.fftSize);
         const tick = () => {
-          an.getByteTimeDomainData(buf);
+          analyser.getByteTimeDomainData(buf);
           const v = rmsLevel(buf);
-          setLevel(v);
+          show(Math.round(v * 100));
+          // State changes only when the answer changes, not every frame.
           if (v > 0.08) {
-            setHeardMic(true);
-            setSilent(false);
             quietSince = performance.now();
-          } else if (performance.now() - quietSince > 6000) setSilent(true);
+            if (!loud || quiet) {
+              loud = true;
+              quiet = false;
+              setHeardMic(true);
+              setSilent(false);
+            }
+          } else if (!quiet && performance.now() - quietSince > 6000) {
+            quiet = true;
+            setSilent(true);
+          }
           raf = requestAnimationFrame(tick);
         };
         tick();
       } catch (e) {
         if (!stop) {
           setMicOk(false);
-          setProblem(mediaErrorText(lang, undefined, e));
+          setMicErr({ e });
         }
       }
     })();
     return () => {
       stop = true;
       cancelAnimationFrame(raf);
+      // The old source and analyser stay attached to the shared AudioContext unless disconnected.
+      src?.disconnect();
+      an?.disconnect();
     };
-  }, [mic, lang, refreshDevices]);
+  }, [mic, refreshDevices]);
 
   // Release everything on leave.
   useEffect(
@@ -297,6 +329,12 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
   const label = (d: MediaDeviceInfo, i: number) => d.label || `${t(lang, d.kind === 'videoinput' ? 'dvCamera' : d.kind === 'audioinput' ? 'dvMic' : 'dvSpeaker')} ${i + 1}`;
   const results = Object.values(checks);
   const allGood = netState === 'done' && results.every((r) => r === 'pass' || r === 'skipped');
+  // After a failed test the rows still "Waiting" say nothing: only the checks that ran are listed.
+  const shownChecks = netState === 'failed' ? CHECKS.filter((c) => checks[c.id] !== 'pending') : CHECKS;
+  const problems = [camErr, micErr]
+    .filter((x): x is { e: unknown } => x !== null)
+    .map((x) => mediaErrorText(lang, undefined, x.e))
+    .filter((m, i, all) => all.indexOf(m) === i);
 
   return (
     <main id="hm-main" className="home hm-main dv-page" tabIndex={-1} data-testid="devices-page">
@@ -310,11 +348,13 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
           </a>
         }
       />
-      {problem ? (
-        <div className="hm-error">
+      {problems.length ? (
+        <div className="hm-error" data-testid="dv-problem">
           <Alert tone="warning">
             <span className="dvp-problem">
-              <span>{problem}</span>
+              {problems.map((m) => (
+                <span key={m}>{m}</span>
+              ))}
               <span>{tx(lang, 'dvPermission')}</span>
             </span>
           </Alert>
@@ -382,8 +422,9 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
             {tx(lang, 'dvMic')}
           </h2>
           <p className="hm-card__lead">{tx(lang, 'dvSpeak')}</p>
-          <div className="dvp-meter" role="meter" aria-label={tx(lang, 'dvLevel')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)} data-testid="dv-level" data-heard={heardMic ? '' : undefined}>
-            <span style={{ inlineSize: `${Math.round(level * 100)}%` }} />
+          {/* The starting values below are constant props, so React never rewrites them; the microphone effect updates them in place. */}
+          <div ref={meterRef} className="dvp-meter" role="meter" aria-label={tx(lang, 'dvLevel')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} data-testid="dv-level" data-heard={heardMic ? '' : undefined}>
+            <span ref={meterBarRef} style={{ inlineSize: '0%' }} />
           </div>
           {silent && micOk ? <p className="pj__problem">{tx(lang, 'dvMicSilent')}</p> : null}
           {opts('audioinput').length ? (
@@ -432,9 +473,9 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
           </h2>
           <p className="hm-card__lead">{tx(lang, 'dvNetLead')}</p>
           {/* Idle: six "Waiting" rows said nothing and made the card 632px tall on a phone; they appear when the check starts. */}
-          {netState !== 'idle' ? (
+          {netState !== 'idle' && shownChecks.length ? (
           <ul className="pg-list" data-testid="dv-checks">
-            {CHECKS.map((c) => (
+            {shownChecks.map((c) => (
               <li key={c.id} className="dvp-check" data-testid={`dv-check-${c.id}`} data-result={checks[c.id]}>
                 <span>{tx(lang, c.label)}</span>
                 <Badge tone={TONE[checks[c.id]]}>{tx(lang, LABEL[checks[c.id]])}</Badge>

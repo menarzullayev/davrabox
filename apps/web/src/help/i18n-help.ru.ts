@@ -15,7 +15,7 @@ export const helpRu: Record<HelpKey, string> = {
   hpFaqTitle: 'Частые вопросы',
   hpContactTitle: 'Не нашли ответ?',
   hpContactText: 'Спросите чат-помощника или напишите нам. Если вы пользуетесь аккаунтом организации, сначала обратитесь к своему администратору.',
-  hpContactMail: 'Написать на hello@davrabox.uz',
+  hpContactMail: 'Написать на {email}',
   hpStep: 'Шаг {n}',
 
   asOpen: 'Спросить помощника',
