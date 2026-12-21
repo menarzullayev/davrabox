@@ -39,7 +39,10 @@ async function open(username, password, label, url = BASE + '/app') {
   });
   await page.goto(url);
   // A join link opens the guest/sign-in choice ("Sign in and join"); the plain app opens "Sign in".
-  await page.getByRole('button', { name: /^(Sign in|Kirish|Войти)( and join)?$/ }).click();
+  // Since #292 /app goes straight to the sign-in page; a join link (or an older build) may still show the sign-in button first.
+  const signInButton = page.getByRole('button', { name: /^(Sign in|Kirish|Войти)( and join)?$/ });
+  await page.locator('#username').or(signInButton).first().waitFor({ timeout: 30000 });
+  if (await signInButton.isVisible()) await signInButton.click();
   await page.waitForSelector('#username', { timeout: 30000 });
   await page.fill('#username', username);
   await page.fill('#password', password);
