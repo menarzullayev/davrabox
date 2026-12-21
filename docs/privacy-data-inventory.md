@@ -12,7 +12,7 @@ Every tenant table has `FORCE ROW LEVEL SECURITY` keyed on `app.current_org`; th
 
 | Table | Personal data | Purpose | Retention | Who can read | How it is deleted |
 |---|---|---|---|---|---|
-| `users` | email, display name, department, role, identity-provider subject (`external_sub`, a random provider id), created time | account, seat licensing, host/participant names | until erasure; trial organizations are deleted 30 days after the trial ends | the person, org admins of the same organization | erasure writes a tombstone (constant email `erased@erased.invalid`, name "Erased user", role member, disabled, department cleared); `external_sub` is kept on purpose (a random id that no longer resolves to anybody; it makes sign-in with a still valid token fail with 403 instead of creating a new account). Whole organization: `purge_expired_trials` |
+| `users` | email (empty for a person an admin created with a login only), login (`login`, migration 048), display name, department, role, identity-provider subject (`external_sub`, a random provider id), created time | account, seat licensing, host/participant names | until erasure; trial organizations are deleted 30 days after the trial ends | the person, org admins of the same organization | erasure writes a tombstone (constant email `erased@erased.invalid`, name "Erased user", role member, disabled, department and login cleared); `external_sub` is kept on purpose (a random id that no longer resolves to anybody; it makes sign-in with a still valid token fail with 403 instead of creating a new account). Whole organization: `purge_expired_trials` |
 | `organizations` | name and slug (organization data; for a one-person trial it may be a person's name) | tenant key | until the organization is deleted | members of the organization | trial retention (30 days after trial end); the slug is then recorded in `retired_slugs` |
 | `departments` | department names (organization data) | admin console grouping | until deleted by an org admin | org admins, members through the user list | admin console |
 | `org_policies`, `org_licenses` | none (settings, seat and trial limits) | admin console, licensing | with the organization | org admins (licence: read only) | with the organization |
@@ -115,7 +115,7 @@ Call history (chat, private messages, Q&A and whiteboard events, see `meeting_hi
 ## 5. What a person can obtain and do
 
 - Export: `GET /v1/me/export` (any signed-in person) and `GET /v1/admin/users/:id/export` (org admin). JSON; profile, hosted and joined meetings, join requests, co-host roles, uploaded file metadata, recordings started, calendar connection status (never tokens), API keys (never hashes), webhook host names, the person's own audit rows (up to 10 000). Rate limited (5 per hour per caller), audited as `privacy.export`.
-- Erasure: `DELETE /v1/me` and `DELETE /v1/admin/users/:id`, body `{"confirm":"<the account e-mail>"}`. The last organization admin gets 409. Audited as `privacy.erasure.requested` and `privacy.erasure.completed`.
+- Erasure: `DELETE /v1/me` and `DELETE /v1/admin/users/:id`, body `{"confirm":"<the account e-mail, or the login of a person without one>"}`. The last organization admin gets 409. Audited as `privacy.erasure.requested` and `privacy.erasure.completed`.
 - Correction: through the identity provider and the admin console (no separate endpoint yet).
 
 ## 6. Open questions for the lawyer

@@ -53,6 +53,8 @@ export interface ErasureResult {
 interface TargetRow {
   id: string;
   email: string;
+  /** The plain login of a person an admin created with one (migration 048); null when the username is the e-mail address. */
+  login: string | null;
   role: 'org_admin' | 'member';
   disabled: boolean;
   external_sub: string;
@@ -194,14 +196,16 @@ export class PrivacyService {
 
     const target = await withTenant(this.pool, actor.orgId, async (c) => {
       const r = await c.query<TargetRow>(
-        'SELECT id, email, role, disabled, external_sub, erasure_requested_at, erased_at FROM users WHERE id = $1 FOR UPDATE',
+        'SELECT id, email, login, role, disabled, external_sub, erasure_requested_at, erased_at FROM users WHERE id = $1 FOR UPDATE',
         [targetId],
       );
       const t = r.rows[0];
       if (!t) throw new PrivacyError(404, 'user not found'); // RLS hides other organizations
       if (t.erased_at) return t;
       if (!this.deps.idp) throw new PrivacyError(503, 'identity provider admin access is not configured');
-      if (confirm.trim().toLowerCase() !== t.email.trim().toLowerCase()) {
+      // The typed confirmation is the account's e-mail address, or its login for a person without one (migration 048).
+      const expected = (t.email.trim() || t.login || '').toLowerCase();
+      if (!expected || confirm.trim().toLowerCase() !== expected) {
         throw new PrivacyError(400, 'the confirmation does not match the e-mail address of the account');
       }
       const running = await c.query("SELECT 1 FROM recordings WHERE started_by = $1 AND status NOT IN ('ready', 'failed') LIMIT 1", [targetId]);
@@ -277,7 +281,7 @@ export class PrivacyService {
       const cal = await c.query('DELETE FROM calendar_connections WHERE user_id = $1', [userId]);
       await c.query('SELECT privacy_purge_user_oauth_states($1, $2)', [orgId, userId]);
       await c.query(
-        `UPDATE users SET email = $2, display_name = $3, role = 'member', disabled = true, department_id = NULL, erased_at = now() WHERE id = $1`,
+        `UPDATE users SET email = $2, display_name = $3, role = 'member', disabled = true, department_id = NULL, login = NULL, erased_at = now() WHERE id = $1`,
         [userId, ERASED_EMAIL, ERASED_DISPLAY_NAME],
       );
       const removed: Removed = {

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, Menu, TextField, Select } from '../ui';
+import { Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
 import type { AdminUser, Department, Role, UserListFilters } from './client';
-import { OPEN_INVITE, createFlowReducer, formatTimestamp, isForbidden, mergePage, type CreateFlow, type PagedState } from './helpers';
+import { OPEN_INVITE, formatTimestamp, isForbidden, mergePage, type PagedState } from './helpers';
+import { EmployeeDialog } from './EmployeeDialog';
 import { saveBlob } from './download';
 import { isErased, privacyErrorKey, ERASED_EMAIL } from './privacy-helpers';
 import { EraseDialog } from './Privacy';
@@ -22,82 +23,6 @@ function DeptSelect({ id, label, value, onChange, depts }: { id: string; label: 
       <option value="">{t(lang, 'admNoDepartment')}</option>
       {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
     </Select>
-  );
-}
-
-/** Shows the temporary password once. The secret lives only in the parent's reducer state while this is mounted. */
-function TempPasswordDialog({ email, password, onDone }: { email: string; password: string; onDone: () => void }) {
-  const { lang } = useAdmin();
-  const [copied, setCopied] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(password);
-      setCopied(true);
-    } catch {
-      // Clipboard API unavailable (insecure context / denied): select the text so Ctrl+C works.
-      field.current?.focus();
-      field.current?.select();
-    }
-  };
-  return (
-    <Modal title={t(lang, 'admTempPwTitle')} onClose={onDone} escape={copied}>
-      <p className="muted">{email}</p>
-      <div className="warn" role="alert">{t(lang, 'admTempPwWarn')}</div>
-      <div className="row">
-        <input ref={field} readOnly aria-label={t(lang, 'admTempPwTitle')} value={password} className="code pw" autoComplete="off" spellCheck={false} onFocus={(e) => e.currentTarget.select()} />
-        <Button type="button" onClick={() => void copy()}>{t(lang, 'admTempPwCopy')}</Button>
-      </div>
-      <Status text={copied ? t(lang, 'admCopied') : ''} />
-      <div className="modal-actions">
-        <Button type="button" variant="primary" onClick={onDone}>{t(lang, 'admTempPwDone')}</Button>
-      </div>
-    </Modal>
-  );
-}
-
-function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onClose: () => void; onCreated: (u: AdminUser, pw: string) => void }) {
-  const { client, lang, report } = useAdmin();
-  const [f, setF] = useState({ email: '', firstName: '', lastName: '', role: 'member' as Role, departmentId: '' });
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
-      const r = await client.createUser({
-        email: f.email.trim(),
-        firstName: f.firstName.trim(),
-        lastName: f.lastName.trim(),
-        role: f.role,
-        ...(f.departmentId ? { departmentId: f.departmentId } : {}),
-      });
-      onCreated(r.user, r.temporaryPassword);
-    } catch (x) {
-      setErr(t(lang, report(x, { conflict: 'admErrConflictUser' })));
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal title={t(lang, 'admCreateUser')} onClose={onClose} escape={!busy}>
-      <form onSubmit={(e) => void submit(e)} className="form">
-        <p className="muted">{t(lang, 'admInviteHint')}</p>
-        <TextField label={t(lang, 'admEmail')} type="email" required maxLength={254} autoComplete="off" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <TextField label={t(lang, 'admFirstName')} required maxLength={80} autoComplete="off" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
-        <TextField label={t(lang, 'admLastName')} required maxLength={80} autoComplete="off" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
-        <Select label={t(lang, 'admRole')} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
-            <option value="member">{roleLabel(lang, 'member')}</option>
-            <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>
-          </Select>
-        {depts.length > 0 && <DeptSelect id="cu-dept" label={t(lang, 'admDepartment')} value={f.departmentId} onChange={(v) => setF({ ...f, departmentId: v })} depts={depts} />}
-        <ErrorBox text={err} />
-        <div className="modal-actions">
-          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
-          <Button type="submit" variant="primary" loading={busy}>{t(lang, 'create')}</Button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 
@@ -179,7 +104,9 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [depts, setDepts] = useState<Department[]>([]);
-  const [flow, dispatch] = useReducer(createFlowReducer, undefined, (): CreateFlow => ({ phase: 'closed' }));
+  // "Xodim qo'shish" (owner decision 2026-12-22): login, password, photos in one form; the same form edits an account.
+  const [adding, setAdding] = useState(false);
+  const [empEditing, setEmpEditing] = useState<AdminUser | null>(null);
   // "Get started > Invite team" links to /admin?invite=1#users: open the invite dialog at once and drop the flag so a reload does not reopen it.
   const [inviting, setInviting] = useState(() => {
     // ?invite in the address, or the overview's "Invite a colleague" button (read once, then forgotten).
@@ -366,12 +293,12 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
     <section aria-labelledby="sec-users">
       <div className="sec-head">
         <h2 id="sec-users" className="sec-title">{t(lang, 'admUsers')}</h2>
-        {/* One way in, two kinds (owner request 2026-12-17): an e-mail invitation, or an account with a one-time password. */}
+        {/* One way in, two kinds: an employee with a login, a password and face photos (owner decision 2026-12-22), or an e-mail invitation. */}
         <Menu
           align="end"
           items={[
+            { id: 'employee', label: t(lang, 'empAdd'), icon: <IconUser size={16} />, testId: 'employee-open', onSelect: () => setAdding(true) },
             { id: 'invite', label: t(lang, 'admAddInvite'), icon: <IconMail size={16} />, testId: 'invite-open', onSelect: () => setInviting(true) },
-            { id: 'password', label: t(lang, 'admAddPassword'), icon: <IconKey size={16} />, testId: 'create-user-open', onSelect: () => dispatch({ type: 'open' }) },
           ]}
           trigger={(p) => (
             <Button {...p} variant="primary" icon={<IconPlus size={16} />} iconEnd={<IconChevronDown size={16} />} data-testid="add-user">
@@ -485,7 +412,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                     <Avatar name={name(u)} id={u.id} size={32} decorative />
                     <span className="who-cell__text">
                       <span className="who-cell__name">{name(u)}</span>
-                      {u.displayName && !isErased(u) ? <span className="who-cell__mail">{u.email}</span> : null}
+                      {u.displayName && !isErased(u) ? <span className="who-cell__mail">{[u.login, u.email].filter(Boolean).join(' · ')}</span> : null}
                     </span>
                   </span>
                 </td>
@@ -512,6 +439,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                         align="end"
                         items={[
                           ...(isMe(u) || isOwner(u) ? [] : [{ id: 'toggle', label: t(lang, u.disabled ? 'admEnable' : 'admDisable'), icon: u.disabled ? <IconUnlock size={16} /> : <IconLock size={16} />, tone: u.disabled ? undefined : ('danger' as const), testId: 'user-toggle', onSelect: () => { setToggleErr(null); if (u.disabled) void confirmToggle(u); else setToggling(u); } }]),
+                          { id: 'account', label: t(lang, 'empEditMenu'), icon: <IconUser size={16} />, testId: 'user-account', onSelect: () => setEmpEditing(u) },
                           { id: 'export', label: t(lang, 'admPrivExport'), icon: <IconDownload size={16} />, disabled: exportingId === u.id, testId: 'user-export', onSelect: () => void exportData(u) },
                           ...(mayHandOver && !isOwner(u) && u.role === 'org_admin' && !u.disabled
                             ? [{ id: 'owner', label: t(lang, 'admOwnerGive'), icon: <IconKey size={16} />, separatorBefore: true, testId: 'user-owner', onSelect: () => { setHandErr(null); setHanding(u); } }]
@@ -533,18 +461,31 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
       {state.next && !loading && <Button onClick={() => void load(filters, state.next)}>{t(lang, 'admLoadMore')}</Button>}
 
       {inviting && <InviteDialog onClose={() => setInviting(false)} onIssued={() => setInvitesVersion((v) => v + 1)} />}
-      {flow.phase === 'form' && (
-        <CreateDialog
+      {adding && (
+        <EmployeeDialog
           depts={depts}
-          onClose={() => dispatch({ type: 'dismiss' })}
-          onCreated={(u, pw) => {
-            dispatch({ type: 'created', email: u.email, temporaryPassword: pw });
+          onClose={() => setAdding(false)}
+          onCreated={(u) => {
+            setAdding(false);
             setState((s) => ({ ...s, items: [u, ...s.items.filter((x) => x.id !== u.id)] }));
-            setNotice(tf(lang, 'admUserCreated', { name: name(u) }));
+            setNotice(tf(lang, 'empCreated', { name: name(u), login: u.login ?? '' }));
           }}
         />
       )}
-      {flow.phase === 'shown' && <TempPasswordDialog email={flow.email} password={flow.temporaryPassword} onDone={() => dispatch({ type: 'dismiss' })} />}
+      {empEditing && (
+        <EmployeeDialog
+          depts={depts}
+          user={empEditing}
+          onClose={() => setEmpEditing(null)}
+          onSaved={(d) => {
+            const done = empEditing;
+            setEmpEditing(null);
+            const u = { ...done, login: d.login, email: d.email ?? '', displayName: `${d.firstName} ${d.lastName}`.trim() };
+            replaceUser(u);
+            setNotice(tf(lang, 'empSaved', { name: name(u) }));
+          }}
+        />
+      )}
       {editing && (
         <EditDialog
           user={editing}

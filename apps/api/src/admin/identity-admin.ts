@@ -5,7 +5,8 @@ export type OrgRole = 'org_admin' | 'member';
 
 /** Failure of the identity provider; `status` is the HTTP status to answer with. Never carries request bodies. */
 export class IdentityAdminError extends Error {
-  constructor(public readonly status: 409 | 400 | 502 | 503, message: string) {
+  /** `code` is a stable reason the console maps to its own message (login_taken, email_taken, weak_password). */
+  constructor(public readonly status: 409 | 400 | 502 | 503, message: string, public readonly code?: string) {
     super(message);
   }
 }
@@ -102,6 +103,68 @@ export interface IdentityAdmin {
   deleteUser(sub: string): Promise<void>;
 }
 
+/** An employee an organization admin creates with a plain login and a password they choose (owner decision 2026-12-22). */
+export interface NewEmployeeIdentity {
+  /** The username: 3-32 of a-z 0-9 . _ - (checked by the caller). */
+  login: string;
+  /** Optional: sign-in by this address works too, and the provider can send mail to it. */
+  email: string | null;
+  firstName: string;
+  lastName: string;
+  orgSlug: string;
+  role: OrgRole;
+  requireTotp: boolean;
+  password: string;
+  /** Ask for a new password at the first sign-in (off by default in the owner's flow). */
+  mustChangePassword: boolean;
+}
+
+/** What the console may show and change of an employee's provider account. */
+export interface EmployeeProfile {
+  login: string;
+  email: string | null;
+  firstName: string;
+  lastName: string;
+}
+
+/**
+ * The identity-provider side of the employee form (create, read, edit, password reset). Keycloak implements it; tests use a
+ * fake. Every method that addresses an existing account refuses one that carries another organization's slug. Passwords are
+ * only ever forwarded to the provider: never logged, stored or returned.
+ */
+export interface EmployeeIdentity {
+  /** Throws IdentityAdminError: 409 login_taken / email_taken, 400 weak_password (realm policy) or invalid data. */
+  createEmployee(u: NewEmployeeIdentity): Promise<{ id: string }>;
+  /** null when the account does not exist or belongs to another organization. */
+  readEmployee(sub: string, orgSlug: string): Promise<EmployeeProfile | null>;
+  /** Applies the changed fields; returns the profile as it was before (so a caller can put it back). */
+  updateEmployee(sub: string, orgSlug: string, patch: Partial<EmployeeProfile>): Promise<EmployeeProfile>;
+  /** Sets a new password the admin chose; `temporary` asks for another one at the next sign-in. Ends the person's sessions. */
+  setPassword(sub: string, orgSlug: string, password: string, temporary: boolean): Promise<void>;
+  deleteUser(sub: string): Promise<void>;
+}
+
+/** Maps Keycloak's answer to a refused create or update: which value is taken, or that the password policy refused it. */
+export async function refusal(res: Response, fallback: string): Promise<IdentityAdminError> {
+  let msg = '';
+  try {
+    const body = (await res.json()) as { errorMessage?: unknown; error?: unknown; error_description?: unknown };
+    msg = String(body.errorMessage ?? body.error_description ?? body.error ?? '');
+  } catch {
+    /* no JSON body */
+  }
+  if (res.status === 409) {
+    if (/email/i.test(msg)) return new IdentityAdminError(409, 'a user with this email already exists', 'email_taken');
+    return new IdentityAdminError(409, 'this login is already taken', 'login_taken');
+  }
+  if (res.status === 400) {
+    if (/password|invalidPassword/i.test(msg)) return new IdentityAdminError(400, 'the password does not meet the policy', 'weak_password');
+    if (/email/i.test(msg)) return new IdentityAdminError(400, 'identity provider rejected the e-mail address', 'invalid_email');
+    return new IdentityAdminError(400, 'identity provider rejected the user data');
+  }
+  return new IdentityAdminError(502, fallback);
+}
+
 const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const LOWER = 'abcdefghijkmnopqrstuvwxyz';
 const DIGIT = '23456789';
@@ -139,7 +202,7 @@ interface KcUser {
 const TIMEOUT_MS = 10_000;
 
 /** Keycloak admin REST API client, authenticated as a confidential service account (client_credentials). */
-export class KeycloakAdmin implements IdentityAdmin, SignupIdentity, OrgUserCleaner, PrivacyIdentity, OnboardingIdentity, SelfServiceIdentity {
+export class KeycloakAdmin implements IdentityAdmin, EmployeeIdentity, SignupIdentity, OrgUserCleaner, PrivacyIdentity, OnboardingIdentity, SelfServiceIdentity {
   private token: { value: string; expiresAt: number } | null = null;
   private readonly base: string;
 
@@ -233,6 +296,73 @@ export class KeycloakAdmin implements IdentityAdmin, SignupIdentity, OrgUserClea
       throw e;
     }
     return { id };
+  }
+
+  async createEmployee(u: NewEmployeeIdentity): Promise<{ id: string }> {
+    const requiredActions = [...(u.mustChangePassword ? ['UPDATE_PASSWORD'] : []), ...(u.requireTotp || u.role === 'org_admin' ? ['CONFIGURE_TOTP'] : [])];
+    const res = await this.call('POST', '/users', {
+      username: u.login,
+      ...(u.email ? { email: u.email } : {}),
+      firstName: u.firstName,
+      lastName: u.lastName,
+      enabled: true,
+      emailVerified: false,
+      attributes: { org_slug: [u.orgSlug] },
+      requiredActions,
+      credentials: [{ type: 'password', value: u.password, temporary: u.mustChangePassword }],
+    });
+    if (res.status !== 201) throw await refusal(res, 'identity provider could not create the user');
+    const id = res.headers.get('location')?.split('/').pop();
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) throw new IdentityAdminError(502, 'identity provider returned no user id');
+    try {
+      await this.setRole(id, u.role);
+    } catch (e) {
+      await this.deleteUser(id).catch(() => undefined); // do not leave a user without a role behind
+      throw e;
+    }
+    return { id };
+  }
+
+  /** The account of this organization, or null (missing, not a provider id, or another organization's). */
+  private async ownUser(sub: string, orgSlug: string): Promise<(KcUser & { username?: string; email?: string; firstName?: string; lastName?: string }) | null> {
+    if (!/^[0-9a-f-]{36}$/i.test(sub)) return null;
+    const get = await this.call('GET', `/users/${sub}`);
+    if (get.status === 404) return null;
+    if (!get.ok) throw new IdentityAdminError(502, 'identity provider could not read the user');
+    const user = (await get.json()) as KcUser & { username?: string; email?: string; firstName?: string; lastName?: string };
+    return user.attributes?.['org_slug']?.[0] === orgSlug ? user : null;
+  }
+
+  async readEmployee(sub: string, orgSlug: string): Promise<EmployeeProfile | null> {
+    const u = await this.ownUser(sub, orgSlug);
+    if (!u) return null;
+    return { login: u.username ?? '', email: u.email || null, firstName: u.firstName ?? '', lastName: u.lastName ?? '' };
+  }
+
+  async updateEmployee(sub: string, orgSlug: string, patch: Partial<EmployeeProfile>): Promise<EmployeeProfile> {
+    const u = await this.ownUser(sub, orgSlug);
+    if (!u) throw new IdentityAdminError(400, 'no such account');
+    const before: EmployeeProfile = { login: u.username ?? '', email: u.email || null, firstName: u.firstName ?? '', lastName: u.lastName ?? '' };
+    const next = { ...u };
+    if (patch.login !== undefined) next.username = patch.login;
+    if (patch.firstName !== undefined) next.firstName = patch.firstName;
+    if (patch.lastName !== undefined) next.lastName = patch.lastName;
+    if (patch.email !== undefined) {
+      next.email = patch.email ?? '';
+      if (patch.email !== before.email) next['emailVerified'] = false;
+    }
+    // Full representation round-trip: a partial PUT could drop attributes under the declarative user profile.
+    const put = await this.call('PUT', `/users/${sub}`, next);
+    if (!put.ok) throw await refusal(put, 'identity provider refused the update');
+    return before;
+  }
+
+  async setPassword(sub: string, orgSlug: string, password: string, temporary: boolean): Promise<void> {
+    const u = await this.ownUser(sub, orgSlug);
+    if (!u) throw new IdentityAdminError(400, 'no such account');
+    const res = await this.call('PUT', `/users/${sub}/reset-password`, { type: 'password', value: password, temporary });
+    if (!res.ok) throw await refusal(res, 'identity provider refused the new password');
+    await this.call('POST', `/users/${sub}/logout`); // the old password's sessions end; best effort
   }
 
   async createOrgAdmin(u: NewOrgAdmin): Promise<{ id: string }> {

@@ -214,6 +214,7 @@ describe('users: list, search, pagination', () => {
     expect(item).toEqual({
       id: memberA.userId,
       email: memberA.email,
+      login: null, // migration 048: only people an admin created with a plain login have one
       displayName: 'Member A',
       role: 'member',
       department: null,

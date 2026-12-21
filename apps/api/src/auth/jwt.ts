@@ -23,19 +23,33 @@ export interface PendingIdentity {
 }
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
+/** A plain login an organization admin gave the person (migration 048); the same rule as the admin form. */
+const LOGIN_RE = /^[a-z0-9._-]{3,32}$/;
+
+/**
+ * The account's e-mail address, or '' for a person an admin created with a login and no address. Such an account must carry
+ * an organization: an organization-less account (first sign-in through Google/Microsoft, sign-up) always has an address.
+ */
+function emailOrLogin(p: JWTPayload, orgSlug: string): { email: string; login: string } {
+  const email = typeof p.email === 'string' ? p.email : '';
+  const raw = typeof p['preferred_username'] === 'string' ? (p['preferred_username'] as string) : '';
+  const login = LOGIN_RE.test(raw) ? raw : '';
+  if (!email && !(login && SLUG_RE.test(orgSlug))) throw new Error('token lacks subject or email');
+  return { email, login };
+}
 
 /** Maps verified token claims to an Identity or throws. Never trusts unverified input. */
 export function identityFromClaims(p: JWTPayload): Identity {
   const sub = typeof p.sub === 'string' ? p.sub : '';
-  const email = typeof p.email === 'string' ? p.email : '';
   const orgSlug = typeof p['org_slug'] === 'string' ? (p['org_slug'] as string) : '';
   const realmAccess = p['realm_access'] as { roles?: unknown } | undefined;
   const roles = Array.isArray(realmAccess?.roles) ? (realmAccess!.roles as unknown[]) : [];
-  if (!sub || !email) throw new Error('token lacks subject or email');
+  if (!sub) throw new Error('token lacks subject or email');
+  const { email, login } = emailOrLogin(p, orgSlug);
   if (!SLUG_RE.test(orgSlug)) throw new Error('token lacks a valid organization');
   const role = roles.includes('org_admin') ? 'org_admin' : roles.includes('member') ? 'member' : null;
   if (!role) throw new Error('token lacks a DavraBox role');
-  const name = typeof p['name'] === 'string' ? (p['name'] as string) : email;
+  const name = typeof p['name'] === 'string' && (p['name'] as string).trim() ? (p['name'] as string) : email || login;
   const sid = typeof p['sid'] === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(p['sid'] as string) ? (p['sid'] as string) : undefined;
   return { sub, email, name, orgSlug, role, emailVerified: p['email_verified'] === true, ...(sid ? { sid } : {}) };
 }
@@ -43,10 +57,10 @@ export function identityFromClaims(p: JWTPayload): Identity {
 /** Like identityFromClaims, but an organization and a role are not required (used only by the organization set-up). */
 export function pendingIdentityFromClaims(p: JWTPayload): PendingIdentity {
   const sub = typeof p.sub === 'string' ? p.sub : '';
-  const email = typeof p.email === 'string' ? p.email : '';
-  if (!sub || !email) throw new Error('token lacks subject or email');
   const raw = typeof p['org_slug'] === 'string' ? (p['org_slug'] as string) : '';
-  const name = typeof p['name'] === 'string' && (p['name'] as string).trim() ? (p['name'] as string).trim() : '';
+  if (!sub) throw new Error('token lacks subject or email');
+  const { email, login } = emailOrLogin(p, raw);
+  const name = typeof p['name'] === 'string' && (p['name'] as string).trim() ? (p['name'] as string).trim() : login;
   return { sub, email, emailVerified: p['email_verified'] === true, name, orgSlug: SLUG_RE.test(raw) ? raw : '' };
 }
 
@@ -74,7 +88,7 @@ export function createIdentityVerifier(issuers: string[], audience: string, jwks
   const verify = createPendingVerifier(issuers, audience, jwksUrl);
   return async (token: string): Promise<Identity> => {
     const p = await verify(token);
-    return { ...p, name: p.name || p.email, role: 'member' };
+    return { ...p, name: p.name || p.email, role: 'member' }; // name falls back to the login for a person without an address
   };
 }
 

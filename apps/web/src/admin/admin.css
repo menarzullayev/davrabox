@@ -321,3 +321,14 @@
 .adm .pol-form--one { max-width: 40rem; grid-template-columns: minmax(0, 1fr); }
 .adm .pol-form--one > .pol-col { grid-column: 1; }
 
+
+/* "Xodim qo'shish" form (EmployeeDialog.tsx): two columns of fields on wide screens, photo thumbnails, webcam preview. */
+.adm .emp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3); }
+.adm .emp-password { display: grid; gap: var(--space-2); }
+.adm .emp-photos { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
+.adm .emp-photos legend { font-weight: 600; padding: 0; margin-bottom: var(--space-1); }
+.adm .emp-thumbs { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.adm .emp-thumbs li { display: grid; justify-items: center; gap: var(--space-1); }
+.adm .emp-thumb { width: 6rem; height: 6rem; object-fit: cover; border-radius: var(--radius-md); }
+.adm .emp-camera { display: grid; gap: var(--space-2); }
+.adm .emp-camera__video { width: 100%; max-width: 20rem; border-radius: var(--radius-md); transform: scaleX(-1); }
