@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { mediaErrorText } from '../platform/capacitor';
-import { Alert, Button } from '../ui';
+import { ActionBar, Alert, Button } from '../ui';
 import type { CheckKind, CheckinClient, CheckinMe, CheckinResult } from './api';
 import { openCamera, type CameraSession } from './camera';
 import { captureSequence, CaptureError } from './capture';
@@ -150,7 +150,7 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
   const busy = phase !== 'idle';
   return (
     <section aria-labelledby="chk-title" className="adm-stack">
-      <h2 id="chk-title" className="sec-title">{t(lang, 'chkTitle')}</h2>
+      <h2 id="chk-title" className="dx-sr-only">{t(lang, 'chkTitle')}</h2>
       {loadFailed && <Alert tone="danger">{t(lang, 'chkErrGeneric')}</Alert>}
       {!me && !loadFailed && <p className="muted" role="status">{t(lang, 'chkLoading')}</p>}
       {me && !me.isEmployee && <p className="muted">{t(lang, 'chkNotEmployee')}</p>}
@@ -185,9 +185,11 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
               {t(lang, 'chkDone')}: {t(lang, done.kind === 'in' ? 'chkKindIn' : 'chkKindOut')} {fmtTime(done.at, lang)}, {t(lang, STATUS[done.scheduleStatus]!)}
             </Alert>
           )}
-          <Button variant="primary" loading={busy} disabled={busy} onClick={() => void start(me.next)}>
-            {problem ? t(lang, 'chkRetry') : t(lang, me.next === 'in' ? 'chkIn' : 'chkOut')}
-          </Button>
+          <ActionBar align="start">
+            <Button variant="primary" loading={busy} disabled={busy} onClick={() => void start(me.next)}>
+              {problem ? t(lang, 'chkRetry') : t(lang, me.next === 'in' ? 'chkIn' : 'chkOut')}
+            </Button>
+          </ActionBar>
         </>
       )}
     </section>

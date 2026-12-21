@@ -69,13 +69,6 @@
   "rawControls": 2,
   "adHocActions": 4
  },
- "attendance/RosterViews.tsx": {
-  "colours": 0,
-  "offBreakpoints": 0,
-  "literalPx": 0,
-  "rawControls": 0,
-  "adHocActions": 2
- },
  "calendar/calendar.css": {
   "colours": 0,
   "offBreakpoints": 0,

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, Button, Dialog, Select, TextField, type Tone } from '../ui';
+import { ActionBar, Alert, Badge, Button, Dialog, Select, TextField, type Tone } from '../ui';
 import type { Holiday, HolidayKind, HrClient, ImportResult, PlanDay, RosterEmployee, ShiftPattern, ShiftSettings, ShiftType, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import './roster.css';
@@ -123,7 +123,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
   return (
     <section aria-labelledby="ro-title" className="adm-stack" data-testid="roster-view">
       <h3 id="ro-title">{t(lang, 'roTabRoster')}</h3>
-      <div className="ro-toolbar">
+      <ActionBar context="form" align="start">
         <TextField label={t(lang, 'hrMonth')} type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="roster-month" />
         <Select label={t(lang, 'roDepartment')} value={dept} onChange={(e) => setDept(e.target.value)} data-testid="roster-dept">
           {isAdmin && <option value="">{t(lang, 'roAllDepartments')}</option>}
@@ -135,7 +135,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
         <Button variant={published ? 'secondary' : 'primary'} disabled={!g || !target} onClick={() => void togglePublish()} data-testid="roster-publish">
           {t(lang, published ? 'roUnpublish' : 'roPublish')}
         </Button>
-      </div>
+      </ActionBar>
       {pubFailed && <Alert tone="danger">{t(lang, 'roPublishFailed')}</Alert>}
       <Loading lang={lang} failed={grid.failed} ready={g !== null} />
       {g && emps.length === 0 && <p className="muted">{t(lang, 'roEmpty')}</p>}
@@ -202,10 +202,10 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
           </div>
         )}
       </Dialog>
-      <div className="ro-toolbar">
+      <ActionBar context="form" align="start">
         <Button variant="secondary" disabled={!dept || busy} onClick={() => void exportXlsx()} data-testid="roster-export">{t(lang, 'roExport')}</Button>
         <TextField label={`${t(lang, 'roImport')} — ${t(lang, 'roImportFile')}`} type="file" accept=".xlsx" disabled={!dept || busy} data-testid="roster-import" onChange={(e) => { void importXlsx(e.target.files?.[0]); e.target.value = ''; }} />
-      </div>
+      </ActionBar>
       {!dept && <p className="muted">{t(lang, 'roImportNeedDept')}</p>}
       <div role="status">
         {imp === 'failed' && <Alert tone="danger">{t(lang, 'roImportFailed')}</Alert>}
@@ -272,7 +272,9 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
         ))}
       </Select>
       <TextField label={t(lang, 'roStartDate')} type="date" required value={start} onChange={(e) => setStart(e.target.value)} data-testid="roster-assign-start" />
-      <Button type="submit" variant="primary" disabled={!emp || !pattern || !start} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
+      <ActionBar>
+        <Button type="submit" variant="primary" disabled={!emp || !pattern || !start} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
+      </ActionBar>
       <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roAssigned" failKey="roAssignFailed" />
     </form>
   );
@@ -390,27 +392,33 @@ export function SwapsView({ client, lang }: { client: HrClient; lang: Lang }) {
         <TextField label={t(lang, 'roMyDay')} type="date" required value={mine} onChange={(e) => setMine(e.target.value)} data-testid="swap-mine" />
         <TextField label={t(lang, 'roTheirDay')} type="date" required value={theirs} onChange={(e) => setTheirs(e.target.value)} data-testid="swap-theirs" />
         <TextField label={t(lang, 'roSwapReason')} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-        <Button type="submit" variant="primary" disabled={!partner || !mine || !theirs} data-testid="swap-send">{t(lang, 'roSwapSend')}</Button>
+        <ActionBar>
+          <Button type="submit" variant="primary" disabled={!partner || !mine || !theirs} data-testid="swap-send">{t(lang, 'roSwapSend')}</Button>
+        </ActionBar>
       </form>
       <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roSwapSent" failKey="roSwapFailed" />
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
       <h4>{t(lang, 'roIncomingSwaps')}</h4>
       {list.data && incoming.length === 0 && <p className="muted">{t(lang, 'roNoSwaps')}</p>}
-      <ul>
+      <ul className="hr-list">
         {incoming.map((s) => (
           <SwapLine key={s.id} s={s} lang={lang}>
-            <Button variant="primary" onClick={() => void act(() => client.answerSwap(s.id, 'accept'))} data-testid="swap-accept">{t(lang, 'roAccept')}</Button>
-            <Button variant="secondary" onClick={() => void act(() => client.answerSwap(s.id, 'decline'))} data-testid="swap-decline">{t(lang, 'roDecline')}</Button>
+            <ActionBar align="start">
+              <Button variant="secondary" onClick={() => void act(() => client.answerSwap(s.id, 'decline'))} data-testid="swap-decline">{t(lang, 'roDecline')}</Button>
+              <Button variant="primary" onClick={() => void act(() => client.answerSwap(s.id, 'accept'))} data-testid="swap-accept">{t(lang, 'roAccept')}</Button>
+            </ActionBar>
           </SwapLine>
         ))}
       </ul>
       <h4>{t(lang, 'roMySwaps')}</h4>
       {list.data && own.length === 0 && <p className="muted">{t(lang, 'roNoSwaps')}</p>}
-      <ul>
+      <ul className="hr-list">
         {own.map((s) => (
           <SwapLine key={s.id} s={s} lang={lang}>
             {(s.state === 'pending_partner' || s.state === 'pending_manager') && (
-              <Button variant="secondary" onClick={() => void act(() => client.cancelSwap(s.id))} data-testid="swap-cancel">{t(lang, 'roCancelSwap')}</Button>
+              <ActionBar align="start">
+                <Button variant="secondary" onClick={() => void act(() => client.cancelSwap(s.id))} data-testid="swap-cancel">{t(lang, 'roCancelSwap')}</Button>
+              </ActionBar>
             )}
           </SwapLine>
         ))}
@@ -440,12 +448,14 @@ export function SwapApprovals({ client, lang }: { client: HrClient; lang: Lang }
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
       <Msg lang={lang} ok={msg === 'ok'} failed={msg === 'failed'} okKey="hrDecided" failKey="hrDecideFailed" />
       {list.data && items.length === 0 && <p className="muted">{t(lang, 'roNoSwapApprovals')}</p>}
-      <ul>
+      <ul className="hr-list">
         {items.map((s) => (
           <SwapLine key={s.id} s={s} lang={lang}>
             <TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} />
-            <Button variant="primary" onClick={() => void decide(s, 'approve')} data-testid="swap-approve">{t(lang, 'hrApprove')}</Button>
-            <Button variant="secondary" onClick={() => void decide(s, 'reject')} data-testid="swap-reject">{t(lang, 'hrReject')}</Button>
+            <ActionBar align="start">
+              <Button variant="secondary" onClick={() => void decide(s, 'reject')} data-testid="swap-reject">{t(lang, 'hrReject')}</Button>
+              <Button variant="primary" onClick={() => void decide(s, 'approve')} data-testid="swap-approve">{t(lang, 'hrApprove')}</Button>
+            </ActionBar>
           </SwapLine>
         ))}
       </ul>
@@ -484,7 +494,9 @@ function SettingsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
           <TextField label={t(lang, 'roNightEnd')} type="time" required value={v.nightEnd} onChange={(e) => setV({ ...v, nightEnd: e.target.value })} />
           <TextField label={t(lang, 'roBefore')} type="number" min={0} max={720} required value={String(v.checkinBeforeMin)} onChange={(e) => setV({ ...v, checkinBeforeMin: num(e.target.value) })} />
           <TextField label={t(lang, 'roAfter')} type="number" min={0} max={720} required value={String(v.checkinAfterMin)} onChange={(e) => setV({ ...v, checkinAfterMin: num(e.target.value) })} />
-          <Button type="submit" variant="primary" data-testid="shift-settings-save">{t(lang, 'roSave')}</Button>
+          <ActionBar>
+            <Button type="submit" variant="primary" data-testid="shift-settings-save">{t(lang, 'roSave')}</Button>
+          </ActionBar>
           <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roSaved" failKey="roSetupFailed" />
         </form>
       )}
@@ -523,12 +535,14 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
     <section aria-labelledby="ro-types" className="adm-stack">
       <h3 id="ro-types">{t(lang, 'roTypes')}</h3>
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
-      <ul>
+      <ul className="hr-list">
         {list.data?.items.map((x) => (
           <li key={x.id} data-testid="shift-type">
             <strong>{x.name}</strong> {x.start}–{x.end}, {x.breakMinutes}/{x.graceMinutes}{' '}
-            <Button variant="secondary" size="sm" onClick={() => setForm({ id: x.id, name: x.name, start: x.start, end: x.end, breakMinutes: x.breakMinutes, graceMinutes: x.graceMinutes })}>{t(lang, 'roEdit')}</Button>
-            <Button variant="secondary" size="sm" onClick={() => void remove(x.id)}>{t(lang, 'roDelete')}</Button>
+            <ActionBar context="row" align="start">
+              <Button variant="secondary" size="sm" onClick={() => setForm({ id: x.id, name: x.name, start: x.start, end: x.end, breakMinutes: x.breakMinutes, graceMinutes: x.graceMinutes })}>{t(lang, 'roEdit')}</Button>
+              <Button variant="secondary" size="sm" onClick={() => void remove(x.id)}>{t(lang, 'roDelete')}</Button>
+            </ActionBar>
           </li>
         ))}
       </ul>
@@ -538,7 +552,9 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
         <TextField label={t(lang, 'roEnd')} type="time" required value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
         <TextField label={t(lang, 'roBreak')} type="number" min={0} max={600} value={String(form.breakMinutes)} onChange={(e) => setForm({ ...form, breakMinutes: num(e.target.value) })} />
         <TextField label={t(lang, 'roGrace')} type="number" min={0} max={240} value={String(form.graceMinutes)} onChange={(e) => setForm({ ...form, graceMinutes: num(e.target.value) })} />
-        <Button type="submit" variant="primary" disabled={!form.name.trim()} data-testid="shift-type-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
+        <ActionBar>
+          <Button type="submit" variant="primary" disabled={!form.name.trim()} data-testid="shift-type-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
+        </ActionBar>
       </form>
       {failed && <Alert tone="danger">{t(lang, 'roSetupFailed')}</Alert>}
     </section>
@@ -575,12 +591,14 @@ function PatternsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
     <section aria-labelledby="ro-pat" className="adm-stack">
       <h3 id="ro-pat">{t(lang, 'roPatterns')}</h3>
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
-      <ul>
+      <ul className="hr-list">
         {list.data?.items.map((p) => (
           <li key={p.id} data-testid="shift-pattern">
             <strong>{p.name}</strong>: {p.days.map(typeName).join(', ')}{' '}
-            <Button variant="secondary" size="sm" onClick={() => setForm({ id: p.id, name: p.name, days: p.days })}>{t(lang, 'roEdit')}</Button>
-            <Button variant="secondary" size="sm" onClick={() => void remove(p.id)}>{t(lang, 'roDelete')}</Button>
+            <ActionBar context="row" align="start">
+              <Button variant="secondary" size="sm" onClick={() => setForm({ id: p.id, name: p.name, days: p.days })}>{t(lang, 'roEdit')}</Button>
+              <Button variant="secondary" size="sm" onClick={() => void remove(p.id)}>{t(lang, 'roDelete')}</Button>
+            </ActionBar>
           </li>
         ))}
       </ul>
@@ -594,9 +612,13 @@ function PatternsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
             ))}
           </Select>
         ))}
-        <Button variant="secondary" disabled={form.days.length >= 62} onClick={() => setForm({ ...form, days: [...form.days, null] })}>{t(lang, 'roAddDay')}</Button>
-        <Button variant="secondary" disabled={form.days.length <= 1} onClick={() => setForm({ ...form, days: form.days.slice(0, -1) })}>{t(lang, 'roRemoveDay')}</Button>
-        <Button type="submit" variant="primary" disabled={!form.name.trim()} data-testid="shift-pattern-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
+        <ActionBar context="inline" align="start">
+          <Button variant="secondary" disabled={form.days.length >= 62} onClick={() => setForm({ ...form, days: [...form.days, null] })}>{t(lang, 'roAddDay')}</Button>
+          <Button variant="secondary" disabled={form.days.length <= 1} onClick={() => setForm({ ...form, days: form.days.slice(0, -1) })}>{t(lang, 'roRemoveDay')}</Button>
+        </ActionBar>
+        <ActionBar>
+          <Button type="submit" variant="primary" disabled={!form.name.trim()} data-testid="shift-pattern-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
+        </ActionBar>
       </form>
       {failed && <Alert tone="danger">{t(lang, 'roSetupFailed')}</Alert>}
     </section>
@@ -634,12 +656,14 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
       <h3 id="ro-hol">{t(lang, 'roHolidays')}</h3>
       <TextField label={t(lang, 'roYear')} type="number" min={2000} max={2100} value={String(year)} onChange={(e) => e.target.value && setYear(Number(e.target.value))} data-testid="holiday-year" />
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
-      <ul>
+      <ul className="hr-list">
         {list.data?.items.map((h) => (
           <li key={h.id} data-testid="holiday">
             {day(h.day, lang)}: {h.name} <Badge tone="accent">{t(lang, HOLIDAY[h.kind])}</Badge>{' '}
-            <Button variant="secondary" size="sm" onClick={() => setForm({ id: h.id, day: h.day, name: h.name, kind: h.kind })}>{t(lang, 'roEdit')}</Button>
-            <Button variant="secondary" size="sm" onClick={() => void remove(h)}>{t(lang, 'roDelete')}</Button>
+            <ActionBar context="row" align="start">
+              <Button variant="secondary" size="sm" onClick={() => setForm({ id: h.id, day: h.day, name: h.name, kind: h.kind })}>{t(lang, 'roEdit')}</Button>
+              <Button variant="secondary" size="sm" onClick={() => void remove(h)}>{t(lang, 'roDelete')}</Button>
+            </ActionBar>
           </li>
         ))}
       </ul>
@@ -651,7 +675,9 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
             <option key={k} value={k}>{t(lang, HOLIDAY[k])}</option>
           ))}
         </Select>
-        <Button type="submit" variant="primary" disabled={!form.day || !form.name.trim()} data-testid="holiday-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
+        <ActionBar>
+          <Button type="submit" variant="primary" disabled={!form.day || !form.name.trim()} data-testid="holiday-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
+        </ActionBar>
       </form>
       {failed && <Alert tone="danger">{t(lang, 'roSetupFailed')}</Alert>}
     </section>
