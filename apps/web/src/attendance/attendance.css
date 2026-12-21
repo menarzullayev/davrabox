@@ -19,3 +19,41 @@
   .hr-facts dt { color: var(--text-muted); font-size: var(--text-sm); }
   .hr-facts dd { margin: 0; font-variant-numeric: tabular-nums; text-align: end; }
 }
+
+@layer dx {
+  /* Check-in: the preview is mirrored like a mirror (the frames sent are not). */
+  .chk-video { display: block; max-width: 100%; border-radius: var(--radius-lg); transform: scaleX(-1); }
+  .chk-video[hidden] { display: none; }
+  .chk-prompt { font-size: var(--text-lg); }
+  .chk-problem { display: grid; gap: var(--space-2); justify-items: start; }
+
+  /* Check-in first: a full screen in the Android app and on phones, a card on top of home on a wide screen. */
+  .chk-gate { display: grid; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+  .chk-gate > *, .chk-gate__body > * { margin: 0; }
+  .chk-gate__title { font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: var(--weight-bold); outline: none; }
+  .chk-gate__shift { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+  .chk-gate__explain { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
+  .chk-gate__explain > * { margin: 0; }
+  .chk-gate__perms { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  .chk-gate__perms li { display: flex; gap: var(--space-3); align-items: flex-start; }
+  .chk-gate__perms svg { flex: none; color: var(--accent); }
+  .chk-gate--card { padding: var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); box-shadow: var(--shadow-1); }
+  .chk-gate--screen {
+    position: fixed; inset: 0; z-index: var(--z-dialog); overflow-y: auto; background: var(--bg);
+    padding: max(var(--space-6), env(safe-area-inset-top)) var(--space-5) max(var(--space-6), env(safe-area-inset-bottom));
+  }
+  .chk-gate__body { display: grid; gap: var(--space-4); align-content: center; min-height: 100%; max-inline-size: 32rem; margin-inline: auto; }
+  .chk-gate--screen .chk-gate__title { font-size: var(--text-3xl); line-height: var(--leading-3xl); }
+  .chk-gate--screen .dx-actions { flex-direction: column; align-items: stretch; }
+
+  /* Employee's month summary and the HR month grid. */
+  .ts-grid { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .ts-grid :is(th, td) { padding: var(--space-1) var(--space-2); border: var(--border-w) solid var(--border); text-align: center; white-space: nowrap; }
+  .ts-grid th[scope='row'] { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface-1); text-align: start; }
+  .ts-grid thead th { background: var(--surface-2); font-size: var(--text-xs); }
+  .ts-grid .ts-off { color: var(--text-subtle); }
+  .ts-grid .ts-A { background: var(--danger-soft); }
+  .ts-grid :is(.ts-L, .ts-E, .ts-U) { background: var(--warning-soft); }
+  .ts-grid .ts-leave { background: var(--accent-soft); }
+  .ts-legend { font-size: var(--text-sm); color: var(--text-muted); }
+}

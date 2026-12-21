@@ -74,6 +74,7 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
       <h3 id="hr-hist">{t(lang, 'hrTabHistory')}</h3>
       <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
       <Loading lang={lang} failed={h.failed} ready={h.data !== null} />
+      {days.length > 0 && <MonthSummary days={days} lang={lang} />}
       {h.data && days.length === 0 && <p className="muted">{t(lang, 'hrNoDays')}</p>}
       {days.length > 0 && (
         <div className="hr-scroll">
@@ -93,6 +94,31 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+/** The month in four numbers: days present (on time, late or left early), days late, days absent, time worked. */
+export function monthTotals(days: HistoryDay[]) {
+  return {
+    present: days.filter((d) => d.state === 'present' || d.state === 'late' || d.state === 'left_early').length,
+    late: days.filter((d) => d.lateMinutes > 0).length,
+    absent: days.filter((d) => d.state === 'absent' && !d.absence).length,
+    worked: days.reduce((n, d) => n + d.workedMinutes, 0),
+  };
+}
+
+function MonthSummary({ days, lang }: { days: HistoryDay[]; lang: Lang }) {
+  const s = monthTotals(days);
+  return (
+    <section aria-labelledby="hr-sum" data-testid="hr-month-summary">
+      <h4 id="hr-sum" className="dx-sr-only">{t(lang, 'hrSumTitle')}</h4>
+      <dl className="hr-stats">
+        <div><dt>{t(lang, 'hrSumPresent')}</dt><dd>{s.present}</dd></div>
+        <div><dt>{t(lang, 'hrSumLate')}</dt><dd>{s.late}</dd></div>
+        <div><dt>{t(lang, 'hrSumAbsent')}</dt><dd>{s.absent}</dd></div>
+        <div><dt>{t(lang, 'hrSumWorked')}</dt><dd>{s.worked ? minutes(s.worked, lang) : '–'}</dd></div>
+      </dl>
     </section>
   );
 }

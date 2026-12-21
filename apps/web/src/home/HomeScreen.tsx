@@ -1,4 +1,5 @@
 import { HrPage } from '../attendance/HrPage';
+import { CheckinFirst } from '../attendance/CheckinGate';
 import type { CheckinClient } from '../attendance/api';
 import type { HrAccess, HrClient } from '../attendance/hrApi';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -357,6 +358,9 @@ function HomeBody(props: HomeScreenProps) {
           <p className="hm-date">{formatDay(clock, dayNames(lang))}</p>
           <h1 className="hm-greeting">{name ? `${greeting}, ${name}` : greeting}</h1>
         </section>
+
+        {/* Check-in first: attendance employees only (the API's HR access), never over a join link being opened. */}
+        {props.hr?.access?.isEmployee && !props.initialCode ? <CheckinFirst client={props.hr.checkin} lang={lang} /> : null}
 
         {props.notice ? (
           <div data-testid="home-notice">

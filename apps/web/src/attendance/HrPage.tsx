@@ -6,14 +6,15 @@ import { CheckInPanel } from './CheckInPanel';
 import type { HrAccess, HrClient, Notice } from './hrApi';
 import { TeamBalancesView } from './BalancesViews';
 import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrViews';
+import { TimesheetView } from './TimesheetView';
 import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 
-type Tab = 'checkin' | 'history' | 'requests' | 'schedule' | 'team' | 'roster' | 'setup' | 'dashboard';
-const LABEL: Record<Tab, Key> = { checkin: 'hrTabCheckin', history: 'hrTabHistory', requests: 'hrTabRequests', schedule: 'roTabSchedule', team: 'hrTabTeam', roster: 'roTabRoster', setup: 'roTabSetup', dashboard: 'hrTabDashboard' };
+type Tab = 'checkin' | 'history' | 'requests' | 'schedule' | 'team' | 'roster' | 'timesheet' | 'setup' | 'dashboard';
+const LABEL: Record<Tab, Key> = { checkin: 'hrTabCheckin', history: 'hrTabHistory', requests: 'hrTabRequests', schedule: 'roTabSchedule', team: 'hrTabTeam', roster: 'roTabRoster', timesheet: 'hrTabTimesheet', setup: 'roTabSetup', dashboard: 'hrTabDashboard' };
 
 /** The tabs a person gets: employees check in and see their own days and requests; managers decide; administrators see today. */
 export function tabsFor(a: HrAccess): Tab[] {
-  return [...(a.isEmployee ? (['checkin', 'history', 'requests', 'schedule'] as const) : []), ...(a.isManager || a.isAdmin ? (['team', 'roster'] as const) : []), ...(a.isAdmin ? (['setup', 'dashboard'] as const) : [])];
+  return [...(a.isEmployee ? (['checkin', 'history', 'requests', 'schedule'] as const) : []), ...(a.isManager || a.isAdmin ? (['team', 'roster'] as const) : []), ...(a.isAdmin ? (['timesheet', 'setup', 'dashboard'] as const) : [])];
 }
 
 /** Unclosed-day reminders: shown until the person dismisses them. */
@@ -52,7 +53,7 @@ export function HrPage({ lang, access, hr, checkin }: { lang: Lang; access: HrAc
         <MyRoster client={hr} lang={lang} />
         <SwapsView client={hr} lang={lang} />
       </div>
-    ) : id === 'roster' ? <RosterView client={hr} lang={lang} isAdmin={access?.isAdmin === true} /> : id === 'setup' ? <RosterSetup client={hr} lang={lang} /> : id === 'team' ? (
+    ) : id === 'timesheet' ? <TimesheetView client={hr} lang={lang} /> : id === 'roster' ? <RosterView client={hr} lang={lang} isAdmin={access?.isAdmin === true} /> : id === 'setup' ? <RosterSetup client={hr} lang={lang} /> : id === 'team' ? (
       <div className="adm-stack">
         <ApprovalsView client={hr} lang={lang} />
         <SwapApprovals client={hr} lang={lang} />

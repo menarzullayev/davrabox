@@ -199,6 +199,7 @@ describe('query validation', () => {
     ['missing format', `month=${MONTH}`],
     ['docx format', `month=${MONTH}&format=docx`],
     ['bad department', `month=${MONTH}&format=csv&departmentId=not-a-uuid`],
+    ['unknown language', `month=${MONTH}&format=csv&lang=de`],
   ])('refuses %s with 400', async (_label, q) => {
     expect((await get(`?${q}`, adminA.token)).status).toBe(400);
   });
@@ -257,6 +258,54 @@ describe('CSV', () => {
     expect(none.status).toBe(200);
     expect(none.text).not.toContain('Test, Alisher');
     expect((await get(`?month=${MONTH}&format=csv`, adminB.token)).text).not.toContain('Test, Alisher');
+  });
+});
+
+describe('language of the file (lang=uz|en|ru)', () => {
+  it('writes the CSV headers in Uzbek and Russian, English by default, with the same data', async () => {
+    const uz = parseCsv((await get(`?month=${MONTH}&format=csv&lang=uz`, adminA.token)).text.slice(1));
+    expect(uz[0]![0]).toBe('Tashkilot');
+    expect(uz[1]).toEqual(['Oy', MONTH]);
+    const uzHead = uz.find((x) => x[0] === 'Xodim')!;
+    expect(uzHead[1]).toBe('Bo‘lim');
+    expect(uzHead.slice(33)).toEqual(['Ishlangan soat', 'Kechikish (daq.)', 'Kelmagan kunlar', 'Qo‘shimcha soat', 'Reja soat', 'Tungi soat', 'Bayram soat', 'Ta’til kunlari']);
+    const ru = parseCsv((await get(`?month=${MONTH}&format=csv&lang=ru`, adminA.token)).text.slice(1));
+    expect(ru.find((x) => x[0] === 'Сотрудник')![1]).toBe('Отдел');
+    const en = parseCsv((await get(`?month=${MONTH}&format=csv&lang=en`, adminA.token)).text.slice(1));
+    expect(en.some((x) => x[0] === 'Employee')).toBe(true);
+    const row = (rows: string[][]) => rows.find((x) => x[0] === 'Test, Alisher')!;
+    expect(row(uz)).toEqual(row(en));
+    expect(row(ru)).toEqual(row(en));
+  });
+
+  it('names the XLSX sheet and its header row in the requested language', async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await get(`?month=${MONTH}&format=xlsx&lang=ru`, adminA.token)).buf as unknown as ArrayBuffer);
+    const ws = wb.worksheets[0]!;
+    expect(ws.name).toBe('Табель');
+    let found = false;
+    ws.eachRow((r) => {
+      if (r.getCell(1).value === 'Сотрудник') found = true;
+    });
+    expect(found).toBe(true);
+  });
+
+  it('format=json gives the on-screen grid: days, rows with codes and totals, the departments; members get 403', async () => {
+    const r = await get(`?month=${MONTH}&format=json`, adminA.token);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toContain('application/json');
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    const sheet = JSON.parse(r.text);
+    expect(sheet.month).toBe(MONTH);
+    expect(sheet.days).toHaveLength(31);
+    const e1 = sheet.rows.find((x: { employee: string }) => x.employee === 'Test, Alisher');
+    expect(e1.cells.slice(0, 6)).toEqual(['-', 'P', 'L', 'U', 'A', 'SIC']);
+    expect(e1.absentDays).toBe(18);
+    expect(sheet.departments).toEqual(expect.arrayContaining([{ id: deptId, name: `Sales-${sfx}` }]));
+    const dept = JSON.parse((await get(`?month=${MONTH}&format=json&departmentId=${deptId}`, adminA.token)).text);
+    expect(dept.departmentName).toBe(`Sales-${sfx}`);
+    expect(dept.rows.every((x: { department: string }) => x.department === `Sales-${sfx}`)).toBe(true);
+    expect((await get(`?month=${MONTH}&format=json`, memberA.token)).status).toBe(403);
   });
 });
 

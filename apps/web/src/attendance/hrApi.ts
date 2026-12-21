@@ -202,6 +202,32 @@ export interface Swap {
   canDecide: boolean;
 }
 
+/** The monthly timesheet as the on-screen grid (GET /v1/admin/attendance/timesheet?format=json); the files have the same data. */
+export interface TimesheetRow {
+  employee: string;
+  department: string;
+  /** One code per day: P, L, E, A, U, a 3-letter absence type, or "-" (day off or not scheduled). */
+  cells: string[];
+  workedHours: number;
+  lateMinutes: number;
+  absentDays: number;
+  overtimeHours: number;
+  plannedHours: number;
+  nightHours: number;
+  holidayHours: number;
+  leaveDays: number;
+}
+export interface TimesheetGrid {
+  organization: string;
+  departmentName: string | null;
+  month: string;
+  generatedAt: string;
+  days: number[];
+  rows: TimesheetRow[];
+  departments: Array<{ id: string; name: string }>;
+}
+export type TimesheetFile = 'xlsx' | 'csv' | 'pdf';
+
 /** The HR tab's calls (everything under /v1/attendance except check-in). */
 export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOptions['fetchFn']) {
   const o = { token: getToken, fetchFn };
@@ -251,6 +277,12 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
       return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), `roster-${month}.xlsx`) };
     },
     importRoster: (month: string, departmentId: string, file: Blob) => json<ImportResult>(`${P}/shifts/roster-import${buildQuery({ month, departmentId })}`, { ...o, method: 'POST', raw: file }),
+    // the monthly timesheet (org admins): the grid on screen and the files, headers in the requester's language
+    timesheet: (month: string, departmentId?: string) => json<TimesheetGrid>(`/v1/admin/attendance/timesheet${buildQuery({ month, format: 'json', departmentId })}`, o),
+    async exportTimesheet(month: string, format: TimesheetFile, lang: string, departmentId?: string): Promise<{ blob: Blob; filename: string }> {
+      const res = await request(`/v1/admin/attendance/timesheet${buildQuery({ month, format, lang, departmentId })}`, o);
+      return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), `timesheet-${month}.${format}`) };
+    },
     swaps: () => json<{ items: Swap[] }>(`${P}/swaps`, o),
     swapColleagues: () => json<{ items: Array<{ id: string; name: string }> }>(`${P}/swaps/colleagues`, o),
     createSwap: (b: { partnerId: string; requesterDay: string; partnerDay: string; reason: string }) => json<{ id: string }>(`${P}/swaps`, { ...o, method: 'POST', body: b }),
