@@ -102,4 +102,6 @@
     .sg-tools .dx-field { min-width: 96px; }
     .sg-logo-lockup { display: none; }
   }
+  .sg-actionbars { display: grid; gap: var(--space-3); }
+  .sg-actionbar { padding: var(--space-3); border: var(--border-w) dashed var(--border); border-radius: var(--radius-md); }
 }

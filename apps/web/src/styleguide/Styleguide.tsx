@@ -6,6 +6,8 @@ import { t, type Lang } from '../i18n';
 import { usePrefs } from '../prefs';
 import * as Icons from '../ui/icons';
 import {
+  ActionBar,
+  Form,
   Alert,
   Avatar,
   Badge,
@@ -423,6 +425,28 @@ function ButtonsSection({ s }: { s: S }) {
         <IconButton label={s('btnDanger')} icon={<Icons.IconPhoneOff />} variant="danger" />
         <IconButton label={s('btnPrimary')} icon={<Icons.IconPlus />} variant="primary" size="sm" />
         <IconButton label={s('btnGhost')} icon={<Icons.IconSettings />} />
+      </div>
+      <Sub>{s('abTitle')}</Sub>
+      <p>{s('abText')}</p>
+      <div className="sg-actionbars">
+        {(['end', 'start', 'between', 'center'] as const).map((align) => (
+          <ActionBar key={align} align={align} context="inline" className="sg-actionbar">
+            <Button>{s('abCancel')}</Button>
+            <Button variant="primary">{`${s('abSave')} · ${align}`}</Button>
+          </ActionBar>
+        ))}
+        <ActionBar context="form" className="sg-actionbar" stack="phone">
+          <TextField label={s('abField')} />
+          <Button>{s('abCancel')}</Button>
+          <Button variant="primary" disabled>{s('abSave')}</Button>
+        </ActionBar>
+        <Form narrow className="sg-actionbar">
+          <TextField label={s('abField')} />
+          <ActionBar stack="phone">
+            <Button>{s('abCancel')}</Button>
+            <Button variant="primary">{s('abSave')}</Button>
+          </ActionBar>
+        </Form>
       </div>
     </>
   );

@@ -70,6 +70,7 @@
    content ~1100px and the audit log and groups still showed as cards with a label on every line (owner report 2026-12-17). */
 .adm-content { min-width: 0; container: adm-content / inline-size; }
 
+/* Layout primitives (.form, .toolbar, .row, .adm-stack, .table-wrap, table.data) live in ui/ui.css so the HR screens get them too. */
 /* ---- content ---------------------------------------------------------------------------------------------- */
 .adm .sec-title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-semibold); letter-spacing: -0.01em; color: var(--text); margin: 0 0 var(--space-3); }
 /* A heading and what acts on the whole section (export, "Create") share one line; on a phone the actions wrap below. */
@@ -94,26 +95,7 @@
 .adm .stat::before { content: ''; position: absolute; inset: 0 var(--space-4) auto; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), transparent 70%); }
 .adm .stat dt { color: var(--text-muted); font-size: var(--text-sm); }
 .adm .stat dd { margin: var(--space-1) 0 0; font-size: var(--text-xl); line-height: 1.2; font-weight: var(--weight-semibold); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-/* Names (organization, slug) are text, not counters: a calmer size that keeps a long name on one or two lines. */
-.adm .toolbar { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin: 0 0 var(--space-4); }
-.adm .toolbar .grow { flex: 1 1 260px; }
-.adm .row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.adm .row input { flex: 1 1 180px; }
 
-.adm .table-wrap { overflow-x: auto; background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); margin: var(--space-3) 0; }
-.adm .table-wrap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-/* On a phone the wrapper scrolls sideways; the table keeps a readable width and cells keep a minimum, so a column never shrinks to one letter. */
-.adm table.data { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: var(--text-sm); }
-.adm table.data th, .adm table.data td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: var(--border-w) solid var(--border); vertical-align: middle; overflow-wrap: anywhere; min-width: 6rem; }
-.adm table.data th { color: var(--text-muted); font-weight: var(--weight-semibold); background: var(--surface-2); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
-.adm table.data tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
-.adm table.data tr:last-child td { border-bottom: 0; }
-.adm table.data tr.is-disabled td { color: var(--text-muted); }
-.adm table.data td.actions { white-space: nowrap; min-width: 0; }
-/* Longer words (Russian headers and roles) wrap inside their column instead of widening the table past the screen. */
-.adm table.data th { overflow-wrap: normal; hyphens: auto; }
-.adm table.data td .dx-badge { white-space: normal; overflow-wrap: normal; text-align: left; }
-.adm table.data td.actions button + button { margin-left: var(--space-2); }
 .adm .who-cell { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 12rem; }
 .adm .who-cell > :first-child { flex: none; }
 .adm .who-cell__text { display: grid; min-width: 0; line-height: var(--leading-sm); }
@@ -155,10 +137,6 @@
 .adm dialog.dx-dialog button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* Row actions are <Button size="sm">: 32px on desktop, the 44px touch floor on coarse pointers comes from ui.css. */
 
-.adm .form { display: grid; gap: var(--space-4); }
-.adm .form.narrow { max-width: 480px; }
-.adm .form label { display: grid; gap: var(--space-1); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
-.adm .form label.check { display: inline-flex; align-items: center; gap: var(--space-2); }
 .adm .field-error { color: var(--danger); margin: var(--space-1) 0; }
 .adm .hint { color: var(--text-muted); font-size: var(--text-xs); }
 .adm .muted { color: var(--text-muted); }
@@ -335,7 +313,6 @@
 
 /* Settings: tabs under the title, then the panel; every panel is a column of calm cards. */
 .adm .adm-settings .dx-tablist { margin: var(--space-2) 0 var(--space-5); }
-.adm .adm-stack { display: grid; gap: var(--space-5); }
 .adm .pol-card--security { padding: var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
 .adm .pol-card--security > .sub-title { margin: 0 0 var(--space-1); }
 .adm .pol-card .sec-lead { margin-bottom: var(--space-4); }

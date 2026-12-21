@@ -10,6 +10,19 @@ export interface FileCounts {
   literalPx: number;
   /** Raw <button>, <select> and <input> in components (use the ui/ components). */
   rawControls: number;
+  /** Hand-built button rows (`row toolbar`, `modal-actions`, `ro-toolbar`): use ActionBar (ui/ActionBar.tsx). */
+  adHocActions: number;
+}
+
+const AD_HOC_ACTIONS = /className=(?:"([^"]*)"|\{\s*[`'"]([^`'"]*)[`'"])/g;
+/** Number of `className` values that are one of the ad-hoc button-row patterns. */
+export function adHocActionRows(src: string): number {
+  let n = 0;
+  for (const m of src.matchAll(AD_HOC_ACTIONS)) {
+    const t = (m[1] ?? m[2] ?? '').split(/\s+/);
+    if (t.includes('modal-actions') || t.includes('ro-toolbar') || (t.includes('row') && t.includes('toolbar'))) n++;
+  }
+  return n;
 }
 
 const SKIP_DIR = new Set(['node_modules', 'dist', 'prefs']);
@@ -28,7 +41,7 @@ export function walk(dir: string, out: string[] = []): string[] {
 export function countFile(path: string, allowedBreakpoints: readonly number[]): FileCounts {
   const src = readFileSync(path, 'utf8');
   const css = path.endsWith('.css');
-  const counts: FileCounts = { colours: 0, offBreakpoints: 0, literalPx: 0, rawControls: 0 };
+  const counts: FileCounts = { colours: 0, offBreakpoints: 0, literalPx: 0, rawControls: 0, adHocActions: 0 };
   if (css) {
     const noComments = src.replace(/\/\*[\s\S]*?\*\//g, '');
     counts.colours = (noComments.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(/g) ?? []).length;
@@ -42,6 +55,7 @@ export function countFile(path: string, allowedBreakpoints: readonly number[]): 
   } else {
     counts.colours = (src.match(/['"`]#[0-9a-fA-F]{6}['"`]/g) ?? []).length;
     counts.rawControls = (src.match(/<(?:button|select|input)\b/g) ?? []).length;
+    counts.adHocActions = adHocActionRows(src);
   }
   return counts;
 }
@@ -50,7 +64,7 @@ export function scanAll(srcDir: string, allowedBreakpoints: readonly number[]): 
   const out: Record<string, FileCounts> = {};
   for (const f of walk(srcDir)) {
     const c = countFile(f, allowedBreakpoints);
-    if (c.colours || c.offBreakpoints || c.literalPx || c.rawControls) out[relative(srcDir, f).split(sep).join('/')] = c;
+    if (c.colours || c.offBreakpoints || c.literalPx || c.rawControls || c.adHocActions) out[relative(srcDir, f).split(sep).join('/')] = c;
   }
   return out;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useBackLayer } from '../platform/back';
+import { ActionBar } from './ActionBar';
 import { IconButton } from './Button';
 import { IconX } from './icons';
 
@@ -8,7 +9,7 @@ export interface DialogProps {
   onClose: () => void;
   title: ReactNode;
   children?: ReactNode;
-  /** Action row (right aligned). */
+  /** The buttons only (secondary first, primary last); the dialog lays them out in an `ActionBar`. */
   footer?: ReactNode;
   /** Accessible name of the close button (translated by the caller). */
   closeLabel: string;
@@ -53,7 +54,7 @@ export function Dialog({ open, onClose, title, children, footer, closeLabel, dis
             <IconButton label={closeLabel} icon={<IconX />} size="sm" onClick={onClose} tooltip={false} />
           </div>
           <div className="dx-dialog__body">{children}</div>
-          {footer ? <div className="dx-dialog__foot">{footer}</div> : null}
+          {footer ? <ActionBar context="dialog">{footer}</ActionBar> : null}
         </>
       ) : null}
     </dialog>

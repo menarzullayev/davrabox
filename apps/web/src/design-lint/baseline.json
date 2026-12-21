@@ -2,187 +2,260 @@
  "admin/admin.css": {
   "colours": 0,
   "offBreakpoints": 2,
-  "literalPx": 32,
-  "rawControls": 0
+  "literalPx": 27,
+  "rawControls": 0,
+  "adHocActions": 0
+ },
+ "admin/Attendance.tsx": {
+  "colours": 0,
+  "offBreakpoints": 0,
+  "literalPx": 0,
+  "rawControls": 0,
+  "adHocActions": 18
  },
  "admin/Departments.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 3
+ },
+ "admin/Encryption.tsx": {
+  "colours": 0,
+  "offBreakpoints": 0,
+  "literalPx": 0,
+  "rawControls": 0,
+  "adHocActions": 1
  },
  "admin/Integrations.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 2
+  "rawControls": 2,
+  "adHocActions": 4
+ },
+ "admin/Invitations.tsx": {
+  "colours": 0,
+  "offBreakpoints": 0,
+  "literalPx": 0,
+  "rawControls": 0,
+  "adHocActions": 3
+ },
+ "admin/Overview.tsx": {
+  "colours": 0,
+  "offBreakpoints": 0,
+  "literalPx": 0,
+  "rawControls": 0,
+  "adHocActions": 1
  },
  "admin/Privacy.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 1
+ },
+ "admin/ui.tsx": {
+  "colours": 0,
+  "offBreakpoints": 0,
+  "literalPx": 0,
+  "rawControls": 0,
+  "adHocActions": 1
  },
  "admin/Users.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 2
+  "rawControls": 2,
+  "adHocActions": 4
+ },
+ "attendance/RosterViews.tsx": {
+  "colours": 0,
+  "offBreakpoints": 0,
+  "literalPx": 0,
+  "rawControls": 0,
+  "adHocActions": 2
  },
  "calendar/calendar.css": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 1,
-  "rawControls": 0
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "calendar/logic.ts": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 0
  },
  "call/call.css": {
   "colours": 5,
   "offBreakpoints": 3,
-  "literalPx": 161,
-  "rawControls": 0
+  "literalPx": 156,
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "call/ControlBar.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 2
+  "rawControls": 2,
+  "adHocActions": 0
  },
  "call/lab/CallLab.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 11
+  "rawControls": 11,
+  "adHocActions": 0
  },
  "call/lab/FakeMedia.tsx": {
   "colours": 7,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 0
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "call/lab/lab.css": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 18,
-  "rawControls": 0
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "call/Panels.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 3
+  "rawControls": 3,
+  "adHocActions": 0
  },
  "call/recording.css": {
   "colours": 0,
   "offBreakpoints": 0,
-  "literalPx": 5,
-  "rawControls": 0
+  "literalPx": 1,
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "call/ShareDialog.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 0
  },
  "home/home.css": {
   "colours": 0,
   "offBreakpoints": 5,
-  "literalPx": 74,
-  "rawControls": 0
+  "literalPx": 73,
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "landing/landing.css": {
   "colours": 0,
-  "offBreakpoints": 6,
-  "literalPx": 17,
-  "rawControls": 0
+  "offBreakpoints": 3,
+  "literalPx": 11,
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "privacy/legal-links.css": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 5,
-  "rawControls": 0
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "privacy/privacy.css": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 5,
-  "rawControls": 0
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "styleguide/styleguide.css": {
   "colours": 4,
   "offBreakpoints": 1,
   "literalPx": 35,
-  "rawControls": 0
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "styleguide/Styleguide.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 0
  },
  "styles.css": {
   "colours": 3,
   "offBreakpoints": 2,
-  "literalPx": 28,
-  "rawControls": 0
+  "literalPx": 27,
+  "rawControls": 0,
+  "adHocActions": 0
  },
  "ui/Button.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 0
  },
  "ui/Combobox.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 0
  },
  "ui/DateTimePicker.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 5
+  "rawControls": 5,
+  "adHocActions": 0
  },
  "ui/fields.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 3
+  "rawControls": 3,
+  "adHocActions": 0
  },
  "ui/Menu.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 0
  },
  "ui/Segmented.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 0
  },
  "ui/Select.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 2
+  "rawControls": 2,
+  "adHocActions": 0
  },
  "ui/Tabs.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1
+  "rawControls": 1,
+  "adHocActions": 0
  },
  "ui/ui.css": {
   "colours": 1,
   "offBreakpoints": 0,
-  "literalPx": 96,
-  "rawControls": 0
+  "literalPx": 97,
+  "rawControls": 0,
+  "adHocActions": 0
  }
 }
