@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import { ActionBar, Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
+import { dateText, timeText } from '../ui/dates';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
 import './attendance.css';
@@ -8,9 +9,9 @@ import './attendance.css';
 // The attendance time zone of the server (one place there too: schedule.ts); days are grouped by it.
 const TZ = 'Asia/Tashkent';
 export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
-export const time = (iso: string | null, lang: Lang) => (iso ? new Date(iso).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '–');
-const dateTime = (iso: string, lang: Lang) => new Date(iso).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short', timeZone: TZ });
-export const day = (iso: string, lang: Lang) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString(lang, { dateStyle: 'medium', timeZone: iso.length === 10 ? 'UTC' : TZ });
+export const time = (iso: string | null, lang: Lang) => (iso ? timeText(lang, new Date(iso), { timeZone: TZ }) : '–');
+const dateTime = (iso: string, lang: Lang) => dateText(lang, new Date(iso), { time: true, timeZone: TZ });
+export const day = (iso: string, lang: Lang) => dateText(lang, new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso), { timeZone: iso.length === 10 ? 'UTC' : TZ });
 const minutes = (n: number, lang: Lang) => (n >= 60 ? fill(t(lang, 'hrHM'), { h: Math.floor(n / 60), m: n % 60 }) : fill(t(lang, 'hrMin'), { n }));
 export const thisMonth = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: TZ }).slice(0, 7);
 

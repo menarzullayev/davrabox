@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import { ActionBar, Alert, Badge, Button, Select } from '../ui';
+import { dateText } from '../ui/dates';
 import type { BalanceLine, BalanceType, HrClient, HrRequest, LedgerEntry, MyBalances, TeamBalances } from './hrApi';
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
@@ -87,7 +88,7 @@ export function LedgerList({ items, lang }: { items: LedgerEntry[]; lang: Lang }
     <ul data-testid="bal-ledger">
       {items.map((e) => (
         <li key={e.id}>
-          {new Date(e.createdAt).toLocaleDateString(lang, { dateStyle: 'medium', timeZone: TZ })}: {t(lang, KIND[e.kind])} <strong>{e.days > 0 ? '+' : ''}{Number(e.days.toFixed(2))}</strong>
+          {dateText(lang, new Date(e.createdAt), { timeZone: TZ })}: {t(lang, KIND[e.kind])} <strong>{e.days > 0 ? '+' : ''}{Number(e.days.toFixed(2))}</strong>
           {e.period ? ` (${e.period})` : ''}
           {e.note ? ` ${e.note}` : ''}
           {e.by ? ` - ${e.by}` : ''}
