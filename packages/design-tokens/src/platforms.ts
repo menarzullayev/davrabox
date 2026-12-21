@@ -59,6 +59,10 @@ ${selector} .pf-v5-c-login__main-footer-band::before, ${selector} .pf-v5-c-login
 ${selector} .pf-v5-c-login__main-footer-band-item { color: ${c.textMuted}; }
 ${selector} .pf-v5-c-form-control input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px ${c.surface3} inset; -webkit-text-fill-color: ${c.text}; caret-color: ${c.text}; }
 ${selector} #kc-social-providers a.dx-kc-social { color: ${c.text}; border-color: ${c.border}; }
+${selector} .dx-kc-signup { border-top: 1px solid ${c.border}; }
+${selector} .dx-kc-signup__ask { color: ${c.text}; }
+${selector} .dx-kc-signup__hint, ${selector} a.dx-kc-home { color: ${c.textMuted}; }
+${selector} a.dx-kc-home:hover { color: ${c.text}; }
 ${selector} #kc-social-providers a.dx-kc-social:hover { border-color: ${c.accent}; background: ${c.accentSoft}; }
 ${selector} #kc-social-providers a.dx-kc-social:focus-visible { outline: 2px solid ${c.focusRing}; outline-offset: 2px; }
 ${selector} .pf-v5-c-check__input { accent-color: ${c.accent}; }
@@ -112,6 +116,11 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 #kc-social-providers ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0 2rem 1.75rem; }
 #kc-social-providers li { width: 100%; margin: 0; padding: 0; }
 #kc-social-providers a.dx-kc-social { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid; border-radius: 999px; font-weight: 600; text-decoration: none; }
+.dx-kc-signup { margin-top: 1.5rem; padding-top: 1.25rem; text-align: center; }
+.dx-kc-signup__ask { margin: 0; font-size: 0.9375rem; }
+.dx-kc-signup__ask a { font-weight: 600; }
+.dx-kc-signup__hint { margin: 0.375rem 0 0; font-size: 0.8125rem; line-height: 1.4; }
+a.dx-kc-home { display: block; margin: 1.25rem auto 0; width: max-content; font-size: 0.875rem; text-decoration: none; }
 #kc-social-providers a.dx-kc-social svg { flex: none; width: 1.25rem; height: 1.25rem; fill: currentColor; }
 .pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.75rem 2rem 0; }
 /* "Forgot password?" sits on the password label's row, at its end, so an error message appears straight under the field it is about. */

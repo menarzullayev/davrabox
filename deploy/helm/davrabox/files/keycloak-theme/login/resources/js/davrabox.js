@@ -78,3 +78,47 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// One sign-in window (owner decision 2026-12-21): the app no longer shows a screen of its own before this page, so the two
+// links it had live here, under the form: "Sign up" (opens a new organisation; employees are added by their admin, so there is
+// no self-registration in this realm) and the way back to the home page. Same origin as the app, so plain relative links.
+(function () {
+  var T = {
+    uz: { ask: 'Hisobingiz yo‘qmi?', signup: 'Ro‘yxatdan o‘tish', hint: 'Yangi tashkilot ochiladi. Xodimlarni tashkilot admini qo‘shadi.', home: 'Bosh sahifa' },
+    ru: { ask: 'Нет учётной записи?', signup: 'Зарегистрироваться', hint: 'Создаётся новая организация. Сотрудников добавляет администратор организации.', home: 'Главная' },
+    en: { ask: 'No account yet?', signup: 'Sign up', hint: 'This creates a new organisation. Employees are added by the organisation admin.', home: 'Home page' }
+  };
+  function init() {
+    var form = document.getElementById('kc-form-login');
+    if (!form || document.querySelector('.dx-kc-signup')) return;
+    var lang = (document.documentElement.lang || 'en').slice(0, 2);
+    var t = T[lang] || T.en;
+    var box = document.createElement('div');
+    box.className = 'dx-kc-signup';
+    var p = document.createElement('p');
+    p.className = 'dx-kc-signup__ask';
+    p.appendChild(document.createTextNode(t.ask + ' '));
+    var a = document.createElement('a');
+    a.href = '/app/signup';
+    a.id = 'dx-kc-signup-link';
+    a.textContent = t.signup;
+    a.setAttribute('aria-describedby', 'dx-kc-signup-hint');
+    p.appendChild(a);
+    var hint = document.createElement('p');
+    hint.className = 'dx-kc-signup__hint';
+    hint.id = 'dx-kc-signup-hint';
+    hint.textContent = t.hint;
+    var home = document.createElement('a');
+    home.className = 'dx-kc-home';
+    home.href = '/';
+    home.textContent = '← ' + t.home;
+    box.appendChild(p);
+    box.appendChild(hint);
+    var main = form.closest('.pf-v5-c-login__main') || form.parentNode;
+    main.appendChild(box);
+    var page = main.parentNode;
+    if (page) page.appendChild(home);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

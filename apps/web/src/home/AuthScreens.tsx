@@ -30,8 +30,10 @@ export interface SignInScreenProps {
 /**
  * Sign-in in two steps. Step one says what the system is (owner decision 2026-12-20: "video meetings and employee
  * attendance system", the same words as the landing page) with its two modules on the left, and the sign-in card on the
- * right: the primary "Sign in" and "Create an organisation". Step two (code, name, passcode) opens from a meeting link
+ * right: the primary "Sign in" and "Sign up" (creates an organisation). Step two (code, name, passcode) opens from a meeting link
  * (?join=) in its own view with a Back button.
+ * Since 2026-12-21 /app opens the identity provider's sign-in page directly (App.tsx, autoSignIn), so step one shows only when
+ * there is something to say first: a failed sign-in, an ended session or meeting, or Back from the join view.
  */
 export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, onSignInToJoin, onGuestJoin, initialCode = '' }: SignInScreenProps) {
   const canJoin = Boolean(onSignInToJoin || onGuestJoin);
@@ -174,9 +176,10 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                 {t(lang, 'signIn')}
               </Button>
               <p className="si__or">{tx(lang, 'hSiOr')}</p>
-              <ButtonLink className="si__new" href={appUrl('signup')} variant="secondary" size="lg" fullWidth>
+              <ButtonLink className="si__new" href={appUrl('signup')} variant="secondary" size="lg" fullWidth aria-describedby="si-new-hint">
                 {tx(lang, 'hSignInNewOrg')}
               </ButtonLink>
+              <p className="si__new-hint" id="si-new-hint">{tx(lang, 'hSiNewHint')}</p>
               <p className="si__card-foot">{tx(lang, 'hSiLinkHint')}</p>
             </section>
           ) : (
