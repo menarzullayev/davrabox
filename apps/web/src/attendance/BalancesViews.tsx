@@ -29,7 +29,7 @@ function useLoaded<T>(fn: () => Promise<T>, key: unknown[]) {
 function LineFacts({ l, lang }: { l: BalanceLine; lang: Lang }) {
   const facts: Array<[Key, number]> = [['balCarried', l.carriedIn], ['balAccrued', l.accrued], ['balUsed', l.used], ['balAdjusted', l.adjusted], ['balPending', l.pending]];
   return (
-    <dl>
+    <dl className="hr-facts">
       {facts.map(([k, v]) => (
         <div key={k}>
           <dt>{t(lang, k)}</dt>
@@ -129,7 +129,8 @@ export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lan
               const l = e.balances.find((b) => b.typeId === current.typeId);
               return (
                 <li key={e.employeeId} data-testid="bal-team-row">
-                  <strong>{e.name}</strong>: {t(lang, 'balAvailable')} <Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge>, {t(lang, 'balUsed')} {days(l?.used ?? 0, lang)}, {t(lang, 'balPending')} {days(l?.pending ?? 0, lang)}
+                  <strong>{e.name}</strong><span className="dx-sr-only">: </span>
+                  <span>{t(lang, 'balAvailable')} <Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge>, {t(lang, 'balUsed')} {days(l?.used ?? 0, lang)}, {t(lang, 'balPending')} {days(l?.pending ?? 0, lang)}</span>
                   <ActionBar context="row" align="start">
                     <Button size="sm" variant="secondary" onClick={() => setOpen({ id: e.employeeId, name: e.name })} data-testid="bal-open">{t(lang, 'balHistory')}</Button>
                   </ActionBar>

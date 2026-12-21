@@ -11,4 +11,11 @@
   .hr-stats > div { padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
   .hr-stats dt { color: var(--text-muted); font-size: var(--text-sm); }
   .hr-stats dd { margin: var(--space-1) 0 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+  /* A line of a list card: its name is the title row, the details follow on the next row without punctuation. */
+  .hr-list > li > strong { font-weight: var(--weight-semibold); }
+  /* Label left, value right; stays readable down to 320px (no default dl indent). */
+  .hr-facts { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; max-inline-size: 24rem; }
+  .hr-facts > div { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-1); border-bottom: var(--border-w) solid var(--border); }
+  .hr-facts dt { color: var(--text-muted); font-size: var(--text-sm); }
+  .hr-facts dd { margin: 0; font-variant-numeric: tabular-nums; text-align: end; }
 }
