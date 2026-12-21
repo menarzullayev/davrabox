@@ -24,6 +24,8 @@ overrides:
   "tar@<8.0.0": "^8.0.5"
   # electron-updater pins a semver with a range-parsing ReDoS (GHSA, patched in 7.8.6).
   "semver@>=7.0.0 <7.8.6": "^7.8.6"
+  # electron-builder (desktop packaging only) pulls plist <5.0.1: binary plist parser recursion (GHSA-rwwr-mcmf-whxp, 2026-12-21).
+  "plist@<5.0.1": "^5.0.1"
 # livekit-client 2.26.3 sends encrypted data packets without encryptionType, so receivers see them as NONE and cannot
 # tell them from plaintext the media server injects. Fixed upstream (main, unreleased): drop this patch on the next release.
 patchedDependencies:
