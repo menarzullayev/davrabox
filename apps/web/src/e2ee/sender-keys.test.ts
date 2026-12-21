@@ -51,6 +51,14 @@ async function advance(ms: number) {
   }
 }
 const settle = () => advance(20_000);
+/** Advances fake time until `ok()` holds (WebCrypto may need more real time on a slow machine than a fixed budget gives). */
+async function until(ok: () => boolean, maxMs = 120_000) {
+  for (let t = 0; t < maxMs && !ok(); t += 250) {
+    await vi.advanceTimersByTimeAsync(250);
+    await loop();
+  }
+  expect(ok()).toBe(true);
+}
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
 afterEach(() => vi.useRealTimers());
@@ -153,11 +161,12 @@ describe('sender keys between three participants', () => {
     await b.keys.init();
     await a.keys.start(['bob']);
     await b.keys.start(['alice']);
-    await settle();
+    await until(() => b.last('alice')?.key === a.last('alice')?.key);
     const old = r.keys.get('alice>bob')!;
     a.keys.setPresent(['bob', 'carol']); // carol never announces; alice still re-keys
     b.keys.setPresent(['alice', 'carol']);
-    await settle();
+    // Wait until Alice switched to her second key and Bob holds it: the old copy must not take it back.
+    await until(() => a.keys.currentEpoch === 2 && JSON.parse(r.keys.get('alice>bob')!.payload).epoch === 2 && b.last('alice')?.key === a.last('alice')?.key && a.applied.filter((x) => x.identity === 'alice').length === 2);
     const newest = b.last('alice')!.key;
     r.keys.set('alice>bob', old); // the relay serves the old copy again
     b.keys.onDecryptFailure();
