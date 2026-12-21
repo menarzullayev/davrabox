@@ -24,6 +24,7 @@ import {
   Select,
   Combobox,
   DateTimePicker,
+  FileField,
   Skeleton,
   Spinner,
   Switch,
@@ -456,6 +457,9 @@ function ButtonsSection({ s }: { s: S }) {
 function FieldsSection({ lang, s }: { lang: Lang; s: S }) {
   const [code, setCode] = useState('4829051');
   const [when, setWhen] = useState('2026-12-01T09:30');
+  const [whenDay, setWhenDay] = useState('2026-12-21');
+  const [whenTime, setWhenTime] = useState('18:05');
+  const [whenMonth, setWhenMonth] = useState('2026-12');
   const [action, setAction] = useState('');
   const [all, setAll] = useState<[boolean, boolean]>([true, false]);
   const mixed = all[0] !== all[1];
@@ -471,6 +475,10 @@ function FieldsSection({ lang, s }: { lang: Lang; s: S }) {
           <option value="en">English</option>
         </Select>
         <DateTimePicker label={s('fieldWhen')} lang={lang} value={when} onChange={(e) => setWhen(e.target.value)} data-testid="sg-when" />
+        <DateTimePicker label={s('fieldWhen')} mode="date" lang={lang} value={whenDay} onChange={(e) => setWhenDay(e.target.value)} data-testid="sg-day" />
+        <DateTimePicker label={s('fieldWhen')} mode="time" lang={lang} value={whenTime} onChange={(e) => setWhenTime(e.target.value)} data-testid="sg-time" />
+        <DateTimePicker label={s('fieldWhen')} mode="month" lang={lang} value={whenMonth} onChange={(e) => setWhenMonth(e.target.value)} data-testid="sg-month" />
+        <FileField label={s('fieldWhen')} accept=".xlsx" data-testid="sg-file" />
         <Combobox label={s('fieldAction')} value={action} onChange={(e) => setAction(e.target.value)} options={['auth.', 'user.', 'policy.', 'meeting.']} />
       </div>
       <div className="sg-stack">
