@@ -54,6 +54,7 @@ export const ru: Record<Key, string> = {
   you: 'Вы',
   errWrongPasscode: 'Неверный пароль',
   errNotFound: 'Встреча не найдена',
+  errOrgOnly: 'Эта встреча только для участников организации. Войдите с учётной записью этой организации.',
   errLocked: 'Встреча закрыта',
   errTooMany: 'Слишком много попыток, попробуйте позже',
   errGeneric: 'Произошла ошибка',

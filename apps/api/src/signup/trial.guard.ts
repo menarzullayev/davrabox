@@ -14,7 +14,7 @@ export interface TrialStatus {
 export interface EffectiveLimits {
   trial: boolean;
   maxParticipants: number;
-  /** Meeting length limit in minutes; null = no limit (not a trial). */
+  /** Meeting length limit in minutes; null = no limit. */
   maxMinutes: number | null;
 }
 
@@ -25,11 +25,15 @@ export interface EffectiveLimits {
 export class TrialLimits {
   constructor(private readonly pool: Pool) {}
 
-  async status(orgId: string): Promise<TrialStatus> {
-    const row = await withTenant(this.pool, orgId, async (c) => {
+  private license(orgId: string) {
+    return withTenant(this.pool, orgId, async (c) => {
       const r = await c.query('SELECT trial_ends_at, max_participants, max_meeting_minutes FROM org_licenses');
       return r.rows[0] as { trial_ends_at: Date | null; max_participants: number | null; max_meeting_minutes: number | null } | undefined;
     });
+  }
+
+  async status(orgId: string): Promise<TrialStatus> {
+    const row = await this.license(orgId);
     if (!row || !row.trial_ends_at) return { trial: false, expired: false, endsAt: null, maxParticipants: null, maxMinutes: null };
     return {
       trial: true,
@@ -45,13 +49,17 @@ export class TrialLimits {
     if ((await this.status(orgId)).expired) throw new MeetingError(402, 'trial expired');
   }
 
-  /** The participant cap is the lower of the organization policy and the trial cap; the time limit exists for trials only. */
+  /**
+   * The participant cap is the lower of the organization policy and the licence cap; the time limit is the licence's.
+   * Trials carry both caps; so does a personal workspace (migration 049), which never expires. Other organizations have none.
+   */
   async effectiveLimits(orgId: string): Promise<EffectiveLimits> {
-    const [policy, st] = await Promise.all([withTenant(this.pool, orgId, (c) => loadPolicies(c)), this.status(orgId)]);
+    const [policy, lic] = await Promise.all([withTenant(this.pool, orgId, (c) => loadPolicies(c)), this.license(orgId)]);
+    const cap = lic?.max_participants ?? null;
     return {
-      trial: st.trial,
-      maxParticipants: st.trial && st.maxParticipants ? Math.min(policy.maxParticipants, st.maxParticipants) : policy.maxParticipants,
-      maxMinutes: st.trial ? st.maxMinutes : null,
+      trial: Boolean(lic?.trial_ends_at),
+      maxParticipants: cap ? Math.min(policy.maxParticipants, cap) : policy.maxParticipants,
+      maxMinutes: lic?.max_meeting_minutes ?? null,
     };
   }
 }

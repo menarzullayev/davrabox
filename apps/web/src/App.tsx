@@ -5,7 +5,7 @@ import { api, onSessionLost, type GuestMode } from './api';
 import { appErrorKey as errorKey } from './errors';
 import { consumeReturnPath, rememberReturnPath } from './admin/helpers';
 import { needsOrganization } from './admin/jwt';
-import { isActiveOrgAdmin } from './admin/helpers';
+import { isActiveOrgAdmin, isActivePersonal } from './admin/helpers';
 import { currentUser, freshToken, manager, signIn, takeRefusedUrlState, takeReturnTo } from './auth';
 import { HostWait, JoinNotice } from './settings/JoinRules';
 import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
@@ -20,7 +20,7 @@ import { admittedMedia, useMeetingFlow } from './session/useMeetingFlow';
 import { JoinLinkPrompt } from './session/JoinLinkPrompt';
 import { HomeContainer } from './home/HomeContainer';
 import { useOnboarding } from './home/useOnboarding';
-import { OrgSetupScreen } from './home/OrgSetup';
+import { PersonalSetupScreen } from './home/PersonalSetup';
 import { Waiting } from './home/Waiting';
 import { PreJoin } from './home/PreJoin';
 import { takeKeyFromLocation, storeKey } from './e2ee/keys';
@@ -125,8 +125,8 @@ export function App() {
     return () => manager.events.removeUserLoaded(onRenew);
   }, []);
 
-  // A first sign-in through Google or Microsoft has no organisation yet (decision 4): it gets the set-up screen and none of
-  // the organisation's API calls (they would answer 401 and end the session).
+  // An account without any workspace (a first sign-in through Google or Microsoft) gets its personal workspace at once (owner
+  // decision 2026-12-22, no organisation step) and none of the organisation's API calls meanwhile (they would answer 401).
   // An account without an organisation of its own is still fine once it has joined one by invitation (decision 94): the chosen
   // organisation (X-Org) then stands in for the token's.
   // Browser-kept choices (organisation, personal boards) belong to the account signed in now, not to the previous one.
@@ -143,10 +143,11 @@ export function App() {
   // Admin-ness comes from the role the API reads from the database, not from the token (docs/adr/0004). Same key as the switcher.
   const orgsQ = useQuery({ queryKey: ['orgs'], queryFn: async () => (await api.orgs(await freshToken())).items, enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const isAdmin = isActiveOrgAdmin(orgsQ.data);
+  const personal = isActivePersonal(orgsQ.data);
   const settingsQ = useQuery({ queryKey: keys.settings(scope), queryFn: () => api.settings(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const guestMax: GuestMode = settingsQ.data?.guestPolicy ?? 'off';
 
-  const flow = useMeetingFlow({ token, loading, pendingCode, setPendingCode, pendingPwd });
+  const flow = useMeetingFlow({ token, loading, pendingCode, setPendingCode, pendingPwd, displayName: user ? displayName(user.profile) : '' });
   const { joined, setJoined, waiting, setWaiting, guestJoined, setGuestJoined, guestWaiting, setGuestWaiting, ended, setEnded, err, setErr } = flow;
   const guestToken = guestJoined?.result.guestToken ?? '';
   const guestGetToken = useCallback(async () => guestToken, [guestToken]);
@@ -358,19 +359,18 @@ export function App() {
   }
 
   if (orgless) {
-    const profile = user.profile as { name?: string; email?: string };
+    const profile = user.profile as { email?: string };
     return (
-      <OrgSetupScreen
+      <PersonalSetupScreen
         lang={lang}
         onLang={changeLang}
         theme={theme}
         onTheme={changeTheme}
-        name={profile.name ?? ''}
         email={profile.email ?? ''}
         onSignOut={() => void manager.signoutRedirect()}
-        onCreate={async (orgName) => {
-          await api.setupOrganization(user.access_token, orgName, lang);
-          // The new organisation and roles are in the account now: a refreshed token carries them.
+        onEnsure={async () => {
+          await api.ensurePersonal(user.access_token, lang);
+          // The workspace and the role are in the account now: a refreshed token carries them.
           try {
             setUser(await manager.signinSilent());
           } catch {
@@ -466,6 +466,7 @@ export function App() {
       user={user}
       token={token}
       isAdmin={isAdmin}
+      personal={personal}
       guestMax={guestMax}
       section={section}
       path={loc.path}

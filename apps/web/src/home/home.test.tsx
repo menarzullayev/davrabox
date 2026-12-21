@@ -496,7 +496,7 @@ describe('sign-in and waiting screens', () => {
     expect(screen.getByText('Video uchrashuvlar')).toBeTruthy();
     expect(screen.getByText('Xodimlar davomati')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ro‘yxatdan o‘tish' }).getAttribute('href')).toMatch(/signup$/);
-    expect(screen.getByText(/Xodimlarni tashkilot admini qo‘shadi/)).toBeTruthy();
+    expect(screen.getByText(/Tashkilot xodimlarini ularning administratori qo‘shadi/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Bosh sahifa' }).getAttribute('href')).toBe('/');
   });
 

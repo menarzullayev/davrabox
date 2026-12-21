@@ -200,6 +200,14 @@ export function consumeReturnPath(store: Pick<Storage, 'getItem' | 'removeItem'>
 export const OPEN_INVITE = 'davra.adm.openInvite';
 
 /** The caller's role in the active organisation, as the API returned it (GET /v1/me/orgs). UI only; the API enforces. */
-export function isActiveOrgAdmin(orgs: ReadonlyArray<{ role: string; active: boolean; disabled: boolean }> | undefined): boolean {
-  return Boolean(orgs?.some((o) => o.active && !o.disabled && o.role === 'org_admin'));
+export function isActiveOrgAdmin(orgs: ReadonlyArray<{ role: string; active: boolean; disabled: boolean; kind?: string }> | undefined): boolean {
+  return Boolean(orgs?.some((o) => o.active && !o.disabled && o.role === 'org_admin' && o.kind !== 'personal'));
+}
+
+/**
+ * The active workspace is the account's personal one (migration 049): no organisation, attendance or admin screens there,
+ * and its meetings are always "for everyone". UI only; the API enforces the same.
+ */
+export function isActivePersonal(orgs: ReadonlyArray<{ active: boolean; kind?: string }> | undefined): boolean {
+  return Boolean(orgs?.some((o) => o.active && o.kind === 'personal'));
 }

@@ -31,6 +31,8 @@ export interface NewMeetingDialogProps {
   calendar?: boolean;
   /** The most the organization allows for guests; the choice is shown only when it is above 'off'. */
   guestMax?: GuestMode;
+  /** The account's personal workspace: meetings are always for everyone, so "only my organisation" is not offered. */
+  personal?: boolean;
   /** An organisation admin: the guests-off hint names the policy page; others are told an admin decides. */
   isAdmin?: boolean;
   /** The Schedule quick action (owner decision 2): the same form with the date and time first and required. */
@@ -74,7 +76,7 @@ export function localZone(): string {
   }
 }
 
-export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', isAdmin = false, schedule = false, defaults, defaultTitle }: NewMeetingDialogProps) {
+export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', isAdmin = false, personal = false, schedule = false, defaults, defaultTitle }: NewMeetingDialogProps) {
   const [title, setTitle] = useState('');
   const [passcode, setPasscode] = useState('');
   const [waitingRoom, setWaitingRoom] = useState(true);
@@ -234,7 +236,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
           onChange={(e) => setWaitingRoom(e.target.checked)}
         />
         <Switch label={t(lang, 'e2eeToggle')} hint={t(lang, 'e2eeToggleHint')} checked={e2ee} data-testid="e2ee-toggle" onChange={(e) => setE2ee(e.target.checked)} />
-        {guestMax !== 'off' ? <GuestModeSelect lang={lang} value={guests} max={guestMax} onChange={setGuests} /> : null}
+        {guestMax !== 'off' ? <GuestModeSelect lang={lang} value={guests} max={guestMax} onChange={setGuests} personal={personal} /> : null}
         {guestMax === 'off' ? (
           <p className="hm-card__lead" data-testid="guests-off-hint">
             {tx(lang, isAdmin ? 'hGuestsOffAdmin' : 'hGuestsOffMember')}

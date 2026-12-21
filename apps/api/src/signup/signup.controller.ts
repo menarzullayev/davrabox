@@ -18,7 +18,7 @@ const noControl = (s: string) => !/[\u0000-\u001f\u007f]/.test(s);
 
 const signupSchema = z
   .object({
-    // Optional (decision 3): an empty value means "name it after me".
+    // Ignored since migration 049 (a sign-up opens a personal account); still accepted so an old cached page keeps working.
     orgName: z.string().trim().max(80).refine(noControl).optional(),
     name: z.string().trim().min(1).max(80).refine(noControl),
     email: z.string().trim().max(254).pipe(z.email()),
@@ -43,7 +43,7 @@ function fail(res: Response, status: number, code: string, message: string, retr
 }
 
 /**
- * Public (unauthenticated) trial sign-up. Responses never carry stack traces or provider detail: only a stable `code`
+ * Public (unauthenticated) sign-up of a personal account. Responses never carry stack traces or provider detail: only a stable `code`
  * and a short English message. Nothing here is cacheable.
  */
 @Controller('v1/public')
@@ -98,8 +98,9 @@ export class SignupController {
 const setupSchema = z.object({ orgName: z.string().trim().max(80).refine(noControl).optional(), lang: z.enum(['uz', 'ru', 'en']).optional() }).strict();
 
 /**
- * Organization set-up after a first sign-in through Google or Microsoft. Authenticated with the person's own token, which
- * may lack an organization and a role (that is the point); everything else about the token is checked as usual.
+ * The personal workspace of an account that has none (first sign-in through Google or Microsoft, or an account that only
+ * joined another organisation by invitation). Authenticated with the person's own token, which may lack an organisation and
+ * a role (that is the point); everything else about the token is checked as usual.
  */
 @Controller('v1/onboarding')
 export class OrgSetupController {
@@ -113,9 +114,19 @@ export class OrgSetupController {
     this.limiter = (rate ?? RateLimitService.memory()).limiter({ name: 'org-setup', max: 10, windowMs: 60_000 });
   }
 
+  /** Idempotent: 201 when the workspace was made now, 200 when the account already had one. */
+  @Post('personal')
+  async personal(@Req() req: Req, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.ensure(req, body, res);
+  }
+
+  /** The former "set up your organisation" call (old cached pages): it now opens the personal workspace too. */
   @Post('organization')
-  @HttpCode(201)
   async organization(@Req() req: Req, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.ensure(req, body, res);
+  }
+
+  private async ensure(req: Req, body: unknown, res: Response) {
     res.setHeader('Cache-Control', 'no-store');
     const ip = clientIp(req, this.svc.settings.trustedProxyHops);
     const d = await this.limiter.hit(ip);
@@ -132,7 +143,9 @@ export class OrgSetupController {
     const parsed = setupSchema.safeParse(body ?? {});
     if (!parsed.success) fail(res, 400, 'invalid_input', 'the form data is not valid');
     try {
-      return await this.svc.setupOrganization(who, parsed.data.orgName, ip, parsed.data.lang);
+      const out = await this.svc.ensurePersonal(who, ip, parsed.data.lang);
+      res.status(out.created ? 201 : 200);
+      return out;
     } catch (e) {
       if (e instanceof SignupError) fail(res, e.status, e.code, e.message, e.retryAfter);
       throw e;

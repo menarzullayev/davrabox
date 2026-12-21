@@ -90,7 +90,7 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
     onGuestJoin(code, name, guestPass || undefined)
       .catch((err: unknown) => {
         const base = appErrorKey(err);
-        const k = base === 'errNotFound' ? 'errGuestNotFound' : base; // guests off looks like an unknown code (API); say what to do
+        const k = base === 'errNotFound' ? 'errGuestNotFound' : base; // an unknown code ("only my organisation" has its own answer, errOrgOnly)
         setGuestErr({ field: errorField(k), msg: t(lang, k) });
       })
       .finally(() => setBusy(false));

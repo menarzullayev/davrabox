@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dictionaries } from '../i18n';
 import { SolveTimeoutError, type AltchaChallenge } from './altcha';
-import Signup, { signupErrorKey, suggestOrgName, type SignupDeps } from './Signup';
+import Signup, { signupErrorKey, type SignupDeps } from './Signup';
 
 const CH: AltchaChallenge = { algorithm: 'SHA-256', challenge: 'c'.repeat(64), salt: 's?expires=1', signature: 'f'.repeat(64), maxnumber: 10 };
 const en = dictionaries.en;
@@ -58,20 +58,13 @@ describe('the slimmed form (decision 3)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('there is no organisation name field: the organisation is named after the person', async () => {
+  it('there is no organisation name field and no organisation is asked for: a personal account', async () => {
     const { post, signIn } = setup();
-    expect(screen.queryByLabelText(new RegExp(`^${en.lnSuOrgName}`))).toBeNull();
+    expect(screen.queryByLabelText(/organi[sz]ation/i)).toBeNull();
     fill();
     submit();
     await waitFor(() => expect(signIn).toHaveBeenCalled());
-    expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', expect.objectContaining({ orgName: 'Aziza Karimova’s team' }));
-  });
-
-  it('suggestOrgName in the three languages', () => {
-    expect(suggestOrgName('uz', '  Ali  Valiyev ')).toBe('Ali Valiyev jamoasi');
-    expect(suggestOrgName('ru', 'Ali')).toBe('Команда Ali');
-    expect(suggestOrgName('en', '')).toBe('');
-    expect(suggestOrgName('en', 'x'.repeat(100))).toHaveLength(80);
+    expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', expect.not.objectContaining({ orgName: expect.anything() }));
   });
 
   it('is laid out like the sign-in page: one card, the trial terms in the lead, the language switch, sign-in and home links', () => {
@@ -157,7 +150,7 @@ describe('sign-up page', () => {
     await waitFor(() => expect(signIn).toHaveBeenCalledWith('aziza@acme.example'));
     expect(solve).toHaveBeenCalledWith(CH, expect.anything());
     expect(post).toHaveBeenNthCalledWith(1, '/v1/public/challenge');
-    expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', { orgName: 'Aziza Karimova’s team', name: 'Aziza Karimova', email: 'aziza@acme.example', password: 'correct-horse-battery', altcha: 'payload', lang: 'en' });
+    expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', { name: 'Aziza Karimova', email: 'aziza@acme.example', password: 'correct-horse-battery', altcha: 'payload', lang: 'en' });
     expect(screen.getByText(en.lnSuDone)).toBeTruthy();
   });
 

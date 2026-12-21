@@ -70,13 +70,6 @@ export function signupErrorKey(status: number, code?: string): Key {
   return 'lnSuErrGeneric';
 }
 
-/** The organisation's starting name, from the person's name ("<name> jamoasi" / "Команда <name>" / "<name>'s team"); an admin renames it in the admin console. */
-export function suggestOrgName(lang: Lang, name: string): string {
-  const n = name.trim().replace(/\s+/g, ' ');
-  if (!n) return '';
-  return tx(lang, 'lnSuOrgSuggest', { name: n }).slice(0, 80);
-}
-
 /** The language switch in the card's head, in the product's order (uz, en, ru), the same as the sign-in page. */
 const LANGS: Lang[] = ['uz', 'en', 'ru'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -84,8 +77,8 @@ type Phase = 'idle' | 'solving' | 'sending' | 'done';
 type FieldErrors = Partial<Record<'name' | 'email' | 'password', Key>>;
 
 /**
- * Trial sign-up: one page, name / email / password, plus Google and Microsoft. The organisation is named after the person (owner
- * decision 2026-12-16: no name field, rename later in the admin console). Laid out like the sign-in page (owner decision
+ * Sign-up of a personal account (owner decision 2026-12-22, "like Zoom"): one page, name / email / password, plus Google and
+ * Microsoft. No organisation is created here: organisations are opened only by the platform administrator. Laid out like the sign-in page (owner decision
  * 2026-12-21): the logo above one centred card, the language switch in the card's head, the form first, the providers under it,
  * "Have an account? Sign in" in the card's foot and the way back to the home page under the card.
  */
@@ -144,8 +137,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
       if (challenge.status !== 200) throw new HttpFailure(challenge.status, codeOf(challenge.body));
       const altcha = await solveWithTimeout(challenge.body as AltchaChallenge, deps.solve);
       setPhase('sending');
-      const orgName = suggestOrgName(lang, v.name);
-      const res = await deps.post('/v1/public/signup', { orgName, name: v.name, email: v.email, password: v.password, altcha, lang });
+      const res = await deps.post('/v1/public/signup', { name: v.name, email: v.email, password: v.password, altcha, lang });
       if (res.status !== 201) throw new HttpFailure(res.status, codeOf(res.body));
       setPhase('done');
       deps.signIn(v.email);

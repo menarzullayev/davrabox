@@ -77,12 +77,13 @@ describe('guest endpoints over HTTP', () => {
     expect((await call('POST', `/v1/guest/meetings/${openCode}/join`, { name: 'A', pad: 'z'.repeat(200_000) }, xff())).status).toBe(413);
   });
 
-  it('a closed meeting and an unknown code give the same answer', async () => {
+  it('an organisation-only meeting says so (403 org_only); an unknown code is a plain 404', async () => {
     const a = await call('POST', `/v1/guest/meetings/${closedCode}/join`, { name: 'G' }, xff());
     const b = await call('POST', `/v1/guest/meetings/99999999998/join`, { name: 'G' }, xff());
-    expect(a.status).toBe(404);
+    expect(a.status).toBe(403);
+    expect(a.body.code).toBe('org_only');
+    expect(a.text).not.toMatch(/title|org_id|host/);
     expect(b.status).toBe(404);
-    expect(a.text).toBe(b.text);
   });
 
   it('joins an open meeting with no Authorization header and returns a guest token, not an admin one', async () => {

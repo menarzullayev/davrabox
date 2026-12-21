@@ -62,6 +62,8 @@ export interface OrgMembership {
   role: 'org_admin' | 'member';
   disabled: boolean;
   active: boolean;
+  /** 'personal': the account's own workspace (no organisation screens there); absent from an older API = organisation. */
+  kind?: 'personal' | 'organization';
 }
 
 /** A poll as the API holds it: `def` is the opaque definition (JSON, or ciphertext in an encrypted meeting); the API counts the ballots. */
@@ -233,14 +235,14 @@ export interface OnboardingView {
 }
 
 /**
- * Organization set-up after a first sign-in through Google or Microsoft. The token has no organization yet, so a 401 here
- * must not end the session (unlike call()): the caller shows the message instead.
+ * The personal workspace of an account that has none yet (first sign-in through Google or Microsoft): idempotent. The token
+ * has no organisation yet, so a 401 here must not end the session (unlike call()): the caller shows the message instead.
  */
-async function setupOrganization(token: string, orgName?: string, lang?: 'uz' | 'ru' | 'en'): Promise<{ slug: string }> {
-  const res = await send('/v1/onboarding/organization', { method: 'POST', token, unauthorized: 'throw', body: { ...(orgName ? { orgName } : {}), ...(lang ? { lang } : {}) } });
-  const b = (await res.json().catch(() => ({}))) as { slug?: string; code?: unknown; message?: unknown };
-  if (res.status !== 201) throw new ApiError(res.status, String(b.message ?? ''), typeof b.code === 'string' ? b.code : undefined);
-  return { slug: String(b.slug) };
+async function ensurePersonal(token: string, lang?: 'uz' | 'ru' | 'en'): Promise<{ slug: string; created: boolean }> {
+  const res = await send('/v1/onboarding/personal', { method: 'POST', token, unauthorized: 'throw', body: lang ? { lang } : {} });
+  const b = (await res.json().catch(() => ({}))) as { slug?: string; created?: boolean; code?: unknown; message?: unknown };
+  if (res.status !== 201 && res.status !== 200) throw new ApiError(res.status, String(b.message ?? ''), typeof b.code === 'string' ? b.code : undefined);
+  return { slug: String(b.slug), created: b.created === true };
 }
 
 const enc = encodeURIComponent;
@@ -301,7 +303,7 @@ export const api = {
   onboarding: (token: string) => call<OnboardingView>(token, '/v1/me/onboarding'),
   setOnboarding: (token: string, patch: { devicesTested?: true; meetingJoined?: true; dismissed?: true }) => call<OnboardingView>(token, '/v1/me/onboarding', { method: 'PUT', body: patch }),
   sendVerification: (token: string) => call<{ sent: boolean }>(token, '/v1/me/verify-email', { method: 'POST', body: {} }),
-  setupOrganization,
+  ensurePersonal,
   getPrefs: (token: string) =>
     call<{ prefs: { lang: string | null; theme: string | null; style: string | null; density: string | null }; org: { defaultStyle: string; defaultDensity: string; allowedStyles: string[] | null } }>(token, '/v1/me/prefs'),
   putPrefs: (token: string, patch: Partial<Record<'lang' | 'theme' | 'style' | 'density', string | null>>) => call<unknown>(token, '/v1/me/prefs', { method: 'PUT', body: patch }),

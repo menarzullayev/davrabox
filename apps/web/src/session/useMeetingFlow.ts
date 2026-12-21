@@ -48,8 +48,8 @@ const forgetPendingJoin = () => {
  * screen. Back leaves pre-join and the waiting room, never a running call; a link to a meeting address enters that meeting.
  * The passcode and the E2EE key never go into the address.
  */
-export function useMeetingFlow(env: { token: string; loading: boolean; pendingCode: string; setPendingCode: (c: string) => void; pendingPwd: string }) {
-  const { token, loading, pendingCode, setPendingCode, pendingPwd } = env;
+export function useMeetingFlow(env: { token: string; loading: boolean; pendingCode: string; setPendingCode: (c: string) => void; pendingPwd: string; displayName?: string }) {
+  const { token, loading, pendingCode, setPendingCode, pendingPwd, displayName } = env;
   const qc = useQueryClient();
   const loc = useLocationPath();
   const [err, setErr] = useState<Key | null>(null);
@@ -112,6 +112,20 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
           }
         }
         setActiveOrg(mine);
+        // A meeting of another organisation or of someone's personal account (owner decision 2026-12-22, "like Zoom"): a
+        // signed-in person joins "for everyone" meetings the way a guest does, under their account name. The API applies the
+        // meeting's rules there (waiting room, passcode) and refuses "only for my organisation" meetings with org_only.
+        const name = displayName?.trim().slice(0, 60);
+        if (name) {
+          try {
+            await doGuestJoin(clean, name, p, accepted);
+            return;
+          } catch (g) {
+            setErr(errorKey(g));
+            if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/app', { replace: true });
+            return;
+          }
+        }
       }
       setErr(errorKey(e));
       if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/app', { replace: true }); // the address of a meeting we could not enter

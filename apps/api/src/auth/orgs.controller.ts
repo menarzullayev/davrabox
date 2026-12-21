@@ -11,13 +11,15 @@ export class OrgsController {
   @Get()
   @Header('Cache-Control', 'no-store')
   async list(@Req() req: { user: AuthedUser }) {
-    const r = await this.pool.query('SELECT org_id, slug, name, role, disabled FROM user_memberships($1)', [req.user.sub]);
-    const items = (r.rows as Array<{ org_id: string; slug: string; name: string; role: string; disabled: boolean }>).map((x) => ({
+    const r = await this.pool.query('SELECT org_id, slug, name, role, disabled, kind FROM user_memberships($1)', [req.user.sub]);
+    const items = (r.rows as Array<{ org_id: string; slug: string; name: string; role: string; disabled: boolean; kind: string }>).map((x) => ({
       orgId: x.org_id,
       slug: x.slug,
       name: x.name,
       role: x.role,
       disabled: x.disabled,
+      // 'personal': the account's own workspace (migration 049); the organisation-only screens are hidden there.
+      kind: x.kind === 'personal' ? 'personal' : 'organization',
       active: x.org_id === req.user.orgId,
     }));
     return { items };

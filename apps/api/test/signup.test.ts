@@ -8,9 +8,9 @@ import { loadConfig } from '../src/config.js';
 import { IdentityAdminError, type BrokeredAccount, type OnboardingIdentity } from '../src/admin/identity-admin.js';
 import type { PendingIdentity } from '../src/auth/jwt.js';
 import { createChallenge, type AltchaChallenge } from '../src/signup/altcha.js';
-import { loadSignupSettings, TRIAL, type SignupSettings } from '../src/signup/limits.js';
+import { loadSignupSettings, PERSONAL, type SignupSettings } from '../src/signup/limits.js';
 import { OrgSetupController, PENDING_VERIFIER, SIGNUP, SignupController } from '../src/signup/signup.controller.js';
-import { orgNameFor, SignupService, type NewOrgAdmin, type SignupIdentity } from '../src/signup/signup.service.js';
+import { SignupService, workspaceName, type NewOrgAdmin, type SignupIdentity } from '../src/signup/signup.service.js';
 
 // Integration: POST /v1/public/{challenge,signup} over real HTTP (Nest app) against real Postgres. Only the identity
 // provider is a fake here (it can be told to fail); the real Keycloak is exercised in signup-keycloak.test.ts.
@@ -39,9 +39,11 @@ class FakeIdp implements SignupIdentity, OnboardingIdentity {
     return this.accounts.get(sub) ?? null;
   }
   attachedLocale: Array<string | undefined> = [];
-  async attachOrgAdmin(sub: string, orgSlug: string, locale?: 'uz' | 'ru' | 'en') {
+  attachedRole: Array<string | undefined> = [];
+  async attachOrgAdmin(sub: string, orgSlug: string, locale?: 'uz' | 'ru' | 'en', role?: 'org_admin' | 'member') {
     if (this.attachFail) throw this.attachFail;
     this.attached.push({ sub, orgSlug });
+    this.attachedRole.push(role);
     this.attachedLocale.push(locale);
     const a = this.accounts.get(sub);
     if (a) a.orgSlug = orgSlug;
@@ -182,32 +184,36 @@ describe('POST /v1/public/challenge', () => {
 });
 
 describe('POST /v1/public/signup', () => {
-  it('creates the organization, a 7-day trial licence, the admin user and an audit row', async () => {
+  it('opens a personal account: a personal workspace without expiry, one seat, a plain member, open to guests, audited', async () => {
     const email = `happy@${domain}`;
-    const r = await signup({ email, orgName: `Happy ${sfx} Корп` });
+    const r = await signup({ email, name: `Happy ${sfx} Корп`, orgName: 'Ignored Org' });
     expect(r.status).toBe(201);
     expect(r.body).toEqual({ slug: expect.stringMatching(/^happy-/), signInUrl: '/app' });
     const slug = r.body.slug as string;
 
-    const org = (await owner.query('SELECT id, name FROM organizations WHERE slug = $1', [slug])).rows[0];
-    expect(org.name).toBe(`Happy ${sfx} Корп`);
+    const org = (await owner.query('SELECT id, name, kind FROM organizations WHERE slug = $1', [slug])).rows[0];
+    expect(org).toMatchObject({ name: `Happy ${sfx} Корп`, kind: 'personal' });
     const lic = (await owner.query('SELECT trial_ends_at, max_participants, max_meeting_minutes, seats_limit FROM org_licenses WHERE org_id = $1', [org.id])).rows[0];
-    expect(lic.max_participants).toBe(TRIAL.participants);
-    expect(lic.max_meeting_minutes).toBe(TRIAL.minutes);
-    expect(lic.seats_limit).toBe(TRIAL.participants);
-    const days = (new Date(lic.trial_ends_at).getTime() - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(6.99);
-    expect(days).toBeLessThan(7.01);
+    expect(lic).toEqual({ trial_ends_at: null, max_participants: PERSONAL.participants, max_meeting_minutes: PERSONAL.minutes, seats_limit: 1 });
+    const pol = (await owner.query('SELECT guest_policy FROM org_policies WHERE org_id = $1', [org.id])).rows[0];
+    expect(pol.guest_policy).toBe('open');
 
     const user = (await owner.query('SELECT id, role, external_sub, email FROM users WHERE org_id = $1', [org.id])).rows;
     expect(user).toHaveLength(1);
-    expect(user[0]).toMatchObject({ role: 'org_admin', email });
-    expect(idp.created.at(-1)).toMatchObject({ email, orgSlug: slug, name: 'Test Person', password: PASSWORD });
+    expect(user[0]).toMatchObject({ role: 'member', email });
+    expect(idp.created.at(-1)).toMatchObject({ email, orgSlug: slug, name: `Happy ${sfx} Корп`, password: PASSWORD, role: 'member' });
     expect(user[0].external_sub).toMatch(/^[0-9a-f-]{36}$/);
 
     const audit = (await owner.query(`SELECT action, target, actor_id FROM audit_log WHERE org_id = $1`, [org.id])).rows;
-    expect(audit).toEqual([{ action: 'signup.trial', target: slug, actor_id: user[0].id }]);
+    expect(audit).toEqual([{ action: 'signup.personal', target: slug, actor_id: user[0].id }]);
     expect(await count(`SELECT count(*) c FROM signup_events WHERE kind = 'success' AND org_slug = $1`, [slug])).toBe(1);
+  });
+
+  it('a mailbox whose old trial organisation was purged can still open a personal account', async () => {
+    const email = `oldtrial${sfx}@${domain}`;
+    // The trial record (bare hash) stays after a purge; the personal record uses its own prefix.
+    await owner.query('INSERT INTO trial_signups (org_id, email_hash, ip_hash) VALUES (NULL, $1, $2)', [createHash('sha256').update(email).digest('hex'), 'ip']);
+    expect((await signup({ email })).status).toBe(201);
   });
 
   it('never stores the password or the plain mailbox in the sign-up tables', async () => {
@@ -256,7 +262,7 @@ describe('POST /v1/public/signup', () => {
     await owner.query(`DELETE FROM signup_events WHERE email_domain = 'mailinator.com'`);
   });
 
-  it('the same mailbox in other spellings gets 409 and exactly one trial organization exists', async () => {
+  it('the same mailbox in other spellings gets 409 and exactly one workspace exists', async () => {
     const local = `jane${sfx}`;
     const dots = local.split('').join('.');
     const first = await signup({ email: `${local}@gmail.com` });
@@ -277,8 +283,8 @@ describe('POST /v1/public/signup', () => {
     const existing = `clash-${sfx}`;
     await pool.query('SELECT provision_user($1, $2, $3, $4, $5, $6)', [existing, 'Original Name', `sub-${sfx}`, `orig@${domain}`, 'Orig', 'org_admin']);
     slugs.add(existing);
-    const a = await signup({ orgName: `Clash ${sfx}` });
-    const b = await signup({ orgName: `Clash ${sfx}` });
+    const a = await signup({ name: `Clash ${sfx}` });
+    const b = await signup({ name: `Clash ${sfx}` });
     expect([a.status, b.status]).toEqual([201, 201]);
     expect(a.body.slug).toBe(`${existing}-2`);
     expect(b.body.slug).toBe(`${existing}-3`);
@@ -286,15 +292,15 @@ describe('POST /v1/public/signup', () => {
   });
 
   it('never creates a reserved slug', async () => {
-    for (const name of ['admin', 'API', 'demo']) {
-      const r = await signup({ orgName: name });
+    for (const name of ['admin', 'API', 'demo', 'platform']) {
+      const r = await signup({ name });
       expect(r.status).toBe(201);
-      expect(['admin', 'api', 'demo', 'app', 'www', 'auth', 'status']).not.toContain(r.body.slug);
+      expect(['admin', 'api', 'demo', 'app', 'www', 'auth', 'status', 'platform']).not.toContain(r.body.slug);
     }
     // The database refuses reserved words on its own, whatever the caller passes.
-    const direct = await pool.query('SELECT slug FROM create_trial_org($1, $2, $3, $4, 7, 10, 30)', ['admin', 'Direct', `hash-${sfx}`, 'iphash']);
+    const direct = await pool.query('SELECT slug FROM create_personal_workspace($1, $2, $3, $4, 10, 30)', ['admin', 'Direct', `hash-${sfx}`, 'iphash']);
     slugs.add(direct.rows[0].slug);
-    expect(direct.rows[0].slug).toBe('admin-2');
+    expect(direct.rows[0].slug).toMatch(/^admin-\d+$/);
   });
 
   it('identity provider answers 409: nothing is left behind and the caller is told the mailbox exists', async () => {
@@ -408,11 +414,11 @@ describe('POST /v1/public/signup', () => {
     expect((await signup({ password: 'x'.repeat(129) })).status).toBe(400);
   });
 
-  it('an empty organization name (decision 3: optional) names the organization after the person', async () => {
-    const r = await signup({ orgName: '', name: `Dilnoza ${sfx}` });
+  it('an organisation name sent by an old page is ignored: the workspace is named after the person', async () => {
+    const r = await signup({ orgName: 'Some Company', name: `Dilnoza ${sfx}` });
     expect(r.status).toBe(201);
-    const org = (await owner.query('SELECT name FROM organizations WHERE slug = $1', [r.body.slug])).rows[0];
-    expect(org.name).toBe(`Dilnoza ${sfx}`);
+    const org = (await owner.query('SELECT name, kind FROM organizations WHERE slug = $1', [r.body.slug])).rows[0];
+    expect(org).toEqual({ name: `Dilnoza ${sfx}`, kind: 'personal' });
     const r2 = await signup({ extra: { orgName: undefined }, name: `Akmal ${sfx}` });
     expect(r2.status).toBe(201);
   });
@@ -423,11 +429,11 @@ describe('POST /v1/public/signup', () => {
     expect((await signup({ extra: { lang: 'fr' } })).status).toBe(400);
   });
 
-  it('orgNameFor: typed name wins, else the person, never shorter than two characters', () => {
-    expect(orgNameFor('  Acme  ', 'Ali')).toBe('Acme');
-    expect(orgNameFor('', 'Ali Valiyev')).toBe('Ali Valiyev');
-    expect(orgNameFor(undefined, 'A')).toBe('A team');
-    expect(orgNameFor('x', '')).toBe('SamMeet team');
+  it('workspaceName: the person, else the mailbox name, never shorter than two characters', () => {
+    expect(workspaceName('  Ali Valiyev ', 'a@x.uz')).toBe('Ali Valiyev');
+    expect(workspaceName('A', 'ali@x.uz')).toBe('ali');
+    expect(workspaceName('A', 'b@x.uz')).toBe('A user');
+    expect(workspaceName('', 'b@x.uz')).toBe('b user');
   });
 
   it('sends the verification email right after the sign-up, landing on the host the visitor used (decision 2)', async () => {
@@ -471,9 +477,9 @@ describe('GET /v1/public/signin-options', () => {
   });
 });
 
-describe('POST /v1/onboarding/organization (first sign-in through Google or Microsoft)', () => {
-  const setup = async (who: PendingIdentity | null, body: unknown = {}, ip = freshIp()) => {
-    const res = await fetch(`${base}/v1/onboarding/organization`, {
+describe('POST /v1/onboarding/personal (an account without a workspace)', () => {
+  const setup = async (who: PendingIdentity | null, body: unknown = {}, ip = freshIp(), path = 'personal') => {
+    const res = await fetch(`${base}/v1/onboarding/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip, ...(who ? { Authorization: `Bearer ${tokenFor(who)}` } : {}) },
       body: JSON.stringify(body),
@@ -489,20 +495,28 @@ describe('POST /v1/onboarding/organization (first sign-in through Google or Micr
     return { sub, email, emailVerified: true, name: `Social ${tag}`, orgSlug: '' };
   };
 
-  it('opens a trial organization with the person as administrator, attaches it in the provider, audits the provider', async () => {
+  it('opens the personal workspace with the person as its member, attaches it in the provider, audits the provider', async () => {
     const who = person('social1');
-    const r = await setup(who, { orgName: `Social ${sfx} Org` });
+    const r = await setup(who, { orgName: `Ignored ${sfx}` });
     expect(r.status).toBe(201);
+    expect(r.body.created).toBe(true);
     const slug = r.body.slug as string;
     expect(idp.attached.at(-1)).toEqual({ sub: who.sub, orgSlug: slug });
-    const org = (await owner.query('SELECT id, name FROM organizations WHERE slug = $1', [slug])).rows[0];
-    expect(org.name).toBe(`Social ${sfx} Org`);
+    expect(idp.attachedRole.at(-1)).toBe('member');
+    const org = (await owner.query('SELECT id, name, kind FROM organizations WHERE slug = $1', [slug])).rows[0];
+    expect(org).toMatchObject({ name: 'Social social1', kind: 'personal' });
     const users = (await owner.query('SELECT role, external_sub, email FROM users WHERE org_id = $1', [org.id])).rows;
-    expect(users).toEqual([{ role: 'org_admin', external_sub: who.sub, email: who.email }]);
-    const lic = (await owner.query('SELECT max_participants FROM org_licenses WHERE org_id = $1', [org.id])).rows[0];
-    expect(lic.max_participants).toBe(TRIAL.participants);
+    expect(users).toEqual([{ role: 'member', external_sub: who.sub, email: who.email }]);
+    const lic = (await owner.query('SELECT max_participants, trial_ends_at FROM org_licenses WHERE org_id = $1', [org.id])).rows[0];
+    expect(lic).toEqual({ max_participants: PERSONAL.participants, trial_ends_at: null });
     const audit = (await owner.query('SELECT action, target FROM audit_log WHERE org_id = $1', [org.id])).rows;
-    expect(audit).toEqual([{ action: 'signup.trial', target: `${slug}:google` }]);
+    expect(audit).toEqual([{ action: 'signup.personal', target: `${slug}:google` }]);
+  });
+
+  it('the old /organization path (cached pages) opens a personal workspace too', async () => {
+    const r = await setup(person('socialold'), {}, freshIp(), 'organization');
+    expect(r.status).toBe(201);
+    expect((await owner.query('SELECT kind FROM organizations WHERE slug = $1', [r.body.slug])).rows[0].kind).toBe('personal');
   });
 
   it('the page language becomes the account language (Keycloak writes its emails in it)', async () => {
@@ -512,38 +526,40 @@ describe('POST /v1/onboarding/organization (first sign-in through Google or Micr
     expect((await setup(person('sociallang2'), { lang: 'de' })).status).toBe(400);
   });
 
-  it('without a name the organization is named after the person', async () => {
-    const who = person('social2', ['microsoft']);
-    const r = await setup(who);
-    expect(r.status).toBe(201);
-    expect((await owner.query('SELECT name FROM organizations WHERE slug = $1', [r.body.slug])).rows[0].name).toBe('Social social2');
-  });
-
-  it('a second call (the account now has an organization) is refused with 409 and creates nothing', async () => {
+  it('is idempotent: a second call returns the same workspace with 200 and creates nothing', async () => {
     const who = person('social3');
-    expect((await setup(who)).status).toBe(201);
+    const first = await setup(who);
+    expect(first.status).toBe(201);
     const before = await count('SELECT count(*) c FROM organizations');
     const again = await setup(who);
-    expect(again.status).toBe(409);
-    expect(again.body.code).toBe('already_member');
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ slug: first.body.slug, created: false });
     expect(await count('SELECT count(*) c FROM organizations')).toBe(before);
   });
 
-  it('a token that already carries an organization (an invited person) is refused with 409', async () => {
-    const who = { ...person('social4'), orgSlug: 'demo' };
-    expect((await setup(who)).body.code).toBe('already_member');
+  it('two calls at the same time make one workspace', async () => {
+    const who = person('socialrace');
+    const [a, b] = await Promise.all([setup(who), setup(who)]);
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(a.body.slug).toBe(b.body.slug);
   });
 
-  it('a password-only account (no linked provider) cannot use this path: 403', async () => {
-    const who = person('social5', []);
+  it('a token that already carries an organization returns it unchanged (200)', async () => {
+    const who = { ...person('social4'), orgSlug: 'demo' };
     const r = await setup(who);
-    expect(r.status).toBe(403);
-    expect(r.body.code).toBe('not_external');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ slug: 'demo', created: false });
+  });
+
+  it('a password-only account without a workspace (joined another organisation by invitation) gets one too', async () => {
+    const r = await setup(person('social5', []));
+    expect(r.status).toBe(201);
+    expect(r.body.created).toBe(true);
   });
 
   it('no token or a bad token: 401; bad input: 400', async () => {
     expect((await setup(null)).status).toBe(401);
-    const res = await fetch(`${base}/v1/onboarding/organization`, { method: 'POST', headers: { Authorization: 'Bearer forged', 'Content-Type': 'application/json' }, body: '{}' });
+    const res = await fetch(`${base}/v1/onboarding/personal`, { method: 'POST', headers: { Authorization: 'Bearer forged', 'Content-Type': 'application/json' }, body: '{}' });
     expect(res.status).toBe(401);
     expect((await setup(person('social6'), { orgName: 'x'.repeat(81) })).status).toBe(400);
     expect((await setup(person('social7'), { orgName: 'ok', admin: true })).status).toBe(400);
@@ -568,13 +584,13 @@ describe('POST /v1/onboarding/organization (first sign-in through Google or Micr
     expect((await setup(who)).status).toBe(201); // and the person can simply try again
   });
 
-  it('the same mailbox cannot open a second trial through a provider (one trial per mailbox)', async () => {
+  it('the same mailbox cannot hold two personal workspaces (one per mailbox)', async () => {
     const email = `twice@${domain}`;
     expect((await signup({ email })).status).toBe(201);
     const sub = crypto.randomUUID();
     idp.accounts.set(sub, { email, emailVerified: true, orgSlug: null, providers: ['google'] });
     const r = await setup({ sub, email, emailVerified: true, name: 'Twice', orgSlug: '' });
     expect(r.status).toBe(409);
-    expect(r.body.code).toBe('email_taken');
+    expect(r.body.code).toBe('already_member');
   });
 });

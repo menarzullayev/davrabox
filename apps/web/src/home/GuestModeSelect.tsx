@@ -10,17 +10,23 @@ export function defaultGuestMode(max: GuestMode): GuestMode {
   return max === 'off' ? 'off' : 'waiting_room';
 }
 
-/** The choices a host has under the organization's limit; a current value above the limit stays listed so it is not hidden. */
-export function guestModeChoices(max: GuestMode, current?: GuestMode): GuestMode[] {
-  return (['off', 'waiting_room', 'open'] as const).filter((m) => RANK[m] <= RANK[max] || m === current);
+/**
+ * The choices a host has under the organization's limit; a current value above the limit stays listed so it is not hidden.
+ * A personal workspace has no "only my organisation": its meetings are always for everyone (migration 049).
+ */
+export function guestModeChoices(max: GuestMode, current?: GuestMode, personal = false): GuestMode[] {
+  return (['off', 'waiting_room', 'open'] as const).filter((m) => (RANK[m] <= RANK[max] || m === current) && !(personal && m === 'off'));
 }
 
-/** "Guests (no account)": who may join without an account, within what the organization allows. */
-export function GuestModeSelect({ lang, value, max, onChange, disabled, testId = 'guest-mode' }: { lang: Lang; value: GuestMode; max: GuestMode; onChange: (m: GuestMode) => void; disabled?: boolean; testId?: string }) {
+/**
+ * "Who can join" (owner decision 2026-12-22): "only my organisation" (members only) or "everyone" with the link or code,
+ * through the waiting room or straight in, within what the organization allows.
+ */
+export function GuestModeSelect({ lang, value, max, onChange, disabled, testId = 'guest-mode', personal = false }: { lang: Lang; value: GuestMode; max: GuestMode; onChange: (m: GuestMode) => void; disabled?: boolean; testId?: string; personal?: boolean }) {
   const label: Record<GuestMode, string> = { off: tx(lang, 'hNewGuestsOff'), waiting_room: tx(lang, 'hNewGuestsWait'), open: tx(lang, 'hNewGuestsOpen') };
   return (
-    <Select label={tx(lang, 'hNewGuests')} hint={tx(lang, 'hNewGuestsHint')} data-testid={testId} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as GuestMode)}>
-      {guestModeChoices(max, value).map((m) => (
+    <Select label={tx(lang, 'hNewGuests')} hint={tx(lang, personal ? 'hNewGuestsHintPersonal' : 'hNewGuestsHint')} data-testid={testId} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as GuestMode)}>
+      {guestModeChoices(max, value, personal).map((m) => (
         <option key={m} value={m}>
           {label[m]}
         </option>

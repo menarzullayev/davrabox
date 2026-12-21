@@ -33,6 +33,8 @@ export function HomeContainer(p: {
   token: string;
   isAdmin: boolean;
   guestMax: GuestMode;
+  /** The active workspace is the account's personal one. */
+  personal?: boolean;
   section: AppSection;
   /** The address (a section's path): the picture and display choices are re-read when it changes. */
   path: string;
@@ -118,6 +120,7 @@ export function HomeContainer(p: {
       onSignOut={signOut}
       calendarToken={token}
       guestMax={p.guestMax}
+      personal={p.personal}
       onboarding={onboarding}
       email={typeof user.profile.email === 'string' ? user.profile.email : ''}
       onTestDevices={() => mark({ devicesTested: true })}
