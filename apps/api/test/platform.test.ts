@@ -10,7 +10,7 @@ import type { Identity } from '../src/auth/jwt.js';
 import { PLATFORM, PlatformController, PlatformGuard } from '../src/platform/platform.controller.js';
 import { platformOwners, PlatformService } from '../src/platform/platform.service.js';
 
-// Integration: the platform console over real HTTP (Nest) against real Postgres (migration 049). Only the identity provider
+// Integration: the platform console over real HTTP (Nest) against real Postgres (migration 050). Only the identity provider
 // and the token verifier are fakes.
 const cfg = loadConfig();
 const adminUrl = process.env.MIGRATE_DATABASE_URL;
