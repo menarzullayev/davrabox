@@ -20,7 +20,7 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnPriceLead: 'Start the trial right now. We agree Business and Enterprise terms together with your organisation.',
   lnPriceTrialName: 'Free trial',
   lnPriceTrialPrice: 'Free',
-  lnPriceTrialNote: '7 days, no payment card',
+  lnPriceTrialNote: '7 days, no bank card',
   lnPriceTrial1: 'Up to 10 participants and accounts',
   lnPriceTrial2: 'Each meeting up to 30 minutes',
   lnPriceTrial3: 'Waiting room, chat and files (up to 25 MB)',

@@ -41,7 +41,8 @@ const defaultDeps: SignupDeps = {
   },
   solve: solveInWorker,
   // The authorization-code flow needs the OIDC client; it is loaded only now, so the form itself stays light.
-  signIn: (email) => void import('../auth').then((m) => m.signIn({ loginHint: email })),
+  // If the client fails to load (offline, new deploy) the app's own sign-in page takes over.
+  signIn: (email) => void import('../auth').then((m) => m.signIn({ loginHint: email })).catch(() => location.assign('/app')),
   providers: async () => {
     try {
       const res = await send('/v1/public/signin-options');
@@ -52,7 +53,7 @@ const defaultDeps: SignupDeps = {
       return [];
     }
   },
-  social: (provider, lang) => void import('../auth').then((m) => m.signIn({ idpHint: provider, lang })),
+  social: (provider, lang) => void import('../auth').then((m) => m.signIn({ idpHint: provider, lang })).catch(() => location.assign('/app')),
 };
 
 /** Maps an API answer (status and stable `code`) to the message shown to the user. */
@@ -96,6 +97,12 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
   const [values, setValues] = useState({ name: '', email: '', password: '' });
   const [providers, setProviders] = useState<SocialProvider[]>([]);
   const busy = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  // Bumped by a refused submit: focus then moves to the first field with an error.
+  const [refused, setRefused] = useState(0);
+  useEffect(() => {
+    if (refused) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
 
   useEffect(() => {
     let live = true;
@@ -126,6 +133,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
     setFieldErrors(errs);
     if (Object.keys(errs).length) {
       setError(null);
+      setRefused((n) => n + 1);
       return;
     }
     busy.current = true;
@@ -173,7 +181,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
             />
           </div>
           <p className="ln-su__lead">{tx(lang, 'lnSuLead')}</p>
-          <form className="ln-su__form" onSubmit={submit} noValidate>
+          <form className="ln-su__form" onSubmit={submit} noValidate ref={form}>
             <TextField label={tx(lang, 'lnSuName')} value={values.name} onChange={set('name')} autoComplete="name" maxLength={80} required disabled={working} error={fe('name')} data-testid="su-name" />
             <TextField
               label={tx(lang, 'lnSuEmail')}
