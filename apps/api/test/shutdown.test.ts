@@ -50,6 +50,8 @@ describe('graceful shutdown', () => {
 
     const inflight = fetch(`http://127.0.0.1:${port}/slow`).then(async (r) => ({ status: r.status, body: await r.json() }));
     while (started.length === 0) await sleep(10);
+    // The handler starts before its pool connection is open: wait (bounded) until Postgres sees the request's connection.
+    for (let i = 0; i < 50 && (await connectionsOf(appName)) === 0; i++) await sleep(20);
     expect(await connectionsOf(appName)).toBeGreaterThan(0);
 
     const closing = app.close(); // the SIGTERM path

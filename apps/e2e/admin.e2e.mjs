@@ -21,7 +21,10 @@ async function openAdmin(username, password, locale = 'en-US') {
   await ctx.addInitScript(() => localStorage.setItem('skipPreJoin', '1'));
   const page = await ctx.newPage();
   await page.goto(BASE + '/app');
-  await page.getByRole('button', { name: /^(Sign in|Kirish|Войти)$/ }).click();
+  // Since #292 /app goes straight to the sign-in page; a join link (or an older build) may still show the sign-in button first.
+  const signInButton = page.getByRole('button', { name: /^(Sign in|Kirish|Войти)$/ });
+  await page.locator('#username').or(signInButton).first().waitFor({ timeout: 30000 });
+  if (await signInButton.isVisible()) await signInButton.click();
   await page.waitForSelector('#username', { timeout: 30000 });
   await page.fill('#username', username);
   await page.fill('#password', password);
