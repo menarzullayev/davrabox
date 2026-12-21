@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { t, type Lang } from '../i18n';
-import { Alert, Button, ConnectingRing, Davra, IconChevronRight, Logo, LogoMark, TextField, type ThemeChoice } from '../ui';
+import { Alert, Button, ConnectingRing, Davra, IconCamera, IconChevronRight, IconClock, Logo, LogoMark, TextField, type ThemeChoice } from '../ui';
+import { ButtonLink } from '../ui/ButtonLink';
 import { extractKeyFromText, storeKey } from '../e2ee/keys';
 import { appUrl } from '../routes';
 import { appErrorKey, errorField } from '../errors';
@@ -9,9 +10,6 @@ import { AppearanceControls } from './AppearanceControls';
 import { formatCode, parseJoinInput } from './logic';
 import { tx } from './text';
 import { AssistantLauncher } from '../help/AssistantLauncher';
-
-/** Splits "A. B. C." into its sentences so the brand line can be set as a statement, one sentence per line. */
-export const brandSentences = (line: string): string[] => line.split(/(?<=\.)\s+/).filter(Boolean);
 
 export interface SignInScreenProps {
   lang: Lang;
@@ -30,12 +28,12 @@ export interface SignInScreenProps {
 }
 
 /**
- * Calm sign-in in two steps, so the first screen always fits a phone without scrolling: step one has the brand statement,
- * the primary "Sign in", "Join with a meeting code" and "Create an organisation"; step two (code, name, passcode) opens in its
- * own view with a Back button. A meeting link (?join=) starts on step two with the code filled in.
+ * Sign-in in two steps. Step one says what the system is (owner decision 2026-12-20: "video meetings and employee
+ * attendance system", the same words as the landing page) with its two modules on the left, and the sign-in card on the
+ * right: the primary "Sign in" and "Create an organisation". Step two (code, name, passcode) opens from a meeting link
+ * (?join=) in its own view with a Back button.
  */
 export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, onSignInToJoin, onGuestJoin, initialCode = '' }: SignInScreenProps) {
-  const lines = brandSentences(tx(lang, 'hBrandLine'));
   const canJoin = Boolean(onSignInToJoin || onGuestJoin);
   const [view, setView] = useState<'start' | 'join'>(() => (initialCode && canJoin ? 'join' : 'start'));
   const [value, setValue] = useState(() => (initialCode ? formatCode(initialCode) : ''));
@@ -131,6 +129,9 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
           <LogoMark size={30} title={t(lang, 'appName')} />
         </span>
         <div className="si__tools">
+          <a className="si__home" href="/">
+            {tx(lang, 'hSiHome')}
+          </a>
           <AppearanceControls lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
         </div>
       </header>
@@ -141,15 +142,28 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
               <Alert tone="info">{notice}</Alert>
             </div>
           ) : null}
-          <h1 className="si__statement">
-            {lines.map((l, i) => (
-              <span key={i} className="si__line" data-i={i}>
-                {i > 0 ? ' ' : null}
-                {l.endsWith('.') ? l.slice(0, -1) : l}
-                {l.endsWith('.') ? <span className="si__stop">.</span> : null}
-              </span>
-            ))}
-          </h1>
+          <p className="si__kicker">{tx(lang, 'hSiKicker')}</p>
+          <h1 className="si__statement">{tx(lang, 'hSiTitle')}</h1>
+          {view === 'start' ? (
+            <>
+              <p className="si__lead">{tx(lang, 'hSiLead')}</p>
+              <ul className="si__mods">
+                {([['hSiMeetT', 'hSiMeetD', IconCamera], ['hSiAttT', 'hSiAttD', IconClock]] as const).map(([title, desc, Icon]) => (
+                  <li key={title} className="si__mod">
+                    <span className="si__mod-icon" aria-hidden="true">
+                      <Icon size={22} />
+                    </span>
+                    <span className="si__mod-text">
+                      <strong>{tx(lang, title)}</strong>
+                      <span>{tx(lang, desc)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+        <div className="si__side">
           {view === 'start' ? (
             <section className="si__card" aria-labelledby="si-card-h">
               <h2 className="si__card-title" id="si-card-h">
@@ -159,9 +173,11 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
               <Button variant="primary" size="lg" fullWidth iconEnd={<IconChevronRight size={18} />} onClick={onSignIn}>
                 {t(lang, 'signIn')}
               </Button>
-              <a className="si__new" href={appUrl('signup')}>
+              <p className="si__or">{tx(lang, 'hSiOr')}</p>
+              <ButtonLink className="si__new" href={appUrl('signup')} variant="secondary" size="lg" fullWidth>
                 {tx(lang, 'hSignInNewOrg')}
-              </a>
+              </ButtonLink>
+              <p className="si__card-foot">{tx(lang, 'hSiLinkHint')}</p>
             </section>
           ) : (
             <section className="si__card" aria-labelledby="si-join-h" data-testid="signin-join-form-card">
@@ -230,12 +246,12 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
               </form>
             </section>
           )}
+          {view === 'start' ? (
+            <div className="si__art" aria-hidden="true">
+              <Davra size={560} rings={4} petals={12} rotation={8} />
+            </div>
+          ) : null}
         </div>
-        {view === 'start' ? (
-          <div className="si__art" aria-hidden="true">
-            <Davra size={560} rings={4} petals={12} rotation={8} />
-          </div>
-        ) : null}
       </main>
       <LegalLinks lang={lang} />
       <AssistantLauncher lang={lang} page="signin" />

@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Meeting } from '../api';
 import { dictionaries, type Lang } from '../i18n';
-import { SignInScreen, WaitingView, brandSentences } from './AuthScreens';
+import { SignInScreen, WaitingView } from './AuthScreens';
 import { HomeScreen, type HomeScreenProps } from './HomeScreen';
 import { LAB_NOW, labMeetings } from './HomeLab';
 import { pickOption } from '../ui/testing';
@@ -487,16 +487,16 @@ describe('settings menu', () => {
 });
 
 describe('sign-in and waiting screens', () => {
-  it('sign-in has exactly one primary action and the brand line in the heading', () => {
+  it('sign-in has exactly one primary action and names the system in the heading', () => {
     const onSignIn = vi.fn();
     render(<SignInScreen lang="uz" onLang={vi.fn()} theme="dark" onTheme={vi.fn()} onSignIn={onSignIn} />);
     fireEvent.click(screen.getByRole('button', { name: 'Kirish' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Xavfsiz. Oddiy. Sizning nazoratingizda.');
-  });
-
-  it('splits the brand line into sentences in every language', () => {
-    for (const lang of ['uz', 'ru', 'en'] as Lang[]) expect(brandSentences(dictionaries[lang].hBrandLine)).toHaveLength(3);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Video uchrashuvlar va xodimlar davomati tizimi');
+    expect(screen.getByText('Video uchrashuvlar')).toBeTruthy();
+    expect(screen.getByText('Xodimlar davomati')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Yangi tashkilot ochish' }).getAttribute('href')).toMatch(/signup$/);
+    expect(screen.getByRole('link', { name: 'Bosh sahifa' }).getAttribute('href')).toBe('/');
   });
 
   it('waiting view announces the status, shows the code and lets the user cancel', () => {
