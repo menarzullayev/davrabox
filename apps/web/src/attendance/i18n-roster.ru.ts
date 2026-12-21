@@ -92,6 +92,8 @@ export const rosterRu: Record<RosterKey, string> = {
   roAdd: 'Добавить',
   roEdit: 'Изменить',
   roDelete: 'Удалить',
+  roDeleteTitle: 'Подтвердите удаление',
+  roDeleteConfirm: 'Удалить «{name}»? Это нельзя отменить.',
   roPatterns: 'Шаблоны смен',
   roCycleDay: 'День цикла {n}',
   roAddDay: 'Добавить день',

@@ -28,5 +28,6 @@ export const kioUz = {
   kioErrExpired: 'Vaqt tugadi. Qaytadan boshlang.',
   kioErrEmpty: 'Kioskda hali birorta xodimning surati yo‘q. Administratorga murojaat qiling.',
   kioErrBusy: 'Kiosk hozir band. Birozdan so‘ng qayta urining.',
+  kioErrZone: 'Bu kioskning hududi o‘chirilgan. Administratorga murojaat qiling.',
   kioLang: 'Til',
 } as const;

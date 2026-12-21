@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { ActionBar, Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
 import { dateText, timeText } from '../ui/dates';
@@ -27,21 +28,34 @@ const STATE: Record<DayState, { key: Key; tone: Tone }> = {
 };
 const REQ: Record<RequestState, { key: Key; tone: Tone }> = { pending: { key: 'hrReqPending', tone: 'warning' }, approved: { key: 'hrReqApproved', tone: 'success' }, rejected: { key: 'hrReqRejected', tone: 'danger' } };
 
-/** Loads once and on demand; the error is shown as text, never as an empty result. */
+/**
+ * Loads once, again when `deps` change, and on demand; the error is shown as text, never as an empty result. Only the latest
+ * request may set the result: an older answer arriving late (a quick month switch) is dropped, and a change of `deps` clears what
+ * was shown so last month's rows never appear under this month's heading.
+ */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
+  const seq = useRef(0);
   const load = useCallback(async () => {
+    const n = ++seq.current;
     try {
-      setData(await fn());
+      const d = await fn();
+      if (n !== seq.current) return;
+      setData(d);
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (n === seq.current) setFailed(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => {
+    setData(null);
+    setFailed(false);
     void load();
+    return () => {
+      seq.current++; // answers to requests of the previous deps (or after unmount) are ignored
+    };
   }, [load]);
   return { data, failed, load };
 }
@@ -151,7 +165,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
       setBusy(false);
     }
   }
-  const ready = type === 'correction' ? Boolean(at) : Boolean(absenceType && from && to);
+  const ready = type === 'correction' ? Boolean(at) : Boolean(absenceType && from && to && to >= from);
   const mine = list.data?.items.filter((r) => r.mine) ?? [];
   const picked = types.data?.items.find((x) => x.id === absenceType);
   return (
@@ -213,14 +227,25 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   const list = useLoad(() => client.requests('pending'), [client]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<'ok' | 'failed' | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const inFlight = useRef(false); // a double click lands before the re-render that disables the buttons
   const decide = async (r: HrRequest, decision: 'approve' | 'reject') => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusyId(r.id);
     try {
       await client.decide(r.id, decision, (notes[r.id] ?? '').trim());
       setMsg('ok');
-    } catch {
-      setMsg('failed');
+    } catch (e) {
+      // Already decided (another approver, or a retry of our own request that did arrive): the request is done, not failed.
+      setMsg(e instanceof ApiError && e.status === 409 && e.code === 'already_decided' ? 'ok' : 'failed');
     }
-    await list.load();
+    try {
+      await list.load();
+    } finally {
+      inFlight.current = false;
+      setBusyId(null);
+    }
   };
   const items = list.data?.items.filter((r) => r.canDecide) ?? [];
   return (
@@ -238,8 +263,8 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
             <RequestLine key={r.id} r={r} lang={lang}>
               <TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
               <ActionBar align="start">
-                <Button variant="secondary" onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
-                <Button variant="primary" onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
+                <Button variant="secondary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
+                <Button variant="primary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
               </ActionBar>
             </RequestLine>
           ))}

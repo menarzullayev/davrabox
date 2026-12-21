@@ -92,6 +92,8 @@ export const rosterEn: Record<RosterKey, string> = {
   roAdd: 'Add',
   roEdit: 'Edit',
   roDelete: 'Delete',
+  roDeleteTitle: 'Confirm deletion',
+  roDeleteConfirm: 'Delete “{name}”? This cannot be undone.',
   roPatterns: 'Shift patterns',
   roCycleDay: 'Cycle day {n}',
   roAddDay: 'Add a day',

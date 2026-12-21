@@ -63,10 +63,28 @@ const API_ERR: Record<string, Key> = {
 };
 const STATUS: Record<string, Key> = { on_time: 'chkOnTime', late: 'chkLate', early: 'chkEarly', overtime: 'chkOvertime', unscheduled: 'chkUnscheduled' };
 
+// The attendance time zone of the server (schedule.ts): times are shown as the office clock shows them, whatever the device's zone.
+export const ATTENDANCE_TZ = 'Asia/Tashkent';
+/** "08:30" in the attendance zone. */
+export const attendanceTime = (iso: string | number | Date, lang: Lang) => timeText(lang, new Date(iso), { timeZone: ATTENDANCE_TZ });
+
+/** "Check-in is open from 07:30 to 18:30": the shift with the minutes allowed before its start and after its end (inCheckinWindow). */
+function windowText(lang: Lang, extra: Record<string, unknown> | undefined): string {
+  const start = Date.parse(String(extra?.['start'] ?? ''));
+  const end = Date.parse(String(extra?.['end'] ?? ''));
+  if (Number.isNaN(start) || Number.isNaN(end)) return t(lang, 'chkErrWindowNoTime');
+  const before = typeof extra?.['beforeMin'] === 'number' ? (extra['beforeMin'] as number) : 0;
+  const after = typeof extra?.['afterMin'] === 'number' ? (extra['afterMin'] as number) : 0;
+  return t(lang, 'chkErrWindow')
+    .replace('{start}', attendanceTime(start - before * 60_000, lang))
+    .replace('{end}', attendanceTime(end + after * 60_000, lang));
+}
+
 /** The sentence that tells the person what went wrong and what to do. */
 export function refusalText(lang: Lang, e: unknown): string {
   if (e instanceof ApiError) {
     const code = e.code ?? (typeof e.extra?.['code'] === 'string' ? (e.extra['code'] as string) : '');
+    if (code === 'outside_checkin_window') return windowText(lang, e.extra);
     if (code === 'outside_zone') {
       const d = e.extra?.['distanceM'];
       return typeof d === 'number' ? t(lang, 'chkErrOutside').replace('{m}', String(d)) : t(lang, 'chkErrOutsideNoZone');
@@ -81,7 +99,7 @@ export function refusalText(lang: Lang, e: unknown): string {
 
 type Phase = 'idle' | 'locating' | 'challenge' | 'camera' | 'capturing' | 'sending';
 const PHASE_TEXT: Partial<Record<Phase, Key>> = { locating: 'chkStepLocating', challenge: 'chkStepChallenge', camera: 'chkStepCamera', sending: 'chkStepSending' };
-const fmtTime = (iso: string, lang: Lang) => timeText(lang, new Date(iso));
+const fmtTime = (iso: string, lang: Lang) => attendanceTime(iso, lang);
 
 /** Today's attendance of the signed-in employee and the one button that checks them in or out. Mounted by the HR tab. */
 export function CheckInPanel({ client, lang, deps = realDeps }: { client: CheckinClient; lang: Lang; deps?: CheckinDeps }) {
@@ -110,6 +128,8 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
       const fix = await deps.locate();
       setPhase('challenge');
       const ch = await client.challenge();
+      // Left the page while the challenge was on its way: no camera for a panel that is gone.
+      if (!alive.current) return;
       setPhase('camera');
       const cam = await deps.openCamera(video.current!);
       session.current = cam;

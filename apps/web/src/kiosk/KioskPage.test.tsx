@@ -12,7 +12,7 @@ const info: KioskInfo = { id: 'k1', name: 'Lobby', zone: { id: 'z1', name: 'HQ' 
 const ok: KioskResult = { status: 'ok', id: 'c1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', employee: { name: 'Aziza Karimova' } };
 const confirm: KioskResult = { status: 'confirm', confirmationId: 'cf1', expiresAt: '2099-01-01T00:00:00Z', candidates: [{ id: 'e1', name: 'Anvar Aliyev' }, { id: 'e2', name: 'Bahrom Bekov' }] };
 
-function setup(o: { token?: string | null; me?: () => Promise<{ kiosk: KioskInfo }>; checkin?: () => Promise<KioskResult>; confirm?: () => Promise<KioskResult>; pair?: (c: string) => Promise<{ token: string; kiosk: KioskInfo }>; resultMs?: number } = {}) {
+function setup(o: { token?: string | null; me?: () => Promise<{ kiosk: KioskInfo }>; checkin?: () => Promise<KioskResult>; confirm?: () => Promise<KioskResult>; pair?: (c: string) => Promise<{ token: string; kiosk: KioskInfo }>; resultMs?: number; confirmMs?: number; bootRetryMs?: number[] } = {}) {
   if (o.token !== null) kioskToken.set(o.token ?? 'kt-test');
   const client = {
     pair: vi.fn(o.pair ?? (async () => ({ token: 'kt-new', kiosk: info }))),
@@ -22,7 +22,7 @@ function setup(o: { token?: string | null; me?: () => Promise<{ kiosk: KioskInfo
     confirm: vi.fn(o.confirm ?? (async () => ({ ...ok, employee: { name: 'Bahrom Bekov' } }))),
   };
   const cam = { assess: vi.fn(async () => null), grab: vi.fn(async () => 'QUJD'), stop: vi.fn() };
-  const deps: KioskDeps = { openCamera: vi.fn(async () => cam), sleep: async () => undefined, resultMs: o.resultMs ?? 30 };
+  const deps: KioskDeps = { openCamera: vi.fn(async () => cam), sleep: async () => undefined, resultMs: o.resultMs ?? 30, confirmMs: o.confirmMs, bootRetryMs: o.bootRetryMs };
   render(<KioskPage client={client as unknown as KioskClient} deps={deps} />);
   return { client, deps, cam };
 }
@@ -72,6 +72,22 @@ describe('KioskPage: pairing', () => {
     expect(await screen.findByTestId('kiosk-in')).toBeTruthy();
     expect(client.me).toHaveBeenCalledTimes(2);
   });
+  it('a failed start retries by itself with growing waits, without anyone pressing Retry', async () => {
+    let fails = 2;
+    const { client } = setup({ token: 'kt-keep', bootRetryMs: [10, 20], me: async () => { if (fails-- > 0) throw new TypeError('offline'); return { kiosk: info }; } });
+    expect(await screen.findByTestId('kiosk-in', {}, { timeout: 2000 })).toBeTruthy();
+    expect(client.me).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('retries at once when the browser reports the network is back', async () => {
+    let up = false;
+    const { client } = setup({ token: 'kt-keep', bootRetryMs: [600_000], me: async () => { if (!up) throw new TypeError('offline'); return { kiosk: info }; } });
+    await screen.findByRole('alert');
+    up = true;
+    window.dispatchEvent(new Event('online'));
+    expect(await screen.findByTestId('kiosk-in')).toBeTruthy();
+    expect(client.me).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('KioskPage: check-in', () => {
@@ -110,6 +126,18 @@ describe('KioskPage: check-in', () => {
     fireEvent.click(await screen.findByTestId('kiosk-in'));
     expect((await screen.findByRole('alert')).textContent).toMatch(/reference photo on this kiosk|surati yo‘q/);
   });
+  it('a deleted zone and a closed check-in window have their own messages', async () => {
+    setup({ checkin: async () => { throw new ApiError(409, '', 'zone_missing', { code: 'zone_missing' }); } });
+    fireEvent.click(await screen.findByTestId('kiosk-in'));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/zone was deleted|hududi o‘chirilgan/);
+    cleanup();
+    // 09:00–18:00 Tashkent with 30 minutes either side: open 08:30–18:30, whatever the device's time zone.
+    setup({ checkin: async () => { throw new ApiError(403, '', 'outside_checkin_window', { code: 'outside_checkin_window', start: '2026-12-21T04:00:00Z', end: '2026-12-21T13:00:00Z', beforeMin: 30, afterMin: 30 }); } });
+    fireEvent.click(await screen.findByTestId('kiosk-in'));
+    const text = (await screen.findByRole('alert')).textContent ?? '';
+    expect(text).toContain('08:30');
+    expect(text).toContain('18:30');
+  });
   it('a kiosk revoked while it is in use goes back to pairing', async () => {
     setup({ checkin: async () => { throw new ApiError(401, ''); } });
     fireEvent.click(await screen.findByTestId('kiosk-in'));
@@ -142,6 +170,14 @@ describe('KioskPage: "who are you"', () => {
     fireEvent.click(await screen.findByTestId('kiosk-in'));
     fireEvent.click((await screen.findAllByTestId('kiosk-candidate'))[0]!);
     expect((await screen.findByRole('alert')).textContent).toMatch(/did not match|mos kelmadi/);
+    expect(await screen.findByTestId('kiosk-in')).toBeTruthy();
+  });
+  it('the screen closes after its own window from when the answer arrived, not from the server clock', async () => {
+    // expiresAt is far in the future (a tablet clock behind the server's): the kiosk still closes the question after confirmMs.
+    setup({ checkin: async () => confirm, confirmMs: 30 });
+    fireEvent.click(await screen.findByTestId('kiosk-in'));
+    await screen.findAllByTestId('kiosk-candidate');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Time ran out|Vaqt tugadi/);
     expect(await screen.findByTestId('kiosk-in')).toBeTruthy();
   });
   it('an expired confirmation says so', async () => {

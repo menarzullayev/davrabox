@@ -29,5 +29,6 @@ export const kioRu: Record<keyof typeof kioUz, string> = {
   kioErrExpired: 'Время вышло. Начните заново.',
   kioErrEmpty: 'На этом киоске ни у кого пока нет эталонного фото. Обратитесь к администратору.',
   kioErrBusy: 'Киоск занят. Повторите через минуту.',
+  kioErrZone: 'Зона этого киоска удалена. Обратитесь к администратору.',
   kioLang: 'Язык',
 };

@@ -29,5 +29,6 @@ export const kioEn: Record<keyof typeof kioUz, string> = {
   kioErrExpired: 'Time ran out. Start again.',
   kioErrEmpty: 'Nobody has a reference photo on this kiosk yet. Contact the administrator.',
   kioErrBusy: 'The kiosk is busy. Try again in a moment.',
+  kioErrZone: 'This kiosk’s zone was deleted. Contact your administrator.',
   kioLang: 'Language',
 };

@@ -148,6 +148,48 @@ describe('roster grid', () => {
     expect(c.updateAssignment).toHaveBeenCalledWith('a1', { patternId: 'p0', startDate: '2026-01-01', endDate: '2026-12-09' });
   });
 
+  const assign = async (c: HrClient, start: string) => {
+    mount(<RosterView client={c} lang="en" isAdmin={false} />);
+    await screen.findAllByTestId('roster-cell');
+    const form = within(screen.getByTestId('roster-assign-form'));
+    await pick(/^Employee/, 'Dilnoza');
+    await pick(/^Pattern/, '2/2');
+    setPicker(form.getByTestId('roster-assign-start'), start);
+    await act(async () => fireEvent.click(form.getByTestId('roster-assign')));
+  };
+  it('an assignment starting the same day is replaced in place, and a later one is kept', async () => {
+    const c = client({ assignments: vi.fn(async () => ({ items: [
+      { id: 'a1', employeeId: 'e1', patternId: 'p0', startDate: '2026-12-10', endDate: '2026-12-31' },
+      { id: 'a2', employeeId: 'e1', patternId: 'p0', startDate: '2027-01-01', endDate: null },
+    ] })) });
+    await assign(c, '2026-12-10');
+    await waitFor(() => expect(c.updateAssignment).toHaveBeenCalledWith('a1', { patternId: 'p1', startDate: '2026-12-10', endDate: '2026-12-31' }));
+    expect(c.updateAssignment).toHaveBeenCalledTimes(1);
+    expect(c.createAssignment).not.toHaveBeenCalled();
+    expect(await screen.findByText("Pattern assigned.")).toBeTruthy();
+  });
+  it('a failed create puts the shortened assignment back', async () => {
+    const c = client({
+      assignments: vi.fn(async () => ({ items: [{ id: 'a1', employeeId: 'e1', patternId: 'p0', startDate: '2026-01-01', endDate: null }] })),
+      createAssignment: vi.fn(async () => { throw new Error('500'); }),
+    });
+    await assign(c, '2026-12-10');
+    await waitFor(() => expect(c.updateAssignment).toHaveBeenCalledTimes(2));
+    expect(c.updateAssignment).toHaveBeenLastCalledWith('a1', { patternId: 'p0', startDate: '2026-01-01', endDate: null });
+  });
+  it('publishing twice quickly sends one request', async () => {
+    let release = () => undefined as void;
+    const publish = vi.fn(() => new Promise<{ published: true }>((r) => { release = () => r({ published: true }); }));
+    const c = client({ publish });
+    mount(<RosterView client={c} lang="en" isAdmin={false} />);
+    const btn = await screen.findByTestId('roster-publish');
+    await waitFor(() => expect((btn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(publish).toHaveBeenCalledTimes(1);
+    await act(async () => release());
+  });
+
   it('Excel: downloads the template, applies a good file, and lists the errors of a bad one', async () => {
     const importRoster = vi.fn()
       .mockResolvedValueOnce({ applied: true, changed: 2, unchanged: 5 })
@@ -265,6 +307,38 @@ describe('setup', () => {
     mount(<RosterSetup client={c} lang="en" />);
     const li = (await screen.findAllByTestId('shift-type'))[0]!;
     await act(async () => fireEvent.click(within(li).getByRole('button', { name: 'Delete' })));
+    expect(c.deleteShiftType).not.toHaveBeenCalled(); // asked first
+    await act(async () => fireEvent.click(await screen.findByTestId('confirm-delete')));
+    expect(c.deleteShiftType).toHaveBeenCalledWith('t1');
     expect(await screen.findByText(/in use cannot be deleted/)).toBeTruthy();
+  });
+
+  it('deleting a pattern or a holiday asks first; Cancel deletes nothing', async () => {
+    const c = client();
+    mount(<RosterSetup client={c} lang="en" />);
+    const pat = (await screen.findAllByTestId('shift-pattern'))[0]!;
+    fireEvent.click(within(pat).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/Delete “2\/2”\? This cannot be undone/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('confirm-delete')).toBeNull();
+    expect(c.deletePattern).not.toHaveBeenCalled();
+    fireEvent.click(within(await screen.findByTestId('holiday')).getByRole('button', { name: 'Delete' }));
+    await act(async () => fireEvent.click(await screen.findByTestId('confirm-delete')));
+    await waitFor(() => expect(c.deleteHoliday).toHaveBeenCalledWith('h1'));
+  });
+
+  it('the holiday year loads only once four digits are typed', async () => {
+    const c = client();
+    mount(<RosterSetup client={c} lang="en" />);
+    await screen.findByTestId('holiday');
+    const calls = (c.holidays as ReturnType<typeof vi.fn>).mock.calls.length;
+    const year = screen.getByTestId('holiday-year');
+    fireEvent.change(year, { target: { value: '2' } });
+    fireEvent.change(year, { target: { value: '20' } });
+    fireEvent.change(year, { target: { value: '202' } });
+    expect((c.holidays as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls);
+    fireEvent.change(year, { target: { value: '2027' } });
+    await waitFor(() => expect(c.holidays).toHaveBeenLastCalledWith(2027));
+    expect((c.holidays as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls + 1);
   });
 });

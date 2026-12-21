@@ -52,4 +52,6 @@ export const chkUz = {
   chkErrFrames: 'Kadrlar noto‘g‘ri. Qaytadan boshlang.',
   chkErrNetwork: 'Kompyuterdan belgilash faqat ofis tarmog‘idan mumkin. Ofis Wi-Fi tarmog‘iga ulaning yoki telefondan foydalaning.',
   chkErrGeneric: 'Belgilab bo‘lmadi. Qayta urinib ko‘ring.',
+  chkErrWindow: 'Belgilash {start} dan {end} gacha ochiq. Shu vaqtda qayta urining.',
+  chkErrWindowNoTime: 'Hozir belgilash vaqti emas. Smenangiz vaqtida qayta urining.',
 } as const;
