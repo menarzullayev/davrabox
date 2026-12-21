@@ -333,6 +333,7 @@
   .si__card-text { margin: calc(var(--space-2) * -1) 0 var(--space-2); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .si__or { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--text-subtle); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; }
   .si__or::before, .si__or::after { content: ''; flex: 1; border-top: var(--border-w) solid var(--border); }
+  .si__new-hint { margin: calc(var(--space-1) * -1) 0 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-sm); text-align: center; }
   .si__card-foot { margin: var(--space-2) 0 0; padding-top: var(--space-4); border-top: var(--border-w) solid var(--border); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-sm); text-align: center; }
   .si__join .dx-input { min-height: 48px; }
   .si__join .dx-btn { --btn-h: 48px; }

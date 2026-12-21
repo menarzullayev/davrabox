@@ -33,7 +33,7 @@ describe('sign-in screen: two steps', () => {
     signIn();
     expect(screen.getByRole('button', { name: /^Sign in/ })).toBeTruthy();
     expect(screen.queryByTestId('join-start')).toBeNull();
-    expect(screen.getByRole('link', { name: /Create an organisation/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Sign up$/i })).toBeTruthy();
     expect(screen.queryByLabelText(/Meeting code or link/i)).toBeNull();
     expect(screen.queryByTestId('guest-name')).toBeNull();
   });
