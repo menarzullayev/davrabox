@@ -77,7 +77,7 @@ export class AuthGuard implements CanActivate {
       if ((e as { code?: string }).code === '53400') throw new ForbiddenException('seat limit reached');
       // DB001: the organization was a trial that has been purged; its slug is retired for good.
       if ((e as { code?: string }).code === 'DB001') throw new ForbiddenException('organization closed');
-      // DB002: the platform administrator suspended the organization (migration 049).
+      // DB002: the platform administrator suspended the organization (migration 050).
       if ((e as { code?: string }).code === 'DB002') throw new ForbiddenException('organization suspended');
       throw e;
     }

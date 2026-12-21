@@ -11,14 +11,14 @@ administrator, not a self-serve trial.
 ## Decision
 - **Personal accounts.** Sign-up (`/app/signup`, `POST /v1/public/signup`, a first social sign-in) asks only for a name, an email
   address and a password and opens a personal account. Internally it is a one-seat workspace: `organizations.kind = 'personal'`
-  (migration 048, `create_personal_workspace`). Its user has the `member` role, so the admin console and the attendance tab are
+  (migration 049, `create_personal_workspace`). Its user has the `member` role, so the admin console and the attendance tab are
   not shown. An account without any workspace gets one automatically and idempotently (`POST /v1/onboarding/personal`).
 - **Limits of a personal account** (`apps/api/src/signup/limits.ts`, `PERSONAL`): 25 participants and 60 minutes per meeting, no
   end date. The licence row carries the caps and no `trial_ends_at`.
 - **Meetings are open to everyone in a personal account.** Anyone with the link or the code joins (through the waiting room by
   default, or directly). "Only my organisation" is not offered there.
 - **Organisations are opened only by the platform administrator**, the account listed in `PLATFORM_OWNER_SUBS`. The console at
-  `/app/platform` (API `/v1/platform/orgs`, migration 049) lists organisations with member counts, opens one together with its
+  `/app/platform` (API `/v1/platform/orgs`, migration 050) lists organisations with member counts, opens one together with its
   first administrator (name, login = email address for now, a temporary password that must be changed at the first sign-in),
   renames and suspends it. Every change is audited in the organisation's own log. Self-serve organisation creation is gone:
   `POST /v1/onboarding/organization` answers 410 and the application role may no longer call `create_trial_org`.

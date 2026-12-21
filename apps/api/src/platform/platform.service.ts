@@ -61,7 +61,7 @@ export function platformOwners(env: NodeJS.ProcessEnv): ReadonlySet<string> {
 /**
  * The platform console (owner decision 2026-12-22): organisations are opened only here, by the platform administrator, with
  * their first organisation administrator. Every cross-tenant read or write goes through the SECURITY DEFINER functions of
- * migration 049; the rows of a new organisation are written inside its own tenant context.
+ * migration 050; the rows of a new organisation are written inside its own tenant context.
  */
 export class PlatformService {
   constructor(

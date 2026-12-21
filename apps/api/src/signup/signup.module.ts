@@ -60,7 +60,7 @@ const SWEEPER = Symbol('TRIAL_SWEEPER');
     { provide: PENDING_VERIFIER, useFactory: (cfg: Config) => createPendingVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [SIGNUP_CONFIG] },
     AuthGuard,
     IdentityGuard,
-    // The platform console (migration 049) shares this module's pool and identity-provider client.
+    // The platform console (migration 050) shares this module's pool and identity-provider client.
     { provide: PLATFORM, useFactory: (pool: Pool, kc: KeycloakAdmin | null) => new PlatformService(pool, kc, platformOwners(process.env)), inject: [SIGNUP_POOL, KEYCLOAK] },
     PlatformGuard,
     { provide: RETENTION, useFactory: (pool: Pool, kc: KeycloakAdmin | null) => new TrialRetentionJob(pool, kc), inject: [SIGNUP_POOL, KEYCLOAK] },

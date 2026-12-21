@@ -122,7 +122,7 @@ export class OrgSetupController {
 
   /**
    * The former self-serve "set up your organisation" call. Organisations are opened only by the platform administrator
-   * (/v1/platform/orgs, migration 049): this answers 410 and creates nothing.
+   * (/v1/platform/orgs, migration 050): this answers 410 and creates nothing.
    */
   @Post('organization')
   organization(@Res({ passthrough: true }) res: Response): never {
