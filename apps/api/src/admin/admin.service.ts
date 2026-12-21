@@ -13,7 +13,10 @@ export class AdminError extends Error {
 
 export interface UserItem {
   id: string;
+  /** '' for a person an admin created with a login and no e-mail address. */
   email: string;
+  /** The plain login (migration 048), or null when the person signs in with their e-mail address. */
+  login: string | null;
   displayName: string;
   role: OrgRole;
   department: { id: string; name: string } | null;
@@ -50,7 +53,7 @@ const CURSOR_TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 const NOT_CONFIGURED = 'identity provider admin access is not configured';
 
 const USER_SELECT = `
-  SELECT u.id, u.email, u.display_name, u.role, u.disabled, u.created_at, d.id AS dept_id, d.name AS dept_name,
+  SELECT u.id, u.email, u.login, u.display_name, u.role, u.disabled, u.created_at, d.id AS dept_id, d.name AS dept_name,
          (SELECT max(a.created_at) FROM audit_log a WHERE a.actor_id = u.id) AS last_active_at,
          to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_ts
   FROM users u LEFT JOIN departments d ON d.id = u.department_id`;
@@ -58,6 +61,7 @@ const USER_SELECT = `
 interface UserRow {
   id: string;
   email: string;
+  login: string | null;
   display_name: string;
   role: OrgRole;
   disabled: boolean;
@@ -72,6 +76,7 @@ function toItem(r: UserRow): UserItem {
   return {
     id: r.id,
     email: r.email,
+    login: r.login ?? null,
     displayName: r.display_name,
     role: r.role,
     department: r.dept_id ? { id: r.dept_id, name: r.dept_name ?? '' } : null,
@@ -194,7 +199,7 @@ export class AdminService {
     return withTenant(this.pool, actor.orgId, async (c) => {
       const r = await c.query(
         `${USER_SELECT}
-         WHERE ($1::text IS NULL OR u.email ILIKE $1 ESCAPE '\\' OR u.display_name ILIKE $1 ESCAPE '\\')
+         WHERE ($1::text IS NULL OR u.email ILIKE $1 ESCAPE '\\' OR u.display_name ILIKE $1 ESCAPE '\\' OR u.login ILIKE $1 ESCAPE '\\')
            AND ($2::timestamptz IS NULL OR (u.created_at, u.id) < ($2::timestamptz, $3::uuid))
            AND ($5::text IS NULL OR u.role = $5)
            AND ($6::boolean IS NULL OR u.disabled = $6)
@@ -224,7 +229,7 @@ export class AdminService {
     });
   }
 
-  private async userItem(c: PoolClient, id: string): Promise<UserItem> {
+  async userItem(c: PoolClient, id: string): Promise<UserItem> {
     const r = await c.query(`${USER_SELECT} WHERE u.id = $1`, [id]);
     if (!r.rows[0]) throw new AdminError(404, 'user not found');
     return toItem(r.rows[0] as UserRow);
@@ -471,7 +476,7 @@ export class AdminService {
   }
 }
 
-function mapIdp(e: unknown): unknown {
-  if (e instanceof IdentityAdminError) return new AdminError(e.status, e.message);
+export function mapIdp(e: unknown): unknown {
+  if (e instanceof IdentityAdminError) return new AdminError(e.status, e.message, e.code);
   return e;
 }

@@ -26,6 +26,17 @@ describe('identityFromClaims', () => {
   ])('rejects %s', (_n, claims) => {
     expect(() => identityFromClaims(claims as never)).toThrow();
   });
+  it('accepts a login-only employee (no e-mail, a valid login and an organization) and names them by the login if needed', () => {
+    const emp = { sub: 's2', preferred_username: 'ali.valiyev', org_slug: 'acme', realm_access: { roles: ['member'] } };
+    expect(identityFromClaims({ ...emp, name: 'Ali Valiyev' })).toMatchObject({ sub: 's2', email: '', name: 'Ali Valiyev', orgSlug: 'acme' });
+    expect(identityFromClaims(emp).name).toBe('ali.valiyev');
+  });
+  it.each([
+    ['no e-mail and no login', { sub: 's2', org_slug: 'acme', realm_access: { roles: ['member'] } }],
+    ['no e-mail and a login that breaks the rule', { sub: 's2', preferred_username: 'Ali Valiyev', org_slug: 'acme', realm_access: { roles: ['member'] } }],
+  ])('still rejects %s', (_n, claims) => {
+    expect(() => identityFromClaims(claims as never)).toThrow();
+  });
 });
 
 describe('pendingIdentityFromClaims', () => {
@@ -35,6 +46,10 @@ describe('pendingIdentityFromClaims', () => {
   it('drops a malformed organization slug instead of trusting it', () => {
     expect(pendingIdentityFromClaims({ sub: 's1', email: 'a@b.c', org_slug: "x'; DROP--" }).orgSlug).toBe('');
     expect(pendingIdentityFromClaims({ sub: 's1', email: 'a@b.c', org_slug: 'acme' }).orgSlug).toBe('acme');
+  });
+  it('accepts a login-only account only when it carries an organization', () => {
+    expect(pendingIdentityFromClaims({ sub: 's1', preferred_username: 'ali.valiyev', org_slug: 'acme' })).toMatchObject({ email: '', name: 'ali.valiyev', orgSlug: 'acme' });
+    expect(() => pendingIdentityFromClaims({ sub: 's1', preferred_username: 'ali.valiyev' } as never)).toThrow();
   });
   it.each([['missing sub', { email: 'a@b.c' }], ['missing email', { sub: 's1' }]])('rejects %s', (_n, claims) => {
     expect(() => pendingIdentityFromClaims(claims as never)).toThrow();

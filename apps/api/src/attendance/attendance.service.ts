@@ -19,6 +19,24 @@ export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const MAX_PHOTOS_PER_EMPLOYEE = 10;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** A photo the face service accepted (not stored yet). */
+export interface EnrolledPhoto {
+  image: Buffer;
+  embedding: number[];
+  quality: number;
+}
+
+/** A sealed photo in object storage whose row is not written yet. */
+export interface StoredPhoto {
+  id: string;
+  objectKey: string;
+  wrappedKey: string;
+  kekId: string | null;
+  embEnc: Buffer;
+  embWrappedKey: string;
+  quality: number;
+}
+
 export interface AttendanceDeps {
   faces: FaceEnroller;
   /** null = object storage or the master key is not configured (photo endpoints answer 503). */
@@ -197,53 +215,91 @@ export class AttendanceService {
     });
   }
 
-  async addPhoto(a: AuthedUser, employeeId: string, image: Buffer, consentVersion: string) {
-    this.uuid(employeeId, 'employee');
+  /** Refuses what can be refused before anything is stored: no face service, no storage, an empty, oversized or non-image file. */
+  assertPhotoReady(image?: Buffer): void {
     if (!this.deps.faces.configured) throw new AttendanceError(503, 'face service not configured');
     if (!this.deps.storage) throw new AttendanceError(503, 'attendance photo storage is not configured');
-    const { store, keys } = this.deps.storage;
+    if (!image) return;
     if (image.length === 0) throw new AttendanceError(400, 'empty file');
     if (image.length > MAX_PHOTO_BYTES) throw new AttendanceError(413, 'photo too large');
     if (!imageMime(image)) throw new AttendanceError(415, 'only JPEG and PNG photos are accepted');
+  }
+
+  /** Asks the face service for the photo's embedding. Stores nothing, so a refused photo leaves no trace. */
+  async enrollImage(image: Buffer): Promise<EnrolledPhoto> {
+    this.assertPhotoReady(image);
+    try {
+      const e = await this.deps.faces.enroll(image);
+      return { image, embedding: e.embedding, quality: e.quality };
+    } catch (e) {
+      if (e instanceof FaceRefusedError) throw new AttendanceError(422, `photo refused: ${e.reason}`, { reason: e.reason });
+      throw new AttendanceError(502, 'face service failed');
+    }
+  }
+
+  /** Seals (organization key) and stores enrolled photos. The rows are written by insertPhotos; on failure call dropObjects. */
+  async storePhotos(orgId: string, employeeId: string, items: EnrolledPhoto[]): Promise<StoredPhoto[]> {
+    this.assertPhotoReady();
+    const { store, keys } = this.deps.storage!;
+    let wrapper;
+    try {
+      wrapper = await keys.wrapperForWrite(orgId);
+    } catch (e) {
+      if (e instanceof KeyUnavailableError) throw new AttendanceError(e.status, e.message);
+      throw e;
+    }
+    const out: StoredPhoto[] = [];
+    try {
+      for (const it of items) {
+        const id = randomUUID();
+        const img = await sealWith(wrapper, id, it.image);
+        const emb = await sealWith(wrapper, `${id}:emb`, embeddingBytes(it.embedding));
+        const objectKey = `attendance/${orgId}/${employeeId}/${id}`;
+        await store.put(objectKey, img.blob);
+        out.push({ id, objectKey, wrappedKey: img.wrappedKey, kekId: wrapper.kekId, embEnc: emb.blob, embWrappedKey: emb.wrappedKey, quality: it.quality });
+      }
+    } catch (e) {
+      await this.dropObjects(out.map((x) => x.objectKey));
+      throw e;
+    }
+    return out;
+  }
+
+  /** Writes the rows of stored photos inside the caller's transaction, with the consent of who added them. */
+  async insertPhotos(c: PoolClient, a: AuthedUser, employeeId: string, stored: StoredPhoto[], consentVersion: string) {
+    const rows = [];
+    for (const p of stored) {
+      const r = await c.query(
+        `INSERT INTO attendance_photos (id, org_id, employee_id, object_key, wrapped_key, kek_id, embedding_enc, embedding_wrapped_key, quality, consent_at, consent_by, consent_version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11)
+         RETURNING id, quality, consent_at, consent_by, consent_version, created_at`,
+        [p.id, a.orgId, employeeId, p.objectKey, p.wrappedKey, p.kekId, p.embEnc, p.embWrappedKey, p.quality, a.userId, consentVersion],
+      );
+      await this.audit(c, a, 'attendance.photo.add', `${employeeId}:${p.id}`);
+      rows.push(toPhoto(r.rows[0]));
+    }
+    return rows;
+  }
+
+  /** Best-effort removal of stored photo objects (after a failed write, or of photos that were replaced). */
+  async dropObjects(keys: string[]): Promise<void> {
+    await Promise.all(keys.map((k) => this.deps.storage?.store.delete(k).catch(() => undefined)));
+  }
+
+  async addPhoto(a: AuthedUser, employeeId: string, image: Buffer, consentVersion: string) {
+    this.uuid(employeeId, 'employee');
+    this.assertPhotoReady(image);
     await withTenant(this.pool, a.orgId, async (c) => {
       await this.employee(c, employeeId);
       const n = await c.query('SELECT count(*)::int AS n FROM attendance_photos WHERE employee_id = $1', [employeeId]);
       if (n.rows[0].n >= MAX_PHOTOS_PER_EMPLOYEE) throw new AttendanceError(409, `at most ${MAX_PHOTOS_PER_EMPLOYEE} photos per employee`);
     });
-
-    let enrolled;
+    const enrolled = await this.enrollImage(image);
+    const stored = await this.storePhotos(a.orgId, employeeId, [enrolled]);
     try {
-      enrolled = await this.deps.faces.enroll(image);
+      return await withTenant(this.pool, a.orgId, async (c) => (await this.insertPhotos(c, a, employeeId, stored, consentVersion))[0]!);
     } catch (e) {
-      if (e instanceof FaceRefusedError) throw new AttendanceError(422, `photo refused: ${e.reason}`, { reason: e.reason });
-      throw new AttendanceError(502, 'face service failed');
-    }
-
-    const id = randomUUID();
-    let wrapper;
-    try {
-      wrapper = await keys.wrapperForWrite(a.orgId);
-    } catch (e) {
-      if (e instanceof KeyUnavailableError) throw new AttendanceError(e.status, e.message);
-      throw e;
-    }
-    const img = await sealWith(wrapper, id, image);
-    const emb = await sealWith(wrapper, `${id}:emb`, embeddingBytes(enrolled.embedding));
-    const objectKey = `attendance/${a.orgId}/${employeeId}/${id}`;
-    await store.put(objectKey, img.blob);
-    try {
-      return await withTenant(this.pool, a.orgId, async (c) => {
-        const r = await c.query(
-          `INSERT INTO attendance_photos (id, org_id, employee_id, object_key, wrapped_key, kek_id, embedding_enc, embedding_wrapped_key, quality, consent_at, consent_by, consent_version)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11)
-           RETURNING id, quality, consent_at, consent_by, consent_version, created_at`,
-          [id, a.orgId, employeeId, objectKey, img.wrappedKey, wrapper.kekId, emb.blob, emb.wrappedKey, enrolled.quality, a.userId, consentVersion],
-        );
-        await this.audit(c, a, 'attendance.photo.add', `${employeeId}:${id}`);
-        return toPhoto(r.rows[0]);
-      });
-    } catch (e) {
-      await store.delete(objectKey).catch(() => undefined); // no orphan object without its row
+      await this.dropObjects(stored.map((x) => x.objectKey)); // no orphan object without its row
       throw e;
     }
   }

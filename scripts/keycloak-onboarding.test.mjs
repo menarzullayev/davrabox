@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MASK, desiredProviders, desiredRealm, diff, parseEnvFile } from './keycloak-onboarding.mjs';
+import { MASK, desiredProviders, desiredRealm, diff, optionalEmailProfile, parseEnvFile } from './keycloak-onboarding.mjs';
 
 describe('parseEnvFile', () => {
   it('reads CRLF files, quotes and trailing comments, and only the keys this script uses', () => {
@@ -66,5 +66,16 @@ describe('diff', () => {
   });
   it('compares booleans and numbers as Keycloak returns them (strings in config maps)', () => {
     expect(diff({ resetPasswordAllowed: true, port: '587' }, { resetPasswordAllowed: true, port: 587 })).toEqual([]);
+  });
+});
+
+describe('optionalEmailProfile', () => {
+  const base = { attributes: [{ name: 'username' }, { name: 'email', validations: { email: {} }, required: { roles: ['user'] } }, { name: 'org_slug' }], groups: [] };
+  it('drops only the required rule of the e-mail attribute and keeps the rest', () => {
+    expect(optionalEmailProfile(base)).toEqual({ attributes: [{ name: 'username' }, { name: 'email', validations: { email: {} } }, { name: 'org_slug' }], groups: [] });
+  });
+  it('changes nothing when the address is already optional', () => {
+    expect(optionalEmailProfile(optionalEmailProfile(base))).toBeNull();
+    expect(optionalEmailProfile({})).toBeNull();
   });
 });
