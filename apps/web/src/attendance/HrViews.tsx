@@ -57,7 +57,7 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
   return (
     <section aria-labelledby="hr-hist" className="adm-stack hr-view">
       <h3 id="hr-hist">{t(lang, 'hrTabHistory')}</h3>
-      <TextField label={t(lang, 'hrMonth')} type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
+      <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
       <Loading lang={lang} failed={h.failed} ready={h.data !== null} />
       {h.data && days.length === 0 && <p className="muted">{t(lang, 'hrNoDays')}</p>}
       {days.length > 0 && (
@@ -179,8 +179,8 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
               ))}
             </Select>
             {types.data?.items.length === 0 && <p className="muted">{t(lang, 'hrNoAbsenceTypes')}</p>}
-            <TextField label={t(lang, 'hrReqFrom')} type="date" required value={from} onChange={(e) => setFrom(e.target.value)} data-testid="hr-from" />
-            <TextField label={t(lang, 'hrReqTo')} type="date" required value={to} onChange={(e) => setTo(e.target.value)} data-testid="hr-to" />
+            <DateTimePicker label={t(lang, 'hrReqFrom')} mode="date" lang={lang} required value={from} onChange={(e) => setFrom(e.target.value)} data-testid="hr-from" />
+            <DateTimePicker label={t(lang, 'hrReqTo')} mode="date" lang={lang} required value={to} onChange={(e) => setTo(e.target.value)} data-testid="hr-to" />
             {picked?.tracksBalance && from && to && to >= from && <RequestBalanceHint client={client} lang={lang} absenceTypeId={picked.id} from={from} to={to} version={sentCount} />}
           </>
         )}

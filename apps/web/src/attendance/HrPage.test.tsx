@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { setPicker } from '../ui/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HomeScreen } from '../home/HomeScreen';
 import { labMeetings, LAB_NOW } from '../home/HomeLab';
@@ -139,8 +140,8 @@ describe('requests', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Absence/ }));
     fireEvent.click(screen.getByTestId('hr-absence-type'));
     fireEvent.click(await screen.findByRole('option', { name: 'Sick' }));
-    fireEvent.change(screen.getByTestId('hr-from'), { target: { value: '2026-12-17' } });
-    fireEvent.change(screen.getByTestId('hr-to'), { target: { value: '2026-12-18' } });
+    setPicker(screen.getByTestId('hr-from'), '2026-12-17');
+    setPicker(screen.getByTestId('hr-to'), '2026-12-18');
     fireEvent.change(screen.getByTestId('hr-reason'), { target: { value: ' flu ' } });
     await act(async () => fireEvent.click(screen.getByTestId('hr-send')));
     await waitFor(() => expect(hr.createRequest).toHaveBeenCalledWith({ type: 'absence', absenceTypeId: 'a1', from: '2026-12-17', to: '2026-12-18', reason: 'flu' }));
@@ -178,8 +179,8 @@ describe('leave balances', () => {
     fireEvent.click(screen.getByTestId('hr-absence-type'));
     fireEvent.click(await screen.findByRole('option', { name: 'Annual' }));
     expect(screen.queryByTestId('bal-over')).toBeNull(); // no dates yet
-    fireEvent.change(screen.getByTestId('hr-from'), { target: { value: '2026-12-21' } });
-    fireEvent.change(screen.getByTestId('hr-to'), { target: { value: '2026-12-25' } });
+    setPicker(screen.getByTestId('hr-from'), '2026-12-21');
+    setPicker(screen.getByTestId('hr-to'), '2026-12-25');
     expect((await screen.findByTestId('bal-over')).textContent).toBe('Balance insufficient: 3.25 days over.');
     expect(hr.previewBalance).toHaveBeenLastCalledWith('a2', '2026-12-21', '2026-12-25');
     await act(async () => fireEvent.click(screen.getByTestId('hr-send')));
@@ -194,8 +195,8 @@ describe('leave balances', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Absence/ }));
     fireEvent.click(screen.getByTestId('hr-absence-type'));
     fireEvent.click(await screen.findByRole('option', { name: 'Sick' }));
-    fireEvent.change(screen.getByTestId('hr-from'), { target: { value: '2026-12-21' } });
-    fireEvent.change(screen.getByTestId('hr-to'), { target: { value: '2026-12-22' } });
+    setPicker(screen.getByTestId('hr-from'), '2026-12-21');
+    setPicker(screen.getByTestId('hr-to'), '2026-12-22');
     expect(hr.previewBalance).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('hr-absence-type'));
     fireEvent.click(await screen.findByRole('option', { name: 'Annual' }));
