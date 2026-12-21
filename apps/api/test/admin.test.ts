@@ -648,7 +648,8 @@ describe('organization owner (migration 037)', () => {
     expect(claim.body).toEqual({ ownerId: a1.userId, youAreOwner: true });
     expect((await api('GET', '/v1/admin/overview', a1.token)).body).toMatchObject({ ownerId: a1.userId, youAreOwner: true });
     expect((await api('GET', '/v1/admin/overview', a2.token)).body).toMatchObject({ ownerId: a1.userId, youAreOwner: false });
-    expect((await api('GET', '/v1/admin/users', a2.token)).body.ownerId).toBe(a1.userId);
+    expect((await api('GET', '/v1/admin/users', a2.token)).body).toMatchObject({ ownerId: a1.userId, youAreOwner: false });
+    expect((await api('GET', '/v1/admin/users', a1.token)).body).toMatchObject({ ownerId: a1.userId, youAreOwner: true });
 
     // Another admin cannot take it, demote, disable or hand it to a member.
     expect((await api('POST', '/v1/admin/owner', a2.token, { userId: a2.userId })).status).toBe(403);
@@ -812,6 +813,7 @@ describe('seat limit', () => {
     const before = idp.created.length;
     const viaAdmin = await api('POST', '/v1/admin/users', a1.token, { email: `seat4-${sfx}@t.local`, firstName: 'S', lastName: 'Four', role: 'member' });
     expect(viaAdmin.status).toBe(409);
+    expect(viaAdmin.body).toMatchObject({ code: 'seat_limit', message: 'seat limit reached' });
     expect(idp.created.length).toBe(before);
 
     // overview reports the limit
@@ -820,7 +822,9 @@ describe('seat limit', () => {
     // disabling a user frees a seat; re-enabling when full is refused
     expect((await api('PATCH', `/v1/admin/users/${m1.userId}`, a1.token, { disabled: true })).status).toBe(200);
     expect((await api('GET', '/v1/meetings', tok)).status).toBe(200); // newcomer now fits
-    expect((await api('PATCH', `/v1/admin/users/${m1.userId}`, a1.token, { disabled: false })).status).toBe(409);
+    const reEnable = await api('PATCH', `/v1/admin/users/${m1.userId}`, a1.token, { disabled: false });
+    expect(reEnable.status).toBe(409);
+    expect(reEnable.body.code).toBe('seat_limit');
     expect((await owner.query('SELECT disabled FROM users WHERE id = $1', [m1.userId])).rows[0].disabled).toBe(true);
   });
 

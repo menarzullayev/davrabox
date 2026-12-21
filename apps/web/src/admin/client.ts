@@ -212,7 +212,7 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn?: Fet
     overview: () => call<Overview>('/v1/admin/overview'),
     renameOrganization: (name: string) => call<Overview['org']>('/v1/admin/organization', { method: 'PATCH', body: { name } }),
     listUsers: (p: UserListFilters & { limit?: number; cursor?: string | null }) =>
-      call<Page<AdminUser> & { ownerId?: string | null }>(
+      call<Page<AdminUser> & { ownerId?: string | null; youAreOwner?: boolean }>(
         `/v1/admin/users${buildQuery({ search: p.search?.trim(), role: p.role, status: p.status, department: p.department, limit: p.limit, cursor: p.cursor })}`,
       ),
     createUser: (body: NewUser) => call<{ user: AdminUser; temporaryPassword: string }>('/v1/admin/users', { method: 'POST', body }),

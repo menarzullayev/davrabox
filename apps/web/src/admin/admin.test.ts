@@ -176,6 +176,8 @@ describe('adminErrorKey', () => {
     expect(adminErrorKey(new ApiError(404))).toBe('errNotFound');
     expect(adminErrorKey(new ApiError(409))).toBe('admErrConflict');
     expect(adminErrorKey(new ApiError(409), { conflict: 'admErrDeptHasUsers' })).toBe('admErrDeptHasUsers');
+    // the seat limit refuses unrelated operations: it keeps its own message whatever the operation's conflict text is
+    expect(adminErrorKey(new ApiError(409, 'seat limit reached', 'seat_limit'), { conflict: 'admErrLastAdmin' })).toBe('admErrSeatLimit');
     expect(adminErrorKey(new ApiError(400))).toBe('admErrBadRequest');
     expect(adminErrorKey(new ApiError(400), { badRequest: 'admErrSelf' })).toBe('admErrSelf');
     expect(adminErrorKey(new ApiError(429))).toBe('errTooMany');

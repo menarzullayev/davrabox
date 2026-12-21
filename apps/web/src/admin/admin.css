@@ -99,7 +99,9 @@
 .adm .who-cell { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 12rem; }
 .adm .who-cell > :first-child { flex: none; }
 .adm .who-cell__text { display: grid; min-width: 0; line-height: var(--leading-sm); }
-.adm .who-cell__name { font-weight: var(--weight-semibold); color: var(--text); }
+.adm .who-cell__name { font-weight: var(--weight-semibold); color: var(--text); overflow-wrap: anywhere; }
+/* The new-group field keeps its visible label: the button lines up with the input, not with the label. */
+.adm .dept-create { align-items: flex-end; }
 .adm .who-cell__mail { color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 /* ---- forms and plain controls ----------------------------------------------------------------------------- */

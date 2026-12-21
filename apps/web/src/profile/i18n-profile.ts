@@ -40,6 +40,7 @@ export const profileUz = {
   pfSave: 'Saqlash',
   pfSaved: 'Profil saqlandi',
   pfSaveFailed: 'Saqlab bo‘lmadi. Qaytadan urinib ko‘ring.',
+  pfTimeZoneBad: 'Bunday vaqt mintaqasi yo‘q. Ro‘yxatdan tanlang.',
   pfPhoneBad: 'Telefon raqami noto‘g‘ri.',
   pfSecurity: 'Xavfsizlik',
   pfPassword: 'Parol',

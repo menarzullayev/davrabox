@@ -41,6 +41,7 @@ export const profileRu: Record<ProfileKey, string> = {
   pfSave: 'Сохранить',
   pfSaved: 'Профиль сохранён',
   pfSaveFailed: 'Не удалось сохранить. Попробуйте ещё раз.',
+  pfTimeZoneBad: 'Такого часового пояса нет. Выберите из списка.',
   pfPhoneBad: 'Неверный номер телефона.',
   pfSecurity: 'Безопасность',
   pfPassword: 'Пароль',

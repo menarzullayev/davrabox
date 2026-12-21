@@ -19,7 +19,7 @@ export function samePolicyForm(a: PolicyForm, b: PolicyForm): boolean {
  * Security tab) or `appearance` (allowed styles and density). The waiting-room default is the Settings list's "Waiting room"
  * row there (the same stored value), so the rules card does not repeat it.
  */
-export function Policies({ part }: { part?: 'security' | 'appearance' } = {}) {
+export function Policies({ part, onDirty }: { part?: 'security' | 'appearance'; onDirty?: (dirty: boolean) => void } = {}) {
   const { client, lang, report } = useAdmin();
   const [form, setForm] = useState<PolicyForm | null>(null);
   // The values last loaded or saved: the form is "changed" while it differs from them.
@@ -36,6 +36,11 @@ export function Policies({ part }: { part?: 'security' | 'appearance' } = {}) {
     setBase(f);
   };
   const dirty = form !== null && base !== null && !samePolicyForm(form, base);
+  // The admin Settings tabs ask before a tab switch would drop these changes.
+  useEffect(() => {
+    onDirty?.(dirty);
+  }, [dirty, onDirty]);
+  useEffect(() => () => onDirty?.(false), [onDirty]);
   // Leaving the page with unsaved rules asks first (another admin section unmounts this one without asking: the
   // unsaved bar below is the visible reminder there).
   useEffect(() => {

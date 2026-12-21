@@ -82,7 +82,15 @@ describe('profile page', () => {
     fireEvent.change(screen.getByTestId('pf-phone'), { target: { value: '+998 90 123-45-67' } });
     fireEvent.submit(screen.getByTestId('pf-info-form'));
     await waitFor(() => expect(api.save).toHaveBeenCalled());
-    expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ jobTitle: 'Lead analyst', phone: '+998 90 123-45-67', timeZone: 'Asia/Tashkent', timeFormat: '24h', departmentId: null }));
+    // Only the changed fields are sent: the untouched department, time zone and formats are left alone.
+    expect(api.save).toHaveBeenCalledWith({ jobTitle: 'Lead analyst', phone: '+998 90 123-45-67' });
+  });
+
+  it('an unknown time zone says so instead of a generic failure', async () => {
+    mount(fakeApi());
+    await screen.findByTestId('pf-info-form');
+    fireEvent.change(screen.getByTestId('pf-tz'), { target: { value: 'Mars/Olympus' } });
+    expect(await screen.findByText('Unknown time zone. Pick one from the list.')).toBeTruthy();
   });
 
   it('a bad phone number is not sent', async () => {

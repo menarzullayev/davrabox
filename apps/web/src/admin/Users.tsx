@@ -84,8 +84,8 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
       <form onSubmit={(e) => void submit(e)} className="form">
         <p className="muted">{t(lang, 'admInviteHint')}</p>
         <TextField label={t(lang, 'admEmail')} type="email" required maxLength={254} autoComplete="off" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <TextField label={t(lang, 'admFirstName')} required maxLength={100} autoComplete="off" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
-        <TextField label={t(lang, 'admLastName')} required maxLength={100} autoComplete="off" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
+        <TextField label={t(lang, 'admFirstName')} required maxLength={80} autoComplete="off" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
+        <TextField label={t(lang, 'admLastName')} required maxLength={80} autoComplete="off" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
         <Select label={t(lang, 'admRole')} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
             <option value="member">{roleLabel(lang, 'member')}</option>
             <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>
@@ -102,7 +102,7 @@ function CreateDialog({ depts, onClose, onCreated }: { depts: Department[]; onCl
 }
 
 /** What the API says when a role or status change is refused (yourself, or the last administrator). */
-const USER_CHANGE_ERRORS = { badRequest: 'admErrSelf', conflict: 'admErrLastAdmin' } as const;
+const USER_CHANGE_ERRORS = { badRequest: 'admErrSelf', conflict: 'admErrLastAdmin' } as const; // the seat-limit 409 has its own code (adminErrorKey)
 
 function EditDialog({ user, depts, self, owner = false, onClose, onSaved }: { user: AdminUser; depts: Department[]; self: boolean; owner?: boolean; onClose: () => void; onSaved: (u: AdminUser) => void }) {
   const { client, lang, report } = useAdmin();
@@ -202,6 +202,8 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   const [erasing, setErasing] = useState<AdminUser | null>(null);
   // The organization owner (migration 037): protected from demotion, blocking and erasure; only they hand it over.
   const [ownerId, setOwnerId] = useState<string | null | undefined>(undefined);
+  // Said by the server, so it holds even when the owner's row is not on the loaded page (undefined = an older server).
+  const [youAreOwner, setYouAreOwner] = useState<boolean | undefined>(undefined);
   const [handing, setHanding] = useState<AdminUser | null>(null);
   const [handBusy, setHandBusy] = useState(false);
   const [handErr, setHandErr] = useState<string | null>(null);
@@ -224,6 +226,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
         if (id !== reqId.current) return; // a newer search superseded this one
         setState((prev) => mergePage(prev, page, cursor !== null));
         if (page.ownerId !== undefined) setOwnerId(page.ownerId);
+        if (page.youAreOwner !== undefined) setYouAreOwner(page.youAreOwner);
         if (cursor === null) setPicked(new Set());
       } catch (e) {
         if (id === reqId.current) setErr(t(lang, report(e)));
@@ -252,7 +255,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
     });
   const filtered = Object.keys(filters).length > 0;
 
-  const name = (u: AdminUser) => u.displayName || u.email;
+  const name = (u: AdminUser) => (isErased(u) ? t(lang, 'admPrivErased') : u.displayName || u.email);
   const replaceUser = (u: AdminUser) => setState((s) => ({ ...s, items: s.items.map((x) => (x.id === u.id ? u : x)) }));
 
   // Blocking someone asks first (it signs them out); unblocking only gives access back, so it happens at once.
@@ -294,7 +297,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   // Rows a bulk action may touch: never yourself, never an erased account.
   const isOwner = (u: AdminUser) => ownerId !== undefined && ownerId !== null && u.id === ownerId;
   // Who may hand the organization over: its owner, or any admin while it has none (ownerId null; undefined = an older server).
-  const mayHandOver = ownerId === null || state.items.some((u) => isOwner(u) && isMe(u));
+  const mayHandOver = ownerId === null || (youAreOwner ?? state.items.some((u) => isOwner(u) && isMe(u)));
   const selectable = (u: AdminUser) => !isMe(u) && !isErased(u) && !isOwner(u);
   const handOver = async () => {
     if (!handing) return;
@@ -303,6 +306,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
     try {
       const r = await client.transferOwnership(handing.id);
       setOwnerId(r.ownerId);
+      setYouAreOwner(r.youAreOwner);
       setNotice(tf(lang, 'admOwnerDone', { name: name(handing) }));
       setHanding(null);
     } catch (x) {
@@ -328,6 +332,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
     setBulkBusy(true);
     setBulkErr(null);
     let done = 0;
+    let forbidden = false;
     const failed: string[] = [];
     for (const u of pickedUsers) {
       try {
@@ -337,12 +342,15 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
       } catch (e) {
         if (isForbidden(e)) {
           report(e);
+          forbidden = true;
           break;
         }
         failed.push(u.email);
       }
     }
     setBulkBusy(false);
+    // A 403 is reported by report() (it ends the admin session view): no "done" notice after it.
+    if (forbidden) return;
     if (failed.length > 0) {
       const msg = tf(lang, 'admBulkPartial', { done, failed: failed.join(', ') });
       if (asked) setBulkErr(msg);
@@ -474,10 +482,10 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                 <td data-label={t(lang, 'admPerson')}>
                   {/* Name and e-mail in one cell: the table fits a laptop screen without sideways scrolling. */}
                   <span className="who-cell">
-                    <Avatar name={u.displayName || u.email} id={u.id} size={32} decorative />
+                    <Avatar name={name(u)} id={u.id} size={32} decorative />
                     <span className="who-cell__text">
-                      <span className="who-cell__name">{u.displayName || u.email}</span>
-                      {u.displayName ? <span className="who-cell__mail">{u.email}</span> : null}
+                      <span className="who-cell__name">{name(u)}</span>
+                      {u.displayName && !isErased(u) ? <span className="who-cell__mail">{u.email}</span> : null}
                     </span>
                   </span>
                 </td>
@@ -580,7 +588,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           onClose={() => setErasing(null)}
           onDone={() => {
             const done = erasing;
-            replaceUser({ ...done, email: ERASED_EMAIL, displayName: 'Erased user', disabled: true, role: 'member', department: null });
+            replaceUser({ ...done, email: ERASED_EMAIL, displayName: '', disabled: true, role: 'member', department: null });
             setNotice(tf(lang, 'admPrivEraseDone', { name: name(done) }));
             setErasing(null);
           }}

@@ -295,7 +295,9 @@ function parse<T>(schema: z.ZodType<T>, v: unknown): T {
 }
 function wrapAdmin<T>(p: Promise<T>): Promise<T> {
   return p.catch((e) => {
-    if (e instanceof AdminError) throw new HttpException(e.message, e.status);
+    if (e instanceof AdminError) {
+      throw new HttpException(e.code ? { statusCode: e.status, code: e.code, message: e.message } : e.message, e.status);
+    }
     throw e;
   });
 }

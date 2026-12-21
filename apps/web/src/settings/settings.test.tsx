@@ -68,6 +68,25 @@ describe('My settings page', () => {
     fireEvent.click(await screen.findByTestId('set-waitingRoom'));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ waitingRoom: false }));
   });
+  it('a failed save rolls back only that setting; an earlier change stays', async () => {
+    let fail: (e: unknown) => void = () => undefined;
+    const save = vi.fn((patch: Record<string, unknown>) => ('emailLobby' in patch ? new Promise<SettingsView>((_, rej) => (fail = rej)) : new Promise<SettingsView>(() => undefined)));
+    wrap(<MySettings lang="en" api={{ load: async () => VIEW, save }} theme="dark" onTheme={vi.fn()} onLang={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId('set-waitingRoom')); // its save never answers
+    fireEvent.click(screen.getByTestId('set-emailLobby'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect((screen.getByTestId('set-emailLobby') as HTMLInputElement).checked).toBe(false);
+    fail(new Error('x'));
+    await waitFor(() => expect((screen.getByTestId('set-emailLobby') as HTMLInputElement).checked).toBe(true));
+    expect((screen.getByTestId('set-waitingRoom') as HTMLInputElement).checked).toBe(false);
+  });
+  it('organization settings: a failed load says so and offers a retry', async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(VIEW);
+    wrap(<OrgSettings lang="en" api={{ load, save: vi.fn() }} />);
+    fireEvent.click(await screen.findByTestId('os-retry'));
+    expect(await screen.findByTestId('org-settings')).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
   it('every catalog key has a label and a hint in all three languages', () => {
     const keys = ['waitingRoom', 'requirePasscode', 'guestMode', 'embedPasscode', 'rejoinAfterRemoval', 'e2ee', 'hostVideo', 'participantVideo', 'muteOnJoin', 'joinBeforeHost', 'personalRoomInstant', 'chat', 'privateChat', 'fileSending', 'screenShare', 'noShareWithGuests', 'reactions', 'activities', 'rename', 'joinLeaveSound', 'emailLobby', 'emailCancelled', 'emailNewDevice', 'style', 'theme', 'density', 'joinDisclaimer', 'countryRule', 'countries', 'whoMayRecord', 'recordingRetentionDays'];
     for (const l of ['uz', 'ru', 'en'] as const) {

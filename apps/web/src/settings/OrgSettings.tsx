@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SettingItem, SettingsView } from '../api';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Button, Select, Skeleton, Switch, TextField, useToast } from '../ui';
+import { Alert, Button, IconRefresh, Select, Skeleton, Switch, TextField, useToast } from '../ui';
 import { GROUPS, SettingControl, labelOf, hintOf, matches, optionLabel } from './MySettings';
 import type { SettingsApi, SettingsGroup } from './MySettings';
 
@@ -13,7 +13,7 @@ type Draft = Record<string, { value: SettingItem['value']; locked: boolean }>;
  * "Meeting settings" of the admin console (decision 1): organization defaults, locks, and the organization-only join rules.
  * `only` shows some groups (one tab of the admin Settings page); `embedded` drops the page title, lead and search box there.
  */
-export function OrgSettings({ lang, api, only, embedded = false }: { lang: Lang; api: SettingsApi; only?: readonly OrgGroup[]; embedded?: boolean }) {
+export function OrgSettings({ lang, api, only, embedded = false, onDirty }: { lang: Lang; api: SettingsApi; only?: readonly OrgGroup[]; embedded?: boolean; onDirty?: (dirty: boolean) => void }) {
   const toast = useToast();
   const [view, setView] = useState<SettingsView | null>(null);
   const [draft, setDraft] = useState<Draft>({});
@@ -21,6 +21,7 @@ export function OrgSettings({ lang, api, only, embedded = false }: { lang: Lang;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [countriesText, setCountriesText] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   const load = (v: SettingsView) => {
     setView(v);
@@ -29,8 +30,15 @@ export function OrgSettings({ lang, api, only, embedded = false }: { lang: Lang;
     setCountriesText(Array.isArray(c?.value) ? c.value.join(', ') : '');
   };
   useEffect(() => {
+    setFailed(false);
     api.load().then(load, () => setFailed(true));
-  }, [api]);
+  }, [api, attempt]);
+  // The parent (the admin Settings tabs) asks before a tab switch would drop unsaved changes.
+  const dirty = Object.keys(draft).length > 0;
+  useEffect(() => {
+    onDirty?.(dirty);
+  }, [dirty, onDirty]);
+  useEffect(() => () => onDirty?.(false), [onDirty]);
 
   const current = (i: SettingItem) => draft[i.key] ?? { value: i.value, locked: i.locked };
   const set = (i: SettingItem, patch: Partial<{ value: SettingItem['value']; locked: boolean }>) => setDraft((d) => ({ ...d, [i.key]: { ...current(i), ...patch } }));
@@ -54,7 +62,14 @@ export function OrgSettings({ lang, api, only, embedded = false }: { lang: Lang;
     return shown.map((g) => ({ g, items: view.items.filter((i) => i.group === g && i.key !== 'style' && matches(lang, i, q)) })).filter((x) => x.items.length);
   }, [view, lang, q, only]);
 
-  if (failed) return <Alert tone="danger">{t(lang, 'msSaveFailed')}</Alert>;
+  if (failed)
+    return (
+      <Alert tone="danger" title={t(lang, 'msLoadFailed')}>
+        <Button size="sm" variant="secondary" icon={<IconRefresh size={16} />} onClick={() => setAttempt((n) => n + 1)} data-testid="os-retry">
+          {t(lang, 'hRetry')}
+        </Button>
+      </Alert>
+    );
   if (!view) return <Skeleton height="12rem" />;
   return (
     <section className={embedded ? 'ms ms--admin ms--embedded' : 'ms ms--admin'} data-testid="org-settings">
