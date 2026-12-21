@@ -115,7 +115,7 @@ Call history (chat, private messages, Q&A and whiteboard events, see `meeting_hi
 ## 5. What a person can obtain and do
 
 - Export: `GET /v1/me/export` (any signed-in person) and `GET /v1/admin/users/:id/export` (org admin). JSON; profile, hosted and joined meetings, join requests, co-host roles, uploaded file metadata, recordings started, calendar connection status (never tokens), API keys (never hashes), webhook host names, the person's own audit rows (up to 10 000). Rate limited (5 per hour per caller), audited as `privacy.export`.
-- Erasure: `DELETE /v1/me` and `DELETE /v1/admin/users/:id`, body `{"confirm":"<the account e-mail>"}`. The last organization admin gets 409. Audited as `privacy.erasure.requested` and `privacy.erasure.completed`.
+- Erasure: `DELETE /v1/me` and `DELETE /v1/admin/users/:id`, body `{"confirm":"<the account e-mail, or the login of a person without one>"}`. The last organization admin gets 409. Audited as `privacy.erasure.requested` and `privacy.erasure.completed`.
 - Correction: through the identity provider and the admin console (no separate endpoint yet).
 
 ## 6. Open questions for the lawyer
