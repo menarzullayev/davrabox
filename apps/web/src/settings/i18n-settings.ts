@@ -93,7 +93,7 @@ export const settingsUz = {
   msh_whoMayRecord: 'Uchrashuvlaringizni kim o‘z brauzerida yozib olishi mumkin. Fayl o‘sha odamning kompyuterida saqlanadi, serverda emas. Uchrashuv davomida alohida odamga ham ruxsat berishingiz mumkin.',
   msc_whoMayRecord_host: 'Faqat men (tashkilotchi)',
   msc_whoMayRecord_cohost: 'Men va yordamchilar',
-  msc_whoMayRecord_all: 'Akkaunt bilan kirgan hamma',
+  msc_whoMayRecord_all: 'Hisob bilan kirgan hamma',
   ms_recordingRetentionDays: 'Yozuvlar saqlanish muddati (kun)',
   msh_recordingRetentionDays: 'Server chegarasidan oshmaydi.',
   msAdminTitle: 'Uchrashuv sozlamalari',

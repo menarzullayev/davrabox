@@ -31,6 +31,8 @@ export const calRu: Record<CalKey, string> = {
   calBadAttendees: 'Адреса почты указаны неверно или их больше 50.',
   calTooMany: 'Слишком много запросов, повторите через минуту.',
   calFailed: 'Не удалось создать событие. Повторите позже.',
+  calLoadFailed: 'Не удалось загрузить состояние календаря.',
+  calRetry: 'Повторить',
   calReturnConnected: 'Календарь подключён',
   calReturnDenied: 'Доступ к календарю не предоставлен',
   calReturnError: 'Не удалось подключить календарь',

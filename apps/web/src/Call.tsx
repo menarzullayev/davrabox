@@ -78,9 +78,11 @@ export function Call({
   const actions = useMemo(() => createActions(session), [session]);
   const fail = useCallback((m: string) => session.fail(m), [session]);
   const say = useCallback((m: string) => session.say(m), [session]);
+  const fetchBlob = useCallback((f: { id: string }) => session.fileBlob(f.id, async () => api.downloadFile(await getToken(), code, f.id)), [session, getToken, code]);
   const liveFor = useMemo(() => (id: string) => session.live.store(id), [session]);
   const manages = st.role !== 'member';
   const liveRoom = st.connected ? st.room : null;
+  const devices = useMemo(() => deviceControl(liveRoom), [liveRoom]);
 
   // After a reload the open panel and the pinned tile come back from the marker of this tab (decisions 72, 78).
   const [restored] = useState<ActiveCall | null>(() => {
@@ -153,16 +155,18 @@ export function Call({
   useRecorderNotice(localRec.others, say, lang);
   const [mutedTalk, hideMutedTalk] = useTalkingWhileMuted(liveRoom?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack?.mediaStreamTrack, !st.mic);
 
+  const askMuteAll = useCallback(() => setMuteAllAsk(true), []);
   const { views, sharer, manage } = useCallViews({
     session, actions, st, lang, guest, manages, pinnedId,
     guestsAllowed: guestMode !== undefined && guestMode !== 'off',
     askRemove: setRemoveTarget,
-    askMuteAll: () => setMuteAllAsk(true),
+    askMuteAll,
   });
   const renderMedia = useCallback(
     (kind: 'camera' | 'share', pv: { id: string; local: boolean }) => {
       const p = session.state.participants.find((x) => x.identity === pv.id);
-      return p ? <LiveMedia p={p} kind={kind} local={pv.local} /> : null;
+      // Keyed by the LiveKit sid: a rejoin under the same identity is a new Participant, never the old one's media element.
+      return p ? <LiveMedia key={p.sid} p={p} kind={kind} local={pv.local} /> : null;
     },
     [session],
   );
@@ -289,11 +293,11 @@ export function Call({
         onRenameSelf={!guest && (manages || st.policy.rename) ? () => setRenameOpen(true) : undefined}
         activityPanel={<ActivityPanelHost lang={lang} panel={panel} activity={activity} board={board} participants={st.participants} title={join.title} e2ee={e2ee.meeting} qaSort={qaSort} onQaSort={setQaSort} onClose={() => setPanel(null)} />}
         unread={st.unread}
-        chat={{ lines: st.lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void actions.attach(f, target), onSave: (f) => void actions.saveFile(f), noFiles: e2ee.meeting || guest, guest, blocked: chatBlocked, fetchBlob: async (f) => api.downloadFile(await getToken(), code, f.id) }}
+        chat={{ lines: st.lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void actions.attach(f, target), onSave: (f) => void actions.saveFile(f), noFiles: e2ee.meeting || guest, guest, blocked: chatBlocked, fetchBlob }}
         layout={layout}
         onLayout={setLayout}
         invite={guest ? undefined : inviteInfo(code, join.title)}
-        devices={deviceControl(liveRoom)}
+        devices={devices}
         e2ee={e2ee.meeting ? { on: st.e2eeOn, mismatch: e2ee.mismatch, code: st.e2eeCode } : { off: true }}
         guests={
           !guest && guestMode !== undefined && (guestMax !== 'off' || guestMode !== 'off')

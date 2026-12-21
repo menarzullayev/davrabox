@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SettingItem, SettingsView } from '../api';
 import { dictionaries, t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, Button, IconLock, IconRefresh, Select, Skeleton, Switch, TextField, useToast, type ThemeChoice } from '../ui';
@@ -125,15 +125,23 @@ export function MySettings({ lang, api, theme, onTheme, onLang, only = GROUPS, t
     api.load().then(setView, () => setFailed(true));
   }, [api, attempt]);
 
+  // Each save is numbered: only the newest answer replaces the view, so a slow older reply cannot undo a newer change.
+  const saveSeq = useRef(0);
   const change = async (key: string, value: unknown) => {
     if (!view) return;
-    const before = view;
-    setView({ ...view, items: view.items.map((i) => (i.key === key ? { ...i, value: value as SettingItem['value'] } : i)) });
+    const prev = view.items.find((i) => i.key === key)?.value;
+    const next = value as SettingItem['value'];
+    const id = ++saveSeq.current;
+    const put = (v: SettingsView | null, from: SettingItem['value'] | undefined, to: SettingItem['value'] | undefined) =>
+      v && { ...v, items: v.items.map((i) => (i.key === key && (from === undefined || i.value === from) ? { ...i, value: to as SettingItem['value'] } : i)) };
+    setView((v) => put(v, undefined, next));
     try {
-      setView(await api.save({ [key]: value }));
+      const saved = await api.save({ [key]: value });
+      if (id === saveSeq.current) setView(saved);
       toast({ tone: 'success', title: t(lang, 'msSaved') });
     } catch {
-      setView(before);
+      // Only the failed key goes back, and only while it still shows the refused value (a later change stays).
+      if (prev !== undefined) setView((v) => put(v, next, prev));
       toast({ tone: 'danger', title: t(lang, 'msSaveFailed') });
     }
   };

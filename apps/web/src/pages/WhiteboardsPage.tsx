@@ -70,7 +70,13 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
   };
   const undone = useRef(false);
   const [failed, setFailed] = useState(false);
-  const [naming, setNaming] = useState<{ mode: 'new' | 'rename'; board?: BoardMeta } | null>(null);
+  const [naming, setNamingState] = useState<{ mode: 'new' | 'rename'; board?: BoardMeta } | null>(null);
+  /** A failed create/rename, shown inside the dialog (the page's alert is hidden behind the modal); cleared when it opens or closes. */
+  const [nameFailed, setNameFailed] = useState(false);
+  const setNaming = (v: { mode: 'new' | 'rename'; board?: BoardMeta } | null) => {
+    setNameFailed(false);
+    setNamingState(v);
+  };
   const [name, setName] = useState('');
   const reload = () => setBoards(listBoards());
   // Deleting is immediate, no "are you sure" step: the drawing lives only on this device and a slip of the hand
@@ -117,6 +123,7 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
       setNaming(null);
     } catch {
       setFailed(true);
+      setNameFailed(true);
     }
   };
 
@@ -212,6 +219,12 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
         }
       >
         <form id="bd-name-form" className="hm-new__form" onSubmit={submitName}>
+          {/* The page's own alert sits behind the modal: a failed create or rename is shown here too. */}
+          {nameFailed ? (
+            <div data-testid="bd-name-error">
+              <Alert tone="danger">{tx(lang, 'bdSaveFailed')}</Alert>
+            </div>
+          ) : null}
           <TextField label={tx(lang, 'bdName')} maxLength={80} value={name} placeholder={tx(lang, 'bdUntitled')} data-testid="bd-name" onChange={(e) => setName(e.target.value)} />
         </form>
       </Dialog>

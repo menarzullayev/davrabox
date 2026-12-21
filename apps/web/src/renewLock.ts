@@ -26,7 +26,7 @@ export async function withStorageLock<T>(fn: () => Promise<T>, env: FallbackEnv)
     const [id, until] = (env.storage.getItem(key) ?? '').split(':');
     return { id, until: Number(until) || 0 };
   };
-  const give = Date.now() + WAIT_MS;
+  const give = env.now() + WAIT_MS;
   let mine = false;
   while (!mine && env.now() < give) {
     const h = held();

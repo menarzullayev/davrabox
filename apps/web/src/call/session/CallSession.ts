@@ -132,6 +132,7 @@ export class CallSession {
   private lineId = 0;
   private e2eeDispose: (() => void) | null = null;
   private readonly bgCamera = new Map<object, () => void>();
+  private readonly fileBlobs = new Map<string, Promise<Blob>>();
   private lastRequests: JoinRequest[] = [];
   private readonly decidedHere = new Set<string>();
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -259,10 +260,25 @@ export class CallSession {
     document.addEventListener('visibilitychange', this.onVisible);
   }
 
+  /**
+   * A chat file's bytes, fetched once per call: a picture scrolled out of the chat and back (or a reopened panel) is not
+   * downloaded again. A failed fetch is forgotten, so the next mount tries again. Dropped with the session.
+   */
+  fileBlob(id: string, load: () => Promise<Blob>): Promise<Blob> {
+    const had = this.fileBlobs.get(id);
+    if (had) return had;
+    const p = load();
+    if (this.disposed) return p;
+    this.fileBlobs.set(id, p);
+    p.catch(() => this.fileBlobs.get(id) === p && this.fileBlobs.delete(id));
+    return p;
+  }
+
   /** Takes the connection down and cancels everything still pending. Safe to call twice. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.fileBlobs.clear();
     this.timers.forEach(clearTimeout);
     this.timers.clear();
     clearTimeout(this.pollTimer);
@@ -317,7 +333,10 @@ export class CallSession {
         if (pub.source === Track.Source.ScreenShare) this.store.patch({ sharing: true });
       }))
       .on(RoomEvent.LocalTrackUnpublished, on((pub) => {
-        if (pub.track) this.bgCamera.get(pub.track)?.();
+        if (pub.track) {
+          this.bgCamera.get(pub.track)?.();
+          this.bgCamera.delete(pub.track);
+        }
         // Also when sharing ends outside the app (the browser's own "Stop sharing" bar, a closed window).
         if (pub.source === Track.Source.ScreenShare) this.store.patch({ sharing: false });
       }))

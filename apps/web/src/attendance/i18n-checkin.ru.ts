@@ -53,4 +53,6 @@ export const chkRu: Record<keyof typeof chkUz, string> = {
   chkErrFrames: 'Снимки не приняты. Начните заново.',
   chkErrNetwork: 'Отметка с компьютера возможна только из офисной сети. Подключитесь к офисному Wi-Fi или используйте телефон.',
   chkErrGeneric: 'Не удалось отметиться. Повторите.',
+  chkErrWindow: 'Отметка открыта с {start} до {end}. Повторите в это время.',
+  chkErrWindowNoTime: 'Сейчас отметиться нельзя. Повторите во время своей смены.',
 };

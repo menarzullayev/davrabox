@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { usePrefs } from '../prefs';
-import { refusalText } from '../attendance/CheckInPanel';
+import { attendanceTime, refusalText } from '../attendance/CheckInPanel';
 import type { CheckKind } from '../attendance/api';
 import { openCamera, type CameraSession } from '../attendance/camera';
 import { captureSequence } from '../attendance/capture';
 import type { FrameIssue } from '../attendance/face-guide';
 import { Alert, Button, LanguageMenu, Spinner, TextField } from '../ui';
-import { timeText } from '../ui/dates';
 import { createKioskClient, kioskToken, type Candidate, type KioskClient, type KioskInfo, type KioskResult } from './api';
 import './kiosk.css';
 
@@ -17,8 +16,15 @@ export interface KioskDeps {
   sleep(ms: number): Promise<void>;
   /** How long the name stays on screen after a check-in. */
   resultMs: number;
+  /** How long the "who are you" screen stays, counted from when the answer arrived (the server keeps it CONFIRM_TTL_MS, 60 s). */
+  confirmMs?: number;
+  /** Waits before the automatic retries of a start that failed (the last one repeats). */
+  bootRetryMs?: number[];
 }
 const realDeps: KioskDeps = { openCamera, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), resultMs: 3000 };
+const CONFIRM_MS = 55_000; // a little under the server's 60 s, measured on this device's clock only, so a skewed tablet clock does not matter
+const BOOT_RETRY_MS = [5_000, 15_000, 60_000];
+const MAX_TIMEOUT = 2 ** 31 - 1; // setTimeout fires at once past this
 
 const PROMPT: Record<string, Key> = { front: 'chkPromptFront', left: 'chkPromptLeft', right: 'chkPromptRight', up: 'chkPromptUp' };
 const HINT: Record<FrameIssue, Key> = { no_face: 'chkHintNoFace', many_faces: 'chkHintMany', too_small: 'chkHintSmall', too_dark: 'chkHintDark', too_bright: 'chkHintBright' };
@@ -31,18 +37,19 @@ const KIOSK_ERR: Record<string, Key> = {
   not_offered: 'kioErrExpired',
   frames_changed: 'kioErrExpired',
   gallery_too_large: 'kioErrBusy',
+  zone_missing: 'kioErrZone',
 };
 
 const codeOf = (e: unknown) => (e instanceof ApiError ? (e.code ?? (typeof e.extra?.['code'] === 'string' ? (e.extra['code'] as string) : '')) : '');
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
-const fmtTime = (iso: string, lang: Lang) => timeText(lang, new Date(iso));
+const fmtTime = (iso: string, lang: Lang) => attendanceTime(iso, lang);
 
 type Screen =
   | { k: 'boot' }
   | { k: 'pair' }
   | { k: 'ready' }
   | { k: 'scan'; kind: CheckKind; step: 'challenge' | 'camera' | 'capturing' | 'sending' }
-  | { k: 'confirm'; kind: CheckKind; confirmationId: string; expiresAt: string; candidates: Candidate[] }
+  | { k: 'confirm'; kind: CheckKind; confirmationId: string; receivedAt: number; candidates: Candidate[] }
   | { k: 'result'; result: Extract<KioskResult, { status: 'ok' }> };
 
 /**
@@ -63,6 +70,8 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
   const session = useRef<CameraSession | null>(null);
   const frames = useRef<string[]>([]); // kept only while a confirmation is open
   const alive = useRef(true);
+  const booting = useRef(false);
+  const [bootFails, setBootFails] = useState(0);
 
   useEffect(() => {
     document.title = t(lang, 'kioTitle');
@@ -86,22 +95,46 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
   }, [lang]);
 
   const boot = useCallback(async () => {
+    if (booting.current) return;
     const saved = kioskToken.get();
     if (!saved) return setScreen({ k: 'pair' });
     token.current = saved;
+    booting.current = true;
     try {
-      setInfo((await client.me(saved)).kiosk);
+      const me = await client.me(saved);
+      if (!alive.current) return;
+      setInfo(me.kiosk);
+      setProblem(null);
+      setBootFails(0);
       setScreen({ k: 'ready' });
     } catch (e) {
+      if (!alive.current) return;
       if (e instanceof ApiError && e.status === 401) return lost();
       setProblem(t(lang, 'kioOffline')); // keep the token: the network may simply be down
+      setBootFails((n) => n + 1);
       setScreen({ k: 'boot' });
+    } finally {
+      booting.current = false;
     }
   }, [client, lang, lost]);
   useEffect(() => {
     void boot();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // A start that failed (the office network is often down at opening time) retries by itself: after 5 s, 15 s, then every
+  // minute, and at once when the browser says the network is back. Nobody has to walk to the tablet.
+  const onBootScreen = screen.k === 'boot';
+  useEffect(() => {
+    if (!onBootScreen || bootFails === 0) return;
+    const waits = deps.bootRetryMs ?? BOOT_RETRY_MS;
+    const id = setTimeout(() => void boot(), Math.min(waits[Math.min(bootFails, waits.length) - 1]!, MAX_TIMEOUT));
+    const online = () => void boot();
+    window.addEventListener('online', online);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener('online', online);
+    };
+  }, [onBootScreen, bootFails, boot, deps.bootRetryMs]);
 
   const fail = (e: unknown) => {
     if (!alive.current) return;
@@ -118,7 +151,7 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
       frames.current = [];
       setScreen({ k: 'result', result: r });
     } else {
-      setScreen({ k: 'confirm', kind, confirmationId: r.confirmationId, expiresAt: r.expiresAt, candidates: r.candidates });
+      setScreen({ k: 'confirm', kind, confirmationId: r.confirmationId, receivedAt: Date.now(), candidates: r.candidates });
     }
   };
 
@@ -129,6 +162,7 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
     setScreen({ k: 'scan', kind, step: 'challenge' });
     try {
       const ch = await client.challenge(tk);
+      if (!alive.current) return; // the page went while the challenge was on its way: do not open the camera
       setScreen({ k: 'scan', kind, step: 'camera' });
       const cam = await deps.openCamera(video.current!);
       session.current = cam;
@@ -175,17 +209,18 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
     const id = setTimeout(() => setScreen({ k: 'ready' }), deps.resultMs);
     return () => clearTimeout(id);
   }, [screen, deps.resultMs]);
-  // An unanswered "who are you" screen goes away when the server's confirmation expires.
+  // An unanswered "who are you" screen goes away before the server's confirmation expires. Counted from when the answer arrived on
+  // this device, not from the server's expiresAt: a tablet whose clock is off would otherwise close it at once or keep it for hours.
   useEffect(() => {
     if (screen.k !== 'confirm') return;
-    const left = Math.max(0, new Date(screen.expiresAt).getTime() - Date.now());
+    const left = Math.min(MAX_TIMEOUT, Math.max(0, (deps.confirmMs ?? CONFIRM_MS) - (Date.now() - screen.receivedAt)));
     const id = setTimeout(() => {
       frames.current = [];
       setProblem(t(lang, 'kioErrExpired'));
       setScreen({ k: 'ready' });
     }, left);
     return () => clearTimeout(id);
-  }, [screen, lang]);
+  }, [screen, lang, deps.confirmMs]);
 
   const stepText: Record<string, Key> = { challenge: 'kioStepChallenge', camera: 'kioStepCamera', sending: 'kioStepSending' };
 

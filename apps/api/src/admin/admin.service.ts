@@ -5,7 +5,8 @@ import { DEFAULT_POLICIES, loadPolicies, type OrgPolicies } from './policies.js'
 import { generateTemporaryPassword, IdentityAdminError, type IdentityAdmin, type OrgRole } from './identity-admin.js';
 
 export class AdminError extends Error {
-  constructor(public readonly status: number, message: string) {
+  /** `code` is a stable machine-readable reason the page maps to its own message (e.g. "seat_limit"). */
+  constructor(public readonly status: number, message: string, public readonly code?: string) {
     super(message);
   }
 }
@@ -108,7 +109,7 @@ export async function assertSeatFree(c: PoolClient, orgId: string): Promise<void
   const limit = lim.rows[0]?.seats_limit as number | null | undefined;
   if (limit === null || limit === undefined) return;
   const used = await c.query('SELECT count(*)::int AS n FROM users WHERE NOT disabled');
-  if ((used.rows[0].n as number) >= limit) throw new AdminError(409, 'seat limit reached');
+  if ((used.rows[0].n as number) >= limit) throw new AdminError(409, 'seat limit reached', 'seat_limit');
 }
 
 export class AdminService {
@@ -212,11 +213,13 @@ export class AdminService {
       );
       const rows = r.rows as UserRow[];
       const page = rows.slice(0, input.limit);
+      const ownerId = await this.ownerId(c);
       const last = page[page.length - 1];
       return {
         items: page.map(toItem),
         next: rows.length > input.limit && last ? encodeCursor(last.cursor_ts, last.id) : null,
-        ownerId: await this.ownerId(c),
+        ownerId,
+        youAreOwner: ownerId !== null && ownerId === actor.userId,
       };
     });
   }

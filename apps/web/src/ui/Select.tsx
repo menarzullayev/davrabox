@@ -166,7 +166,8 @@ export function Select({ label, hint, error, optionalText, className, id, requir
       case 'Enter':
       case ' ': e.preventDefault(); choose(active); return;
       case 'Escape': e.preventDefault(); e.stopPropagation(); close(); return;
-      case 'Tab': close(false); return;
+      // Back to the trigger without preventDefault: the default Tab then continues from it, not from the page end.
+      case 'Tab': close(); return;
       default:
     }
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {

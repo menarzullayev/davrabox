@@ -49,6 +49,14 @@
   /* Sign in is an outlined button next to the filled "Start free", at every width (phones too: it was hidden below 520px and
      the only way in was a small text link in the hero). */
   .ln-signin { display: inline-flex; }
+  /* Small phones (360/375): the language menu shows only its globe (its accessible name still says the language) and
+     the header buttons sit closer, so the menu button no longer sticks out past the edge. */
+  @media (max-width: 479px) {
+    .ln-header__in { gap: var(--space-1); }
+    .ln-header__in .dx-langmenu { --btn-px: 0; width: var(--btn-h); }
+    .ln-header__in .dx-langmenu .dx-btn__label { gap: 0; font-size: 0; }
+    .ln-header__in .ln-signin { --btn-px: var(--space-3); }
+  }
   .ln-header__in .dx-btn { font-weight: var(--weight-semibold); }
 
   /* ---- hero ------------------------------------------------------------------------------------------------- */
@@ -100,8 +108,9 @@
   @media (min-width: 800px) { .ln-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .ln-module { gap: var(--space-3); padding: var(--space-6); }
   .ln-module__title { margin: 0; color: var(--text); font-size: var(--text-xl); line-height: 1.2; font-weight: var(--weight-bold); letter-spacing: -0.01em; }
-  /* The last section ends the page with room above the footer (the separate closing call to action is gone). */
-  .ln-main > section:last-child { padding-bottom: var(--space-12); }
+  /* A plain last section ends the page with room above the footer; the closing card (landing-stitch.css) keeps its own
+     margin and even padding instead. */
+  .ln-main > section:last-child:not(.ln-closing) { padding-bottom: var(--space-12); }
 
   /* ---- footer ----------------------------------------------------------------------------------------------- */
   .ln-footer { border-top: var(--border-w) solid var(--border); padding-block: var(--space-8); }

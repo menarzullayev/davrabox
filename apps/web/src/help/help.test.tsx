@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dictionaries, type Lang } from '../i18n';
+import { CONTACT_EMAIL } from '../brand/contact';
 import { isHelpPath } from '../routes';
 import AssistantPanel from './AssistantPanel';
 import { AssistantLauncher } from './AssistantLauncher';
@@ -89,6 +90,14 @@ describe('help page', () => {
     render(<HelpPage />);
     expect(screen.getByTestId('assistant-open')).toBeTruthy();
   });
+
+  it('the contact link and its text take the address from CONTACT_EMAIL', () => {
+    const { container } = render(<HelpPage />);
+    const mail = container.querySelector('.hp-contact__mail')!;
+    expect(mail.getAttribute('href')).toBe(`mailto:${CONTACT_EMAIL}`);
+    expect(mail.textContent).toContain(CONTACT_EMAIL);
+    expect(mail.textContent).not.toContain('{email}');
+  });
 });
 
 describe('help assistant window', () => {
@@ -146,6 +155,26 @@ describe('help assistant window', () => {
     fireEvent.change(input, { target: { value: 'x'.repeat(501) } });
     expect((screen.getByTestId('assistant-send') as HTMLButtonElement).disabled).toBe(true);
     expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('the greeting follows a language change', () => {
+    const { rerender } = panel('en');
+    expect(screen.getByText(dictionaries.en.asIntro)).toBeTruthy();
+    rerender(<AssistantPanel lang="ru" page="landing" onClose={vi.fn()} />);
+    expect(screen.getByText(dictionaries.ru.asIntro)).toBeTruthy();
+  });
+
+  it('cannot send while the server reports the assistant disabled', async () => {
+    const before = statusReply;
+    statusReply = { enabled: false, mode: 'faq', maxChars: 500, retentionDays: 30 };
+    try {
+      panel('en');
+      await screen.findByText(new RegExp(dictionaries.en.asErrDisabled));
+      fireEvent.change(screen.getByTestId('assistant-input'), { target: { value: 'a question' } });
+      expect((screen.getByTestId('assistant-send') as HTMLButtonElement).disabled).toBe(true);
+    } finally {
+      statusReply = before;
+    }
   });
 
   it('Escape closes the window', () => {

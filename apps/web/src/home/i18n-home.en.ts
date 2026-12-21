@@ -58,7 +58,6 @@ export const homeEn: Record<HomeKey, string> = {
 
   hNewTitle: 'New meeting',
   hNewLead: 'Start a meeting and share the link. The code and link are ready at once.',
-  hNewTitlePlaceholder: 'For example, weekly sync',
   hNewPasscodeHint: 'Made for you, you may change it (at least 6 characters). People with the link join without it; people with the code type it.',
   hNewWaitingHint: 'Participants enter after you let them in.',
   hCreated: 'Meeting created',
@@ -75,7 +74,7 @@ export const homeEn: Record<HomeKey, string> = {
   hGroupRecent: 'Recent meetings',
   hGroupEarlier: 'Earlier',
   hNowBadge: 'In progress',
-  hHostYou: 'You host',
+  hHostYou: "You're the host",
   hLocked: 'Locked',
   hHasPasscode: 'Passcode',
   hPasscodeLabel: 'Passcode',

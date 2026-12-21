@@ -64,13 +64,15 @@ describe('accepting', () => {
     ['a short password', { password: 'short-11-ch' }, en.lnSuPasswordRule],
     ['a simple password', { password: 'aaaaaaaaaaaa' }, en.lnSuPasswordWeak],
     ['the email as password', { password: 'new@acme.example' }, en.lnSuPasswordNotEmail],
-    ['an empty last name', { last: ' ' }, en.lnJoErrName],
+    ['an empty first name', { first: ' ' }, en.lnJoErrFirst],
+    ['an empty last name', { last: ' ' }, en.lnJoErrLast],
   ])('refuses %s without calling the server', async (_n, v, message) => {
     const { post } = setup();
     await ready();
     fill(v);
     submit();
     expect(screen.getByText(message)).toBeTruthy();
+    expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true'); // focus moves to the field with the error
     expect(post).toHaveBeenCalledTimes(1); // only the peek
   });
 

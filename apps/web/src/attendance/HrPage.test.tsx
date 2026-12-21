@@ -8,6 +8,8 @@ import { ToastProvider } from '../ui';
 import type { CheckinClient } from './api';
 import type { HrAccess, HrClient, HrRequest, TodayView } from './hrApi';
 import { HrPage, tabsFor } from './HrPage';
+import { ApiError } from '../http';
+import { HistoryView } from './HrViews';
 
 afterEach(() => {
   cleanup();
@@ -121,6 +123,23 @@ describe('history', () => {
     expect(within(rows[1]!).getByText('corrected')).toBeTruthy();
     expect(hr.history).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/));
   });
+  it('a late answer for the previous month never replaces the month now chosen', async () => {
+    const pending: Array<() => void> = [];
+    const history = vi.fn((month: string) => new Promise((res) => {
+      const days = month === '2026-11'
+        ? [{ date: '2026-11-03', state: 'present', firstIn: null, lastOut: null, workedMinutes: 0, lateMinutes: 0, corrected: false, absence: null, requests: [] }]
+        : [1, 2].map((d) => ({ date: `${month}-0${d}`, state: 'present', firstIn: null, lastOut: null, workedMinutes: 0, lateMinutes: 0, corrected: false, absence: null, requests: [] }));
+      pending.push(() => res({ month, days }));
+    }));
+    render(<HistoryView client={hrClient({ history })} lang="en" />);
+    await waitFor(() => expect(history).toHaveBeenCalledTimes(1)); // this month, still on its way
+    setPicker(screen.getByTestId('hr-month'), '2026-11');
+    await waitFor(() => expect(history).toHaveBeenLastCalledWith('2026-11'));
+    await act(async () => pending[1]!());
+    expect(await screen.findAllByTestId('hr-day')).toHaveLength(1);
+    await act(async () => pending[0]!()); // the old month answers last
+    expect(screen.getAllByTestId('hr-day')).toHaveLength(1);
+  });
   it('shows a failure as a message, not as an empty month', async () => {
     show(employee, hrClient({ history: vi.fn(async () => { throw new Error('x'); }) }));
     fireEvent.click(screen.getByRole('tab', { name: 'My history' }));
@@ -155,6 +174,20 @@ describe('requests', () => {
     await screen.findByTestId('hr-request-form');
     fireEvent.change(screen.getByTestId('hr-reason'), { target: { value: 'x' } });
     expect((screen.getByTestId('hr-send') as HTMLButtonElement).disabled).toBe(true); // a correction needs its time
+  });
+  it('an absence that ends before it starts cannot be sent', async () => {
+    show(employee, hrClient());
+    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    await screen.findByTestId('hr-request-form');
+    fireEvent.click(screen.getByRole('combobox', { name: /Request type/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Absence/ }));
+    fireEvent.click(screen.getByTestId('hr-absence-type'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Sick' }));
+    setPicker(screen.getByTestId('hr-from'), '2026-12-18');
+    setPicker(screen.getByTestId('hr-to'), '2026-12-17');
+    expect((screen.getByTestId('hr-send') as HTMLButtonElement).disabled).toBe(true);
+    setPicker(screen.getByTestId('hr-to'), '2026-12-18');
+    expect((screen.getByTestId('hr-send') as HTMLButtonElement).disabled).toBe(false);
   });
 });
 
@@ -246,6 +279,21 @@ describe('team and dashboard', () => {
     await act(async () => fireEvent.click(reject));
     expect(await screen.findByText(/could not be saved/)).toBeTruthy();
     expect(hr.decide).toHaveBeenCalledWith('r1', 'reject', '');
+  });
+  it('a double click decides once; both buttons wait; "already decided" counts as done', async () => {
+    let release = () => undefined as void;
+    const decide = vi.fn(() => new Promise((_, rej) => { release = () => rej(new ApiError(409, '', 'already_decided', { code: 'already_decided' })); }));
+    const hr = hrClient({ decide });
+    show(manager, hr);
+    const approve = await screen.findByTestId('hr-approve');
+    fireEvent.click(approve);
+    fireEvent.click(approve);
+    fireEvent.click(screen.getByTestId('hr-reject'));
+    expect(decide).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect((screen.getByTestId('hr-reject') as HTMLButtonElement).disabled).toBe(true));
+    await act(async () => release());
+    expect(await screen.findByText('Decision saved.')).toBeTruthy();
+    expect(screen.queryByText(/could not be saved/)).toBeNull();
   });
   it('the administrator gets the overview tab; only requests the person may decide are offered', async () => {
     const hr = hrClient({ requests: vi.fn(async () => ({ items: [req({ canDecide: false })] })) });

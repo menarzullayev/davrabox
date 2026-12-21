@@ -90,4 +90,18 @@ describe('camera of a phone in the background', () => {
     expect(t.unmute).not.toHaveBeenCalled();
     expect(() => pauseCameraInBackground(undefined)).not.toThrow();
   });
+
+  it('a track stopped and published again is wrapped afresh, once (not on top of the old wrapper)', async () => {
+    const t = fakeTrack(true);
+    const sdk = t.handleAppVisibilityChanged;
+    const doc = fakeDoc();
+    const stop = pauseCameraInBackground(t, doc as unknown as Document);
+    expect(t.handleAppVisibilityChanged).not.toBe(sdk);
+    stop();
+    expect(t.handleAppVisibilityChanged).toBe(sdk); // the SDK's own handler is back
+    pauseCameraInBackground(t, doc as unknown as Document);
+    await sdkHides(t, doc);
+    expect(t.mute).toHaveBeenCalledTimes(1);
+    expect(sdk).toHaveBeenCalledTimes(1);
+  });
 });

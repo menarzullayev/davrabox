@@ -3,14 +3,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Excalidraw, exportToBlob, exportToSvg, restoreElements } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import type { Lang } from '../i18n';
-import { Button, IconDownload } from '../ui';
+import { Button, IconDownload, useToast } from '../ui';
 import { fileBase, saveBlob, stamp } from '../call/download';
 import { tx } from '../home/text';
-import { loadBoard, saveBoard } from './boards-store';
+import { loadBoard, saveBoard, sceneVersionKey } from './boards-store';
 import { holdUpdates } from '../platform/update-check';
 
 // Fonts come from our own origin (copied by scripts/prepare-assets.mjs); never from a CDN.
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = '/excalidraw/';
+
+/** Shown when a PNG/SVG export throws (kept here until a bd* key is added to the shell dictionaries). */
+const EXPORT_FAILED: Record<Lang, string> = {
+  uz: 'Rasmni saqlab bo‘lmadi. Qayta urinib ko‘ring.',
+  en: 'Could not export the board. Try again.',
+  ru: 'Не удалось сохранить изображение доски. Попробуйте ещё раз.',
+};
 
 type ExApi = Parameters<NonNullable<React.ComponentProps<typeof Excalidraw>['excalidrawAPI']>>[0];
 
@@ -25,19 +32,22 @@ export default function PersonalBoard({ lang, id, name }: { lang: Lang; id: stri
   const [state, setState] = useState<'saved' | 'failed' | null>(null);
   const timer = useRef<number | null>(null);
   const last = useRef<string>('');
+  const toast = useToast();
   const initial = useMemo(() => ({ elements: restoreElements(loadBoard(id) as never, null), scrollToContent: true }), [id]);
 
   // Writes the drawing still waiting for its 800 ms pause. Runs on leave too ("Back", closing the tab), so the last
   // strokes are never lost.
-  const pending = useRef<string | null>(null);
+  // Excalidraw replaces changed elements instead of mutating them, so holding the array is a stable snapshot; it is
+  // serialised (by saveBoard) only here, once per pause.
+  const pending = useRef<readonly unknown[] | null>(null);
   const flush = useCallback(() => {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = null;
-    const json = pending.current;
+    const els = pending.current;
     pending.current = null;
-    if (json === null) return;
+    if (els === null) return;
     try {
-      saveBoard(id, JSON.parse(json) as unknown[]);
+      saveBoard(id, [...els]);
       setState('saved');
     } catch {
       setState('failed');
@@ -55,10 +65,10 @@ export default function PersonalBoard({ lang, id, name }: { lang: Lang; id: stri
   }, [flush]);
 
   const onChange = (els: readonly unknown[]) => {
-    const json = JSON.stringify(els);
-    if (json === last.current) return; // pointer moves and selection changes do not touch the drawing
-    last.current = json;
-    pending.current = json;
+    const key = sceneVersionKey(els);
+    if (key === last.current) return; // pointer moves and selection changes do not touch the drawing
+    last.current = key;
+    pending.current = els;
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(flush, 800);
   };
@@ -68,8 +78,12 @@ export default function PersonalBoard({ lang, id, name }: { lang: Lang; id: stri
     const elements = api.getSceneElements();
     const appState = { ...api.getAppState(), exportBackground: true };
     const file = `${fileBase(name, 'whiteboard')}-${stamp()}.${kind}`;
-    if (kind === 'png') saveBlob(await exportToBlob({ elements, appState, files: api.getFiles(), mimeType: 'image/png' }), file);
-    else saveBlob(new Blob([(await exportToSvg({ elements, appState, files: api.getFiles() })).outerHTML], { type: 'image/svg+xml' }), file);
+    try {
+      if (kind === 'png') saveBlob(await exportToBlob({ elements, appState, files: api.getFiles(), mimeType: 'image/png' }), file);
+      else saveBlob(new Blob([(await exportToSvg({ elements, appState, files: api.getFiles() })).outerHTML], { type: 'image/svg+xml' }), file);
+    } catch {
+      toast({ tone: 'danger', title: EXPORT_FAILED[lang] });
+    }
   };
 
   return (

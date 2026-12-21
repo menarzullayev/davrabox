@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
 import { ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, FileField, Select, TextField, type Tone } from '../ui';
-import type { Holiday, HolidayKind, HrClient, ImportResult, PlanDay, RosterEmployee, ShiftPattern, ShiftSettings, ShiftType, Swap, SwapState } from './hrApi';
+import type { HolidayKind, HrClient, ImportResult, PlanDay, RosterEmployee, ShiftAssignment, ShiftPattern, ShiftSettings, ShiftType, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import './roster.css';
 
@@ -29,6 +29,26 @@ function Msg({ lang, ok, failed, okKey, failKey }: { lang: Lang; ok: boolean; fa
   );
 }
 
+/** Asks before a delete that cannot be undone. `target` is what is about to go (null: closed). */
+function ConfirmDelete({ lang, target, onCancel, onConfirm }: { lang: Lang; target: { name: string } | null; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <Dialog
+      open={target !== null}
+      onClose={onCancel}
+      title={t(lang, 'roDeleteTitle')}
+      closeLabel={t(lang, 'roClose')}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel}>{t(lang, 'roCancel')}</Button>
+          <Button variant="danger" onClick={onConfirm} data-testid="confirm-delete">{t(lang, 'roDelete')}</Button>
+        </>
+      }
+    >
+      {target && <p>{fill(t(lang, 'roDeleteConfirm'), { name: target.name })}</p>}
+    </Dialog>
+  );
+}
+
 // --- the manager's roster ------------------------------------------------------------------------------------
 
 /** Month x employee grid for a department: edit a day, publish, assign a pattern, Excel in and out. */
@@ -47,6 +67,8 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
   const [choice, setChoice] = useState('');
   const [state, setState] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [pubFailed, setPubFailed] = useState(false);
+  const [pubBusy, setPubBusy] = useState(false);
+  const pubInFlight = useRef(false); // a double click lands before the re-render that disables the button
   const [imp, setImp] = useState<ImportResult | 'failed' | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -55,20 +77,29 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
   const target = dept || (isAdmin ? 'all' : '');
 
   async function togglePublish() {
+    if (pubInFlight.current) return;
+    pubInFlight.current = true;
+    setPubBusy(true);
     setPubFailed(false);
     try {
       await (published ? client.unpublish(month, target) : client.publish(month, target));
     } catch {
       setPubFailed(true);
     }
-    await grid.load();
+    try {
+      await grid.load();
+    } finally {
+      pubInFlight.current = false;
+      setPubBusy(false);
+    }
   }
 
-  const open = (emp: RosterEmployee, d: PlanDay) => {
+  // Stable, so the memoised grid does not redraw every cell when only the dialog changes.
+  const open = useCallback((emp: RosterEmployee, d: PlanDay) => {
     setEdit({ emp, day: d });
     setChoice(d.off ? 'off' : (d.shiftTypeId ?? ''));
     setState('idle');
-  };
+  }, []);
   async function save() {
     if (!edit || !choice) return;
     try {
@@ -117,8 +148,8 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
     }
   }
 
-  const dates = monthDates(month);
-  const emps = g?.employees ?? [];
+  const dates = useMemo(() => monthDates(month), [month]);
+  const emps = useMemo(() => g?.employees ?? [], [g]);
   const typeList = types.data?.items ?? [];
   return (
     <section aria-labelledby="ro-title" className="adm-stack" data-testid="roster-view">
@@ -132,49 +163,14 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
           ))}
         </Select>
         {g && <Badge tone={published ? 'success' : 'warning'} data-testid="roster-state">{t(lang, published ? 'roPublished' : 'roDraft')}</Badge>}
-        <Button variant={published ? 'secondary' : 'primary'} disabled={!g || !target} onClick={() => void togglePublish()} data-testid="roster-publish">
+        <Button variant={published ? 'secondary' : 'primary'} disabled={!g || !target || pubBusy} loading={pubBusy} onClick={() => void togglePublish()} data-testid="roster-publish">
           {t(lang, published ? 'roUnpublish' : 'roPublish')}
         </Button>
       </ActionBar>
       {pubFailed && <Alert tone="danger">{t(lang, 'roPublishFailed')}</Alert>}
       <Loading lang={lang} failed={grid.failed} ready={g !== null} />
       {g && emps.length === 0 && <p className="muted">{t(lang, 'roEmpty')}</p>}
-      {emps.length > 0 && (
-        <div className="ro-scroll" role="region" aria-label={t(lang, 'roGridLabel')} tabIndex={0}>
-          <table className="data ro-grid">
-            <thead>
-              <tr>
-                <th scope="col">{t(lang, 'roEmployee')}</th>
-                {dates.map((d) => (
-                  <th key={d} scope="col" title={d}>{d.slice(8)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {emps.map((e) => (
-                <tr key={e.id}>
-                  <th scope="row">{e.name}</th>
-                  {e.days.map((p) => (
-                    <td key={p.date}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className={`ro-cell${p.off ? ' ro-off' : ''}${p.holidayKind === 'holiday' ? ' ro-holiday' : ''}`}
-                        aria-label={fill(t(lang, 'roCellTitle'), { name: e.name, date: p.date, plan: `${planText(p, lang)}${p.source === 'override' ? `, ${t(lang, 'roOverrideMark')}` : ''}${p.holidayKind ? `, ${t(lang, HOLIDAY[p.holidayKind])}` : ''}` })}
-                        onClick={() => open(e, p)}
-                        data-testid="roster-cell"
-                      >
-                        {planText(p, lang)}
-                        {p.source === 'override' ? ' •' : ''}
-                      </Button>
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {emps.length > 0 && <RosterGrid lang={lang} dates={dates} emps={emps} onOpen={open} />}
       <Dialog
         open={edit !== null}
         onClose={() => setEdit(null)}
@@ -226,6 +222,46 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
   );
 }
 
+/** The month x employee grid. Memoised: typing in the edit dialog must not redraw a few hundred cells. */
+const RosterGrid = memo(function RosterGrid({ lang, dates, emps, onOpen }: { lang: Lang; dates: string[]; emps: RosterEmployee[]; onOpen: (emp: RosterEmployee, d: PlanDay) => void }) {
+  return (
+    <div className="ro-scroll" role="region" aria-label={t(lang, 'roGridLabel')} tabIndex={0}>
+      <table className="data ro-grid">
+        <thead>
+          <tr>
+            <th scope="col">{t(lang, 'roEmployee')}</th>
+            {dates.map((d) => (
+              <th key={d} scope="col" title={d}>{d.slice(8)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {emps.map((e) => (
+            <tr key={e.id}>
+              <th scope="row">{e.name}</th>
+              {e.days.map((p) => (
+                <td key={p.date}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`ro-cell${p.off ? ' ro-off' : ''}${p.holidayKind === 'holiday' ? ' ro-holiday' : ''}`}
+                    aria-label={fill(t(lang, 'roCellTitle'), { name: e.name, date: p.date, plan: `${planText(p, lang)}${p.source === 'override' ? `, ${t(lang, 'roOverrideMark')}` : ''}${p.holidayKind ? `, ${t(lang, HOLIDAY[p.holidayKind])}` : ''}` })}
+                    onClick={() => onOpen(e, p)}
+                    data-testid="roster-cell"
+                  >
+                    {planText(p, lang)}
+                    {p.source === 'override' ? ' •' : ''}
+                  </Button>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+});
+
 const ERR: Record<string, Key> = {
   bad_file: 'roErrBadFile',
   bad_header: 'roErrBadHeader',
@@ -237,23 +273,49 @@ const ERR: Record<string, Key> = {
 };
 const errText = (code: string, lang: Lang) => (ERR[code] ? t(lang, ERR[code]!) : code);
 
-/** Assigns a rotating pattern to an employee from a date; an earlier open assignment is ended the day before. */
+/**
+ * Assigns a rotating pattern to an employee from a date. An earlier assignment still running then is ended the day before; one
+ * starting that very day is replaced in place (one request, so the person is never left without a pattern); a later one is kept and
+ * the new assignment ends the day before it (the API refuses overlapping assignments).
+ */
 function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrClient; lang: Lang; emps: RosterEmployee[]; patterns: ShiftPattern[]; onDone: () => void }) {
   const [emp, setEmp] = useState('');
   const [pattern, setPattern] = useState('');
   const [start, setStart] = useState('');
   const [res, setRes] = useState<'ok' | 'failed' | null>(null);
+  const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setRes(null);
+    setBusy(true);
+    const ended: ShiftAssignment[] = [];
     try {
-      const current = (await client.assignments(emp)).items.filter((a) => a.startDate < start && (a.endDate === null || a.endDate >= start));
-      for (const a of current) await client.updateAssignment(a.id, { patternId: a.patternId, startDate: a.startDate, endDate: prevDay(start) });
-      await client.createAssignment({ employeeId: emp, patternId: pattern, startDate: start, endDate: null });
+      const all = (await client.assignments(emp)).items;
+      const later = all.filter((a) => a.startDate > start).map((a) => a.startDate).sort()[0];
+      const endDate = later ? prevDay(later) : null;
+      const sameDay = all.find((a) => a.startDate === start);
+      if (sameDay) {
+        await client.updateAssignment(sameDay.id, { patternId: pattern, startDate: start, endDate });
+      } else {
+        for (const a of all.filter((x) => x.startDate < start && (x.endDate === null || x.endDate >= start))) {
+          await client.updateAssignment(a.id, { patternId: a.patternId, startDate: a.startDate, endDate: prevDay(start) });
+          ended.push(a);
+        }
+        try {
+          await client.createAssignment({ employeeId: emp, patternId: pattern, startDate: start, endDate });
+        } catch (err) {
+          // Put back what was shortened, so a failed assignment does not leave the person without a pattern from `start`.
+          for (const a of ended) await client.updateAssignment(a.id, { patternId: a.patternId, startDate: a.startDate, endDate: a.endDate }).catch(() => undefined);
+          throw err;
+        }
+      }
       setRes('ok');
       onDone();
     } catch {
       setRes('failed');
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -273,7 +335,7 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
       </Select>
       <DateTimePicker label={t(lang, 'roStartDate')} mode="date" lang={lang} required value={start} onChange={(e) => setStart(e.target.value)} data-testid="roster-assign-start" />
       <ActionBar>
-        <Button type="submit" variant="primary" disabled={!emp || !pattern || !start} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
+        <Button type="submit" variant="primary" loading={busy} disabled={busy || !emp || !pattern || !start} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
       </ActionBar>
       <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roAssigned" failKey="roAssignFailed" />
     </form>
@@ -522,7 +584,9 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
     }
     await list.load();
   }
+  const [doomed, setDoomed] = useState<{ id: string; name: string } | null>(null);
   const remove = async (id: string) => {
+    setDoomed(null);
     try {
       await client.deleteShiftType(id);
       setFailed(false);
@@ -542,7 +606,7 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
             <span>{x.start}–{x.end}, {x.breakMinutes}/{x.graceMinutes}</span>
             <ActionBar context="row" align="start">
               <Button variant="secondary" size="sm" onClick={() => setForm({ id: x.id, name: x.name, start: x.start, end: x.end, breakMinutes: x.breakMinutes, graceMinutes: x.graceMinutes })}>{t(lang, 'roEdit')}</Button>
-              <Button variant="secondary" size="sm" onClick={() => void remove(x.id)}>{t(lang, 'roDelete')}</Button>
+              <Button variant="danger-ghost" size="sm" onClick={() => setDoomed({ id: x.id, name: x.name })}>{t(lang, 'roDelete')}</Button>
             </ActionBar>
           </li>
         ))}
@@ -558,6 +622,7 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
         </ActionBar>
       </form>
       {failed && <Alert tone="danger">{t(lang, 'roSetupFailed')}</Alert>}
+      <ConfirmDelete lang={lang} target={doomed} onCancel={() => setDoomed(null)} onConfirm={() => doomed && void remove(doomed.id)} />
     </section>
   );
 }
@@ -579,7 +644,9 @@ function PatternsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
     }
     await list.load();
   }
+  const [doomed, setDoomed] = useState<{ id: string; name: string } | null>(null);
   const remove = async (id: string) => {
+    setDoomed(null);
     try {
       await client.deletePattern(id);
       setFailed(false);
@@ -599,7 +666,7 @@ function PatternsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
             <span>{p.days.map(typeName).join(', ')}</span>
             <ActionBar context="row" align="start">
               <Button variant="secondary" size="sm" onClick={() => setForm({ id: p.id, name: p.name, days: p.days })}>{t(lang, 'roEdit')}</Button>
-              <Button variant="secondary" size="sm" onClick={() => void remove(p.id)}>{t(lang, 'roDelete')}</Button>
+              <Button variant="danger-ghost" size="sm" onClick={() => setDoomed({ id: p.id, name: p.name })}>{t(lang, 'roDelete')}</Button>
             </ActionBar>
           </li>
         ))}
@@ -623,12 +690,14 @@ function PatternsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
         </ActionBar>
       </form>
       {failed && <Alert tone="danger">{t(lang, 'roSetupFailed')}</Alert>}
+      <ConfirmDelete lang={lang} target={doomed} onCancel={() => setDoomed(null)} onConfirm={() => doomed && void remove(doomed.id)} />
     </section>
   );
 }
 
 function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
   const [year, setYear] = useState(new Date().getFullYear());
+  const [yearText, setYearText] = useState(String(year)); // what is typed; the list loads only for a whole year (four digits)
   const list = useLoad(() => client.holidays(year), [client, year]);
   const [form, setForm] = useState<{ id: string | null; day: string; name: string; kind: HolidayKind }>({ id: null, day: '', name: '', kind: 'holiday' });
   const [failed, setFailed] = useState(false);
@@ -644,9 +713,11 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
     }
     await list.load();
   }
-  const remove = async (h: Holiday) => {
+  const [doomed, setDoomed] = useState<{ id: string; name: string } | null>(null);
+  const remove = async (id: string) => {
+    setDoomed(null);
     try {
-      await client.deleteHoliday(h.id);
+      await client.deleteHoliday(id);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -656,7 +727,18 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
   return (
     <section aria-labelledby="ro-hol" className="adm-stack">
       <h3 id="ro-hol">{t(lang, 'roHolidays')}</h3>
-      <TextField label={t(lang, 'roYear')} type="number" min={2000} max={2100} value={String(year)} onChange={(e) => e.target.value && setYear(Number(e.target.value))} data-testid="holiday-year" />
+      <TextField
+        label={t(lang, 'roYear')}
+        type="number"
+        min={2000}
+        max={2100}
+        value={yearText}
+        onChange={(e) => {
+          setYearText(e.target.value);
+          if (/^\d{4}$/.test(e.target.value)) setYear(Number(e.target.value));
+        }}
+        data-testid="holiday-year"
+      />
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
       <ul className="hr-list">
         {list.data?.items.map((h) => (
@@ -664,7 +746,7 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
             <span>{day(h.day, lang)}: {h.name} <Badge tone="accent">{t(lang, HOLIDAY[h.kind])}</Badge></span>
             <ActionBar context="row" align="start">
               <Button variant="secondary" size="sm" onClick={() => setForm({ id: h.id, day: h.day, name: h.name, kind: h.kind })}>{t(lang, 'roEdit')}</Button>
-              <Button variant="secondary" size="sm" onClick={() => void remove(h)}>{t(lang, 'roDelete')}</Button>
+              <Button variant="danger-ghost" size="sm" onClick={() => setDoomed({ id: h.id, name: `${day(h.day, lang)}: ${h.name}` })}>{t(lang, 'roDelete')}</Button>
             </ActionBar>
           </li>
         ))}
@@ -682,6 +764,7 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
         </ActionBar>
       </form>
       {failed && <Alert tone="danger">{t(lang, 'roSetupFailed')}</Alert>}
+      <ConfirmDelete lang={lang} target={doomed} onCancel={() => setDoomed(null)} onConfirm={() => doomed && void remove(doomed.id)} />
     </section>
   );
 }

@@ -192,6 +192,7 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
   // Others' recordings: the data channel (sender verified by the SFU), joins and leaves, the server-written metadata.
   useEffect(() => {
     if (!room) return;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
     const onData = (payload: Uint8Array, p?: RemoteParticipant, _k?: unknown, topic?: string, encryptionType?: Encryption_Type) => {
       if (topic !== REC_TOPIC || !p || isPlaintextInE2ee(room, encryptionType)) return;
       const s = decodeRec(payload);
@@ -201,7 +202,12 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
       tick();
       // A newcomer is told at once (after a moment, so their listener exists); the metadata covers them as well.
       const s = stateRef.current;
-      if (isLive(s)) setTimeout(() => send(s === 'paused' ? 'paused' : 'on', [p.identity]), 800);
+      if (!isLive(s)) return;
+      const id = setTimeout(() => {
+        timers.delete(id);
+        send(s === 'paused' ? 'paused' : 'on', [p.identity]);
+      }, 800);
+      timers.add(id);
     };
     const onLeave = (p: RemoteParticipant) =>
       setLive((m) => {
@@ -220,6 +226,7 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
       .on(RoomEvent.RoomMetadataChanged, onMeta)
       .on(RoomEvent.ParticipantNameChanged, onName);
     return () => {
+      timers.forEach(clearTimeout); // nothing is sent into a room this screen has left
       room
         .off(RoomEvent.DataReceived, onData)
         .off(RoomEvent.ParticipantConnected, onJoin)

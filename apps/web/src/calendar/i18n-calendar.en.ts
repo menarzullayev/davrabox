@@ -31,6 +31,8 @@ export const calEn: Record<CalKey, string> = {
   calBadAttendees: 'Some email addresses are not valid, or there are more than 50.',
   calTooMany: 'Too many requests, try again in a minute.',
   calFailed: 'The event could not be created. Try again later.',
+  calLoadFailed: 'Could not load the calendar status.',
+  calRetry: 'Try again',
   calReturnConnected: 'Calendar connected',
   calReturnDenied: 'Calendar access was not granted',
   calReturnError: 'Could not connect the calendar',

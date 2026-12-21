@@ -105,20 +105,8 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
     setTouched(false);
   };
   // The join step opens only from a meeting link (owner decision 2026-12-07: no joining by a typed code without an account
-  // from the first screen). Back (the Android button or the browser's) closes the step instead of the app.
-  useEffect(() => {
-    const onPop = () => {
-      setView((v) => (v === 'join' ? 'start' : v));
-      setGuestErr(undefined);
-      setTouched(false);
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-  const back = () => {
-    if ((history.state as { siJoin?: boolean } | null)?.siJoin) history.back();
-    else leaveJoin();
-  };
+  // from the first screen), so it has no history entry of its own: Back in the card returns to the start view.
+  const back = leaveJoin;
 
   return (
     <div className="si" data-view={view}>

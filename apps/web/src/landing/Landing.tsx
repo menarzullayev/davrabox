@@ -31,6 +31,15 @@ const go = (url: string) => location.assign(url);
 export default function Landing({ navigate = go }: LandingProps) {
   const { lang, setLang, theme, setTheme } = usePrefs('lnPageTitle', 'lnPageDesc');
   useEffect(() => applyLandingSeo(document, location.origin, lang, t(lang, 'appName'), t(lang, 'lnPageDesc')), [lang]);
+  // Opened as /?lang=ru: the URL names the language and wins over the saved choice (detectLang), so a language picked here
+  // would come back on reload. The URL follows the choice instead, matching the canonical link (seo.ts languageUrl).
+  useEffect(() => {
+    const url = new URL(location.href);
+    const inUrl = url.searchParams.get('lang');
+    if (inUrl === null || inUrl === lang) return;
+    url.searchParams.set('lang', lang);
+    history.replaceState(history.state, '', url);
+  }, [lang]);
   const page = useRef<HTMLDivElement>(null);
   // Phones: the floating "Start free" steps aside while the join form or the footer is on
   // screen: a guest who came with a link must always reach Join (audit 2, U22).

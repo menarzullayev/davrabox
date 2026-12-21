@@ -34,6 +34,13 @@ function handleDeepLink(raw: string | undefined): void {
   else pendingLink = link.code;
 }
 
+/** The screen picker in the person's language: Russian or English when the system is set to it, Uzbek otherwise (the product default). */
+function pickerText(locale: string): { ask: string; cancel: string } {
+  if (locale.startsWith('ru')) return { ask: 'Какой экран показать?', cancel: 'Отмена' };
+  if (locale.startsWith('en')) return { ask: 'Which screen do you want to share?', cancel: 'Cancel' };
+  return { ask: 'Qaysi ekranni ko‘rsatasiz?', cancel: 'Bekor qilish' };
+}
+
 function hardenSession(): void {
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((wc, permission, callback) => callback(isAllowedPermission(permission, wc.getURL(), APP_ORIGIN)));
@@ -49,7 +56,8 @@ function hardenSession(): void {
         let chosen = sources[0]!;
         if (sources.length > 1) {
           const buttons = sources.slice(0, 4).map((s) => s.name);
-          const { response } = await dialog.showMessageBox(win ?? undefined!, { type: 'question', message: 'Which screen do you want to share?', buttons: [...buttons, 'Cancel'], cancelId: buttons.length });
+          const t = pickerText(app.getLocale());
+          const { response } = await dialog.showMessageBox(win ?? undefined!, { type: 'question', message: t.ask, buttons: [...buttons, t.cancel], cancelId: buttons.length });
           if (response >= buttons.length) return callback({});
           chosen = sources[response]!;
         }

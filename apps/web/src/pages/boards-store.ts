@@ -132,3 +132,14 @@ export function saveBoard(id: string, elements: unknown[], now = Date.now(), s: 
   s.setItem(KEY(id), JSON.stringify(elements));
   writeIndex(s, listBoards(s).map((b) => (b.id === id ? { ...b, updatedAt: now } : b)));
 }
+
+/**
+ * A cheap fingerprint of the drawing: Excalidraw bumps an element's `version` on every edit (deleting included) and never
+ * lowers it, so the count plus the sum of versions changes exactly when the drawing does. Pointer moves and selection
+ * changes keep it, without serialising the whole scene on every onChange.
+ */
+export function sceneVersionKey(els: readonly unknown[]): string {
+  let sum = 0;
+  for (const el of els) sum += Number((el as { version?: unknown } | null)?.version) || 0;
+  return `${els.length}:${sum}`;
+}

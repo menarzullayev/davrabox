@@ -12,9 +12,15 @@ const MAX_W = 640;
 /** Opens the front camera into `video` (the preview) and returns what the capture needs. Throws what getUserMedia throws. */
 export async function openCamera(video: HTMLVideoElement): Promise<CameraSession> {
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-  video.srcObject = stream;
-  video.muted = true;
-  await video.play().catch(() => undefined);
+  try {
+    // The page may have gone while the permission prompt was open: then `video` is detached or missing and the stream must not leak.
+    video.srcObject = stream;
+    video.muted = true;
+    await video.play().catch(() => undefined);
+  } catch (e) {
+    stream.getTracks().forEach((t) => t.stop());
+    throw e;
+  }
   const detector = createDetector();
   const canvas = document.createElement('canvas');
   const small = document.createElement('canvas');

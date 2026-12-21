@@ -64,14 +64,20 @@ export interface EventBody {
   attendees?: string[];
 }
 
+/** How far in the past a start may lie (a form left open a few minutes is still fine). */
+export const PAST_GRACE_MS = 5 * 60_000;
+
+/** `now`, when given, refuses a start more than PAST_GRACE_MS before it. */
 export function buildEventBody(
   provider: CalProvider,
   startLocal: string,
   minutes: number,
   attendeesText: string,
+  now?: Date,
 ): { ok: true; body: EventBody } | { ok: false; error: 'calBadTime' | 'calBadAttendees' } {
   const start = fromLocalInput(startLocal);
   if (!start || !Number.isFinite(minutes) || minutes < MIN_MINUTES || minutes > MAX_MINUTES) return { ok: false, error: 'calBadTime' };
+  if (now && start.getTime() < now.getTime() - PAST_GRACE_MS) return { ok: false, error: 'calBadTime' };
   const { emails, invalid } = parseAttendees(attendeesText);
   if (invalid.length > 0 || emails.length > MAX_ATTENDEES) return { ok: false, error: 'calBadAttendees' };
   const end = new Date(start.getTime() + minutes * 60_000);

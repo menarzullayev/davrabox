@@ -63,6 +63,8 @@ ${selector} .dx-kc-signup { border-top: 1px solid ${c.border}; }
 ${selector} .dx-kc-signup__ask { color: ${c.text}; }
 ${selector} .dx-kc-signup__hint, ${selector} a.dx-kc-home { color: ${c.textMuted}; }
 ${selector} a.dx-kc-home:hover { color: ${c.text}; }
+${selector} .pf-v5-c-form__actions > a.pf-m-secondary { color: ${c.textMuted}; }
+${selector} .pf-v5-c-form__actions > a.pf-m-secondary:hover { color: ${c.text}; }
 ${selector} #kc-social-providers a.dx-kc-social:hover { border-color: ${c.accent}; background: ${c.accentSoft}; }
 ${selector} #kc-social-providers a.dx-kc-social:focus-visible { outline: 2px solid ${c.focusRing}; outline-offset: 2px; }
 ${selector} .pf-v5-c-check__input { accent-color: ${c.accent}; }
@@ -95,7 +97,8 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 .pf-v5-c-input-group .pf-v5-c-form-control { border-start-end-radius: 0; border-end-end-radius: 0; }
 .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-width: 2.75rem; min-height: 2.75rem; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start: 0; border-radius: 0 10px 10px 0; }
 .pf-v5-c-form__group.pf-m-action, .pf-v5-c-form__actions, #kc-login { margin: 0; }
-.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { display: none; }
+/* The stock language dropdown gives way to the pills only when davrabox.js ran (it marks <html> with dx-js): without script it stays usable. */
+.dx-js .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { display: none; }
 /* The whole page fits one screen (a 1366x768 laptop included): tighter page, card and form spacing, a gap between each label and its field. */
 .pf-v5-c-login { padding-block: clamp(0.75rem, 3vh, 2rem); }
 #kc-header { align-self: start; height: auto; margin-block: 0 clamp(0.75rem, 2vh, 1.25rem); }
@@ -124,6 +127,18 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 .dx-kc-signup__ask a { font-weight: 600; }
 .dx-kc-signup__hint { margin: 0.375rem 0 0; font-size: 0.8125rem; line-height: 1.4; }
 a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font-size: 0.875rem; text-decoration: none; }
+/* Buttons under a form (reset password, new password, verify email): full width like the fields, one small gap between them,
+   and "Back to sign in" as a quiet text link instead of a second outlined button. */
+.pf-v5-c-form__actions { display: flex; flex-direction: column; gap: 0.5rem; }
+.pf-v5-c-form__actions > .pf-v5-c-button { margin: 0; width: 100%; }
+.pf-v5-c-form__actions > a.pf-v5-c-button.pf-m-secondary { min-height: 0; padding: 0.25rem; border: 0; background: none; font-size: 0.875rem; font-weight: 500; }
+.pf-v5-c-form__actions > a.pf-v5-c-button.pf-m-secondary::after { display: none; }
+/* The instruction under the reset form ("we will send you a link") reads first: it moves above the field as a short lead. */
+.pf-v5-c-login__main-body:has(> #kc-reset-password-form) { display: flex; flex-direction: column; }
+.pf-v5-c-login__main-body > #kc-reset-password-form ~ #kc-info { order: -1; margin: 0 0 1rem; padding: 0; font-size: 0.9375rem; line-height: 1.5; }
+.pf-v5-c-login__main-body > #kc-reset-password-form ~ #kc-info #kc-info-wrapper { padding: 0; }
+/* Messages (an email was sent, a link expired) as a compact note in the card instead of a tall banner. */
+.pf-v5-c-login__main-body .pf-v5-c-alert { margin-block-end: 1rem; padding: 0.75rem 1rem; border-radius: 10px; }
 #kc-social-providers a.dx-kc-social svg { flex: none; width: 1.25rem; height: 1.25rem; fill: currentColor; }
 .pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 2rem 0; }
 /* "Forgot password?" sits on the password label's row, at its end, so an error message appears straight under the field it is about. */
@@ -148,7 +163,7 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
 }
 @media (max-width: 480px) {
   .pf-v5-c-login__main-header { padding: 1.25rem 1.25rem 0; gap: 0.75rem; }
-  .pf-v5-c-login__main-header h1 { font-size: 1.25rem; }
+  .pf-v5-c-login__main-header h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
   .pf-v5-c-login__main-body { padding: 1.25rem 1.25rem 1.25rem; }
   .pf-v5-c-form { gap: 0.875rem; }
   .pf-v5-c-login__main-footer-band { padding-inline: 1.25rem; }
@@ -199,7 +214,9 @@ ${sel} .pf-v5-c-input-group:focus-within { box-shadow: 0 0 0 3px color-mix(in sr
 ${sel} .pf-v5-c-form-control input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px ${c.surface3} inset; -webkit-text-fill-color: ${c.text}; }
 `);
     }
-    out.push(`@media (prefers-reduced-transparency: reduce) { :root[data-style='${id}'] .pf-v5-c-login__main { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--pf-v5-global--BackgroundColor--100); } }
+    // The same two selectors as the glass rules above (same specificity, later in the file), so the opaque card really wins.
+    const solid = [`:root.pf-v5-theme-dark[data-style='${id}']`, `:root[data-style='${id}']:not(.pf-v5-theme-dark)`].map((x) => `${x} .pf-v5-c-login__main`).join(', ');
+    out.push(`@media (prefers-reduced-transparency: reduce) { ${solid} { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--pf-v5-global--BackgroundColor--100); } }
 @media (prefers-reduced-motion: reduce) { :root[data-style='${id}'] .pf-v5-c-button.pf-m-primary { transition: none; } }
 `);
   }

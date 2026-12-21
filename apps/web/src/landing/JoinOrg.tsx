@@ -35,7 +35,8 @@ const defaultDeps: JoinOrgDeps = {
     const res = await send(path, { method: 'POST', body, token, unauthorized: 'throw' });
     return { status: res.status, body: await res.json().catch(() => ({})) };
   },
-  signIn: (email) => void import('../auth').then((m) => m.signIn({ loginHint: email })),
+  // The OIDC client failed to load (offline, new deploy): the app's own sign-in page takes over.
+  signIn: (email) => void import('../auth').then((m) => m.signIn({ loginHint: email })).catch(() => location.assign('/app')),
   token: () => location.hash.replace(/^#/, ''),
   user: async () => {
     const u = await import('../auth').then((m) => m.currentUser()).catch(() => null);
@@ -48,7 +49,7 @@ const defaultDeps: JoinOrgDeps = {
     } catch {
       /* the link is simply opened again */
     }
-    void import('../auth').then((m) => m.signIn());
+    void import('../auth').then((m) => m.signIn()).catch(() => location.assign('/app'));
   },
   accepted: (slug) => {
     void import('../platform/org').then((m) => m.setActiveOrg(slug));
@@ -70,7 +71,7 @@ export function joinErrorKey(status: number, code?: string): Key {
 }
 
 type Phase = 'checking' | 'ready' | 'invalid' | 'sending' | 'done' | 'existing' | 'declined';
-type FieldErrors = { name?: Key; password?: Key };
+type FieldErrors = { first?: Key; last?: Key; password?: Key };
 
 export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) {
   const { lang, setLang, theme, setTheme } = usePrefs('lnJoTitle');
@@ -80,6 +81,12 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<Key | null>(null);
   const busy = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  // Bumped by a refused submit: focus then moves to the first field with an error.
+  const [refused, setRefused] = useState(0);
+  useEffect(() => {
+    if (refused) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
   const token = useRef(deps.token());
   // The invited email already has an account: the person signs in and answers (decisions 88-90).
   const [account, setAccount] = useState<{ token: string; email: string } | null>(null);
@@ -118,7 +125,7 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
   const set = (k: keyof typeof values) => (e: { target: { value: string } }) => {
     setValues((v) => ({ ...v, [k]: e.target.value }));
     setError(null);
-    setErrors({});
+    setErrors((f) => ({ ...f, [k]: undefined }));
   };
 
   const submit = async (e: FormEvent) => {
@@ -126,13 +133,17 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
     if (busy.current || !invite) return;
     const v = { first: values.first.trim(), last: values.last.trim(), password: values.password };
     const errs: FieldErrors = {};
-    if (!v.first || !v.last) errs.name = 'lnJoErrName';
+    if (!v.first) errs.first = 'lnJoErrFirst';
+    if (!v.last) errs.last = 'lnJoErrLast';
     if (v.password.length < 12) errs.password = 'lnSuPasswordRule';
     else if (v.password.length > 128) errs.password = 'lnSuPasswordMax';
     else if (v.password.toLowerCase() === invite.email.toLowerCase()) errs.password = 'lnSuPasswordNotEmail';
     else if (weakPassword(v.password)) errs.password = 'lnSuPasswordWeak';
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      setRefused((n) => n + 1);
+      return;
+    }
     busy.current = true;
     setError(null);
     setPhase('sending');
@@ -206,9 +217,10 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
         </div>
       </header>
       <main className="ln-su__main" id="ln-main">
-        <section className="ln-su__card" aria-labelledby="ln-jo-h" data-testid="join-org">
+        {/* While the link is checked there is no heading yet: the card is named by its status line instead. */}
+        <section className="ln-su__card" aria-labelledby={phase === 'checking' ? 'ln-jo-status' : 'ln-jo-h'} data-testid="join-org">
           {phase === 'checking' ? (
-            <p className="ln-su__status" role="status">
+            <p className="ln-su__status" role="status" id="ln-jo-status">
               <Spinner size={16} />
               {tx(lang, 'lnJoChecking')}
             </p>
@@ -276,10 +288,10 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
                 {tx(lang, 'lnJoTitle')}
               </h1>
               {invite ? <p className="ln-su__lead">{tx(lang, 'lnJoLead', { org: invite.orgName })}</p> : null}
-              <form className="ln-su__form" onSubmit={submit} noValidate>
+              <form className="ln-su__form" onSubmit={submit} noValidate ref={form}>
                 <TextField label={tx(lang, 'lnJoEmail')} type="email" value={invite?.email ?? ''} readOnly disabled data-testid="jo-email" />
-                <TextField label={tx(lang, 'lnJoFirst')} value={values.first} onChange={set('first')} autoComplete="given-name" maxLength={80} required disabled={working} error={errors.name ? tx(lang, errors.name) : undefined} data-testid="jo-first" />
-                <TextField label={tx(lang, 'lnJoLast')} value={values.last} onChange={set('last')} autoComplete="family-name" maxLength={80} required disabled={working} data-testid="jo-last" />
+                <TextField label={tx(lang, 'lnJoFirst')} value={values.first} onChange={set('first')} autoComplete="given-name" maxLength={80} required disabled={working} error={errors.first ? tx(lang, errors.first) : undefined} data-testid="jo-first" />
+                <TextField label={tx(lang, 'lnJoLast')} value={values.last} onChange={set('last')} autoComplete="family-name" maxLength={80} required disabled={working} error={errors.last ? tx(lang, errors.last) : undefined} data-testid="jo-last" />
                 <TextField
                   label={tx(lang, 'lnSuPassword')}
                   type="password"

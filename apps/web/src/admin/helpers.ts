@@ -26,6 +26,8 @@ export function adminErrorKey(e: unknown, ctx: ErrorContext = {}): Key {
       case 404:
         return 'errNotFound';
       case 409:
+        // The seat limit can refuse many unrelated operations (create, unblock, bulk enable): it has its own code and message.
+        if (e.code === 'seat_limit') return 'admErrSeatLimit';
         return ctx.conflict ?? 'admErrConflict';
       case 429:
         return 'errTooMany';

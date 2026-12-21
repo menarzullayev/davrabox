@@ -33,7 +33,7 @@ export const homeUz = {
   hSiTitle: 'Video uchrashuvlar va xodimlar davomati tizimi',
   hSiLead: 'Uchrashuvlar va ishga kelib-ketish hisobi bitta tizimda, bitta hisob bilan.',
   hSiMeetT: 'Video uchrashuvlar',
-  hSiMeetD: 'Yig‘ilishlar, kutish xonasi, ekran ulashish va chat',
+  hSiMeetD: 'Uchrashuvlar, kutish xonasi, ekran ulashish va chat',
   hSiAttT: 'Xodimlar davomati',
   hSiAttD: 'Kelib-ketish, smenalar, so‘rovlar va oylik tabel',
   hSiOr: 'yoki',
@@ -58,7 +58,6 @@ export const homeUz = {
 
   hNewTitle: 'Yangi uchrashuv',
   hNewLead: 'Uchrashuv oching va havolani ulashing. Kod va havola darhol tayyor bo‘ladi.',
-  hNewTitlePlaceholder: 'Masalan, haftalik yig‘ilish',
   hNewPasscodeHint: 'Avtomatik yaratildi, o‘zgartirishingiz mumkin (kamida 6 ta belgi). Havola orqali kirganlar uni yozmaydi, kod bilan kirganlar yozadi.',
   hNewWaitingHint: 'Qatnashuvchilar siz ruxsat bergandan keyin kiradi.',
   hCreated: 'Uchrashuv yaratildi',

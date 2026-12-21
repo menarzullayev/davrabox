@@ -80,7 +80,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, client]);
 
-  const nameOf = (u: AdminUser) => u.displayName || u.email;
+  const nameOf = (u: AdminUser) => (isErased(u) ? t(lang, 'admPrivErased') : u.displayName || u.email);
 
   const exportOne = async (u: AdminUser) => {
     setBusyId(u.id);
@@ -145,7 +145,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
                     <Avatar name={nameOf(u)} id={u.id} size={28} decorative />
                     <span className="who-cell__text">
                       <span className="who-cell__name">{nameOf(u)}</span>
-                      {u.displayName ? <span className="who-cell__mail">{u.email}</span> : null}
+                      {u.displayName && !isErased(u) ? <span className="who-cell__mail">{u.email}</span> : null}
                     </span>
                   </span>
                 </td>
@@ -180,7 +180,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
             const done = erasing;
             setState((s) => ({
               ...s,
-              items: s.items.map((x) => (x.id === done.id ? { ...x, email: ERASED_EMAIL, displayName: 'Erased user', disabled: true, role: 'member', department: null } : x)),
+              items: s.items.map((x) => (x.id === done.id ? { ...x, email: ERASED_EMAIL, displayName: '', disabled: true, role: 'member', department: null } : x)),
             }));
             setNotice(tf(lang, 'admPrivEraseDone', { name: nameOf(done) }));
             setErasing(null);

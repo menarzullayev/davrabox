@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CONTACT_EMAIL } from '../brand/contact';
 import { tx } from '../home/text';
 import type { Lang } from '../i18n';
 import { IconSearch, TextField } from '../ui';
@@ -122,8 +123,8 @@ export default function HelpPage() {
             {tx(lang, 'hpContactTitle')}
           </h2>
           <p className="ln-cta__text">{tx(lang, 'hpContactText')}</p>
-          <a className="hp-contact__mail" href="mailto:hello@davrabox.uz">
-            {tx(lang, 'hpContactMail')}
+          <a className="hp-contact__mail" href={`mailto:${CONTACT_EMAIL}`}>
+            {tx(lang, 'hpContactMail', { email: CONTACT_EMAIL })}
           </a>
         </section>
       </main>

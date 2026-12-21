@@ -117,8 +117,8 @@ export function PipWindow({ win, lang, featured, name, mic, cam, onMic, onCam, o
       <div className="dv-pip__media">{featured ? <PipVideo p={featured} /> : <span className="dv-pip__empty">{t(lang, 'pipNoVideo')}</span>}</div>
       {featured ? <span className="dv-pip__name">{name}</span> : null}
       <div className="dv-pip__bar">
-        <IconButton label={t(lang, 'mic')} icon={mic ? <IconMic size={18} /> : <IconMicOff size={18} />} variant={mic ? 'secondary' : 'danger'} tooltip={false} aria-pressed={!mic} onClick={onMic} data-testid="pip-mic" />
-        <IconButton label={t(lang, 'camera')} icon={cam ? <IconCamera size={18} /> : <IconCameraOff size={18} />} variant={cam ? 'secondary' : 'danger'} tooltip={false} aria-pressed={!cam} onClick={onCam} data-testid="pip-cam" />
+        <IconButton label={`${t(lang, 'mic')}, ${t(lang, mic ? 'clActOff' : 'clActOn')}`} icon={mic ? <IconMic size={18} /> : <IconMicOff size={18} />} variant={mic ? 'secondary' : 'danger'} tooltip={false} onClick={onMic} data-testid="pip-mic" />
+        <IconButton label={`${t(lang, 'camera')}, ${t(lang, cam ? 'clActOff' : 'clActOn')}`} icon={cam ? <IconCamera size={18} /> : <IconCameraOff size={18} />} variant={cam ? 'secondary' : 'danger'} tooltip={false} onClick={onCam} data-testid="pip-cam" />
         <IconButton
           label={t(lang, 'pipBack')}
           icon={<IconPip size={18} />}

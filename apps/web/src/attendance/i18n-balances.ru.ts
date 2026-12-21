@@ -38,7 +38,6 @@ export const balRu: Record<keyof typeof balUz, string> = {
   balCapUnlimited: 'Без ограничения',
   balRuleSave: 'Сохранить правило',
   balRuleBad: 'Квота и предел: от 0 до 366, не более двух знаков после запятой.',
-  balAdjustTitle: 'Ручная корректировка',
   balAdjustDays: 'Дни (+ или −)',
   balAdjustNote: 'Примечание (обязательно)',
   balAdjustSave: 'Сохранить корректировку',
@@ -47,5 +46,4 @@ export const balRu: Record<keyof typeof balUz, string> = {
   balHiredOn: 'Дата приёма',
   balHiredOnSave: 'Сохранить дату',
   balType: 'Вид отпуска',
-  balPickEmployee: 'Выберите сотрудника',
 };

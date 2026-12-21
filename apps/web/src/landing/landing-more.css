@@ -8,30 +8,18 @@
   .ln-sr { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* ---- mega-menu (wide screens) ------------------------------------------------------------------------------- */
+  /* The links need the xl breakpoint: from 960px they pushed "Start free" off the edge (the Russian header is ~1100px wide). */
   .ln-mm { display: none; margin-inline-start: var(--space-4); }
-  @media (min-width: 960px) { .ln-mm { display: block; } }
+  @media (min-width: 1280px) { .ln-mm { display: block; } }
   .ln-mm__bar { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: var(--space-1); }
   .ln-mm__top { position: relative; }
-  /* The menu triggers and the Pricing link stand as tall as "Sign in" / "Start free" beside them (were 32 next to 40). */
-  .ln-mm__trigger.dx-btn[data-size] { --btn-h: 2.5rem; }
   .ln-mm__trigger { color: var(--text-muted); font-weight: var(--weight-medium); font-size: var(--text-sm); }
-  .ln-mm__trigger[aria-expanded='true'] { color: var(--text); background: var(--surface-3); }
-  .ln-mm__trigger[aria-expanded='true'] .ln-mm__chev { transform: rotate(180deg); }
-  .ln-mm__chev { transition: transform var(--dur-fast, 0.15s) var(--ease-standard); }
   .ln-mm__link { display: inline-flex; align-items: center; min-height: 2.5rem; padding-inline: var(--space-3); border-radius: var(--radius-md); font-size: var(--text-sm); text-decoration: none; }
   .ln-mm__link:hover { color: var(--text); background: var(--surface-3); }
   .ln-mm__link:focus-visible, .ln-mm__item:focus-visible, .ln-footer a:focus-visible, .ln-dl-warn a:focus-visible {
     outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem;
   }
-  .ln-mm__panel {
-    position: absolute; inset-block-start: calc(100% + var(--space-2)); inset-inline-start: 0; z-index: var(--z-dropdown);
-    box-sizing: border-box; width: min(40rem, 90vw); padding: var(--space-3);
-    border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); box-shadow: var(--shadow-3);
-  }
-  .ln-mm__panel[hidden] { display: none; }
   .ln-mm__grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); grid-template-columns: minmax(0, 1fr); }
-  .ln-mm__panel .ln-mm__grid--product { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ln-mm__panel .ln-mm__grid--resources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ln-mm__item { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border-radius: var(--radius-md); color: var(--text); text-decoration: none; }
   .ln-mm__item:hover { background: var(--surface-3); }
   .ln-mm__icon { flex: none; display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent); }
@@ -41,7 +29,7 @@
 
   /* ---- menu sheet (narrow screens) ---------------------------------------------------------------------------- */
   .ln-sheet__open { display: inline-flex; }
-  @media (min-width: 960px) { .ln-sheet__open { display: none; } }
+  @media (min-width: 1280px) { .ln-sheet__open { display: none; } }
   .ln-sheet { position: fixed; inset: 0; z-index: var(--z-dialog); }
   .ln-sheet__scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 40%, transparent); backdrop-filter: blur(0.125rem); }
   .ln-sheet__panel {
@@ -51,8 +39,6 @@
   }
   .ln-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .ln-sheet__title { margin: 0; font-size: var(--text-md); color: var(--text); }
-  .ln-sheet__group { display: grid; gap: var(--space-1); }
-  .ln-sheet__label { margin: 0; padding-inline: var(--space-3); color: var(--text-subtle); font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
   @media (prefers-reduced-motion: no-preference) {
     .ln-sheet__panel { animation: ln-sheet-in var(--dur-base, 0.2s) var(--ease-out); }
     @keyframes ln-sheet-in { from { transform: translateX(100%); } to { transform: none; } }
@@ -95,6 +81,6 @@
   .ln-dl-warn__icon { flex: none; color: var(--warning); }
 
   @media (forced-colors: active) {
-    .ln-mm__panel, .ln-sheet__panel, .ln-plan { border-color: CanvasText; }
+    .ln-sheet__panel, .ln-plan { border-color: CanvasText; }
   }
 }

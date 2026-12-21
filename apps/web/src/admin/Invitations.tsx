@@ -4,6 +4,7 @@ import { FRESH, keys } from '../data/freshness';
 import { t } from '../i18n';
 import { Badge, Button, Checkbox, TextField } from '../ui';
 import type { Invitation, IssuedInvitation } from './client';
+import { adminErrorKey } from './helpers';
 import { ConfirmDialog, ErrorBox, Modal, Status, tf, useAdmin } from './ui';
 import { dateText } from '../ui/dates';
 
@@ -207,6 +208,13 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
   // Admin list class: reloads every 60 s, when the tab returns, and at once after an action (decisions 67-69).
   const listQ = useQuery({ queryKey: keys.invitations('me'), queryFn: () => client.listInvitations().then((r) => r.items), ...FRESH.admin, retry: false });
   const items: Invitation[] = listQ.data ?? [];
+  // A failed load is shown (it used to hide the whole list silently); a 403 also ends the admin view through report().
+  useEffect(() => {
+    if (listQ.error) report(listQ.error);
+  }, [listQ.error, report]);
+  const listErr = listQ.isError ? t(lang, adminErrorKey(listQ.error)) : null;
+  // While a confirmation is open its error shows inside that dialog only, not twice.
+  const dialogOpen = renewing !== null || revoking !== null;
   const load = () => void qc.invalidateQueries({ queryKey: keys.invitations('me') });
   useEffect(() => {
     if (refreshKey > 0) load(); // a new invitation was just made elsewhere on the page
@@ -241,11 +249,12 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
     }
   };
 
-  if (!items.length && !issued) return null;
+  if (!items.length && !issued && !listErr) return null;
   return (
     <section aria-labelledby="sec-pending" className="inv-pending" data-testid="pending-invitations">
       <h3 id="sec-pending" className="sec-subtitle">{t(lang, 'admPendingTitle')}</h3>
-      <ErrorBox text={err} />
+      <ErrorBox text={listErr} />
+      <ErrorBox text={dialogOpen ? null : err} />
       <ul className="inv-list">
         {items.map((i) => (
           <li key={i.id} className="inv-item">

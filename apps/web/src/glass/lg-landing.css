@@ -30,6 +30,8 @@
     position: fixed;
     inset: auto var(--space-3) calc(env(safe-area-inset-bottom, 0rem) + var(--space-3));
     z-index: var(--z-sticky);
+    /* The insets set the width (the hero's width:100% for phone buttons made it 1.5rem wider than the screen). */
+    width: auto;
     min-height: 3.25rem;
     box-shadow: var(--glass-rim), var(--glass-shadow);
   }

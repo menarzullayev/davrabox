@@ -15,7 +15,7 @@ export const helpUz = {
   hpFaqTitle: 'Ko‘p beriladigan savollar',
   hpContactTitle: 'Javob topmadingizmi?',
   hpContactText: 'Yordamchi botdan so‘rang yoki bizga yozing. Tashkilot hisobidan foydalansangiz, avval administratoringizga murojaat qiling.',
-  hpContactMail: 'hello@davrabox.uz manziliga yozish',
+  hpContactMail: '{email} manziliga yozish',
   hpStep: '{n}-qadam',
 
   asOpen: 'Yordamchidan so‘rash',

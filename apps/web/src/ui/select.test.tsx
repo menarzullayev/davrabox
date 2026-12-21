@@ -68,6 +68,17 @@ describe('Select (custom dropdown)', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('Tab closes the list and puts focus back on the trigger, so the default Tab moves on from there', () => {
+    render(<Demo />);
+    const trigger = screen.getByTestId('role');
+    fireEvent.click(trigger);
+    const list = screen.getByRole('listbox');
+    const ev = fireEvent.keyDown(list, { key: 'Tab' });
+    expect(ev).toBe(true); // not prevented
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('works from the keyboard: arrows skip a disabled option, Enter chooses, Escape closes without choosing', () => {
     const onChange = vi.fn();
     render(<Demo onChange={onChange} />);

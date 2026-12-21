@@ -53,4 +53,6 @@ export const chkEn: Record<keyof typeof chkUz, string> = {
   chkErrFrames: 'The pictures were not accepted. Start again.',
   chkErrNetwork: 'Checking in from a computer works only on the office network. Connect to the office Wi-Fi or use your phone.',
   chkErrGeneric: 'Could not record this. Try again.',
+  chkErrWindow: 'Check-in is open from {start} to {end}. Try again then.',
+  chkErrWindowNoTime: 'Check-in is not open right now. Try again during your shift.',
 };

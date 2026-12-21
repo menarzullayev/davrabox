@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { tx } from '../home/text';
-import type { Lang } from '../i18n';
+import type { Key, Lang } from '../i18n';
 import { Button, IconButton, IconHelp, IconSend, IconX, Spinner, useEscapeLayer } from '../ui';
 import { AssistantApiError, assistantAsk, assistantStatus, loadConversationId, saveConversationId, type AnswerSource, type AssistantPage, type TokenSource } from './assistant-api';
 import { faqById, isConfident, searchHelp } from './content';
@@ -11,6 +11,14 @@ interface Message {
   text: string;
   source?: AnswerSource;
   related?: Array<{ id: string; q: string }>;
+  /** The greeting: its text is looked up at render time, so it follows a language change. */
+  intro?: boolean;
+}
+
+/** An error kept as a dictionary key (not text), so a language change re-renders it in the new language. */
+interface PanelError {
+  key: Key;
+  max?: number;
 }
 
 export interface AssistantPanelProps {
@@ -35,10 +43,12 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const seq = useRef(1);
-  const [messages, setMessages] = useState<Message[]>([{ id: 0, role: 'assistant', text: tx(lang, 'asIntro') }]);
+  const [messages, setMessages] = useState<Message[]>([{ id: 0, role: 'assistant', text: '', intro: true }]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PanelError | null>(null);
+  /** The server said the assistant is off: sending is pointless until the panel is opened again. */
+  const [disabled, setDisabled] = useState(false);
   const [mode, setMode] = useState<'llm' | 'faq' | null>(null);
   const [maxChars, setMaxChars] = useState(DEFAULT_MAX);
   const isTop = useEscapeLayer(true);
@@ -52,15 +62,15 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
         if (!live) return;
         setMode(s.enabled ? s.mode : null);
         setMaxChars(s.maxChars);
-        if (!s.enabled) setError(tx(lang, 'asErrDisabled'));
+        setDisabled(!s.enabled);
+        if (!s.enabled) setError({ key: 'asErrDisabled' });
       },
       () => undefined,
     );
     return () => {
       live = false;
     };
-    // lang is read once for the error text; the status itself does not depend on it.
-  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [token]);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -105,7 +115,7 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
   const send = async (e?: FormEvent) => {
     e?.preventDefault();
     const message = text.trim();
-    if (!message || busy || tooLong) return;
+    if (!message || busy || tooLong || disabled) return;
     setError(null);
     push({ role: 'user', text: message });
     setText('');
@@ -118,7 +128,8 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
       const code = err instanceof AssistantApiError ? err.code : '';
       // The question is given back to the box, so it can be sent again without retyping.
       setText((cur) => cur || message);
-      setError(tx(lang, code === 'rate_limited' ? 'asErrRate' : code === 'daily_limit' ? 'asErrDaily' : code === 'disabled' ? 'asErrDisabled' : code === 'too_long' ? 'asTooLong' : 'asErrGeneric', { max: maxChars }));
+      if (code === 'disabled') setDisabled(true);
+      setError({ key: code === 'rate_limited' ? 'asErrRate' : code === 'daily_limit' ? 'asErrDaily' : code === 'disabled' ? 'asErrDisabled' : code === 'too_long' ? 'asTooLong' : 'asErrGeneric', max: maxChars });
     } finally {
       setBusy(false);
       inputRef.current?.focus();
@@ -148,7 +159,7 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
         {messages.map((m) => (
           <div key={m.id} className={`as-msg as-msg--${m.role}`} data-source={m.source}>
             <span className="ln-sr">{tx(lang, m.role === 'user' ? 'asYou' : 'asBot')}: </span>
-            <p className="as-msg__text">{m.text}</p>
+            <p className="as-msg__text">{m.intro ? tx(lang, 'asIntro') : m.text}</p>
             {m.source === 'faq' ? <p className="as-msg__meta">{tx(lang, 'asSourceFaq')}</p> : m.source === 'llm' ? <p className="as-msg__meta">{tx(lang, 'asSourceLlm')}</p> : null}
             {m.related && m.related.length ? (
               <div className="as-chips" aria-label={tx(lang, 'asRelated')} role="group">
@@ -180,7 +191,7 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
       ) : null}
       {error ? (
         <p className="as-error" role="alert">
-          {error} <a href="/help">{tx(lang, 'asHelpPage')}</a>
+          {tx(lang, error.key, error.max === undefined ? undefined : { max: error.max })} <a href="/help">{tx(lang, 'asHelpPage')}</a>
         </p>
       ) : null}
       <form className="as-form" onSubmit={send}>
@@ -209,7 +220,7 @@ export default function AssistantPanel({ lang, page, token, onClose }: Assistant
             <IconHelp size={16} />
             {tx(lang, 'asHelpPage')}
           </a>
-          <Button type="submit" variant="primary" size="sm" icon={<IconSend size={16} />} disabled={!text.trim() || tooLong} loading={busy} data-testid="assistant-send">
+          <Button type="submit" variant="primary" size="sm" icon={<IconSend size={16} />} disabled={!text.trim() || tooLong || disabled} loading={busy} data-testid="assistant-send">
             {tx(lang, 'asSend')}
           </Button>
         </div>

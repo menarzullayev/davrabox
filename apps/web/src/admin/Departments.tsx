@@ -28,7 +28,7 @@ function RenameDialog({ dept, onClose, onSaved }: { dept: Department; onClose: (
   return (
     <Modal title={`${t(lang, 'admDeptRename')}: ${dept.name}`} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
-        <TextField label={t(lang, 'admDeptName')} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField label={t(lang, 'admDeptName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
@@ -101,8 +101,10 @@ export function Departments() {
   return (
     <section aria-labelledby="sec-depts">
       <h2 id="sec-depts" className="sec-title">{t(lang, 'admDepartments')}</h2>
-      <form onSubmit={(e) => void create(e)} className="row toolbar">
-        <input required maxLength={100} aria-label={t(lang, 'admDeptName')} placeholder={t(lang, 'admDeptName')} value={newName} onChange={(e) => setNewName(e.target.value)} />
+      <form onSubmit={(e) => void create(e)} className="row toolbar dept-create">
+        <div className="grow">
+          <TextField label={t(lang, 'admDeptName')} required maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} />
+        </div>
         <Button type="submit" variant="primary" loading={creating}>{t(lang, 'admDeptCreate')}</Button>
       </form>
       <Status text={notice} />

@@ -18,9 +18,10 @@ export function pauseCameraInBackground(track: unknown, doc: Document | undefine
   const t = track as BackgroundAwareTrack | undefined;
   if (!t || typeof t.handleAppVisibilityChanged !== 'function' || wrapped.has(t)) return () => undefined;
   wrapped.add(t);
-  const original = t.handleAppVisibilityChanged.bind(t);
+  const prior = t.handleAppVisibilityChanged;
+  const original = prior.bind(t);
   let pausedByUs = false;
-  t.handleAppVisibilityChanged = async () => {
+  const ours = async () => {
     await original();
     // The SDK switched the picture off: that only happens on phones, in the background.
     if (t.isInBackground && !t.isMuted && t.mediaStreamTrack && !t.mediaStreamTrack.enabled) {
@@ -28,6 +29,7 @@ export function pauseCameraInBackground(track: unknown, doc: Document | undefine
       await t.mute().catch((e: unknown) => console.warn('camera pause failed', e));
     }
   };
+  t.handleAppVisibilityChanged = ours;
   // The way back is watched here, not through the SDK: a muted camera has no <video>, and the SDK only listens for
   // visibility while its track is attached to one, so it would never hear that the page is visible again.
   const onVisibility = () => {
@@ -36,8 +38,11 @@ export function pauseCameraInBackground(track: unknown, doc: Document | undefine
     void t.unmute().catch((e: unknown) => console.warn('camera resume failed', e)); // re-acquires the camera the browser released
   };
   doc?.addEventListener('visibilitychange', onVisibility);
+  // Stopping undoes everything, so the same track published again is wrapped afresh (never twice).
   return () => {
     pausedByUs = false;
     doc?.removeEventListener('visibilitychange', onVisibility);
+    if (t.handleAppVisibilityChanged === ours) t.handleAppVisibilityChanged = prior;
+    wrapped.delete(t);
   };
 }

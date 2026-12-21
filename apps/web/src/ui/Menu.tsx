@@ -95,6 +95,9 @@ export function Menu({ items, align = 'start', trigger }: MenuProps) {
         focusAt(nextEnabled(items, 0, -1));
         return;
       case 'Tab':
+        // Focus the trigger first (no preventDefault): the browser's own Tab then moves on from it, not from the page end
+        // where focus would restart once the focused item is unmounted.
+        triggerRef.current?.focus();
         setOpen(false);
         return;
     }

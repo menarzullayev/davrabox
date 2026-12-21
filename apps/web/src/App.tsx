@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'oidc-client-ts';
 import { api, onSessionLost, type GuestMode } from './api';
 import { appErrorKey as errorKey } from './errors';
@@ -10,7 +10,6 @@ import { currentUser, freshToken, manager, signIn, takeRefusedUrlState, takeRetu
 import { HostWait, JoinNotice } from './settings/JoinRules';
 import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
 import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
-import { Call } from './Call';
 import { t, type Key } from './i18n';
 import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
 import { FRESH, keys } from './data/freshness';
@@ -39,6 +38,8 @@ const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromLocat
 
 // Loaded on demand so the home/call bundle does not grow for non-admins.
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
+// The call screen (and livekit-client with it) loads when a call starts, not with the home screen.
+const Call = lazy(() => import('./Call').then((m) => ({ default: m.Call })));
 export function App() {
   const { lang, theme, setLang: changeLang, setTheme: changeTheme } = usePrefs();
   const [user, setUser] = useState<User | null>(null);
@@ -129,9 +130,14 @@ export function App() {
   // An account without an organisation of its own is still fine once it has joined one by invitation (decision 94): the chosen
   // organisation (X-Org) then stands in for the token's.
   // Browser-kept choices (organisation, personal boards) belong to the account signed in now, not to the previous one.
-  bindOrgToUser(user?.profile.sub);
-  bindBoardsToUser(user?.profile.sub);
-  const orgless = needsOrganization(user?.access_token) && !activeOrg();
+  // Once per account, not on every render; before anything below reads the organisation or the boards in this same render.
+  const sub = user?.profile.sub;
+  useMemo(() => {
+    bindOrgToUser(sub);
+    bindBoardsToUser(sub);
+  }, [sub]);
+  const tokenNeedsOrg = useMemo(() => needsOrganization(user?.access_token), [user?.access_token]);
+  const orgless = tokenNeedsOrg && !activeOrg();
   const token = user && !orgless ? user.access_token : '';
   const scope = user?.profile.sub ?? '';
   // Admin-ness comes from the role the API reads from the database, not from the token (docs/adr/0004). Same key as the switcher.
@@ -239,9 +245,21 @@ export function App() {
 
   // One sign-in window (owner decision 2026-12-21): with nothing else to show (no meeting link, no notice), /app goes straight to
   // the identity provider's sign-in page instead of a screen of its own with a "Sign in" button in front of it.
+  // A tab that went through the guest flow (incl. one restored after a reload) stays off it: a guest who left the meeting,
+  // cancelled the device check or the waiting room gets the sign-in card, not the identity provider's page.
+  const guestUsed = useRef(false);
+  if (guestJoined || guestWaiting) guestUsed.current = true;
   const autoSignIn =
-    !loading && !user && !flow.restoring && !flow.hostWait && !flow.notice && !guestJoined && !guestWaiting && !pendingCode && !ended && !authNotice && !linkPrompt;
+    !loading && !user && !guestUsed.current && !flow.restoring && !flow.hostWait && !flow.notice && !guestJoined && !guestWaiting && !pendingCode && !ended && !authNotice && !linkPrompt;
   const autoSignInStarted = useRef(false);
+  // Back from the identity provider through the back-forward cache: the page comes back frozen on the spinner, so load it anew.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted && autoSignInStarted.current) location.reload();
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
   useEffect(() => {
     if (!autoSignIn || autoSignInStarted.current) return;
     autoSignInStarted.current = true;
@@ -272,7 +290,9 @@ export function App() {
   if (guestJoined) {
     return (
       <>
-        <Call join={guestJoined.result} code={guestJoined.code} guest initialMedia={guestJoined.media} getToken={guestGetToken} lang={lang} onLeave={(info) => { setGuestJoined(null); setEnded(info?.notice ?? null); }} />
+        <Suspense fallback={<LoadingScreen lang={lang} />}>
+          <Call join={guestJoined.result} code={guestJoined.code} guest initialMedia={guestJoined.media} getToken={guestGetToken} lang={lang} onLeave={(info) => { setGuestJoined(null); setEnded(info?.notice ?? null); }} />
+        </Suspense>
         {prompt}
       </>
     );
@@ -292,6 +312,8 @@ export function App() {
         onFailed={(e) => {
           // Say why (declined, removed, the meeting ended) on the screen the guest lands on, not a silent return.
           setAuthNotice(errorKey(e));
+          // Back to the guest form with the code still in it, so the guest can try again.
+          setPendingCode(guestWaiting.code);
           setGuestWaiting(null);
         }}
         onCancel={() => setGuestWaiting(null)}
@@ -310,6 +332,8 @@ export function App() {
         theme={theme}
         onTheme={changeTheme}
         onSignIn={() => {
+          // Marked first: clearing the notice must not start the automatic sign-in a second time.
+          autoSignInStarted.current = true;
           rememberReturnPath(location.pathname);
           setAuthNotice(null);
           void carryPasscode(pendingPwd).then((urlState) => signIn({ lang, urlState }).catch(() => setAuthNotice('authSignInFailed')));
@@ -323,6 +347,7 @@ export function App() {
           } catch {
             /* storage unavailable: the code is simply asked for again after sign-in */
           }
+          autoSignInStarted.current = true;
           rememberReturnPath(location.pathname);
           setAuthNotice(null);
           void carryPasscode(pendingPwd).then((urlState) => signIn({ lang, urlState }).catch(() => setAuthNotice('authSignInFailed')));
@@ -388,6 +413,7 @@ export function App() {
   if (joined) {
     return (
       <>
+        <Suspense fallback={<LoadingScreen lang={lang} />}>
         <Call
           join={joined.result}
           initialMedia={joined.media}
@@ -401,6 +427,7 @@ export function App() {
             void qc.invalidateQueries({ queryKey: keys.meetings(scope) });
           }}
         />
+        </Suspense>
         {prompt}
       </>
     );

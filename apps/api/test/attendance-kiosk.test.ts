@@ -562,6 +562,10 @@ describe('confirm: "is this you?"', () => {
     const second = await offer(d, a, b);
     faces.verify = () => ({ decision: 'accept', match: true, score: 0.9, liveness: { active: true, reasons: [] }, antiSpoof: { live: false, score: 0.1 }, reasons: [] });
     expect(await pick(d, second.r.body.confirmationId, a.empId, second.frames)).toMatchObject({ status: 422, body: { code: 'liveness_failed' } });
+    // An inactive liveness answer is refused on the pick exactly as identify refuses it, even with a matching face.
+    const third = await offer(d, a, b);
+    faces.verify = () => ({ decision: 'accept', match: true, score: 0.9, liveness: { active: false, reasons: ['frame1:pose_mismatch:left'] }, antiSpoof: { live: true, score: 0.9 }, reasons: [] });
+    expect(await pick(d, third.r.body.confirmationId, a.empId, third.frames)).toMatchObject({ status: 422, body: { code: 'liveness_failed' } });
     expect(await checkinRows(a.empId)).toHaveLength(0);
   });
   it('a person deactivated between the offer and the pick cannot be recorded; a revoked kiosk cannot confirm', async () => {

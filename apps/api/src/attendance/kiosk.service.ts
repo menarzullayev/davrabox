@@ -206,7 +206,8 @@ export class KioskService {
     } catch {
       throw refuse(503, 'face_unavailable');
     }
-    if (res.decision !== 'accept' || res.antiSpoof?.live === false) {
+    // The same rule as identify: an inactive liveness answer is a spoof even when the face matches.
+    if (res.decision !== 'accept' || res.antiSpoof?.live === false || !res.liveness.active) {
       throw refuse(422, res.reasons.some((r) => /:(no_face|many_faces|low_quality)$/.test(r)) || res.reasons.includes('invalid_input') ? 'face_quality' : !res.match ? 'face_mismatch' : 'liveness_failed');
     }
     return this.record(k, i.employeeId, gate.kind, bytes[Math.max(0, gate.items.indexOf('front'))]!, res.score, res.liveness.active, meta.ip, now, store, keys);
@@ -232,7 +233,7 @@ export class KioskService {
         const zone = (await c.query('SELECT lat, lng FROM attendance_zones WHERE id = $1', [k.zoneId])).rows[0];
         if (!zone) throw refuse(409, 'zone_missing');
         const around = await planAround(c, { id: employeeId, scheduleId: e.schedule_id, departmentId: e.department_id }, now);
-        if (arrivalOutsideWindow(kind, now, around)) throw refuse(403, 'outside_checkin_window');
+        if (arrivalOutsideWindow(kind, now, around)) throw refuse(403, 'outside_checkin_window', { start: around.plan!.start!.toISOString(), end: around.plan!.end!.toISOString(), beforeMin: around.settings.checkinBeforeMin, afterMin: around.settings.checkinAfterMin });
         const scheduleStatus = statusForPlan(kind, now, around.plan);
         await c.query(
           `INSERT INTO attendance_checkins (id, org_id, employee_id, kind, at, lat, lng, accuracy_m, zone_id, distance_m, outside_zone, face_score, liveness_ok,

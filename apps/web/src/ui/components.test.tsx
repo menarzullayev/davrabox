@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ActionBar, Alert, Button, Form, LanguageMenu, Stack, Dialog, IconButton, Menu, Switch, Tabs, TextField, Tooltip, IconMic } from '.';
+import { ActionBar, Alert, ToastProvider, useToast, type ToastInput, Button, Form, LanguageMenu, Stack, Dialog, IconButton, Menu, Switch, Tabs, TextField, Tooltip, IconMic } from '.';
 
 afterEach(cleanup);
 
@@ -59,7 +59,7 @@ describe('Tooltip', () => {
     render(<Tooltip content="Mute microphone"><button>Mic</button></Tooltip>);
     const btn = screen.getByRole('button', { name: 'Mic' });
     expect(screen.queryByRole('tooltip')).toBeNull();
-    fireEvent.focus(btn);
+    act(() => btn.focus());
     const tip = screen.getByRole('tooltip');
     expect(btn.getAttribute('aria-describedby')).toBe(tip.id);
     fireEvent.keyDown(btn, { key: 'Escape' });
@@ -71,7 +71,7 @@ describe('Tooltip', () => {
       return this.getAttribute('role') === 'tooltip' ? ({ left: 300, right: innerWidth + 40, top: 0, bottom: 20, width: 0, height: 20, x: 300, y: 0, toJSON: () => ({}) } as DOMRect) : new DOMRect();
     });
     render(<Tooltip content="A long label near the edge"><button>Edge</button></Tooltip>);
-    fireEvent.focus(screen.getByRole('button'));
+    act(() => screen.getByRole('button').focus());
     const tip = screen.getByRole('tooltip');
     expect(tip.style.transform).toBe("translateX(calc(-50% - 48px))"); // innerWidth + 40 - (innerWidth - 8)
     spy.mockRestore();
@@ -79,9 +79,20 @@ describe('Tooltip', () => {
   it('closes on blur', () => {
     render(<Tooltip content="Hi"><button>X</button></Tooltip>);
     const btn = screen.getByRole('button');
-    fireEvent.focus(btn);
-    fireEvent.blur(btn);
+    act(() => btn.focus());
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    act(() => btn.blur());
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+  it('does not open on focus that comes from a press (a tap on a phone)', () => {
+    render(<Tooltip content="Hi"><button>X</button></Tooltip>);
+    const btn = screen.getByRole('button');
+    fireEvent.pointerDown(btn);
+    fireEvent.focus(btn);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.blur(btn);
+    fireEvent.focus(btn); // keyboard focus later still opens it
+    expect(screen.getByRole('tooltip')).toBeTruthy();
   });
 });
 
@@ -116,6 +127,16 @@ describe('Menu keyboard handling', () => {
     expect(document.activeElement).toBe(items[0]);
     fireEvent.keyDown(items[0]!, { key: 'End' });
     expect(document.activeElement).toBe(items[2]);
+  });
+  it('Tab closes the menu and moves focus to the trigger without preventing the default Tab', async () => {
+    setup();
+    const trigger = screen.getByRole('button', { name: 'Actions' });
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    await screen.findByRole('menu');
+    await raf();
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'Tab' })).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
   it('ArrowUp opens on the last item; Escape closes and returns focus to the trigger', async () => {
     setup();
@@ -228,8 +249,17 @@ describe('Dialog', () => {
     render(<Dialog open onClose={onClose} title="T" closeLabel="Close"><span>inside</span></Dialog>);
     fireEvent.click(screen.getByText('inside', { exact: true }));
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.click(document.querySelector('dialog')!);
+    const dlg = document.querySelector('dialog')!;
+    fireEvent.pointerDown(dlg);
+    fireEvent.click(dlg);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  it('a drag that starts inside and ends on the backdrop does not close it', () => {
+    const onClose = vi.fn();
+    render(<Dialog open onClose={onClose} title="T" closeLabel="Close"><span>inside</span></Dialog>);
+    fireEvent.pointerDown(screen.getByText('inside', { exact: true }));
+    fireEvent.click(document.querySelector('dialog')!);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
@@ -294,5 +324,24 @@ describe('LanguageMenu', () => {
     expect(items.map((i) => i.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
     fireEvent.click(items[2]!);
     expect(onLang).toHaveBeenCalledWith('ru');
+  });
+});
+
+describe('Toasts', () => {
+  it('a new toast does not restart the timers of the ones already shown', () => {
+    vi.useFakeTimers();
+    let push: (t: ToastInput) => void = () => undefined;
+    const Grab = () => {
+      push = useToast();
+      return null;
+    };
+    render(<ToastProvider dismissLabel="Dismiss" regionLabel="Notices"><Grab /></ToastProvider>);
+    act(() => push({ tone: 'info', title: 'First', duration: 1000 }));
+    act(() => vi.advanceTimersByTime(600));
+    act(() => push({ tone: 'info', title: 'Second', duration: 5000 }));
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByText('First')).toBeNull();
+    expect(screen.getByText('Second')).toBeTruthy();
+    vi.useRealTimers();
   });
 });

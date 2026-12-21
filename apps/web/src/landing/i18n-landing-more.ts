@@ -21,7 +21,7 @@ export const lnMoreUz = {
   lnPriceLead: 'Sinovni hoziroq boshlang. Business va Enterprise shartlarini tashkilotingiz bilan birga kelishamiz.',
   lnPriceTrialName: 'Bepul sinov',
   lnPriceTrialPrice: 'Bepul',
-  lnPriceTrialNote: '7 kun, to‘lov kartasisiz',
+  lnPriceTrialNote: '7 kun, bank kartasi kerak emas',
   lnPriceTrial1: '10 tagacha ishtirokchi va hisob',
   lnPriceTrial2: 'Har bir uchrashuv 30 daqiqagacha',
   lnPriceTrial3: 'Kutish xonasi, chat va fayllar (25 MB gacha)',

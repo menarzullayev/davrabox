@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { t, type Lang } from '../i18n';
 import { setPref, usePrefs } from '../prefs';
 import { AppearanceControls } from '../home/AppearanceControls';
@@ -9,17 +9,27 @@ import { TERMS_TEXT } from './legal-terms';
 import type { LegalDoc } from './legal-types';
 import './privacy.css';
 
-
 export type LegalKind = 'privacy' | 'terms';
+
+function cameFromHere(): boolean {
+  if (!document.referrer) return false;
+  try {
+    return new URL(document.referrer).origin === location.origin;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * A static, accessible page for the privacy notice or the terms. No sign-in, no backend call. The text lives in legal-privacy.ts / legal-terms.ts.
  */
 export function PrivacyPage({ kind, initialLang }: { kind: LegalKind; initialLang?: Lang }) {
   // `initialLang` (tests, previews) is a starting value for this visit only: nothing is saved by it.
-  useMemo(() => {
+  // A lazy initializer runs once, before usePrefs below reads the value (useMemo is only a cache and may re-run or be dropped).
+  useState(() => {
     if (initialLang) setPref('lang', initialLang, { persist: false });
-  }, [initialLang]);
+    return null;
+  });
   const prefs = usePrefs();
   const lang: Lang = prefs.lang;
   const doc: LegalDoc = (kind === 'privacy' ? PRIVACY_TEXT : TERMS_TEXT)[lang];
@@ -29,9 +39,12 @@ export function PrivacyPage({ kind, initialLang }: { kind: LegalKind; initialLan
   }, [lang, doc.title]);
 
 
-  /** Back to where the person came from; a page opened directly (no history) goes to the application. */
+  /**
+   * Back to where the person came from, but only when that was a page of this site: history.length also counts other
+   * sites and the new-tab page, so a link from elsewhere (or a page opened directly) goes to the application instead.
+   */
   const goBack = () => {
-    if (history.length > 1) history.back();
+    if (cameFromHere() && history.length > 1) history.back();
     else location.assign('/app');
   };
 

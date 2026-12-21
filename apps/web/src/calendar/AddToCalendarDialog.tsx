@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, type Meeting } from '../api';
 import { t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, Button, DateTimePicker, Dialog, Select, Spinner, TextField } from '../ui';
@@ -51,27 +51,33 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
 
   const code = meeting?.code;
   const scheduledAt = meeting?.scheduled_at ?? null;
+  /** Each status load takes a number; a reply to an older load (or after close) is ignored. */
+  const loadSeq = useRef(0);
 
-  useEffect(() => {
-    if (!code) return;
-    let alive = true;
+  const loadStatus = () => {
+    const seq = ++loadSeq.current;
     setStatus(null);
     setLoadFailed(false);
-    setErrKey(null);
-    setEventUrl(null);
-    setAttendees('');
-    setStart(toLocalInput(defaultStart(scheduledAt, now ?? new Date())));
     api
       .status(token)
       .then((s) => {
-        if (!alive) return;
+        if (seq !== loadSeq.current) return;
         setStatus(s);
         const pick = s.find((p) => p.connected) ?? s.find((p) => p.configured);
         if (pick) setProvider(pick.provider);
       })
-      .catch(() => alive && setLoadFailed(true));
+      .catch(() => seq === loadSeq.current && setLoadFailed(true));
+  };
+
+  useEffect(() => {
+    if (!code) return;
+    setErrKey(null);
+    setEventUrl(null);
+    setAttendees('');
+    setStart(toLocalInput(defaultStart(scheduledAt, now ?? new Date())));
+    loadStatus();
     return () => {
-      alive = false;
+      loadSeq.current++;
     };
     // `now` and `api` are injected for tests and stable in the app; reloading on them would reset the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,7 +117,7 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
     e.preventDefault();
     if (busy || !code) return;
     setErrKey(null);
-    const built = buildEventBody(provider, start, minutes, attendees);
+    const built = buildEventBody(provider, start, minutes, attendees, now ?? new Date());
     if (!built.ok) {
       setErrKey(built.error);
       return;
@@ -119,8 +125,10 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
     setBusy(true);
     try {
       const r = await api.createEvent(token, code, built.body);
-      setEventUrl(typeof r.eventUrl === 'string' && r.eventUrl.startsWith('https://') ? r.eventUrl : null);
-      if (!r.eventUrl) setErrKey('calFailed');
+      // A missing or non-https link is a failure too: leaving Create enabled with no message would invite a duplicate event.
+      const url = isHttpsUrl(r.eventUrl) ? r.eventUrl : null;
+      setEventUrl(url);
+      if (!url) setErrKey('calFailed');
     } catch (err) {
       const key = calendarErrorKey(err instanceof ApiError ? err.status : 0);
       setErrKey(key);
@@ -162,7 +170,12 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
         ) : null}
 
         {loadFailed ? (
-          <Alert tone="danger">{tx(lang, 'calFailed')}</Alert>
+          <div className="cal__connect" data-testid="cal-load-failed">
+            <Alert tone="danger">{tx(lang, 'calLoadFailed')}</Alert>
+            <Button variant="ghost" size="sm" data-testid="cal-retry" onClick={() => loadStatus()}>
+              {tx(lang, 'calRetry')}
+            </Button>
+          </div>
         ) : status === null ? (
           <p className="cal__loading" role="status">
             <Spinner /> {tx(lang, 'calLoading')}

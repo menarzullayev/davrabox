@@ -57,6 +57,11 @@ describe('buildEventBody', () => {
     expect(ok.ok && ok.body.attendees).toEqual(['a@x.com']);
     expect(buildEventBody('microsoft', '2026-12-01T10:00', 30, 'nope')).toEqual({ ok: false, error: 'calBadAttendees' });
   });
+  it('with a clock, refuses a start more than 5 minutes in the past', () => {
+    const now = new Date(2026, 11, 1, 10, 0);
+    expect(buildEventBody('google', '2026-12-01T09:54', 30, '', now)).toEqual({ ok: false, error: 'calBadTime' });
+    expect(buildEventBody('google', '2026-12-01T09:56', 30, '', now).ok).toBe(true);
+  });
   it('refuses a missing time and durations outside 5 minutes to 12 hours', () => {
     expect(buildEventBody('google', '', 60, '')).toEqual({ ok: false, error: 'calBadTime' });
     expect(buildEventBody('google', '2026-12-01T10:00', 0, '')).toEqual({ ok: false, error: 'calBadTime' });

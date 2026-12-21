@@ -41,6 +41,7 @@ export const profileEn: Record<ProfileKey, string> = {
   pfSave: 'Save',
   pfSaved: 'Profile saved',
   pfSaveFailed: 'Could not save. Please try again.',
+  pfTimeZoneBad: 'Unknown time zone. Pick one from the list.',
   pfPhoneBad: 'The phone number is not valid.',
   pfSecurity: 'Security',
   pfPassword: 'Password',

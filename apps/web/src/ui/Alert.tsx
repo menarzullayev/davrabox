@@ -55,7 +55,9 @@ export function useToast(): (t: ToastInput) => void {
   return push;
 }
 
-function ToastView({ item, dismissLabel, onClose }: { item: ToastItem; dismissLabel: string; onClose: () => void }) {
+function ToastView({ item, dismissLabel, onDismiss }: { item: ToastItem; dismissLabel: string; onDismiss: (id: number) => void }) {
+  // Stable per toast: a new push must not restart the other toasts' timers.
+  const onClose = useCallback(() => onDismiss(item.id), [onDismiss, item.id]);
   const duration = item.duration ?? (item.tone === 'danger' ? 0 : 6000);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -77,13 +79,14 @@ export function ToastProvider({ children, dismissLabel, regionLabel }: { childre
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
   const push = useCallback((t: ToastInput) => setItems((xs) => [...xs.slice(-3), { ...t, id: ++seq.current }]), []);
+  const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
   const value = useMemo(() => push, [push]);
   return (
     <ToastContext.Provider value={value}>
       {children}
       <div className="dx-toasts" role="region" aria-label={regionLabel} aria-live="polite">
         {items.map((it) => (
-          <ToastView key={it.id} item={it} dismissLabel={dismissLabel} onClose={() => setItems((xs) => xs.filter((x) => x.id !== it.id))} />
+          <ToastView key={it.id} item={it} dismissLabel={dismissLabel} onDismiss={dismiss} />
         ))}
       </div>
     </ToastContext.Provider>

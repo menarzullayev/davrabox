@@ -30,8 +30,8 @@ const mailto = (lang: Lang, plan: string) => `mailto:${CONTACT_EMAIL}?subject=${
 export function Pricing({ lang }: Props) {
   const plans = [
     { id: 'trial', name: tx(lang, 'lnPriceTrialName'), price: tx(lang, 'lnPriceTrialPrice'), note: tx(lang, 'lnPriceTrialNote'), items: [1, 2, 3, 4, 5].map((n) => tx(lang, `lnPriceTrial${n}` as Key)), cta: <ButtonLink href="/app/signup" variant="primary">{tx(lang, 'lnStartFree')}</ButtonLink> },
-    { id: 'business', name: tx(lang, 'lnPriceBizName'), price: tx(lang, 'lnPriceAgreed'), note: tx(lang, 'lnPriceBizNote'), items: [1, 2, 3, 4, 5].map((n) => tx(lang, `lnPriceBiz${n}` as Key)), cta: <ButtonLink href={mailto(lang, 'Business')} variant="secondary">{tx(lang, 'lnPriceContact')}</ButtonLink> },
-    { id: 'enterprise', name: tx(lang, 'lnPriceEntName'), price: tx(lang, 'lnPriceAgreed'), note: tx(lang, 'lnPriceEntNote'), items: [1, 2, 3, 4, 5].map((n) => tx(lang, `lnPriceEnt${n}` as Key)), cta: <ButtonLink href={mailto(lang, 'Enterprise')} variant="secondary">{tx(lang, 'lnPriceContact')}</ButtonLink> },
+    { id: 'business', name: tx(lang, 'lnPriceBizName'), price: tx(lang, 'lnPriceAgreed'), note: tx(lang, 'lnPriceBizNote'), items: [1, 2, 3, 4, 5].map((n) => tx(lang, `lnPriceBiz${n}` as Key)), cta: <ButtonLink href={mailto(lang, tx(lang, 'lnPriceBizName'))} variant="secondary">{tx(lang, 'lnPriceContact')}</ButtonLink> },
+    { id: 'enterprise', name: tx(lang, 'lnPriceEntName'), price: tx(lang, 'lnPriceAgreed'), note: tx(lang, 'lnPriceEntNote'), items: [1, 2, 3, 4, 5].map((n) => tx(lang, `lnPriceEnt${n}` as Key)), cta: <ButtonLink href={mailto(lang, tx(lang, 'lnPriceEntName'))} variant="secondary">{tx(lang, 'lnPriceContact')}</ButtonLink> },
   ];
   return (
     <section className="ln-section" id="pricing" aria-labelledby="ln-price-h">

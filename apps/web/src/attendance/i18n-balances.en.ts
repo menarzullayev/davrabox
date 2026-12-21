@@ -38,7 +38,6 @@ export const balEn: Record<keyof typeof balUz, string> = {
   balCapUnlimited: 'Unlimited',
   balRuleSave: 'Save rule',
   balRuleBad: 'Quota and cap: 0 to 366, at most two decimals.',
-  balAdjustTitle: 'Manual adjustment',
   balAdjustDays: 'Days (+ or −)',
   balAdjustNote: 'Note (required)',
   balAdjustSave: 'Save adjustment',
@@ -47,5 +46,4 @@ export const balEn: Record<keyof typeof balUz, string> = {
   balHiredOn: 'Hiring date',
   balHiredOnSave: 'Save date',
   balType: 'Leave type',
-  balPickEmployee: 'Pick an employee',
 };

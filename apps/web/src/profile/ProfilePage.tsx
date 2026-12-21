@@ -177,19 +177,31 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || !phoneOk || !tzOk) return;
+    // Only what the person changed is sent (the API takes a partial body): an untouched department or time zone is never
+    // rewritten with what this form happened to load, e.g. after an admin moved the person meanwhile.
+    const next: Parameters<ProfileApi['save']>[0] = {
+      jobTitle: title.trim() || null,
+      departmentId: dep || null,
+      phone: phone.trim() || null,
+      timeZone: tz,
+      dateFormat: (df || null) as 'dmy' | 'mdy' | 'ymd' | null,
+      timeFormat: tf as '24h' | '12h',
+    };
+    const loaded: typeof next = {
+      jobTitle: profile.jobTitle?.trim() || null,
+      departmentId: profile.departmentId ?? null,
+      phone: profile.phone?.trim() || null,
+      timeZone: profile.timeZone ?? deviceTimeZone(),
+      dateFormat: profile.dateFormat ?? null,
+      timeFormat: profile.timeFormat ?? '24h',
+    };
+    const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => loaded[k as keyof typeof next] !== v)) as typeof next;
     setBusy(true);
     setErr(null);
     try {
-      await onSave({
-        jobTitle: title.trim() || null,
-        departmentId: dep || null,
-        phone: phone.trim() || null,
-        timeZone: tz,
-        dateFormat: (df || null) as 'dmy' | 'mdy' | 'ymd' | null,
-        timeFormat: tf as '24h' | '12h',
-      });
-    } catch {
-      setErr(tx(lang, 'pfSaveFailed'));
+      await onSave(patch);
+    } catch (x) {
+      setErr(tx(lang, x instanceof ApiError && x.code === 'invalid_time_zone' ? 'pfTimeZoneBad' : 'pfSaveFailed'));
     } finally {
       setBusy(false);
     }
@@ -212,7 +224,7 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
           ))}
         </Select>
         <TextField label={tx(lang, 'pfPhone')} type="tel" autoComplete="tel" maxLength={24} hint={tx(lang, 'pfPhoneHint')} error={phoneOk ? undefined : tx(lang, 'pfPhoneBad')} value={phone} onChange={(e) => setPhone(e.target.value)} data-testid="pf-phone" />
-        <Combobox label={tx(lang, 'pfTimeZone')} options={all} value={tz} onChange={(e) => setTz(e.target.value)} error={tzOk ? undefined : tx(lang, 'pfSaveFailed')} data-testid="pf-tz" />
+        <Combobox label={tx(lang, 'pfTimeZone')} options={all} value={tz} onChange={(e) => setTz(e.target.value)} error={tzOk ? undefined : tx(lang, 'pfTimeZoneBad')} data-testid="pf-tz" />
         <Select label={tx(lang, 'pfDateFormat')} value={df} onChange={(e) => setDf(e.target.value)} data-testid="pf-date-format">
           <option value="">{`${tx(lang, 'pfDateAuto')} (${dateTimeText(now, lang, { timeZone: null, dateFormat: null, timeFormat: '24h' }).split(',')[0]})`}</option>
           <option value="dmy">{dateTimeText(now, lang, { timeZone: null, dateFormat: 'dmy', timeFormat: '24h' }).split(',')[0]}</option>

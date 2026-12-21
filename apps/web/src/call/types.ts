@@ -3,6 +3,8 @@ import type { Reaction } from '../signals';
 /** What the presentational call UI knows about one participant. LiveKit objects never cross this boundary. */
 export interface ParticipantView {
   id: string;
+  /** The LiveKit session id: changes when the same identity rejoins, so live media is rebuilt for the new connection. */
+  sid?: string;
   name: string;
   local: boolean;
   speaking: boolean;

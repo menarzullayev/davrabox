@@ -96,6 +96,17 @@ describe('CheckInPanel', () => {
     await press(/I have arrived/);
     expect((await screen.findByRole('alert')).textContent).toMatch(/about 420 m/);
   });
+  it('outside the check-in window says when it opens, in office time', async () => {
+    // Shift 09:00–18:00 Tashkent (04:00–13:00 UTC), 30 minutes allowed either side.
+    setup({ checkin: async () => Promise.reject(new ApiError(403, '', 'outside_checkin_window', { code: 'outside_checkin_window', start: '2026-12-21T04:00:00Z', end: '2026-12-21T13:00:00Z', beforeMin: 30, afterMin: 30 })) });
+    await press(/I have arrived/);
+    expect((await screen.findByRole('alert')).textContent).toBe('Check-in is open from 08:30 to 18:30. Try again then.');
+    expect(refusalText('uz', new ApiError(403, '', 'outside_checkin_window', { code: 'outside_checkin_window' }))).toMatch(/belgilash vaqti emas/);
+  });
+  it('event times are shown in the office time zone', async () => {
+    setup({ me: emp({ today: { date: 'd', events: [{ id: '1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'on_time', outsideZone: false }], workday: null }, next: 'out' }) });
+    expect(await screen.findByText(/Arrived 09:05/)).toBeTruthy();
+  });
   it('an unknown refusal and a rate limit still say something useful', () => {
     expect(refusalText('en', new ApiError(500, 'boom'))).toMatch(/Try again/);
     expect(refusalText('en', new ApiError(429, 'x'))).toMatch(/Too many attempts/);
