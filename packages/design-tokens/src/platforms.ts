@@ -63,6 +63,8 @@ ${selector} .dx-kc-signup { border-top: 1px solid ${c.border}; }
 ${selector} .dx-kc-signup__ask { color: ${c.text}; }
 ${selector} .dx-kc-signup__hint, ${selector} a.dx-kc-home { color: ${c.textMuted}; }
 ${selector} a.dx-kc-home:hover { color: ${c.text}; }
+${selector} .pf-v5-c-form__actions > a.pf-m-secondary, ${selector} .dx-kc-lead { color: ${c.textMuted}; }
+${selector} .pf-v5-c-form__actions > a.pf-m-secondary:hover { color: ${c.text}; }
 ${selector} #kc-social-providers a.dx-kc-social:hover { border-color: ${c.accent}; background: ${c.accentSoft}; }
 ${selector} #kc-social-providers a.dx-kc-social:focus-visible { outline: 2px solid ${c.focusRing}; outline-offset: 2px; }
 ${selector} .pf-v5-c-check__input { accent-color: ${c.accent}; }
@@ -124,6 +126,19 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 .dx-kc-signup__ask a { font-weight: 600; }
 .dx-kc-signup__hint { margin: 0.375rem 0 0; font-size: 0.8125rem; line-height: 1.4; }
 a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font-size: 0.875rem; text-decoration: none; }
+/* Buttons under a form (reset password, new password, verify email): full width like the fields, one small gap between them,
+   and "Back to sign in" as a quiet text link instead of a second outlined button. */
+.pf-v5-c-form__actions { display: flex; flex-direction: column; gap: 0.5rem; }
+.pf-v5-c-form__actions > .pf-v5-c-button { margin: 0; width: 100%; }
+.pf-v5-c-form__actions > a.pf-v5-c-button.pf-m-secondary { min-height: 0; padding: 0.25rem; border: 0; background: none; font-size: 0.875rem; font-weight: 500; }
+.pf-v5-c-form__actions > a.pf-v5-c-button.pf-m-secondary::after { display: none; }
+/* The instruction under the reset form ("we will send you a link") reads first: it moves above the field as a short lead. */
+.pf-v5-c-login__main-body:has(> #kc-reset-password-form) { display: flex; flex-direction: column; }
+.pf-v5-c-login__main-body > #kc-reset-password-form ~ #kc-info { order: -1; margin: 0 0 1rem; padding: 0; font-size: 0.9375rem; line-height: 1.5; }
+.pf-v5-c-login__main-body > #kc-reset-password-form ~ #kc-info #kc-info-wrapper { padding: 0; }
+/* Messages (an email was sent, a link expired) as a compact note in the card instead of a tall banner. */
+.pf-v5-c-login__main-body .pf-v5-c-alert { margin-block-end: 1rem; padding: 0.75rem 1rem; border-radius: 10px; }
+.dx-kc-lead { margin: 0 0 1rem; font-size: 0.9375rem; line-height: 1.5; }
 #kc-social-providers a.dx-kc-social svg { flex: none; width: 1.25rem; height: 1.25rem; fill: currentColor; }
 .pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 2rem 0; }
 /* "Forgot password?" sits on the password label's row, at its end, so an error message appears straight under the field it is about. */
