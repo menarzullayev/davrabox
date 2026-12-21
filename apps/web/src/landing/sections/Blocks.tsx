@@ -1,6 +1,7 @@
 import { tx } from '../../home/text';
 import type { Key, Lang } from '../../i18n';
 import { IconCamera, IconCheck, IconClock, type IconComponent } from '../../ui';
+import { KioskVignette, SecurityVignette } from './Vignettes';
 
 interface Props {
   lang: Lang;
@@ -39,20 +40,23 @@ export function Modules({ lang }: Props) {
       </div>
       <ul className="ln-modules">
         {MODULES.map(({ id, icon: Icon, title, lead, items }) => (
-          <li key={id} className="ln-tile ln-module" data-testid={`module-${id}`}>
-            <span className="ln-tile__icon">
-              <Icon size={24} />
-            </span>
-            <h3 className="ln-module__title">{tx(lang, title)}</h3>
-            <p className="ln-tile__text">{tx(lang, lead)}</p>
-            <ul className="ln-plan__list">
-              {items.map((k) => (
-                <li key={k}>
-                  <IconCheck size={18} className="ln-plan__tick" />
-                  <span>{tx(lang, k)}</span>
-                </li>
-              ))}
-            </ul>
+          <li key={id} className="ln-tile ln-module" data-module={id} data-testid={`module-${id}`}>
+            <div className="ln-module__body">
+              <span className="ln-tile__icon">
+                <Icon size={24} />
+              </span>
+              <h3 className="ln-module__title">{tx(lang, title)}</h3>
+              <p className="ln-tile__text">{tx(lang, lead)}</p>
+              <ul className="ln-plan__list">
+                {items.map((k) => (
+                  <li key={k}>
+                    <IconCheck size={18} className="ln-plan__tick" />
+                    <span>{tx(lang, k)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="ln-module__art">{id === 'meet' ? <SecurityVignette lang={lang} /> : <KioskVignette lang={lang} />}</div>
           </li>
         ))}
       </ul>

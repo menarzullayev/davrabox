@@ -3,12 +3,15 @@ import { tx } from '../home/text';
 import { t } from '../i18n';
 import './landing.css';
 import './landing-more.css';
+import './landing-stitch.css';
 import { Modules } from './sections/Blocks';
 import { Footer } from './sections/Footer';
 import { Downloads, Pricing } from './sections/More';
 import { AssistantLauncher } from '../help/AssistantLauncher';
+import { Closing } from './sections/Closing';
 import { Header } from './sections/Header';
 import { Hero } from './sections/Hero';
+import { Security } from './sections/Security';
 import { applyLandingSeo } from './seo';
 import { usePrefs } from './usePrefs';
 
@@ -49,10 +52,12 @@ export default function Landing({ navigate = go }: LandingProps) {
       </a>
       <Header lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
       <main id="ln-main" className="ln-main" tabIndex={-1}>
-        <Hero lang={lang} theme={theme} navigate={navigate} />
+        <Hero lang={lang} navigate={navigate} />
+        <Security lang={lang} />
         <Modules lang={lang} />
         <Pricing lang={lang} />
         <Downloads lang={lang} />
+        <Closing lang={lang} />
       </main>
       <Footer lang={lang} />
       <AssistantLauncher lang={lang} page="landing" />

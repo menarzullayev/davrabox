@@ -1,6 +1,5 @@
 import { tx } from '../../home/text';
 import type { Lang } from '../../i18n';
-import { Logo } from '../../ui';
 import { REPO_URL } from '../menu';
 
 /** Contact address of the operator. TO CONFIRM before publication (see the PR description): it is the only mailto on the page. */
@@ -11,7 +10,7 @@ export function Footer({ lang }: { lang: Lang }) {
   return (
     <footer className="ln-footer">
       <div className="ln-footer__in">
-        <Logo height={26} />
+        <small className="ln-footer__rights">{tx(lang, 'lnFootRights')}</small>
         <ul className="ln-footer__links">
           <li>
             <a href="/help">{tx(lang, 'lnFootHelp')}</a>
@@ -32,7 +31,6 @@ export function Footer({ lang }: { lang: Lang }) {
             </a>
           </li>
         </ul>
-        <small className="ln-footer__rights">{tx(lang, 'lnFootRights')}</small>
       </div>
     </footer>
   );

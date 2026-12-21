@@ -21,7 +21,6 @@
   background: linear-gradient(var(--bg) 55%, transparent);
 }
 :root[data-style='liquid-glass'] .ln-header__in { width: 100%; min-height: 3.5rem; padding-inline: var(--space-2); }
-:root[data-style='liquid-glass'] .ln-shot { border-radius: var(--radius-xl); box-shadow: var(--glass-rim), var(--shadow-3); }
 
 @media (max-width: 639px) {
   :root[data-style='liquid-glass'] .ln-header__in { min-height: 3.25rem; }
