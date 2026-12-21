@@ -1,0 +1,16 @@
+/* The platform console (/app/platform). Tokens only (design-lint): no literal sizes. */
+@layer dx {
+  .sa { display: grid; gap: var(--space-5); padding: var(--space-6); max-width: 72rem; }
+  .sa__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+  .sa__title { margin: 0 0 var(--space-1); font-size: var(--text-xl); font-weight: var(--weight-semibold); }
+  .sa__sub { margin: var(--space-2) 0 0; font-size: var(--text-base); font-weight: var(--weight-semibold); }
+  .sa__facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
+  .sa__facts dt { color: var(--text-muted); }
+  .sa__facts dd { margin: 0; }
+  .sa__rename { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+  .sa__rename > :first-child { flex: 1 1 16rem; }
+  .sa__admins { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
+  .sa__confirm { flex-direction: row; flex-wrap: wrap; margin-top: var(--space-3); }
+  .sa-sr { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 40rem) { .sa { padding: var(--space-4); } }
+}

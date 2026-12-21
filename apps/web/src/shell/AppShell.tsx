@@ -11,6 +11,7 @@ import {
   IconChevronLeft,
   IconHelp,
   IconHome,
+  IconLayoutGrid,
   IconLogout,
   IconMore,
   IconPlus,
@@ -28,6 +29,7 @@ import { OrgSwitcherSlot } from './OrgSwitcher';
 import { openAssistant } from '../help/AssistantLauncher';
 import { onLinkClick, pathFor, type AppSection } from './nav';
 import { ButtonLink } from '../ui/ButtonLink';
+import { PLATFORM_PATH, PlatformOwner } from './platform-owner';
 
 /** Where the admin console puts its section list: inside the left panel, under "Admin" (owner decision 1). */
 export const ShellSlot = createContext<{ inShell: boolean; adminNav: HTMLElement | null }>({ inShell: false, adminNav: null });
@@ -40,7 +42,7 @@ export interface AppShellProps {
   onTheme: (v: ThemeChoice) => void;
   relay?: { value: boolean; onChange: (v: boolean) => void };
   /** The current section; 'admin' while the admin console is open. */
-  current: AppSection | 'admin';
+  current: AppSection | 'admin' | 'platform';
   isAdmin: boolean;
   /** The person has the HR (attendance) tab: an attendance employee, a department manager or an administrator. */
   hr?: boolean;
@@ -78,9 +80,9 @@ const ATTENDANCE: Item = { id: 'attendance', label: 'shAttendance', icon: IconCl
 const TABBAR: AppSection[] = ['home', 'meetings', 'settings'];
 
 /** The browser tab's title for a section: "<section> - SamMeet", the word the side panel uses for it. */
-export function sectionTitle(lang: Lang, current: AppSection | 'admin'): string {
+export function sectionTitle(lang: Lang, current: AppSection | 'admin' | 'platform'): string {
   const label: Key =
-    current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shAttendance' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome'));
+    current === 'platform' ? 'saNav' : current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shAttendance' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome'));
   return `${t(lang, label)} - SamMeet`;
 }
 
@@ -109,6 +111,7 @@ function NavLink({ href, label, icon: Icon, current, testId, onClick }: { href: 
  */
 export function AppShell(props: AppShellProps) {
   const { lang, current } = props;
+  const platform = useContext(PlatformOwner);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [more, setMore] = useState(false);
   // Settings has four tabs (Profile, Meeting, Devices, Appearance) and the Library two: the one panel item stays lit for each.
@@ -196,6 +199,11 @@ export function AppShell(props: AppShellProps) {
                     </a>
                   </li>
                 ) : null}
+                {platform ? (
+                  <li>
+                    <NavLink href={PLATFORM_PATH} label={t(lang, 'saNav')} icon={IconLayoutGrid} current={current === 'platform'} testId="platform-link" />
+                  </li>
+                ) : null}
                 <li>
                   <NavLink href="/help" label={t(lang, 'shHelp')} icon={IconHelp} current={false} testId="nav-help" />
                 </li>
@@ -258,6 +266,11 @@ export function AppShell(props: AppShellProps) {
             {props.isAdmin ? (
               <li>
                 <NavLink href="/app/admin" label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={current === 'admin'} testId="more-admin" onClick={() => setMore(false)} />
+              </li>
+            ) : null}
+            {platform ? (
+              <li>
+                <NavLink href={PLATFORM_PATH} label={t(lang, 'saNav')} icon={IconLayoutGrid} current={current === 'platform'} testId="more-platform" onClick={() => setMore(false)} />
               </li>
             ) : null}
             <li>

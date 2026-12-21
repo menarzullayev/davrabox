@@ -1,3 +1,4 @@
+import { PlatformOwner } from './shell/platform-owner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'oidc-client-ts';
@@ -40,7 +41,20 @@ const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromLocat
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
 // The call screen (and livekit-client with it) loads when a call starts, not with the home screen.
 const Call = lazy(() => import('./Call').then((m) => ({ default: m.Call })));
+// The platform console of the super admin: its own chunk, nobody else downloads it.
+const PlatformConsole = lazy(() => import('./superadmin/PlatformConsole').then((m) => ({ default: m.PlatformConsole })));
+
 export function App() {
+  // Whether this account is the platform administrator: every AppShell reads it to show the "Platform" link.
+  const [owner, setOwner] = useState(false);
+  return (
+    <PlatformOwner.Provider value={owner}>
+      <AppScreens onPlatformOwner={setOwner} />
+    </PlatformOwner.Provider>
+  );
+}
+
+function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => void }) {
   const { lang, theme, setLang: changeLang, setTheme: changeTheme } = usePrefs();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -144,6 +158,10 @@ export function App() {
   const orgsQ = useQuery({ queryKey: ['orgs'], queryFn: async () => (await api.orgs(await freshToken())).items, enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const isAdmin = isActiveOrgAdmin(orgsQ.data);
   const personal = isActivePersonal(orgsQ.data);
+  // Asked of every signed-in account; the API answers {owner:false} for all but PLATFORM_OWNER_SUBS (the console itself is guarded there).
+  const platformQ = useQuery({ queryKey: ['platform', 'me'], queryFn: async () => api.platformMe(await freshToken()), enabled: Boolean(token), ...FRESH.quiet, retry: false });
+  const platformOwner = platformQ.data?.owner === true;
+  useEffect(() => onPlatformOwner(platformOwner), [platformOwner, onPlatformOwner]);
   const settingsQ = useQuery({ queryKey: keys.settings(scope), queryFn: () => api.settings(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const guestMax: GuestMode = settingsQ.data?.guestPolicy ?? 'off';
 
@@ -400,6 +418,39 @@ export function App() {
           <Suspense fallback={<main className="center">{t(lang, 'admLoading')}</main>}>
             <AdminApp lang={lang} langPicker={langPicker} user={user} onSignOut={() => void manager.signoutRedirect()} />
           </Suspense>
+        </AppShell>
+        {prompt}
+      </ToastProvider>
+    );
+  }
+
+  if (route.kind === 'platform' && !joined && !waiting) {
+    return (
+      <ToastProvider dismissLabel={t(lang, 'uiDismiss')} regionLabel={t(lang, 'hToasts')}>
+        <AppShell
+          lang={lang}
+          onLang={changeLang}
+          theme={theme}
+          onTheme={changeTheme}
+          relay={{ value: relayMode, onChange: changeRelay }}
+          current="platform"
+          isAdmin={isAdmin}
+          who={displayName(user.profile)}
+          whoId={user.profile.sub}
+          onSignOut={() => void manager.signoutRedirect()}
+          onNew={() => navigate('/app#new')}
+        >
+          {platformQ.isPending ? (
+            <LoadingScreen lang={lang} />
+          ) : platformOwner ? (
+            <Suspense fallback={<LoadingScreen lang={lang} />}>
+              <PlatformConsole lang={lang} getToken={freshToken} />
+            </Suspense>
+          ) : (
+            <main className="center" id="main" data-testid="platform-denied">
+              <p>{t(lang, 'saNotAllowed')}</p>
+            </main>
+          )}
         </AppShell>
         {prompt}
       </ToastProvider>

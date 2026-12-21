@@ -54,7 +54,8 @@ export type MeetingStage = 'prejoin' | 'wait' | 'call';
 export type AppRoute =
   | { kind: 'page' }
   | { kind: 'meeting'; code: string; stage: MeetingStage }
-  | { kind: 'admin'; section: string; tab: string };
+  | { kind: 'admin'; section: string; tab: string }
+  | { kind: 'platform' };
 
 const MEETING_RE = /^\/app\/m\/(\d{11,12})(?:\/(wait|call))?$/;
 const ADMIN_RE = /^\/app\/admin(?:\/([a-z-]+))?(?:\/([a-z-]+))?$/;
@@ -65,6 +66,8 @@ export function parseAppRoute(pathname: string): AppRoute {
   if (m) return { kind: 'meeting', code: m[1]!, stage: m[2] === 'wait' ? 'wait' : m[2] === 'call' ? 'call' : 'prejoin' };
   const a = ADMIN_RE.exec(p);
   if (a) return { kind: 'admin', section: a[1] ?? '', tab: a[2] ?? '' };
+  // The platform console of the super admin (PLATFORM_OWNER_SUBS); the API refuses everybody else.
+  if (p === '/app/platform') return { kind: 'platform' };
   return { kind: 'page' };
 }
 

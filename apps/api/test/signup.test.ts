@@ -513,10 +513,17 @@ describe('POST /v1/onboarding/personal (an account without a workspace)', () => 
     expect(audit).toEqual([{ action: 'signup.personal', target: `${slug}:google` }]);
   });
 
-  it('the old /organization path (cached pages) opens a personal workspace too', async () => {
-    const r = await setup(person('socialold'), {}, freshIp(), 'organization');
-    expect(r.status).toBe(201);
-    expect((await owner.query('SELECT kind FROM organizations WHERE slug = $1', [r.body.slug])).rows[0].kind).toBe('personal');
+  it('self-serve organisation creation is gone: /v1/onboarding/organization answers 410 and creates nothing', async () => {
+    const before = await count('SELECT count(*) c FROM organizations');
+    const r = await setup(person('socialold'), { orgName: 'Acme' }, freshIp(), 'organization');
+    expect(r.status).toBe(410);
+    expect(r.body.code).toBe('gone');
+    expect(await count('SELECT count(*) c FROM organizations')).toBe(before);
+  });
+
+  it('the application role can no longer call create_trial_org', async () => {
+    const e = await pool.query('SELECT * FROM create_trial_org($1, $2, $3, $4, 7, 10, 30)', [`x-${sfx}`, 'X', `h-${sfx}`, 'ip']).catch((x: { code?: string }) => x);
+    expect((e as { code?: string }).code).toBe('42501');
   });
 
   it('the page language becomes the account language (Keycloak writes its emails in it)', async () => {

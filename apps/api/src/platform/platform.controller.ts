@@ -1,0 +1,99 @@
+import { Body, CanActivate, Controller, ExecutionContext, ForbiddenException, Get, Header, HttpCode, HttpException, Inject, Injectable, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { z } from 'zod';
+import { IdentityGuard } from '../auth/auth.guard.js';
+import type { Identity } from '../auth/jwt.js';
+import { weakPassword } from '../signup/password-rules.js';
+import { PlatformError, PlatformService } from './platform.service.js';
+
+export const PLATFORM = Symbol('PLATFORM');
+
+type Req = { user?: Identity };
+
+/**
+ * The platform administrator only: a verified token whose subject is listed in PLATFORM_OWNER_SUBS. The person's role in
+ * any organisation does not matter (an organisation admin is not a platform admin), and nothing comes from the client.
+ */
+@Injectable()
+export class PlatformGuard implements CanActivate {
+  constructor(@Inject(PLATFORM) private readonly svc: PlatformService) {}
+
+  canActivate(ctx: ExecutionContext): boolean {
+    const user = ctx.switchToHttp().getRequest<Req>().user;
+    if (!user?.sub || !this.svc.isOwner(user.sub)) throw new ForbiddenException('platform administrator only');
+    return true;
+  }
+}
+
+const noControl = (s: string) => !/[\u0000-\u001f\u007f]/.test(s);
+
+export const createOrgSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).refine(noControl),
+    adminName: z.string().trim().min(1).max(80).refine(noControl),
+    adminEmail: z.string().trim().max(254).pipe(z.email()),
+    adminPassword: z.string().min(12).max(128),
+    lang: z.enum(['uz', 'ru', 'en']).optional(),
+  })
+  .strict()
+  .refine((v) => v.adminPassword.toLowerCase() !== v.adminEmail.toLowerCase(), { path: ['adminPassword'] });
+
+export const updateOrgSchema = z
+  .object({ name: z.string().trim().min(2).max(120).refine(noControl).optional(), suspended: z.boolean().optional() })
+  .strict()
+  .refine((v) => v.name !== undefined || v.suspended !== undefined);
+
+function fail(e: unknown): never {
+  if (e instanceof PlatformError) throw new HttpException({ statusCode: e.status, code: e.code, message: e.message }, e.status);
+  throw e;
+}
+const invalid = (code = 'invalid_input', message = 'the form data is not valid'): never => {
+  throw new HttpException({ statusCode: 400, code, message }, 400);
+};
+
+/** The platform console: organisations are opened, renamed and suspended only here (owner decision 2026-12-22). */
+@Controller('v1/platform')
+@UseGuards(IdentityGuard)
+export class PlatformController {
+  constructor(@Inject(PLATFORM) private readonly svc: PlatformService) {}
+
+  /** Whether the signed-in person is the platform administrator (the app shows the console link only then). */
+  @Get('me')
+  @Header('Cache-Control', 'no-store')
+  me(@Req() req: Req) {
+    return { owner: Boolean(req.user?.sub && this.svc.isOwner(req.user.sub)) };
+  }
+
+  @Get('orgs')
+  @UseGuards(PlatformGuard)
+  @Header('Cache-Control', 'no-store')
+  async list() {
+    return { items: await this.svc.list() };
+  }
+
+  @Get('orgs/:id')
+  @UseGuards(PlatformGuard)
+  @Header('Cache-Control', 'no-store')
+  async detail(@Param('id') id: string) {
+    return this.svc.detail(id).catch(fail);
+  }
+
+  @Post('orgs')
+  @UseGuards(PlatformGuard)
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  async create(@Req() req: Req, @Body() body: unknown) {
+    const parsed = createOrgSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    if (weakPassword(parsed.data!.adminPassword)) invalid('weak_password', 'the password is too simple');
+    return this.svc.create(req.user!.sub, parsed.data!).catch(fail);
+  }
+
+  @Patch('orgs/:id')
+  @UseGuards(PlatformGuard)
+  @Header('Cache-Control', 'no-store')
+  async update(@Req() req: Req, @Param('id') id: string, @Body() body: unknown) {
+    const parsed = updateOrgSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    return this.svc.update(req.user!.sub, id, parsed.data!).catch(fail);
+  }
+}

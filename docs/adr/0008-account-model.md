@@ -1,0 +1,39 @@
+# 0008. Account model: personal accounts, organisations opened by the platform administrator
+
+Status: Accepted, 2026-12-22
+
+## Context
+Until now every sign-up opened a new organisation on a 7-day trial, and its first user became the organisation
+administrator. That made every visitor an "organisation" with an admin console, attendance and a seat count, although most
+people only want to hold a meeting. Real organisations (companies that also use the attendance module) need a vetted
+administrator, not a self-serve trial.
+
+## Decision
+- **Personal accounts.** Sign-up (`/app/signup`, `POST /v1/public/signup`, a first social sign-in) asks only for a name, an email
+  address and a password and opens a personal account. Internally it is a one-seat workspace: `organizations.kind = 'personal'`
+  (migration 049, `create_personal_workspace`). Its user has the `member` role, so the admin console and the attendance tab are
+  not shown. An account without any workspace gets one automatically and idempotently (`POST /v1/onboarding/personal`).
+- **Limits of a personal account** (`apps/api/src/signup/limits.ts`, `PERSONAL`): 25 participants and 60 minutes per meeting, no
+  end date. The licence row carries the caps and no `trial_ends_at`.
+- **Meetings are open to everyone in a personal account.** Anyone with the link or the code joins (through the waiting room by
+  default, or directly). "Only my organisation" is not offered there.
+- **Organisations are opened only by the platform administrator**, the account listed in `PLATFORM_OWNER_SUBS`. The console at
+  `/app/platform` (API `/v1/platform/orgs`, migration 050) lists organisations with member counts, opens one together with its
+  first administrator (name, login = email address for now, a temporary password that must be changed at the first sign-in),
+  renames and suspends it. Every change is audited in the organisation's own log. Self-serve organisation creation is gone:
+  `POST /v1/onboarding/organization` answers 410 and the application role may no longer call `create_trial_org`.
+- **Suspending an organisation** stops its members from signing in to it (`member_lookup` refuses, `user_membership` skips it)
+  and makes its meeting links unknown to guests. The data is kept; resuming restores access.
+- **Meeting visibility in an organisation.** A member chooses "Only my organisation" (`guest_mode = 'off'`) or "Everyone"
+  (`waiting_room` or `open`), within the organisation's guest policy. The API enforces it on the join path: a person outside
+  the organisation gets 403 `org_only` for an organisation-only meeting. A signed-in person from another workspace joins an
+  "everyone" meeting through the guest path under their own name.
+- **Existing organisations are kept** as they are (`kind = 'organization'`).
+- Employee logins by username (without an email address) are a separate decision.
+
+## Consequences
+- The super admin is a configuration value, not a database role; changing it needs a redeploy. Only that account sees the
+  "Platform" link; the API checks it on every console request.
+- A personal account cannot invite colleagues (one seat). A team that needs shared administration asks the platform
+  administrator for an organisation.
+- The trial machinery (`trial_ends_at`, the trial sweeper limits) stays for organisations that still have a trial licence.

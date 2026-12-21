@@ -4,7 +4,9 @@ import { createPool } from '../db/pool.js';
 import { RoomServiceClient } from 'livekit-server-sdk';
 import { livekitClientOptions } from '../common/timeouts.js';
 import { KeycloakAdmin } from '../admin/identity-admin.js';
-import { AuthGuard, IDENTITY_VERIFIER, POOL, VERIFIER } from '../auth/auth.guard.js';
+import { AuthGuard, IdentityGuard, IDENTITY_VERIFIER, POOL, VERIFIER } from '../auth/auth.guard.js';
+import { PLATFORM, PlatformController, PlatformGuard } from '../platform/platform.controller.js';
+import { platformOwners, PlatformService } from '../platform/platform.service.js';
 import { createIdentityVerifier, createPendingVerifier, createVerifier } from '../auth/jwt.js';
 import { loadConfig, type Config } from '../config.js';
 import { loadSignupSettings } from './limits.js';
@@ -28,7 +30,7 @@ const SWEEPER = Symbol('TRIAL_SWEEPER');
  * trial room watchdog) run unless SIGNUP_BACKGROUND_JOBS=0.
  */
 @Module({
-  controllers: [SignupController, OrgSetupController, TrialController],
+  controllers: [SignupController, OrgSetupController, TrialController, PlatformController],
   providers: [
     { provide: SIGNUP_CONFIG, useFactory: () => loadConfig() },
     { provide: SIGNUP_POOL, useFactory: (cfg: Config) => createPool(cfg.DATABASE_URL, 4), inject: [SIGNUP_CONFIG] },
@@ -57,6 +59,10 @@ const SWEEPER = Symbol('TRIAL_SWEEPER');
     { provide: IDENTITY_VERIFIER, useFactory: (cfg: Config) => createIdentityVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [SIGNUP_CONFIG] },
     { provide: PENDING_VERIFIER, useFactory: (cfg: Config) => createPendingVerifier(cfg.KEYCLOAK_ISSUER, cfg.KEYCLOAK_AUDIENCE, cfg.KEYCLOAK_JWKS_URL), inject: [SIGNUP_CONFIG] },
     AuthGuard,
+    IdentityGuard,
+    // The platform console (migration 050) shares this module's pool and identity-provider client.
+    { provide: PLATFORM, useFactory: (pool: Pool, kc: KeycloakAdmin | null) => new PlatformService(pool, kc, platformOwners(process.env)), inject: [SIGNUP_POOL, KEYCLOAK] },
+    PlatformGuard,
     { provide: RETENTION, useFactory: (pool: Pool, kc: KeycloakAdmin | null) => new TrialRetentionJob(pool, kc), inject: [SIGNUP_POOL, KEYCLOAK] },
     {
       provide: SWEEPER,

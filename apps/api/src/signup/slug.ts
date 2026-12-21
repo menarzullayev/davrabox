@@ -1,5 +1,5 @@
 // Organization slug from a free-text name. The result always satisfies the database rule ^[a-z0-9][a-z0-9-]{1,47}$
-// (create_trial_org adds a numeric suffix when the slug is taken) and is never a reserved word.
+// (create_personal_workspace and create_platform_org add a numeric suffix when the slug is taken) and is never a reserved word.
 
 export const RESERVED_SLUGS: readonly string[] = [
   'admin', 'api', 'app', 'www', 'auth', 'demo', 'status',
