@@ -79,12 +79,7 @@
     .ln-join > .dx-btn { min-width: 0; }
   }
 
-  .ln-hero__art { position: relative; min-width: 0; display: grid; place-items: center; }
-  .ln-mandala { position: absolute; inset: 50% auto auto 50%; width: 118%; height: auto; max-width: none; transform: translate(-50%, -50%); opacity: 0.38; pointer-events: none; z-index: 0; }
-  .ln-shot { position: relative; z-index: 1; margin: 0; width: 100%; border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); overflow: hidden; background: var(--video-bg); box-shadow: var(--shadow-3, var(--shadow-2)); }
-  .ln-shot img { display: block; width: 100%; height: auto; }
-  /* One column: the ring was wider than the screenshot and sat behind the join form above it. */
-  @media (max-width: 959px) { .ln-mandala { display: none; } }
+  .ln-hero__art { position: relative; min-width: 0; }
 
   /* ---- sections --------------------------------------------------------------------------------------------- */
   .ln-section { padding-block: var(--space-12) 0; }
@@ -164,6 +159,6 @@
   .ln-trial { margin-bottom: var(--space-5); }
 
   @media (forced-colors: active) {
-    .ln-tile, .ln-shot, .ln-su__card { border-color: CanvasText; }
+    .ln-tile, .ln-su__card { border-color: CanvasText; }
   }
 }

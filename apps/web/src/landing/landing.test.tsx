@@ -139,6 +139,21 @@ describe('landing page', () => {
     for (const gone of ['#demo', '#trust', '#organisations', '#security', '.ln-proof', '.ln-cta']) expect(container.querySelector(gone), gone).toBeNull();
   });
 
+  it('has the security band, the product vignettes drawn in HTML and the closing call to action (Stitch design, decisions 190-191)', () => {
+    const { container } = renderLanding('en');
+    const band = container.querySelector('#ln-security')!;
+    expect(band.querySelector('h2')?.textContent).toBe('Secure. Simple. In your control.');
+    expect(band.querySelectorAll('li')).toHaveLength(4);
+    expect(band.querySelector('a[href="https://github.com/menarzullayev/davrabox"]')?.getAttribute('rel')).toContain('noopener');
+    // The hero shows a vignette with a text alternative, not a picture; the vignettes inside the cards are decorative.
+    expect(container.querySelector('.ln-hero img')).toBeNull();
+    expect(container.querySelector('.ln-hero [role="img"]')?.getAttribute('aria-label')).toMatch(/A SamMeet meeting window/);
+    expect(container.querySelectorAll('.ln-module__art > .ln-vg[aria-hidden="true"]').length).toBe(2);
+    const closing = container.querySelector('.ln-closing')!;
+    expect(closing.querySelector('h2')?.textContent).toBe('Try video meetings and employee attendance in one system');
+    expect(closing.querySelector('a[href="/app/signup"]')).not.toBeNull();
+  });
+
   it('switching the language updates the page text and the document language', () => {
     renderLanding('en');
     fireEvent.click(screen.getByTestId('settings'));

@@ -1,22 +1,16 @@
 import { tx } from '../../home/text';
 import type { Lang } from '../../i18n';
-import { Davra, IconChevronRight, type ThemeChoice } from '../../ui';
+import { IconChevronRight } from '../../ui';
 import { ButtonLink } from '../../ui/ButtonLink';
 import { JoinForm } from '../JoinForm';
+import { MeetingVignette } from './Vignettes';
 
 export interface HeroProps {
   lang: Lang;
-  theme: ThemeChoice;
   navigate: (url: string) => void;
 }
 
-/** The screenshots are the call screen in the davra layout (rendered by apps/e2e/landing.shots.mjs from the call lab). */
-export const HERO_SHOT = { dark: '/landing/call-davra-dark.jpg', light: '/landing/call-davra-light.jpg', width: 1280, height: 720 } as const;
-/** WebP variants (640 and 1280 px wide) of the same screenshots; the jpg stays as the fallback. public/theme-init.js preloads the same files. */
-export const HERO_SHOT_SIZES = '(max-width: 959px) calc(100vw - 48px), min(52vw, 860px)';
-export const heroSrcSet = (theme: 'dark' | 'light'): string => `/landing/call-davra-${theme}-640.webp 640w, /landing/call-davra-${theme}-1280.webp 1280w`;
-
-export function Hero({ lang, theme, navigate }: HeroProps) {
+export function Hero({ lang, navigate }: HeroProps) {
   return (
     <section className="ln-hero" aria-labelledby="ln-hero-title">
       <div className="ln-hero__copy">
@@ -34,20 +28,7 @@ export function Hero({ lang, theme, navigate }: HeroProps) {
         <JoinForm lang={lang} navigate={navigate} testId="landing-join" id="join" />
       </div>
       <div className="ln-hero__art">
-        <Davra className="ln-mandala" size={640} rings={4} petals={12} rotation={8} />
-        <figure className="ln-shot">
-          <picture>
-            <source type="image/webp" srcSet={heroSrcSet(theme)} sizes={HERO_SHOT_SIZES} />
-            <img
-              src={HERO_SHOT[theme]}
-              width={HERO_SHOT.width}
-              height={HERO_SHOT.height}
-              alt={tx(lang, 'lnHeroShotAlt')}
-              decoding="async"
-              fetchPriority="high"
-            />
-          </picture>
-        </figure>
+        <MeetingVignette lang={lang} />
       </div>
     </section>
   );
