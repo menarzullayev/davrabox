@@ -4,6 +4,11 @@ import { DEFAULT_MAX_NUMBER } from './altcha.js';
 
 /** The trial every self-serve organization gets (user decision, spec section 2). */
 export const TRIAL = { days: 7, participants: 10, minutes: 30 } as const;
+/**
+ * A personal account's workspace (migration 048, owner decision 2026-12-22): it never expires; meetings there are capped in
+ * size and length (the room watchdog ends a meeting at the time limit). Tune here.
+ */
+export const PERSONAL = { participants: 25, minutes: 60 } as const;
 /** An organization is deleted this long after its trial ended (spec section 7). */
 export const TRIAL_GRACE_DAYS = 30;
 

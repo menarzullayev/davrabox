@@ -80,16 +80,20 @@ describe('guest mode: pure rules', () => {
 });
 
 describe('guests refused', () => {
-  it('guests off (the default) looks exactly like an unknown code', async () => {
+  it('guests off ("only for my organisation") is refused with a clear 403 org_only, and counts as a miss', async () => {
     await setPolicy(orgAdmin, 'open');
     const m = await meetings.create(host, { title: 'Closed' }); // guest_mode defaults to off
     expect(m.guest_mode).toBe('off');
     const off = await guests.join({ code: m.code, name: 'G' }, { ipKey: ip() }).catch((e) => e as MeetingError);
     const unknown = await guests.join({ code: '99999999999', name: 'G' }, { ipKey: ip() }).catch((e) => e as MeetingError);
     expect(off).toBeInstanceOf(MeetingError);
-    expect((off as MeetingError).status).toBe(404);
+    expect((off as MeetingError).status).toBe(403);
+    expect((off as MeetingError).extra).toMatchObject({ code: 'org_only' });
     expect((unknown as MeetingError).status).toBe(404);
-    expect((off as MeetingError).message).toBe((unknown as MeetingError).message);
+    // Probing: org-only answers count against the address like unknown codes do.
+    const probe = ip();
+    for (let i = 0; i < 10; i++) await guests.join({ code: m.code, name: 'G' }, { ipKey: probe }).catch(() => undefined);
+    expect(await status(guests.join({ code: m.code, name: 'G' }, { ipKey: probe }))).toBe(429);
   });
 
   it('a host cannot ask for more than the organization allows', async () => {
@@ -106,20 +110,20 @@ describe('guests refused', () => {
     const m = await meetings.create(host, { title: 'Policy drop', guests: 'open' });
     expect((await join(m.code)).status).toBe('joined');
     await setPolicy(orgAdmin, 'off');
-    expect(await status(join(m.code))).toBe(404);
+    expect(await status(join(m.code))).toBe(403);
   });
 
   it('the host can open an existing meeting to guests later, never above the organization limit', async () => {
     await setPolicy(orgAdmin, 'off');
     const m = await meetings.create(host, { title: 'Made while guests were off' });
     await setPolicy(orgAdmin, 'waiting_room');
-    expect(await status(join(m.code))).toBe(404); // still off until the host changes it
+    expect(await status(join(m.code))).toBe(403); // still off until the host changes it
     expect(await status(meetings.update(host, m.code, { guests: 'open' }))).toBe(400); // above the policy
     expect(await meetings.update(host, m.code, { guests: 'waiting_room' })).toEqual({ guest_mode: 'waiting_room' });
     expect((await join(m.code)).status).toBe('waiting');
     expect(await meetings.join(host, m.code)).toMatchObject({ status: 'joined', guestMode: 'waiting_room' }); // the call screen shows it
     expect(await meetings.update(orgAdmin, m.code, { guests: 'off' })).toEqual({ guest_mode: 'off' }); // an organization admin may too
-    expect(await status(join(m.code))).toBe(404);
+    expect(await status(join(m.code))).toBe(403);
   });
 
   it('only the host side can change it, and only the guest setting', async () => {
@@ -408,9 +412,9 @@ describe('personal room guests', () => {
     expect((await join(room.code, 'Guest Three', 'room-pass-9')).status).toBe('joined');
   });
 
-  it('an ordinary meeting of the same organization still follows the policy (404 with guests off)', async () => {
+  it('an ordinary meeting of the same organization still follows the policy (403 org_only with guests off)', async () => {
     await setPolicy(orgAdmin, 'off');
     const m = await meetings.create(host, { title: 'Ordinary' });
-    expect(await status(join(m.code))).toBe(404);
+    expect(await status(join(m.code))).toBe(403);
   });
 });

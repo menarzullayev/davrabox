@@ -76,6 +76,8 @@ export interface HomeScreenProps {
   calendarToken?: string;
   /** The most the organization allows for guests (shown in the new-meeting dialog). */
   guestMax?: 'off' | 'waiting_room' | 'open';
+  /** The account's personal workspace (migration 048): meetings are always for everyone; no organisation-only choice. */
+  personal?: boolean;
   /** Host side: change an existing meeting's guest setting (the list reloads afterwards). */
   onSetGuests?: (code: string, mode: GuestMode) => Promise<void>;
   /** Injected clock (tests, lab); the real clock ticks every 30 s when omitted. */
@@ -487,6 +489,7 @@ function HomeBody(props: HomeScreenProps) {
         calendar={Boolean(props.calendarToken)}
         guestMax={props.guestMax}
         isAdmin={props.isAdmin}
+        personal={props.personal}
         defaultTitle={name ? tx(lang, 'hQuickTitleOf', { name }) : undefined}
         onCreated={(m, opts) => {
           const scheduled = dialog === 'schedule';
@@ -557,7 +560,7 @@ function HomeBody(props: HomeScreenProps) {
           }}
         />
       ) : null}
-      {props.onSetGuests ? <MeetingGuestsDialog lang={lang} meeting={guestsFor} max={props.guestMax ?? 'off'} onSave={props.onSetGuests} onClose={() => setGuestsFor(null)} /> : null}
+      {props.onSetGuests ? <MeetingGuestsDialog lang={lang} meeting={guestsFor} max={props.guestMax ?? 'off'} personal={props.personal} onSave={props.onSetGuests} onClose={() => setGuestsFor(null)} /> : null}
       {props.calendarToken ? <AddToCalendarDialog lang={lang} token={props.calendarToken} meeting={calendarFor} onClose={() => setCalendarFor(null)} /> : null}
     </AppShell>
   );

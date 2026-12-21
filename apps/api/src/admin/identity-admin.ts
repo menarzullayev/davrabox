@@ -31,6 +31,8 @@ export interface NewOrgAdmin {
   password: string;
   /** The language the person signed up in: Keycloak writes its emails (verification, reset) in the account's locale. */
   locale?: 'uz' | 'ru' | 'en';
+  /** Default org_admin. A personal account (migration 048) is a plain member of its own personal workspace. */
+  role?: OrgRole;
 }
 
 /** Removes the identity-provider users of a purged organization (personal data must not outlive the trial). */
@@ -75,7 +77,7 @@ export interface OnboardingIdentity {
   emailVerified(sub: string): Promise<boolean>;
   account(sub: string): Promise<BrokeredAccount | null>;
   /** Puts an organization-less account into an organization as its administrator (attribute + org_admin and member roles). */
-  attachOrgAdmin(sub: string, orgSlug: string, locale?: 'uz' | 'ru' | 'en'): Promise<void>;
+  attachOrgAdmin(sub: string, orgSlug: string, locale?: 'uz' | 'ru' | 'en', role?: OrgRole): Promise<void>;
   /** Undoes attachOrgAdmin after a failed transaction (best effort by the caller). */
   detachOrg(sub: string, orgSlug: string): Promise<void>;
   /** The external sign-in providers that are configured, enabled and shown (only the ones the product supports). */
@@ -251,7 +253,7 @@ export class KeycloakAdmin implements IdentityAdmin, SignupIdentity, OrgUserClea
     const id = res.headers.get('location')?.split('/').pop();
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) throw new IdentityAdminError(502, 'identity provider returned no user id');
     try {
-      await this.setRole(id, 'org_admin');
+      await this.setRole(id, u.role ?? 'org_admin');
     } catch (e) {
       await this.deleteUser(id).catch(() => undefined); // do not leave a user without a role behind
       throw e;
@@ -342,7 +344,7 @@ export class KeycloakAdmin implements IdentityAdmin, SignupIdentity, OrgUserClea
     };
   }
 
-  async attachOrgAdmin(sub: string, orgSlug: string, locale?: 'uz' | 'ru' | 'en'): Promise<void> {
+  async attachOrgAdmin(sub: string, orgSlug: string, locale?: 'uz' | 'ru' | 'en', role: OrgRole = 'org_admin'): Promise<void> {
     const get = await this.call('GET', `/users/${sub}`);
     if (!get.ok) throw new IdentityAdminError(502, 'identity provider could not read the user');
     const user = (await get.json()) as KcUser;
@@ -352,7 +354,7 @@ export class KeycloakAdmin implements IdentityAdmin, SignupIdentity, OrgUserClea
     const attributes = { ...(user.attributes ?? {}), org_slug: [orgSlug], ...(locale && !user.attributes?.['locale'] ? { locale: [locale] } : {}) };
     const put = await this.call('PUT', `/users/${sub}`, { ...user, attributes });
     if (!put.ok) throw new IdentityAdminError(502, 'identity provider refused the update');
-    await this.setRole(sub, 'org_admin');
+    await this.setRole(sub, role);
   }
 
   async canSendEmail(): Promise<boolean> {

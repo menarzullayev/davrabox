@@ -129,7 +129,7 @@ try {
   await g.waitForSelector(REFUSAL, { timeout: 15000 });
   check('the removed guest is refused from the same address', (await g.locator('.call, [data-testid=waiting]').count()) === 0);
 
-  // Policy off: a fresh guest is refused with the "not found" answer, and the host's option disappears.
+  // Policy off: a fresh guest is refused ("only for members of its organisation"), and the host's option disappears.
   await setGuestPolicy(admin, 'off');
   const g2ctx = await newEnglishContext(browser);
   const g2 = await g2ctx.newPage();
@@ -138,7 +138,7 @@ try {
   await g2.getByTestId('guest-name').fill('Late Guest');
   await g2.getByTestId('guest-go').click();
   await g2.waitForSelector(REFUSAL, { timeout: 15000 });
-  check('with the policy off a guest is refused as if the meeting did not exist', (await g2.locator(REFUSAL).first().innerText()).length > 0 && (await g2.locator('.call, [data-testid=waiting]').count()) === 0);
+  check('with the policy off a guest is refused as an organisation-only meeting', (await g2.locator(REFUSAL).first().innerText()).length > 0 && (await g2.locator('.call, [data-testid=waiting]').count()) === 0);
   await g2ctx.close();
 } catch (e) {
   check('unexpected error', false, String(e));

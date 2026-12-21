@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The sign-up and onboarding package of 2026-11-27 on the client: the "Get started" card, the unverified-email reminder,
-// the organisation set-up after a first Google/Microsoft sign-in, the device check mode of the pre-join screen, and the
+// the personal workspace set-up after a first Google/Microsoft sign-in, the device check mode of the pre-join screen, and the
 // helpers that route them. The selectors used by apps/e2e/onboarding.e2e.mjs are asserted here too.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ import { routeFromHash, sectionFromHash } from '../admin/AdminApp';
 import { GetStarted, STEP_LINK, VerifyReminder } from './GetStarted';
 import { HomeScreen, type HomeScreenProps } from './HomeScreen';
 import { LAB_NOW, labMeetings } from './HomeLab';
-import { OrgSetupScreen, setupErrorKey, suggestedOrg } from './OrgSetup';
+import { PersonalSetupScreen, setupErrorKey } from './PersonalSetup';
 import { PreJoin } from './PreJoin';
 
 afterEach(cleanup);
@@ -157,7 +157,7 @@ describe('home screen: card and reminder', () => {
   });
 });
 
-describe('organisation set-up after a first Google/Microsoft sign-in', () => {
+describe('personal workspace set-up after a first Google/Microsoft sign-in', () => {
   it('needsOrganization: only a token without a valid organisation or without a SamMeet role', () => {
     expect(needsOrganization(jwt({ org_slug: 'acme', realm_access: { roles: ['member'] } }))).toBe(false);
     expect(needsOrganization(jwt({ realm_access: { roles: ['default-roles-davrabox'] } }))).toBe(true);
@@ -167,35 +167,27 @@ describe('organisation set-up after a first Google/Microsoft sign-in', () => {
     expect(needsOrganization('not-a-jwt')).toBe(false);
   });
 
-  it('suggests the organisation name from the person (or the mailbox) in the user language', () => {
-    expect(suggestedOrg('uz', 'Ali Valiyev', 'a@b.c')).toBe('Ali Valiyev jamoasi');
-    expect(suggestedOrg('en', '', 'dilnoza@acme.example')).toBe('dilnoza’s team');
-  });
-
-  it('creates with the suggested name in one click and shows refusals in plain words', async () => {
-    const onCreate = vi.fn(async () => undefined);
-    render(<OrgSetupScreen lang="en" onLang={vi.fn()} theme="dark" onTheme={vi.fn()} name="Ali Valiyev" email="ali@acme.example" onCreate={onCreate} onSignOut={vi.fn()} />);
-    expect((screen.getByTestId('ob-org') as HTMLInputElement).value).toBe('Ali Valiyev’s team');
+  it('opens the personal workspace by itself, with no question and no organisation name', async () => {
+    const onEnsure = vi.fn(async () => undefined);
+    render(<PersonalSetupScreen lang="en" onLang={vi.fn()} theme="dark" onTheme={vi.fn()} email="ali@acme.example" onEnsure={onEnsure} onSignOut={vi.fn()} />);
+    await waitFor(() => expect(onEnsure).toHaveBeenCalledTimes(1));
     expect(screen.getByText(en.obSetupText.replace('{email}', 'ali@acme.example'))).toBeTruthy();
-    fireEvent.click(screen.getByTestId('ob-create'));
-    await waitFor(() => expect(onCreate).toHaveBeenCalledWith('Ali Valiyev’s team'));
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('a one-letter name is refused on the spot; a server refusal is shown and the form stays usable', async () => {
-    const onCreate = vi.fn(async () => Promise.reject(new ApiError(409, 'x', 'email_taken')));
-    render(<OrgSetupScreen lang="en" onLang={vi.fn()} theme="dark" onTheme={vi.fn()} name="Ali" email="ali@acme.example" onCreate={onCreate} onSignOut={vi.fn()} />);
-    fireEvent.change(screen.getByTestId('ob-org'), { target: { value: 'A' } });
-    fireEvent.click(screen.getByTestId('ob-create'));
-    expect(screen.getByText(en.lnSuErrOrg)).toBeTruthy();
-    expect(onCreate).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByTestId('ob-org'), { target: { value: 'Acme' } });
-    fireEvent.click(screen.getByTestId('ob-create'));
-    expect(await screen.findByText(en.obErrEmailTaken)).toBeTruthy();
-    expect((screen.getByTestId('ob-create') as HTMLButtonElement).disabled).toBe(false);
+  it('a refusal is shown in plain words with "try again" and "another account"', async () => {
+    const onEnsure = vi.fn().mockRejectedValueOnce(new ApiError(503, 'x', 'identity_unavailable')).mockResolvedValueOnce(undefined);
+    const onSignOut = vi.fn();
+    render(<PersonalSetupScreen lang="en" onLang={vi.fn()} theme="dark" onTheme={vi.fn()} email="ali@acme.example" onEnsure={onEnsure} onSignOut={onSignOut} />);
+    expect(await screen.findByText(en.lnSuErrUnavailable)).toBeTruthy();
+    fireEvent.click(screen.getByTestId('ob-signout'));
+    expect(onSignOut).toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('ob-retry'));
+    await waitFor(() => expect(onEnsure).toHaveBeenCalledTimes(2));
   });
 
   it.each([
-    [new ApiError(409, '', 'email_taken'), 'obErrEmailTaken'],
+    [new ApiError(409, '', 'already_member'), 'obErrEmailTaken'],
     [new ApiError(422, '', 'disposable_email'), 'lnSuErrDisposable'],
     [new ApiError(429, '', 'rate_limited'), 'lnSuErrRate'],
     [new ApiError(503, '', 'daily_cap'), 'lnSuErrCap'],

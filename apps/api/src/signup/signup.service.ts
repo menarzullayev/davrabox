@@ -5,7 +5,7 @@ import type { PendingIdentity } from '../auth/jwt.js';
 import { createChallenge, inspectSolution, type AltchaChallenge } from './altcha.js';
 import { isDisposable } from './disposable-domains.js';
 import { emailDomain, normalizeEmail } from './email-normalize.js';
-import { domainLimit, ipKey, TRIAL, type SignupSettings } from './limits.js';
+import { domainLimit, ipKey, PERSONAL, type SignupSettings } from './limits.js';
 import { slugify } from './slug.js';
 import { signupRefusals, signupSuccess } from '../metrics.js';
 
@@ -26,7 +26,7 @@ export class SignupError extends Error {
 }
 
 export interface SignupInput {
-  /** Optional: without it the organization is named after the person. */
+  /** Ignored since migration 048: a sign-up opens a personal account, never an organisation (accepted for old pages). */
   orgName?: string;
   name: string;
   email: string;
@@ -41,12 +41,23 @@ export interface SignupResult {
   signInUrl: string;
 }
 
-/** The organization name to use: the one typed, else the person's name (the database needs at least two characters). */
-export function orgNameFor(orgName: string | undefined, name: string): string {
-  const typed = orgName?.trim() ?? '';
-  if (typed.length >= 2) return typed;
-  const fallback = name.trim();
-  return fallback.length >= 2 ? fallback : `${fallback || 'SamMeet'} team`;
+/** The workspace an account without an organisation gets (POST /v1/onboarding/personal). */
+export interface PersonalResult extends SignupResult {
+  /** False when the account already had a workspace (the call is idempotent). */
+  created: boolean;
+}
+
+/** The hash of the one-account-per-mailbox record of a personal workspace (trials use the bare hash; see migration 048). */
+export function personalEmailHash(email: string): string {
+  return createHash('sha256').update(`personal:${normalizeEmail(email)}`).digest('hex');
+}
+
+/** The internal name of a personal workspace (never shown as an organisation): the person's name, else the mailbox name. */
+export function workspaceName(name: string, email: string): string {
+  const n = name.trim();
+  if (n.length >= 2) return n;
+  const local = email.split('@')[0] ?? '';
+  return local.length >= 2 ? local : `${n || local || 'SamMeet'} user`;
 }
 
 export class SignupService {
@@ -159,8 +170,8 @@ export class SignupService {
     ipHash: string,
     refuse: (status: number, code: string, message: string, retryAfter?: number, reason?: string) => Promise<never>,
   ): Promise<{ slug: string; sub: string }> {
-    const emailHash = createHash('sha256').update(normalizeEmail(email)).digest('hex');
-    const orgName = orgNameFor(input.orgName, input.name);
+    const emailHash = personalEmailHash(email);
+    const name = input.name.trim();
     const client = await this.pool.connect();
     let kcId: string | null = null;
     let slug: string | null = null;
@@ -169,17 +180,7 @@ export class SignupService {
       await client.query('BEGIN');
       let org: { org_id: string; slug: string };
       try {
-        org = (
-          await client.query('SELECT org_id, slug FROM create_trial_org($1, $2, $3, $4, $5, $6, $7)', [
-            slugify(orgName),
-            orgName,
-            emailHash,
-            ipHash,
-            TRIAL.days,
-            TRIAL.participants,
-            TRIAL.minutes,
-          ])
-        ).rows[0];
+        org = await this.createWorkspace(client, name, email, emailHash, ipHash);
       } catch (e) {
         if ((e as { code?: string }).code === '23505') throw new SignupError(409, 'email_taken', 'this email is already registered, sign in instead');
         throw e;
@@ -187,7 +188,8 @@ export class SignupService {
       slug = org.slug;
 
       try {
-        kcId = (await this.identity!.createOrgAdmin({ email, name: input.name.trim(), orgSlug: slug, password: input.password, ...(input.lang ? { locale: input.lang } : {}) })).id;
+        // A plain member of the personal workspace: no admin console, no invitations, no attendance (migration 048).
+        kcId = (await this.identity!.createOrgAdmin({ email, name, orgSlug: slug, password: input.password, role: 'member', ...(input.lang ? { locale: input.lang } : {}) })).id;
       } catch (e) {
         if (e instanceof IdentityAdminError && e.status === 409) {
           throw new SignupError(409, 'email_taken', 'this email is already registered, sign in instead', undefined, 'identity_email_taken');
@@ -199,7 +201,7 @@ export class SignupService {
         throw new SignupError(503, 'identity_unavailable', 'the sign-in service is not reachable, please try again', 10);
       }
 
-      await this.finishInTenant(client, org.org_id, kcId, email, input.name.trim(), slug);
+      await this.finishInTenant(client, org.org_id, kcId, email, name, slug);
       await client.query('COMMIT');
       return { slug, sub: kcId };
     } catch (e) {
@@ -215,12 +217,12 @@ export class SignupService {
   }
 
   /**
-   * First sign-in through Google or Microsoft (decision 4): the provider created an account without an organization; this
-   * opens a trial organization with that person as its administrator. The same abuse limits as the form apply (minus the
-   * proof of work: the external account already cost the visitor a sign-in). Only an account that has no organization and is
-   * linked to an external provider qualifies; invited people already carry their organization and never come here.
+   * An account without an organisation of its own (a first sign-in through Google or Microsoft, or an account that only joined
+   * another organisation by invitation) gets its personal workspace (migration 048), and then lands on the meetings home.
+   * Idempotent: an account that already has a workspace gets it back (`created: false`), also when two calls race. The same
+   * abuse limits as the form apply to a real creation (minus the proof of work: the account already cost a sign-in).
    */
-  async setupOrganization(who: PendingIdentity, orgName: string | undefined, ip: string, lang?: 'uz' | 'ru' | 'en'): Promise<SignupResult> {
+  async ensurePersonal(who: PendingIdentity, ip: string, lang?: 'uz' | 'ru' | 'en'): Promise<PersonalResult> {
     const s = this.settings;
     const email = who.email.trim().toLowerCase();
     const domain = emailDomain(email);
@@ -231,32 +233,31 @@ export class SignupService {
     };
     const kc = this.onboarding;
     if (!s.enabled || !kc) throw new SignupError(503, 'signup_unavailable', 'sign-up is not available right now');
-    if (who.orgSlug) throw new SignupError(409, 'already_member', 'this account already belongs to an organization');
+    if (who.orgSlug) return { slug: who.orgSlug, signInUrl: '/app', created: false };
 
-    let account: Awaited<ReturnType<OnboardingIdentity['account']>>;
-    try {
-      account = await kc.account(who.sub);
-    } catch {
-      throw new SignupError(503, 'identity_unavailable', 'the sign-in service is not reachable, please try again', 10);
-    }
+    const readAccount = async () => {
+      try {
+        return await kc.account(who.sub);
+      } catch {
+        throw new SignupError(503, 'identity_unavailable', 'the sign-in service is not reachable, please try again', 10);
+      }
+    };
+    const account = await readAccount();
     if (!account) throw new SignupError(403, 'no_account', 'the account was not found');
-    if (account.orgSlug) throw new SignupError(409, 'already_member', 'this account already belongs to an organization');
-    if (account.providers.length === 0) return refuse(403, 'not_external', 'only a first sign-in through Google or Microsoft sets up an organization here');
+    if (account.orgSlug) return { slug: account.orgSlug, signInUrl: '/app', created: false };
     if (isDisposable(email, s.blockedDomains)) return refuse(422, 'disposable_email', 'please use a permanent work or personal email address');
 
     const admit = (
       await this.pool.query('SELECT allowed, reason, retry_after FROM signup_admit($1, $2, $3, $4, $5)', [ipHash, domain, s.ipPerHour, domainLimit(domain, s.domainPerHour), s.dailyCap])
     ).rows[0] as { allowed: boolean; reason: string; retry_after: number };
     if (!admit.allowed) {
-      if (admit.reason === 'daily_cap') return refuse(503, 'daily_cap', 'new trials are paused for today, please try again later', admit.retry_after);
+      if (admit.reason === 'daily_cap') return refuse(503, 'daily_cap', 'new accounts are paused for today, please try again later', admit.retry_after);
       return refuse(429, 'rate_limited', 'too many sign-ups, please try again later', admit.retry_after);
     }
     if (this.inflight >= s.maxConcurrent) return refuse(503, 'busy', 'the service is busy, please try again in a moment', 5);
     this.inflight += 1;
     const name = who.name || email.split('@')[0]!;
-    const finalName = orgNameFor(orgName, name);
-    const emailHash = createHash('sha256').update(normalizeEmail(email)).digest('hex');
-    const providers = account.providers.join('+');
+    const providers = account.providers.join('+') || 'password';
     const client = await this.pool.connect();
     let slug: string | null = null;
     let attached = false;
@@ -264,29 +265,32 @@ export class SignupService {
       await client.query('BEGIN');
       let org: { org_id: string; slug: string };
       try {
-        org = (
-          await client.query('SELECT org_id, slug FROM create_trial_org($1, $2, $3, $4, $5, $6, $7)', [slugify(finalName), finalName, emailHash, ipHash, TRIAL.days, TRIAL.participants, TRIAL.minutes])
-        ).rows[0];
+        org = await this.createWorkspace(client, name, email, personalEmailHash(email), ipHash);
       } catch (e) {
-        if ((e as { code?: string }).code === '23505') throw new SignupError(409, 'email_taken', 'this email already had a trial');
+        if ((e as { code?: string }).code === '23505') throw new SignupError(409, 'already_member', 'this account already has a workspace');
         throw e;
       }
       slug = org.slug;
       attached = true; // from here the provider may hold the attribute even if the call below fails: the rollback undoes it
       try {
-        await kc.attachOrgAdmin(who.sub, slug, lang);
+        await kc.attachOrgAdmin(who.sub, slug, lang, 'member');
       } catch (e) {
-        if (e instanceof IdentityAdminError && e.status === 409) throw new SignupError(409, 'already_member', 'this account already belongs to an organization');
+        if (e instanceof IdentityAdminError && e.status === 409) throw new SignupError(409, 'already_member', 'this account already has a workspace');
         throw new SignupError(503, 'identity_unavailable', 'the sign-in service is not reachable, please try again', 10);
       }
       await this.finishInTenant(client, org.org_id, who.sub, email, name, slug, `${slug}:${providers}`);
       await client.query('COMMIT');
       attached = false;
-      await this.event('success', '', ipHash, domain, slug);
-      return { slug, signInUrl: '/app' };
+      await this.event('success', 'personal', ipHash, domain, slug);
+      return { slug, signInUrl: '/app', created: true };
     } catch (e) {
       await client.query('ROLLBACK').catch(() => undefined);
       if (attached && slug) await kc.detachOrg(who.sub, slug).catch(() => undefined);
+      // A parallel call won the race: answer with the workspace it made.
+      if (e instanceof SignupError && e.code === 'already_member') {
+        const again = await readAccount().catch(() => null);
+        if (again?.orgSlug) return { slug: again.orgSlug, signInUrl: '/app', created: false };
+      }
       if (e instanceof SignupError) return refuse(e.status, e.code, e.message, e.retryAfter, e.reason);
       return refuse(503, 'signup_failed', 'sign-up could not be completed, please try again', 10);
     } finally {
@@ -295,16 +299,37 @@ export class SignupService {
     }
   }
 
-  /** Inside the same transaction: the user row (so the first sign-in needs no provisioning) and the audit row. */
+  /** The workspace row, its licence and the mailbox record (create_personal_workspace, migration 048). */
+  private async createWorkspace(c: PoolClient, name: string, email: string, emailHash: string, ipHash: string): Promise<{ org_id: string; slug: string }> {
+    const label = workspaceName(name, email);
+    const r = await c.query('SELECT org_id, slug FROM create_personal_workspace($1, $2, $3, $4, $5, $6)', [
+      slugify(label),
+      label,
+      emailHash,
+      ipHash,
+      PERSONAL.participants,
+      PERSONAL.minutes,
+    ]);
+    return r.rows[0] as { org_id: string; slug: string };
+  }
+
+  /**
+   * Inside the same transaction: the user row (so the first sign-in needs no provisioning), the workspace's guest rule and the
+   * audit row. The person is a plain member of the personal workspace; meetings there are always open to people with the link,
+   * through the waiting room by default (the host may let them straight in).
+   */
   private async finishInTenant(c: PoolClient, orgId: string, sub: string, email: string, name: string, slug: string, target = slug): Promise<void> {
     await c.query("SELECT set_config('app.current_org', $1, true)", [orgId]);
     const u = await c.query(
-      `INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'org_admin') RETURNING id`,
+      `INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'member') RETURNING id`,
       [orgId, sub, email, name],
     );
-    // The person who opened the trial owns the organization (migration 037).
-    await c.query('UPDATE organizations SET owner_user_id = $1 WHERE id = $2', [u.rows[0].id, orgId]);
-    await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [orgId, u.rows[0].id, 'signup.trial', target]);
+    await c.query(
+      `INSERT INTO org_policies (org_id, guest_policy, waiting_room_default) VALUES ($1, 'open', true)
+       ON CONFLICT (org_id) DO UPDATE SET guest_policy = 'open'`,
+      [orgId],
+    );
+    await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [orgId, u.rows[0].id, 'signup.personal', target]);
   }
 
   private async event(kind: 'refusal' | 'success', reason: string, ipHash: string, domain: string, slug: string | null = null): Promise<void> {

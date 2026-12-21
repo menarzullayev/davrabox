@@ -6,7 +6,7 @@ import { GuestModeSelect } from './GuestModeSelect';
 import { tx } from './text';
 
 /** Changes who may join an existing meeting without an account (host side), within the organization's limit. */
-export function MeetingGuestsDialog({ lang, meeting, max, onSave, onClose }: { lang: Lang; meeting: Meeting | null; max: GuestMode; onSave: (code: string, m: GuestMode) => Promise<void>; onClose: () => void }) {
+export function MeetingGuestsDialog({ lang, meeting, max, onSave, onClose, personal = false }: { lang: Lang; meeting: Meeting | null; max: GuestMode; onSave: (code: string, m: GuestMode) => Promise<void>; onClose: () => void; personal?: boolean }) {
   const [value, setValue] = useState<GuestMode>('off');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -46,7 +46,7 @@ export function MeetingGuestsDialog({ lang, meeting, max, onSave, onClose }: { l
       }
     >
       {meeting ? <p className="hm-card__lead">{meeting.title}</p> : null}
-      <GuestModeSelect lang={lang} value={value} max={max} onChange={setValue} testId="guests-edit" />
+      <GuestModeSelect lang={lang} value={value} max={max} onChange={setValue} testId="guests-edit" personal={personal} />
       {failed ? (
         <p className="dx-field__error" role="alert">
           {tx(lang, 'hEditGuestsFailed')}

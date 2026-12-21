@@ -143,6 +143,12 @@ export interface EditedMeeting {
   passcode: string | null;
 }
 
+/** Inside a tenant transaction: whether the organisation is a personal workspace (migration 048). */
+export async function isPersonalWorkspace(c: PoolClient): Promise<boolean> {
+  const r = await c.query("SELECT kind FROM organizations");
+  return (r.rows[0] as { kind?: string } | undefined)?.kind === 'personal';
+}
+
 export class MeetingsService {
   private readonly limiter: RateLimiter;
   private readonly rooms: RoomServiceClient;
@@ -182,7 +188,7 @@ export class MeetingsService {
   async create(user: AuthedUser, input: CreateMeetingInput) {
     await this.trial.assertTrialActive(user.orgId); // 402 once the organization's trial is over
     // Organization policies (admin console): a required passcode is enforced, the waiting-room default applies when the client is silent.
-    const policy = await withTenant(this.pool, user.orgId, (c) => loadPolicies(c));
+    const { policy, personal } = await withTenant(this.pool, user.orgId, async (c) => ({ policy: await loadPolicies(c), personal: await isPersonalWorkspace(c) }));
     if (policy.requirePasscode && !input.passcode) throw new MeetingError(400, 'this organization requires a meeting passcode');
     // The creator's "My settings" fill what the client left out; "require a passcode" is enforced like the policy.
     const mine = await this.hostSettings(user.orgId, user.userId);
@@ -190,7 +196,10 @@ export class MeetingsService {
     const rank = { off: 0, waiting_room: 1, open: 2 };
     const wantedGuests = (input.guests ?? (mine?.['guestMode'] as GuestMode | undefined) ?? 'off') as GuestMode;
     // A default above the organization's limit is lowered to the limit (an explicit choice above it is refused below).
-    const guests: GuestMode = input.guests === undefined && rank[wantedGuests] > rank[policy.guestPolicy] ? policy.guestPolicy : wantedGuests;
+    let guests: GuestMode = input.guests === undefined && rank[wantedGuests] > rank[policy.guestPolicy] ? policy.guestPolicy : wantedGuests;
+    // A personal workspace has nobody else in it: its meetings are always "for everyone" (migration 048), through the
+    // waiting room unless the host lets people straight in.
+    if (personal && guests === 'off') guests = 'waiting_room';
     const waitingRoom = input.waitingRoom ?? (typeof mine?.['waitingRoom'] === 'boolean' ? (mine['waitingRoom'] as boolean) : policy.waitingRoomDefault);
     const e2ee = input.e2ee ?? mine?.['e2ee'] === true;
     if (rank[guests] > rank[policy.guestPolicy]) throw new MeetingError(400, 'this organization does not allow that guest setting');
@@ -422,6 +431,7 @@ export class MeetingsService {
       const policy = await loadPolicies(c);
       const rank = { off: 0, waiting_room: 1, open: 2 };
       if (rank[guests] > rank[policy.guestPolicy]) return { refused: 'policy' as const };
+      if (guests === 'off' && (await isPersonalWorkspace(c))) return { refused: 'policy' as const };
       await c.query('UPDATE meetings SET guest_mode = $1 WHERE id = $2', [guests, meeting.id]);
       await this.audit(c, user, 'meeting.guests.change', `${code}:${guests}`);
       return { guest_mode: guests as GuestMode };

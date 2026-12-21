@@ -145,8 +145,12 @@ export class GuestService {
     });
     const { meeting } = state;
     const mode = effectiveGuestMode(meeting.guest_mode, meeting.policy);
-    // Guests off looks exactly like an unknown code: nobody learns which codes exist from here.
-    if (mode === 'off') return miss();
+    // Guests off = "only for my organisation" (owner decision 2026-12-22): a clear refusal, so a person from outside knows
+    // why. It still counts as a miss, so probing codes stays as slow as for unknown ones.
+    if (mode === 'off') {
+      await this.misses.hit(ctx.ipKey);
+      throw new MeetingError(403, 'this meeting is only for members of its organisation', { code: 'org_only' });
+    }
     if (state.banned) throw new MeetingError(403, 'removed from this meeting');
     if (meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
     if (meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
@@ -205,7 +209,7 @@ export class GuestService {
     if (res.meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
     if (res.meeting.ended_at) throw new MeetingError(410, 'this meeting has ended', { code: 'ended' });
     if (res.row.status === 'pending') return { status: 'waiting' };
-    if (effectiveGuestMode(res.meeting.guest_mode, res.meeting.policy) === 'off') throw new MeetingError(403, 'guests are no longer allowed in this meeting');
+    if (effectiveGuestMode(res.meeting.guest_mode, res.meeting.policy) === 'off') throw new MeetingError(403, 'guests are no longer allowed in this meeting', { code: 'org_only' });
     if (res.meeting.locked) throw new MeetingError(403, 'meeting is locked');
     return this.issue(requestId, res.row.display_name, claims.org, res.meeting, guestToken, ctx.requestHost);
   }

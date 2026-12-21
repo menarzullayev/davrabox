@@ -108,7 +108,7 @@ export const settingsEn: Record<SettingsKey, string> = {
   jnHostAbsentTitle: 'Waiting for the host',
   errCancelled: 'This meeting was cancelled',
   errEnded: 'This meeting has ended. Ask the host for a new link.',
-  errGuestNotFound: 'Meeting not found, or guests are not allowed. Sign in with an organisation account.',
+  errGuestNotFound: 'Meeting not found. Check the code.',
   reconnecting: 'Reconnecting…',
   audioTap: 'Tap to turn on sound',
   errCountryBlocked: 'The organisation does not allow joining from your country',

@@ -108,7 +108,7 @@ export const settingsRu: Record<SettingsKey, string> = {
   jnHostAbsentTitle: 'Ожидание организатора',
   errCancelled: 'Эта встреча отменена',
   errEnded: 'Эта встреча завершена. Попросите у организатора новую ссылку.',
-  errGuestNotFound: 'Встреча не найдена, или гостям вход запрещён. Войдите с учётной записью организации.',
+  errGuestNotFound: 'Встреча не найдена. Проверьте код.',
   reconnecting: 'Переподключение…',
   audioTap: 'Нажмите, чтобы включить звук',
   errCountryBlocked: 'Организация не разрешает вход из вашей страны',

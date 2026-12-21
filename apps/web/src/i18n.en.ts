@@ -53,6 +53,7 @@ export const en: Record<Key, string> = {
   you: 'You',
   errWrongPasscode: 'Wrong passcode',
   errNotFound: 'Meeting not found',
+  errOrgOnly: 'This meeting is only for members of its organisation. Sign in with that organisation’s account.',
   errLocked: 'Meeting is locked',
   errTooMany: 'Too many attempts, try again later',
   errGeneric: 'Something went wrong',
