@@ -120,32 +120,31 @@
 
   /* ---- sign-up page ----------------------------------------------------------------------------------------- */
   .ln-su { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
-  .ln-su__main { box-sizing: border-box; width: min(100% - 2 * var(--ln-gutter), 32rem); margin: 0 auto; padding-block: var(--space-8) var(--space-10); outline: none; }
-  /* Form first; the value panel sits under it on phones and beside it from the large breakpoint (decision 6). */
-  .ln-su__grid { display: grid; gap: var(--space-6); align-items: start; }
-  @media (min-width: 960px) {
-    .ln-su__main { width: min(100% - 2 * var(--ln-gutter), 54rem); }
-    .ln-su__grid { grid-template-columns: minmax(0, 32rem) minmax(0, 1fr); }
-    .ln-su__value { position: sticky; top: var(--space-8); }
-  }
-  /* Google and Microsoft side by side (their names are the labels); the divider spans the row. */
+  /* The sign-up page has no header (laid out like the sign-in page): the main area is the only row. */
+  .ln-su:not(:has(> .ln-header)) { grid-template-rows: 1fr; background:
+    radial-gradient(ellipse at 10% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+    radial-gradient(ellipse at 100% 30%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%); }
+  .ln-su__main { box-sizing: border-box; width: min(100% - 2 * var(--ln-gutter), 30rem); margin: 0 auto; padding-block: var(--space-8) var(--space-10); outline: none; }
+  .ln-su:not(:has(> .ln-header)) .ln-su__main { display: grid; align-content: center; justify-items: stretch; gap: var(--space-5); padding-block: clamp(var(--space-6), 6vh, var(--space-12)); }
+  .ln-su__brand { justify-self: center; display: inline-flex; border-radius: var(--radius-md); }
+  .ln-su__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+  .ln-su__langs { flex: none; }
+  /* Google and Microsoft side by side (their names are the labels) under the form; the divider spans the row. */
   .ln-su__social { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .ln-su__social .dx-btn { flex: 1 1 8rem; min-width: 0; }
   .ln-su__social img { display: block; flex: none; }
-  .ln-su__or { flex: 1 0 100%; display: flex; align-items: center; gap: var(--space-3); margin: var(--space-1) 0 0; color: var(--text-muted); font-size: var(--text-sm); }
+  .ln-su__or { flex: 1 0 100%; display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-1); color: var(--text-muted); font-size: var(--text-sm); }
   .ln-su__or::before, .ln-su__or::after { content: ''; flex: 1; border-top: var(--border-w) solid var(--border); }
-  .ln-su__value { gap: var(--space-4); }
-  .ln-su__value-title { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
-  .ln-su__value-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
-  .ln-su__value-list li { display: flex; align-items: flex-start; gap: var(--space-3); color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); }
-  .ln-su__value-icon { display: inline-flex; flex: none; color: var(--accent); padding-top: calc(var(--space-1) / 2); }
   .ln-su__card { display: grid; gap: var(--space-4); padding: var(--space-6) var(--space-6) var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-2); box-shadow: var(--shadow-2); }
   .ln-su__title { margin: 0; color: var(--text); font-size: clamp(1.5rem, 1.2rem + 1vw, 1.75rem); line-height: 1.15; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
-  .ln-su__lead { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
+  .ln-su__lead { margin: calc(var(--space-2) * -1) 0 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .ln-su__form { display: grid; gap: var(--space-3); }
   .ln-su__status { display: flex; align-items: center; gap: var(--space-3); min-height: 24px; margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
   .ln-su__actions { display: grid; gap: var(--space-3); }
   .ln-su__foot { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+  .ln-su__card > .ln-su__foot:last-child { margin-top: var(--space-1); padding-top: var(--space-4); border-top: var(--border-w) solid var(--border); text-align: center; }
+  .ln-su__home { justify-self: center; color: var(--text-muted); font-size: var(--text-sm); text-decoration: none; border-radius: var(--radius-sm); }
+  .ln-su__home:hover { color: var(--text); }
   /* The empty live region kept 24px of air above the button, and phones paid desktop padding: "Create organisation" was cut at the fold (device test 2026-12-02). */
   .ln-su__status:empty { min-height: 0; }
   @media (max-width: 599px) {
@@ -153,7 +152,7 @@
     .ln-su__card { padding: var(--space-5); }
   }
   .ln-su__foot a { color: var(--accent); font-weight: var(--weight-semibold); }
-  .ln-su__foot a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+  .ln-su__foot a:focus-visible, .ln-su__brand:focus-visible, .ln-su__home:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
   /* ---- trial banner in the application ---------------------------------------------------------------------- */
   .ln-trial { margin-bottom: var(--space-5); }

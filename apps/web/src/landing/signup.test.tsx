@@ -74,10 +74,17 @@ describe('the slimmed form (decision 3)', () => {
     expect(suggestOrgName('en', 'x'.repeat(100))).toHaveLength(80);
   });
 
-  it('shows the value panel with the real trial features', () => {
+  it('is laid out like the sign-in page: one card, the trial terms in the lead, the language switch, sign-in and home links', () => {
     setup();
-    const panel = screen.getByTestId('su-value');
-    for (const k of ['lnSuV1', 'lnSuV2', 'lnSuV3', 'lnSuV4', 'lnSuV5', 'lnSuV6', 'lnSuV7'] as const) expect(panel.textContent).toContain(en[k]);
+    expect(screen.queryByTestId('su-value')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: en.lnSuTitle })).toBeTruthy();
+    expect(screen.getByText(en.lnSuLead)).toBeTruthy();
+    expect(screen.getByText(en.lnSuPasswordHint)).toBeTruthy();
+    const langs = screen.getByRole('group', { name: en.lnSuLang });
+    expect([...langs.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['UZ', 'EN', 'RU']);
+    expect(langs.querySelector('[aria-pressed="true"]')?.textContent).toBe('EN');
+    expect(screen.getByRole('link', { name: en.lnSignIn }).getAttribute('href')).toBe('/app');
+    expect(screen.getByRole('link', { name: new RegExp(en.lnSuBack) }).getAttribute('href')).toBe('/');
   });
 
   it('shows Google / Microsoft buttons only for configured providers and starts that sign-in', async () => {
