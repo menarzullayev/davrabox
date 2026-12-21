@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { send } from '../http';
 import { tx } from '../home/text';
-import { AppearanceControls } from '../home/AppearanceControls';
 import type { Key, Lang } from '../i18n';
-import { Alert, Button, IconBook, IconCheck, IconClock, IconGlobe, IconLock, IconShieldCheck, IconUsers, LanguageMenu, Logo, Spinner, TextField } from '../ui';
+import { Alert, Button, Logo, Segmented, Spinner, TextField } from '../ui';
 import { solveInWorker, solveWithTimeout, SolveTimeoutError, type AltchaChallenge, type Solver } from './altcha';
 import { usePrefs } from './usePrefs';
 import { weakPassword } from './passwordRules';
@@ -77,24 +76,20 @@ export function suggestOrgName(lang: Lang, name: string): string {
   return tx(lang, 'lnSuOrgSuggest', { name: n }).slice(0, 80);
 }
 
+/** The language switch in the card's head, in the product's order (uz, en, ru), the same as the sign-in page. */
+const LANGS: Lang[] = ['uz', 'en', 'ru'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type Phase = 'idle' | 'solving' | 'sending' | 'done';
 type FieldErrors = Partial<Record<'name' | 'email' | 'password', Key>>;
 
-/** Real features only (decision 6): what the trial gives, shown next to the form (under it on phones). */
-const VALUE: Array<{ icon: ReactNode; key: Key }> = [
-  { icon: <IconClock size={20} />, key: 'lnSuV1' },
-  { icon: <IconCheck size={20} />, key: 'lnSuV2' },
-  { icon: <IconUsers size={20} />, key: 'lnSuV3' },
-  { icon: <IconLock size={20} />, key: 'lnSuV4' },
-  { icon: <IconShieldCheck size={20} />, key: 'lnSuV5' },
-  { icon: <IconBook size={20} />, key: 'lnSuV6' },
-  { icon: <IconGlobe size={20} />, key: 'lnSuV7' },
-];
-
-/** Trial sign-up: one page, name / email / password, plus Google and Microsoft. The organisation is named after the person (owner decision 2026-12-16: no name field, rename later in the admin console). */
+/**
+ * Trial sign-up: one page, name / email / password, plus Google and Microsoft. The organisation is named after the person (owner
+ * decision 2026-12-16: no name field, rename later in the admin console). Laid out like the sign-in page (owner decision
+ * 2026-12-21): the logo above one centred card, the language switch in the card's head, the form first, the providers under it,
+ * "Have an account? Sign in" in the card's foot and the way back to the home page under the card.
+ */
 export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
-  const { lang, setLang, theme, setTheme } = usePrefs('lnSuTitle');
+  const { lang, setLang } = usePrefs('lnSuTitle');
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<Key | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -158,124 +153,117 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
   const fe = (k: keyof FieldErrors) => (fieldErrors[k] ? tx(lang, fieldErrors[k]!) : undefined);
   return (
     <div className="ln-page ln-su">
-      <header className="ln-header">
-        <div className="ln-header__in">
-          <a className="ln-brand" href="/" aria-label="SamMeet">
-            <Logo height={30} />
-          </a>
-          <span className="ln-spacer" />
-          <LanguageMenu lang={lang} onLang={setLang} />
-          <AppearanceControls lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
-        </div>
-      </header>
       <main className="ln-su__main" id="ln-main">
-        <div className="ln-su__grid">
-          <section className="ln-su__card" aria-labelledby="ln-su-h">
+        <a className="ln-su__brand" href="/" aria-label="SamMeet">
+          <Logo height={34} />
+        </a>
+        <section className="ln-su__card" aria-labelledby="ln-su-h">
+          <div className="ln-su__head">
             <h1 className="ln-su__title" id="ln-su-h">
               {tx(lang, 'lnSuTitle')}
             </h1>
-            <p className="ln-su__lead">{tx(lang, 'lnSuLead')}</p>
-            {providers.length ? (
-              <div className="ln-su__social" data-testid="su-social">
-                {providers.map((p) => (
-                  <Button
-                    key={p}
-                    variant="secondary"
-                    size="lg"
-                    fullWidth
-                    disabled={working}
-                    data-testid={`su-social-${p}`}
-                    icon={<img src={p === 'google' ? '/brand/google-g.svg' : '/brand/microsoft.svg'} alt="" width={20} height={20} />}
-                    aria-label={tx(lang, p === 'google' ? 'lnSuGoogle' : 'lnSuMicrosoft')}
-                    onClick={() => (deps.social ?? defaultDeps.social!)(p, lang)}
-                  >
-                    {/* The provider's name is the visible label, so both buttons fit side by side; the full phrase is the accessible name. */}
-                    {p === 'google' ? 'Google' : 'Microsoft'}
-                  </Button>
-                ))}
-                <p className="ln-su__or" aria-hidden="true">
-                  <span>{tx(lang, 'lnSuOr')}</span>
-                </p>
-              </div>
-            ) : null}
-            <form className="ln-su__form" onSubmit={submit} noValidate>
-              <TextField label={tx(lang, 'lnSuName')} value={values.name} onChange={set('name')} autoComplete="name" maxLength={80} required disabled={working} error={fe('name')} data-testid="su-name" />
-              <TextField
-                label={tx(lang, 'lnSuEmail')}
-                type="email"
-                value={values.email}
-                onChange={set('email')}
-                autoComplete="email"
-                inputMode="email"
-                maxLength={254}
-                required
-                disabled={working}
-                error={fe('email')}
-                data-testid="su-email"
-              />
-              <TextField
-                label={tx(lang, 'lnSuPassword')}
-                type="password"
-                value={values.password}
-                onChange={set('password')}
-                autoComplete="new-password"
-                minLength={12}
-                maxLength={128}
-                required
-                disabled={working}
-                error={fe('password')}
-                data-testid="su-password"
-              />
-              <div className="ln-su__actions">
-                {error ? (
-                  <Alert tone="danger">
-                    {tx(lang, error)}
-                    {error === 'lnSuErrTaken' ? (
-                      <>
-                        {' '}
-                        <a href="/app">{tx(lang, 'lnSignIn')}</a>
-                      </>
-                    ) : null}
-                  </Alert>
-                ) : null}
-                <p className="ln-su__status" role="status">
-                  {phase === 'solving' ? (
+            <Segmented
+              className="ln-su__langs"
+              label={tx(lang, 'lnSuLang')}
+              mode="pressed"
+              variant="pill"
+              value={lang}
+              onChange={setLang}
+              options={LANGS.map((l) => ({ id: l, label: l.toUpperCase(), lang: l }))}
+            />
+          </div>
+          <p className="ln-su__lead">{tx(lang, 'lnSuLead')}</p>
+          <form className="ln-su__form" onSubmit={submit} noValidate>
+            <TextField label={tx(lang, 'lnSuName')} value={values.name} onChange={set('name')} autoComplete="name" maxLength={80} required disabled={working} error={fe('name')} data-testid="su-name" />
+            <TextField
+              label={tx(lang, 'lnSuEmail')}
+              type="email"
+              value={values.email}
+              onChange={set('email')}
+              autoComplete="email"
+              inputMode="email"
+              maxLength={254}
+              required
+              disabled={working}
+              error={fe('email')}
+              data-testid="su-email"
+            />
+            <TextField
+              label={tx(lang, 'lnSuPassword')}
+              type="password"
+              value={values.password}
+              onChange={set('password')}
+              autoComplete="new-password"
+              hint={fieldErrors.password ? undefined : tx(lang, 'lnSuPasswordHint')}
+              minLength={12}
+              maxLength={128}
+              required
+              disabled={working}
+              error={fe('password')}
+              data-testid="su-password"
+            />
+            <div className="ln-su__actions">
+              {error ? (
+                <Alert tone="danger">
+                  {tx(lang, error)}
+                  {error === 'lnSuErrTaken' ? (
                     <>
-                      <Spinner size={16} />
-                      {tx(lang, 'lnSuSolving')}
+                      {' '}
+                      <a href="/app">{tx(lang, 'lnSignIn')}</a>
                     </>
-                  ) : phase === 'sending' ? (
-                    <>
-                      <Spinner size={16} />
-                      {tx(lang, 'lnSuCreating')}
-                    </>
-                  ) : phase === 'done' ? (
-                    tx(lang, 'lnSuDone')
                   ) : null}
-                </p>
-                <Button type="submit" variant="primary" size="lg" fullWidth loading={working} disabled={phase === 'done'} data-testid="su-submit">
-                  {tx(lang, 'lnSuSubmit')}
+                </Alert>
+              ) : null}
+              <p className="ln-su__status" role="status">
+                {phase === 'solving' ? (
+                  <>
+                    <Spinner size={16} />
+                    {tx(lang, 'lnSuSolving')}
+                  </>
+                ) : phase === 'sending' ? (
+                  <>
+                    <Spinner size={16} />
+                    {tx(lang, 'lnSuCreating')}
+                  </>
+                ) : phase === 'done' ? (
+                  tx(lang, 'lnSuDone')
+                ) : null}
+              </p>
+              <Button type="submit" variant="primary" size="lg" fullWidth loading={working} disabled={phase === 'done'} data-testid="su-submit">
+                {tx(lang, 'lnSuSubmit')}
+              </Button>
+            </div>
+          </form>
+          {providers.length ? (
+            <div className="ln-su__social" data-testid="su-social">
+              <p className="ln-su__or" aria-hidden="true">
+                <span>{tx(lang, 'lnSuOr')}</span>
+              </p>
+              {providers.map((p) => (
+                <Button
+                  key={p}
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
+                  disabled={working}
+                  data-testid={`su-social-${p}`}
+                  icon={<img src={p === 'google' ? '/brand/google-g.svg' : '/brand/microsoft.svg'} alt="" width={20} height={20} />}
+                  aria-label={tx(lang, p === 'google' ? 'lnSuGoogle' : 'lnSuMicrosoft')}
+                  onClick={() => (deps.social ?? defaultDeps.social!)(p, lang)}
+                >
+                  {/* The provider's name is the visible label, so both buttons fit side by side; the full phrase is the accessible name. */}
+                  {p === 'google' ? 'Google' : 'Microsoft'}
                 </Button>
-              </div>
-            </form>
-            <p className="ln-su__foot">
-              {tx(lang, 'lnSuHave')} <a href="/app">{tx(lang, 'lnSignIn')}</a> · <a href="/">{tx(lang, 'lnSuBack')}</a>
-            </p>
-          </section>
-          <aside className="ln-su__card ln-su__value" aria-labelledby="ln-su-value-h" data-testid="su-value">
-            <h2 className="ln-su__value-title" id="ln-su-value-h">
-              {tx(lang, 'lnSuValueTitle')}
-            </h2>
-            <ul className="ln-su__value-list">
-              {VALUE.map((v) => (
-                <li key={v.key}>
-                  <span className="ln-su__value-icon">{v.icon}</span>
-                  <span>{tx(lang, v.key)}</span>
-                </li>
               ))}
-            </ul>
-          </aside>
-        </div>
+            </div>
+          ) : null}
+          <p className="ln-su__foot">
+            {tx(lang, 'lnSuHave')} <a href="/app">{tx(lang, 'lnSignIn')}</a>
+          </p>
+        </section>
+        <a className="ln-su__home" href="/">
+          ← {tx(lang, 'lnSuBack')}
+        </a>
       </main>
     </div>
   );
