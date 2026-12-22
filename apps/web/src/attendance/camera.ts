@@ -1,4 +1,4 @@
-import { assess, createDetector, meanLuma, type Assessment } from './face-guide';
+import { assess, blazeKps, createDetector, meanLuma, type Assessment, type Box, type FaceDetectorLike } from './face-guide';
 
 export interface CameraSession {
   assess(item: string): Promise<Assessment>;
@@ -7,11 +7,48 @@ export interface CameraSession {
   stop(): void;
 }
 
-const MAX_W = 640;
+/** Longest side of a frame sent to the server (it detects at 640 anyway): small uploads on slow mobile networks. */
+const MAX_SIDE = 640;
+/** How long opening the camera waits for the on-device detector before starting without it (it is still used once ready). */
+const DETECTOR_WAIT_MS = 4000;
+
+/** MediaPipe BlazeFace short-range (front-camera selfies), from our own origin (CSP, no CDN). CPU: works on every phone. */
+async function mediapipeDetector(): Promise<(FaceDetectorLike & { close(): void }) | null> {
+  try {
+    const { FaceDetector, FilesetResolver } = await import('@mediapipe/tasks-vision');
+    const files = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
+    const det = await FaceDetector.createFromOptions(files, {
+      baseOptions: { modelAssetPath: '/mediapipe/blaze_face_short_range.tflite', delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      minDetectionConfidence: 0.5,
+    });
+    let last = 0;
+    return {
+      async detect(video) {
+        const ts = Math.max(performance.now(), last + 1); // VIDEO mode needs strictly increasing timestamps
+        last = ts;
+        const r = det.detectForVideo(video, ts);
+        return r.detections
+          .filter((d) => d.boundingBox)
+          .map((d) => {
+            const b = d.boundingBox!;
+            return { boundingBox: { x: b.originX, y: b.originY, width: b.width, height: b.height }, kps: blazeKps(d.keypoints, video.videoWidth, video.videoHeight) };
+          });
+      },
+      close: () => det.close(),
+    };
+  } catch {
+    return null; // no WebAssembly, blocked asset, very old browser: timed capture
+  }
+}
 
 /** Opens the front camera into `video` (the preview) and returns what the capture needs. Throws what getUserMedia throws. */
 export async function openCamera(video: HTMLVideoElement): Promise<CameraSession> {
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  // 640x480 is enough for a face and cheap for low-end phones; 15-30 fps keeps the CPU free for the detector.
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15, max: 30 } },
+    audio: false,
+  });
   try {
     // The page may have gone while the permission prompt was open: then `video` is detached or missing and the stream must not leak.
     video.srcObject = stream;
@@ -21,14 +58,30 @@ export async function openCamera(video: HTMLVideoElement): Promise<CameraSession
     stream.getTracks().forEach((t) => t.stop());
     throw e;
   }
-  const detector = createDetector();
+  let detector: FaceDetectorLike | null = createDetector();
+  let mp: Awaited<ReturnType<typeof mediapipeDetector>> = null;
+  let stopped = false;
+  if (!detector) {
+    const loading = mediapipeDetector().then((d) => {
+      if (stopped) {
+        d?.close();
+      } else {
+        mp = d;
+        detector = d;
+      }
+      return d;
+    });
+    await Promise.race([loading, new Promise((r) => setTimeout(r, DETECTOR_WAIT_MS))]);
+  }
   const canvas = document.createElement('canvas');
   const small = document.createElement('canvas');
   small.width = small.height = 32;
+  // The face box seen at the previous poll of the same item, once the frame was otherwise fine ("hold still" check).
+  let still: { item: string; box: Box | null } = { item: '', box: null };
   const sizeTo = () => {
-    const w = video.videoWidth || MAX_W;
-    const h = video.videoHeight || Math.round((MAX_W * 3) / 4);
-    const k = Math.min(1, MAX_W / w);
+    const w = video.videoWidth || MAX_SIDE;
+    const h = video.videoHeight || Math.round((MAX_SIDE * 3) / 4);
+    const k = Math.min(1, MAX_SIDE / Math.max(w, h));
     canvas.width = Math.round(w * k);
     canvas.height = Math.round(h * k);
     canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -41,8 +94,11 @@ export async function openCamera(video: HTMLVideoElement): Promise<CameraSession
         sctx.drawImage(video, 0, 0, 32, 32);
         luma = meanLuma(sctx.getImageData(0, 0, 32, 32).data);
       }
-      const faces = detector ? await detector.detect(video).catch(() => null) : null;
-      return assess({ faces, frameWidth: video.videoWidth, luma, front: item === 'front' });
+      const faces = detector && video.videoWidth ? await detector.detect(video).catch(() => null) : null;
+      if (still.item !== item) still = { item, box: null };
+      const a = assess({ faces, frameWidth: video.videoWidth, luma, front: item === 'front', item, prevBox: faces ? still.box : undefined });
+      still.box = (a === null || a === 'hold_still') && faces?.length === 1 ? faces[0]!.boundingBox : null;
+      return a;
     },
     async grab() {
       sizeTo();
@@ -54,8 +110,11 @@ export async function openCamera(video: HTMLVideoElement): Promise<CameraSession
       return btoa(bin);
     },
     stop() {
+      stopped = true;
       stream.getTracks().forEach((t) => t.stop());
       video.srcObject = null;
+      mp?.close();
+      mp = null;
     },
   };
 }

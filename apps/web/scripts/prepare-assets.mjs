@@ -12,6 +12,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const model = join(root, 'public', 'mediapipe', 'selfie_segmenter.tflite');
 const actual = createHash('sha256').update(readFileSync(model)).digest('hex');
 if (actual !== MODEL_SHA256) throw new Error(`segmentation model hash mismatch: ${actual}`);
+// Face detector for the attendance capture guidance (BlazeFace short range, Apache-2.0), committed like the segmenter.
+const FACE_MODEL_SHA256 = 'b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f';
+const faceModel = join(root, 'public', 'mediapipe', 'blaze_face_short_range.tflite');
+const faceActual = createHash('sha256').update(readFileSync(faceModel)).digest('hex');
+if (faceActual !== FACE_MODEL_SHA256) throw new Error(`face detector model hash mismatch: ${faceActual}`);
 
 const require = createRequire(join(root, 'package.json'));
 const pkgJson = require.resolve('@livekit/track-processors/package.json');

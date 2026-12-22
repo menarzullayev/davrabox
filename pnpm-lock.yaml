@@ -375,6 +375,9 @@ importers:
       '@livekit/track-processors':
         specifier: ^0.9.1
         version: 0.9.1(@types/dom-mediacapture-transform@0.1.12)(livekit-client@2.26.3(patch_hash=078fb367210ee4829c48cda52732ac55b291cc1de0732f48629024d95bccee0a)(@types/dom-mediacapture-record@1.0.22))
+      '@mediapipe/tasks-vision':
+        specifier: 0.10.14
+        version: 0.10.14
       '@sentry/browser':
         specifier: 11.27.0
         version: 11.27.0
