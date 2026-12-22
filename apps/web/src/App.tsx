@@ -22,6 +22,7 @@ import { JoinLinkPrompt } from './session/JoinLinkPrompt';
 import { HomeContainer } from './home/HomeContainer';
 import { useOnboarding } from './home/useOnboarding';
 import { PersonalSetupScreen } from './home/PersonalSetup';
+import { AccountBlockedScreen, blockedKey } from './home/AccountBlocked';
 import { Waiting } from './home/Waiting';
 import { PreJoin } from './home/PreJoin';
 import { takeKeyFromLocation, storeKey } from './e2ee/keys';
@@ -401,6 +402,24 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
             await signIn({ lang });
           }
         }}
+      />
+    );
+  }
+
+  // The API refuses every call of a suspended organisation or a blocked account: say so instead of a home where nothing works.
+  // The platform administrator keeps the console, which is how a suspension is lifted.
+  const blocked = blockedKey(orgsQ.error);
+  if (blocked && !joined && !waiting && !(platformOwner && route.kind === 'platform')) {
+    return (
+      <AccountBlockedScreen
+        lang={lang}
+        onLang={changeLang}
+        theme={theme}
+        onTheme={changeTheme}
+        reason={blocked}
+        busy={orgsQ.isFetching}
+        onRetry={() => void qc.invalidateQueries()}
+        onSignOut={() => void manager.signoutRedirect()}
       />
     );
   }

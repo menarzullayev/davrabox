@@ -7,14 +7,17 @@
 //      (test) working day the same screen asks for the check-out.
 //   3. The admin, as HR, opens the timesheet grid: the employee's day is "P" (present), the days before the start date are blank,
 //      and the CSV export downloads.
+//   4. The employee asks for a day off next week; the admin approves it; the employee sees the answer and the timesheet shows the
+//      absence instead of an empty (later: absent) day.
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { deflateSync, crc32 } from 'node:zlib';
 import { devices } from 'playwright-core';
 import { faceCameraClip } from './face-camera.mjs';
+import { writePng } from './face-photo.mjs';
 import { BASE, launchBrowser, newEnglishContext } from './kc.mjs';
+import { pickOption } from './pick.mjs';
 
 const results = [];
 const check = (name, ok, d = '') => {
@@ -25,32 +28,6 @@ const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
 const FACE_STATS = `http://127.0.0.1:${process.env.FACE_STUB_PORT ?? 58090}/stats`;
 const TZ = 'Asia/Tashkent'; // the attendance time zone of the server (schedule.ts)
-
-// ---- media fixtures, made here so no binary lives in the repository ----
-const W = 640;
-const H = 480;
-/** A light oval "face" on a mid-grey background: bright enough for the capture's luma check (50..215). */
-const lumaAt = (x, y) => (((x - W / 2) / 150) ** 2 + ((y - H / 2) / 190) ** 2 <= 1 ? 175 : 110);
-
-/** A light oval on grey as a PNG (greyscale, 8 bit): the enrolment photo (the e2e face stub accepts any image). */
-async function writePng(path) {
-  const chunk = (type, data) => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const td = Buffer.concat([Buffer.from(type), data]);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(td) >>> 0);
-    return Buffer.concat([len, td, crc]);
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(W, 0);
-  ihdr.writeUInt32BE(H, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 0; // greyscale
-  const raw = Buffer.alloc((W + 1) * H);
-  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) raw[r * (W + 1) + 1 + c] = lumaAt(c, r);
-  await writeFile(path, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]), { flag: 'wx', mode: 0o600 });
-}
 
 /** Great-circle distance in metres (the API's haversineM). */
 function haversineM(a, b) {
@@ -216,7 +193,6 @@ try {
   await startCheckin();
   const outOk = await e.locator('[data-testid=checkin-gate] [data-testid=chk-gate-continue]').waitFor({ timeout: 40000 }).then(() => true).catch(() => false);
   check('the check-out is recorded', outOk, outOk ? '' : await refusal.innerText().catch(() => ''));
-  await ectx.close();
 
   // ---------- 3. HR (the organization admin) ----------
   await a.goto(BASE + '/app/attendance');
@@ -242,6 +218,63 @@ try {
   const line = csv.split(/\r?\n/).find((l) => l.includes(emp.last)) ?? '';
   check('the CSV export downloads', /\.csv$/i.test(download.suggestedFilename()) && csv.length > 0, download.suggestedFilename());
   check("the CSV has the employee's row with the present day", line.split(/[;,]/).map((x) => x.replace(/"/g, '').trim()).includes('P'), line.slice(0, 160));
+
+  // ---------- 4. a request for a day off: employee asks, admin approves, the timesheet follows ----------
+  const type = await api('POST', '/absence-types', { name: `Vacation ${tag}`, paid: true });
+  if (!type.ok()) throw new Error(`absence type: ${type.status()} ${await type.text()}`);
+  const typeId = (await type.json()).id;
+  // The same weekday next week: a working day of the test schedule (it may fall in the next month).
+  const off = new Date(`${todayIso}T12:00:00Z`);
+  off.setUTCDate(off.getUTCDate() + 7);
+  const offDay = off.getUTCDate();
+  const nextMonth = off.toISOString().slice(0, 7) !== todayIso.slice(0, 7);
+  const pickDay = async (testId) => {
+    await e.getByTestId(testId).click();
+    if (nextMonth) await e.getByTestId('dt-next').click();
+    await e.locator(`.dx-dtp__day[data-day="${offDay}"]`).click();
+    const done = e.getByTestId('dt-done');
+    if (await done.isVisible().catch(() => false)) await done.click();
+  };
+  await e.goto(BASE + '/app/attendance');
+  await e.getByRole('tab', { name: 'Requests' }).click();
+  await e.waitForSelector('[data-testid=hr-request-form]', { timeout: 15000 });
+  await pickOption(e, '[data-testid=hr-req-type]', 'absence');
+  await pickOption(e, '[data-testid=hr-absence-type]', typeId);
+  await pickDay('hr-from');
+  await pickDay('hr-to');
+  await e.fill('[data-testid=hr-reason]', `Family day ${tag}`);
+  await e.getByTestId('hr-send').click();
+  const mine = e.locator(`[data-testid=hr-request]:has-text("Family day ${tag}")`);
+  await mine.waitFor({ timeout: 15000 });
+  check('the employee sends a day-off request and sees it as pending', /pending/i.test(await mine.innerText()), (await mine.innerText()).replace(/\s+/g, ' '));
+  check('the employee cannot approve their own request', (await e.getByTestId('hr-approve').count()) === 0 && (await e.getByRole('tab', { name: 'Team' }).count()) === 0);
+
+  await a.getByRole('tab', { name: 'Team' }).click();
+  const waiting = a.locator(`[data-testid=hr-request]:has-text("Family day ${tag}")`);
+  await waiting.waitFor({ timeout: 15000 });
+  check('the admin sees who asks and why', (await waiting.innerText()).includes(empName));
+  await waiting.getByTestId('hr-approve').click();
+  await waiting.waitFor({ state: 'detached', timeout: 15000 });
+  check('the approved request leaves the waiting list', await a.getByText('Decision saved.').isVisible());
+
+  await e.reload();
+  await e.getByRole('tab', { name: 'Requests' }).click();
+  await mine.waitFor({ timeout: 15000 });
+  check('the employee sees the request as approved', /approved/i.test(await mine.innerText()), (await mine.innerText()).replace(/\s+/g, ' '));
+  await a.getByRole('tab', { name: 'Timesheet' }).click();
+  await a.waitForSelector('[data-testid=ts-grid]', { timeout: 20000 });
+  if (nextMonth) {
+    await a.getByTestId('ts-month').click();
+    if (off.getUTCMonth() === 0) await a.getByTestId('dt-next').click();
+    await a.locator('.dx-dtp__months button').nth(off.getUTCMonth()).click();
+  }
+  const offCell = a.locator(`[data-testid=ts-row]:has-text("${emp.last}")`).locator('td').nth(offDay - 1);
+  const shown = await a
+    .waitForFunction(([last, i]) => [...document.querySelectorAll('[data-testid=ts-row]')].find((x) => x.textContent.includes(last))?.querySelectorAll('td')[i]?.textContent.trim() === 'VAC', [emp.last, offDay - 1], { timeout: 15000 })
+    .then(() => true)
+    .catch(() => false);
+  check('the timesheet shows the approved day off', shown, `day ${offDay} = "${await offCell.innerText().catch(() => '')}"`);
+  await ectx.close();
   await actx.close();
 } catch (err) {
   console.log('FAILED  unexpected error :: ' + String(err).split('\n')[0]);

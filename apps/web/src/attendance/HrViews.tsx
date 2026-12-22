@@ -200,7 +200,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
       <MyBalancesPanel client={client} lang={lang} version={sentCount} />
       <h3 id="hr-req">{t(lang, 'hrNewRequest')}</h3>
       <form onSubmit={(e) => void submit(e)} className="form" data-testid="hr-request-form">
-        <Select label={t(lang, 'hrReqType')} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+        <Select label={t(lang, 'hrReqType')} value={type} onChange={(e) => setType(e.target.value as typeof type)} data-testid="hr-req-type">
           <option value="correction">{t(lang, 'hrTypeCorrection')}</option>
           <option value="absence">{t(lang, 'hrTypeAbsence')}</option>
         </Select>

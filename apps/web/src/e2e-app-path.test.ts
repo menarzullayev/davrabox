@@ -13,7 +13,7 @@ const all = readdirSync(e2eDir).filter((f) => f.endsWith('.e2e.mjs'));
 const suites = all.filter((f) => !LANDING_ON_PURPOSE.has(f));
 
 describe('e2e suites open the application at /app', () => {
-  it('finds the core suites', () => expect(all.sort()).toEqual(['admin.e2e.mjs', 'attendance.e2e.mjs', 'call-host.e2e.mjs', 'call.e2e.mjs', 'e2ee.e2e.mjs', 'guest.e2e.mjs', 'kiosk.e2e.mjs', 'meetings.e2e.mjs']));
+  it('finds the core suites', () => expect(all.sort()).toEqual(['admin.e2e.mjs', 'attendance.e2e.mjs', 'call-host.e2e.mjs', 'call.e2e.mjs', 'e2ee.e2e.mjs', 'guest.e2e.mjs', 'kiosk.e2e.mjs', 'meetings.e2e.mjs', 'platform.e2e.mjs']));
   it.each(suites)('%s never signs in through the landing page', (f) => {
     const text = readFileSync(join(e2eDir, f), 'utf8');
     expect(text).not.toMatch(/goto\(\s*BASE\s*\+\s*'\/'\s*\)/);

@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import type { Meeting } from '../api';
 import type { Key, Lang } from '../i18n';
 import { isLang, isTheme, setPref, usePrefs, type ThemeChoice } from '../prefs';
+import { AccountBlockedScreen } from './AccountBlocked';
 import { LoadingScreen, SignInScreen, WaitingView } from './AuthScreens';
 import { HomeScreen } from './HomeScreen';
 import type { HomeApi } from './homeApi';
@@ -207,6 +208,7 @@ export default function HomeLab() {
   const changeLang = (l: Lang) => setPref('lang', l, { persist: false });
   const changeTheme = (v: ThemeChoice) => setPref('theme', v, { persist: false });
 
+  if (screen === 'blocked') return <AccountBlockedScreen lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} reason="acSuspended" busy={false} onRetry={() => undefined} onSignOut={() => undefined} />;
   if (screen === 'signin') return <SignInScreen lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} onSignIn={() => undefined} onGuestJoin={async () => undefined} initialCode={q.get('code') ?? ''} />;
   if (screen === 'loading') return <LoadingScreen lang={lang} />;
   if (screen === 'prejoin') return <PreJoin lang={lang} title="Haftalik yig‘ilish" onJoin={() => undefined} onCancel={() => undefined} />;

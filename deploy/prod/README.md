@@ -128,6 +128,12 @@ Microsoft sign-in (`IDP_*`). Both are applied to the realm by `scripts/keycloak-
 (the email theme is a mounted folder). Owner steps, redirect URIs, DNS (`scripts/cloudflare-mail-dns.mjs`) and the exact
 commands: [docs/email-and-social-signin.md](../../docs/email-and-social-signin.md).
 
+## Disk: old release images
+
+Each release leaves about 1 GB of images behind and nothing removes them by itself. When the disk passes 80 %, list the
+`ghcr.io/menarzullayev/davrabox-{api,web,face}` tags with `docker images`, keep the running one and the two before it (for a
+rollback), and remove the others by name with `docker rmi` (never `docker system prune`: other projects share this server).
+
 ## Help assistant
 
 See `docs/help-assistant.md`. `.env`: `ANTHROPIC_API_KEY` (empty = FAQ mode), `ASSISTANT_DAILY_USD_CAP`,

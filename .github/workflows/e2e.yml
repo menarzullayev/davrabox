@@ -1,12 +1,15 @@
 name: E2E
 
-# Real-browser suites (call, guest, e2ee, admin, meetings, attendance) against a throw-away full stack. Not on pull requests: they take several
-# minutes and would slow every PR; they run nightly, after each merge to main, and on demand.
+# Real-browser suites (the list is the "test" script of apps/e2e/package.json) against a throw-away full stack. On every pull
+# request that touches more than documentation, so a broken flow is seen before the merge; also nightly, after each merge to
+# main, and on demand. The suites are split over parallel jobs, each with a stack of its own.
 on:
   schedule:
     - cron: "17 2 * * *"
   push:
     branches: [main]
+  pull_request:
+    paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
     inputs:
       skip:
@@ -23,6 +26,10 @@ concurrency:
 
 jobs:
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -39,14 +46,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build web (and the design tokens it depends on)
         run: pnpm --filter "@davrabox/web..." build
+      - name: Playwright version (the browser build follows it)
+        id: pw
+        run: echo "v=$(pnpm --filter @davrabox/e2e exec playwright-core --version | tr -dc '0-9.')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.v }}
+      # No --with-deps: the runner image ships Chrome, so the system libraries are there already (apt took minutes).
       - name: Install Chromium for Playwright
-        run: pnpm --filter @davrabox/e2e exec playwright-core install --with-deps chromium
+        run: pnpm --filter @davrabox/e2e exec playwright-core install chromium
       - name: Start the stack (Postgres, Keycloak with the dev realm, LiveKit, MinIO, Caddy, API, web, face-service stand-in)
         # Passwords are generated for this run only (apps/e2e/ci-stack.sh) and never printed.
         run: bash apps/e2e/ci-stack.sh up
-      - name: Run the suites (call, guest, e2ee, admin, meetings, attendance, kiosk, call-host)
+      - name: Run the suites of this shard
         env:
           SKIP: ${{ inputs.skip }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set -a; . "$E2E_STACK_DIR/env"; set +a
           bash apps/e2e/run-suite.sh 2>&1 | tee "$E2E_STACK_DIR/suites.log"
@@ -59,7 +75,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: e2e-logs
+          name: e2e-logs-${{ strategy.job-index }}
           path: |
             /tmp/davra-e2e/*.log
           if-no-files-found: ignore

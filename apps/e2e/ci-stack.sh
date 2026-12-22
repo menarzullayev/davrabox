@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts (up) or removes (down) the throw-away stack the browser e2e suites run against: Postgres, Keycloak with the dev
-# realm (users admin.demo and user.demo), LiveKit, MinIO, Caddy on https://localhost:8443, the API on :3000, the built
+# realm (users admin.demo and user.demo, plus owner.demo, the platform administrator), LiveKit, MinIO, Caddy on https://localhost:8443, the API on :3000, the built
 # web app (vite preview) on :5173 and face-service and clamd stand-ins on :58090 and :53310. All passwords are generated here for this run and written to $E2E_STACK_DIR/env.
 #   bash apps/e2e/ci-stack.sh up       # needs `pnpm install` and `pnpm --filter "@davrabox/web..." build` done
 #   set -a; . "$E2E_STACK_DIR/env"; set +a; bash apps/e2e/run-suite.sh
@@ -85,6 +85,10 @@ admin_sub=$(curl -sf -H "Authorization: Bearer $kc_token" "http://127.0.0.1:8180
   | node -pe 'JSON.parse(require("fs").readFileSync(0))[0].id')
 docker exec -e PGPASSWORD="$POSTGRES_PASSWORD" davra-e2e-postgres psql -h 127.0.0.1 -U davra_admin -d davra -v ON_ERROR_STOP=1 -q \
   -c "SELECT 1 FROM provision_user('demo', 'Demo', '$admin_sub', 'admin.demo@davrabox.local', 'Admin Demo', 'org_admin')" >/dev/null
+# The platform administrator (platform.e2e.mjs): the API reads the list once, when it starts.
+PLATFORM_OWNER_SUBS=$(node "$root/apps/e2e/seed-owner.mjs")
+export PLATFORM_OWNER_SUBS
+echo "PLATFORM_OWNER_SUBS=$PLATFORM_OWNER_SUBS" >>"$dir/env"
 # The face service's stand-in (apps/e2e/face-stub.mjs): the real one needs its models and a live head-turning person.
 nohup node "$root/apps/e2e/face-stub.mjs" >"$dir/face.log" 2>&1 &
 echo $! >"$dir/face.pid"

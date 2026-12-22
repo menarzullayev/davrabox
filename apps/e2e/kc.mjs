@@ -21,11 +21,9 @@ export async function adminHeaders() {
   return { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' };
 }
 
-/** Creates a throw-away user in the demo organization; returns credentials and a cleanup function. */
-export async function createUser({ roles = ['member'], requiredActions = [], firstName = 'E2E', lastName = 'User' } = {}) {
+/** Creates a user in the demo organization (a throw-away name and password unless given); returns the id, the credentials and a cleanup function. */
+export async function createUser({ roles = ['member'], requiredActions = [], firstName = 'E2E', lastName = 'User', username = `e2e.${randomBytes(4).toString('hex')}`, password = `Pw-${randomBytes(9).toString('base64url')}` } = {}) {
   const h = await adminHeaders();
-  const username = `e2e.${randomBytes(4).toString('hex')}`;
-  const password = `Pw-${randomBytes(9).toString('base64url')}`;
   const res = await fetch(`${KC}/admin/realms/davrabox/users`, {
     method: 'POST',
     headers: h,
@@ -47,6 +45,7 @@ export async function createUser({ roles = ['member'], requiredActions = [], fir
   for (const r of roles) reps.push(await (await fetch(`${KC}/admin/realms/davrabox/roles/${r}`, { headers: h })).json());
   await fetch(`${KC}/admin/realms/davrabox/users/${id}/role-mappings/realm`, { method: 'POST', headers: h, body: JSON.stringify(reps) });
   return {
+    id,
     username,
     password,
     cleanup: async () => void (await fetch(`${KC}/admin/realms/davrabox/users/${id}`, { method: 'DELETE', headers: h })),
