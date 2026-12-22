@@ -1,0 +1,85 @@
+# External synthetic check of the public site (docs/monitoring.md): landing, /app, API health and readiness, Keycloak OIDC and,
+# when SYNTHETIC_PROBE_TOKEN is set, the synthetic check-in probe (database + face service, nothing written).
+# Runs from GitHub's machines, so it also notices a dead host, tunnel or DNS, which no check ON the host can report.
+#
+# Telegram: repository secrets TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (without them the run only turns red).
+# A message is sent when the site goes down, every hour while it stays down, and once when it is back.
+# GitHub may start scheduled runs a few minutes late, and disables schedules after 60 days without repository activity.
+name: Synthetic check
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # to read the previous run's result
+
+concurrency:
+  group: synthetic
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      SITE_URL: ${{ vars.SYNTHETIC_SITE_URL || 'https://sammeet.uz' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: scripts/synthetic-check.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check the public site
+        id: check
+        env:
+          SYNTHETIC_PROBE_TOKEN: ${{ secrets.SYNTHETIC_PROBE_TOKEN }}
+          SUMMARY_FILE: ${{ runner.temp }}/summary.txt
+        run: |
+          set +e
+          node scripts/synthetic-check.mjs "$SITE_URL"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Previous result
+        id: prev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The last finished scheduled/manual run of this workflow before this one: success or failure.
+          prev=$(gh api "repos/${{ github.repository }}/actions/workflows/synthetic.yml/runs?status=completed&per_page=5" \
+            --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.conclusion == "success" or .conclusion == "failure")][0].conclusion // "success"' 2>/dev/null || echo success)
+          echo "conclusion=$prev" >> "$GITHUB_OUTPUT"
+          echo "previous run: $prev"
+
+      - name: Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CODE: ${{ steps.check.outputs.code }}
+          PREV: ${{ steps.prev.outputs.conclusion }}
+          SUMMARY_FILE: ${{ runner.temp }}/summary.txt
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          text=""
+          minute=$(date -u +%M)
+          if [ "$CODE" != "0" ] && [ "$PREV" = "success" ]; then
+            text="🔴 SamMeet sayti tashqaridan tekshirilganda ishlamayapti ($SITE_URL):"$'\n'"$(cat "$SUMMARY_FILE")"
+          elif [ "$CODE" != "0" ] && [ "${minute:0:1}" = "0" ]; then
+            text="🔴 SamMeet hali ham ishlamayapti ($SITE_URL):"$'\n'"$(cat "$SUMMARY_FILE")"
+          elif [ "$CODE" = "0" ] && [ "$PREV" = "failure" ]; then
+            text="✅ SamMeet sayti yana ishlayapti ($SITE_URL)."
+          fi
+          if [ -z "$text" ]; then echo "nothing to send"; exit 0; fi
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then echo "Telegram secrets are not set; would send: $text"; exit 0; fi
+          printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TELEGRAM_BOT_TOKEN" |
+            curl -sS -o /dev/null -w 'telegram HTTP %{http_code}\n' --max-time 20 -K - \
+              --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+              --data-urlencode "text=$text"$'\n\n'"$RUN_URL" \
+              --data-urlencode "disable_web_page_preview=true"
+
+      - name: Result
+        if: steps.check.outputs.code != '0'
+        run: exit 1

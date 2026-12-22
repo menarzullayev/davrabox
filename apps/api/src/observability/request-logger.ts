@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { httpRequestDuration } from '../metrics.js';
+import { recordHttp } from '../monitoring/signals.js';
 import { orgIdOf, routeOf, stdoutSink, type LogSink, type ObsRequest } from './http-context.js';
 import { acceptRequestId } from './request-id.js';
 
@@ -23,6 +24,7 @@ export function createRequestLogger(opts: { sink?: LogSink } = {}) {
       const route = routeOf(r);
       const status = res.statusCode;
       httpRequestDuration.observe({ method: req.method, route, status: String(status) }, ms / 1000);
+      recordHttp(status);
       const line: Record<string, unknown> = {
         ts: new Date().toISOString(),
         level: status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info',
