@@ -239,18 +239,27 @@ describe('created_at on unscheduled meetings', () => {
 describe('planSummary', () => {
   const st = (endsAt: string | null, over = {}) => ({ trial: true, endsAt, maxParticipants: 10, maxMinutes: 30, ...over });
   it('counts whole days left, rounded up', () => {
-    expect(planSummary(st(new Date(NOW.getTime() + 5 * 86_400_000).toISOString()), NOW)).toEqual({ daysLeft: 5, expired: false, maxParticipants: 10, maxMinutes: 30 });
+    expect(planSummary(st(new Date(NOW.getTime() + 5 * 86_400_000).toISOString()), NOW)).toEqual({ kind: 'trial', daysLeft: 5, expired: false, maxParticipants: 10, maxMinutes: 30 });
     expect(planSummary(st(new Date(NOW.getTime() + 5 * 3_600_000).toISOString()), NOW)?.daysLeft).toBe(1);
   });
   it('marks an ended trial', () => {
-    expect(planSummary(st(new Date(NOW.getTime() - 1000).toISOString()), NOW)).toMatchObject({ daysLeft: 0, expired: true });
+    expect(planSummary(st(new Date(NOW.getTime() - 1000).toISOString()), NOW)).toMatchObject({ kind: 'expired', daysLeft: 0, expired: true });
   });
-  it('has nothing for a paid organization, missing data or a broken date', () => {
+  it('an organization without a trial is unlimited: no days, no limits, never expired', () => {
+    const none = { trial: false, endsAt: null, maxParticipants: null, maxMinutes: null };
+    expect(planSummary(none, NOW)).toEqual({ kind: 'unlimited', daysLeft: null, expired: false, maxParticipants: null, maxMinutes: null });
+  });
+  it('treats a NULL, 0 or broken limit as "no limit", never as 0', () => {
+    const end = new Date(NOW.getTime() + 86_400_000).toISOString();
+    expect(planSummary(st(end, { maxParticipants: null, maxMinutes: 0 }), NOW)).toMatchObject({ maxParticipants: null, maxMinutes: null });
+    expect(planSummary(st(end, { maxParticipants: Number.NaN, maxMinutes: -5 }), NOW)).toMatchObject({ maxParticipants: null, maxMinutes: null });
+  });
+  it('has nothing for missing data, a broken date or a personal workspace', () => {
     expect(planSummary(null, NOW)).toBeNull();
     expect(planSummary(undefined, NOW)).toBeNull();
-    expect(planSummary(st(null, { trial: false }), NOW)).toBeNull();
-    expect(planSummary(st('2031-01-01T00:00:00Z', { trial: false }), NOW)).toBeNull();
+    expect(planSummary(st(null), NOW)).toBeNull();
     expect(planSummary(st('not a date'), NOW)).toBeNull();
+    expect(planSummary({ trial: false, endsAt: null, maxParticipants: null, maxMinutes: null }, NOW, { personal: true })).toBeNull();
   });
 });
 

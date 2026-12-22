@@ -126,15 +126,24 @@ describe('Plan & Limits panel', () => {
     expect(screen.queryByTestId('trial-reminder')).toBeNull();
     expect(screen.queryByTestId('plan-upgrade')).toBeNull();
   });
-  it('says the trial ended and omits limits the API did not send', () => {
+  it('says the trial ended (no "0 days left") and reads a limit the API did not send as Unlimited, never 0', () => {
     render(<HomeScreen {...props({ isAdmin: true, trial: trial({ endsAt: new Date(LAB_NOW.getTime() - 1000).toISOString(), expired: true, maxMinutes: null }) })} />);
-    expect(within(screen.getByTestId('plan-panel')).getByText('Trial ended')).toBeTruthy();
-    expect(screen.queryByTestId('plan-minutes')).toBeNull();
+    expect(within(screen.getByTestId('plan-panel')).getAllByText('Trial ended').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('plan-days')).toBeNull();
+    expect(screen.getByTestId('plan-minutes').textContent).toContain('Unlimited');
   });
-  it('is absent for a paid organization and while the status is unknown', () => {
-    const { rerender } = render(<HomeScreen {...props({ trial: { trial: false, expired: false, endsAt: null, maxParticipants: null, maxMinutes: null } })} />);
+  it('an organization without a trial shows "Unlimited" to its administrator, with no trial badge and no Upgrade', () => {
+    render(<HomeScreen {...props({ isAdmin: true, trial: { trial: false, expired: false, endsAt: null, maxParticipants: null, maxMinutes: null } })} />);
+    const panel = screen.getByTestId('plan-panel');
+    expect(panel.getAttribute('data-kind')).toBe('unlimited');
+    expect(panel.textContent).not.toContain('Trial');
+    expect(screen.queryByTestId('plan-days')).toBeNull();
+    expect(screen.queryByTestId('plan-upgrade')).toBeNull();
+  });
+  it('is absent while the status is unknown and in a personal workspace', () => {
+    const { rerender } = render(<HomeScreen {...props({ isAdmin: true, trial: null })} />);
     expect(screen.queryByTestId('plan-panel')).toBeNull();
-    rerender(<HomeScreen {...props({ trial: null })} />);
+    rerender(<HomeScreen {...props({ isAdmin: true, personal: true, trial: { trial: false, expired: false, endsAt: null, maxParticipants: null, maxMinutes: null } })} />);
     expect(screen.queryByTestId('plan-panel')).toBeNull();
   });
   it('speaks Uzbek and Russian too', () => {
@@ -678,5 +687,18 @@ describe('one-off notices', () => {
     expect(screen.getByTestId('signin-notice').textContent).toContain('ended');
     rerender(<SignInScreen {...base} />);
     expect(screen.queryByTestId('signin-notice')).toBeNull();
+  });
+});
+
+describe('one "New meeting" per page (owner screenshot 2026-12-22)', () => {
+  it('Home and Meetings keep their own button and drop the side-panel copy; other pages keep the side panel one', () => {
+    const { rerender } = render(<HomeScreen {...props({ section: 'home' })} />);
+    expect(screen.getByTestId('start-now').getAttribute('data-variant')).toBe('primary');
+    expect(screen.queryByTestId('nav-new')).toBeNull();
+    rerender(<HomeScreen {...props({ section: 'meetings', meetings: [] })} />);
+    expect(screen.getByTestId('meetings-new').getAttribute('data-variant')).toBe('primary');
+    expect(screen.queryByTestId('nav-new')).toBeNull();
+    rerender(<HomeScreen {...props({ section: 'settings' })} />);
+    expect(screen.getByTestId('nav-new').getAttribute('data-variant')).toBe('primary');
   });
 });

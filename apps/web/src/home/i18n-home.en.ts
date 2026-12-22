@@ -96,6 +96,8 @@ export const homeEn: Record<HomeKey, string> = {
   hPlanDaysLeft: 'Days left',
   hPlanParticipants: 'Max people',
   hPlanMinutes: 'Max length',
+  hPlanUnlimited: 'Unlimited',
+  hPlanNoTrial: 'No limits',
   hPlanMin: '{n} min',
   hCreatedJustNow: 'Created just now',
   hCreatedAt: 'Created {time}',
