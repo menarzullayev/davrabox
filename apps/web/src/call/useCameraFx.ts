@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Track, type LocalVideoTrack, type Room } from 'livekit-client';
 import { t, type Lang } from '../i18n';
 import { addCustom, builtInUrl, listCustom, loadFx, removeCustom, saveFx, type BgChoice, type BuiltInBackground, type CamFx } from './effects/backgrounds';
-import { applyCameraFx, cameraFxSupport, type BgMode } from './effects/camera-fx';
+import type { BgMode } from './effects/camera-fx';
+import { cameraFxSupport } from './effects/fx-support';
 import { pickImageFile } from './effects/BackgroundPicker';
 
 /**
@@ -57,7 +58,10 @@ export function useCameraFx(room: Room | null, cam: boolean, lang: Lang, fail: (
               })()
             : { kind: 'none' };
     const wanted = { bg: support.background ? bg : ({ kind: 'none' } as const), lowLight: fx.lowLight && support.lowLight };
-    applyCameraFx(track, wanted).catch(() => {
+    // The effects code (track processors, MediaPipe) is a chunk of its own, loaded the first time an effect is on.
+    const needed = wanted.bg.kind !== 'none' || wanted.lowLight;
+    const run = needed || track.getProcessor() ? import('./effects/camera-fx').then((m) => m.applyCameraFx(track, wanted)) : Promise.resolve();
+    run.catch(() => {
       fail(t(lang, 'errBlur'));
       setFxState((f) => ({ ...f, bg: 'none' }));
     });

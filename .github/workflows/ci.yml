@@ -58,6 +58,9 @@ jobs:
         run: pnpm -r typecheck
       - name: Build web (and the design tokens it depends on)
         run: pnpm --filter "@davrabox/web..." build
+      # First-load JS + CSS of the landing page, the app, the kiosk and the shared entry, against apps/web/size-budget.json.
+      - name: Web size budget
+        run: node apps/web/scripts/size-budget.mjs
       - name: Web and design-token tests
         run: |
           pnpm --filter @davrabox/web test
@@ -216,6 +219,19 @@ jobs:
           docker build -f apps/api/Dockerfile -t davra-api:check .
           scripts/check-graceful-shutdown.sh davra-api:check
 
+  # The real web image (nginx): config test, Brotli/gzip copies, cache headers, security headers, 404s.
+  web-image:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build the web image and check what nginx serves
+        run: |
+          docker build -f apps/web/Dockerfile -t davra-web:check .
+          scripts/check-web-image.sh davra-web:check
+
   # The required check: green when every job passed, or when the heavy jobs were skipped for a docs-only change.
   # Python FACE service (employee attendance): unit tests only; the model smoke test skips without the model files.
   face:
@@ -234,7 +250,7 @@ jobs:
           .venv/bin/python -m pytest -q
 
   verify:
-    needs: [changes, web, api, image, face]
+    needs: [changes, web, api, image, web-image, face]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -242,9 +258,9 @@ jobs:
       - env:
           CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
-          RESULTS: ${{ needs.web.result }} ${{ needs.api.result }} ${{ needs.image.result }} ${{ needs.face.result }}
+          RESULTS: ${{ needs.web.result }} ${{ needs.api.result }} ${{ needs.image.result }} ${{ needs['web-image'].result }} ${{ needs.face.result }}
         run: |
-          echo "changes=$CHANGES code=$CODE web/api/image/face=$RESULTS"
+          echo "changes=$CHANGES code=$CODE web/api/image/web-image/face=$RESULTS"
           [ "$CHANGES" = success ] || exit 1
           for r in $RESULTS; do
             [ "$r" = success ] && continue
