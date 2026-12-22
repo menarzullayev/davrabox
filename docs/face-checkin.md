@@ -6,8 +6,8 @@ Bu hujjat SamMeet egasi va tashkilot administratorlari uchun. Texnik tafsilotlar
 ## Qisqacha
 
 Xodim «Davomatdan o‘tish» tugmasini bosadi. Telefon joylashuvni (GPS) aniqlaydi, so‘ng kamera ochiladi va server tasodifiy
-tartibda 3 ta holat so‘raydi: avval «Kameraga to‘g‘ri qarang», keyin masalan «Boshingizni chapga buring», «Boshingizni biroz
-yuqoriga ko‘taring». Har bir holat uchun bitta kadr olinadi va serverga yuboriladi. Qarorni **server** chiqaradi, telefon faqat
+tartibda 3 ta holat so‘raydi: avval «Kameraga to‘g‘ri qarang», keyin masalan «Boshingizni chapga buring» va yana to‘g‘ri
+qarash yoki boshqa tomonga burilish. («Boshni yuqoriga ko‘tarish» hozircha so‘ralmaydi: u haqiqiy yuzlarda o‘lchanmagan.) Har bir holat uchun bitta kadr olinadi va serverga yuboriladi. Qarorni **server** chiqaradi, telefon faqat
 yordam beradi.
 
 Kiosk (ofis kirishidagi planshet) ham xuddi shunday kadr oladi, lekin xodim kimligini o‘zi aytmaydi: server yuzni tashkilotdagi
