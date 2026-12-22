@@ -62,8 +62,8 @@ async function mkEmp(dept: string | null, o: { schedule?: boolean; slug?: string
 }
 /** A check-in at a local Tashkent time ("2026-12-15T09:05"). */
 const local = (s: string) => new Date(`${s}:00+05:00`);
-async function ev(e: Emp, kind: 'in' | 'out', at: string, o: { outside?: boolean; zone?: string | null } = {}) {
-  await owner.query('INSERT INTO attendance_checkins (org_id, employee_id, kind, at, outside_zone, zone_id) VALUES ($1,$2,$3,$4,$5,$6)', [e.actor.orgId, e.empId, kind, local(at), o.outside ?? false, o.zone ?? null]);
+async function ev(e: Emp, kind: 'in' | 'out', at: string, o: { outside?: boolean; zone?: string | null; device?: string } = {}) {
+  await owner.query('INSERT INTO attendance_checkins (org_id, employee_id, kind, at, outside_zone, zone_id, device) VALUES ($1,$2,$3,$4,$5,$6,$7)', [e.actor.orgId, e.empId, kind, local(at), o.outside ?? false, o.zone ?? null, o.device ?? null]);
 }
 const auditOf = async (orgId: string, action: string) => (await owner.query('SELECT target FROM audit_log WHERE org_id = $1 AND action = $2', [orgId, action])).rows.map((r) => r.target as string);
 const checkinsOf = async (empId: string) => (await owner.query('SELECT id, kind, at, status, outside_zone FROM attendance_checkins WHERE employee_id = $1 ORDER BY at, id', [empId])).rows;
@@ -268,7 +268,7 @@ describe('GET /attendance/today', () => {
     const remote = await mkEmp(dep);
     const dayOff = await mkEmp(dep, { schedule: false }); // no schedule: never expected, never absent
     await ev(onTime, 'in', '2026-12-16T08:58');
-    await ev(late, 'in', '2026-12-16T09:45');
+    await ev(late, 'in', '2026-12-16T09:45', { device: 'kiosk:00000000-0000-4000-8000-000000000001' });
     await ev(remote, 'in', '2026-12-16T09:00', { outside: true });
     await owner.query("INSERT INTO attendance_requests (org_id, employee_id, type, absence_type_id, from_at, to_at, state) VALUES ($1,$2,'absence',$3,$4,$5,'approved')", [away.actor.orgId, away.empId, absenceTypeId, local('2026-12-16T00:00'), local('2026-12-16T23:59')]);
     void absent;
@@ -280,12 +280,26 @@ describe('GET /attendance/today', () => {
     expect(r.body.lists.absent.map((p: any) => p.employeeId)).toEqual([absent.empId]);
     expect(r.body.lists.late[0]).toMatchObject({ employeeId: late.empId, lateMinutes: 35 });
     expect(r.body.departments).toHaveLength(1);
+    // the people behind the numbers: still in, gone for the day, expected and not in yet, with department, times and source
+    const ids = (k: string) => r.body.lists[k].map((p: any) => p.employeeId).sort();
+    expect(ids('atWork')).toEqual([onTime.empId, late.empId, remote.empId].sort());
+    expect(ids('left')).toEqual([]);
+    expect(ids('notArrived')).toEqual([absent.empId]);
+    const lateOne = r.body.lists.atWork.find((p: any) => p.employeeId === late.empId);
+    expect(lateOne).toMatchObject({ department: expect.stringMatching(/^D-/), lateMinutes: 35, lastOut: null, source: { kind: 'kiosk', name: null } });
+    expect(lateOne.firstIn).toBe(local('2026-12-16T09:45').toISOString());
+    expect(r.body.lists.atWork.find((p: any) => p.employeeId === remote.empId).source).toEqual({ kind: 'remote', name: null });
+    expect(r.body.lists.notArrived[0].expectedAt).toEqual(expect.any(String));
     // after the working day: those who came and never left are unclosed
     nowMs = Date.parse('2026-12-16T14:00:00Z'); // 19:00 local
     expect((await call('GET', `/attendance/today?departmentId=${dep}`, ox.token)).body.totals.unclosed).toBe(3);
     nowMs = Date.parse('2026-12-16T10:00:00Z');
     // zone filter keeps people who checked in at that zone
     await ev(onTime, 'out', '2026-12-16T12:00', { zone: zoneId });
+    const afterOut = (await call('GET', `/attendance/today?departmentId=${dep}`, ox.token)).body;
+    expect(afterOut.lists.left.map((p: any) => p.employeeId)).toEqual([onTime.empId]);
+    expect(afterOut.lists.left[0].lastOut).toBe(local('2026-12-16T12:00').toISOString());
+    expect(afterOut.lists.atWork.map((p: any) => p.employeeId)).not.toContain(onTime.empId);
     expect((await call('GET', `/attendance/today?departmentId=${dep}&zoneId=${zoneId}`, ox.token)).body.totals.present).toBe(1);
     // scope: another department's manager, a plain employee and no role are refused; the manager's whole view is only their departments
     expect((await call('GET', `/attendance/today?departmentId=${deptY}`, ox.token)).status).toBe(404);
