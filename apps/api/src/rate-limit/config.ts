@@ -6,8 +6,9 @@ const schema = z.object({
   // Shared counters. Unset = in-memory limiters per API instance (fine for one instance; logged once as a warning).
   REDIS_URL: z.string().min(1).optional(),
   RATE_LIMIT_ENABLED: bool.default(true),
-  // Global ceilings (requests per minute). An office behind one NAT shares one address, so the IP ceiling is generous.
-  RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).max(1_000_000).default(1200),
+  // Global ceilings (requests per minute). An office behind one NAT shares one address and opening the app takes 12 calls, so
+  // the IP ceiling lets about 500 colleagues in within a minute; the server answers about 30000 a minute (docs/capacity.md).
+  RATE_LIMIT_IP_PER_MINUTE: z.coerce.number().int().min(1).max(1_000_000).default(6000),
   RATE_LIMIT_USER_PER_MINUTE: z.coerce.number().int().min(1).max(1_000_000).default(300),
   // Failed authentications (bad/expired/forged tokens) tolerated per address in 5 minutes before it is blocked.
   RATE_LIMIT_AUTH_FAIL_MAX: z.coerce.number().int().min(1).max(100_000).default(60),

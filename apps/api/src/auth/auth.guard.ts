@@ -13,6 +13,16 @@ export interface AuthedUser extends Identity {
   userId: string;
 }
 
+/**
+ * Whether a refused token says anything about the caller. An expired one does not: its signature was good (jose checks that
+ * first), access tokens live five minutes, and every laptop that wakes up sends one before it renews. Counted, a few colleagues
+ * opening their laptops would shut out the whole office behind one address. Nor does our own failure to fetch the signing keys.
+ */
+function countsAsAttack(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  return code !== 'ERR_JWT_EXPIRED' && code !== 'ERR_JWKS_TIMEOUT';
+}
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -33,9 +43,9 @@ export class AuthGuard implements CanActivate {
     let identity: Identity;
     try {
       identity = await verify(header.slice(7));
-    } catch {
-      // A bad, expired or forged token counts against the caller's address; RateLimitGuard refuses addresses over the limit.
-      await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
+    } catch (e) {
+      // A bad or forged token counts against the caller's address; RateLimitGuard refuses addresses over the limit.
+      if (countsAsAttack(e)) await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
       throw new UnauthorizedException();
     }
     // Multi-organisation (decision 89): X-Org names another organisation of the SAME account. The token only proves who the
@@ -60,8 +70,8 @@ export class AuthGuard implements CanActivate {
     if (verify !== this.verify) {
       try {
         identity = await this.verify(header.slice(7));
-      } catch {
-        await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
+      } catch (e) {
+        if (countsAsAttack(e)) await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
         throw new UnauthorizedException();
       }
     }
@@ -108,8 +118,8 @@ export class IdentityGuard implements CanActivate {
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
     try {
       req.user = await (this.verifyIdentity ?? this.verify)(header.slice(7));
-    } catch {
-      await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
+    } catch (e) {
+      if (countsAsAttack(e)) await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
       throw new UnauthorizedException();
     }
     return true;

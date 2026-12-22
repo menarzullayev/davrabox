@@ -58,10 +58,12 @@ def mbps(cell):
 
 
 def step(a, rooms, pubs, subs, layout):
-    env = {**os.environ, "LIVEKIT_URL": a.url}
+    env = {**os.environ, "LIVEKIT_URL": a.url, "LIVEKIT_LEGACY_AUTH": "1", "LK_NO_SKILLS_PROMPT": "1"}  # API keys, no cloud sign-in
     names = [f"load-{int(time.time())}-{i}" for i in range(rooms)]
     for n in names:  # the server does not create rooms by itself (auto_create: false), like production
-        subprocess.run([a.lk, "room", "create", "--empty-timeout", "60", n], env=env, check=True, capture_output=True)
+        c = subprocess.run([a.lk, "room", "create", "--empty-timeout", "60", n], env=env, capture_output=True, text=True)
+        if c.returncode:
+            raise SystemExit(f"room create: {c.stdout}{c.stderr}")
     outs = {}
 
     def tester(name):
