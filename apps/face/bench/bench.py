@@ -340,6 +340,39 @@ def run(a) -> int:
     return 1 if breaches else 0
 
 
+def load(a) -> int:
+    """Check-ins per second when many people arrive together: verify requests from `n` phones that never pause."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    people = load_people(a.cache)
+    ids = sorted(people)[:24]
+    cl = Client(a.url, a.token)
+    jobs = []
+    for i, p in enumerate(ids):
+        img = {k: cv2.imread(v) for k, v in people[p]["paths"].items()}
+        ref, _ = cl.embed(jpeg(phone_frame(img["neutral_front"])))
+        set_ = list(TURN_LABEL)[i % 2]
+        if ref is not None:
+            jobs.append({"frames": [b64(jpeg(phone_frame(img["smiling_front"]))), b64(jpeg(phone_frame(img[set_])))], "challenge": ["front", TURN_LABEL[set_]], "references": [ref.tolist()]})
+    lines = ["### Face check-in", "", "| at the same time | check-ins per second | p50 | p95 | slowest |", "|--:|--:|--:|--:|--:|"]
+    slowest = 0.0
+    for width in (1, 5, 20, 50):
+        n = max(60, width * 3)
+        cl.lat.clear()
+        t = time.perf_counter()
+        with ThreadPoolExecutor(width) as ex:
+            list(ex.map(lambda i: cl.post("/v1/verify", jobs[i % len(jobs)]), range(n)))
+        took, lat = time.perf_counter() - t, cl.lat["/v1/verify"]
+        slowest = max(slowest, max(lat))
+        lines.append(f"| {width} | {n / took:.1f} | {pct(lat, 50):.0f} ms | {pct(lat, 95):.0f} ms | {max(lat):.0f} ms |")
+    text = "\n".join(lines) + "\n\nThe API gives up on the face service after 15 seconds.\n"
+    print(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(text)
+    return 0 if slowest < 15_000 else 1
+
+
 def container_peak_mb(name: str) -> float | None:
     for path in ("/sys/fs/cgroup/memory.peak", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes"):
         try:
@@ -411,9 +444,15 @@ def main() -> None:
     r.add_argument("--limit", type=int, default=0, help="only the first N people (quick local runs)")
     r.add_argument("--impostor-verifies", type=int, default=300)
     r.add_argument("--absent-identifies", type=int, default=102)
+    q = sub.add_parser("load")
+    q.add_argument("--cache", required=True)
+    q.add_argument("--url", default="http://127.0.0.1:8080")
+    q.add_argument("--token", default=os.environ.get("FACE_SERVICE_TOKEN", ""))
     a = ap.parse_args()
     if a.cmd == "prepare":
         prepare(a.cache)
+    elif a.cmd == "load":
+        sys.exit(load(a))
     else:
         sys.exit(run(a))
 

@@ -1,0 +1,122 @@
+name: Load test
+
+# How much the production machine carries, measured on a machine of the same kind: arm64, with the service under test pinned to
+# two cores (production has two) and the simulated people on the other two. Never runs against the live site.
+# The tables land in the job summary; docs/capacity.md keeps the last results. Run it by hand after a change that could cost speed.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['apps/loadtest/**', '.github/workflows/load-test.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  media:
+    strategy:
+      fail-fast: false
+      matrix:
+        ladder: [0, 1, 2]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: LiveKit's load generator (checksum-pinned)
+        run: |
+          curl -fsSL -o lk.tgz https://github.com/livekit/livekit-cli/releases/download/v3.0.2/lk_3.0.2_linux_arm64.tar.gz
+          echo "afe31d3cedc57ac3813689a6424e570d3718c6ad9c6c143168c4666778810b7f  lk.tgz" | sha256sum -c
+          tar xzf lk.tgz lk
+      - name: LiveKit with the production settings, on two cores
+        run: |
+          IP=$(hostname -I | cut -d' ' -f1)
+          sudo sysctl -qw net.core.rmem_max=4194304 net.core.wmem_max=4194304
+          printf 'port: 7880\nrtc: { tcp_port: 7881, udp_port: 7882, node_ip: %s }\nroom: { auto_create: false, max_participants: 300 }\nlogging: { level: warn }\n' "$IP" > lk.yaml
+          { echo "LIVEKIT_API_KEY=load"; echo "LIVEKIT_API_SECRET=$(openssl rand -hex 24)"; echo "URL=ws://$IP:7880"; } >> "$GITHUB_ENV"
+      - run: |
+          docker run -d --name livekit --network host --cpuset-cpus 0,1 --memory 2g -e LIVEKIT_KEYS="$LIVEKIT_API_KEY: $LIVEKIT_API_SECRET" -v "$PWD/lk.yaml:/lk.yaml:ro" livekit/livekit-server:v1.13.11 --config /lk.yaml
+          for i in $(seq 1 30); do curl -sf "http://127.0.0.1:7880" >/dev/null && break; sleep 1; done
+      - run: python3 apps/loadtest/media.py --lk ./lk --url "$URL" --container livekit --ladder ${{ matrix.ladder }}
+      - if: failure()
+        run: docker logs livekit 2>&1 | tail -40
+
+  api:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    env:
+      CI: "1"
+      E2E_BROWSER: chromium
+      E2E_STACK_DIR: /tmp/davra-e2e
+      # Every simulated person shares the runner's address; the ceilings would stop the test long before the server does.
+      RATE_LIMIT_IP_PER_MINUTE: "1000000"
+      RATE_LIMIT_USER_PER_MINUTE: "1000000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@davrabox/web..." build
+      - run: pnpm --filter @davrabox/e2e exec playwright-core install --with-deps chromium
+      - name: Start the stack on two cores
+        run: |
+          taskset -c 0,1 bash apps/e2e/ci-stack.sh up
+          docker update --cpuset-cpus 0,1 $(docker ps -q) >/dev/null
+      - name: Load
+        env:
+          NODE_TLS_REJECT_UNAUTHORIZED: "0" # the throw-away stack's own certificate, on this runner only
+        run: |
+          set -a; . "$E2E_STACK_DIR/env"; set +a
+          taskset -c 2,3 node apps/loadtest/api.mjs
+      - name: Logs on failure
+        if: failure()
+        run: tail -40 "$E2E_STACK_DIR/api.log"
+      - if: always()
+        run: bash apps/e2e/ci-stack.sh down
+
+  face:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the face image (same Dockerfile as Publish)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: apps/face
+          platforms: linux/arm64
+          load: true
+          tags: davra-face:bench
+          cache-from: type=gha,scope=face-bench-arm64
+          cache-to: type=gha,mode=max,scope=face-bench-arm64
+      - name: Cache the public test set (downloaded and sha256-checked by the bench)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/face-bench
+          key: face-bench-london-set-v5
+      - name: Start the service like production
+        env:
+          FACE_SERVICE_TOKEN: ci-face-bench-token-0123456789
+        run: |
+          docker run -d --name face --cpuset-cpus 0,1 --memory 768m --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -e FACE_SERVICE_TOKEN -e FACE_MATCH_THRESHOLD=0.40 -p 127.0.0.1:8080:8080 davra-face:bench
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/healthz > /tmp/health.json; then break; fi
+            sleep 2
+          done
+          cat /tmp/health.json
+          # The anti-spoof models must be in the image: production refuses check-ins without them.
+          python3 -c "import json,sys; m=json.load(open('/tmp/health.json'))['models']; sys.exit(0 if m['antiSpoof']['available'] else 1)"
+      - name: Load
+        env:
+          FACE_SERVICE_TOKEN: ci-face-bench-token-0123456789
+        run: |
+          python3 -m venv /tmp/bench
+          /tmp/bench/bin/pip install -q $(grep -E '^(numpy|opencv-python-headless)==' apps/face/requirements.txt)
+          taskset -c 2,3 /tmp/bench/bin/python -I apps/face/bench/bench.py prepare --cache ~/.cache/face-bench
+          taskset -c 2,3 /tmp/bench/bin/python -I apps/face/bench/bench.py load --cache ~/.cache/face-bench
