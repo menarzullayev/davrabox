@@ -29,6 +29,20 @@ export function parseDateTime(v: string): DateTimeParts | null {
   const dt = new Date(p.y, p.m - 1, p.d, p.h, p.min);
   return dt.getFullYear() === p.y && dt.getMonth() === p.m - 1 && dt.getDate() === p.d && p.h < 24 && p.min < 60 ? p : null;
 }
+/** A moment as the picker's `YYYY-MM-DDTHH:mm` text on this device's clock (the clock the chosen value is read in). */
+export function toLocalValue(at: Date): string {
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+/** Comparable number of a value's calendar fields (minutes since year 0, ignoring time zone and DST: both sides are wall time). */
+const ordinal = (p: { y: number; m: number; d: number; h?: number; min?: number }) => (((p.y * 12 + p.m) * 31 + p.d) * 24 + (p.h ?? 0)) * 60 + (p.min ?? 0);
+const dayOrdinal = (p: { y: number; m: number; d: number }) => ordinal({ y: p.y, m: p.m, d: p.d });
+
+/** `p`, or `min` when `p` is earlier (no minimum: `p`). */
+export function clampToMin(p: DateTimeParts, min: DateTimeParts | null): DateTimeParts {
+  return min && ordinal(p) < ordinal(min) ? { ...min } : p;
+}
+
 export const formatDateTime = (p: DateTimeParts): string => `${p.y}-${pad(p.m)}-${pad(p.d)}T${pad(p.h)}:${pad(p.min)}`;
 
 /** Reads the text of a value in the given mode; null when it is empty or not a valid value of that mode. */
@@ -100,6 +114,11 @@ export interface DateTimePickerProps {
   lang: Lang;
   /** What is chosen: a date and time (default), a date, a time or a month. */
   mode?: PickerMode;
+  /**
+   * Earliest value that can be chosen, in the same text as `value` (date and datetime modes): earlier days, hours and minutes
+   * are disabled, and a pick that would land earlier moves to it. For a new meeting pass `toLocalValue(new Date())`.
+   */
+  min?: string;
   id?: string;
   disabled?: boolean;
   'data-testid'?: string;
@@ -112,13 +131,16 @@ const DEFAULT_TIME = { h: 9, min: 0 };
  * show the browser's own language and clock). A month grid and/or time columns in a popover or, on a narrow screen, a bottom sheet.
  * Arrow keys move the day, PageUp/PageDown the month. Dates and times are shown in the interface language, 24-hour clock.
  */
-export function DateTimePicker({ label, hint, error, required, value, onChange, lang, mode = 'datetime', id, disabled, 'data-testid': testId }: DateTimePickerProps) {
+export function DateTimePicker({ label, hint, error, required, value, onChange, lang, mode = 'datetime', id, disabled, min, 'data-testid': testId }: DateTimePickerProps) {
   const auto = useId();
   const fid = id ?? auto;
   const labelId = `${fid}-label`;
   const hintId = `${fid}-hint`;
   const errId = `${fid}-err`;
   const parsed = parseValue(mode, value);
+  const minP = min && (mode === 'datetime' || mode === 'date') ? parseValue(mode, min) : null;
+  const dayBeforeMin = (y: number, m: number, d: number) => minP !== null && dayOrdinal({ y, m, d }) < dayOrdinal(minP);
+  const onMinDay = (p: { y: number; m: number; d: number } | null) => minP !== null && p !== null && dayOrdinal(p) === dayOrdinal(minP);
   const hasDate = mode !== 'time';
   const hasTime = mode === 'datetime' || mode === 'time';
   const today = new Date();
@@ -142,10 +164,10 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
     return dateText(lang, new Date(parsed.y, parsed.m - 1, parsed.d, parsed.h, parsed.min), { time: mode === 'datetime' });
   }, [parsed, lang, mode]);
 
-  const commit = (p: DateTimeParts) => onChange({ target: { value: formatValue(mode, p) } });
+  const commit = (p: DateTimeParts) => onChange({ target: { value: formatValue(mode, mode === 'datetime' || mode === 'date' ? clampToMin(p, minP) : p) } });
   const openPanel = () => {
     if (disabled) return;
-    const base = parsed ?? { y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate() };
+    const base = parsed ?? (minP && dayOrdinal(minP) > dayOrdinal({ y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate() }) ? minP : { y: today.getFullYear(), m: today.getMonth() + 1, d: today.getDate() });
     setView({ y: base.y, m: base.m });
     setFocusDay(base.d);
     setOpen(true);
@@ -199,6 +221,7 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
     else if (e.key === 'End') next = { ...cur, d: new Date(cur.y, cur.m, 0).getDate() };
     if (!next) return;
     e.preventDefault();
+    if (minP && dayBeforeMin(next.y, next.m, next.d)) next = { y: minP.y, m: minP.m, d: minP.d };
     setView({ y: next.y, m: next.m });
     setFocusDay(next.d);
   };
@@ -242,6 +265,7 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
                     aria-pressed={parsed?.y === view.y && parsed.m === view.m && parsed.d === d}
                     aria-current={today.getFullYear() === view.y && today.getMonth() + 1 === view.m && today.getDate() === d ? 'date' : undefined}
                     aria-label={dateText(lang, new Date(view.y, view.m - 1, d), { weekday: true })}
+                    disabled={dayBeforeMin(view.y, view.m, d) || undefined}
                     onClick={() => pickDay(d)}
                   >
                     {d}
@@ -275,14 +299,14 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
     <div className="dx-dtp__time">
       <div className="dx-dtp__col" role="group" aria-label={t(lang, 'dtHour')}>
         {Array.from({ length: 24 }, (_, h) => (
-          <button type="button" key={h} className="dx-dtp__cell" data-hour={h} aria-pressed={parsed?.h === h} onClick={() => pickTime(h, parsed?.min ?? DEFAULT_TIME.min)}>
+          <button type="button" key={h} className="dx-dtp__cell" data-hour={h} aria-pressed={parsed?.h === h} disabled={(onMinDay(parsed) && h < minP!.h) || undefined} onClick={() => pickTime(h, parsed?.min ?? DEFAULT_TIME.min)}>
             {pad(h)}
           </button>
         ))}
       </div>
       <div className="dx-dtp__col" role="group" aria-label={t(lang, 'dtMinute')}>
         {minutes.map((mm) => (
-          <button type="button" key={mm} className="dx-dtp__cell" data-minute={mm} aria-pressed={parsed?.min === mm} onClick={() => pickTime(parsed?.h ?? DEFAULT_TIME.h, mm)}>
+          <button type="button" key={mm} className="dx-dtp__cell" data-minute={mm} aria-pressed={parsed?.min === mm} disabled={(onMinDay(parsed) && (parsed!.h < minP!.h || (parsed!.h === minP!.h && mm < minP!.min))) || undefined} onClick={() => pickTime(parsed?.h ?? DEFAULT_TIME.h, mm)}>
             {pad(mm)}
           </button>
         ))}
@@ -294,7 +318,7 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
     <div className="dx-dtp" ref={panelRef} role="dialog" aria-label={typeof label === 'string' ? label : undefined} onKeyDown={onPanelKey}>
       {hasDate ? (
         <div className="dx-dtp__head">
-          <IconButton variant="ghost" size="sm" tooltip={false} icon={<IconChevronLeft size={18} />} label={t(lang, mode === 'month' ? 'dtPrevYear' : 'dtPrev')} data-testid="dt-prev" onClick={() => stepView(-1)} />
+          <IconButton variant="ghost" size="sm" tooltip={false} icon={<IconChevronLeft size={18} />} label={t(lang, mode === 'month' ? 'dtPrevYear' : 'dtPrev')} data-testid="dt-prev" disabled={(minP !== null && mode !== 'month' && view.y * 12 + view.m <= minP.y * 12 + minP.m) || undefined} onClick={() => stepView(-1)} />
           <div className="dx-dtp__month" aria-live="polite" data-ym={`${view.y}-${pad(view.m)}`}>
             {monthName}
           </div>

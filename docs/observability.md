@@ -1,5 +1,8 @@
 # Observability: logs, metrics, alerts, error tracking
 
+> The light default that production uses for alerts (host watchdog, the API's own product alerts, GitHub Actions synthetic check,
+> all to Telegram) is described in [monitoring.md](monitoring.md). The stack below is the optional heavier option (about 1-1.5 GB RAM).
+
 Everything is self-hosted on the production host. No log, metric, error report or alert goes to a third-party SaaS. The only outbound
 call is Alertmanager to the Telegram Bot API (the alert text itself, to your own bot).
 

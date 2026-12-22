@@ -1,4 +1,20 @@
 import { OUTBOUND } from '../common/timeouts.js';
+import { recordFace, type FaceOp } from '../monitoring/signals.js';
+
+/** Times one face-service call and records its outcome and reasons (docs/monitoring.md); the result or error passes through unchanged. */
+async function timed<T>(op: FaceOp, p: () => Promise<T>, outcomeOf: (r: T) => { outcome: 'accept' | 'reject' | 'confirm'; reasons: string[] }): Promise<T> {
+  const t = performance.now();
+  try {
+    const r = await p();
+    const o = outcomeOf(r);
+    recordFace(op, o.outcome, (performance.now() - t) / 1000, o.reasons);
+    return r;
+  } catch (e) {
+    if (e instanceof FaceRefusedError) recordFace(op, 'refused', (performance.now() - t) / 1000, [e.reason]);
+    else recordFace(op, 'error', (performance.now() - t) / 1000);
+    throw e;
+  }
+}
 
 export type FaceRefusal = 'no_face' | 'many_faces' | 'low_quality';
 
@@ -28,18 +44,22 @@ export class FaceClient implements FaceEnroller, FaceVerifier, FaceIdentifier {
   constructor(private readonly url: string | undefined, private readonly token: string | undefined, private readonly fetchFn: typeof fetch = fetch) {}
 
   verify(i: VerifyInput): Promise<VerifyResult> {
-    return verifyWith(this.url, this.token, this.fetchFn, i);
+    return timed('verify', () => verifyWith(this.url, this.token, this.fetchFn, i), (r) => ({ outcome: r.decision, reasons: [...r.reasons, ...r.liveness.reasons] }));
   }
 
   identify(i: IdentifyInput): Promise<IdentifyResult> {
-    return identifyWith(this.url, this.token, this.fetchFn, i);
+    return timed('identify', () => identifyWith(this.url, this.token, this.fetchFn, i), (r) => ({ outcome: r.decision, reasons: [...r.reasons, ...r.liveness.reasons] }));
   }
 
   get configured(): boolean {
     return Boolean(this.url && this.token);
   }
 
-  async enroll(image: Buffer): Promise<Enrolled> {
+  enroll(image: Buffer): Promise<Enrolled> {
+    return timed('enroll', () => this.enrollRaw(image), () => ({ outcome: 'accept', reasons: [] }));
+  }
+
+  private async enrollRaw(image: Buffer): Promise<Enrolled> {
     if (!this.url || !this.token) throw new Error('face service not configured');
     const res = await this.fetchFn(`${this.url.replace(/\/+$/, '')}/v1/enroll`, {
       method: 'POST',

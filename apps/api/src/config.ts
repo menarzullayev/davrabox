@@ -61,6 +61,13 @@ const schema = z.object({
   GLITCHTIP_DSN: z.string().optional(),
   GLITCHTIP_ENVIRONMENT: z.string().optional(),
   GLITCHTIP_RELEASE: z.string().optional(),
+  // Monitoring (docs/monitoring.md). The API's own threshold alerter sends to Telegram only when both values are set;
+  // otherwise it writes `"msg":"alert"` log lines. SYNTHETIC_PROBE_TOKEN turns on GET /health/checkin (404 while unset).
+  // Never fatal: a malformed value only switches the feature off (and says so in the log), it cannot stop the API.
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_CHAT_ID: z.string().optional(),
+  ALERT_SITE_NAME: z.string().max(40).optional(),
+  SYNTHETIC_PROBE_TOKEN: z.string().optional(),
   METRICS_PORT: z.coerce.number().int().default(9100),
   METRICS_HOST: z.string().default('0.0.0.0'),
   API_PORT: z.coerce.number().int().default(3000),
