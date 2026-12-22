@@ -26,6 +26,11 @@
     .as-launch { min-width: var(--target-coarse); min-height: var(--target-coarse); width: var(--target-coarse); height: var(--target-coarse); padding: 0; inset-inline-end: max(var(--space-2), env(safe-area-inset-right, 0rem)); }
   }
 
+  /* Signed-in app: the same round icon button. The labelled pill (about 170px wide) sat on the bottom of the side column
+     of the home page (owner screenshot 2026-12-22, 2000px); the label stays the accessible name and the tooltip. */
+  body:has(.sh) .as-launch .as-launch__label { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body:has(.sh) .as-launch { width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem; padding: 0; justify-content: center; }
+
   /* Landing page: always the round icon button; the labelled pill covered the text of the tiles at the bottom-right. */
   .ln-page .as-launch .as-launch__label { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ln-page .as-launch { width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem; padding: 0; justify-content: center; }

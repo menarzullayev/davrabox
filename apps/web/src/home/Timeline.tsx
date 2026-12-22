@@ -220,7 +220,7 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
           title={tx(lang, 'hEmptyTitle')}
           description={tx(lang, 'hEmptyText')}
           action={
-            <Button variant="highlight" size="lg" icon={<IconPlus />} data-testid="new-meeting-empty" onClick={onNew}>
+            <Button variant="primary" size="lg" icon={<IconPlus size={18} />} data-testid="new-meeting-empty" onClick={onNew}>
               {tx(lang, 'newMeeting')}
             </Button>
           }

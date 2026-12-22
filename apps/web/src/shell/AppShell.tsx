@@ -172,10 +172,13 @@ export function AppShell(props: AppShellProps) {
               </nav>
             ) : (
             <nav className="sh-nav" aria-label={t(lang, 'shNav')}>
-              {/* The one action every page needs, always in the same place (the rail shows its icon only). */}
-              <Button variant="primary" size="sm" className="sh-new" icon={<IconPlus size={18} />} onClick={props.onNew} data-testid="nav-new" title={t(lang, 'newMeeting')}>
-                <span className="sh-link__label">{t(lang, 'newMeeting')}</span>
-              </Button>
+              {/* The one action every page needs, always in the same place (the rail shows its icon only). Home and Meetings */}
+              {/* carry their own "New meeting" in the page: a second identical button beside it only competed with it. */}
+              {current === 'home' || current === 'meetings' ? null : (
+                <Button variant="primary" className="sh-new" icon={<IconPlus size={18} />} onClick={props.onNew} data-testid="nav-new" title={t(lang, 'newMeeting')}>
+                  <span className="sh-link__label">{t(lang, 'newMeeting')}</span>
+                </Button>
+              )}
               <ul className="sh-list">
                 {(props.hr ? [...MAIN.slice(0, 3), ATTENDANCE, ...MAIN.slice(3)] : MAIN).map((it) => (
                   <li key={it.id}>
