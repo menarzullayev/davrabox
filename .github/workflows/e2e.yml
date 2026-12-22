@@ -8,6 +8,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      skip:
+        description: "Suites to leave out, space-separated (e.g. guest.e2e.mjs e2ee.e2e.mjs)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -39,7 +44,9 @@ jobs:
       - name: Start the stack (Postgres, Keycloak with the dev realm, LiveKit, MinIO, Caddy, API, web, face-service stand-in)
         # Passwords are generated for this run only (apps/e2e/ci-stack.sh) and never printed.
         run: bash apps/e2e/ci-stack.sh up
-      - name: Run the suites (call, guest, e2ee, admin, meetings, attendance)
+      - name: Run the suites (call, guest, e2ee, admin, meetings, attendance, kiosk, call-host)
+        env:
+          SKIP: ${{ inputs.skip }}
         run: |
           set -a; . "$E2E_STACK_DIR/env"; set +a
           bash apps/e2e/run-suite.sh 2>&1 | tee "$E2E_STACK_DIR/suites.log"
