@@ -18,19 +18,6 @@
   @media (min-width: 1920px) { .hm-page { --hm-max: 1600px; } }
   @media (min-width: 2560px) { .hm-page { --hm-max: 1840px; } }
 
-  .hm-skip {
-    position: absolute;
-    inset-inline-start: var(--space-2);
-    top: -80px;
-    z-index: var(--z-tooltip);
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    background: var(--surface-3);
-    color: var(--text);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
-  }
-  .hm-skip:focus { top: var(--space-2); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
   .hm-header {
     position: sticky;
@@ -269,11 +256,6 @@
   /* The phone tab bar is part of the signed-in shell now (shell/shell.css), in every style. */
 
   /* ---- settings popover -------------------------------------------------------------------------------------- */
-  .hm-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); box-sizing: border-box; width: min(300px, calc(100vw - 32px)); padding: var(--space-3); }
-  .hm-settings__group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
-  /* Three choices must fit the 300px panel even in a monospace style (Terminal): size to content, smaller type, tight padding. */
-  .hm-settings .dx-seg { display: grid; width: 100%; max-width: 100%; box-sizing: border-box; grid-auto-columns: auto; }
-  .hm-settings .dx-seg__btn { min-width: 0; padding: 0 var(--space-1); font-size: var(--text-xs); white-space: nowrap; }
 
   /* ---- new meeting dialog ------------------------------------------------------------------------------------ */
   .hm-new__form { display: grid; gap: var(--space-4); }
@@ -378,9 +360,7 @@
   }
 
   /* ---- loading and waiting ------------------------------------------------------------------------------------ */
-  .hm-center { box-sizing: border-box; display: grid; place-content: safe center; justify-items: center; gap: var(--space-4); min-height: 100vh; min-height: 100dvh; padding: var(--space-8) var(--space-4); text-align: center; }
   .hm-wait { background: radial-gradient(ellipse 70% 50% at 50% 34%, var(--accent-soft), transparent 70%); }
-  .hm-wait__title { max-width: 22ch; margin: 0 0 var(--space-2); color: var(--text); font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.375rem); line-height: 1.15; font-weight: var(--weight-bold); letter-spacing: -0.02em; text-wrap: balance; }
   .hm-wait__meeting { max-width: 40ch; margin: 0 0 var(--space-2); color: var(--text); font-size: var(--text-lg); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
   .hm-wait__text { max-width: 46ch; margin: 0; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
   .hm-wait__code { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: var(--space-2) 0 var(--space-4); padding: var(--space-2) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-pill); background: var(--surface-1); color: var(--text-muted); font-size: var(--text-sm); }

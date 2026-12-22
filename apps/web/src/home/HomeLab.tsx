@@ -1,3 +1,4 @@
+import '../app-styles';
 // Development-only "home lab": renders the home, sign-in, waiting and loading screens with FAKE data so every state can
 // be looked at and screenshotted without a backend or a sign-in. main.tsx only loads this module when
 // import.meta.env.DEV or VITE_HOME_LAB=1 is set, so a normal production build contains neither this file nor its data.

@@ -1,3 +1,4 @@
+import './app-styles';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { App } from './App';

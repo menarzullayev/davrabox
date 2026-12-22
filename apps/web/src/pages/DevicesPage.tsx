@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ConnectionCheck } from 'livekit-client';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
 import { Card, Alert, Badge, Button, IconCamera, IconMic, IconRefresh, IconVolume, IconGlobe, Select, Switch, type Tone } from '../ui';
@@ -304,6 +303,8 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
       return;
     }
     try {
+      // The call SDK is loaded only when the check runs: Home and check-in must not download it (perf: ~75 kB gzip).
+      const { ConnectionCheck } = await import('livekit-client');
       const cc = new ConnectionCheck(ticket.url, ticket.token);
       for (const c of CHECKS) {
         setChecks((s) => ({ ...s, [c.id]: 'running' }));

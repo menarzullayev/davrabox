@@ -1,15 +1,14 @@
-import { HrPage } from '../attendance/HrPage';
 import { CheckinFirst } from '../attendance/CheckinGate';
 import type { CheckinClient } from '../attendance/api';
 import type { HrAccess, HrClient } from '../attendance/hrApi';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GuestMode, Meeting, OnboardingView, TrialStatus } from '../api';
 import { GetStarted, VerifyReminder } from './GetStarted';
 import { MeetingGuestsDialog } from './MeetingGuestsDialog';
 import { EditMeetingDialog } from './EditMeetingDialog';
 import type { MeetingEdit } from '../api';
 import { t, type Key, type Lang } from '../i18n';
-import { Card, Alert, Button, ButtonLink, ConfirmDialog, Dialog, IconCalendar, IconPlus, IconSettings, ToastProvider, useToast, type ThemeChoice } from '../ui';
+import { Card, Alert, Button, ButtonLink, ConfirmDialog, Dialog, IconCalendar, IconPlus, IconSettings, LoadingState, ToastProvider, useToast, type ThemeChoice } from '../ui';
 import { JoinCard, type JoinCardHandle } from './JoinCard';
 import { NewMeetingDialog, randomPasscode, type NewMeetingData } from './NewMeetingDialog';
 import { defaultGuestMode } from './GuestModeSelect';
@@ -31,12 +30,8 @@ import type { HomeApi } from './homeApi';
 import { PersonalRoomCard } from './PersonalRoomCard';
 import { RecentActivity } from './RecentActivity';
 import { PRICING_HREF } from './PlanPanel';
-import { DevicesPage } from '../pages/DevicesPage';
-import { RecordingsPage } from '../pages/RecordingsPage';
-import { WhiteboardsPage } from '../pages/WhiteboardsPage';
-import { AppearancePage, SettingsPage } from '../pages/SettingsPage';
 import { PageHead } from '../pages/PageHead';
-import { ProfilePage } from '../profile/ProfilePage';
+import { preloadSections, sectionPages } from './sectionPages';
 import type { ProfileApi } from '../profile/profileApi';
 import type { SettingsApi } from '../settings/MySettings';
 
@@ -151,6 +146,8 @@ function HomeBody(props: HomeScreenProps) {
       history.replaceState({}, document.title, location.pathname);
     }
   }, []);
+  // The other tabs' pages are separate chunks: fetch them in the background once this screen is idle (fast connections only).
+  useEffect(() => preloadSections(), []);
   const section = props.section ?? 'home';
   // "My settings" that shape this screen: new-meeting defaults, the passcode requirement, instant meetings in the personal room.
   const [my, setMy] = useState<Record<string, unknown>>({});
@@ -329,20 +326,20 @@ function HomeBody(props: HomeScreenProps) {
       </main>
     );
   } else if (section === 'recordings' && props.homeApi) {
-    page = <RecordingsPage lang={lang} api={props.homeApi} />;
+    page = <sectionPages.RecordingsPage lang={lang} api={props.homeApi} />;
   } else if (section === 'whiteboards') {
-    page = <WhiteboardsPage lang={lang} />;
+    page = <sectionPages.WhiteboardsPage lang={lang} />;
   } else if (section === 'attendance' && props.hr) {
-    page = <HrPage lang={lang} access={props.hr.access} hr={props.hr.client} checkin={props.hr.checkin} />;
+    page = <sectionPages.HrPage lang={lang} access={props.hr.access} hr={props.hr.client} checkin={props.hr.checkin} />;
   } else if (section === 'settings') {
-    page = <SettingsPage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={relay} settingsApi={props.settingsApi} />;
+    page = <sectionPages.SettingsPage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={relay} settingsApi={props.settingsApi} />;
   } else if (section === 'appearance') {
-    page = <AppearancePage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} settingsApi={props.settingsApi} />;
+    page = <sectionPages.AppearancePage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} settingsApi={props.settingsApi} />;
   } else if (section === 'profile' && props.profileApi) {
-    page = <ProfilePage lang={lang} api={props.profileApi} sid={props.sid} onSignedOutEverywhere={props.onSignedOutEverywhere ?? props.onSignOut} onAvatarChange={props.onAvatarChange} />;
+    page = <sectionPages.ProfilePage lang={lang} api={props.profileApi} sid={props.sid} onSignedOutEverywhere={props.onSignedOutEverywhere ?? props.onSignOut} onAvatarChange={props.onAvatarChange} />;
   } else if (section === 'devices' && props.homeApi) {
     page = (
-      <DevicesPage
+      <sectionPages.DevicesPage
         lang={lang}
         api={props.homeApi}
         onDone={() => {
@@ -472,7 +469,15 @@ function HomeBody(props: HomeScreenProps) {
       onSignOut={props.onSignOut}
       onNew={() => void newMeeting()}
     >
-      {page}
+      <Suspense
+        fallback={
+          <main id="hm-main" className="home hm-main" tabIndex={-1} aria-busy="true">
+            <LoadingState label={t(lang, 'uiLoading')} />
+          </main>
+        }
+      >
+        {page}
+      </Suspense>
       <NewMeetingDialog
         lang={lang}
         open={dialog !== null}

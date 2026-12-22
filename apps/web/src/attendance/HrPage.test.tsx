@@ -92,7 +92,7 @@ describe('the app shell tab', () => {
     </ToastProvider>
   );
   type HomeScreenHr = NonNullable<React.ComponentProps<typeof HomeScreen>['hr']>;
-  it('appears in the left panel only for people with an attendance role, and opens /app/attendance', () => {
+  it('appears in the left panel only for people with an attendance role, and opens /app/attendance', async () => {
     const { rerender } = render(wrapped({ access: none, client: hrClient(), checkin: checkinClient() }));
     expect(screen.queryByTestId('nav-attendance')).toBeNull();
     rerender(wrapped({ access: null, client: hrClient(), checkin: checkinClient() }));
@@ -104,7 +104,7 @@ describe('the app shell tab', () => {
     expect(link.getAttribute('href')).toBe('/app/attendance');
     expect(link.textContent).toBe('Attendance');
     rerender(wrapped({ access: employee, client: hrClient(), checkin: checkinClient() }, 'attendance'));
-    expect(screen.getByTestId('attendance-page')).toBeTruthy();
+    expect(await screen.findByTestId('attendance-page')).toBeTruthy();
     expect(screen.getByTestId('nav-attendance').getAttribute('aria-current')).toBe('page');
     expect(document.title).toBe('Attendance - SamMeet');
   });

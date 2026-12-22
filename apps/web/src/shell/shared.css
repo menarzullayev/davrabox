@@ -1,0 +1,37 @@
+/*
+ * The few home and shell rules that pages outside the signed-in app also use: the skip link (landing, help), the problem
+ * page (404, error boundary), and the settings popover (landing header). They load with every page; the rest of
+ * home.css, shell.css and profile.css load only with the app (app-styles.ts), so the landing page does not pay for them.
+ * Same `dx` layer as their old files, so the cascade is unchanged.
+ */
+@layer legacy, dx;
+
+@layer dx {
+  .hm-skip {
+    position: absolute;
+    inset-inline-start: var(--space-2);
+    top: -80px;
+    z-index: var(--z-tooltip);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--surface-3);
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+  .hm-skip:focus { top: var(--space-2); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+  /* ---- settings popover ---- */
+  .hm-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); box-sizing: border-box; width: min(300px, calc(100vw - 32px)); padding: var(--space-3); }
+  .hm-settings__group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  /* Three choices must fit the 300px panel even in a monospace style (Terminal): size to content, smaller type, tight padding. */
+  .hm-settings .dx-seg { display: grid; width: 100%; max-width: 100%; box-sizing: border-box; grid-auto-columns: auto; }
+  .hm-settings .dx-seg__btn { min-width: 0; padding: 0 var(--space-1); font-size: var(--text-xs); white-space: nowrap; }
+  .hm-settings__more { justify-content: space-between; width: 100%; margin-top: calc(-1 * var(--space-1)); border-top: var(--border-w) solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); }
+
+  /* ---- problem page (ui/PageProblem) ---- */
+  .hm-center { box-sizing: border-box; display: grid; place-content: safe center; justify-items: center; gap: var(--space-4); min-height: 100vh; min-height: 100dvh; padding: var(--space-8) var(--space-4); text-align: center; }
+  .hm-wait__title { max-width: 22ch; margin: 0 0 var(--space-2); color: var(--text); font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.375rem); line-height: 1.15; font-weight: var(--weight-bold); letter-spacing: -0.02em; text-wrap: balance; }
+  .pg-lead { margin: 0; max-width: 60ch; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
+  .pg-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+}
