@@ -170,10 +170,10 @@ SELECT format('SELECT %L, count(*), md5(coalesce(string_agg(t::text, E''\n'' ORD
   FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename
 \gexec
 SELECT 'rls', relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY relname;
-SELECT 'policy', polrelid::regclass, polname FROM pg_policy ORDER BY 2, 3;
+SELECT 'policy', polrelid::regclass::text, polname FROM pg_policy ORDER BY 2, 3;
 SELECT 'grant', grantee, table_name, privilege_type FROM information_schema.role_table_grants WHERE grantee LIKE 'davra%' ORDER BY 2, 3, 4;
 SELECT 'routine', p.proname, pg_get_userbyid(p.proowner), p.proacl::text FROM pg_proc p WHERE pronamespace = 'public'::regnamespace ORDER BY 2, 4;
-SELECT 'trigger', tgrelid::regclass, tgname FROM pg_trigger WHERE NOT tgisinternal ORDER BY 2, 3;
+SELECT 'trigger', tgrelid::regclass::text, tgname FROM pg_trigger WHERE NOT tgisinternal ORDER BY 2, 3;
 SELECT 'sequence', sequencename, last_value FROM pg_sequences ORDER BY 2;
 SELECT 'database', datname, pg_get_userbyid(datdba), has_database_privilege('davra_app', datname, 'CONNECT') FROM pg_database WHERE datname IN ('davra', 'keycloak') ORDER BY 2;
 SELECT 'role', rolname, rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname LIKE 'davra%' ORDER BY 2;
