@@ -44,11 +44,23 @@ Har bir o‘zgarishda CI «Face benchmark» ishga tushadi: haqiqiy face servis o
 768 MB) ommaviy, litsenziyasi toza yuz to‘plamida (Face Research Lab London Set, CC BY 4.0, 102 kishi, turli irq va jins)
 o‘lchanadi. Natijalar yomonlashsa, CI qizil bo‘ladi. So‘nggi natijalar: PR tavsifida va CI ish xulosasida.
 
-Asosiy raqamlar (chegara 0.40): oddiy telefon kadrida FRR 0 %, FAR 0 % (10 302 begona juftlikdan birortasi ham 0.40 dan
-oshmadi; eng yuqori begona o‘xshashlik ≈ 0.39–0.42). Xira xona, orqadan yorug‘lik, qo‘l titrashi, arzon kamera, uzoqdan
-olingan va EXIF bo‘yicha burilgan rasmlarda ham FRR 0 %. Juda qorong‘i (o‘rtacha yorqinlik ≈ 30/255) kadrlarda FRR ≈ 2 %.
-To‘liq verify (to‘g‘ri + burilgan kadr) haqiqiy xodimlar uchun ≈ 99 % qabul, begonalar uchun 300 tadan 0 ta. Kiosk 1:N:
-≈ 99 % to‘g‘ri, noto‘g‘ri odamni tanlash 0, galereyada yo‘q odamni qabul qilish 0.
+Asosiy raqamlar (2026-12-22, chegara 0.40, arm64 2 CPU — prod bilan bir xil):
+
+| Holat | FRR (haqiqiy xodim rad) | FAR (begona qabul) |
+|---|---|---|
+| Oddiy telefon kadri | 0 % | 0 % (10 302 begona juftlik) |
+| Xira xona / orqadan yorug‘lik / qo‘l titrashi / arzon kamera / uzoqdan / EXIF burilgan | 0 % | 0–0.01 % |
+| Juda qorong‘i (yorqinlik ≈ 30/255) | ≈ 1 % | 0.01 % |
+| Bosh 3/4 burilgan (chegara 0.35) | 0 % | — |
+
+- To‘liq verify (to‘g‘ri + burilgan kadr, tiriklik va anti-spoof bilan): haqiqiy xodimlar **97 %** qabul (102 dan 99; 2 tasini
+  anti-spoof «soxta» dedi, 1 tasida bosh to‘g‘ri emas edi), begonalar **300 dan 0**.
+- Kiosk 1:N: **97 %** to‘g‘ri tanildi, noto‘g‘ri odam **0**, galereyada yo‘q odam qabul qilinishi **0** (102 dan).
+- Irq bo‘yicha (oddiy kadr) FRR hamma guruhda 0 %. Lekin juda qorong‘ida yuz topilmaganlar avval faqat qora tanli
+  xodimlar edi; yoritish qo‘shilgandan keyin bu 5 kishidan 1 tagacha kamaydi.
+- Tezlik: ro‘yxatga olish p50 60 ms, davomat tekshiruvi (2 kadr) p50 93 ms / p95 94 ms, kiosk 1:N (102 kishi) p50 155 ms;
+  xotira cho‘qqisi 145 MB (limit 768 MB).
+- Begona odamlarning eng yuqori o‘xshashligi 0.37–0.42, haqiqiy xodimlarning 95 % i 0.68–0.81 dan yuqori.
 
 **Muhim cheklov:** bu studiya rasmlari, bir kunda olingan. Haqiqiy telefonlar, vaqt o‘tishi (soqol, soch, ko‘zoynak, ro‘mol),
 haqiqiy hujumlar (chop etilgan rasm, ekran, niqob) bu to‘plamda yo‘q. Shuning uchun raqamlar «yuqori chegara»: amalda biroz
@@ -57,9 +69,11 @@ yomonroq bo‘ladi.
 ### Tavsiya
 
 - **0.40 chegarani hozircha o‘zgartirmang.** To‘plamda begona odamlarning eng yuqori o‘xshashligi 0.39–0.42 atrofida,
-  haqiqiy xodimlarning eng pasti ≈ 0.6–0.8. 0.40 — ikkalasi orasida, begonalar tomoniga yaqinroq. 0.35 ga tushirsangiz,
+  haqiqiy xodimlarning deyarli hammasi 0.55 dan yuqori. 0.40 — ikkalasi orasida, begonalar tomoniga yaqinroq. 0.35 ga tushirsangiz,
   begona qabul qilinishi o‘n mingdan bir-ikkiga chiqadi. 0.45–0.50 ga ko‘tarish xavfsizroq, lekin qorong‘i joyda va burilgan
   kadrlarda rad etish ko‘payadi.
+- Anti-spoof chegarasi (0.5) haqiqiy studiya rasmlarining ≈ 2 % ini rad etdi va haqiqiy hujumlarda o‘lchanmagan. Hozircha
+  o‘zgartirmang; prod’da «Bosh burilishlari tasdiqlanmadi» ko‘p bo‘lsa, birinchi shubha shu.
 - Birinchi oyda rad etilgan urinishlar sababini kuzating (pastda). Ko‘p «yuz mos kelmadi» bo‘lsa — xodimning rasmini yangilang
   (yaxshi yorug‘likda, ko‘zoynak bilan/ko‘zoynaksiz ikkita rasm).
 - O‘z xodimlaringizning (roziligi bilan) rasmlarida `apps/face/tools/measure.py` bilan o‘lchab, keyin chegarani aniqlang.
