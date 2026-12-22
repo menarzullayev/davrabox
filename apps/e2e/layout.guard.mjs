@@ -47,6 +47,7 @@ const HOME = ['few', 'many', 'long', 'empty', 'error', 'passcode', 'onboard', 't
 /** Screens: a lab address, and optionally the tabs to click through on it (each tab is checked). */
 const SCREENS = [
   ...HOME.map((s) => ({ name: `home-${s}`, path: `/lab/home?screen=home&state=${s}` })),
+  { name: 'blocked', path: '/lab/home?screen=blocked' },
   { name: 'signin', path: '/lab/home?screen=signin' },
   { name: 'signin-guest', path: '/lab/home?screen=signin&code=30812345678' },
   { name: 'waiting', path: '/lab/home?screen=waiting' },

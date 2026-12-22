@@ -192,7 +192,7 @@ export const homeEn: Record<HomeKey, string> = {
   obSetupOther: 'Use another account',
   obErrEmailTaken: 'An account with this email already exists. Sign in with your password.',
   acBlockedTitle: 'Access is closed',
-  acSuspended: 'Your organisation is suspended on SamMeet for now. Its data is kept. Contact your organisation’s administrator.',
+  acSuspended: 'Your organisation is suspended on SamMeet for now. Its data is kept. Contact your organisation’s administrator or SamMeet.',
   acDisabled: 'Your account is blocked. Contact your organisation’s administrator.',
   acClosed: 'This organisation is closed. Sign in with another account.',
   acSeats: 'Your organisation has no free seats left. Contact your organisation’s administrator.',
