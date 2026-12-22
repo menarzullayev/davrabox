@@ -67,6 +67,17 @@ async function signIn(username, password) {
   return { ctx, page, api };
 }
 const go = (page, path) => page.evaluate((h) => { history.pushState({}, '', h); window.dispatchEvent(new PopStateEvent('popstate')); }, path);
+/** The app's dropdown is a listbox, not a native select: open it and click the option with this value. */
+async function choose(page, trigger, value) {
+  await trigger.waitFor({ timeout: 15000 });
+  await trigger.click();
+  const opt = page.locator(`[role=option][data-value="${value}"]`);
+  await opt.waitFor({ timeout: 10000 }).catch(async (e) => {
+    console.log('  options:', JSON.stringify(await page.locator('[role=option]').allInnerTexts()).slice(0, 500));
+    throw e;
+  });
+  await opt.click();
+}
 const tab = (page, name) => page.getByRole('tab', { name }).click();
 
 const tag = randomBytes(3).toString('hex');
@@ -95,12 +106,7 @@ try {
   const found = await admin.api('GET', `/v1/admin/users?search=${encodeURIComponent(person.username)}&limit=10`);
   const userId = found.json?.items?.find((u) => String(u.email).startsWith(person.username))?.id;
   if (!userId) throw new Error(`member not listed by the admin API: ${found.status} ${JSON.stringify(found.json)?.slice(0, 300)}`);
-  const pick = admin.page.locator(`select:has(option[value="${userId}"])`);
-  await pick.waitFor({ timeout: 15000 }).catch(async (e) => {
-    console.log('  options:', JSON.stringify(await admin.page.locator('select option').allInnerTexts()).slice(0, 500));
-    throw e;
-  });
-  await pick.selectOption(userId);
+  await choose(admin.page, admin.page.locator('.toolbar:has([data-testid=att-add-member]) .dx-select__control'), userId);
   await admin.page.getByTestId('att-add-member').click();
   const row = admin.page.locator(`[data-testid=att-employee]:has-text("${empName}")`);
   await row.waitFor({ timeout: 10000 });
@@ -125,7 +131,7 @@ try {
     }),
     'base64',
   );
-  await admin.page.getByTestId('att-consent').check();
+  await admin.page.getByTestId('att-consent').check({ force: true });
   await dlg.locator('input[type=file]').setInputFiles({ name: 'face.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   await admin.page.getByTestId('att-upload').click();
   await admin.page.locator('[data-testid=att-photo]').first().waitFor({ timeout: 20000 });
@@ -138,7 +144,7 @@ try {
   const kioskName = `E2E kiosk ${tag}`;
   await tab(admin.page, 'Kiosks');
   await admin.page.getByTestId('att-kiosk-name').fill(kioskName);
-  await admin.page.getByTestId('att-kiosk-zone').selectOption({ label: `E2E office ${tag}` });
+  await choose(admin.page, admin.page.getByTestId('att-kiosk-zone'), zoneId);
   await admin.page.getByTestId('att-kiosk-create').click();
   const code = (await admin.page.getByTestId('att-kiosk-code').innerText({ timeout: 10000 })).trim();
   check('a new kiosk shows a one-time pairing code', /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(code), code);
