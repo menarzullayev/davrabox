@@ -329,11 +329,17 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           setGuestWaiting(null);
         }}
         onFailed={(e) => {
-          // Say why (declined, removed, the meeting ended) on the screen the guest lands on, not a silent return.
+          setGuestWaiting(null);
+          // Say why (declined, removed, the meeting ended) on the screen the person lands on, not a silent return. A signed-in
+          // person (another account joining a "for everyone" meeting) lands on the home screen, which shows `err`; the
+          // sign-in screen's notice would never be seen there.
+          if (user) {
+            setErr(errorKey(e));
+            return;
+          }
           setAuthNotice(errorKey(e));
           // Back to the guest form with the code still in it, so the guest can try again.
           setPendingCode(guestWaiting.code);
-          setGuestWaiting(null);
         }}
         onCancel={() => setGuestWaiting(null)}
       />
