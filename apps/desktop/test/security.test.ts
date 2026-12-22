@@ -53,7 +53,7 @@ describe('parseDeepLink', () => {
     'davrabox://join/12345678901x',
     'davrabox://join/../../etc/passwd',
     'davrabox://join/12345678901?next=https://evil.example',
-    'davrabox://join/12345678901#frag',
+    "davrabox://join/12345678901#k=(x)'",
     'davrabox://open/12345678901',
     'davrabox://user@join/12345678901',
     'davrabox://join:99/12345678901',
@@ -64,13 +64,20 @@ describe('parseDeepLink', () => {
 });
 
 describe('isAllowedPermission', () => {
+  it('grants notifications, location and the save picker to the app origin only', () => {
+    for (const p of ['notifications', 'geolocation', 'fileSystem']) {
+      expect(isAllowedPermission(p, `${ORIGIN}/app`, ORIGIN)).toBe(true);
+      expect(isAllowedPermission(p, 'https://evil.example.org/', ORIGIN)).toBe(false);
+      expect(isAllowedPermission(p, 'file:///C:/x/picker.html', ORIGIN)).toBe(false);
+    }
+  });
   it('grants media and screen capture to the app origin only', () => {
     expect(isAllowedPermission('media', `${ORIGIN}/`, ORIGIN)).toBe(true);
     expect(isAllowedPermission('display-capture', `${ORIGIN}/x`, ORIGIN)).toBe(true);
     expect(isAllowedPermission('media', 'https://evil.example.org/', ORIGIN)).toBe(false);
     expect(isAllowedPermission('media', 'not a url', ORIGIN)).toBe(false);
   });
-  it.each(['geolocation', 'notifications', 'midi', 'hid', 'serial', 'usb', 'openExternal', 'clipboard-read', 'pointerLock', 'unknown'])('denies %s even for the app origin', (p) => {
+  it.each(['midi', 'hid', 'serial', 'usb', 'openExternal', 'clipboard-read', 'pointerLock', 'unknown'])('denies %s even for the app origin', (p) => {
     expect(isAllowedPermission(p, `${ORIGIN}/`, ORIGIN)).toBe(false);
   });
 });

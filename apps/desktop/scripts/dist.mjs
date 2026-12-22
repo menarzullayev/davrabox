@@ -53,7 +53,12 @@ if (decision.mode === 'signed') {
   }
 } else {
   env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
-  overrides.push('-c.artifactName=${productName}-${version}-UNSIGNED-${arch}.${ext}');
+  // Targets with their own artifactName (package.json) need the marker too, or it would silently fall off.
+  overrides.push(
+    '-c.artifactName=${productName}-${version}-UNSIGNED-${arch}.${ext}',
+    '-c.nsis.artifactName=${productName}-${version}-UNSIGNED-setup-${arch}.${ext}',
+    '-c.portable.artifactName=${productName}-${version}-UNSIGNED-portable-${arch}.${ext}',
+  );
   if (platform === 'mac') overrides.push('-c.mac.notarize=false');
 }
 

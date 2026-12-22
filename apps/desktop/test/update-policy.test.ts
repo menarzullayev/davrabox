@@ -53,8 +53,14 @@ describe('update channel configuration', () => {
     expect(pkg.build.win.verifyUpdateCodeSignature).toBe(true);
     expect(JSON.stringify(pkg.build)).not.toMatch(/"provider":\s*"generic"/);
   });
+  it('ships Windows installer + portable and Linux AppImage + deb', () => {
+    expect(pkg.build.win.target).toEqual(['nsis', 'portable']);
+    expect(pkg.build.linux.target).toEqual(['AppImage', 'deb']);
+    expect(pkg.build.linux.executableName).toBe('davrabox'); // glossary: technical name kept
+  });
   it('macOS ships dmg and zip (zip is required by the macOS updater) with hardened runtime and notarisation on', () => {
-    expect(pkg.build.mac.target).toEqual(expect.arrayContaining(['dmg', 'zip']));
+    const targets = (pkg.build.mac.target as Array<string | { target: string; arch?: string[] }>).map((t) => (typeof t === 'string' ? t : t.target));
+    expect(targets).toEqual(expect.arrayContaining(['dmg', 'zip']));
     expect(pkg.build.mac.hardenedRuntime).toBe(true);
     expect(pkg.build.mac.notarize).toBe(true);
     expect(pkg.build.mac.entitlements).toBe('build/entitlements.mac.plist');
