@@ -40,6 +40,8 @@ const KIOSK_ERR: Record<string, Key> = {
   zone_missing: 'kioErrZone',
 };
 
+/** fetch() rejects with a TypeError when the request never reached the server (Chrome, Firefox and Safari each word it their way). */
+const isNetworkError = (e: unknown) => e instanceof TypeError && /fetch|network|load failed/i.test(e.message);
 const codeOf = (e: unknown) => (e instanceof ApiError ? (e.code ?? (typeof e.extra?.['code'] === 'string' ? (e.extra['code'] as string) : '')) : '');
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
 const fmtTime = (iso: string, lang: Lang) => attendanceTime(iso, lang);
@@ -141,7 +143,7 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
     if (e instanceof ApiError && e.status === 401) return lost();
     const c = codeOf(e);
     frames.current = [];
-    setProblem(KIOSK_ERR[c] ? t(lang, KIOSK_ERR[c]!) : refusalText(lang, e));
+    setProblem(isNetworkError(e) ? t(lang, 'kioOffline') : KIOSK_ERR[c] ? t(lang, KIOSK_ERR[c]!) : refusalText(lang, e));
     setScreen({ k: 'ready' });
   };
 

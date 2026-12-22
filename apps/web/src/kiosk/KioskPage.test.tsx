@@ -121,6 +121,13 @@ describe('KioskPage: check-in', () => {
     expect(cam.stop).toHaveBeenCalled();
     expect(screen.queryByTestId('kiosk-result')).toBeNull();
   });
+  it('a check-in lost on the network says there is no connection (not a generic failure) and the kiosk stays ready', async () => {
+    setup({ checkin: async () => { throw new TypeError('Failed to fetch'); } });
+    fireEvent.click(await screen.findByTestId('kiosk-in'));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/No connection|aloqa yo‘q/);
+    expect(await screen.findByTestId('kiosk-in')).toBeTruthy();
+    expect(kioskToken.get()).toBe('kt-test');
+  });
   it('nobody enrolled has its own message', async () => {
     setup({ checkin: async () => { throw new ApiError(409, '', 'no_reference_photo', { code: 'no_reference_photo' }); } });
     fireEvent.click(await screen.findByTestId('kiosk-in'));

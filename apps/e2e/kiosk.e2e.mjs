@@ -209,7 +209,8 @@ try {
   await kiosk.route('**/api/v1/kiosk/checkins', (r) => r.abort('internetdisconnected'));
   await kiosk.getByTestId('kiosk-in').click();
   await refusal.waitFor({ timeout: 30000 });
-  check('a check-in lost on the network is reported and the kiosk is ready again', (await kiosk.getByTestId('kiosk-in').isVisible()) && (await kiosk.getByTestId('kiosk-result').count()) === 0, (await refusal.innerText()).slice(0, 80));
+  const lostText = await refusal.innerText();
+  check('a check-in lost on the network says there is no connection, and the kiosk is ready again', /No connection/i.test(lostText) && (await kiosk.getByTestId('kiosk-in').isVisible()) && (await kiosk.getByTestId('kiosk-result').count()) === 0, lostText.slice(0, 80));
   await kiosk.unroute('**/api/v1/kiosk/checkins');
   await kiosk.getByTestId('kiosk-in').click();
   await result.waitFor({ timeout: 30000 });
