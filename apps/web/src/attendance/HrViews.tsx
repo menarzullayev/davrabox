@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { ActionBar, Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
+import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
 import { dateText, timeText } from '../ui/dates';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
@@ -62,7 +62,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
 
 export function Loading({ lang, failed, ready }: { lang: Lang; failed: boolean; ready: boolean }) {
   if (failed) return <Alert tone="danger">{t(lang, 'hrError')}</Alert>;
-  return ready ? null : <p className="muted" role="status">{t(lang, 'hrLoading')}</p>;
+  return ready ? null : <LoadingState label={t(lang, 'hrLoading')} />;
 }
 
 export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) {

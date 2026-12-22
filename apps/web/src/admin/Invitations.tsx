@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { FRESH, keys } from '../data/freshness';
 import { t } from '../i18n';
-import { Alert, Badge, Button, Checkbox, TextField } from '../ui';
+import { Alert, Badge, Button, Checkbox, TextArea, TextField } from '../ui';
 import type { Invitation, IssuedInvitation } from './client';
 import { adminErrorKey } from './helpers';
 import { ConfirmDialog, ErrorBox, Modal, Status, tf, useAdmin } from './ui';
@@ -74,7 +74,7 @@ function BulkResult({ issued, failed, onDone }: { issued: IssuedInvitation[]; fa
     <Modal title={tf(lang, 'admInviteBulkDone', { n: issued.length })} onClose={onDone} escape={copied || issued.length === 0} wide>
       {issued.length > 0 && <Alert tone="warning">{t(lang, 'admInviteLinkWarn')}</Alert>}
       {issued.length > 0 && (
-        <textarea className="code inv-bulk-links" readOnly rows={Math.min(10, issued.length + 1)} value={all} aria-label={t(lang, 'admInviteLinkReady')} onFocus={(e) => e.currentTarget.select()} data-testid="invite-bulk-links" />
+        <TextArea code label={t(lang, 'admInviteLinkReady')} readOnly rows={Math.min(10, issued.length + 1)} value={all} onFocus={(e) => e.currentTarget.select()} data-testid="invite-bulk-links" />
       )}
       {failed.length > 0 && (
         <Alert tone="danger" title={t(lang, 'admInviteBulkFailed')}>
@@ -151,27 +151,21 @@ export function InviteDialog({ onClose, onIssued }: { onClose: () => void; onIss
     <Modal title={t(lang, 'admInvite')} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form" noValidate>
         <p className="muted">{t(lang, 'admInviteIntro')}</p>
-        <div className="dx-field">
-          <label className="dx-field__label" htmlFor="inv-emails">{t(lang, 'admInviteEmails')}</label>
-          <textarea
-            id="inv-emails"
-            className="dx-input inv-emails"
-            rows={3}
-            maxLength={MAX_BULK_INVITES * 260}
-            autoComplete="off"
-            spellCheck={false}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            data-testid="invite-email"
-            aria-describedby="inv-emails-hint"
-          />
-          <div className="dx-field__hint" id="inv-emails-hint">
-            {emails.length > 1 ? tf(lang, 'admInviteCount', { n: emails.length }) : t(lang, 'admInviteEmailsHint')}
-          </div>
-        </div>
+        <TextArea
+          id="inv-emails"
+          label={t(lang, 'admInviteEmails')}
+          hint={emails.length > 1 ? tf(lang, 'admInviteCount', { n: emails.length }) : t(lang, 'admInviteEmailsHint')}
+          rows={3}
+          maxLength={MAX_BULK_INVITES * 260}
+          autoComplete="off"
+          spellCheck={false}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          data-testid="invite-email"
+        />
         <Checkbox label={t(lang, 'admInviteSendEmail')} hint={t(lang, 'admInviteEmailHint')} checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} data-testid="invite-send-email" />
         <ErrorBox text={err} />
-        <Status text={progress} />
+        <Status text={progress} tone="info" />
         <div className="modal-actions">
           <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
           <Button type="submit" variant="primary" loading={busy} data-testid="invite-submit">

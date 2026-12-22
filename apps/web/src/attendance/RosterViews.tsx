@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
-import { ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, FileField, IconDownload, Select, TextField, type Tone } from '../ui';
+import { ActionBar, Alert, Badge, Button, ConfirmDialog, DateTimePicker, Dialog, FileField, IconDownload, Select, TextField, type Tone } from '../ui';
 import type { HolidayKind, HrClient, ImportResult, PlanDay, RosterEmployee, ShiftAssignment, ShiftPattern, ShiftSettings, ShiftType, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import './roster.css';
@@ -32,20 +32,18 @@ function Msg({ lang, ok, failed, okKey, failKey }: { lang: Lang; ok: boolean; fa
 /** Asks before a delete that cannot be undone. `target` is what is about to go (null: closed). */
 function ConfirmDelete({ lang, target, onCancel, onConfirm }: { lang: Lang; target: { name: string } | null; onCancel: () => void; onConfirm: () => void }) {
   return (
-    <Dialog
+    <ConfirmDialog
       open={target !== null}
-      onClose={onCancel}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
       title={t(lang, 'roDeleteTitle')}
+      message={target ? fill(t(lang, 'roDeleteConfirm'), { name: target.name }) : ''}
+      confirmLabel={t(lang, 'roDelete')}
+      cancelLabel={t(lang, 'roCancel')}
       closeLabel={t(lang, 'roClose')}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onCancel}>{t(lang, 'roCancel')}</Button>
-          <Button variant="danger" onClick={onConfirm} data-testid="confirm-delete">{t(lang, 'roDelete')}</Button>
-        </>
-      }
-    >
-      {target && <p>{fill(t(lang, 'roDeleteConfirm'), { name: target.name })}</p>}
-    </Dialog>
+      danger
+      confirmTestId="confirm-delete"
+    />
   );
 }
 

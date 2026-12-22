@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { SettingsService } from '../settings/settings.service.js';
 import type { Mailer } from './mailer.js';
+import { dateTimeText, dayText } from '../i18n/dates.js';
 
 type Lang = 'uz' | 'ru' | 'en';
 type Kind = 'lobby' | 'cancelled' | 'newDevice' | 'unclosed';
@@ -15,12 +16,12 @@ const TEXT: Record<Kind, Record<Lang, { subject: string; body: string }>> = {
   lobby: {
     uz: { subject: '{who} «{title}» uchrashuvida kutmoqda', body: '{who} «{title}» uchrashuvingizning kutish xonasida turibdi.\n\nQabul qilish uchun uchrashuvga kiring: {link}' },
     ru: { subject: '{who} ждёт во встрече «{title}»', body: '{who} ждёт в зале ожидания вашей встречи «{title}».\n\nЧтобы впустить, войдите во встречу: {link}' },
-    en: { subject: '{who} is waiting in "{title}"', body: '{who} is waiting in the lobby of your meeting "{title}".\n\nJoin the meeting to let them in: {link}' },
+    en: { subject: '{who} is waiting in “{title}”', body: '{who} is waiting in the lobby of your meeting “{title}”.\n\nJoin the meeting to let them in: {link}' },
   },
   cancelled: {
     uz: { subject: '«{title}» uchrashuvi bekor qilindi', body: '{who} «{title}» uchrashuvini bekor qildi ({when}). Bu uchrashuvga endi kirib bo‘lmaydi.' },
     ru: { subject: 'Встреча «{title}» отменена', body: '{who} отменил(а) встречу «{title}» ({when}). Войти в неё больше нельзя.' },
-    en: { subject: 'Meeting "{title}" was cancelled', body: '{who} cancelled the meeting "{title}" ({when}). It can no longer be joined.' },
+    en: { subject: 'Meeting “{title}” was cancelled', body: '{who} cancelled the meeting “{title}” ({when}). It can no longer be joined.' },
   },
   newDevice: {
     uz: { subject: 'SamMeet hisobingizga yangi qurilmadan kirildi', body: 'Hisobingizga yangi qurilmadan kirildi: {device}{place}.\n\nBu siz bo‘lmasangiz, parolingizni o‘zgartiring va sessiyani tugating: {link}' },
@@ -80,12 +81,14 @@ export class Notifier {
     return out;
   }
 
-  private async send(kind: Kind, to: Recipient[], vars: Record<string, string>): Promise<number> {
+  /** `vars` may depend on the recipient's language (dates are written in it). */
+  private async send(kind: Kind, to: Recipient[], vars: Record<string, string> | ((lang: Lang) => Record<string, string>)): Promise<number> {
     let n = 0;
     for (const r of to) {
       const t = TEXT[kind][r.lang];
+      const v = typeof vars === 'function' ? vars(r.lang) : vars;
       try {
-        await this.mailer.send({ to: r.email, subject: fill(t.subject, vars), text: fill(t.body, vars) });
+        await this.mailer.send({ to: r.email, subject: fill(t.subject, v), text: fill(t.body, v) });
         n++;
       } catch {
         /* best effort */
@@ -133,7 +136,8 @@ export class Notifier {
         return { to: await this.recipients(c, ids, 'emailCancelled'), m };
       });
       if (!m) return 0;
-      return await this.send('cancelled', to, { who: clean(actorName, 60), title: clean(m.title), when: m.scheduled_at ? m.scheduled_at.toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '—' });
+      const when = m.scheduled_at;
+      return await this.send('cancelled', to, (lang) => ({ who: clean(actorName, 60), title: clean(m.title), when: when ? dateTimeText(lang, when) : '—' }));
     } catch {
       return 0;
     }
@@ -155,7 +159,7 @@ export class Notifier {
     if (!this.mailer.enabled) return 0;
     try {
       const to = await withTenant(this.pool, orgId, (c) => this.recipients(c, [userId], null));
-      return await this.send('unclosed', to, { day: clean(day, 10), link: `${this.publicUrl}/app/attendance` });
+      return await this.send('unclosed', to, (lang) => ({ day: dayText(lang, clean(day, 10)), link: `${this.publicUrl}/app/attendance` }));
     } catch {
       return 0;
     }

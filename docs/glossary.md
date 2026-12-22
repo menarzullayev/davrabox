@@ -150,9 +150,11 @@ Bigger swaps the audit found, not done in this pass (each needs its own screensh
 ## Still open (wording, needs a decision or a data change)
 
 - **Contact address** `hello@davrabox.uz` is shown on the landing, plan panel, FAQ and assistant replies. A new mailbox (e.g. on sammeet.uz) is the owner's call; the glossary test allows only this address.
-- **Help content is out of date**: FAQ entries and `apps/web/public/llms.txt` still describe a self-service 7-day trial for organisations; organisations are now opened by the platform administrator.
-- **Legal pages** still contain "to be confirmed / aniqlanadi / уточняются" placeholders and say nothing about attendance data (face photos, location, kiosk).
-- **Calendar event text** (`apps/api/src/calendar/events.service.ts`) is English only; notification emails print `{when}` as raw ISO + "UTC" and `{day}` as `YYYY-MM-DD`.
+- **Legal pages**: the operator's legal details are still placeholders ("to be confirmed / aniqlanadi / уточняются"): legal name and form, INN/STIR, registered address, the personal-data authority, liability and warranty wording, governing law. Only the owner can give these. The attendance section (face photos, location, kiosk) is written.
+- **Privacy contact** is `kepdotuz@gmail.com` on the legal pages and `hello@davrabox.uz` in the FAQ: one address should be chosen.
+
+Done in the second pass (`ui/consistency-2`): FAQ, guides and `llms.txt` describe the current model (free personal account, organisations opened by the platform administrator, «Davomatdan o‘tish» with face and location); calendar event text and notification-email dates follow the reader's language, with dates in Asia/Tashkent time; admin dialogs use the kit `Dialog` and one shared `ConfirmDialog`; cards are the kit `Card`; loading and empty lists use `LoadingState` and `EmptyState compact`; long text fields use the kit `TextArea`; the glossary test also reads the legal pages.
+
 - **Erased people** are stored as "Erased user" (English for every viewer).
 - **Timesheet export** defaults to English when no `lang` is sent; the roster Excel template is English only (`Roster`, `employee_id`, `OFF`).
 - **Keycloak email** security notices come from the stock theme and have no Uzbek.

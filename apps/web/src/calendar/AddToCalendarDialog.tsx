@@ -124,7 +124,7 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
     }
     setBusy(true);
     try {
-      const r = await api.createEvent(token, code, built.body);
+      const r = await api.createEvent(token, code, { ...built.body, lang });
       // A missing or non-https link is a failure too: leaving Create enabled with no message would invite a duplicate event.
       const url = isHttpsUrl(r.eventUrl) ? r.eventUrl : null;
       setEventUrl(url);

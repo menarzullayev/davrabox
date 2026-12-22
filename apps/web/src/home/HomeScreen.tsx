@@ -9,7 +9,7 @@ import { MeetingGuestsDialog } from './MeetingGuestsDialog';
 import { EditMeetingDialog } from './EditMeetingDialog';
 import type { MeetingEdit } from '../api';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Button, ButtonLink, Dialog, IconCalendar, IconPlus, IconSettings, ToastProvider, useToast, type ThemeChoice } from '../ui';
+import { Card, Alert, Button, ButtonLink, ConfirmDialog, Dialog, IconCalendar, IconPlus, IconSettings, ToastProvider, useToast, type ThemeChoice } from '../ui';
 import { JoinCard, type JoinCardHandle } from './JoinCard';
 import { NewMeetingDialog, randomPasscode, type NewMeetingData } from './NewMeetingDialog';
 import { defaultGuestMode } from './GuestModeSelect';
@@ -400,7 +400,7 @@ function HomeBody(props: HomeScreenProps) {
         <div className="hm-actions-box">
         <div className="hm-actions">
           <JoinCard ref={joinCard} lang={lang} initialCode={props.initialCode} initialPasscode={props.initialPasscode} onJoin={onJoin} passcodeNeeded={props.error === 'errWrongPasscode'} />
-          <section className="hm-card hm-new" aria-labelledby="hm-new-h">
+          <Card as="section" className="hm-new" aria-labelledby="hm-new-h">
             <h2 className="hm-card__title" id="hm-new-h">
               {tx(lang, 'hNewTitle')}
             </h2>
@@ -417,7 +417,7 @@ function HomeBody(props: HomeScreenProps) {
             <Button variant="ghost" size="sm" className="hm-new__options" icon={<IconSettings size={16} />} data-testid="new-meeting" onClick={() => setDialog('new')}>
               {tx(lang, 'hNewWithOptions')}
             </Button>
-          </section>
+          </Card>
         </div>
         </div>
 
@@ -510,22 +510,10 @@ function HomeBody(props: HomeScreenProps) {
         }}
       />
       <E2eeLinkDialog lang={lang} link={e2eeLink} onClose={() => setE2eeLink(null)} />
-      <Dialog
+      <ConfirmDialog
         open={cancelFor !== null}
-        onClose={() => setCancelFor(null)}
-        closeLabel={t(lang, 'uiClose')}
-        title={tx(lang, cancelEnded ? 'tlDeleteTitle' : 'tlCancelTitle')}
-        footer={
-          <>
-            {/* Not "Cancel": next to "Cancel meeting" two cancels read as the same action. */}
-            <Button variant="secondary" disabled={cancelBusy} data-testid="cancel-keep" onClick={() => setCancelFor(null)}>
-              {tx(lang, 'tlKeep')}
-            </Button>
-            <Button
-              variant="danger"
-              loading={cancelBusy}
-              data-testid="cancel-confirm"
-              onClick={() => {
+        onCancel={() => setCancelFor(null)}
+        onConfirm={() => {
                 const m = cancelFor;
                 if (!m || !props.onCancelMeeting) return;
                 setCancelBusy(true);
@@ -540,14 +528,17 @@ function HomeBody(props: HomeScreenProps) {
                     setCancelFor(null);
                   });
               }}
-            >
-              {tx(lang, cancelEnded ? 'tlDelete' : 'tlCancel')}
-            </Button>
-          </>
-        }
-      >
-        <p className="hm-new__lead">{tx(lang, cancelEnded ? 'tlDeleteBody' : 'tlCancelBody', { title: cancelFor?.title ?? '' })}</p>
-      </Dialog>
+        title={tx(lang, cancelEnded ? 'tlDeleteTitle' : 'tlCancelTitle')}
+        message={tx(lang, cancelEnded ? 'tlDeleteBody' : 'tlCancelBody', { title: cancelFor?.title ?? '' })}
+        confirmLabel={tx(lang, cancelEnded ? 'tlDelete' : 'tlCancel')}
+        // Not "Cancel": next to "Cancel meeting" two cancels read as the same action.
+        cancelLabel={tx(lang, 'tlKeep')}
+        closeLabel={t(lang, 'uiClose')}
+        danger
+        busy={cancelBusy}
+        confirmTestId="cancel-confirm"
+        cancelTestId="cancel-keep"
+      />
       {props.onEditMeeting ? (
         <EditMeetingDialog
           lang={lang}

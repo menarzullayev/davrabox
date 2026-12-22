@@ -1,4 +1,4 @@
-import { Button, ButtonLink, IconButton, IconEdit, IconPlus, IconSettings, IconShieldCheck, IconUsers, TextField } from '../ui';
+import { LoadingState, Button, ButtonLink, IconButton, IconEdit, IconPlus, IconSettings, IconShieldCheck, IconUsers, TextField } from '../ui';
 import { OPEN_INVITE } from './helpers';
 import { onLinkClick } from '../shell/nav';
 import { useCallback, useEffect, useState } from 'react';
@@ -123,7 +123,7 @@ export function Overview() {
       )}
       <ErrorBox text={err} />
       {err && <Button onClick={() => void load()}>{t(lang, 'admRetry')}</Button>}
-      {!data && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
+      {!data && !err && <LoadingState label={t(lang, 'admLoading')} />}
       {data && (
         <>
           <dl className="stats">

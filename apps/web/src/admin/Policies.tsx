@@ -1,4 +1,4 @@
-import { Alert, Button, TextField, Checkbox, Select } from '../ui';
+import { LoadingState, Alert, Button, TextField, Checkbox, Select } from '../ui';
 import { DENSITIES, STYLES, densityLabelKey, styleLabelKey } from '../prefs';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
@@ -109,7 +109,7 @@ export function Policies({ part, onDirty }: { part?: 'security' | 'appearance'; 
       )}
       <ErrorBox text={loadErr} />
       {loadErr && <Button onClick={() => void load()}>{t(lang, 'admRetry')}</Button>}
-      {!form && !loadErr && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
+      {!form && !loadErr && <LoadingState label={t(lang, 'admLoading')} />}
       {form && (
         <form onSubmit={(e) => void save(e)} className={part ? 'form pol-form pol-form--one' : 'form pol-form'} noValidate>
           {/* Two short columns on a wide screen (who gets in / how meetings look) instead of one long narrow strip. */}

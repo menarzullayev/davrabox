@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
-import { Alert, Button, Dialog, IconEdit, IconPlus, IconTrash, IconWhiteboard, TextField, IconButton, useToast } from '../ui';
+import { EmptyState, Alert, Button, Dialog, IconEdit, IconPlus, IconTrash, IconWhiteboard, TextField, IconButton, useToast } from '../ui';
 import { LibraryHead } from './LibraryHead';
 import { PageHead } from './PageHead';
 import { tx } from '../home/text';
@@ -165,17 +165,21 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
       <p className="lb-note">{tx(lang, 'bdLead')}</p>
       {failed ? <Alert tone="danger">{tx(lang, 'bdSaveFailed')}</Alert> : null}
       {boards.length === 0 ? (
-        <section className="lb-state" data-testid="bd-empty" aria-labelledby="bd-empty-h">
-          <span className="lb-state__icon" aria-hidden="true"><IconWhiteboard size={28} /></span>
-          <h2 className="lb-state__title" id="bd-empty-h">{tx(lang, 'bdEmpty')}</h2>
-          <p className="lb-state__text">{tx(lang, 'bdEmptyHint')}</p>
-          <Button variant="primary" icon={<IconPlus size={18} />} data-testid="bd-new-empty" onClick={() => {
-            setName('');
-            setNaming({ mode: 'new' });
-          }}>
-            {tx(lang, 'bdNew')}
-          </Button>
-        </section>
+        <div data-testid="bd-empty">
+          <EmptyState
+            as="h2"
+            title={tx(lang, 'bdEmpty')}
+            description={tx(lang, 'bdEmptyHint')}
+            action={
+              <Button variant="primary" icon={<IconPlus size={18} />} data-testid="bd-new-empty" onClick={() => {
+                setName('');
+                setNaming({ mode: 'new' });
+              }}>
+                {tx(lang, 'bdNew')}
+              </Button>
+            }
+          />
+        </div>
       ) : (
         <ul className="lb-grid">
           {boards.map((b) => (

@@ -5,6 +5,7 @@ import type { RateLimiter } from '../rate-limit/limiter.js';
 import { RateLimitService } from '../rate-limit/service.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { MeetingError } from '../meetings/meetings.service.js';
+import { recipientLang } from '../notify/notifier.js';
 import type { CalendarConfig } from './config.js';
 import { CalendarOAuthService } from './oauth.service.js';
 import { google } from './providers/google.js';
@@ -15,6 +16,23 @@ const CODE_RE = /^[0-9]{11,12}$/;
 const MAX_EVENT_MS = 12 * 3600_000;
 const DEFS: Record<string, ProviderDef> = { google, microsoft };
 
+type Lang = 'uz' | 'ru' | 'en';
+
+/** The event's description lines, in the host's language (glossary: uchrashuv / встреча / meeting, parol, tashkilotchi). */
+const DESCRIPTION: Record<Lang, { join: string; code: string; passcode: string }> = {
+  uz: { join: 'Uchrashuvga qo‘shilish havolasi: {url}', code: 'Uchrashuv kodi: {code}', passcode: 'Bu uchrashuv parol bilan himoyalangan: parolni tashkilotchidan so‘rang.' },
+  ru: { join: 'Ссылка для входа во встречу: {url}', code: 'Код встречи: {code}', passcode: 'Эта встреча защищена паролем: спросите его у организатора.' },
+  en: { join: 'Join the meeting: {url}', code: 'Meeting code: {code}', passcode: 'This meeting is protected by a passcode: ask the host for it.' },
+};
+
+/** The calendar event description: join link, meeting code and, when there is one, a note about the passcode (never its value). */
+export function eventDescription(lang: Lang, joinUrl: string, code: string, hasPasscode: boolean): string {
+  const t = DESCRIPTION[lang];
+  const lines = [t.join.replace('{url}', joinUrl), t.code.replace('{code}', code)];
+  if (hasPasscode) lines.push(t.passcode);
+  return lines.join('\n');
+}
+
 const instant = z.string().datetime({ offset: true });
 export const eventInputSchema = z
   .object({
@@ -22,6 +40,8 @@ export const eventInputSchema = z
     start: instant,
     end: instant,
     attendees: z.array(z.string().trim().email().max(254)).max(50).optional(),
+    /** The language of the event text (the web sends its UI language); the host's saved language, else Uzbek, when absent. */
+    lang: z.enum(['uz', 'ru', 'en']).optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -61,7 +81,12 @@ export class CalendarEventsService {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'meeting not found');
     const meeting = await withTenant(this.pool, user.orgId, async (c) => {
       const r = await c.query('SELECT id, title, host_user_id, (passcode_hash IS NOT NULL) AS has_passcode FROM meetings WHERE code = $1', [code]);
-      return r.rows[0] as { id: string; title: string; host_user_id: string; has_passcode: boolean } | undefined;
+      const row = r.rows[0] as { id: string; title: string; host_user_id: string; has_passcode: boolean } | undefined;
+      if (!row) return undefined;
+      if (input.lang) return { ...row, lang: input.lang };
+      const p = await c.query('SELECT lang FROM user_prefs WHERE user_id = $1', [user.userId]);
+      const saved = (p.rows[0] as { lang: string | null } | undefined)?.lang ?? null;
+      return { ...row, lang: recipientLang(saved) };
     });
     if (!meeting) throw new MeetingError(404, 'meeting not found');
     if (meeting.host_user_id !== user.userId) throw new MeetingError(403, 'only the host can add this meeting to a calendar');
@@ -69,13 +94,11 @@ export class CalendarEventsService {
 
     const base = this.cfg.CALENDAR_PUBLIC_URL!.replace(/\/+$/, ''); // present: requireProvider checked it
     const joinUrl = `${base}/j/${encodeURIComponent(code)}`;
-    const lines = [`Join the meeting: ${joinUrl}`, `Meeting code: ${code}`];
-    if (meeting.has_passcode) lines.push('This meeting is protected by a passcode: ask the host for it.');
     const ev: CalendarEventInput = {
       title: meeting.title,
       startIso: new Date(input.start).toISOString(),
       endIso: new Date(input.end).toISOString(),
-      description: lines.join('\n'),
+      description: eventDescription(meeting.lang, joinUrl, code, meeting.has_passcode),
       joinUrl,
       attendees: [...new Set(input.attendees ?? [])],
     };

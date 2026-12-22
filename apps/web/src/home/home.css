@@ -111,19 +111,10 @@
   .hm-new__options { justify-self: start; align-self: flex-start; color: var(--text-muted); }
   .hm-new__buttons .dx-btn__label { min-width: 0; white-space: normal; text-align: center; }
 
-  .hm-card {
-    position: relative;
-    box-sizing: border-box;
-    padding: var(--space-5);
-    border: var(--border-w) solid var(--border);
-    border-radius: var(--radius-xl);
-    background: var(--surface-1);
-    box-shadow: var(--shadow-1);
-  }
   .hm-card__title { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); letter-spacing: -0.015em; }
   .hm-card__lead { margin: var(--space-1) 0 0; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
 
-  .hm-join { container-type: inline-size; background: linear-gradient(165deg, var(--surface-2), var(--surface-1) 62%); }
+  .hm-join { container-type: inline-size; }
   .hm-join::before { content: ''; position: absolute; inset: 0 var(--space-6) auto; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), transparent 70%); }
   .hm-join__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-5); }
   @container (min-width: 580px) { .hm-join__form { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; } }
@@ -137,7 +128,7 @@
   /* Scales with the card so a full 12-digit code fits on a narrow phone in every density (it was fixed at 2xl before). */
   .hm-join .dx-input--code { min-height: 52px; font-size: clamp(var(--text-base), 5.2cqi, var(--text-xl)); letter-spacing: 0.06em; }
   .hm-join .dx-input--code::placeholder { color: var(--text-subtle); opacity: 1; letter-spacing: 0.06em; }
-  .hm-new { display: flex; flex-direction: column; gap: var(--space-4); border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); background: var(--accent-soft); }
+  .hm-new { display: flex; flex-direction: column; gap: var(--space-4); }
   .hm-new .hm-card__lead { flex: 1; margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); text-wrap: pretty; }
 
   /* No leads: the titles, the field label and the buttons already say it all (owner request 2026-12-09). The new-meeting
@@ -162,7 +153,6 @@
     /* Both "Join" and "Start a meeting" fit the first screen (decision 38): the code hint stays for screen readers, the placeholder shows the format. */
     .hm-join .dx-field__hint { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .hm-join .dx-input--code { min-height: 3rem; }
-    .hm-join { padding-block: var(--space-4); }
     /* The Russian title ("Присоединиться к встрече") wrapped to two lines and pushed Start a meeting under the tab bar. */
     .hm-join > .hm-card__title { font-size: var(--text-lg); line-height: var(--leading-lg); }
   }
@@ -180,7 +170,6 @@
   .hm-plan__item dd[data-unlimited] { white-space: normal; overflow-wrap: anywhere; }
   /* Phones: one row of bare figures. */
   @media (max-width: 639px) {
-    .hm-card.hm-plan { padding: var(--space-4); }
     .hm-plan .hm-card__title { font-size: var(--text-base); line-height: var(--leading-base); }
     .hm-plan__list { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: var(--space-3); margin-top: var(--space-3); }
     .hm-plan__item { padding: 0; border-radius: 0; background: none; }
@@ -271,7 +260,7 @@
   }
   @media (max-width: 719px) { .hm-who__name { display: none; } }
   @media (max-width: 479px) { .hm-who { display: none; } }
-  @media (max-width: 479px) { .hm-main { padding-top: var(--space-6); } .hm-card { padding: var(--space-5); } }
+  @media (max-width: 479px) { .hm-main { padding-top: var(--space-6); } }
 
   .hm-skeletons { display: grid; gap: var(--space-3); }
   .hm-skeleton-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-4); align-items: center; }
@@ -401,7 +390,7 @@
     .hm-row__card { transition: none; }
   }
   @media (forced-colors: active) {
-    .hm-card,
+    .dx-card,
     .hm-row__card,
     .si__card,
     .hm-wait__code { border: 1px solid CanvasText; }
@@ -417,7 +406,7 @@
   .pj__help:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; border-radius: var(--radius-sm); }
 }
 
-/* "Get started" card and the unverified-email reminder (owner decisions 2 and 5 of 2026-11-27). The card is an .hm-card, so
+/* "Get started" card and the unverified-email reminder (owner decisions 2 and 5 of 2026-11-27). The card is a .dx-card (kit Card), so
    every style (liquid-glass included) dresses it like the other home cards. */
 @layer dx {
   .hm-gs { margin-top: var(--space-8); display: grid; gap: var(--space-3); }
@@ -466,7 +455,6 @@
     .hm-fold[open] .hm-fold__chev { transform: rotate(180deg); }
     .hm-fold__body { margin-top: var(--space-3); }
     .hm-fold__body .hm-card__title { position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .hm-card.hm-pr:has(.hm-fold), .hm-card.hm-plan:has(.hm-fold) { padding-block: var(--space-2); }
     /* A new account has no ended meetings: the card only said "will appear here" (185px). It shows up with its first entry. */
     .hm-ra:has([data-testid='ra-empty']) { display: none; }
   }
@@ -482,4 +470,20 @@
 @layer dx {
   .hm-row__date { display: block; color: var(--text-muted); font-size: var(--text-xs); font-weight: var(--weight-regular); }
   .hm-zone { margin: var(--space-3) 0 0; color: var(--text-muted); font-size: var(--text-xs); }
+}
+
+/* The kit Card (ui.css, layer dx) is the box of every home, profile, settings and devices card; the per-card colours and
+   paddings below must sit in the same layer to win over its base. */
+@layer dx {
+  .dx-card.hm-join { background: linear-gradient(165deg, var(--surface-2), var(--surface-1) 62%); }
+  .dx-card.hm-new { border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); background: var(--accent-soft); }
+  @media (max-width: 639px) {
+    .dx-card.hm-plan { padding: var(--space-4); }
+  }
+  @media (max-width: 639px) {
+    .dx-card.hm-join { padding-block: var(--space-4); }
+  }
+  @media (max-width: 479px) {
+    .dx-card.hm-pr:has(.hm-fold), .dx-card.hm-plan:has(.hm-fold) { padding-block: var(--space-2); }
+  }
 }

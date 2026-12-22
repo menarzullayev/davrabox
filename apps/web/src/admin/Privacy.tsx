@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { Avatar, Badge, Button, TextField } from '../ui';
+import { EmptyState, LoadingState, Avatar, Badge, Button, TextField } from '../ui';
 import type { AdminUser } from './client';
 import { saveBlob } from './download';
 import { isForbidden, mergePage, type PagedState } from './helpers';
@@ -171,8 +171,8 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
           </tbody>
         </table>
       </TableWrap>
-      {loading && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, search ? 'admNoMatches' : 'admNoItems')}</p>}
+      {loading && <LoadingState label={t(lang, 'admLoading')} />}
+      {!loading && !err && state.items.length === 0 && <EmptyState compact title={t(lang, search ? 'admNoMatches' : 'admNoItems')} />}
       {state.next && !loading && <Button onClick={() => void load(search, state.next)}>{t(lang, 'admLoadMore')}</Button>}
       {erasing && (
         <EraseDialog

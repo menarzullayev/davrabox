@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MyRecording } from '../api';
 import type { Lang } from '../i18n';
 import { dateTimeText } from '../profile/display';
-import { Alert, Button, Dialog, IconDownload, IconMonitor, IconRecord, IconRefresh, IconTrash, Skeleton, useToast } from '../ui';
+import { Alert, Button, ConfirmDialog, IconDownload, IconMonitor, IconRecord, IconRefresh, IconTrash, Skeleton, useToast } from '../ui';
 import { LibraryHead } from './LibraryHead';
 import type { HomeApi } from '../home/homeApi';
 import { formatCode } from '../home/logic';
@@ -141,23 +141,20 @@ export function RecordingsPage({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
           </ul>
         </div>
       )}
-      <Dialog
+      <ConfirmDialog
         open={askDelete !== null}
-        onClose={() => setAskDelete(null)}
+        onCancel={() => setAskDelete(null)}
+        onConfirm={() => askDelete && void remove(askDelete)}
         title={tx(lang, 'rcDeleteTitle')}
-        closeLabel={tx(lang, 'cancel')}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setAskDelete(null)}>{tx(lang, 'cancel')}</Button>
-            <Button variant="danger" icon={<IconTrash size={16} />} data-testid="rc-delete-confirm" onClick={() => askDelete && void remove(askDelete)}>
-              {tx(lang, 'rcDelete')}
-            </Button>
-          </>
-        }
+        message={tx(lang, 'rcDeleteBody')}
+        confirmLabel={tx(lang, 'rcDelete')}
+        cancelLabel={tx(lang, 'cancel')}
+        closeLabel={tx(lang, 'uiClose')}
+        danger
+        confirmTestId="rc-delete-confirm"
       >
-        <p>{tx(lang, 'rcDeleteBody')}</p>
         {askDelete ? <p><strong>{askDelete.title}</strong> · {when(lang, askDelete.startedAt)}</p> : null}
-      </Dialog>
+      </ConfirmDialog>
     </main>
   );
 }

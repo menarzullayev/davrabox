@@ -218,7 +218,7 @@ describe('kiosks tab', () => {
     fireEvent.submit(screen.getByTestId('att-kiosk-create').closest('form')!);
     await waitFor(() => expect(a.createKiosk).toHaveBeenCalledWith('Front door', 'z1'));
     expect((await screen.findByTestId('att-kiosk-code')).textContent).toBe('ABCD-2345');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!); // the footer button; the X has the same name
     await waitFor(() => expect(screen.queryByTestId('att-kiosk-code')).toBeNull()); // gone for good: the list never carries it
   });
   it('revoking asks first, then revokes; deleting needs no code', async () => {

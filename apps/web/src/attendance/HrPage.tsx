@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Tabs } from '../ui';
+import { LoadingState, Alert, Tabs } from '../ui';
 import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
 import type { HrAccess, HrClient, Notice } from './hrApi';
@@ -65,7 +65,7 @@ export function HrPage({ lang, access, hr, checkin }: { lang: Lang; access: HrAc
     <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="attendance-page">
       <h1 className="sec-title">{t(lang, 'hrTitle')}</h1>
       {access === null ? (
-        <p className="muted" role="status">{t(lang, 'hrLoading')}</p>
+        <LoadingState label={t(lang, 'hrLoading')} />
       ) : !current ? (
         <p className="muted">{t(lang, 'hrNoAccess')}</p>
       ) : (

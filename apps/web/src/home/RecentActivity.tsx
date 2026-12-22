@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ActivityItem } from '../api';
 import type { Lang } from '../i18n';
 import { dateTimeText } from '../profile/display';
-import { Badge, Button, IconClock, IconPaperclip, IconRecord, IconUsers, Skeleton } from '../ui';
+import { Card, Badge, Button, IconClock, IconPaperclip, IconRecord, IconUsers, Skeleton } from '../ui';
 import type { HomeApi } from './homeApi';
 import { formatCode } from './logic';
 import { tx } from './text';
@@ -41,7 +41,7 @@ export function RecentActivity({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
   }, [api, attempt]);
 
   return (
-    <section className="hm-card hm-ra" aria-labelledby="hm-ra-h" data-testid="recent-activity" aria-busy={!items && !failed ? 'true' : undefined}>
+    <Card as="section" className="hm-ra" aria-labelledby="hm-ra-h" data-testid="recent-activity" aria-busy={!items && !failed ? 'true' : undefined}>
       <h2 className="hm-card__title" id="hm-ra-h">
         {tx(lang, 'raTitle')}
       </h2>
@@ -101,6 +101,6 @@ export function RecentActivity({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

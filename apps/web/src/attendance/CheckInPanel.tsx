@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { mediaErrorText } from '../platform/capacitor';
-import { ActionBar, Alert, Button } from '../ui';
+import { LoadingState, ActionBar, Alert, Button } from '../ui';
 import { timeText } from '../ui/dates';
 import type { CheckKind, CheckinClient, CheckinMe, CheckinResult } from './api';
 import { openCamera, type CameraSession } from './camera';
@@ -231,7 +231,7 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
     <section aria-labelledby="chk-title" className="adm-stack">
       <h2 id="chk-title" className="dx-sr-only">{t(lang, 'chkTitle')}</h2>
       {loadFailed && <Alert tone="danger">{t(lang, 'chkErrGeneric')}</Alert>}
-      {!me && !loadFailed && <p className="muted" role="status">{t(lang, 'chkLoading')}</p>}
+      {!me && !loadFailed && <LoadingState label={t(lang, 'chkLoading')} />}
       {me && !me.isEmployee && <p className="muted">{t(lang, 'chkNotEmployee')}</p>}
       {me?.isEmployee && (
         <>

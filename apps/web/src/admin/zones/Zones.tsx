@@ -2,7 +2,7 @@
 // The map itself (Leaflet + OpenStreetMap tiles) is a lazy chunk: see ZoneMap.tsx.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
-import { ActionBar, Button, TextField } from '../../ui';
+import { EmptyState, ActionBar, Button, TextField } from '../../ui';
 import type { AttZone } from '../client';
 import { ErrorBox, Modal, TableWrap, useAdmin } from '../ui';
 import { clampRadius, coordText, locate, RADIUS_MAX, RADIUS_MIN, radiusToSlider, readPoint, searchGate, searchPlaces, sliderToRadius, SLIDER_STEPS, type LocateResult, type Place, type Point } from './geo';
@@ -212,7 +212,7 @@ export function Zones() {
         <Button variant="primary" onClick={() => setEditing('new')} data-testid="att-zone-add">{t(lang, 'attZoneAdd')}</Button>
       </ActionBar>
       <ErrorBox text={err} />
-      {data?.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {data?.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {data && data.length > 0 && (
         <>
           {/* No map while the edit dialog is open: one Leaflet map at a time keeps a phone responsive. */}
