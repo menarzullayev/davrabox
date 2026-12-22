@@ -275,8 +275,7 @@ grep -q '^davrabox_backup_last_status 0' "$W/metrics/davrabox_backup.prom" || fa
 endstep
 
 step "Retention: 200 nightly snapshots -> 7 daily / 4 weekly / 6 monthly"
-mapfile -t envs < <(for v in "${RESTIC_ENV_VARS[@]}"; do [[ -n "${!v:-}" ]] && echo "-e" && echo "$v"; done)
-docker run --rm --network "$RESTIC_NETWORK" "${envs[@]}" --entrypoint sh "$RESTIC_IMAGE" -c '
+restic_run --entrypoint sh -- -c '
   mkdir -p /r && now=$(date +%s)
   for d in $(seq 199 -1 0); do
     echo "$d" > /r/day
