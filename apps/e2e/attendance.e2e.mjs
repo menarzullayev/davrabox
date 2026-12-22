@@ -233,6 +233,11 @@ try {
   const code = (await cell.innerText()).trim();
   check("the timesheet grid shows the employee's day as present (P)", code === 'P' && ((await cell.getAttribute('class')) ?? '').includes('ts-P'), `day ${t.day} = ${code}`);
 
+  const ahead = t.day + 7;
+  if (ahead <= (await row.locator('td').count()) - 5) {
+    const next = (await row.locator('td').nth(ahead - 1).innerText()).trim();
+    check('the same working day next week is not counted as absent yet', next === '', `day ${ahead} = "${next}"`);
+  }
   await a.getByTestId('ts-format').click();
   await a.locator('[role=option][data-value=csv]').click();
   const [download] = await Promise.all([a.waitForEvent('download', { timeout: 20000 }), a.getByTestId('ts-download').click()]);

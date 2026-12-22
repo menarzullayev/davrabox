@@ -147,6 +147,29 @@ describe('check-in first screen', () => {
     expect(client.checkin).toHaveBeenCalledWith(expect.objectContaining({ kind: 'out' }));
   });
 
+  it('keeps the confirmation on screen after the check-out, when the server then has nothing more to ask', async () => {
+    const before = emp({ prompt: 'out', next: 'out', today: { date: '2026-12-22', events: [{ id: '1', kind: 'in', at: '2026-12-22T04:05:00Z', scheduleStatus: 'on_time', outsideZone: false }], workday: null } });
+    const { client } = setup({ me: before, checkin: async () => ({ ...result, kind: 'out', at: '2026-12-22T13:02:00Z', scheduleStatus: 'on_time' }) });
+    await screen.findByRole('heading', { name: /working day is ending/ });
+    client.me.mockImplementation(async () => emp({ prompt: null, next: 'in' })); // the day is closed now (found by the attendance e2e)
+    await press(/^Check out$/);
+    expect(await screen.findByText(/Your departure was recorded at 18:02/)).toBeTruthy();
+    await waitFor(() => expect(client.me).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('checkin-gate')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('chk-gate-continue'));
+    expect(screen.queryByTestId('checkin-gate')).toBeNull();
+  });
+
+  it('after the arrival the confirmation stays an arrival while the server already asks for the check-out', async () => {
+    const { client } = setup({ checkin: async () => ({ ...result, scheduleStatus: 'on_time' }) });
+    await screen.findByTestId('checkin-gate');
+    client.me.mockImplementation(async () => emp({ prompt: 'out', next: 'out' }));
+    await press(/^Check in$/);
+    expect(await screen.findByText(/Welcome! Your arrival was recorded at 09:05/)).toBeTruthy();
+    await waitFor(() => expect(client.me).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('checkin-gate').getAttribute('data-kind')).toBe('in');
+  });
+
   it('wide screen: a card in place, no portal, no scroll lock', async () => {
     const { view } = setup({ layout: 'card' });
     const gate = await screen.findByTestId('checkin-gate');

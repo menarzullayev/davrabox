@@ -26,7 +26,27 @@ const GENERIC: Record<number, string> = {
 // Wording that would echo the request path or the parser's view of the body back to the caller.
 const LEAKY = /^Cannot (GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) |\bJSON\b|position \d+|^Unexpected |^Expected /;
 
-function describe(exception: unknown): { status: number; message: string; code?: string; disclaimer?: string } {
+/**
+ * The details a refusal may carry besides its message and code, because the app words its message with them: the distance to
+ * the work zone and its radius, the position accuracy and its limit, the check-in window, the face service's reason for a photo,
+ * the meeting title of a "host has not started" answer, a limit. Only these keys, and only numbers, booleans or short strings
+ * (redacted): anything else an exception carries stays on the server.
+ */
+export const DETAIL_KEYS = ['distanceM', 'radiusM', 'zone', 'accuracyM', 'maxM', 'start', 'end', 'beforeMin', 'afterMin', 'reason', 'title', 'max'] as const;
+const DETAIL_MAX_CHARS = 200;
+
+export function detailsOf(r: unknown): Record<string, number | boolean | string> {
+  const out: Record<string, number | boolean | string> = {};
+  if (!r || typeof r !== 'object') return out;
+  for (const k of DETAIL_KEYS) {
+    const v = (r as Record<string, unknown>)[k];
+    if ((typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean') out[k] = v;
+    else if (typeof v === 'string' && v.length <= DETAIL_MAX_CHARS) out[k] = redactText(v);
+  }
+  return out;
+}
+
+function describe(exception: unknown): { status: number; message: string; code?: string; disclaimer?: string; details?: Record<string, number | boolean | string> } {
   if (exception instanceof HttpException) {
     const status = exception.getStatus();
     const r = exception.getResponse();
@@ -43,7 +63,8 @@ function describe(exception: unknown): { status: number; message: string; code?:
     // The one detail a refusal may carry besides the code: the organization's join notice the person must accept (428).
     const d = (r as { disclaimer?: unknown } | null)?.disclaimer;
     const disclaimer = status === 428 && code === 'disclaimer' && typeof d === 'string' ? d.slice(0, 2000) : undefined;
-    return { status, message: redactText(message), code, ...(disclaimer !== undefined ? { disclaimer } : {}) };
+    const details = detailsOf(r);
+    return { status, message: redactText(message), code, ...(disclaimer !== undefined ? { disclaimer } : {}), ...(Object.keys(details).length ? { details } : {}) };
   }
   // Errors raised outside a controller (body parser): expose only the status, with fixed wording.
   const e = exception as { status?: unknown; statusCode?: unknown; expose?: unknown } | null;
@@ -68,7 +89,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const req = http.getRequest<ObsRequest>();
     const res = http.getResponse<Response>();
     const requestId = req.requestId ?? acceptRequestId(undefined);
-    const { status, message, code, disclaimer } = describe(exception);
+    const { status, message, code, disclaimer, details } = describe(exception);
     const route = routeOf(req);
 
     if (status >= 500) {
@@ -97,6 +118,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const body: Record<string, unknown> = { statusCode: status, message };
     if (disclaimer !== undefined) body['disclaimer'] = disclaimer;
     if (code) body.code = code;
+    if (details) Object.assign(body, details);
     body.requestId = requestId;
     res.status(status).json(body);
   }

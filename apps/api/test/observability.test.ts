@@ -36,6 +36,11 @@ class ProbeController {
   coded() {
     throw new HttpException({ statusCode: 429, code: 'rate_limited', message: 'slow down', internal: 'x' }, 429);
   }
+  @Get('outside')
+  outside() {
+    // As the check-in controller rethrows an AttendanceError: the code and the details the app words its message with.
+    throw new HttpException({ statusCode: 403, message: 'outside_zone', code: 'outside_zone', distanceM: 992, radiusM: 150, zone: 'HQ', internal: 'x', nested: { a: 1 }, end: 'x'.repeat(500) }, 403);
+  }
   @Get('boom')
   boom() {
     throw new Error('connect failed postgres://davra_app:dbpassword9@db:5432/davra with Authorization: Bearer SECRETTOKEN123');
@@ -154,6 +159,12 @@ describe('exception filter', () => {
     expect(await res.json()).toEqual({ statusCode: 400, message: 'invalid input', requestId: res.headers.get('x-request-id') });
     const coded = await fetch(`${base}/coded`);
     expect(await coded.json()).toEqual({ statusCode: 429, code: 'rate_limited', message: 'slow down', requestId: coded.headers.get('x-request-id') });
+  });
+
+  it('passes the allowlisted refusal details (distance, radius, zone) and nothing else', async () => {
+    const res = await fetch(`${base}/outside`);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ statusCode: 403, message: 'outside_zone', code: 'outside_zone', distanceM: 992, radiusM: 150, zone: 'HQ', requestId: res.headers.get('x-request-id') });
   });
 
   it('answers an unknown route with a plain 404 carrying the request id', async () => {
