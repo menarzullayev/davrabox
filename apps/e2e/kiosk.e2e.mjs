@@ -26,6 +26,7 @@ async function faceMode(identify) {
   if (!r.ok) throw new Error(`face stub mode: ${r.status}`);
 }
 
+const yes = (p) => p.then(() => true, () => false);
 const browser = await launchBrowser();
 
 async function signIn(username, password) {
@@ -155,8 +156,8 @@ try {
   await kiosk.goto(BASE + '/kiosk');
   await kiosk.getByTestId('kiosk-code').fill('ABCD-2345');
   await kiosk.getByTestId('kiosk-pair').click();
-  await kiosk.locator('.ks-pair [role=alert], .ks-pair .dx-alert').first().waitFor({ timeout: 10000 }).catch(() => undefined);
-  check('a wrong pairing code is refused', (await kiosk.getByTestId('kiosk-in').count()) === 0);
+  const badCode = await yes(kiosk.getByText('The code is wrong, already used or expired', { exact: false }).waitFor({ timeout: 10000 }));
+  check('a wrong pairing code is refused with its own message', badCode && (await kiosk.getByTestId('kiosk-in').count()) === 0);
   await kiosk.getByTestId('kiosk-code').fill(code.toLowerCase());
   await kiosk.getByTestId('kiosk-pair').click();
   await kiosk.getByTestId('kiosk-in').waitFor({ timeout: 15000 });
