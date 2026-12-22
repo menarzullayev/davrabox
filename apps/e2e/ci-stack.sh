@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts (up) or removes (down) the throw-away stack the browser e2e suites run against: Postgres, Keycloak with the dev
-# realm (users admin.demo and user.demo), LiveKit, MinIO, Caddy on https://localhost:8443, the API on :3000 and the built
-# web app (vite preview) on :5173. All passwords are generated here for this run and written to $E2E_STACK_DIR/env.
+# realm (users admin.demo and user.demo), LiveKit, MinIO, Caddy on https://localhost:8443, the API on :3000, the built
+# web app (vite preview) on :5173 and a face-service stand-in on :58090. All passwords are generated here for this run and written to $E2E_STACK_DIR/env.
 #   bash apps/e2e/ci-stack.sh up       # needs `pnpm install` and `pnpm --filter "@davrabox/web..." build` done
 #   set -a; . "$E2E_STACK_DIR/env"; set +a; bash apps/e2e/run-suite.sh
 #   bash apps/e2e/ci-stack.sh down
@@ -14,6 +14,7 @@ if [ "${1:-}" = down ]; then
   [ -f "$dir/compose.env" ] || exit 0
   [ -f "$dir/api.pid" ] && kill "$(cat "$dir/api.pid")" 2>/dev/null || true
   [ -f "$dir/web.pid" ] && kill "$(cat "$dir/web.pid")" 2>/dev/null || true
+  [ -f "$dir/face.pid" ] && kill "$(cat "$dir/face.pid")" 2>/dev/null || true
   dc down -v --remove-orphans
   exit 0
 fi
@@ -60,6 +61,7 @@ S3_ENDPOINT=http://127.0.0.1:59000
 CORS_ORIGINS=https://localhost:8443
 SIGNUP_IP_PER_HOUR=1000
 SIGNUP_DAILY_CAP=100000
+FACE_SERVICE_URL=http://127.0.0.1:58090
 ENV
 chmod 600 "$dir/env"
 
@@ -79,6 +81,10 @@ admin_sub=$(curl -sf -H "Authorization: Bearer $kc_token" "http://127.0.0.1:8180
   | node -pe 'JSON.parse(require("fs").readFileSync(0))[0].id')
 docker exec -e PGPASSWORD="$POSTGRES_PASSWORD" davra-e2e-postgres psql -h 127.0.0.1 -U davra_admin -d davra -v ON_ERROR_STOP=1 -q \
   -c "SELECT 1 FROM provision_user('demo', 'Demo', '$admin_sub', 'admin.demo@davrabox.local', 'Admin Demo', 'org_admin')" >/dev/null
+# The face service's stand-in (apps/e2e/face-stub.mjs): the real one needs its models and a live head-turning person.
+nohup node "$root/apps/e2e/face-stub.mjs" >"$dir/face.log" 2>&1 &
+echo $! >"$dir/face.pid"
+for i in $(seq 1 20); do curl -sf http://127.0.0.1:58090/healthz >/dev/null && break; sleep 0.5; done
 nohup pnpm --filter @davrabox/api start >"$dir/api.log" 2>&1 &
 echo $! >"$dir/api.pid"
 nohup pnpm --filter @davrabox/web exec vite preview >"$dir/web.log" 2>&1 &

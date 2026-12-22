@@ -64,8 +64,14 @@ export function CheckinFirst({ client, lang, deps, perms, layout: forced }: { cl
   const layout = forced ?? auto;
   const { me, reload } = useCheckinMe(client);
   const [closed, setClosed] = useState(false);
-  if (closed || !me || !me.isEmployee || !me.prompt || skipped(me.today.date, me.prompt)) return null;
-  const gate = <CheckinGate me={me} kind={me.prompt} client={client} lang={lang} layout={layout} deps={deps ?? realDeps} perms={perms ?? realPerms} onReload={reload} onClose={() => setClosed(true)} />;
+  // The kind the screen opened with stays until Continue or Later: after a check-out the server asks for nothing more (prompt
+  // null) and after an arrival it may already ask for the check-out, but the confirmation of what was just done must stay.
+  const [held, setHeld] = useState<CheckKind | null>(null);
+  const live = me?.isEmployee && me.prompt && !skipped(me.today.date, me.prompt) ? me.prompt : null;
+  if (live && !held) setHeld(live);
+  const kind = held ?? live;
+  if (closed || !me || !me.isEmployee || !kind) return null;
+  const gate = <CheckinGate me={me} kind={kind} client={client} lang={lang} layout={layout} deps={deps ?? realDeps} perms={perms ?? realPerms} onReload={reload} onClose={() => setClosed(true)} />;
   return layout === 'screen' && typeof document !== 'undefined' ? createPortal(gate, document.body) : gate;
 }
 

@@ -53,13 +53,16 @@ export async function createUser({ roles = ['member'], requiredActions = [] } = 
   };
 }
 
-/** Launches the suite's browser: Chromium in CI (E2E_BROWSER=chromium), Edge locally; CHROMIUM_PATH picks an executable. Fake camera and microphone. */
-export async function launchBrowser() {
+/**
+ * Launches the suite's browser: Chromium in CI (E2E_BROWSER=chromium), Edge locally; CHROMIUM_PATH picks an executable. Fake camera
+ * and microphone; `extraArgs` adds switches, such as --use-file-for-fake-video-capture=<file.y4m> for a chosen camera picture.
+ */
+export async function launchBrowser(extraArgs = []) {
   const which = process.env.E2E_BROWSER ?? (process.env.CI ? 'chromium' : 'msedge');
   const target = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : which === 'chromium' ? {} : { channel: which };
   return chromium.launch({
     ...target,
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', ...extraArgs],
   });
 }
 

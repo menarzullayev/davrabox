@@ -1,6 +1,6 @@
 name: E2E
 
-# Real-browser suites (call, guest, e2ee, admin) against a throw-away full stack. Not on pull requests: they take several
+# Real-browser suites (call, guest, e2ee, admin, meetings, attendance) against a throw-away full stack. Not on pull requests: they take several
 # minutes and would slow every PR; they run nightly, after each merge to main, and on demand.
 on:
   schedule:
@@ -36,10 +36,10 @@ jobs:
         run: pnpm --filter "@davrabox/web..." build
       - name: Install Chromium for Playwright
         run: pnpm --filter @davrabox/e2e exec playwright-core install --with-deps chromium
-      - name: Start the stack (Postgres, Keycloak with the dev realm, LiveKit, MinIO, Caddy, API, web)
+      - name: Start the stack (Postgres, Keycloak with the dev realm, LiveKit, MinIO, Caddy, API, web, face-service stand-in)
         # Passwords are generated for this run only (apps/e2e/ci-stack.sh) and never printed.
         run: bash apps/e2e/ci-stack.sh up
-      - name: Run the suites (call, guest, e2ee, admin, meetings)
+      - name: Run the suites (call, guest, e2ee, admin, meetings, attendance)
         run: |
           set -a; . "$E2E_STACK_DIR/env"; set +a
           bash apps/e2e/run-suite.sh 2>&1 | tee "$E2E_STACK_DIR/suites.log"

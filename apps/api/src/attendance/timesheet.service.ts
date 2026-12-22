@@ -112,6 +112,16 @@ export interface Timesheet {
 
 /** Cell code per day state. A day off and an unscheduled day both show "-". */
 const CODE: Record<DayState, string> = { present: 'P', late: 'L', left_early: 'E', absent: 'A', unclosed: 'U', day_off: '-', unscheduled: '-' };
+
+/**
+ * One grid cell: an approved absence's type code on a day that would be absent, the state's code otherwise. A working day still
+ * ahead (after `today`, the attendance zone's date) with no arrival is not an absence yet: an empty cell, not counted.
+ */
+export function dayCell(state: DayState, date: string, today: string, absence: string | undefined): { code: string; absent: boolean; leave: boolean } {
+  if (state === 'absent' && absence) return { code: absence, absent: false, leave: true };
+  if (state === 'absent' && date > today) return { code: '', absent: false, leave: false };
+  return { code: CODE[state], absent: state === 'absent', leave: false };
+}
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
@@ -334,20 +344,17 @@ export class TimesheetService {
       for (let d = localTime(r.from_at).date; d <= last; d = nextDate(d)) absences.set(`${r.employee_id}|${d}`, code);
     }
 
+    const today = localTime(new Date()).date;
     const rows: TimesheetRow[] = emps.map((e) => {
       const evs = events.get(e.id) ?? [];
       const row: TimesheetRow = { employee: e.name, department: e.department ?? '', cells: [], workedHours: 0, lateMinutes: 0, absentDays: 0, overtimeHours: 0, plannedHours: 0, nightHours: 0, holidayHours: 0, leaveDays: 0 };
       const sum = { planned: 0, worked: 0, night: 0, holiday: 0, overtime: 0 };
       for (const date of dates) {
         const s = planDayStatus(evs, book.ctx(e.id, date));
-        const absence = absences.get(`${e.id}|${date}`);
-        if (s.state === 'absent' && absence) {
-          row.cells.push(absence);
-          row.leaveDays += 1;
-        } else {
-          if (s.state === 'absent') row.absentDays += 1;
-          row.cells.push(CODE[s.state]);
-        }
+        const cell = dayCell(s.state, date, today, absences.get(`${e.id}|${date}`));
+        row.cells.push(cell.code);
+        if (cell.absent) row.absentDays += 1;
+        if (cell.leave) row.leaveDays += 1;
         row.lateMinutes += s.lateMinutes;
         const h = dayHours(s, book.settings.nightStart, book.settings.nightEnd);
         for (const k of Object.keys(sum) as Array<keyof typeof sum>) sum[k] += h[k];

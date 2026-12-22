@@ -6,7 +6,7 @@ import type { HrClient, TimesheetFile, TimesheetRow } from './hrApi';
 import { fill, Loading, thisMonth, useLoad } from './HrViews';
 import './attendance.css';
 
-const CODE_CLASS: Record<string, string> = { P: 'ts-P', L: 'ts-L', E: 'ts-E', A: 'ts-A', U: 'ts-U', '-': 'ts-off' };
+const CODE_CLASS: Record<string, string> = { '': '', P: 'ts-P', L: 'ts-L', E: 'ts-E', A: 'ts-A', U: 'ts-U', '-': 'ts-off' };
 const codeClass = (c: string) => CODE_CLASS[c] ?? 'ts-leave';
 /** Saturday or Sunday of day `d` of `month` ("2026-12"): the grid shades those columns so the weeks read at a glance. */
 export function isWeekend(month: string, d: number): boolean {

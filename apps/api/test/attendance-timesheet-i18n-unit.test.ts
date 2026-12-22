@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
-import { parseTimesheetQuery, TIMESHEET_LABELS, TIMESHEET_LANGS, toCsv, toXlsx, type Timesheet } from '../src/attendance/timesheet.service.js';
+import { dayCell, parseTimesheetQuery, TIMESHEET_LABELS, TIMESHEET_LANGS, toCsv, toXlsx, type Timesheet } from '../src/attendance/timesheet.service.js';
 
 // Unit (no database): the export files speak the requester's language; the data and the day codes do not change.
 const sheet: Timesheet = {
@@ -43,5 +43,18 @@ describe('timesheet labels', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await toXlsx(sheet, 'uz')) as unknown as ArrayBuffer);
     expect(wb.worksheets[0]!.name).toBe('Tabel');
+  });
+});
+
+describe('timesheet day cells', () => {
+  it('a working day still ahead is empty and not counted as absent (found by the attendance e2e)', () => {
+    expect(dayCell('absent', '2026-12-29', '2026-12-22', undefined)).toEqual({ code: '', absent: false, leave: false });
+    expect(dayCell('absent', '2026-12-22', '2026-12-22', undefined)).toEqual({ code: 'A', absent: true, leave: false }); // today counts
+    expect(dayCell('absent', '2026-12-15', '2026-12-22', undefined)).toEqual({ code: 'A', absent: true, leave: false });
+  });
+  it('approved leave keeps its type code, also ahead; other states keep their code', () => {
+    expect(dayCell('absent', '2026-12-29', '2026-12-22', 'VAC')).toEqual({ code: 'VAC', absent: false, leave: true });
+    expect(dayCell('present', '2026-12-22', '2026-12-22', undefined)).toEqual({ code: 'P', absent: false, leave: false });
+    expect(dayCell('day_off', '2026-12-29', '2026-12-22', undefined).code).toBe('-');
   });
 });
