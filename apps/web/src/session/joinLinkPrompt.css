@@ -1,0 +1,14 @@
+/* "Join the other meeting?" during a call: under the floating top bar, clear of the control bar and of the notch. */
+@layer legacy, dx;
+
+@layer dx {
+  .dv-joinlink {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0rem) + 3.75rem);
+    inset-inline: var(--space-3);
+    z-index: var(--z-toast);
+    max-width: 32.5rem;
+    margin-inline: auto;
+  }
+  .dv-joinlink__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+}

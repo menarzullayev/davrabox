@@ -2,7 +2,7 @@ import { formatFileSize } from './fileSize';
 import { memo, useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { MAX_CHAT_LENGTH } from '../signals';
-import { Avatar, Badge, Button, IconButton, IconChat, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconRecord, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
+import { Avatar, Badge, Button, IconButton, IconChat, IconChevronDown, IconHand, IconImage, IconMic, IconMicMuteAll, IconMicOff, IconPaperclip, IconPin, IconRecord, IconScreenShare, IconSend, IconShield, IconSpotlight, IconX, Select, Switch } from '../ui';
 import { fmt } from './announcer';
 import { ChatImage, isPreviewable } from './ChatImage';
 import { InviteBlock, type InviteInfo } from './InviteBlock';
@@ -235,7 +235,10 @@ export function PeoplePanel({ lang, participants, invite, manage, onPin, onRenam
       {/* Inviting someone is the first thing people look for in this list (owner request 2026-12-09). */}
       {invite ? (
         <details className="dv-roster__invite" data-testid="people-invite">
-          <summary>{t(lang, 'clInvitePeople')}</summary>
+          <summary>
+            <span>{t(lang, 'clInvitePeople')}</span>
+            <IconChevronDown size={18} />
+          </summary>
           <InviteBlock lang={lang} invite={invite} compact />
         </details>
       ) : null}

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { JoinLinkPrompt } from '../session/JoinLinkPrompt';
 import { joinLinkAction, parseJoinLink, watchJoinLinks, type JoinLink } from './join-links';
 
@@ -64,5 +66,18 @@ describe('what a shell link does', () => {
     expect(go).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('join-link-go'));
     expect(go).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('JoinLinkPrompt placement (2026-12-22 polish)', () => {
+  it('sits under the top bar through its stylesheet, not fixed over the control bar at the bottom', () => {
+    render(<JoinLinkPrompt lang="en" code="12345678901" onConfirm={() => undefined} onDismiss={() => undefined} />);
+    const box = screen.getByTestId('join-link-prompt');
+    expect(box.getAttribute('style')).toBeNull();
+    expect(box.className).toContain('dv-joinlink');
+    const css = readFileSync(join(__dirname, '../session/joinLinkPrompt.css'), 'utf8');
+    const rule = css.slice(css.indexOf('.dv-joinlink {'), css.indexOf('}', css.indexOf('.dv-joinlink {')));
+    expect(rule).toMatch(/top:/);
+    expect(rule).not.toMatch(/bottom:/);
   });
 });
