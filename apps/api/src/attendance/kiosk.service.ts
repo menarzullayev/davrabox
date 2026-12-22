@@ -11,6 +11,7 @@ import { hashSecret, normalizeCode, type KioskPrincipal } from './kiosk-auth.js'
 import { statusForPlan } from './shifts.js';
 import { arrivalOutsideWindow, planAround } from './shifts.store.js';
 import type { AttendanceStore } from './store.js';
+import { recordCheckin, refusalCodeOf } from '../monitoring/signals.js';
 
 export const CONFIRM_TTL_MS = 60_000;
 /** The face service takes at most this many people per request. */
@@ -85,8 +86,11 @@ export class KioskService {
 
   async checkin(k: KioskPrincipal, i: { kind: Kind; challengeId: string; frames: string[] }, meta: { ip: string }) {
     try {
-      return await this.identifyRun(k, i, meta);
+      const r = await this.identifyRun(k, i, meta);
+      if ((r as { status?: string }).status !== 'confirm') recordCheckin('kiosk', null); // "confirm" is decided by the next request
+      return r;
     } catch (e) {
+      recordCheckin('kiosk', refusalCodeOf(e));
       await this.traceRefusal(k, i.kind, e);
       throw e;
     }
@@ -161,8 +165,11 @@ export class KioskService {
 
   async confirm(k: KioskPrincipal, i: { confirmationId: string; employeeId: string; frames: string[] }, meta: { ip: string }) {
     try {
-      return await this.confirmRun(k, i, meta);
+      const r = await this.confirmRun(k, i, meta);
+      recordCheckin('kiosk', null);
+      return r;
     } catch (e) {
+      recordCheckin('kiosk', refusalCodeOf(e));
       await this.traceRefusal(k, 'confirm', e);
       throw e;
     }
