@@ -22,7 +22,7 @@ const check = (name, ok, d = '') => {
 };
 /** What the stub answers to the next identifications: "last" (the last enrolled photo), "confirm" (not sure) or "unknown". */
 async function faceMode(identify) {
-  const r = await fetch(`${FACE}/__e2e/mode`, { method: 'POST', body: JSON.stringify({ identify }) });
+  const r = await fetch(`${FACE}/__e2e/mode`, { method: 'POST', headers: { Authorization: `Bearer ${process.env.FACE_SERVICE_TOKEN}` }, body: JSON.stringify({ identify }) });
   if (!r.ok) throw new Error(`face stub mode: ${r.status}`);
 }
 

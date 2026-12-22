@@ -5,7 +5,7 @@
 //   - enroll: the embedding is derived from the photo bytes (512 values exactly representable as float32);
 //   - verify: accepts only if every reference is an embedding this stub issued (so the API really stored, sealed and reopened
 //     the enrolled reference), every frame is a JPEG or PNG, and there is one frame per challenge item starting with "front".
-//   - identify (the office kiosk, 1:N): decided by the test through POST /__e2e/mode {"identify": ...} (no token, loopback):
+//   - identify (the office kiosk, 1:N): decided by the test through POST /__e2e/mode {"identify": ...} (with the token):
 //     "unknown" (the default) matches nobody; "last" matches the person whose gallery holds the last enrolled embedding;
 //     "confirm" offers that person (and one other, if any) as "not sure", so the kiosk asks who it is.
 // GET /stats (no token, loopback) counts the calls, so a suite can tell that a check-in really asked for a face decision.
@@ -83,13 +83,13 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/healthz') return send(res, 200, { ok: true, stub: true });
   if (req.method === 'GET' && req.url === '/stats') return send(res, 200, stats);
   if (req.method !== 'POST') return send(res, 404, { error: 'not_found' });
+  if (!authorized(req)) return send(res, 401, { error: 'unauthorized' });
   if (req.url === '/__e2e/mode') {
     const { body } = await readJson(req);
     if (!['last', 'confirm', 'unknown'].includes(body?.identify)) return send(res, 400, { error: 'mode' });
     identifyMode = body.identify;
     return send(res, 200, { identify: identifyMode });
   }
-  if (!authorized(req)) return send(res, 401, { error: 'unauthorized' });
   const { body, tooLarge } = await readJson(req);
   if (tooLarge) return send(res, 413, { error: 'too_large' });
   if (!body) return send(res, 422, { error: 'invalid_input' });
