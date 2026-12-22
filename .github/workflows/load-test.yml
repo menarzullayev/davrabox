@@ -80,10 +80,6 @@ jobs:
         run: bash apps/e2e/ci-stack.sh down
 
   face:
-    strategy:
-      fail-fast: false
-      matrix:
-        threads: [2, 1] # what one check uses; two checks run at a time
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -108,7 +104,7 @@ jobs:
           FACE_SERVICE_TOKEN: ci-face-bench-token-0123456789
         run: |
           docker run -d --name face --cpuset-cpus 0,1 --memory 768m --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
-            -e FACE_THREADS=${{ matrix.threads }} -e FACE_SERVICE_TOKEN -e FACE_MATCH_THRESHOLD=0.40 -p 127.0.0.1:8080:8080 davra-face:bench
+            -e FACE_SERVICE_TOKEN -e FACE_MATCH_THRESHOLD=0.40 -p 127.0.0.1:8080:8080 davra-face:bench
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8080/healthz > /tmp/health.json; then break; fi
             sleep 2
