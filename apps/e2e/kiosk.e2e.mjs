@@ -91,9 +91,16 @@ try {
   await admin.page.waitForSelector('.adm-nav', { timeout: 20000 });
   await go(admin.page, '/app/admin/attendance');
   await admin.page.waitForSelector('[data-testid=admin-attendance]', { timeout: 15000 });
-  const pick = admin.page.locator(`select:has(option:text-is("${empName}"))`);
-  await pick.waitFor({ timeout: 15000 });
-  await pick.selectOption({ label: empName });
+  // The member's id from the admin API (by e-mail): the select lists people by display name, which another suite may share.
+  const found = await admin.api('GET', `/v1/admin/users?search=${encodeURIComponent(person.username)}&limit=10`);
+  const userId = found.json?.items?.find((u) => String(u.email).startsWith(person.username))?.id;
+  if (!userId) throw new Error(`member not listed by the admin API: ${found.status} ${JSON.stringify(found.json)?.slice(0, 300)}`);
+  const pick = admin.page.locator(`select:has(option[value="${userId}"])`);
+  await pick.waitFor({ timeout: 15000 }).catch(async (e) => {
+    console.log('  options:', JSON.stringify(await admin.page.locator('select option').allInnerTexts()).slice(0, 500));
+    throw e;
+  });
+  await pick.selectOption(userId);
   await admin.page.getByTestId('att-add-member').click();
   const row = admin.page.locator(`[data-testid=att-employee]:has-text("${empName}")`);
   await row.waitFor({ timeout: 10000 });
@@ -231,6 +238,8 @@ try {
   await kctx.close();
 } catch (e) {
   console.log('FAILED  unexpected error :: ' + String(e).split('\n')[0]);
+  console.log('  at ' + (String(e.stack).split('\n').find((l) => l.includes('kiosk.e2e.mjs')) ?? '?').trim());
+  if (admin) console.log('  admin page: ' + admin.page.url());
   exit = 1;
 } finally {
   await faceMode('unknown').catch(() => undefined);
