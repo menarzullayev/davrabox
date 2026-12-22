@@ -5,6 +5,7 @@ import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, Select, 
 import { dateText, timeText } from '../ui/dates';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
+import { TodayPeople } from './TodayPeople';
 import './attendance.css';
 
 // The attendance time zone of the server (one place there too: schedule.ts); days are grouped by it.
@@ -301,7 +302,6 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
 }
 
 const COUNTS: Array<[keyof Counts, Key]> = [['expected', 'hrExpected'], ['present', 'hrPresent'], ['late', 'hrLate'], ['absent', 'hrAbsent'], ['onAbsence', 'hrOnAbsence'], ['remote', 'hrRemote'], ['unclosed', 'hrUnclosed']];
-const LISTS: Array<[keyof TodayView['lists'], Key]> = [['late', 'hrLate'], ['absent', 'hrAbsent'], ['remote', 'hrRemote'], ['unclosed', 'hrUnclosed']];
 
 /** Today's counts and lists for the departments the person may see. */
 export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }) {
@@ -324,6 +324,7 @@ export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }
               </div>
             ))}
           </dl>
+          <TodayPeople v={v} lang={lang} />
           <h4>{t(lang, 'hrByDepartment')}</h4>
           <ul className="hr-list">
             {v.departments.map((d) => (
@@ -333,24 +334,6 @@ export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }
               </li>
             ))}
           </ul>
-          {LISTS.map(([k, label]) => (
-            <div key={k}>
-              <h4>{t(lang, label)}</h4>
-              {v.lists[k].length === 0 ? (
-                <p className="muted">{t(lang, 'hrNobody')}</p>
-              ) : (
-                <ul>
-                  {v.lists[k].map((p) => (
-                    <li key={p.employeeId}>
-                      {p.name}
-                      {p.firstIn ? `, ${time(p.firstIn, lang)}` : ''}
-                      {k === 'late' ? `, ${minutes(p.lateMinutes, lang)}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
         </>
       )}
     </section>

@@ -59,13 +59,33 @@ const history = (month: string): { month: string; days: HistoryDay[] } => ({
     };
   }),
 });
-const person = (i: number, late = 0) => ({ employeeId: `e${i}`, name: NAMES[i % NAMES.length]!, departmentId: DEPTS[i % 3]!.id, firstIn: late >= 0 ? iso(22, 9, late) : null, lateMinutes: Math.max(0, late) });
+const SOURCES = [{ kind: 'kiosk' as const, name: 'Qabulxona kioski' }, { kind: 'zone' as const, name: 'Bosh ofis' }, { kind: 'remote' as const, name: null }];
+const person = (i: number, late = 0, out = false) => ({
+  employeeId: `e${i}`,
+  name: NAMES[i % NAMES.length]!,
+  departmentId: DEPTS[i % 3]!.id,
+  department: DEPTS[i % 3]!.name,
+  firstIn: late >= 0 ? iso(22, 9, late) : null,
+  lastOut: out ? iso(22, 17, 40) : null,
+  lateMinutes: Math.max(0, late),
+  expectedAt: iso(22, 9),
+  source: late >= 0 ? SOURCES[i % 3]! : null,
+});
 const counts = { expected: 42, present: 31, late: 5, absent: 3, onAbsence: 2, remote: 1, unclosed: 0 };
 const today: TodayView = {
   date: '2026-12-22',
   totals: counts,
   departments: DEPTS.map((d, i) => ({ ...counts, expected: 14, present: 10 + i, departmentId: d.id, name: d.name })),
-  lists: { present: [0, 3, 4, 5].map((i) => person(i)), late: [1, 2].map((i) => person(i, 25 + i * 10)), absent: [6, 7, 8].map((i) => person(i, -1)), remote: [person(9)], unclosed: [] },
+  lists: {
+    present: [0, 3, 4, 5].map((i) => person(i)),
+    late: [1, 2].map((i) => person(i, 25 + i * 10)),
+    absent: [6, 7, 8].map((i) => person(i, -1)),
+    remote: [person(9)],
+    unclosed: [],
+    atWork: [0, 1, 2, 3, 4, 9, 10, 11, 12, 13].map((i) => person(i, i === 1 || i === 2 ? 25 + i * 10 : 0)),
+    left: [person(5, 0, true)],
+    notArrived: [6, 7, 8].map((i) => person(i, -1)),
+  },
 };
 const CODES = ['P', 'P', 'L', 'P', 'P', '-', '-', 'P', 'E', 'A', 'P', 'P', '-', '-', 'MEH', 'MEH', 'P', 'U', 'P', '-', '-'];
 const timesheet = (month: string): TimesheetGrid => ({

@@ -83,13 +83,26 @@ export interface LedgerEntry {
   createdAt: string;
 }
 export type NewRequest = { type: 'correction'; kind: 'in' | 'out'; at: string; reason: string } | { type: 'absence'; absenceTypeId: string; from: string; to: string; reason: string };
+/** Where today's first check-in came from: a kiosk, a zone (phone or computer), outside every zone, or an approved correction. */
+export interface CheckinSource {
+  kind: 'kiosk' | 'zone' | 'remote' | 'correction';
+  name: string | null;
+}
 export interface Person {
   employeeId: string;
   name: string;
   departmentId: string | null;
+  /** The department's name (null without a department). */
+  department?: string | null;
   firstIn: string | null;
+  /** The last check-out after the first check-in today; null while the person is still in. */
+  lastOut?: string | null;
   lateMinutes: number;
+  /** Today's planned start (null without a working plan). */
+  expectedAt?: string | null;
+  source?: CheckinSource | null;
 }
+export type TodayListKey = 'present' | 'atWork' | 'left' | 'notArrived' | 'late' | 'absent' | 'remote' | 'unclosed';
 export interface Counts {
   expected: number;
   present: number;
@@ -103,7 +116,8 @@ export interface TodayView {
   date: string;
   totals: Counts;
   departments: Array<Counts & { departmentId: string | null; name: string | null }>;
-  lists: Record<'present' | 'late' | 'absent' | 'remote' | 'unclosed', Person[]>;
+  /** atWork, left and notArrived came with the people lists (2026-12-22); an older API leaves them out. */
+  lists: Record<'present' | 'late' | 'absent' | 'remote' | 'unclosed', Person[]> & Partial<Record<'atWork' | 'left' | 'notArrived', Person[]>>;
 }
 export interface Notice {
   id: string;

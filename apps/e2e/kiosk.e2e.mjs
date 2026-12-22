@@ -3,6 +3,7 @@
 //  2. The admin creates a kiosk for a zone; the pairing code is shown once and pairs a fresh browser at /kiosk.
 //  3. An unknown face is refused with the "did not match" text and the kiosk is ready again.
 //  4. A known face checks in: the kiosk greets the employee by name, and the admin's "Today overview" counts one more present.
+//     The overview also lists them under "At work now" with the kiosk as the source.
 //  5. A face the service is not sure about: the kiosk asks "who are you", the person picks their name, and the check-out is recorded.
 //  6. The API is briefly unreachable: a start that failed retries by itself, and a check-in that failed works once the API is back.
 //  7. A revoked kiosk goes back to the pairing screen and says why.
@@ -198,6 +199,12 @@ try {
   const presentAfter = await presentNow();
   const presentShown = await totals.locator('div', { has: admin.page.locator('dt', { hasText: 'At work' }) }).first().locator('dd').innerText();
   check("the check-in counts in the admin's Today overview", presentAfter === presentBefore + 1 && Number(presentShown) === presentAfter, `before=${presentBefore} after=${presentAfter} shown=${presentShown}`);
+  // The overview lists who is at work, not just how many: the employee's row names them and the kiosk they used.
+  const atWork = admin.page.getByTestId('hr-group-atWork');
+  const workRow = atWork.getByTestId('hr-person').filter({ hasText: empName });
+  const rowShown = await workRow.first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+  const rowText = rowShown ? await workRow.first().innerText() : '';
+  check("the employee's name shows in the Today overview's at-work list, with the kiosk as the source", rowShown && rowText.includes(`Kiosk: ${kioskName}`) && /In: \d\d:\d\d/.test(rowText), rowText.replace(/\s+/g, ' ').slice(0, 120));
 
   // 5. Not sure: the person picks their own name, the server verifies exactly that person.
   await faceMode('confirm');

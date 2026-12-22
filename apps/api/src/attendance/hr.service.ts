@@ -30,7 +30,7 @@ const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''),
   FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id`;
 
 export interface DayData {
-  events: Array<DayEvent & { outside: boolean; corrected: boolean; zoneId: string | null }>;
+  events: Array<DayEvent & { outside: boolean; corrected: boolean; zoneId: string | null; /** "kiosk:<id>" for a kiosk check-in. */ device?: string | null }>;
   sched: { own: ScheduleDef | null; department: ScheduleDef | null };
   absences: Array<{ from: Date; to: Date; typeName: string | null; paid: boolean | null }>;
   requests: Array<{ id: string; type: string; state: string; from: Date; to: Date }>;
@@ -54,7 +54,7 @@ export async function loadEmployeeDays(c: PoolClient, emps: EmpRef[], fromDate: 
   const eventsTo = localDayRange(nextDate(toDate)).from; // a night shift's departure falls on the next date
   const book = await loadPlans(c, emps, fromDate, toDate);
   const [ev, cor, sch, dsch, abs, req] = await Promise.all([
-    c.query("SELECT employee_id, kind, at, outside_zone, zone_id FROM attendance_checkins WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3 AND status <> 'rejected'", [ids, from, eventsTo]),
+    c.query("SELECT employee_id, kind, at, outside_zone, zone_id, device FROM attendance_checkins WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3 AND status <> 'rejected'", [ids, from, eventsTo]),
     c.query('SELECT employee_id, kind, at FROM attendance_corrections WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3', [ids, from, eventsTo]),
     c.query('SELECT * FROM attendance_schedules'),
     c.query('SELECT department_id, schedule_id FROM attendance_department_schedules'),
@@ -76,11 +76,27 @@ export async function loadEmployeeDays(c: PoolClient, emps: EmpRef[], fromDate: 
       ctx: (date) => book.ctx(e.id, date),
     });
   }
-  for (const r of ev.rows as Row[]) out.get(r.employee_id)?.events.push({ kind: r.kind, at: r.at, outside: r.outside_zone, corrected: false, zoneId: r.zone_id });
+  for (const r of ev.rows as Row[]) out.get(r.employee_id)?.events.push({ kind: r.kind, at: r.at, outside: r.outside_zone, corrected: false, zoneId: r.zone_id, device: r.device ?? null });
   for (const r of cor.rows as Row[]) out.get(r.employee_id)?.events.push({ kind: r.kind, at: r.at, outside: false, corrected: true, zoneId: null });
   for (const r of abs.rows as Row[]) out.get(r.employee_id)?.absences.push({ from: r.from_at, to: r.to_at, typeName: r.name, paid: r.paid });
   for (const r of req.rows as Row[]) out.get(r.employee_id)?.requests.push({ id: r.id, type: r.type, state: r.state, from: r.from_at, to: r.to_at });
   return out;
+}
+
+export type CheckinSource = { kind: 'kiosk' | 'zone' | 'remote' | 'correction'; name: string | null };
+
+/**
+ * Where the check-in at `firstIn` came from, for the overview: an approved correction, a kiosk (by its name), a check-in outside
+ * every zone, or the zone it was made in. Null when there is no such event.
+ */
+export function checkinSource(events: DayData['events'], firstIn: Date | null, names: { zones: Map<string, string>; kiosks: Map<string, string> }): CheckinSource | null {
+  if (!firstIn) return null;
+  const e = events.find((x) => x.kind === 'in' && x.at.getTime() === firstIn.getTime());
+  if (!e) return null;
+  if (e.corrected) return { kind: 'correction', name: null };
+  if (e.device?.startsWith('kiosk:')) return { kind: 'kiosk', name: names.kiosks.get(e.device.slice(6)) ?? null };
+  if (e.outside || !e.zoneId) return { kind: 'remote', name: null };
+  return { kind: 'zone', name: names.zones.get(e.zoneId) ?? null };
 }
 
 const covers = (a: { from: Date; to: Date }, date: string): boolean => {
@@ -311,14 +327,29 @@ export class HrService {
         [s.admin, s.managed, f.departmentId ?? null],
       )).rows.map(toEmp);
       const data = await loadEmployeeDays(c, emps, date, nextDate(date));
-      const names = new Map<string, string>((await c.query('SELECT id, name FROM departments')).rows.map((d: Row) => [d.id as string, d.name as string]));
+      const byId = async (sql: string) => new Map<string, string>((await c.query(sql)).rows.map((d: Row) => [d.id as string, d.name as string]));
+      const names = await byId('SELECT id, name FROM departments');
+      const places = { zones: await byId('SELECT id, name FROM attendance_zones'), kiosks: await byId('SELECT id, name FROM attendance_kiosks') };
 
-      type Person = { employeeId: string; name: string; departmentId: string | null; firstIn: string | null; lateMinutes: number };
+      type Person = {
+        employeeId: string;
+        name: string;
+        departmentId: string | null;
+        department: string | null;
+        firstIn: string | null;
+        lastOut: string | null;
+        lateMinutes: number;
+        expectedAt: string | null;
+        source: CheckinSource | null;
+      };
       const empty = () => ({ expected: 0, present: 0, late: 0, absent: 0, onAbsence: 0, remote: 0, unclosed: 0 });
       type Counts = ReturnType<typeof empty>;
       const total = empty();
       const per = new Map<string, Counts & { departmentId: string | null; name: string | null }>();
-      const lists: Record<'present' | 'late' | 'absent' | 'remote' | 'unclosed', Person[]> = { present: [], late: [], absent: [], remote: [], unclosed: [] };
+      // The counted lists, plus the people behind the overview: still in (atWork), gone for the day (left), expected and not in yet (notArrived).
+      type ListKey = 'present' | 'late' | 'absent' | 'remote' | 'unclosed' | 'atWork' | 'left' | 'notArrived';
+      const lists: Record<ListKey, Person[]> = { present: [], late: [], absent: [], remote: [], unclosed: [], atWork: [], left: [], notArrived: [] };
+      const add = (list: ListKey, p: Person) => void (lists[list].length < LIST_CAP && lists[list].push(p));
       for (const e of emps) {
         const d = data.get(e.id)!;
         if (f.zoneId && !d.events.some((x) => x.zoneId === f.zoneId)) continue; // a zone filter keeps the people who checked in at that zone
@@ -331,21 +362,35 @@ export class HrService {
         const key = e.departmentId ?? '';
         const dep = per.get(key) ?? { ...empty(), departmentId: e.departmentId, name: e.departmentId ? (names.get(e.departmentId) ?? null) : null };
         per.set(key, dep);
-        const person: Person = { employeeId: e.id, name: e.name, departmentId: e.departmentId, firstIn: sum.firstIn?.toISOString() ?? null, lateMinutes: sum.lateMinutes };
-        const hit = (k: keyof Counts, list?: keyof typeof lists) => {
+        const person: Person = {
+          employeeId: e.id,
+          name: e.name,
+          departmentId: e.departmentId,
+          department: e.departmentId ? (names.get(e.departmentId) ?? null) : null,
+          firstIn: sum.firstIn?.toISOString() ?? null,
+          lastOut: sum.lastOut?.toISOString() ?? null,
+          lateMinutes: sum.lateMinutes,
+          expectedAt: working ? plan.start!.toISOString() : null,
+          source: checkinSource(d.events, sum.firstIn, places),
+        };
+        const hit = (k: keyof Counts, list?: ListKey) => {
           total[k]++;
           dep[k]++;
-          if (list && lists[list].length < LIST_CAP) lists[list].push(person);
+          if (list) add(list, person);
         };
         const away = d.absences.some((x) => covers(x, date));
         if (working && !away) hit('expected');
         if (sum.firstIn) {
           hit('present', 'present');
+          add(sum.lastOut ? 'left' : 'atWork', person);
           if (sum.lateMinutes > 0) hit('late', 'late');
           if (d.events.some((x) => x.outside && localTime(x.at).date === date)) hit('remote', 'remote');
           if (working && !sum.lastOut && now.getTime() > plan.end!.getTime() + grace) hit('unclosed', 'unclosed');
         } else if (away) hit('onAbsence');
-        else if (working && now.getTime() > plan.start!.getTime() + grace) hit('absent', 'absent'); // scheduled, past start + grace, nobody has checked in
+        else if (working) {
+          add('notArrived', person); // expected today and not in yet, before or after the start
+          if (now.getTime() > plan.start!.getTime() + grace) hit('absent', 'absent'); // scheduled, past start + grace, nobody has checked in
+        }
       }
       return { date, totals: total, departments: [...per.values()], lists };
     });
