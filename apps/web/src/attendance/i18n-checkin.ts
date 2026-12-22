@@ -29,6 +29,10 @@ export const chkUz = {
   chkHintSmall: 'Kameraga yaqinroq keling.',
   chkHintDark: 'Yorug‘roq joyga o‘ting.',
   chkHintBright: 'Kuchli yorug‘lik: yorug‘lik manbasidan chetlashing.',
+  chkHintStraight: 'Boshingizni to‘g‘rilab, kameraga tik qarang.',
+  chkHintTurnMore: 'Boshingizni ko‘rsatilgan tomonga yana biroz buring.',
+  chkHintStill: 'Qimirlamang…',
+  chkCaptureTimeout: 'Vaqt tugadi, kadr olinmadi.',
   chkDone: 'Qayd etildi',
   chkRetry: 'Qayta urinish',
   chkLocDenied: 'Joylashuvga ruxsat berilmagan. Sozlamalarda joylashuvni yoqing va qayta urinib ko‘ring.',
@@ -75,5 +79,6 @@ export const chkUz = {
   chkFixAppSettings: 'Ilova sozlamalarini ochish',
   chkFixLocation: 'Joylashuvni yoqish',
   chkLocDisabled: 'Telefonda joylashuv (GPS) o‘chiq. Uni yoqing va qayta urining.',
+  chkLocApproximate: 'SamMeet’ga faqat taxminiy joylashuv berilgan. Ilova sozlamalarida «Aniq joylashuv»ni yoqing va qayta urining.',
   chkErrAccuracyM: 'Joylashuv aniqligi past (±{m} m, kerak: {max} m gacha). Ochiq joyga chiqing yoki Wi-Fi ni yoqing va qayta urining.',
 } as const;

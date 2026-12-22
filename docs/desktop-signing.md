@@ -16,6 +16,29 @@ electron-builder alone would silently skip notarisation when the Apple variables
 
 Pushing a tag `desktop-v<version>` (version must equal `apps/desktop/package.json`) sets `REQUIRE_SIGNED=true` for Windows and macOS, so an unsigned build fails, and then a `release` job creates a **draft** GitHub Release tagged `v<version>` with the installers and `latest*.yml`. Publishing the draft is a human step; clients only see published releases. You can also set the repository variable `REQUIRE_SIGNED=true` to make manual runs strict. Linux has no code signing and is always unsigned (not released).
 
+## Targets and where the builds are
+
+| Platform | Files (unsigned names carry `-UNSIGNED-`) | Artifact |
+|---|---|---|
+| Windows | `SamMeet-<v>-setup-x64.exe` (NSIS, per user), `SamMeet-<v>-portable-x64.exe` | `desktop-Windows-<signed\|UNSIGNED>` |
+| macOS | `SamMeet-<v>-arm64.dmg`, `SamMeet-<v>-x64.dmg`, matching `.zip` (needed by the updater) | `desktop-macOS-<signed\|UNSIGNED>` |
+| Linux | `SamMeet-<v>-x86_64.AppImage`, `SamMeet-<v>-amd64.deb` (binary `davrabox`, glossary) | `desktop-Linux-UNSIGNED` |
+
+Every pull request and push to `main` that touches `apps/desktop/**` runs the workflow, so the latest builds are always
+under Actions → Desktop build → the run → Artifacts (kept 30 days). Each job also starts the packaged app with
+`--smoke-test` (it checks that its local pages are packaged, opens the window and exits 0) and reads its Electron fuses.
+The Store package is built on `main`, manual runs and tags only. Pilot checklist for staff: [desktop-pilot.md](desktop-pilot.md).
+
+## What the owner needs to provide (summary)
+
+| For | What | GitHub secrets |
+|---|---|---|
+| Windows signing (option a) | OV or EV code-signing certificate exportable as `.pfx` (EV removes the SmartScreen warning at once) | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` |
+| Windows signing (option b) | Azure Trusted Signing account + certificate profile + service principal | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGN_ENDPOINT`, `AZURE_SIGN_ACCOUNT`, `AZURE_SIGN_PROFILE`, `AZURE_SIGN_PUBLISHER` |
+| macOS signing + notarisation | Apple Developer Program membership, "Developer ID Application" certificate (`.p12`), app-specific password of the team's Apple ID, Team ID | `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` |
+| Linux | nothing (no code signing; distributed as is) | none |
+| Auto-update | nothing extra: it switches itself on in signed Windows/macOS builds published as a GitHub Release | none |
+
 ## What to buy
 
 1. **Windows**: either
@@ -59,7 +82,7 @@ Windows `.exe/.msi`: `signtool verify /pa /all /v` (falls back to PowerShell `Ge
 
 ## What was and was not verified
 
-Verified locally (Windows, unsigned): unit tests of `signingMode` and `verify-signature` (partial, complete, ambiguous, empty values, negative cases), `pnpm dist` and `pnpm dist:release` unsigned builds producing `DavraBox-0.1.0-UNSIGNED-x64.exe` plus `latest.yml` and `app-update.yml` (provider github, no publisherName because unsigned), the `electron-updater` package inside the asar, partial/`REQUIRE_SIGNED` failures with exit code 1, and `verify-signature` reporting NotSigned (exit 1) for the unsigned app and Valid (exit 0) for a Microsoft-signed system executable.
+Verified locally (Windows, unsigned): unit tests of `signingMode` and `verify-signature` (partial, complete, ambiguous, empty values, negative cases), `pnpm dist` and `pnpm dist:release` unsigned builds producing `DavraBox-0.1.0-UNSIGNED-x64.exe` (before the SamMeet rename and the setup/portable split) plus `latest.yml` and `app-update.yml` (provider github, no publisherName because unsigned), the `electron-updater` package inside the asar, partial/`REQUIRE_SIGNED` failures with exit code 1, and `verify-signature` reporting NotSigned (exit 1) for the unsigned app and Valid (exit 0) for a Microsoft-signed system executable.
 
 Not verified: any real signing (PFX, Azure, Apple), notarisation, `spctl`/`codesign`/`stapler` steps, the macOS and Linux jobs, the `release` job, the draft release, and an end-to-end update from one signed version to the next. Expect a first-run debugging round once certificates exist. The installer was built but never run.
 

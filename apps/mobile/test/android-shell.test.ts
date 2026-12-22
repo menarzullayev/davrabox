@@ -181,7 +181,12 @@ describe('native plugins the web client uses', () => {
     expect(src).toContain('name = "LocationCheck"');
     expect(src).toContain('isMock()');
     expect(src).toContain('isFromMockProvider()');
-    expect(src).toContain('requestSingleUpdate'); // one reading, no continuous tracking
+    // One check-in at a time: updates are requested only inside read() and removed on every way out (taken, timeout, error).
+    expect(src.match(/requestLocationUpdates\(/g)).toHaveLength(1);
+    expect((src.match(/removeUpdates\(listener\)/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    expect(src).toContain('ShellRules.FIX_TIMEOUT_MS');
+    expect(src).not.toContain('getLastKnownLocation'); // never a cached position
+    expect(src).toContain('approximate_only'); // Android 12+ "Approximate" is told apart from a refusal
     expect(src).not.toMatch(/call\.get(String|Int|Boolean|Object|Array|Data)/);
     expect(src).not.toMatch(/BACKGROUND_LOCATION/);
   });
@@ -189,5 +194,81 @@ describe('native plugins the web client uses', () => {
     const src = java('ThemeBarsPlugin.java');
     expect(src).toContain('// <generated-style-chrome>');
     expect(src).toMatch(/s\.length\(\) <= 32/);
+  });
+});
+
+describe('pilot readiness of the shell', () => {
+  const java = (f: string) => read('android', 'app', 'src', 'main', 'java', 'uz', 'davrabox', 'app', f);
+  const res = (...p: string[]) => read('android', 'app', 'src', 'main', 'res', ...p);
+  const main = java('MainActivity.java');
+
+  it('checks the WebView before the bridge loads the page and shows its own update screen', () => {
+    expect(main.indexOf('checkWebView();')).toBeLessThan(main.indexOf('super.onCreate(savedInstanceState)'));
+    expect(main).toMatch(/protected void load\(\) \{\s+if \(!webViewOk\) return;\s+super\.load\(\);/);
+    expect(main).toContain('market://details?id=');
+    const rules = java('ShellRules.java');
+    expect(rules).toContain('static final int MIN_WEBVIEW_MAJOR = 111;');
+    // The minimum is the web build's browser target (Vite default, chrome111): no other target may be set there.
+    const vite = readFileSync(join(repo, 'apps', 'web', 'vite.config.ts'), 'utf8');
+    expect(vite).not.toMatch(/\btarget\s*:/);
+  });
+
+  it('survives a killed page process and a failed load instead of closing or showing a browser error', () => {
+    expect(main).toMatch(/onRenderProcessGone[\s\S]*?recreate[\s\S]*?return true;/);
+    expect(main).toContain('request.isForMainFrame()');
+    expect(main).toContain('registerDefaultNetworkCallback'); // retries by itself when the network is back
+    expect(main).toContain('unregisterNetworkCallback');
+  });
+
+  it('opens only app and invite links of the configured host', () => {
+    expect(main).toContain('ShellRules.isAppLink(data.toString(), BuildConfig.APP_HOST)');
+  });
+
+  it('follows the system font size up to 1.5x', () => {
+    expect(main).toContain('setTextZoom(ShellRules.textZoom(');
+  });
+
+  it('keeps the screen on during a call and lets it go afterwards', () => {
+    const src = java('CallServicePlugin.java');
+    expect(src).toContain('addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)');
+    expect(src).toContain('clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)');
+  });
+
+  it('has every shown text in English, Uzbek and Russian', () => {
+    const names = (xml: string) => [...xml.matchAll(/<string name="([^"]+)"/g)].map((m) => m[1]);
+    const notShown = new Set(['app_name', 'title_activity_main', 'package_name', 'custom_url_scheme']);
+    const en = names(res('values', 'strings.xml')).filter((n) => !notShown.has(n)).sort();
+    expect(en).toEqual(expect.arrayContaining(['webview_title', 'webview_text', 'webview_missing_text', 'webview_button', 'offline_title', 'offline_text', 'offline_button', 'file_saved']));
+    expect(names(res('values-uz', 'strings.xml')).sort()).toEqual(en);
+    expect(names(res('values-ru', 'strings.xml')).sort()).toEqual(en);
+    // Android string resources: a bare ASCII apostrophe breaks the build; Uzbek uses ’ and ‘.
+    for (const dir of ['values', 'values-uz', 'values-ru']) expect(res(dir, 'strings.xml')).not.toMatch(/>[^<]*(?<!\\)'[^<]*</);
+    expect(res('layout', 'shell_message.xml')).toContain('android:fitsSystemWindows="true"');
+  });
+
+  it('builds the release with R8 and keeps our plugins by name', () => {
+    const app = read('android', 'app', 'build.gradle');
+    expect(app).toMatch(/release \{[\s\S]*?minifyEnabled true/);
+    expect(app).toContain('targetSdk = rootProject.ext.targetSdkVersion');
+    expect(app).toContain("System.getenv('ANDROID_VERSION_CODE')");
+    expect(app).toContain('testImplementation "junit:junit:');
+    const rules = read('android', 'app', 'proguard-rules.pro');
+    expect(rules).toContain('-keep class uz.davrabox.app.** extends com.getcapacitor.Plugin { *; }');
+    expect(rules).toContain('@android.webkit.JavascriptInterface <methods>;');
+  });
+
+  it('CI runs the JVM tests, uploads the debug APK under a clear name and checks the minified release', () => {
+    const wf = readFileSync(join(repo, '.github', 'workflows', 'android.yml'), 'utf8');
+    expect(wf).toContain('testDebugUnitTest');
+    expect(wf).toContain('name: SamMeet-android-debug-apk');
+    expect(wf).toContain('name: davrabox-release'); // scripts/lib/downloads.mjs reads this artifact
+    expect(wf).toContain('apkanalyzer');
+    expect(wf).not.toMatch(/ANDROID_KEYSTORE_PASSWORD:\s*['"]?[A-Za-z0-9]/); // only ${{ secrets.* }}, never a value
+  });
+
+  it('has the pilot checklist for the owner', () => {
+    const doc = readFileSync(join(repo, 'docs', 'android-pilot.md'), 'utf8');
+    expect(doc).toContain('SamMeet-android-debug-apk');
+    expect(doc).toContain('Davomatdan o‘tish');
   });
 });

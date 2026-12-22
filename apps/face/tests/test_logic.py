@@ -41,6 +41,17 @@ def test_small_turn_in_the_gap_matches_nothing():
     assert not any(logic.pose_matches(c, yaw, pitch, S) for c in logic.CHALLENGES)
 
 
+def test_left_right_are_the_persons_own_directions():
+    # Unmirrored frame (what the camera sees): the person turned to their own LEFT shows the nose on the image RIGHT.
+    nose_right_in_image = np.array([[80, 100], [120, 100], [112, 124], [85, 140], [115, 140]], dtype=np.float32)
+    yaw, pitch = logic.estimate_pose(nose_right_in_image)
+    assert yaw > 0  # image terms
+    assert logic.pose_label(yaw, pitch, S) == "left"
+    assert logic.pose_matches("left", yaw, pitch, S) and not logic.pose_matches("right", yaw, pitch, S)
+    # The same landmarks in a mirrored (selfie) frame mean the person turned to their own right.
+    assert logic.pose_label(yaw, pitch, settings(mirror=True)) == "right"
+
+
 def test_mirror_swaps_left_right():
     yaw, pitch = logic.estimate_pose(kps_for(0.5, 0.6))
     assert logic.pose_label(yaw, pitch, settings(mirror=True)) == "left"

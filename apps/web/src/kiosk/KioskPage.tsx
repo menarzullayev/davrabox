@@ -27,7 +27,7 @@ const BOOT_RETRY_MS = [5_000, 15_000, 60_000];
 const MAX_TIMEOUT = 2 ** 31 - 1; // setTimeout fires at once past this
 
 const PROMPT: Record<string, Key> = { front: 'chkPromptFront', left: 'chkPromptLeft', right: 'chkPromptRight', up: 'chkPromptUp' };
-const HINT: Record<FrameIssue, Key> = { no_face: 'chkHintNoFace', many_faces: 'chkHintMany', too_small: 'chkHintSmall', too_dark: 'chkHintDark', too_bright: 'chkHintBright' };
+const HINT: Record<FrameIssue, Key> = { no_face: 'chkHintNoFace', many_faces: 'chkHintMany', too_small: 'chkHintSmall', too_dark: 'chkHintDark', too_bright: 'chkHintBright', look_straight: 'chkHintStraight', turn_more: 'chkHintTurnMore', hold_still: 'chkHintStill' };
 const STATUS: Record<string, Key> = { on_time: 'chkOnTime', late: 'chkLate', early: 'chkEarly', overtime: 'chkOvertime', unscheduled: 'chkUnscheduled' };
 const KIOSK_ERR: Record<string, Key> = {
   no_reference_photo: 'kioErrEmpty',

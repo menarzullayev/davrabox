@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync, crc32 } from 'node:zlib';
 import { devices } from 'playwright-core';
+import { faceCameraClip } from './face-camera.mjs';
 import { BASE, launchBrowser, newEnglishContext } from './kc.mjs';
 
 const results = [];
@@ -31,16 +32,7 @@ const H = 480;
 /** A light oval "face" on a mid-grey background: bright enough for the capture's luma check (50..215). */
 const lumaAt = (x, y) => (((x - W / 2) / 150) ** 2 + ((y - H / 2) / 190) ** 2 <= 1 ? 175 : 110);
 
-/** A two-frame Y4M clip for Chromium's --use-file-for-fake-video-capture (it loops). */
-async function writeY4m(path) {
-  const y = Buffer.alloc(W * H);
-  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) y[r * W + c] = lumaAt(c, r);
-  const chroma = Buffer.alloc((W / 2) * (H / 2), 128);
-  const frame = Buffer.concat([Buffer.from('FRAME\n'), y, chroma, chroma]);
-  await writeFile(path, Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F15:1 Ip A1:1 C420jpeg\n`), frame, frame]), { flag: 'wx', mode: 0o600 });
-}
-
-/** The same picture as a PNG (greyscale, 8 bit): the enrolment photo. */
+/** A light oval on grey as a PNG (greyscale, 8 bit): the enrolment photo (the e2e face stub accepts any image). */
 async function writePng(path) {
   const chunk = (type, data) => {
     const len = Buffer.alloc(4);
@@ -97,11 +89,10 @@ const OUTSIDE = { lat: 41.32, lng: 69.240562 };
 const outsideM = Math.round(haversineM(OUTSIDE, OFFICE));
 
 const dir = await mkdtemp(join(tmpdir(), 'davra-e2e-face-')); // a private directory (0700), removed at the end
-const y4m = join(dir, 'camera.y4m');
 const photo = join(dir, 'photo.png');
-await writeY4m(y4m);
+const camera = await faceCameraClip(); // a real face turning, for the capture guidance
 await writePng(photo);
-const browser = await launchBrowser([`--use-file-for-fake-video-capture=${y4m}`]);
+const browser = await launchBrowser([`--use-file-for-fake-video-capture=${camera.path}`]);
 
 const tag = randomBytes(3).toString('hex');
 const zoneName = `E2E office ${tag}`;
@@ -258,6 +249,7 @@ try {
 } finally {
   await browser.close();
   await rm(dir, { recursive: true, force: true });
+  await camera.cleanup();
 }
 if (results.some((r) => !r)) exit = 1;
 console.log(exit === 0 ? 'ATTENDANCE E2E: ALL PASSED' : 'ATTENDANCE E2E: FAILURES');

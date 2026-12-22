@@ -47,7 +47,8 @@
     ],
     "win": {
       "target": [
-        "nsis"
+        "nsis",
+        "portable"
       ],
       "icon": "build/icon.ico",
       "verifyUpdateCodeSignature": true
@@ -78,8 +79,20 @@
     },
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "category": "public.app-category.business",
       "hardenedRuntime": true,
@@ -90,14 +103,19 @@
       "extendInfo": {
         "NSCameraUsageDescription": "SamMeet uses the camera for video meetings.",
         "NSMicrophoneUsageDescription": "SamMeet uses the microphone for meetings."
-      }
+      },
+      "icon": "build/icon.png"
     },
     "linux": {
       "target": [
-        "dir"
+        "AppImage",
+        "deb"
       ],
       "category": "Network",
-      "executableName": "davrabox"
+      "executableName": "davrabox",
+      "icon": "build/icon.png",
+      "maintainer": "SamMeet",
+      "synopsis": "SamMeet video meetings and attendance"
     },
     "publish": {
       "provider": "github",
@@ -107,13 +125,18 @@
     },
     "nsis": {
       "oneClick": true,
-      "perMachine": false
+      "perMachine": false,
+      "artifactName": "${productName}-${version}-setup-${arch}.${ext}"
     },
     "extraMetadata": {
       "name": "davrabox"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable-${arch}.${ext}"
     }
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
-  }
+  },
+  "homepage": "https://sammeet.uz"
 }

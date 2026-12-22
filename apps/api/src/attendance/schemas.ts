@@ -73,7 +73,10 @@ export const settingsSchema = z
   .strict();
 
 
-export const CHALLENGE_ITEMS = ['front', 'left', 'right', 'up'] as const;
+// 'up' is left out of the issued challenges (2026-12-22): the head-up pose has not been measured on real faces (the public test set
+// has no such views and a synthetic one fools neither detector), while front/left/right were checked on 102 real people on both
+// the server (apps/face bench) and the on-device guidance. The face service and the web still understand 'up'.
+export const CHALLENGE_ITEMS = ['front', 'left', 'right'] as const;
 export const MAX_CHECKIN_BODY_BYTES = 6 * 1024 * 1024;
 export const MAX_FRAME_BYTES = 1_500_000;
 

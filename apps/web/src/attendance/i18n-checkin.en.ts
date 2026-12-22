@@ -30,6 +30,10 @@ export const chkEn: Record<keyof typeof chkUz, string> = {
   chkHintSmall: 'Move closer to the camera.',
   chkHintDark: 'Move to a brighter place.',
   chkHintBright: 'Too much light: move away from the light source.',
+  chkHintStraight: 'Straighten your head and look into the camera.',
+  chkHintTurnMore: 'Turn your head a little further that way.',
+  chkHintStill: 'Hold still…',
+  chkCaptureTimeout: 'Time is up, no frame was taken.',
   chkDone: 'Recorded',
   chkRetry: 'Try again',
   chkLocDenied: 'Location access is off. Turn location on in the settings and try again.',
@@ -76,5 +80,6 @@ export const chkEn: Record<keyof typeof chkUz, string> = {
   chkFixAppSettings: 'Open app settings',
   chkFixLocation: 'Turn on location',
   chkLocDisabled: 'Location (GPS) is off on your phone. Turn it on and try again.',
+  chkLocApproximate: 'SamMeet only has your approximate location. Turn on “Precise location” in the app settings and try again.',
   chkErrAccuracyM: 'Location accuracy is low (±{m} m, needed: up to {max} m). Step outside or turn on Wi-Fi and try again.',
 };

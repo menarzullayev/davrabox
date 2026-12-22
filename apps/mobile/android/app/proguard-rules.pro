@@ -1,21 +1,21 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# R8 rules for the SamMeet shell (release build only; see app/build.gradle).
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Capacitor ships consumer rules that keep every class annotated @CapacitorPlugin and its @PluginMethod / permission
+# callbacks (they are called by name from JavaScript). The rules below keep our own plugins whole as well, so a plugin
+# method is never renamed or removed even if an annotation is missed, and keep the activity and service named in the
+# manifest. CI (android.yml) checks that the minified APK still contains these classes.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+-keep class uz.davrabox.app.** extends com.getcapacitor.Plugin { *; }
+-keep class uz.davrabox.app.MainActivity { *; }
+-keep class uz.davrabox.app.CallForegroundService { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# The bridge between the page and Java: methods annotated @JavascriptInterface are called from the WebView by name.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes JavascriptInterface
+-keepattributes *Annotation*
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Readable stack traces in crash reports; the CI artifact keeps mapping.txt to map the rest back.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

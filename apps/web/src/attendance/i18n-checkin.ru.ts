@@ -30,6 +30,10 @@ export const chkRu: Record<keyof typeof chkUz, string> = {
   chkHintSmall: 'Подойдите ближе к камере.',
   chkHintDark: 'Перейдите туда, где светлее.',
   chkHintBright: 'Слишком яркий свет: отойдите от источника света.',
+  chkHintStraight: 'Выпрямите голову и смотрите прямо в камеру.',
+  chkHintTurnMore: 'Поверните голову ещё немного в эту сторону.',
+  chkHintStill: 'Не двигайтесь…',
+  chkCaptureTimeout: 'Время вышло, кадр не сделан.',
   chkDone: 'Отмечено',
   chkRetry: 'Повторить',
   chkLocDenied: 'Доступ к местоположению выключен. Включите его в настройках и повторите.',
@@ -76,5 +80,6 @@ export const chkRu: Record<keyof typeof chkUz, string> = {
   chkFixAppSettings: 'Открыть настройки приложения',
   chkFixLocation: 'Включить геолокацию',
   chkLocDisabled: 'На телефоне выключена геолокация (GPS). Включите её и попробуйте снова.',
+  chkLocApproximate: 'У SamMeet есть доступ только к приблизительному местоположению. Включите «Точное местоположение» в настройках приложения и повторите.',
   chkErrAccuracyM: 'Низкая точность местоположения (±{m} м, нужно: до {max} м). Выйдите на открытое место или включите Wi-Fi и попробуйте снова.',
 };

@@ -19,6 +19,8 @@ class Settings:
     min_quality: float = 0.35
     det_threshold: float = 0.5
     min_face_px: int = 60
+    # A frame darker than this mean brightness (0..255) that gives no usable face is tried again after low-light enhancement.
+    dark_mean: float = 70.0
     # A second face counts as "many faces" only when it is at least this share of the biggest one's area (ignores tiny background faces).
     other_face_area_ratio: float = 0.25
     # PROVISIONAL, UNMEASURED: passive anti-spoof live score (mean MiniFASNet class-1 probability) at or above which a frame is live.
@@ -38,7 +40,8 @@ class Settings:
     pitch_turn_min: float = 10.0
     # Mean absolute grey difference (0..255) of two 64x64 thumbnails below which two frames are "the same picture".
     dup_mad: float = 3.0
-    # True when the device sends mirrored (selfie-preview) frames: swaps left/right.
+    # True when the device sends mirrored (selfie-preview) frames. left/right always mean the person's own directions; this tells
+    # the service which way the picture is flipped. The web capture sends unmirrored frames (default False).
     mirror: bool = False
     threads: int = 2
     max_concurrency: int = 2

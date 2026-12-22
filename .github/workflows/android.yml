@@ -2,8 +2,9 @@ name: Android build
 
 # Checks the Capacitor shell (scripted config and manifest assertions) and builds the Android app on a GitHub runner.
 # Nothing here is assumed to exist on a developer machine: JDK 21 and the Android SDK are installed by the job.
-# The debug APK is built on every run. A release APK and AAB are built only when the signing secrets exist.
-# The result has not been run on a device or emulator by this workflow; it only proves that the project builds.
+# The debug APK is built on every run (artifact SamMeet-android-debug-apk: the pilot build, docs/android-pilot.md). The release
+# is always built with R8 and checked for the plugin classes; it is signed and uploaded only when the signing secrets exist.
+# The JVM unit tests (app/src/test) run first. Nothing here runs the app on a device or emulator.
 on:
   push:
     branches: [main, feat/android]
@@ -85,19 +86,21 @@ jobs:
           echo "ANDROID_DEBUG_KEYSTORE_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
           # Android's debug convention (the same password on every developer machine), not a secret.
           echo "ANDROID_DEBUG_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
-      - name: Build debug APK
+      - name: JVM unit tests and debug APK
         working-directory: apps/mobile/android
         env:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: davrabox-debug-apk
+          # The pilot build: one APK, SamMeet-<version>-<run number>-debug.apk (docs/android-pilot.md).
+          name: SamMeet-android-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
       - name: Decode upload keystore
         if: env.HAS_SIGNING == 'true'
         env:
@@ -114,6 +117,41 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease bundleRelease
+      # Without the secrets (forks) the release is still built, unsigned, so the R8 check below always runs.
+      - name: Build unsigned release APK (R8 check only)
+        if: env.HAS_SIGNING != 'true'
+        working-directory: apps/mobile/android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew --no-daemon assembleRelease
+      # Capacitor calls plugins by name from JavaScript: if R8 renamed or dropped one, the release would fail only on a phone.
+      - name: Check the minified release still has the plugins
+        run: |
+          apk=$(ls apps/mobile/android/app/build/outputs/apk/release/*.apk | head -1)
+          dex=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages --defined-only "$apk")
+          for want in \
+            "uz.davrabox.app.MainActivity" \
+            "uz.davrabox.app.LocationCheckPlugin getLocation" \
+            "uz.davrabox.app.LocationCheckPlugin openAppSettings" \
+            "uz.davrabox.app.CallServicePlugin start" \
+            "uz.davrabox.app.FileSavePlugin save" \
+            "uz.davrabox.app.PowerSavePlugin isOn" \
+            "uz.davrabox.app.ThemeBarsPlugin setTheme" \
+            "uz.davrabox.app.CallForegroundService"; do
+            cls=${want%% *}; member=${want#* }; [ "$member" = "$want" ] && member=""
+            if ! printf '%s\n' "$dex" | grep -F "$cls" | grep -qF -- "$member"; then
+              echo "::error::R8 removed or renamed $want in the release APK"; exit 1
+            fi
+          done
+          # The page talks to Java through one @JavascriptInterface method (its class may be renamed, the method may not).
+          printf '%s\n' "$dex" | grep -qF "postMessage(java.lang.String)" || { echo "::error::R8 removed the bridge method postMessage"; exit 1; }
+          echo "Release APK keeps every plugin method the page calls."
+      - name: Upload R8 mapping (to read release stack traces)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: SamMeet-android-r8-mapping
+          path: apps/mobile/android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
       - name: Upload release artifacts
         if: env.HAS_SIGNING == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -127,6 +165,7 @@ jobs:
         run: |
           {
             echo "### Android build"
-            echo "- Debug APK built (not run on a device or emulator)."
-            if [ "$HAS_SIGNING" = "true" ]; then echo "- Release APK and AAB built and signed with the upload key."; else echo "- RELEASE NOT BUILT: signing secrets are not set (see docs/android.md)."; fi
+            echo "- JVM unit tests passed. Debug APK built: artifact **SamMeet-android-debug-apk** (pilot build, docs/android-pilot.md; not run on a device or emulator)."
+            echo "- Release built with R8; every plugin method the page calls is still in the APK."
+            if [ "$HAS_SIGNING" = "true" ]; then echo "- Release APK and AAB signed with the upload key: artifact davrabox-release."; else echo "- RELEASE NOT SIGNED: signing secrets are not set (see docs/android.md)."; fi
           } >> "$GITHUB_STEP_SUMMARY"
