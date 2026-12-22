@@ -41,7 +41,7 @@
   /* Check-in first: a full screen in the Android app and on phones, a card on top of home on a wide screen. */
   .chk-gate { display: grid; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
   .chk-gate > *, .chk-gate__body > * { margin: 0; }
-  .chk-gate__title { font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: var(--weight-bold); outline: none; }
+  .chk-gate__title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); outline: none; }
   .chk-gate__shift { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
   .chk-gate__explain { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
   .chk-gate__explain > * { margin: 0; }
@@ -54,7 +54,7 @@
     padding: max(var(--space-6), env(safe-area-inset-top)) var(--space-5) max(var(--space-6), env(safe-area-inset-bottom));
   }
   .chk-gate__body { display: grid; gap: var(--space-4); align-content: center; min-height: 100%; max-inline-size: 32rem; margin-inline: auto; }
-  .chk-gate--screen .chk-gate__title { font-size: var(--text-3xl); line-height: var(--leading-3xl); }
+  .chk-gate--screen .chk-gate__title { font-size: var(--text-2xl); line-height: var(--leading-2xl); }
   .chk-gate--screen .dx-actions { flex-direction: column; align-items: stretch; }
 
   /* Employee's month summary and the HR month grid. */

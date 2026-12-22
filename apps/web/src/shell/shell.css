@@ -139,7 +139,7 @@
 
   /* ---- shared page parts of the sections ------------------------------------------------------------------------- */
   .pg-head { display: grid; gap: var(--space-1); margin-bottom: var(--space-5); }
-  .pg-title { margin: 0; color: var(--text); font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.875rem); line-height: 1.2; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
+  .pg-title { margin: 0; color: var(--text); font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem); line-height: 1.2; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
 
   /* ---- Library (recordings + whiteboards) ---------------------------------------------------------------------- */
   .lb-head { gap: var(--space-4); margin-bottom: var(--space-5); }
