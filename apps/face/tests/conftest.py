@@ -25,8 +25,9 @@ def img_b64(seed: int = 0, size: int = 96, fmt: str = ".jpg") -> str:
 
 
 def kps_for(yaw_shift: float = 0.0, nose_y: float = 0.6):
-    """Synthetic landmarks: eye distance 40, nose shifted sideways by yaw_shift * 20 px, nose at nose_y of eye-mouth height."""
-    return np.array([[80, 100], [120, 100], [100 + 20 * yaw_shift, 100 + 40 * nose_y], [85, 140], [115, 140]], dtype=np.float32)
+    """Synthetic landmarks of an UNMIRRORED frame: eye distance 40, nose at nose_y of the eye-mouth height. yaw_shift > 0 is the
+    person turned to their own right, which moves the nose toward image LEFT by yaw_shift * 20 px."""
+    return np.array([[80, 100], [120, 100], [100 - 20 * yaw_shift, 100 + 40 * nose_y], [85, 140], [115, 140]], dtype=np.float32)
 
 
 def unit(seed: int) -> np.ndarray:

@@ -47,6 +47,26 @@ def _nms(dets: np.ndarray, thr: float) -> list[int]:
     return keep
 
 
+def is_dark(img: np.ndarray, limit: float) -> bool:
+    """Mean brightness (0..255) of a small grey copy under `limit`."""
+    small = cv2.resize(img, (64, 64), interpolation=cv2.INTER_AREA)
+    return float(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).mean()) < limit
+
+
+def enhance_low_light(img: np.ndarray) -> np.ndarray:
+    """Brightens a dark frame: a light blur first (dark frames are mostly sensor noise, which brightening would amplify into
+    false edges), gamma toward a mid-grey mean, then local contrast (CLAHE) on the lightness channel only, so colours keep their
+    hue. Used only as a second try when the frame as taken gave no usable face. Measured (bench, very dark condition): without the
+    blur dark-skinned faces were the ones not found at all."""
+    img = cv2.GaussianBlur(img, (0, 0), 1.2)
+    mean = max(1.0, float(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).mean()))
+    exponent = min(1.0, max(1 / 3, np.log(110 / 255) / np.log(min(mean, 254) / 255)))  # < 1 brightens; mean -> ~110
+    lut = (np.clip(((np.arange(256) / 255.0) ** exponent) * 255, 0, 255)).astype(np.uint8)
+    lab = cv2.cvtColor(cv2.LUT(img, lut), cv2.COLOR_BGR2LAB)
+    lab[..., 0] = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[..., 0])
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+
+
 class Engine:
     def __init__(self, s: Settings):
         self.s = s
@@ -117,7 +137,16 @@ class Engine:
         return e / (np.linalg.norm(e) + 1e-9), crop
 
     def analyze(self, img: np.ndarray) -> tuple[int, Face | None]:
-        """(number of real faces, the biggest one or None). Tiny background faces do not count."""
+        """(number of real faces, the biggest one or None). Tiny background faces do not count. A dark frame in which nothing
+        usable is found is tried once more after low-light enhancement (dim rooms, evening shifts, backlit faces)."""
+        n, face = self._analyze(img)
+        if (face is None or face.quality < self.s.min_quality) and is_dark(img, self.s.dark_mean):
+            n2, face2 = self._analyze(enhance_low_light(img))
+            if face2 is not None and (face is None or face2.quality > face.quality):
+                return n2, face2
+        return n, face
+
+    def _analyze(self, img: np.ndarray) -> tuple[int, Face | None]:
         dets = [d for d in self.detect(img) if min(d[0][2] - d[0][0], d[0][3] - d[0][1]) > 0]
         if not dets:
             return 0, None
