@@ -1,0 +1,229 @@
+import { useMemo, useState } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from '../data/freshness';
+import { api, type PlatformOrg, type PlatformOrgDetail } from '../api';
+import { t } from '../i18n';
+import { isLang, isTheme, setPref, usePrefs } from '../prefs';
+import { ToastProvider } from '../ui';
+import { AppShell } from '../shell/AppShell';
+import { PlatformConsole } from '../superadmin/PlatformConsole';
+import KioskPage from '../kiosk/KioskPage';
+import type { KioskClient } from '../kiosk/api';
+import type { CheckinClient, CheckinMe } from './api';
+import { CheckinFirst } from './CheckinGate';
+import { HrPage } from './HrPage';
+import type { HrAccess, HrClient, HistoryDay, PlanDay, RosterGrid, TimesheetGrid, TodayView } from './hrApi';
+
+// /lab/hr: the attendance (HR) tabs, the check-in-first screen, the platform console and the kiosk with fake data (no backend,
+// no sign-in), for checking their layout at every width. Development builds (or VITE_HOME_LAB=1) only: main.tsx drops it from a
+// normal build. ?view=hr|gate|platform|kiosk, ?role=employee|manager|admin|all, ?empty=1 (empty lists), ?fail=1 (every call fails).
+
+const NAMES = [
+  'Alisher Narzullayev',
+  'Dilnoza Karimova-Abdurahmonova',
+  'Константин Владимирович Белоусов-Кравченко',
+  'Bekzod Toshmatov',
+  'Malika Yusupova',
+  'Sardor Rahimov',
+  'Nodira Aliyeva',
+  'Jasur Ergashev',
+  'Gulnora Saidova',
+  'Oʻtkirbek Xudoyberdiyev',
+];
+const DEPTS = [
+  { id: 'd1', name: 'Moliya va buxgalteriya hisobi boʻlimi' },
+  { id: 'd2', name: 'Kadrlar' },
+  { id: 'd3', name: 'IT' },
+];
+const MONTH = '2026-12';
+const daysIn = 31;
+const iso = (d: number, h: number, m = 0) => new Date(Date.UTC(2026, 11, d, h - 5, m)).toISOString();
+const pad = (n: number) => String(n).padStart(2, '0');
+
+const STATES: HistoryDay['state'][] = ['present', 'late', 'present', 'absent', 'present', 'day_off', 'day_off', 'unclosed', 'left_early', 'present'];
+const history = (month: string): { month: string; days: HistoryDay[] } => ({
+  month,
+  days: Array.from({ length: 22 }, (_, i) => {
+    const state = STATES[i % STATES.length]!;
+    const worked = state === 'present' ? 9 * 60 : state === 'late' ? 8 * 60 + 25 : state === 'left_early' ? 6 * 60 : 0;
+    return {
+      date: `${month}-${pad(i + 1)}`,
+      state,
+      firstIn: ['present', 'late', 'unclosed', 'left_early'].includes(state) ? iso(i + 1, state === 'late' ? 9 : 8, state === 'late' ? 35 : 55) : null,
+      lastOut: ['present', 'late', 'left_early'].includes(state) ? iso(i + 1, state === 'left_early' ? 15 : 18) : null,
+      workedMinutes: worked,
+      lateMinutes: state === 'late' ? 35 : 0,
+      corrected: i === 1,
+      absence: state === 'absent' && i === 3 ? { typeName: 'Mehnat taʼtili', paid: true } : null,
+      requests: i === 7 ? [{ id: 'r9', type: 'correction', state: 'pending' }] : [],
+    };
+  }),
+});
+const person = (i: number, late = 0) => ({ employeeId: `e${i}`, name: NAMES[i % NAMES.length]!, departmentId: DEPTS[i % 3]!.id, firstIn: late >= 0 ? iso(22, 9, late) : null, lateMinutes: Math.max(0, late) });
+const counts = { expected: 42, present: 31, late: 5, absent: 3, onAbsence: 2, remote: 1, unclosed: 0 };
+const today: TodayView = {
+  date: '2026-12-22',
+  totals: counts,
+  departments: DEPTS.map((d, i) => ({ ...counts, expected: 14, present: 10 + i, departmentId: d.id, name: d.name })),
+  lists: { present: [0, 3, 4, 5].map((i) => person(i)), late: [1, 2].map((i) => person(i, 25 + i * 10)), absent: [6, 7, 8].map((i) => person(i, -1)), remote: [person(9)], unclosed: [] },
+};
+const CODES = ['P', 'P', 'L', 'P', 'P', '-', '-', 'P', 'E', 'A', 'P', 'P', '-', '-', 'MEH', 'MEH', 'P', 'U', 'P', '-', '-'];
+const timesheet = (month: string): TimesheetGrid => ({
+  organization: 'Namuna MChJ',
+  departmentName: null,
+  month,
+  generatedAt: new Date().toISOString(),
+  days: Array.from({ length: daysIn }, (_, i) => i + 1),
+  departments: DEPTS,
+  rows: NAMES.map((n, r) => ({
+    employee: n,
+    department: DEPTS[r % 3]!.name,
+    cells: Array.from({ length: daysIn }, (_, i) => CODES[(i + r) % CODES.length]!),
+    workedHours: 152 + r,
+    lateMinutes: r * 7,
+    absentDays: r % 3,
+    overtimeHours: r % 4,
+    plannedHours: 168,
+    nightHours: 0,
+    holidayHours: 0,
+    leaveDays: r % 2 ? 2 : 0,
+  })),
+});
+const plan = (date: string, i: number): PlanDay => {
+  const off = i % 7 === 5 || i % 7 === 6;
+  return { date, source: 'pattern', off, shiftTypeId: off ? null : 's1', shiftName: off ? null : i % 3 ? 'Kunduzgi' : 'Tungi', start: off ? null : `${date}T04:00:00Z`, end: off ? null : `${date}T13:00:00Z`, plannedMinutes: off ? 0 : 480, isNight: !off && i % 3 === 0, holidayKind: i === 30 ? 'holiday' : null, holidayWork: false };
+};
+const dates = Array.from({ length: daysIn }, (_, i) => `${MONTH}-${pad(i + 1)}`);
+const roster = (month: string): RosterGrid => ({
+  month,
+  departments: DEPTS,
+  published: false,
+  publications: [],
+  holidays: [{ day: `${MONTH}-31`, name: 'Yangi yil arafasi', kind: 'holiday' }],
+  employees: NAMES.slice(0, 6).map((n, r) => ({ id: `e${r}`, name: n, departmentId: 'd1', published: false, days: dates.map((d, i) => plan(d, i + r)) })),
+});
+const req = (i: number, o: object = {}) => ({ id: `r${i}`, type: 'absence' as const, correctionKind: null, absenceName: 'Mehnat taʼtili', from: iso(23 + i, 0), to: iso(26 + i, 0), reason: 'Oilaviy sabablarga koʻra boshqa shaharga borishim kerak', state: 'pending' as const, note: null, employee: { id: `e${i}`, name: NAMES[i]! }, mine: false, canDecide: true, balance: { typeId: 'a2', unit: 'calendar' as const, days: 4, balance: 2, over: 2 }, ...o });
+const annual = { typeId: 'a2', name: 'Mehnat taʼtili', unit: 'calendar' as const, accrual: 'monthly' as const, quotaDays: 21, carryOverCap: 5 };
+const sick = { typeId: 'a1', name: 'Kasallik', unit: 'working' as const, accrual: 'upfront' as const, quotaDays: 10, carryOverCap: 0 };
+const line = (typeId: string, balance: number) => ({ typeId, balance, carriedIn: 2, accrued: 17.5, adjusted: 0, used: 17.5 - balance + 2, pending: 1 });
+
+function fakeHr(empty: boolean, fail: boolean): HrClient {
+  const list = <T,>(items: T[]) => ({ items: empty ? [] : items });
+  const known: Record<string, (...a: never[]) => Promise<unknown>> = {
+    history: async (m: string) => (empty ? { month: m, days: [] } : history(m)),
+    absenceTypes: async () => ({ items: [{ id: 'a1', name: 'Kasallik', paid: true }, { id: 'a2', name: 'Mehnat taʼtili', paid: true, tracksBalance: true, unit: 'calendar' }] }),
+    requests: async () => list([req(1), req(2, { type: 'correction', correctionKind: 'out', absenceName: null, balance: null }), req(0, { mine: true, canDecide: false, state: 'approved', note: 'Tasdiqlandi' })]),
+    today: async () => (empty ? { ...today, totals: { ...counts, expected: 0, present: 0, late: 0, absent: 0, onAbsence: 0, remote: 0 }, departments: [], lists: { present: [], late: [], absent: [], remote: [], unclosed: [] } } : today),
+    balances: async () => ({ year: 2026, types: [annual, sick], balances: [line('a2', 10.5), line('a1', 10)] }),
+    previewBalance: async () => ({ tracked: true, unit: 'calendar', days: 4, balance: 10.5, pending: 0, over: 0 }),
+    teamBalances: async () => ({ year: 2026, types: [annual, sick], items: empty ? [] : NAMES.map((n, i) => ({ employeeId: `e${i}`, name: n, departmentId: DEPTS[i % 3]!.id, hiredOn: null, balances: [line('a2', 12 - i * 1.5), line('a1', 10 - i)] })) }),
+    ledger: async () => list([{ id: 'l1', kind: 'deduction', days: -4, year: 2026, period: null, requestId: 'r1', note: null, by: NAMES[0], createdAt: iso(10, 10) }]),
+    notices: async () => list([{ id: 'n1', kind: 'unclosed', day: '2026-12-08' }]),
+    roster: async (m: string) => (empty ? { ...roster(m), employees: [] } : roster(m)),
+    myPlan: async () => ({ from: dates[0], to: dates[30], days: empty ? [] : dates.slice(21).map((d, i) => plan(d, i + 21)) }),
+    shiftTypes: async () => list([{ id: 's1', name: 'Kunduzgi', start: '09:00', end: '18:00', breakMinutes: 60, graceMinutes: 10 }, { id: 's2', name: 'Tungi smena (qoʻriqlash)', start: '20:00', end: '08:00', breakMinutes: 30, graceMinutes: 5 }]),
+    patterns: async () => list([{ id: 'p1', name: '5/2 ofis', days: ['s1', 's1', 's1', 's1', 's1', null, null] }]),
+    holidays: async () => list([{ id: 'h1', day: '2026-12-31', name: 'Yangi yil arafasi', kind: 'holiday' }]),
+    shiftSettings: async () => ({ nightStart: '22:00', nightEnd: '06:00', checkinBeforeMin: 60, checkinAfterMin: 120 }),
+    timesheet: async (m: string) => (empty ? { ...timesheet(m), rows: [] } : timesheet(m)),
+    swaps: async () => list([{ id: 'w1', requester: { id: 'e1', name: NAMES[1] }, partner: { id: 'e2', name: NAMES[2] }, requesterDay: '2026-12-24', partnerDay: '2026-12-27', reason: 'Toʻy', state: 'pending_manager', note: null, createdAt: iso(20, 10), mine: false, incoming: false, canDecide: true }]),
+    swapColleagues: async () => list(NAMES.slice(1, 5).map((n, i) => ({ id: `e${i + 1}`, name: n }))),
+  };
+  return new Proxy({} as HrClient, {
+    get: (_t, prop: string) => (fail ? async () => Promise.reject(new Error('lab: offline')) : (known[prop] ?? (async () => (prop.startsWith('list') ? { items: [] } : { ok: true })))),
+  });
+}
+
+function fakeCheckin(prompt: 'in' | 'out'): CheckinClient {
+  const me: CheckinMe = {
+    isEmployee: true,
+    employee: { id: 'e0', displayName: NAMES[1]!, remoteAllowed: false },
+    settings: { faceRequired: true, computerAllowed: true },
+    today: { date: '2026-12-22', events: prompt === 'out' ? [{ id: 'c1', kind: 'in', at: iso(22, 8, 52), scheduleStatus: 'on_time', outsideZone: false }] : [], workday: { startMin: 540, endMin: 1080 }, plan: { start: iso(22, 9), end: iso(22, 18), off: false } },
+    next: prompt,
+    prompt,
+    canSkip: true,
+  };
+  return { me: async () => me, challenge: async () => Promise.reject(new Error('lab')), checkin: async () => Promise.reject(new Error('lab')) } as unknown as CheckinClient;
+}
+
+const ORGS: PlatformOrg[] = ['Namuna MChJ', 'Toshkent shahar Chilonzor tumani 145-sonli umumtaʼlim maktabi', 'ООО «Самаркандская текстильная компания»', 'IT Park'].map((name, i) => ({
+  id: `o${i}`,
+  slug: name.toLowerCase().replace(/[^a-z]+/g, '-').slice(0, 24) || `org-${i}`,
+  name,
+  createdAt: iso(1 + i * 3, 10),
+  suspended: i === 3,
+  suspendedAt: i === 3 ? iso(20, 10) : null,
+  members: 12 + i * 40,
+  admins: 1 + (i % 2),
+}));
+function patchPlatformApi(empty: boolean, fail: boolean) {
+  const a = api as unknown as Record<string, unknown>;
+  const no = async () => Promise.reject(new Error('lab: offline'));
+  a.platformOrgs = fail ? no : async () => ({ items: empty ? [] : ORGS });
+  a.platformOrg = fail ? no : async (_t: string, id: string): Promise<PlatformOrgDetail> => ({ ...ORGS.find((o) => o.id === id)!, adminList: [{ name: NAMES[0]!, email: 'alisher@namuna.uz', owner: true, disabled: false }, { name: NAMES[2]!, email: 'konstantin.belousov-kravchenko@example.test', owner: false, disabled: true }] });
+  a.platformCreateOrg = async () => ORGS[0];
+  a.platformUpdateOrg = async (_t: string, id: string) => ORGS.find((o) => o.id === id);
+}
+
+function fakeKiosk(mode: string): KioskClient {
+  const kiosk = { id: 'k1', name: 'Kirish eshigi (1-qavat)', zone: { id: 'z1', name: 'Bosh ofis' } };
+  if (mode === 'pair') localStorage.removeItem('davra.kiosk.token');
+  else localStorage.setItem('davra.kiosk.token', 'lab');
+  return {
+    pair: async () => ({ token: 'lab', kiosk }),
+    me: async () => (mode === 'offline' ? Promise.reject(new TypeError('Failed to fetch')) : { kiosk }),
+    challenge: async () => ({ id: 'c', items: ['front'], expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+    checkin: async () => ({ status: 'confirm', confirmationId: 'x', expiresAt: new Date(Date.now() + 60_000).toISOString(), candidates: [{ id: 'e1', name: NAMES[1]! }, { id: 'e2', name: NAMES[2]! }] }),
+    confirm: async () => ({ status: 'ok', id: 'c1', kind: 'in', at: new Date().toISOString(), scheduleStatus: 'on_time', employee: { name: NAMES[1]! } }),
+  } as unknown as KioskClient;
+}
+
+const ROLES: Record<string, HrAccess> = {
+  employee: { isEmployee: true, isManager: false, isAdmin: false, managedDepartments: [] },
+  manager: { isEmployee: true, isManager: true, isAdmin: false, managedDepartments: [DEPTS[0]!] },
+  admin: { isEmployee: false, isManager: false, isAdmin: true, managedDepartments: [] },
+  all: { isEmployee: true, isManager: true, isAdmin: true, managedDepartments: DEPTS },
+};
+
+export default function AttendanceLab() {
+  const q = useMemo(() => new URLSearchParams(location.search), []);
+  useMemo(() => {
+    const l = q.get('lang');
+    const th = q.get('theme');
+    if (isLang(l)) setPref('lang', l, { persist: false });
+    if (isTheme(th)) setPref('theme', th, { persist: false });
+  }, [q]);
+  const { lang, theme: th } = usePrefs();
+  const view = q.get('view') ?? 'hr';
+  const empty = q.get('empty') === '1';
+  const fail = q.get('fail') === '1';
+  const hr = useMemo(() => fakeHr(empty, fail), [empty, fail]);
+  const checkin = useMemo(() => fakeCheckin(q.get('prompt') === 'out' ? 'out' : 'in'), [q]);
+  const kiosk = useMemo(() => (view === 'kiosk' ? fakeKiosk(q.get('mode') ?? 'ready') : null), [view, q]);
+  useMemo(() => view === 'platform' && patchPlatformApi(empty, fail), [view, empty, fail]);
+  const [queries] = useState(createQueryClient);
+  const gateLayout = q.get('layout') === 'card' ? 'card' : q.get('layout') === 'screen' ? 'screen' : undefined;
+  return (
+    <QueryClientProvider client={queries}>
+      <ToastProvider dismissLabel={t(lang, 'uiDismiss')} regionLabel={t(lang, 'hToasts')}>
+        {view === 'kiosk' && kiosk ? (
+          <KioskPage client={kiosk} />
+        ) : (
+          // The signed-in screens inside the shell, as the app shows them.
+          <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current={view === 'platform' ? 'platform' : view === 'gate' ? 'home' : 'attendance'} isAdmin who={NAMES[0]!} whoId="u0" onSignOut={() => undefined} onNew={() => undefined}>
+            {view === 'platform' ? (
+              <PlatformConsole lang={lang} getToken={async () => 'lab'} />
+            ) : view === 'gate' ? (
+              <main className="home hm-main">
+                <CheckinFirst client={checkin} lang={lang} layout={gateLayout} />
+              </main>
+            ) : (
+              <HrPage lang={lang} access={ROLES[q.get('role') ?? 'all'] ?? ROLES.all!} hr={hr} checkin={checkin} />
+            )}
+          </AppShell>
+        )}
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}

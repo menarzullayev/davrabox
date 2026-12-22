@@ -4,7 +4,7 @@ import { setPicker } from '../ui/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HrClient, PlanDay, RosterGrid, Swap } from './hrApi';
 import { thisMonth } from './HrViews';
-import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView } from './RosterViews';
+import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView, weekendDate } from './RosterViews';
 
 afterEach(cleanup);
 
@@ -327,6 +327,34 @@ describe('setup', () => {
     await waitFor(() => expect(c.deleteHoliday).toHaveBeenCalledWith('h1'));
   });
 
+  it('editing a shift type, pattern or holiday can be cancelled: the form goes back to adding a new one', async () => {
+    const c = client();
+    mount(<RosterSetup client={c} lang="en" />);
+    // No Cancel while adding.
+    await screen.findAllByTestId('shift-type');
+    expect(screen.queryByTestId('shift-type-cancel')).toBeNull();
+    fireEvent.click(within((await screen.findAllByTestId('shift-type'))[0]!).getByRole('button', { name: 'Edit' }));
+    expect((screen.getByTestId('shift-type-name') as HTMLInputElement).value).toBe('Day 8-20');
+    expect(screen.getByTestId('shift-type-save').textContent).toBe('Save');
+    fireEvent.click(screen.getByTestId('shift-type-cancel'));
+    expect((screen.getByTestId('shift-type-name') as HTMLInputElement).value).toBe('');
+    expect(screen.getByTestId('shift-type-save').textContent).toBe('Add');
+    expect(screen.queryByTestId('shift-type-cancel')).toBeNull();
+
+    fireEvent.click(within((await screen.findAllByTestId('shift-pattern'))[0]!).getByRole('button', { name: 'Edit' }));
+    expect((screen.getByTestId('shift-pattern-name') as HTMLInputElement).value).toBe('2/2');
+    fireEvent.click(screen.getByTestId('shift-pattern-cancel'));
+    expect((screen.getByTestId('shift-pattern-name') as HTMLInputElement).value).toBe('');
+
+    fireEvent.click(within(await screen.findByTestId('holiday')).getByRole('button', { name: 'Edit' }));
+    expect((screen.getByTestId('holiday-name') as HTMLInputElement).value).toBe('Independence Day');
+    fireEvent.click(screen.getByTestId('holiday-cancel'));
+    expect((screen.getByTestId('holiday-name') as HTMLInputElement).value).toBe('');
+    expect(c.updateShiftType).not.toHaveBeenCalled();
+    expect(c.updatePattern).not.toHaveBeenCalled();
+    expect(c.updateHoliday).not.toHaveBeenCalled();
+  });
+
   it('the holiday year loads only once four digits are typed', async () => {
     const c = client();
     mount(<RosterSetup client={c} lang="en" />);
@@ -340,5 +368,14 @@ describe('setup', () => {
     fireEvent.change(year, { target: { value: '2027' } });
     await waitFor(() => expect(c.holidays).toHaveBeenLastCalledWith(2027));
     expect((c.holidays as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls + 1);
+  });
+});
+
+describe('weekend columns', () => {
+  it('marks Saturdays and Sundays only', () => {
+    expect(weekendDate('2026-12-26')).toBe(true); // Saturday
+    expect(weekendDate('2026-12-27')).toBe(true); // Sunday
+    expect(weekendDate('2026-12-28')).toBe(false); // Monday
+    expect(weekendDate('2026-12-25')).toBe(false); // Friday
   });
 });
