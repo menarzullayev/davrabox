@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'" />
+    <link rel="stylesheet" href="shell.css" />
+    <title>SamMeet</title>
+  </head>
+  <body>
+    <div class="picker">
+      <header>
+        <h1 id="ask"></h1>
+        <div class="tabs" role="tablist">
+          <button id="tab-screen" role="tab" aria-selected="true"></button>
+          <button id="tab-window" role="tab" aria-selected="false"></button>
+        </div>
+      </header>
+      <div class="grid" id="grid" role="radiogroup" aria-labelledby="ask"></div>
+      <footer>
+        <button id="cancel"></button>
+        <button id="share" class="primary" disabled></button>
+      </footer>
+    </div>
+    <script src="picker.js"></script>
+  </body>
+</html>

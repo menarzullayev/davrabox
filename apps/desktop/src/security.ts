@@ -61,22 +61,61 @@ export function isSafeExternalUrl(target: string): boolean {
   }
 }
 
-/** davrabox://join/<11-12 digit meeting code>  ->  the code; anything else is rejected. */
-export function parseDeepLink(raw: string): { code: string } | null {
+/** The E2EE key and passcode ride in the fragment of a meeting link (#k=<key>&pwd=<passcode>): a short, fixed alphabet. */
+const LINK_HASH = /^#[A-Za-z0-9_\-=&.~%+]{1,512}$/;
+const MEETING_CODE = /^[0-9]{11,12}$/;
+
+/** davrabox://join/<11-12 digit meeting code>[#k=...&pwd=...]  ->  the code (and fragment); anything else is rejected. */
+export function parseDeepLink(raw: string): { code: string; hash?: string } | null {
   let u: URL;
   try {
     u = new URL(raw);
   } catch {
     return null;
   }
-  if (u.protocol !== `${DEEP_LINK_SCHEME}:` || u.hostname !== 'join' || u.username || u.password || u.port || u.search || u.hash) return null;
+  if (u.protocol !== `${DEEP_LINK_SCHEME}:` || u.hostname !== 'join' || u.username || u.password || u.port || u.search) return null;
+  if (u.hash && !LINK_HASH.test(u.hash)) return null;
   const m = /^\/([0-9]{11,12})\/?$/.exec(u.pathname);
-  return m ? { code: m[1]! } : null;
+  if (!m) return null;
+  return u.hash ? { code: m[1]!, hash: u.hash } : { code: m[1]! };
 }
 
-const ALLOWED_PERMISSIONS = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write']);
+/**
+ * A meeting link from outside the window (command line, "open with", macOS open-url): the app's own short link
+ * <appOrigin>/j/<code>[#k=...&pwd=...] or davrabox://join/<code>[#...]. Returns the app address to open, always on
+ * the app origin, or null. Other hosts, paths, queries and credentials are rejected.
+ */
+export function resolveJoinLink(raw: string | undefined, appOrigin: string): { code: string; url: string } | null {
+  if (!raw || raw.length > 2048) return null;
+  const deep = parseDeepLink(raw);
+  if (deep) return { code: deep.code, url: `${appOrigin}/j/${deep.code}${deep.hash ?? ''}` };
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.origin !== appOrigin || u.username || u.password || u.search) return null;
+  if (u.hash && !LINK_HASH.test(u.hash)) return null;
+  const code = /^\/j\/([0-9]+)\/?$/.exec(u.pathname)?.[1];
+  if (!code || !MEETING_CODE.test(code)) return null;
+  return { code, url: `${appOrigin}/j/${code}${u.hash}` };
+}
 
-/** Camera, microphone and screen capture are granted to the app origin only; everything else is denied. */
+/** The first command-line argument that is a meeting link (Windows and Linux pass the link to a new instance this way). */
+export function joinLinkFromArgv(argv: readonly string[], appOrigin: string): { code: string; url: string } | null {
+  for (const a of argv) {
+    const link = resolveJoinLink(a, appOrigin);
+    if (link) return link;
+  }
+  return null;
+}
+
+// notifications: meeting and check-in reminders shown by the page; geolocation: the attendance check-in position;
+// fileSystem: the save picker a local recording writes to (the person picks the file).
+const ALLOWED_PERMISSIONS = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'notifications', 'geolocation', 'fileSystem']);
+
+/** Camera, microphone, screen capture, notifications, location and the save picker go to the app origin only; everything else is denied. */
 export function isAllowedPermission(permission: string, requestingUrl: string, appOrigin: string): boolean {
   if (!ALLOWED_PERMISSIONS.has(permission)) return false;
   try {
@@ -84,4 +123,37 @@ export function isAllowedPermission(permission: string, requestingUrl: string, a
   } catch {
     return false;
   }
+}
+
+/** Downloads the shell accepts: files the app page itself produces (same origin or its blob: URLs, e.g. a recording or an export). */
+export function isAllowedDownload(url: string, appOrigin: string): boolean {
+  if (url.startsWith('blob:')) return isAllowedNavigation(url.slice('blob:'.length), appOrigin);
+  if (url.startsWith('data:')) return false;
+  return isAllowedNavigation(url, appOrigin);
+}
+
+/**
+ * Whether a failed load should show the offline page: the main frame of an app-origin page, not a load the window
+ * itself aborted (ERR_ABORTED -3, e.g. a navigation replaced by another) and not a blocked navigation (-20, ERR_BLOCKED_BY_CLIENT).
+ */
+export function shouldShowOffline(errorCode: number, isMainFrame: boolean, url: string, appOrigin: string): boolean {
+  if (!isMainFrame || errorCode === -3 || errorCode === -20 || errorCode >= 0) return false;
+  return isAllowedNavigation(url, appOrigin);
+}
+
+/** The shell's own pages (screen picker, offline page) are served from the package under this scheme, never file://. */
+export const SHELL_SCHEME = 'sammeet-shell';
+const SHELL_FILES = new Set(['picker.html', 'picker.js', 'offline.html', 'offline.js', 'shell.css', 'mark.svg']);
+
+/** The packaged file a sammeet-shell://app/<name> request may read: one of a fixed list, nothing else (no paths, no traversal). */
+export function shellFileFor(url: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== `${SHELL_SCHEME}:` || u.hostname !== 'app' || u.username || u.password || u.port) return null;
+  const name = u.pathname.replace(/^\//, '');
+  return SHELL_FILES.has(name) ? name : null;
 }
