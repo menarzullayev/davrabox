@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
 import type { CheckinClient, CheckinMe, CheckinResult } from './api';
-import { CheckInPanel, refusalText, type CheckinDeps } from './CheckInPanel';
+import { CheckInPanel, fixFor, refusalText, type CheckinDeps } from './CheckInPanel';
 import { LocationError } from './location';
 
 afterEach(cleanup);
@@ -110,5 +110,15 @@ describe('CheckInPanel', () => {
   it('an unknown refusal and a rate limit still say something useful', () => {
     expect(refusalText('en', new ApiError(500, 'boom'))).toMatch(/Try again/);
     expect(refusalText('en', new ApiError(429, 'x'))).toMatch(/Too many attempts/);
+  });
+});
+
+describe('location refusals in the Android app', () => {
+  it('sends "approximate only" (Android 12+) to the app settings with its own text', () => {
+    const e = new LocationError('approximate');
+    expect(fixFor(e)).toBe('app');
+    expect(refusalText('uz', e)).toContain('Aniq joylashuv');
+    expect(refusalText('en', e)).toContain('Precise location');
+    expect(refusalText('ru', e)).toContain('Точное местоположение');
   });
 });

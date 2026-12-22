@@ -40,7 +40,7 @@ export const realDeps: CheckinDeps = { locate: () => getFix(), openCamera, sleep
 
 const PROMPT: Record<string, Key> = { front: 'chkPromptFront', left: 'chkPromptLeft', right: 'chkPromptRight', up: 'chkPromptUp' };
 const HINT: Record<FrameIssue, Key> = { no_face: 'chkHintNoFace', many_faces: 'chkHintMany', too_small: 'chkHintSmall', too_dark: 'chkHintDark', too_bright: 'chkHintBright' };
-const LOC_ERR: Record<LocationError['code'], Key> = { permission_denied: 'chkLocDenied', disabled: 'chkLocDisabled', unavailable: 'chkLocUnavailable', timeout: 'chkLocTimeout', unsupported: 'chkLocUnsupported' };
+const LOC_ERR: Record<LocationError['code'], Key> = { permission_denied: 'chkLocDenied', approximate: 'chkLocApproximate', disabled: 'chkLocDisabled', unavailable: 'chkLocUnavailable', timeout: 'chkLocTimeout', unsupported: 'chkLocUnsupported' };
 const API_ERR: Record<string, Key> = {
   mock_location: 'chkErrMock',
   low_accuracy: 'chkErrAccuracy',
@@ -104,7 +104,7 @@ export function refusalText(lang: Lang, e: unknown): string {
 /** The system screen that fixes a refusal: the location switch, or the app's permissions. null = nothing to open. */
 export type FixTarget = 'location' | 'app' | null;
 export function fixFor(e: unknown): FixTarget {
-  if (e instanceof LocationError) return e.code === 'disabled' ? 'location' : e.code === 'permission_denied' ? 'app' : null;
+  if (e instanceof LocationError) return e.code === 'disabled' ? 'location' : e.code === 'permission_denied' || e.code === 'approximate' ? 'app' : null;
   const name = typeof e === 'object' && e !== null && 'name' in e ? String((e as { name: unknown }).name) : '';
   return /NotAllowed|Security/.test(name) ? 'app' : null;
 }

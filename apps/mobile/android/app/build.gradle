@@ -32,9 +32,21 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    testOptions {
+        // The JVM unit tests (src/test) cover plain Java only; nothing there needs an Android device.
+        unitTests.all {
+            testLogging {
+                events "failed"
+                exceptionFormat "full"
+            }
+        }
+    }
     defaultConfig {
         applicationId "uz.davrabox.app"
+        // minSdk 26 (Android 8.0) is Capacitor 9's floor; targetSdk 37 (Android 17) meets Google Play's target-API rule.
+        // Reasons and the device range they cover: docs/android.md "Versions".
         minSdkVersion rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
         versionCode davraVersionCode
         versionName davraVersionName
         manifestPlaceholders = [davraHost: davraUri.host]
@@ -65,9 +77,11 @@ android {
     }
     buildTypes {
         release {
-            // R8 stays off (the Capacitor 9 template turns it on): plugins are found by reflection, and a minified
-            // release APK has not been checked on a device yet. AGP 9 no longer accepts proguard-android.txt.
-            minifyEnabled false
+            // R8 shrinks and optimises the release build (smaller download, faster start on low-end phones). Capacitor finds
+            // plugins by reflection: its own consumer rules keep annotated plugins, proguard-rules.pro keeps ours by name.
+            // CI checks the minified APK still contains the plugin classes (android.yml) and keeps mapping.txt for stack traces.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (hasSigning) {
                 signingConfig signingConfigs.release
@@ -76,7 +90,13 @@ android {
     }
 }
 
+// The APK files are named SamMeet-<version>-<versionCode>-<buildType>.apk.
+base {
+    archivesName = "SamMeet-${davraVersionName}-${davraVersionCode}"
+}
+
 dependencies {
+    testImplementation "junit:junit:$junitVersion"
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
