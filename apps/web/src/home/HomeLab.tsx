@@ -3,7 +3,7 @@
 // import.meta.env.DEV or VITE_HOME_LAB=1 is set, so a normal production build contains neither this file nor its data.
 //   /lab/home                      index of the states
 //   /lab/home?screen=home&state=few|many|long|empty|loading|error|passcode|onboard|trial|expired|unlimited&lang=uz|ru|en&theme=dark|light
-//   /lab/home?screen=signin|waiting|loading|prejoin
+//   /lab/home?screen=signin|waiting|loading|prejoin   (signin&code=30812345678 opens the guest join form)
 import { useMemo, useState } from 'react';
 import type { Meeting } from '../api';
 import type { Key, Lang } from '../i18n';
@@ -206,7 +206,7 @@ export default function HomeLab() {
   const changeLang = (l: Lang) => setPref('lang', l, { persist: false });
   const changeTheme = (v: ThemeChoice) => setPref('theme', v, { persist: false });
 
-  if (screen === 'signin') return <SignInScreen lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} onSignIn={() => undefined} onGuestJoin={async () => undefined} />;
+  if (screen === 'signin') return <SignInScreen lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} onSignIn={() => undefined} onGuestJoin={async () => undefined} initialCode={q.get('code') ?? ''} />;
   if (screen === 'loading') return <LoadingScreen lang={lang} />;
   if (screen === 'prejoin') return <PreJoin lang={lang} title="Haftalik yig‘ilish" onJoin={() => undefined} onCancel={() => undefined} />;
   if (screen === 'waiting') return <WaitingView lang={lang} code="30812345678" onCancel={() => undefined} />;

@@ -394,56 +394,59 @@ export function ControlBar(p: ControlBarProps) {
       <Popover open={open === 'more'} anchorRef={moreBtn} onClose={close} align="end" role="group" aria-label={t(lang, 'clMoreTitle')} sheet={{ title: t(lang, 'clMoreTitle'), closeLabel: t(lang, 'uiClose') }}>
         <div ref={moreBox} className="dv-pop dv-more">
           {p.invite ? <InviteBlock lang={lang} invite={p.invite} compact /> : null}
-          {compact && p.canShare ? (
-            <Button variant="secondary" icon={p.shareLocked && !p.sharing ? <IconLock size={18} /> : <IconScreenShare size={18} />} fullWidth data-testid="share" data-active={p.sharing ? '' : undefined} aria-disabled={p.connecting || undefined} onClick={() => { p.onShare(); close(); }}>
-              {p.sharing ? t(lang, 'stopShare') : p.shareLocked ? t(lang, 'shareLockedLabel') : t(lang, 'share')}
-            </Button>
-          ) : null}
-          {compact ? (
-            <Button variant="secondary" icon={<IconUsers size={18} />} fullWidth data-testid="people-toggle" aria-pressed={p.panel === 'people'} onClick={() => { p.onPanel(p.panel === 'people' ? null : 'people'); close(); }}>
-              {t(lang, 'clPeopleTitle')}
-              {p.waiting ? ` (${p.waiting})` : ''}
-            </Button>
-          ) : null}
-          {compact && p.recording?.onToggle ? (
-            <Button
-              variant="secondary"
-              icon={<IconRecord size={18} />}
-              fullWidth
-              data-testid="record"
-              data-active={p.recording.mine ? '' : undefined}
-              aria-disabled={p.recording.busy || p.connecting || undefined}
-              onClick={() => {
-                if (p.recording?.busy || p.connecting) return;
-                close();
-                p.recording?.onToggle?.();
-              }}
-            >
-              {p.recording.mine ? t(lang, 'clRecStop') : t(lang, 'clRecStart')}
-            </Button>
-          ) : null}
-          {compact && !p.recording?.onToggle && p.recording?.onLocked ? (
-            <Button
-              variant="secondary"
-              icon={<IconLock size={18} />}
-              fullWidth
-              data-testid="record"
-              data-locked=""
-              aria-disabled={p.connecting || undefined}
-              onClick={() => {
-                if (p.connecting) return;
-                close();
-                p.recording?.onLocked?.();
-              }}
-            >
-              {`${t(lang, 'clRecStart')}: ${t(lang, 'lrLockedLabel')}`}
-            </Button>
-          ) : null}
           {compact ? <LayoutSwitch lang={lang} value={p.layout} onChange={(m) => p.onLayout(m)} name="dv-layout-m" /> : null}
           {compact && p.fallback ? <p className="dv-pop__note">{t(lang, hintKey(p.fallback))}</p> : null}
-          {p.activities || p.onBackground || p.pip ? (
-            // One two-column grid of the call's tools, so the menu stays short (owner request 2026-12-09).
+          {compact || p.activities || p.onBackground || p.pip ? (
+            // One two-column grid of the call's tools, so the menu stays short (owner request 2026-12-09). On phones the
+            // controls folded out of the bar (share, people, record) lead the same grid, in the same small size.
             <div className="dv-more__acts dv-more__grid">
+              {compact && p.canShare ? (
+                <Button variant="secondary" size="sm" icon={p.shareLocked && !p.sharing ? <IconLock size={18} /> : <IconScreenShare size={18} />} fullWidth data-testid="share" data-active={p.sharing ? '' : undefined} aria-disabled={p.connecting || undefined} onClick={() => { p.onShare(); close(); }}>
+                  {p.sharing ? t(lang, 'stopShare') : p.shareLocked ? t(lang, 'shareLockedLabel') : t(lang, 'share')}
+                </Button>
+              ) : null}
+              {compact ? (
+                <Button variant="secondary" size="sm" icon={<IconUsers size={18} />} fullWidth data-testid="people-toggle" aria-pressed={p.panel === 'people'} onClick={() => { p.onPanel(p.panel === 'people' ? null : 'people'); close(); }}>
+                  {t(lang, 'clPeopleTitle')}
+                  {p.waiting ? ` (${p.waiting})` : ''}
+                </Button>
+              ) : null}
+              {compact && p.recording?.onToggle ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<IconRecord size={18} />}
+                  fullWidth
+                  data-testid="record"
+                  data-active={p.recording.mine ? '' : undefined}
+                  aria-disabled={p.recording.busy || p.connecting || undefined}
+                  onClick={() => {
+                    if (p.recording?.busy || p.connecting) return;
+                    close();
+                    p.recording?.onToggle?.();
+                  }}
+                >
+                  {p.recording.mine ? t(lang, 'clRecStop') : t(lang, 'clRecStart')}
+                </Button>
+              ) : null}
+              {compact && !p.recording?.onToggle && p.recording?.onLocked ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<IconLock size={18} />}
+                  fullWidth
+                  data-testid="record"
+                  data-locked=""
+                  aria-disabled={p.connecting || undefined}
+                  onClick={() => {
+                    if (p.connecting) return;
+                    close();
+                    p.recording?.onLocked?.();
+                  }}
+                >
+                  {`${t(lang, 'clRecStart')}: ${t(lang, 'lrLockedLabel')}`}
+                </Button>
+              ) : null}
               {p.activities ? (
                 <>
                   <Button variant="secondary" size="sm" icon={<IconPoll size={18} />} fullWidth data-testid="polls-toggle" aria-pressed={p.panel === 'polls'} onClick={() => { p.onPanel(p.panel === 'polls' ? null : 'polls'); close(); }}>

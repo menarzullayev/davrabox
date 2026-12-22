@@ -70,6 +70,8 @@
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary']:is(:hover:not(:disabled), [aria-expanded='true']) { background: var(--glass-pressed); }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-active] { background: var(--accent-soft); }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-off] { background: var(--danger-soft); }
+/* Recording keeps its own look (recording.css): outlined in red, never the accent tint of a toggle that is on. */
+:root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='secondary'][data-testid='record'][data-active] { background: transparent; }
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { border-radius: var(--radius-lg); }
 /* Small tablets (icons only): at 3.25rem the eleven controls ran past a 640 px screen; a little narrower keeps all on screen. */
 @media (min-width: 640px) and (max-width: 959px) {
@@ -118,6 +120,20 @@
     background: var(--border-strong);
     opacity: 0.7;
   }
+}
+
+/* Phones held sideways (and other short screens): a bottom sheet left two lines for the messages. The panel stands at the
+   right edge instead, the full height, so the stage stays visible beside it and the list has room. */
+@media (max-width: 959px) and (max-height: 32.5rem) {
+  :root[data-style='liquid-glass'] .dv-drawer,
+  :root[data-style='liquid-glass'] .dv-drawer:focus-within:has(.dv-form :focus) {
+    inset: calc(env(safe-area-inset-top, 0rem) + var(--space-2)) calc(env(safe-area-inset-right, 0rem) + var(--space-2)) calc(env(safe-area-inset-bottom, 0rem) + var(--space-2) + var(--kb-inset, 0rem)) auto;
+    width: min(23.75rem, 58vw);
+    height: auto;
+    max-height: none;
+  }
+  :root[data-style='liquid-glass'] .dv-drawer__head { padding-top: var(--space-2); }
+  :root[data-style='liquid-glass'] .dv-drawer__head::before { display: none; }
 }
 
 /* Waiting-room requests and notices sit under the floating top bar. */

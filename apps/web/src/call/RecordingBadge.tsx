@@ -4,11 +4,15 @@ import type { IconProps } from '../ui';
 import { fmt } from './announcer';
 import './recording.css';
 
-/** A filled dot: the "record" mark. Decorative; the words next to it carry the meaning. */
+/**
+ * The "record" mark: a dot inside a ring, drawn like the other line icons (a lone filled dot read as a bullet or a status
+ * light in the control bar). Decorative; the words next to it carry the meaning.
+ */
 export function IconRecord({ size = 20 }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="6.5" fill="currentColor" />
+      <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.75" />
+      <circle cx="12" cy="12" r="4.25" fill="currentColor" />
     </svg>
   );
 }

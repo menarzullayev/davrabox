@@ -184,7 +184,13 @@
 :root[data-style='liquid-glass'] .dv-form { border-color: var(--glass-pressed); }
 :root[data-style='liquid-glass'] .dv-line__body { border-radius: var(--radius-lg); background: var(--glass-pressed); }
 :root[data-style='liquid-glass'] .dv-line.mine .dv-line__body { background: var(--accent-soft); }
-:root[data-style='liquid-glass'] .dv-connecting { background: transparent; }
+/* Connecting or reconnecting: the backdrop shows through, but the tiles behind are dimmed and blurred so the ring and its words
+   never sit on top of someone's name label. */
+:root[data-style='liquid-glass'] .dv-connecting {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+}
 
 /* ---- home, sign-in, landing, admin material -------------------------------------------------------------------- */
 :root[data-style='liquid-glass'] .hm-header,

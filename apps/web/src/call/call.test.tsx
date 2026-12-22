@@ -317,6 +317,24 @@ describe('ControlBar', () => {
     expect(screen.getByTestId('more').textContent).toContain('Speaker');
   });
 
+  it('on a narrow screen the controls folded into More lead its tool grid, in the grid size (2026-12-22 polish)', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /max-width: 559px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }));
+    // No activities, background or picture-in-picture: the grid still exists for share, people and record.
+    render(<ControlBar {...bar({ recording: { on: false, busy: false, onToggle: noop } })} />);
+    fireEvent.click(screen.getByTestId('more'));
+    const grid = document.querySelector('.dv-more__grid') as HTMLElement;
+    expect(grid).not.toBeNull();
+    const ids = Array.from(grid.querySelectorAll('[data-testid]')).map((b) => b.getAttribute('data-testid'));
+    expect(ids.slice(0, 3)).toEqual(['share', 'people-toggle', 'record']);
+    for (const id of ['share', 'people-toggle', 'record']) expect(within(grid).getByTestId(id).getAttribute('data-size')).toBe('sm');
+  });
+
+  it('on a wide screen More has no grid of its own when there is nothing to put in it', () => {
+    render(<ControlBar {...bar()} />);
+    fireEvent.click(screen.getByTestId('more'));
+    expect(document.querySelector('.dv-more__grid')).toBeNull();
+  });
+
   it('on a wide screen the More button carries no mode badge (the layout button already names it)', () => {
     render(<ControlBar {...bar()} />);
     expect(screen.getByTestId('more').querySelector('[data-testid=more-mode]')).toBeNull();
