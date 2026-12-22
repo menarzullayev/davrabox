@@ -1,0 +1,56 @@
+name: Backup restore drill
+
+# Proves that deploy/prod/backup (backup.sh + restore.sh) brings the production data back: seeds postgres + minio from the
+# production compose file, backs up to a throw-away "off-site" MinIO, wipes everything and restores (deploy/prod/backup/ci/drill.sh).
+# Runs on changes to the backup code, the compose file or the migrations, weekly (so a new image or provider change is
+# noticed), and on demand.
+on:
+  pull_request:
+    paths:
+      - "deploy/prod/backup/**"
+      - "deploy/prod/docker-compose.yml"
+      - "deploy/compose/initdb/**"
+      - "apps/api/migrations/**"
+      - ".github/workflows/backup.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/prod/backup/**"
+      - "deploy/prod/docker-compose.yml"
+      - "deploy/compose/initdb/**"
+      - "apps/api/migrations/**"
+      - ".github/workflows/backup.yml"
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Lint the scripts
+        run: shellcheck -x -S warning deploy/prod/backup/*.sh deploy/prod/backup/ci/*.sh
+      - name: Pull images (retry; registries fail now and then)
+        run: |
+          imgs="$(. deploy/prod/backup/common.sh; echo "$RESTIC_IMAGE $RCLONE_IMAGE")"
+          imgs="$imgs $(sed -n 's/^ *image: \(\(postgres\|cgr.dev\/chainguard\/minio\)[^ ]*\).*/\1/p' deploy/prod/docker-compose.yml)"
+          for img in $imgs; do
+            for n in 1 2 3 4 5 6; do docker pull -q "$img" && break; echo "pull of $img failed (attempt $n), retrying"; sleep $((n * 15)); done
+          done
+      - name: Restore drill
+        run: sudo -E bash deploy/prod/backup/ci/drill.sh
+      - name: Logs on failure
+        if: failure()
+        run: |
+          sudo docker ps -a
+          sudo docker logs davrabox-postgres-1 2>&1 | tail -50 || true
+          sudo cat /tmp/davrabox-drill/hook.log || true

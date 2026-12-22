@@ -1,6 +1,6 @@
 # 21:30 UTC = 02:30 in Tashkent, when nobody is in a meeting. A run missed while the host was off happens at the next boot.
 [Unit]
-Description=SamMeet daily backup
+Description=SamMeet nightly backup
 
 [Timer]
 OnCalendar=*-*-* 21:30:00 UTC
