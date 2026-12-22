@@ -111,8 +111,13 @@ offsite() { [[ "$OFFSITE_ENABLED" == true ]]; }
 
 do_init() {
   offsite || die "OFFSITE_ENABLED is not true"
-  if restic_run -- cat config >/dev/null 2>&1; then log "repository already exists: nothing to do"; return; fi
-  restic_run -- init
+  # init refuses at once when a repository is there (probing with another command would retry for minutes on a missing one).
+  local out
+  if ! out="$(restic_run -- init 2>&1)"; then
+    if grep -qiE 'already (exists|initialized)' <<<"$out"; then log "repository already exists: nothing to do"; return; fi
+    printf '%s\n' "$out" >&2; die "restic init failed"
+  fi
+  printf '%s\n' "$out" >&2
   log "repository created. Store RESTIC_PASSWORD outside this server now (docs/backup-restore.md, step 0)."
 }
 
