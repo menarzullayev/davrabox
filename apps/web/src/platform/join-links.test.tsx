@@ -59,7 +59,7 @@ describe('what a shell link does', () => {
     const go = vi.fn();
     const stay = vi.fn();
     render(<JoinLinkPrompt lang="en" code="12345678901" onConfirm={go} onDismiss={stay} />);
-    expect(screen.getByTestId('join-link-prompt').textContent).toContain('Join meeting 12345678901? You will leave this call.');
+    expect(screen.getByTestId('join-link-prompt').textContent).toContain('Join meeting 12345678901? You will leave this meeting.');
     expect(go).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Stay'));
     expect(stay).toHaveBeenCalledTimes(1);

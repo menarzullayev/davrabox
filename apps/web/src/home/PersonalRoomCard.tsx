@@ -203,7 +203,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
         title={tx(lang, 'prCopyPassTitle')}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setAskPass(false)}>
+            <Button variant="secondary" onClick={() => setAskPass(false)}>
               {t(lang, 'cancel')}
             </Button>
             <Button variant="primary" type="submit" form="pr-copy-pass-form" data-testid="pr-copy-pass-go">
@@ -224,7 +224,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
         title={tx(lang, 'prRegenTitle')}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setConfirmRegen(false)}>
+            <Button variant="secondary" onClick={() => setConfirmRegen(false)}>
               {t(lang, 'cancel')}
             </Button>
             <Button variant="danger" loading={busy} data-testid="pr-regenerate-confirm" onClick={() => void regenerate()}>
@@ -308,7 +308,7 @@ function RoomSettingsDialog({ lang, open, room, policy, onClose, onSave }: RoomS
       title={tx(lang, 'prEdit')}
       footer={
         <>
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
+          <Button variant="secondary" disabled={busy} onClick={onClose}>
             {t(lang, 'cancel')}
           </Button>
           <Button variant="primary" type="submit" form={FORM} loading={busy} data-testid="pr-save">

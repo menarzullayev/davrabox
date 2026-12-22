@@ -518,7 +518,7 @@ function HomeBody(props: HomeScreenProps) {
         footer={
           <>
             {/* Not "Cancel": next to "Cancel meeting" two cancels read as the same action. */}
-            <Button variant="ghost" disabled={cancelBusy} data-testid="cancel-keep" onClick={() => setCancelFor(null)}>
+            <Button variant="secondary" disabled={cancelBusy} data-testid="cancel-keep" onClick={() => setCancelFor(null)}>
               {tx(lang, 'tlKeep')}
             </Button>
             <Button

@@ -210,7 +210,7 @@ describe('roster grid', () => {
     await act(async () => fireEvent.change(input, { target: { files: [file] } }));
     const list = await screen.findByTestId('roster-import-errors');
     expect(within(list).getByText('row 3, column 7: no such shift type')).toBeTruthy();
-    expect(within(list).getByText('row 4, column 1: no such employee in this department')).toBeTruthy();
+    expect(within(list).getByText('row 4, column 1: no such employee in this group')).toBeTruthy();
     expect(screen.getByText(/nothing changed/)).toBeTruthy();
   });
 

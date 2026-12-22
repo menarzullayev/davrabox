@@ -3,9 +3,9 @@ import type { ProfileKey } from './i18n-profile';
 
 export const profileRu: Record<ProfileKey, string> = {
   shProfile: 'Профиль',
-  pfVisibility: 'Участники встреч (и гости) видят ваше имя и фото. Сотрудники вашей организации видят также должность и отдел. Email и телефон видят только администраторы организации.',
+  pfVisibility: 'Участники встреч (и гости) видят ваше имя и фото. Сотрудники вашей организации видят также должность и группу. Email и телефон видят только администраторы организации.',
   pfPrivacyLink: 'Политика конфиденциальности',
-  pfManagedName: 'Имя и email берутся из вашей учётной записи для входа.',
+  pfManagedName: 'Имя и email берутся из вашего аккаунта для входа.',
   pfPhoto: 'Фото',
   pfPhotoChange: 'Изменить фото',
   pfPhotoRemove: 'Убрать фото',
@@ -28,7 +28,7 @@ export const profileRu: Record<ProfileKey, string> = {
   pfPhotoFailed: 'Не удалось сохранить фото. Попробуйте ещё раз.',
   pfInfo: 'Личные данные',
   pfJobTitle: 'Должность',
-  pfDepartment: 'Отдел',
+  pfDepartment: 'Группа',
   pfNoDepartment: 'Не выбран',
   pfPhone: 'Телефон',
   pfPhoneHint: 'Необязательно. Другим участникам никогда не показывается.',

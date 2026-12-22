@@ -1,4 +1,4 @@
-import { Button, Combobox, DateTimePicker, Select, TextField } from '../ui';
+import { Alert, Button, Combobox, DateTimePicker, Select, TextField } from '../ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import type { AuditEntry, AuditFilters, ExportFormat } from './client';
@@ -155,7 +155,7 @@ export function Audit() {
           </div>
         </details>
       </form>
-      {formErr && <div className="field-error" role="alert">{formErr}</div>}
+      {formErr && <Alert tone="danger">{formErr}</Alert>}
 
       <div className="status-row" role="status" aria-live="polite">
         {verifyMsg && <span className={verifyMsg.ok ? 'ok' : 'bad'}>{verifyMsg.text}</span>}

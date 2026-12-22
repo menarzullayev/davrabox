@@ -9,7 +9,7 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attTabSchedules: 'Schedules',
   attTabAbsence: 'Absence types',
   attTabManagers: 'Managers',
-  attManagersLead: 'A department manager sees the attendance of the department\'s employees and approves their correction and absence requests.',
+  attManagersLead: 'A group manager sees the attendance of the group’s employees and approves their correction and absence requests.',
   attNoManagers: 'No manager assigned.',
   attPickManager: 'Choose a manager',
   attAddManager: 'Add manager',

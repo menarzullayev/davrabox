@@ -63,7 +63,7 @@
 // above already says "Or sign in with") and the full translated phrase ("Continue with Google") as its accessible name, so the
 // two buttons fit side by side; without script the stock icon stays.
 (function () {
-  var TEXT = { en: 'Continue with ', ru: 'Продолжить с ', uz: '' };
+  var TEXT = { en: 'Continue with ', ru: 'Продолжить через ', uz: '' };
   var SUFFIX = { en: '', ru: '', uz: ' bilan davom etish' };
   function init() {
     var links = document.querySelectorAll('#kc-social-providers a[id^="social-"]');
@@ -91,7 +91,7 @@
 (function () {
   var T = {
     uz: { ask: 'Hisobingiz yo‘qmi?', signup: 'Ro‘yxatdan o‘tish', hint: 'Shaxsiy hisob ochiladi. Tashkilot xodimlarini ularning administratori qo‘shadi.', home: 'Bosh sahifa' },
-    ru: { ask: 'Нет учётной записи?', signup: 'Зарегистрироваться', hint: 'Создаётся личная учётная запись. Сотрудников организации добавляет её администратор.', home: 'Главная' },
+    ru: { ask: 'Нет аккаунта?', signup: 'Зарегистрироваться', hint: 'Создаётся личный аккаунт. Сотрудников организации добавляет её администратор.', home: 'Главная' },
     en: { ask: 'No account yet?', signup: 'Sign up', hint: 'This creates a personal account. Employees of an organisation are added by its administrator.', home: 'Home page' }
   };
   function init() {

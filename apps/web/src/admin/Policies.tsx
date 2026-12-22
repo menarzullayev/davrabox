@@ -132,10 +132,8 @@ export function Policies({ part, onDirty }: { part?: 'security' | 'appearance'; 
               min={MIN_PARTICIPANTS}
               max={MAX_PARTICIPANTS}
               value={form.max}
-              aria-invalid={fieldErr ? true : undefined}
-              aria-describedby={fieldErr ? 'max-err' : undefined}
+              error={fieldErr ?? undefined}
               onChange={(e) => edit({ max: e.target.value })} />
-            {fieldErr && <div id="max-err" className="field-error" role="alert">{fieldErr}</div>}
           </div>}
           {part !== 'security' && <div className="pol-col">
             <fieldset className="checks adm-styles">

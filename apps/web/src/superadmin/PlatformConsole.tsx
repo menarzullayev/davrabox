@@ -7,6 +7,7 @@ import { api, type NewPlatformOrg, type PlatformOrg } from '../api';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { fmt } from '../admin/helpers';
+import { dateText } from '../ui/dates';
 import './platform.css';
 import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, Spinner, Stack, TextField, useToast } from '../ui';
 
@@ -48,7 +49,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: async () => (await api.platformOrgs(await getToken())).items, retry: false });
-  const date = (iso: string) => new Date(iso).toLocaleDateString(lang === 'en' ? 'en-GB' : lang === 'ru' ? 'ru-RU' : 'uz-UZ');
+  const date = (iso: string) => dateText(lang, new Date(iso));
 
   return (
     <main className="sa" id="main" tabIndex={-1} data-testid="platform-console">

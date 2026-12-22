@@ -72,8 +72,8 @@ const toItem = (r: InviteRow): InvitationItem => ({ id: r.id, email: r.email, cr
 
 const MAIL: Record<Lang, (org: string, who: string, link: string) => { subject: string; text: string }> = {
   uz: (org, who, link) => ({
-    subject: `${org} sizni SamMeet'ga taklif qildi`,
-    text: `Salom!\n\n${who} sizni "${org}" tashkilotiga SamMeet'da qo'shilishga taklif qildi.\nQo'shilish uchun havolani oching va ism hamda parolingizni kiriting:\n${link}\n\nHavola ${INVITE_DAYS} kun amal qiladi va faqat bir marta ishlaydi. Xat sizga tegishli bo'lmasa, uni e'tiborsiz qoldiring.`,
+    subject: `${org} sizni SamMeet’ga taklif qildi`,
+    text: `Salom!\n\n${who} sizni «${org}» tashkilotiga SamMeet’da qo‘shilishga taklif qildi.\nQo‘shilish uchun havolani oching va ism hamda parolingizni kiriting:\n${link}\n\nHavola ${INVITE_DAYS} kun amal qiladi va faqat bir marta ishlaydi. Xat sizga tegishli bo‘lmasa, unga e’tibor bermang.`,
   }),
   ru: (org, who, link) => ({
     subject: `${org} приглашает вас в SamMeet`,

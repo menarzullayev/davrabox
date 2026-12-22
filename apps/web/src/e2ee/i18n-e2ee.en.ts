@@ -26,12 +26,12 @@ export const e2eeEn: Record<keyof typeof e2eeUz, string> = {
   e2eeLinkClose: 'Done',
   e2eeGateTitle: 'This meeting is encrypted',
   e2eeGateBody:
-    'You need the full link with the key to enter. Without it video and audio cannot be decrypted, so we did not connect. Ask the organiser for the full link and paste it below.',
+    'You need the full link with the key to enter. Without it video and audio cannot be decrypted, so we did not connect. Ask the host for the full link and paste it below.',
   e2eeGateLabel: 'Full link or key',
   e2eeGateSubmit: 'Use this key and join',
   e2eeGateInvalid: 'No valid key was found in that text. The link must contain k=… after the # sign.',
   e2eeGateLeave: 'Leave',
   e2eeUnsupported: 'Your browser does not support encrypted meetings. Use a current version of Chrome, Edge, Firefox or Safari.',
-  e2eeWrongKey: 'Some participants’ video and audio could not be decrypted. The key may be wrong or out of date: ask the organiser for a new link.',
+  e2eeWrongKey: 'Some participants’ video and audio could not be decrypted. The key may be wrong or out of date: ask the host for a new link.',
   e2eeNoFiles: 'File sharing is turned off in an encrypted meeting: files would pass through the server.',
 };

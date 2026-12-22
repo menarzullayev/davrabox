@@ -9,7 +9,7 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attTabSchedules: 'Графики',
   attTabAbsence: 'Виды отсутствия',
   attTabManagers: 'Руководители',
-  attManagersLead: 'Руководитель отдела видит посещаемость сотрудников отдела и одобряет их запросы на исправление и отсутствие.',
+  attManagersLead: 'Руководитель группы видит посещаемость сотрудников группы и одобряет их запросы на исправление и отсутствие.',
   attNoManagers: 'Руководитель не назначен.',
   attPickManager: 'Выберите руководителя',
   attAddManager: 'Добавить руководителя',

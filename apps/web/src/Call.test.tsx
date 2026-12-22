@@ -179,10 +179,10 @@ describe('Call and the Android Back button', () => {
     await flush();
     await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
     expect(back()).toBe(true);
-    expect(screen.getByRole('dialog', { name: 'Leave the call?' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Leave the meeting?' })).toBeTruthy();
     expect(onLeave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('leave-stay'));
-    expect(screen.queryByRole('dialog', { name: 'Leave the call?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Leave the meeting?' })).toBeNull();
     expect(onLeave).not.toHaveBeenCalled();
     expect(back()).toBe(true);
     fireEvent.click(screen.getByTestId('leave-confirm'));
@@ -195,7 +195,7 @@ describe('Call and the Android Back button', () => {
     await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
     fireEvent.click(screen.getByTestId('leave'));
     expect(onLeave).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'Leave the call?' }).textContent).toContain('end the meeting for everyone');
+    expect(screen.getByRole('dialog', { name: 'Leave the meeting?' }).textContent).toContain('end the meeting for everyone');
     fireEvent.click(screen.getByTestId('end-for-all'));
     const { api } = await import('./api');
     await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
@@ -210,9 +210,9 @@ describe('Call and the Android Back button', () => {
     expect(screen.queryByTestId('chat-panel')).not.toBeNull();
     expect(back()).toBe(true);
     expect(screen.queryByTestId('chat-panel')).toBeNull();
-    expect(screen.queryByRole('dialog', { name: 'Leave the call?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Leave the meeting?' })).toBeNull();
     expect(back()).toBe(true);
-    expect(screen.getByRole('dialog', { name: 'Leave the call?' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Leave the meeting?' })).toBeTruthy();
     expect(onLeave).not.toHaveBeenCalled();
   });
 
@@ -224,7 +224,7 @@ describe('Call and the Android Back button', () => {
     expect(screen.queryByTestId('noise')).not.toBeNull();
     expect(back()).toBe(true);
     expect(screen.queryByTestId('noise')).toBeNull();
-    expect(screen.queryByRole('dialog', { name: 'Leave the call?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Leave the meeting?' })).toBeNull();
   });
 });
 

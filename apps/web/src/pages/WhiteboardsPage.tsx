@@ -209,7 +209,7 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
         title={tx(lang, naming?.mode === 'rename' ? 'bdRename' : 'bdNew')}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setNaming(null)}>
+            <Button variant="secondary" onClick={() => setNaming(null)}>
               {t(lang, 'cancel')}
             </Button>
             <Button variant="primary" type="submit" form="bd-name-form" data-testid="bd-name-save">

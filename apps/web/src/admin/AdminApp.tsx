@@ -6,7 +6,7 @@ import { adminPath, parseAppRoute } from '../routes';
 import type { User } from 'oidc-client-ts';
 import { freshToken } from '../auth';
 import { t, type Lang } from '../i18n';
-import { Avatar, Button, Select, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLayoutRing, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, IconUsers, Logo } from '../ui';
+import { Avatar, Button, ButtonLink, Select, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLayoutRing, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, IconUsers, Logo } from '../ui';
 import { AssistantLog } from './AssistantLog';
 import { Attendance } from './Attendance';
 import { Audit } from './Audit';
@@ -132,10 +132,9 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected, 
         <h1 className="adm-badge">{t(lang, 'admTitle')}</h1>
       </div>
       <div className="adm-top__right">
-        <a href="/" className="adm-back">
-          <IconChevronLeft size={16} />
+        <ButtonLink href="/" variant="ghost" size="sm" icon={<IconChevronLeft size={16} />}>
           {t(lang, 'admBack')}
-        </a>
+        </ButtonLink>
         {langPicker}
         <span className="adm-who">
           <Avatar name={who || '?'} id={user.profile.sub} size={28} decorative />

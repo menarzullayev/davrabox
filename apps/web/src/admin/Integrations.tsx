@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '../i18n';
-import { Badge, Button, TextField, Checkbox, Select } from '../ui';
+import { Alert, Badge, Button, TextField, Checkbox, Select } from '../ui';
 import type { ApiKeyItem, DeliveryItem, WebhookItem } from './client';
 import { formatTimestamp, mergePage, type PagedState } from './helpers';
 import {
@@ -35,7 +35,7 @@ function SecretDialog({ title, secret, onDone }: { title: string; secret: string
   };
   return (
     <Modal title={title} onClose={onDone} escape={copied}>
-      <div className="warn" role="alert">{t(lang, 'admIntSecretWarn')}</div>
+      <Alert tone="warning">{t(lang, 'admIntSecretWarn')}</Alert>
       <div className="row">
         <input ref={field} readOnly aria-label={title} data-testid="int-secret" value={secret} className="code pw" autoComplete="off" spellCheck={false} onFocus={(e) => e.currentTarget.select()} />
         <Button type="button" onClick={() => void copy()}>{t(lang, 'admIntSecretCopy')}</Button>

@@ -106,7 +106,7 @@ describe('Plan & Limits panel', () => {
   it('shows days left and the trial limits for a trial organization', () => {
     render(<HomeScreen {...props({ trial: trial(), isAdmin: true })} />);
     const panel = screen.getByTestId('plan-panel');
-    expect(within(panel).getByRole('heading', { level: 2 }).textContent).toBe('Plan & Limits');
+    expect(within(panel).getByRole('heading', { level: 2 }).textContent).toBe('Plan and limits');
     expect(within(panel).getByText('Free trial')).toBeTruthy();
     expect(within(screen.getByTestId('plan-days')).getByText('4')).toBeTruthy();
     expect(within(screen.getByTestId('plan-participants')).getByText('10')).toBeTruthy();

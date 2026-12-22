@@ -3,7 +3,7 @@ import type { admAsUz } from './i18n-assistant-admin';
 
 export const admAsEn: Record<keyof typeof admAsUz, string> = {
   admAssistant: 'Assistant conversations',
-  admAsLead: 'Questions asked to the public help assistant. Deleted automatically after 30 days; phone numbers, e-mail addresses and card numbers were masked before storing. Only the platform owner sees this.',
+  admAsLead: 'Questions asked to the public help assistant. Deleted automatically after 30 days; phone numbers, email addresses and card numbers were masked before storing. Only the platform owner sees this.',
   admAsToday: 'Today (UTC)',
   admAsLlm: 'Language model',
   admAsLlmNone: 'none (FAQ only)',

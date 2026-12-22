@@ -31,7 +31,7 @@ async function wrap<T>(res: Response, p: Promise<T>): Promise<T> {
 }
 
 function attach(res: Response, userId: string): void {
-  res.setHeader('Content-Disposition', `attachment; filename="davrabox-export-${userId}.json"`);
+  res.setHeader('Content-Disposition', `attachment; filename="sammeet-export-${userId}.json"`);
 }
 
 /** The signed-in person's own rights. Any member. */

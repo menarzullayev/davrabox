@@ -29,7 +29,7 @@ export const empUz = {
   empRole: 'Rol',
   empDepartment: 'Guruh',
   empPhotos: 'Yuz rasmlari',
-  empPhotosHint: 'Bir yoki bir nechta aniq, yorug‘ rasm (JPEG yoki PNG, har biri 5 MB gacha, ko‘pi bilan 5 ta). Kirishda yuz shu rasmlar bilan solishtiriladi.',
+  empPhotosHint: 'Bir yoki bir nechta aniq, yorug‘ rasm (JPEG yoki PNG, har biri 5 MB gacha, ko‘pi bilan 5 ta). Belgilashda yuz shu rasmlar bilan solishtiriladi.',
   empPhotosReplaceHint: 'Yangi rasmlar qo‘shsangiz, eski rasmlarning hammasi ular bilan almashtiriladi.',
   empPhotoFile: 'Fayldan tanlash',
   empCamera: 'Kamerani yoqish',

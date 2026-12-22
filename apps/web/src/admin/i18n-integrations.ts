@@ -19,7 +19,7 @@ export const integrationsUz = {
   admIntSecretKeyTitle: 'Yangi API kalit',
   admIntSecretHookTitle: 'Webhook imzo siri',
   admIntSecretWarn: 'Bu qiymat faqat BIR MARTA ko‘rsatiladi. Hozir nusxa oling va xavfsiz joyda saqlang. Dialog yopilgach uni qayta ko‘rib bo‘lmaydi.',
-  admIntSecretCopy: 'Nusxa olish',
+  admIntSecretCopy: 'Nusxalash',
   admIntSecretDone: 'Nusxa oldim, yopish',
   admIntScopeMeetingsRead: 'Uchrashuvlarni o‘qish',
   admIntScopeMeetingsWrite: 'Uchrashuvlarni yaratish va o‘chirish',

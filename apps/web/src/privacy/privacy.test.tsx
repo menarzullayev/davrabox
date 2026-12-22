@@ -220,7 +220,7 @@ describe('Privacy section of the admin console', () => {
     const dialog = await screen.findByRole('dialog');
     const go = within(dialog).getByRole('button', { name: dictionaries.en.admPrivEraseGo }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
-    const input = within(dialog).getByLabelText(/type the e-mail address/i);
+    const input = within(dialog).getByLabelText(/type the email address/i);
     fireEvent.change(input, { target: { value: 'ann@example' } });
     expect(go.disabled).toBe(true);
     fireEvent.click(go);
@@ -244,7 +244,7 @@ describe('Privacy section of the admin console', () => {
     setup({ eraseUser });
     fireEvent.click(await screen.findByRole('button', { name: /Erase: ann@example.com/ }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText(/type the e-mail address/i), { target: { value: 'ann@example.com' } });
+    fireEvent.change(within(dialog).getByLabelText(/type the email address/i), { target: { value: 'ann@example.com' } });
     fireEvent.click(within(dialog).getByRole('button', { name: dictionaries.en.admPrivEraseGo }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe(dictionaries.en.admPrivErrConflict);
     expect(screen.queryByRole('dialog')).toBeTruthy();

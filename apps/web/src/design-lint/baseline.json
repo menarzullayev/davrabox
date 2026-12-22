@@ -2,7 +2,7 @@
  "admin/admin.css": {
   "colours": 0,
   "offBreakpoints": 2,
-  "literalPx": 27,
+  "literalPx": 24,
   "rawControls": 0,
   "adHocActions": 0
  },
@@ -11,13 +11,13 @@
   "offBreakpoints": 0,
   "literalPx": 0,
   "rawControls": 0,
-  "adHocActions": 18
+  "adHocActions": 16
  },
  "admin/Departments.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 1,
+  "rawControls": 0,
   "adHocActions": 3
  },
  "admin/Encryption.tsx": {
@@ -55,19 +55,12 @@
   "rawControls": 1,
   "adHocActions": 1
  },
- "admin/ui.tsx": {
-  "colours": 0,
-  "offBreakpoints": 0,
-  "literalPx": 0,
-  "rawControls": 0,
-  "adHocActions": 1
- },
  "admin/Users.tsx": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 0,
-  "rawControls": 2,
-  "adHocActions": 4
+  "rawControls": 1,
+  "adHocActions": 2
  },
  "calendar/calendar.css": {
   "colours": 0,
@@ -247,7 +240,7 @@
  "ui/ui.css": {
   "colours": 1,
   "offBreakpoints": 0,
-  "literalPx": 97,
+  "literalPx": 95,
   "rawControls": 0,
   "adHocActions": 0
  }

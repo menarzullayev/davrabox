@@ -164,7 +164,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
       title={tx(lang, schedule ? 'schedTitle' : 'hNewTitle')}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t(lang, 'cancel')}
           </Button>
           {schedule ? (
