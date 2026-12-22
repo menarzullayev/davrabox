@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Alert, Button, DateTimePicker, Dialog, Switch, TextField } from '../ui';
+import { Alert, Button, DateTimePicker, Dialog, Switch, TextField, toLocalValue } from '../ui';
 import { t, type Lang } from '../i18n';
 import type { MeetingEdit } from '../api';
 import type { TimelineMeeting } from './logic';
@@ -142,6 +142,7 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired
             label={tx(lang, 'schedWhen')}
             error={whenBad ? tx(lang, 'schedPast') : undefined}
             required
+            min={toLocalValue(new Date())}
             value={when}
             data-testid="edit-when"
             onChange={(e) => {

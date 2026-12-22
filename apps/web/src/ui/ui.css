@@ -230,8 +230,11 @@
     cursor: pointer;
   }
   .dx-dtp__day { width: 100%; }
-  .dx-dtp__day:hover,
-  .dx-dtp__cell:hover { background: var(--surface-3); }
+  .dx-dtp__day:hover:not(:disabled),
+  .dx-dtp__cell:hover:not(:disabled) { background: var(--surface-3); }
+  /* Before the earliest allowed value (min): no past times for a new meeting. */
+  .dx-dtp__day:disabled,
+  .dx-dtp__cell:disabled { color: var(--text-muted); opacity: 0.45; cursor: not-allowed; text-decoration: line-through; }
   .dx-dtp__day[aria-current='date'] { border-color: var(--border-strong); }
   .dx-dtp__day[aria-pressed='true'],
   .dx-dtp__cell[aria-pressed='true'] { background: var(--accent); color: var(--text-on-accent); font-weight: var(--weight-medium); }

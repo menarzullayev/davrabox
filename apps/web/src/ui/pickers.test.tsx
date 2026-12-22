@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Combobox } from './Combobox';
-import { DateTimePicker, formatDateTime, monthGrid, parseDateTime } from './DateTimePicker';
+import { DateTimePicker, clampToMin, formatDateTime, monthGrid, parseDateTime, toLocalValue } from './DateTimePicker';
 import { setDateTime } from './testing';
 
 afterEach(() => {
@@ -146,5 +146,73 @@ describe('Combobox', () => {
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(input.value).toBe('u');
+  });
+});
+
+describe('DateTimePicker min (no past times for a new meeting)', () => {
+  function MinDt({ initial, min }: { initial: string; min: string }) {
+    const [v, setV] = useState(initial);
+    return <DateTimePicker label="Start" lang="en" required min={min} value={v} onChange={(e) => setV(e.target.value)} data-testid="dt" />;
+  }
+  const cell = (attr: string) => document.querySelector<HTMLButtonElement>(`[${attr}]`)!;
+
+  it('clampToMin moves an earlier value up to the minimum and leaves a later one alone', () => {
+    const min = parseDateTime('2026-12-22T10:07')!;
+    expect(clampToMin(parseDateTime('2026-12-22T09:30')!, min)).toEqual(min);
+    expect(clampToMin(parseDateTime('2026-12-21T23:55')!, min)).toEqual(min);
+    expect(clampToMin(parseDateTime('2026-12-22T10:10')!, min)).toEqual(parseDateTime('2026-12-22T10:10'));
+    expect(clampToMin(parseDateTime('2026-12-22T09:30')!, null)).toEqual(parseDateTime('2026-12-22T09:30'));
+  });
+
+  it('disables days before the minimum and the previous-month button', () => {
+    render(<MinDt initial="2026-12-22T10:30" min="2026-12-22T10:07" />);
+    fireEvent.click(screen.getByTestId('dt'));
+    expect(cell('data-day="21"').disabled).toBe(true);
+    expect(cell('data-day="22"').disabled).toBe(false);
+    expect(cell('data-day="23"').disabled).toBe(false);
+    expect((screen.getByTestId('dt-prev') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('dt-next'));
+    expect(cell('data-day="1"').disabled).toBe(false);
+    expect((screen.getByTestId('dt-prev') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('on the minimum day disables earlier hours and minutes; a later day enables them all', () => {
+    render(<MinDt initial="2026-12-22T10:30" min="2026-12-22T10:07" />);
+    fireEvent.click(screen.getByTestId('dt'));
+    expect(cell('data-hour="9"').disabled).toBe(true);
+    expect(cell('data-hour="10"').disabled).toBe(false);
+    fireEvent.click(cell('data-hour="10"'));
+    expect(cell('data-minute="5"').disabled).toBe(true);
+    expect(cell('data-minute="10"').disabled).toBe(false);
+    fireEvent.click(cell('data-day="23"'));
+    expect(screen.getByTestId('dt').getAttribute('data-value')).toBe('2026-12-23T10:30');
+    expect(cell('data-hour="0"').disabled).toBe(false);
+    expect(cell('data-minute="0"').disabled).toBe(false);
+  });
+
+  it('a pick that would land before the minimum moves to it', () => {
+    render(<MinDt initial="2026-12-23T08:00" min="2026-12-22T10:07" />);
+    fireEvent.click(screen.getByTestId('dt'));
+    fireEvent.click(cell('data-day="22"')); // 22nd at 08:00 is in the past
+    expect(screen.getByTestId('dt').getAttribute('data-value')).toBe('2026-12-22T10:07');
+  });
+
+  it('arrow keys stop at the minimum day', () => {
+    render(<MinDt initial="2026-12-22T11:00" min="2026-12-22T10:07" />);
+    fireEvent.click(screen.getByTestId('dt'));
+    fireEvent.keyDown(screen.getByRole('grid'), { key: 'ArrowUp' });
+    expect(document.activeElement?.getAttribute('data-day')).toBe('22');
+  });
+
+  it('toLocalValue reads the moment on the device clock: Asia/Tashkent is UTC+5', () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'Asia/Tashkent';
+    try {
+      expect(toLocalValue(new Date('2026-12-22T04:07:30Z'))).toBe('2026-12-22T09:07');
+      expect(toLocalValue(new Date('2026-12-22T19:30:00Z'))).toBe('2026-12-23T00:30'); // past midnight in Tashkent, not in UTC
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
   });
 });
