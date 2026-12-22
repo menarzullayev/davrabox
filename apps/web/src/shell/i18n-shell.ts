@@ -147,6 +147,7 @@ export const shellUz = {
   bdSaveFailed: 'Saqlab bo‘lmadi: qurilmada joy yetarli emas.',
   bdExportPng: 'PNG',
   bdExportSvg: 'SVG',
+  bdExportFailed: 'Doskani rasm sifatida saqlab bo‘lmadi. Qayta urinib ko‘ring.',
   bdUpdated: 'O‘zgartirilgan: {when}',
   bdLoading: 'Doska yuklanmoqda…',
 
