@@ -3,7 +3,7 @@
 // wide screen a card at the top of home. Members who are not attendance employees never mount it (HomeScreen checks the HR
 // access), and the server's `prompt` decides whether there is anything to ask (null on a day off, after check-out, outside the
 // check-in window).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t, type Lang } from '../i18n';
 import { isCapacitorShell } from '../platform/capacitor';
@@ -82,8 +82,9 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
   const heading = useRef<HTMLHeadingElement>(null);
   const screen = layout === 'screen';
 
-  // The full screen takes the focus and stops the page behind it from scrolling.
-  useEffect(() => {
+  // The full screen takes the focus and stops the page behind it from scrolling. A layout effect: both happen in the commit
+  // that shows the screen, so the page never scrolls (or keeps the focus) for a frame under it.
+  useLayoutEffect(() => {
     if (!screen) return;
     heading.current?.focus();
     const prev = document.body.style.overflow;
