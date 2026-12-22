@@ -123,3 +123,12 @@ export function dayStatus(events: DayEvent[], schedule: { own?: ScheduleDef | nu
   if (!lastOut) return { ...r, state: 'unclosed' };
   return { ...r, state: late > 0 ? 'late' : early > 0 ? 'left_early' : 'present' };
 }
+
+/**
+ * Whether the person already worked for the organization on a local date: on or after their hire date ("YYYY-MM-DD"). No hire
+ * date (null) = not known, every day counts (the behaviour before hire dates existed). Days before it are "not employed yet":
+ * never absent, never expected, never counted.
+ */
+export function employedOn(hiredOn: string | null | undefined, date: string): boolean {
+  return !hiredOn || date >= hiredOn;
+}

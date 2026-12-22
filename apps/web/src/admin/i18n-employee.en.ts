@@ -29,6 +29,8 @@ export const empEn: Record<EmpKey, string> = {
   empMustChange: 'Ask to change the password at first sign-in',
   empRole: 'Role',
   empDepartment: 'Department',
+  empHiredOn: 'Start date',
+  empHiredOnHint: 'Days before this date are not counted in the timesheet and never marked absent.',
   empPhotos: 'Face photos',
   empPhotosHint: 'One or more clear, well-lit photos (JPEG or PNG, up to 5 MB each, at most 5). The face is compared with them at check-in.',
   empPhotosReplaceHint: 'If you add new photos, they replace all the current ones.',

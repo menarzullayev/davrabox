@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import { loadEmployeeDays, nextDate, type EmpRef } from './hr.service.js';
-import { localDayRange, localTime } from './schedule.js';
+import { employedOn, localDayRange, localTime } from './schedule.js';
 import { planDayStatus } from './shifts.js';
 
 /** Advisory-lock key: one API instance looks for unclosed days at a time. */
@@ -57,11 +57,12 @@ export class UnclosedDaysJob {
   private async sweep(orgId: string, day: string, now: Date): Promise<number> {
     const fresh = await withTenant(this.pool, orgId, async (c) => {
       const emps: EmpRef[] = (await c.query(
-        `SELECT e.id, e.user_id, e.display_name AS name, e.department_id, e.schedule_id FROM attendance_employees e JOIN users u ON u.id = e.user_id WHERE e.active AND NOT u.disabled`,
-      )).rows.map((r) => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id }));
+        `SELECT e.id, e.user_id, e.display_name AS name, e.department_id, e.schedule_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on FROM attendance_employees e JOIN users u ON u.id = e.user_id WHERE e.active AND NOT u.disabled`,
+      )).rows.map((r) => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id, hiredOn: r.hired_on }));
       const data = await loadEmployeeDays(c, emps, day, nextDate(day)); // events run into the next morning, for night shifts
       const out: string[] = [];
       for (const e of emps) {
+        if (!employedOn(e.hiredOn, day)) continue;
         const d = data.get(e.id)!;
         const ctx = d.ctx(day);
         const sum = planDayStatus(d.events, ctx);

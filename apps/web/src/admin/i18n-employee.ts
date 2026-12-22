@@ -28,6 +28,8 @@ export const empUz = {
   empMustChange: 'Birinchi kirishda parolni almashtirishni so‘rash',
   empRole: 'Rol',
   empDepartment: 'Bo‘lim',
+  empHiredOn: 'Ishga kirgan sana',
+  empHiredOnHint: 'Shu kundan oldingi kunlar tabelda hisoblanmaydi va kelmagan deb belgilanmaydi.',
   empPhotos: 'Yuz rasmlari',
   empPhotosHint: 'Bir yoki bir nechta aniq, yorug‘ rasm (JPEG yoki PNG, har biri 5 MB gacha, ko‘pi bilan 5 ta). Davomatdan o‘tishda yuz shu rasmlar bilan solishtiriladi.',
   empPhotosReplaceHint: 'Yangi rasmlar qo‘shsangiz, eski rasmlarning hammasi ular bilan almashtiriladi.',

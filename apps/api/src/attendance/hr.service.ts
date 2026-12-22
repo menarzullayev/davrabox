@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
-import { localDayRange, localTime, type DayEvent, type DayState, type ScheduleDef } from './schedule.js';
+import { employedOn, localDayRange, localTime, type DayEvent, type DayState, type ScheduleDef } from './schedule.js';
 import { planDayStatus, type PlanCtx } from './shifts.js';
 import { loadPlans } from './shifts.store.js';
 import { deductForApproval, pendingWarnings } from './balances.store.js';
@@ -22,9 +22,11 @@ export interface EmpRef {
   name: string;
   departmentId: string | null;
   scheduleId: string | null;
+  /** "YYYY-MM-DD" or null (not known): the days before it are not counted (employedOn). */
+  hiredOn?: string | null;
 }
-const toEmp = (r: Row): EmpRef => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id });
-const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id
+const toEmp = (r: Row): EmpRef => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id, hiredOn: r.hired_on ?? null });
+const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on
   FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id`;
 
 export interface DayData {
@@ -145,6 +147,7 @@ export class HrService {
       const days = [];
       for (let d = first; d < end; d = nextDate(d)) {
         if (d > today) break;
+        if (!employedOn(emp.hiredOn, d)) continue; // not employed yet: no day to show
         const sum = planDayStatus(data.events, data.ctx(d));
         const abs = data.absences.find((x) => covers(x, d));
         // The day is not over: a check-in without a check-out is "in progress", not yet "unclosed".
@@ -319,6 +322,7 @@ export class HrService {
       for (const e of emps) {
         const d = data.get(e.id)!;
         if (f.zoneId && !d.events.some((x) => x.zoneId === f.zoneId)) continue; // a zone filter keeps the people who checked in at that zone
+        if (!employedOn(e.hiredOn, date)) continue; // starts later: not expected, never absent
         const ctx = d.ctx(date);
         const sum = planDayStatus(d.events, ctx);
         const plan = ctx.plan;

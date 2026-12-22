@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { LoadingState, ActionBar, Button, Checkbox, FileField, IconButton, IconTrash, Select, TextField } from '../ui';
+import { LoadingState, ActionBar, Button, Checkbox, DateTimePicker, FileField, IconButton, IconTrash, Select, TextField } from '../ui';
 import { ApiError } from '../http';
 import type { AdminUser, Department, EmployeeDetails, Role } from './client';
 import { CONSENT_VERSION } from './Attendance';
-import { acceptablePhoto, employeeError, generatePassword, MAX_PHOTOS, validateEmployee, type EmployeeField, type EmployeeValues, type FieldErrors } from './employee-helpers';
+import { acceptablePhoto, attendanceToday, employeeError, generatePassword, MAX_PHOTOS, validateEmployee, type EmployeeField, type EmployeeValues, type FieldErrors } from './employee-helpers';
 import { ErrorBox, Modal, Status, tf, useAdmin } from './ui';
 
 // "Xodim qo'shish" (owner decision 2026-12-22): one form for name, login, password (chosen by the admin), optional e-mail, group,
@@ -87,6 +87,8 @@ export function EmployeeDialog({
   const [v, setV] = useState<EmployeeValues>({ firstName: '', lastName: '', login: '', email: '', password: '', consent: false });
   const [role, setRole] = useState<Role>('member');
   const [dept, setDept] = useState('');
+  // The start date: today for a new employee; an existing one keeps what is stored ('' = not known).
+  const [hiredOn, setHiredOn] = useState(mode === 'create' ? attendanceToday() : '');
   const [mustChange, setMustChange] = useState(false);
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [current, setCurrent] = useState<EmployeeDetails | null>(null);
@@ -108,6 +110,7 @@ export function EmployeeDialog({
         if (!live) return;
         setCurrent(d);
         setV((x) => ({ ...x, firstName: d.firstName, lastName: d.lastName, login: d.login ?? '', email: d.email ?? '' }));
+        setHiredOn(d.hiredOn ?? '');
       })
       .catch((e) => live && setErr(employeeMessage(e)))
       .finally(() => live && setLoading(false));
@@ -175,12 +178,14 @@ export function EmployeeDialog({
       f.append('password', v.password);
       f.append('role', role);
       if (dept) f.append('departmentId', dept);
+      if (hiredOn) f.append('hiredOn', hiredOn);
       f.append('mustChangePassword', String(mustChange));
     } else if (current) {
       if (trimmed.firstName !== current.firstName) f.append('firstName', trimmed.firstName);
       if (trimmed.lastName !== current.lastName) f.append('lastName', trimmed.lastName);
       if (trimmed.login !== (current.login ?? '')) f.append('login', trimmed.login);
       if (trimmed.email !== (current.email ?? '')) f.append('email', trimmed.email);
+      if (hiredOn !== (current.hiredOn ?? '')) f.append('hiredOn', hiredOn);
       if (v.password) {
         f.append('password', v.password);
         f.append('mustChangePassword', String(mustChange));
@@ -276,6 +281,9 @@ export function EmployeeDialog({
               </ActionBar>
               <Status text={copied ? t(lang, 'empCopied') : ''} />
               {(mode === 'create' || v.password) && <Checkbox label={t(lang, 'empMustChange')} checked={mustChange} onChange={(e) => setMustChange(e.target.checked)} data-testid="emp-must-change" />}
+            </div>
+            <div className="emp-grid">
+              <DateTimePicker mode="date" lang={lang} label={t(lang, 'empHiredOn')} hint={t(lang, 'empHiredOnHint')} value={hiredOn} onChange={(e) => setHiredOn(e.target.value)} data-testid="emp-hired-on" />
             </div>
             {mode === 'create' && (
               <div className="emp-grid">

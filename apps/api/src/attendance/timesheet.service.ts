@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
-import { localDayRange, localTime, type DayEvent, type DayState } from './schedule.js';
+import { employedOn, localDayRange, localTime, type DayEvent, type DayState } from './schedule.js';
 import { planDayStatus } from './shifts.js';
 import { dayHours } from './timesheet.hours.js';
 import { loadPlans } from './shifts.store.js';
@@ -115,12 +115,14 @@ const CODE: Record<DayState, string> = { present: 'P', late: 'L', left_early: 'E
 
 /**
  * One grid cell: an approved absence's type code on a day that would be absent, the state's code otherwise. A working day still
- * ahead (after `today`, the attendance zone's date) with no arrival is not an absence yet: an empty cell, not counted.
+ * ahead (after `today`, the attendance zone's date) with no arrival is not an absence yet, and a day before the hire date is not
+ * a working day of this person at all: both are an empty cell, not counted (`counted` false: no hours, no late minutes either).
  */
-export function dayCell(state: DayState, date: string, today: string, absence: string | undefined): { code: string; absent: boolean; leave: boolean } {
-  if (state === 'absent' && absence) return { code: absence, absent: false, leave: true };
-  if (state === 'absent' && date > today) return { code: '', absent: false, leave: false };
-  return { code: CODE[state], absent: state === 'absent', leave: false };
+export function dayCell(state: DayState, date: string, today: string, absence: string | undefined, hiredOn: string | null = null): { code: string; absent: boolean; leave: boolean; counted: boolean } {
+  if (!employedOn(hiredOn, date)) return { code: '', absent: false, leave: false, counted: false };
+  if (state === 'absent' && absence) return { code: absence, absent: false, leave: true, counted: true };
+  if (state === 'absent' && date > today) return { code: '', absent: false, leave: false, counted: true };
+  return { code: CODE[state], absent: state === 'absent', leave: false, counted: true };
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -307,7 +309,7 @@ export class TimesheetService {
 
     const emps = (
       await c.query(
-        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id
+        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on
          FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id LEFT JOIN departments d ON d.id = e.department_id
          WHERE e.active AND ($1::uuid IS NULL OR e.department_id = $1::uuid)
          ORDER BY lower(COALESCE(NULLIF(u.display_name, ''), e.display_name)), e.id`,
@@ -351,8 +353,9 @@ export class TimesheetService {
       const sum = { planned: 0, worked: 0, night: 0, holiday: 0, overtime: 0 };
       for (const date of dates) {
         const s = planDayStatus(evs, book.ctx(e.id, date));
-        const cell = dayCell(s.state, date, today, absences.get(`${e.id}|${date}`));
+        const cell = dayCell(s.state, date, today, absences.get(`${e.id}|${date}`), e.hired_on ?? null);
         row.cells.push(cell.code);
+        if (!cell.counted) continue; // before the hire date: nothing of this day counts
         if (cell.absent) row.absentDays += 1;
         if (cell.leave) row.leaveDays += 1;
         row.lateMinutes += s.lateMinutes;

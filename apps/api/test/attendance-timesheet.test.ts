@@ -476,3 +476,34 @@ describe('approved corrections', () => {
     expect(rows.find((x) => x[0] === 'Test, Alisher')!.slice(2, 33)[3]).toBe('P');
   });
 });
+
+describe('hire date', () => {
+  it('days before users.hired_on are blank and count nothing; from that day on the month counts as before (owner decision 2026-12-22)', async () => {
+    const slugD = `tsh-d-${sfx}`;
+    const adminD = await mkUser(slugD, `tsd-${sfx}`, 'org_admin');
+    const user = (await pool.query('SELECT user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slugD, slugD, `tsd-e-${sfx}`, `tsd-e-${sfx}@t.local`, 'Hired Mid March', 'member'])).rows[0].user_id as string;
+    await inOrg(adminD.orgId, async (c) => {
+      // The app writes the hire date through the employee form; Monday 16 March 2026.
+      await c.query("UPDATE users SET hired_on = '2026-03-16' WHERE id = $1", [user]);
+      const sch = (await c.query('INSERT INTO attendance_schedules (org_id, name, weekly, grace_minutes) VALUES ($1, $2, $3, 0) RETURNING id', [adminD.orgId, `Office-D-${sfx}`, JSON.stringify(WEEKLY)])).rows[0].id as string;
+      const emp = (await c.query('INSERT INTO attendance_employees (org_id, user_id, schedule_id) VALUES ($1, $2, $3) RETURNING id', [adminD.orgId, user, sch])).rows[0].id as string;
+      // Present on the hire date; a stray check-in before it (a test, a trial day) still does not count.
+      for (const [kind, when] of [['in', at('2026-03-16', '09:00')], ['out', at('2026-03-16', '18:00')], ['in', at('2026-03-10', '09:00')], ['out', at('2026-03-10', '18:00')]] as const) {
+        await c.query('INSERT INTO attendance_checkins (org_id, employee_id, kind, at) VALUES ($1, $2, $3, $4)', [adminD.orgId, emp, kind, when]);
+      }
+    });
+    const sheet = JSON.parse((await get(`?month=${MONTH}&format=json`, adminD.token)).text) as { rows: Array<{ employee: string; cells: string[]; absentDays: number; workedHours: number; plannedHours: number }> };
+    const row = sheet.rows.find((r) => r.employee === 'Hired Mid March')!;
+    expect(row.cells.slice(0, 15)).toEqual(Array(15).fill('')); // 1-15 March: not employed yet
+    expect(row.cells[15]).toBe('P'); // 16 March
+    // 17-31 March: 11 weekdays without an arrival are absent; the weekend days are "-".
+    expect(row.cells.slice(16).filter((x) => x === 'A')).toHaveLength(11);
+    expect(row.absentDays).toBe(11);
+    // Only the 16th is worked (the 10th is not counted) and only the 12 weekdays from the 16th are planned.
+    expect(row.workedHours).toBeGreaterThan(7);
+    expect(row.workedHours).toBeLessThanOrEqual(9);
+    expect(row.plannedHours).toBeCloseTo(12 * row.workedHours, 2);
+    const csv = parseCsv((await get(`?month=${MONTH}&format=csv`, adminD.token)).text.slice(1));
+    expect(csv.find((x) => x[0] === 'Hired Mid March')!.slice(2, 17)).toEqual(Array(15).fill(''));
+  });
+});
