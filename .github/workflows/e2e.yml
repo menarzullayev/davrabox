@@ -39,7 +39,7 @@ jobs:
       - name: Start the stack (Postgres, Keycloak with the dev realm, LiveKit, MinIO, Caddy, API, web)
         # Passwords are generated for this run only (apps/e2e/ci-stack.sh) and never printed.
         run: bash apps/e2e/ci-stack.sh up
-      - name: Run the four suites (call, guest, e2ee, admin)
+      - name: Run the suites (call, guest, e2ee, admin, meetings)
         run: |
           set -a; . "$E2E_STACK_DIR/env"; set +a
           bash apps/e2e/run-suite.sh 2>&1 | tee "$E2E_STACK_DIR/suites.log"
