@@ -76,5 +76,6 @@ export const chkEn: Record<keyof typeof chkUz, string> = {
   chkFixAppSettings: 'Open app settings',
   chkFixLocation: 'Turn on location',
   chkLocDisabled: 'Location (GPS) is off on your phone. Turn it on and try again.',
+  chkLocApproximate: 'SamMeet only has your approximate location. Turn on “Precise location” in the app settings and try again.',
   chkErrAccuracyM: 'Location accuracy is low (±{m} m, needed: up to {max} m). Step outside or turn on Wi-Fi and try again.',
 };

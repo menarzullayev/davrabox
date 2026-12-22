@@ -44,6 +44,9 @@ describe('getFix', () => {
     await expect(getFix(shell(() => Promise.reject(new Error('permission_denied'))))).rejects.toMatchObject({ code: 'permission_denied' });
     await expect(getFix(shell(() => Promise.reject(new Error('timeout'))))).rejects.toMatchObject({ code: 'timeout' });
     await expect(getFix(shell(() => Promise.reject(new Error('location_disabled'))))).rejects.toMatchObject({ code: 'disabled' });
+    // Android 12+: only "Approximate" was allowed; the page sends the person to the app's permission screen.
+    await expect(getFix(shell(() => Promise.reject(new Error('approximate_only'))))).rejects.toMatchObject({ code: 'approximate' });
+    await expect(getFix(shell(() => Promise.reject(new Error('something new'))))).rejects.toMatchObject({ code: 'unavailable' });
   });
   it('a page that merely has window.Capacitor but is not native uses the browser', async () => {
     const g = geo((ok) => ok({ coords: { latitude: 3, longitude: 4, accuracy: 9 } } as GeolocationPosition));
