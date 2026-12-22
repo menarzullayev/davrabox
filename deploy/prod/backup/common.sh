@@ -1,5 +1,5 @@
 # Shared settings and helpers of backup.sh and restore.sh (sourced, not run). See docs/backup-restore.md.
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
 
 # --- Configuration ------------------------------------------------------------------------------------------------------
 # Root-only file with the off-site target and its keys (template: backup.env.example), in shell syntax.

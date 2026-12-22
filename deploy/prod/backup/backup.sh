@@ -40,7 +40,7 @@ write_status() {
     last_check="$(sed -n 's/^davrabox_backup_last_check_success_timestamp_seconds //p' "$METRICS_FILE")"
   fi
   [[ "$ok" == 1 ]] && last_success="$now"
-  if [[ "$ok" == 1 && "$STAGE" == done ]] && offsite; then last_check="$now"; fi
+  if [[ "$ok" == 1 && "$STAGE" == "done" ]] && offsite; then last_check="$now"; fi
   if [[ -n "$METRICS_FILE" ]]; then
     mkdir -p "$(dirname "$METRICS_FILE")"
     local tmp="$METRICS_FILE.$$"
