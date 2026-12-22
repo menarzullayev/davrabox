@@ -46,6 +46,7 @@
 :root[data-style='liquid-glass'] .dv-topbar .dv-top-right { margin-inline-start: auto; }
 :root[data-style='liquid-glass'] .dv-topbar :is(.dv-pill, .dv-lock) { height: 2.5rem; min-height: 2.5rem; padding: 0 var(--space-3); border-radius: var(--radius-pill); }
 :root[data-style='liquid-glass'] .dv-topbar :is(.dv-lock--icon, .dv-secure, .dv-quality) { width: 2.5rem; padding: 0; justify-content: center; }
+@media (pointer: coarse) { :root[data-style='liquid-glass'] .dv-topbar .dv-lock--icon.dx-btn { width: var(--target-coarse); min-height: var(--target-coarse); } }
 :root[data-style='liquid-glass'] .dv-topbar .dv-pill__text { color: var(--text); }
 /* The recording badge and the title shorten together on a narrow bar (recording.css); the phone rule below resets the
    title's minimum, so it is restated here for the recording case. */

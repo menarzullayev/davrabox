@@ -249,8 +249,35 @@ jobs:
           .venv/bin/pip install -r requirements-dev.txt
           .venv/bin/python -m pytest -q
 
+  # Layout guard (device audit 2026-12-22): every lab screen at 320/360/768/1366, uz and ru, light and dark; fails when a page
+  # scrolls sideways or a dialog sticks out of the screen. No backend and no Docker: the lab pages use fake data.
+  layout:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build web with the lab pages
+        run: |
+          pnpm --filter @davrabox/design-tokens build
+          pnpm --filter @davrabox/web exec node scripts/prepare-assets.mjs
+          VITE_CALL_LAB=1 VITE_HOME_LAB=1 pnpm --filter @davrabox/web exec vite build --outDir dist-lab
+      - name: Install Chromium for Playwright
+        run: pnpm --filter @davrabox/e2e exec playwright-core install --with-deps chromium
+      - name: No sideways scrolling on phones, tablets and laptops
+        run: node apps/e2e/layout.guard.mjs
+
   verify:
-    needs: [changes, web, api, image, web-image, face]
+    needs: [changes, web, api, image, web-image, face, layout]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -258,9 +285,9 @@ jobs:
       - env:
           CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
-          RESULTS: ${{ needs.web.result }} ${{ needs.api.result }} ${{ needs.image.result }} ${{ needs['web-image'].result }} ${{ needs.face.result }}
+          RESULTS: ${{ needs.web.result }} ${{ needs.api.result }} ${{ needs.image.result }} ${{ needs['web-image'].result }} ${{ needs.face.result }} ${{ needs.layout.result }}
         run: |
-          echo "changes=$CHANGES code=$CODE web/api/image/web-image/face=$RESULTS"
+          echo "changes=$CHANGES code=$CODE web/api/image/web-image/face/layout=$RESULTS"
           [ "$CHANGES" = success ] || exit 1
           for r in $RESULTS; do
             [ "$r" = success ] && continue

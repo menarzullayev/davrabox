@@ -59,3 +59,9 @@
     .zm-radius, .zm-coords { grid-template-columns: minmax(0, 1fr); }
   }
 }
+
+/* Unlayered on purpose: leaflet.css is unlayered too and would win over a layered rule. Touch screens get 44px zoom buttons
+   (Leaflet's own touch size is 30px). */
+@media (pointer: coarse) {
+  .zm-map .leaflet-bar :is(a.leaflet-control-zoom-in, a.leaflet-control-zoom-out) { width: var(--target-coarse); height: var(--target-coarse); line-height: var(--target-coarse); }
+}

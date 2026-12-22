@@ -8,6 +8,10 @@
   .sh { --sh-panel-w: 13.5rem; }
   .sh-brand { display: inline-flex; align-items: center; border-radius: var(--radius-md); color: inherit; text-decoration: none; }
   .sh-brand:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
+  /* Small phones: the mark alone. Logo + four round header buttons need ~320px, more than a 320px phone has (device audit 2026-12-22). */
+  @media (max-width: 479px) { .sh-brand svg + svg { display: none; } }
+  /* Touch screens: the home link (logo) is a full 44px target, not the 30px logo alone. */
+  @media (pointer: coarse) { .sh-brand { justify-content: center; min-width: var(--target-coarse); min-height: var(--target-coarse); } }
 
   .sh-body {
     box-sizing: border-box;
@@ -69,6 +73,7 @@
      (no card of their own inside the panel, one line each). */
   .sh[data-section='admin'] { --sh-panel-w: 15rem; }
   .sh-back { min-height: 2.5rem; }
+  @media (pointer: coarse) { .sh-back { min-height: var(--target-coarse); } }
   .sh-panel__title { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 var(--space-2); padding: var(--space-3) var(--space-3) 0; border-top: var(--border-w) solid var(--border); color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); font-weight: var(--weight-semibold); }
   .sh-admin-slot .adm-nav { position: static; inset: auto; width: auto; padding: 0; border: 0; background: none; box-shadow: none; }
   .sh-admin-slot .adm-nav ul { position: static; display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }

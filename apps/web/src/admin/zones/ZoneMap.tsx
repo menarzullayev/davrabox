@@ -67,6 +67,10 @@ export default function ZoneMap(props: ZoneMapProps) {
     ro?.observe(box.current!);
     return () => {
       ro?.disconnect();
+      // Leaflet finishes a zoom animation from a 250ms timer that it does not clear on remove(): a map closed mid-zoom (a tab or
+      // the dialog switched quickly) then throws "_leaflet_pos" of a pane that is gone. Ending the animation first makes it a no-op.
+      m.stop();
+      (m as unknown as { _animatingZoom: boolean })._animatingZoom = false;
       m.remove();
       map.current = marker.current = circle.current = layer.current = null;
     };
