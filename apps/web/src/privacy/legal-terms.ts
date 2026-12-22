@@ -4,7 +4,7 @@ import { PRIVACY_CONTACT, type LegalTexts } from './legal-types';
 export const TERMS_TEXT: LegalTexts = {
   en: {
     title: 'Terms of use',
-    updated: 'Updated 16 December 2026',
+    updated: 'Updated 22 December 2026',
     sections: [
       {
         id: 'service',
@@ -18,9 +18,9 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'accounts',
         heading: 'Accounts and organisations',
         items: [
-          'An account belongs to one organisation. The organisation\'s administrators decide who has an account, their role and the organisation\'s settings, and can see the security log and export or erase the data of their members.',
+          'Anyone can open a free personal account on the sign-up page. An organisation account is opened only by the SamMeet platform administrator; its employees are added by the organisation\'s administrators. An account of an organisation belongs to that organisation: its administrators decide who has an account, their role and the organisation\'s settings, and can see the security log and export or erase the data of their members.',
           'Keep your sign-in details to yourself. You are responsible for what happens under your account.',
-          'A free trial lasts 7 days with the limits shown on the sign-up page. After it ends you cannot create or join meetings. The organisation and its data are deleted 30 days after the trial ends.',
+          'A personal account is free and has no time limit. Its meetings have the limits shown on the home page (up to 25 participants, up to 60 minutes each). One e-mail address can open one personal account.',
         ],
       },
       {
@@ -69,7 +69,7 @@ export const TERMS_TEXT: LegalTexts = {
   },
   ru: {
     title: 'Условия использования',
-    updated: 'Обновлено 16 декабря 2026 г.',
+    updated: 'Обновлено 22 декабря 2026 г.',
     sections: [
       {
         id: 'service',
@@ -83,9 +83,9 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'accounts',
         heading: 'Аккаунты и организации',
         items: [
-          'Аккаунт принадлежит одной организации. Администраторы организации решают, у кого есть аккаунт, какая у него роль и какие настройки у организации; они видят журнал безопасности и могут выгрузить или удалить данные своих участников.',
+          'Бесплатную личную учётную запись может открыть любой на странице регистрации. Учётную запись организации открывает только администратор платформы SamMeet, а сотрудников добавляют администраторы организации. Аккаунт организации принадлежит этой организации: её администраторы решают, у кого есть аккаунт, какая у него роль и какие настройки у организации; они видят журнал безопасности и могут выгрузить или удалить данные своих участников.',
           'Не передавайте свои данные для входа. Вы отвечаете за то, что происходит под вашим аккаунтом.',
-          'Бесплатный пробный период длится 7 дней с ограничениями, указанными на странице регистрации. После его окончания создавать встречи и входить в них нельзя. Организация и её данные удаляются через 30 дней после окончания пробного периода.',
+          'Личная учётная запись бесплатна и бессрочна. Для её встреч действуют ограничения, указанные на главной странице (до 25 участников, каждая встреча до 60 минут). На один адрес электронной почты открывается одна личная учётная запись.',
         ],
       },
       {
@@ -134,7 +134,7 @@ export const TERMS_TEXT: LegalTexts = {
   },
   uz: {
     title: 'Foydalanish shartlari',
-    updated: '2026-yil 16-dekabrda yangilangan',
+    updated: '2026-yil 22-dekabrda yangilangan',
     sections: [
       {
         id: 'service',
@@ -148,9 +148,9 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'accounts',
         heading: 'Hisoblar va tashkilotlar',
         items: [
-          'Hisob bitta tashkilotga tegishli. Tashkilot administratorlari kimda hisob borligini, uning rolini va tashkilot sozlamalarini hal qiladi; ular xavfsizlik jurnalini ko‘ra oladi va a’zolarining ma’lumotlarini yuklab olishi yoki o‘chirishi mumkin.',
+          'Bepul shaxsiy hisobni ro‘yxatdan o‘tish sahifasida istalgan kishi ochadi. Tashkilot hisobini faqat SamMeet platforma administratori ochadi, xodimlarni esa tashkilot administratorlari qo‘shadi. Tashkilot hisobi shu tashkilotga tegishli: uning administratorlari kimda hisob borligini, uning rolini va tashkilot sozlamalarini hal qiladi; ular xavfsizlik jurnalini ko‘ra oladi va a’zolarining ma’lumotlarini yuklab olishi yoki o‘chirishi mumkin.',
           'Kirish ma’lumotlaringizni boshqalarga bermang. Hisobingiz ostida sodir bo‘lgan narsalar uchun siz javobgarsiz.',
-          'Bepul sinov 7 kun davom etadi va ro‘yxatdan o‘tish sahifasida ko‘rsatilgan cheklovlarga ega. U tugagach, uchrashuv yaratib yoki unga kirib bo‘lmaydi. Tashkilot va uning ma’lumotlari sinov tugaganidan 30 kun o‘tgach o‘chiriladi.',
+          'Shaxsiy hisob bepul va muddatsiz. Undagi uchrashuvlarga bosh sahifada ko‘rsatilgan cheklovlar qo‘llanadi (25 tagacha ishtirokchi, har biri 60 daqiqagacha). Bitta elektron pochta bilan bitta shaxsiy hisob ochiladi.',
         ],
       },
       {

@@ -65,6 +65,8 @@
 
   /* ---- downloads ----------------------------------------------------------------------------------------------- */
   @media (min-width: 960px) { .ln-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* Two columns (tablets): the browser card takes the first row, the two apps share the second (no lone card left over). */
+  @media (min-width: 640px) and (max-width: 959px) { .ln-grid--three > :first-child { grid-column: 1 / -1; } }
   .ln-app { gap: var(--space-3); }
   .ln-app > .dx-btn { justify-self: start; }
   .ln-beta { background: var(--accent-soft); color: var(--accent); }

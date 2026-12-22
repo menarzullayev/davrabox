@@ -20,7 +20,7 @@
   .ln-meet__enc { color: var(--text-muted); font-size: var(--text-xs); }
   .ln-meet__mode { margin-inline-start: auto; }
   .ln-meet__stage { position: relative; aspect-ratio: 1.22; min-block-size: 18rem; margin-inline: var(--space-3); border-radius: var(--radius-lg); background: var(--video-bg, var(--bg)); }
-  .ln-meet__orbit { position: absolute; inset: 8% 6%; border: var(--border-w) dashed color-mix(in srgb, var(--text) 18%, transparent); border-radius: 50%; }
+  .ln-meet__orbit { position: absolute; inset: 8% 6%; border: var(--border-w) dashed color-mix(in srgb, var(--text-on-video) 22%, transparent); border-radius: 50%; }
   .ln-meet__p { position: absolute; display: grid; justify-items: center; gap: var(--space-1); transform: translate(-50%, -50%); }
   .ln-meet__p[data-pos='az'] { inset: 14% auto auto 24%; }
   .ln-meet__p[data-pos='dn'] { inset: 13% auto auto 77%; }
@@ -29,7 +29,8 @@
   .ln-meet__p[data-pos='tb'] { inset: 84% auto auto 25%; }
   .ln-meet__p[data-pos='sr'] { inset: 84% auto auto 75%; }
   .ln-meet__p[data-speaker] .ln-vg__avatar { inline-size: 3.25rem; block-size: 3.25rem; border-color: var(--gold); color: var(--gold-fg, var(--gold)); box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--gold) 80%, transparent), 0 0 1.25rem color-mix(in srgb, var(--gold) 40%, transparent); }
-  .ln-meet__name { color: var(--text-muted); font-size: var(--text-xs); white-space: nowrap; }
+  /* The stage is the dark video surface in both modes: its names use the on-video text colour (muted text was unreadable on it in light mode). */
+  .ln-meet__name { color: color-mix(in srgb, var(--text-on-video) 78%, transparent); font-size: var(--text-xs); white-space: nowrap; }
   .ln-meet__screen { position: absolute; inset: 50% auto auto 50%; inline-size: min(52%, 17rem); transform: translate(-50%, -50%); display: grid; gap: var(--space-2); padding: var(--space-3); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface-2); box-shadow: var(--shadow-3, var(--shadow-2)); }
   .ln-meet__screen p { margin: 0; }
   .ln-meet__screen-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: var(--border-w) solid var(--border); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
@@ -75,13 +76,20 @@
   }
   .ln-module__body { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
   .ln-module__art { min-width: 0; padding: var(--space-5); border-radius: var(--radius-lg); background: var(--surface-2); }
+  /* Phones: less frame around the vignettes, so the meeting code stays on one line and the names are not squeezed. */
+  @media (max-width: 639px) {
+    .ln-module { padding: var(--space-5); }
+    .ln-module__art { padding: var(--space-2); }
+    .ln-vgcard { padding: var(--space-3); }
+  }
 
   .ln-vgcard { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
   .ln-vgcard p { margin: 0; }
   .ln-vgcard__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); }
-  .ln-vgcard__box { display: grid; gap: var(--space-1); padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: var(--video-bg, var(--bg)); }
+  /* An inset panel of the page colour (it was the dark video colour, so its dark text vanished in light mode). */
+  .ln-vgcard__box { display: grid; gap: var(--space-1); padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: var(--bg); }
   .ln-vgcard__label { color: var(--text-muted); font-size: var(--text-xs); }
-  .ln-vgcard__code { color: var(--accent); font-family: var(--font-mono); font-size: var(--text-xl); letter-spacing: 0.12em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .ln-vgcard__code { color: var(--accent); font-family: var(--font-mono); font-size: clamp(var(--text-md), 0.9rem + 1.2vw, var(--text-xl)); letter-spacing: 0.08em; white-space: nowrap; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .ln-vgcard__who { display: flex; align-items: center; gap: var(--space-3); }
   .ln-vgcard__person { display: grid; flex: 1; min-width: 0; font-size: var(--text-sm); }
   .ln-vgcard__person small { color: var(--text-muted); font-size: var(--text-xs); }
@@ -96,10 +104,13 @@
   /* ---- closing call to action ---------------------------------------------------------------------------------- */
   .ln-main > .ln-closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-5) var(--space-8); margin-block: var(--space-12); padding: var(--space-8); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); }
   .ln-closing__text { display: grid; gap: var(--space-2); flex: 1 1 24rem; max-width: 46rem; }
+  .ln-closing .dx-actions { flex-wrap: wrap; }
   .ln-closing .ln-lead { font-size: var(--text-sm); }
   @media (max-width: 639px) {
     .ln-main > .ln-closing { padding: var(--space-5); }
     .ln-closing .dx-actions, .ln-closing .dx-actions .dx-btn { inline-size: 100%; }
+    /* Stacked on phones: "Start free" on top, the contact button under it. */
+    .ln-closing .dx-actions { flex-direction: column-reverse; }
   }
 
   /* ---- footer: rights at the start, links at the end --------------------------------------------------------- */

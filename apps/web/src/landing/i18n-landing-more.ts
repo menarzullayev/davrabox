@@ -99,4 +99,5 @@ export const lnMoreUz = {
   lnSec4T: 'SSO, audit va SIEM',
   lnSec4D: 'OIDC, SAML, LDAP yagona kirish, audit jurnali va SIEM’ga yuborish.',
   lnCtaTitle: 'Video uchrashuvlar va xodimlar davomatini bitta tizimda sinab ko‘ring',
+  lnCtaOrg: 'Tashkilot uchun bog‘lanish',
 };
