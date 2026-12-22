@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts (up) or removes (down) the throw-away stack the browser e2e suites run against: Postgres, Keycloak with the dev
 # realm (users admin.demo and user.demo), LiveKit, MinIO, Caddy on https://localhost:8443, the API on :3000, the built
-# web app (vite preview) on :5173 and a face-service stand-in on :58090. All passwords are generated here for this run and written to $E2E_STACK_DIR/env.
+# web app (vite preview) on :5173 and face-service and clamd stand-ins on :58090 and :53310. All passwords are generated here for this run and written to $E2E_STACK_DIR/env.
 #   bash apps/e2e/ci-stack.sh up       # needs `pnpm install` and `pnpm --filter "@davrabox/web..." build` done
 #   set -a; . "$E2E_STACK_DIR/env"; set +a; bash apps/e2e/run-suite.sh
 #   bash apps/e2e/ci-stack.sh down
@@ -15,6 +15,7 @@ if [ "${1:-}" = down ]; then
   [ -f "$dir/api.pid" ] && kill "$(cat "$dir/api.pid")" 2>/dev/null || true
   [ -f "$dir/web.pid" ] && kill "$(cat "$dir/web.pid")" 2>/dev/null || true
   [ -f "$dir/face.pid" ] && kill "$(cat "$dir/face.pid")" 2>/dev/null || true
+  [ -f "$dir/clamd.pid" ] && kill "$(cat "$dir/clamd.pid")" 2>/dev/null || true
   dc down -v --remove-orphans
   exit 0
 fi
@@ -58,10 +59,13 @@ KEYCLOAK_JWKS_URL=http://127.0.0.1:8180/auth/realms/davrabox/protocol/openid-con
 LIVEKIT_URL=wss://localhost:8443/livekit
 LIVEKIT_API_URL=http://127.0.0.1:7880
 S3_ENDPOINT=http://127.0.0.1:59000
+FACE_SERVICE_URL=http://127.0.0.1:58090
+E2E_FACE_STUB_URL=http://127.0.0.1:58090
+CLAMAV_HOST=127.0.0.1
+CLAMAV_PORT=53310
 CORS_ORIGINS=https://localhost:8443
 SIGNUP_IP_PER_HOUR=1000
 SIGNUP_DAILY_CAP=100000
-FACE_SERVICE_URL=http://127.0.0.1:58090
 ENV
 chmod 600 "$dir/env"
 
@@ -85,6 +89,9 @@ docker exec -e PGPASSWORD="$POSTGRES_PASSWORD" davra-e2e-postgres psql -h 127.0.
 nohup node "$root/apps/e2e/face-stub.mjs" >"$dir/face.log" 2>&1 &
 echo $! >"$dir/face.pid"
 for i in $(seq 1 20); do curl -sf http://127.0.0.1:58090/healthz >/dev/null && break; sleep 0.5; done
+# clamd's stand-in (apps/e2e/clamd-stub.mjs): chat files are scanned for real by the API, only EICAR is "infected".
+nohup node "$root/apps/e2e/clamd-stub.mjs" >"$dir/clamd.log" 2>&1 &
+echo $! >"$dir/clamd.pid"
 nohup pnpm --filter @davrabox/api start >"$dir/api.log" 2>&1 &
 echo $! >"$dir/api.pid"
 nohup pnpm --filter @davrabox/web exec vite preview >"$dir/web.log" 2>&1 &
