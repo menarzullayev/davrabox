@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { optionValues, pickOption } from '../ui/testing';
 import type { HistoryDay, HrClient, TimesheetGrid } from './hrApi';
 import { HistoryView, monthTotals } from './HrViews';
-import { TimesheetView } from './TimesheetView';
+import { isWeekend, TimesheetView } from './TimesheetView';
 
 afterEach(cleanup);
 
@@ -98,5 +98,22 @@ describe("the employee's own month", () => {
     expect(sum.textContent).toContain('Days present1');
     expect(sum.textContent).toContain('Days late1');
     expect(sum.textContent).toContain('Time worked8 h 20 min');
+  });
+});
+
+describe('timesheet weekend columns', () => {
+  it('shades Saturday and Sunday of the shown month, and nothing for a malformed month', () => {
+    expect(isWeekend('2026-12', 26)).toBe(true);
+    expect(isWeekend('2026-12', 27)).toBe(true);
+    expect(isWeekend('2026-12', 28)).toBe(false);
+    expect(isWeekend('2027-02', 6)).toBe(true);
+    expect(isWeekend('bad', 6)).toBe(false);
+  });
+  it('keeps the employee and the department apart in the row header', async () => {
+    render(<TimesheetView client={client()} lang="en" />);
+    const row = (await screen.findAllByTestId('ts-row'))[0]!;
+    const head = within(row).getByRole('rowheader');
+    expect(head.querySelector('.ts-name')).toBeTruthy();
+    expect(head.querySelector('.ts-dept')?.textContent).toMatch(/^, ?\S/);
   });
 });
