@@ -22,7 +22,7 @@ export async function adminHeaders() {
 }
 
 /** Creates a throw-away user in the demo organization; returns credentials and a cleanup function. */
-export async function createUser({ roles = ['member'], requiredActions = [] } = {}) {
+export async function createUser({ roles = ['member'], requiredActions = [], firstName = 'E2E', lastName = 'User' } = {}) {
   const h = await adminHeaders();
   const username = `e2e.${randomBytes(4).toString('hex')}`;
   const password = `Pw-${randomBytes(9).toString('base64url')}`;
@@ -32,8 +32,8 @@ export async function createUser({ roles = ['member'], requiredActions = [] } = 
     body: JSON.stringify({
       username,
       email: `${username}@davrabox.local`,
-      firstName: 'E2E',
-      lastName: 'User',
+      firstName,
+      lastName,
       enabled: true,
       emailVerified: true,
       attributes: { org_slug: ['demo'] },
