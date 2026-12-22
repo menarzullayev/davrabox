@@ -134,23 +134,20 @@ See `docs/help-assistant.md`. `.env`: `ANTHROPIC_API_KEY` (empty = FAQ mode), `A
 `PLATFORM_OWNER_SUBS`; then `docker compose ... up -d api`.
 
 ## Backups
-Daily at 21:30 UTC (02:30 Tashkent) `davrabox-backup.timer` runs `backup.sh`: `pg_dump` of `davra` and `keycloak` (checked with
-`pg_restore --list`), the roles, the `minio-data` volume and `.env` (its keys decrypt files and passcodes), with `SHA256SUMS`,
-into `/opt/davrabox/backups/<UTC time>/` (root only), kept 14 days. Install or update after a change to the script:
+Nightly at 21:30 UTC (02:30 Tashkent) `davrabox-backup.timer` runs `deploy/prod/backup/backup.sh`: `pg_dump` of `davra` and
+`keycloak` (checked with `pg_restore --list`), the roles, `.env`, `secrets/` and the Caddy certificates into
+`/opt/davrabox/backups/<UTC time>/` (kept 7 days), MinIO mirrored over the S3 API into `/opt/davrabox/backups/minio-mirror`,
+then an **encrypted off-site copy with restic** (retention 7 daily / 4 weekly / 6 monthly, read back and checked every night).
+Failures raise a healthcheck ping, a webhook, a command and Prometheus metrics. The off-site target and its keys live in
+`/etc/davrabox/backup.env` (template `backup/backup.env.example`); **keep `RESTIC_PASSWORD` outside the server**.
+Install or update after a change to the scripts:
 ```
-sudo install -m 700 deploy/prod/backup.sh /usr/local/sbin/davrabox-backup
-sudo cp deploy/prod/systemd/davrabox-backup.{service,timer} /etc/systemd/system/ && sudo systemctl daemon-reload
-sudo systemctl enable --now davrabox-backup.timer
-sudo systemctl start davrabox-backup && journalctl -u davrabox-backup -n 20     # a run by hand
+sudo deploy/prod/backup/install.sh
+sudo davrabox-backup init                       # once, after filling /etc/davrabox/backup.env
+sudo systemctl start davrabox-backup && journalctl -u davrabox-backup -n 30     # a run by hand
 ```
-Restore (stop `api` and `keycloak` first; `B` is a backup directory):
-```
-docker compose ... exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --force davra && createdb -U "$POSTGRES_USER" davra'
-docker compose ... exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d davra --exit-on-error' < $B/davra.dump
-```
-(the same for `keycloak`; on a new host apply `globals.sql` with `psql` first, put `env` back as `.env`, and unpack
-`minio-data.tar.gz` into the `minio-data` volume). A restore into a throw-away `postgres:17-alpine` container was verified on
-2026-12-16: the same organisation, user, meeting and Keycloak user counts as the live database.
+Restore (`davrabox-restore`: full server, one database, one user's rows, one object) and the provider choice: the Uzbek runbook
+`docs/backup-restore.md`. CI proves the restore on every change (`.github/workflows/backup.yml`).
 
 ## Monitoring, alerts and error tracking
 ```
@@ -161,7 +158,7 @@ Setup (BotFather, chat id, GlitchTip projects and DSNs, SSH tunnel to Grafana), 
 Validate the configuration with `deploy/prod/observability/check.sh`.
 
 ## Known limits (accepted or open)
-- **Backups on the same host only** (daily since 2026-12-16, see Backups above): they cover mistakes and broken upgrades, not losing the host or its disk. An off-site copy is still open.
+- **Backups**: nightly, local plus encrypted off-site once `/etc/davrabox/backup.env` names a target (see Backups above). RPO up to 24 h (no WAL archiving).
 - Single host, single instance of each service: no failover.
 - Postgres, MinIO and ClamAV traffic is unencrypted on the internal Docker network.
 - Monitoring and alerting are a separate, optional file (`docker-compose.observability.yml`): see `docs/observability.md`. Its data is not backed up either.

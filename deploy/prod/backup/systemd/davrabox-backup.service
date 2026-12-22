@@ -1,0 +1,19 @@
+# Nightly SamMeet backup (deploy/prod/backup/backup.sh). Installed by deploy/prod/backup/install.sh.
+[Unit]
+Description=SamMeet nightly backup (databases, object store, keys; encrypted off-site copy)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+# A run that is killed or times out cannot report itself: this unit raises the same alert hooks.
+OnFailure=davrabox-backup-alert.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/davrabox-backup run
+Environment=BACKUP_CONFIG=/etc/davrabox/backup.env
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+TimeoutStartSec=3h
+NoNewPrivileges=true
+PrivateTmp=true

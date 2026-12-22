@@ -5,7 +5,7 @@
 # Everything else (Postgres, MinIO, ClamAV, Keycloak, API, metrics) stays on the internal network.
 # Postgres, Redis, MinIO and ClamAV sit on `data` only (internal: no route out, not reachable from Caddy or web); the services
 # that use them join `data` as well as the default network.
-# BACKUPS ARE OFF BY USER DECISION (2026-11-24, reviewed after 12 months): a lost disk loses all data.
+# Backups: deploy/prod/backup (nightly, encrypted off-site copy with restic); runbook docs/backup-restore.md.
 name: davrabox
 x-restart: &restart
   restart: unless-stopped

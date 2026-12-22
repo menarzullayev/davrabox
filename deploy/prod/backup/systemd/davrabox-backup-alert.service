@@ -1,0 +1,8 @@
+# Started by davrabox-backup.service when it fails (OnFailure=): reports runs that were killed or timed out.
+[Unit]
+Description=Report a failed SamMeet backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/davrabox-backup notify-failure
+Environment=BACKUP_CONFIG=/etc/davrabox/backup.env
