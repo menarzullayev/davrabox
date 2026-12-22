@@ -7,7 +7,7 @@
 //      (test) working day the same screen asks for the check-out.
 //   3. The admin, as HR, opens the timesheet grid: the employee's day is "P" (present), and the CSV export downloads.
 import { randomBytes } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync, crc32 } from 'node:zlib';
@@ -36,7 +36,7 @@ async function writeY4m(path) {
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) y[r * W + c] = lumaAt(c, r);
   const chroma = Buffer.alloc((W / 2) * (H / 2), 128);
   const frame = Buffer.concat([Buffer.from('FRAME\n'), y, chroma, chroma]);
-  await writeFile(path, Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F15:1 Ip A1:1 C420jpeg\n`), frame, frame]));
+  await writeFile(path, Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F15:1 Ip A1:1 C420jpeg\n`), frame, frame]), { flag: 'wx', mode: 0o600 });
 }
 
 /** The same picture as a PNG (greyscale, 8 bit): the enrolment photo. */
@@ -56,7 +56,7 @@ async function writePng(path) {
   ihdr[9] = 0; // greyscale
   const raw = Buffer.alloc((W + 1) * H);
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) raw[r * (W + 1) + 1 + c] = lumaAt(c, r);
-  await writeFile(path, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+  await writeFile(path, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]), { flag: 'wx', mode: 0o600 });
 }
 
 /** Great-circle distance in metres (the API's haversineM). */
@@ -95,9 +95,9 @@ const RADIUS = 150;
 const OUTSIDE = { lat: 41.32, lng: 69.240562 };
 const outsideM = Math.round(haversineM(OUTSIDE, OFFICE));
 
-const dir = tmpdir();
-const y4m = join(dir, `davra-e2e-face-${process.pid}.y4m`);
-const photo = join(dir, `davra-e2e-face-${process.pid}.png`);
+const dir = await mkdtemp(join(tmpdir(), 'davra-e2e-face-')); // a private directory (0700), removed at the end
+const y4m = join(dir, 'camera.y4m');
+const photo = join(dir, 'photo.png');
 await writeY4m(y4m);
 await writePng(photo);
 const browser = await launchBrowser([`--use-file-for-fake-video-capture=${y4m}`]);
@@ -251,6 +251,7 @@ try {
   exit = 1;
 } finally {
   await browser.close();
+  await rm(dir, { recursive: true, force: true });
 }
 if (results.some((r) => !r)) exit = 1;
 console.log(exit === 0 ? 'ATTENDANCE E2E: ALL PASSED' : 'ATTENDANCE E2E: FAILURES');

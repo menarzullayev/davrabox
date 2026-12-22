@@ -1,6 +1,6 @@
 name: E2E
 
-# Real-browser suites (call, guest, e2ee, admin, attendance) against a throw-away full stack. Not on pull requests: they take several
+# Real-browser suites (call, guest, e2ee, admin, meetings, attendance) against a throw-away full stack. Not on pull requests: they take several
 # minutes and would slow every PR; they run nightly, after each merge to main, and on demand.
 on:
   schedule:
