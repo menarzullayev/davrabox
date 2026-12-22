@@ -75,7 +75,8 @@ fetch_into() {
     local x; for x in "$dir"/backup/*; do mv "$x" "$dir/"; done
     rmdir "$dir/backup"
   fi
-  [[ -d "$dir/db" ]] || die "snapshot has no db/ directory"
+  # A whole snapshot must have db/; a partial fetch (--include) has only what was asked for.
+  [[ ${#inc[@]} -gt 0 || -d "$dir/db" ]] || die "snapshot has no db/ directory"
 }
 
 verify_dir() {
