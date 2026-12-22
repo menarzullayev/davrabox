@@ -147,6 +147,7 @@ export const shellEn: Record<ShellKey, string> = {
   bdSaveFailed: 'Could not save: not enough space on this device.',
   bdExportPng: 'PNG',
   bdExportSvg: 'SVG',
+  bdExportFailed: 'Could not export the board. Try again.',
   bdUpdated: 'Changed: {when}',
   bdLoading: 'Loading the board…',
 

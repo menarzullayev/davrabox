@@ -108,6 +108,12 @@ services:
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
       GLITCHTIP_ENVIRONMENT: production
       GLITCHTIP_RELEASE: ${DAVRA_TAG}
+      # Monitoring (docs/monitoring.md): the API's own product alerts (check-in failure spikes, face service, 5xx, LiveKit) go to
+      # Telegram when both values are set; empty = log lines only. SYNTHETIC_PROBE_TOKEN enables GET /api/health/checkin.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ALERT_SITE_NAME: ${ALERT_SITE_NAME:-SamMeet}
+      SYNTHETIC_PROBE_TOKEN: ${SYNTHETIC_PROBE_TOKEN:-}
       # Shared rate-limit counters (keys are prefixed davra:rl:). The LiveKit redis below is reused; it has no persistence,
       # so counters reset when it restarts. Without REDIS_URL the API counts in memory and logs a warning.
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyLandingSeo, languageUrl, structuredData } from './seo';
+import { SOCIAL_PREVIEW, applyLandingSeo, languageUrl, structuredData } from './seo';
 import { detectLang } from '../i18n';
 
 describe('landing SEO', () => {
@@ -33,6 +33,22 @@ describe('landing SEO', () => {
     expect(app.description).toBe('A description');
     expect(app.inLanguage).toEqual(['uz', 'ru', 'en']);
     expect(JSON.stringify(structuredData('https://x', 'n', 'd', 'uz'))).not.toMatch(/aggregateRating|offers|review/);
+  });
+
+  it('swaps the social image, locale and description to the page language and restores them on cleanup', () => {
+    document.head.innerHTML =
+      '<meta property="og:image" content="/brand/social-preview.png"><meta name="twitter:image" content="/brand/social-preview.png">' +
+      '<meta property="og:locale" content="uz_UZ"><meta property="og:description" content="uz">';
+    const get = (sel: string) => document.querySelector(sel)?.getAttribute('content');
+    const off = applyLandingSeo(document, 'https://example.uz', 'ru', 'SamMeet', 'ru desc');
+    expect(get('meta[property="og:image"]')).toBe(`https://example.uz${SOCIAL_PREVIEW.ru}`);
+    expect(get('meta[name="twitter:image"]')).toBe(`https://example.uz${SOCIAL_PREVIEW.ru}`);
+    expect(get('meta[property="og:locale"]')).toBe('ru_RU');
+    expect(get('meta[property="og:description"]')).toBe('ru desc');
+    off();
+    expect(get('meta[property="og:image"]')).toBe('/brand/social-preview.png');
+    expect(get('meta[property="og:locale"]')).toBe('uz_UZ');
+    expect(get('meta[property="og:description"]')).toBe('uz');
   });
 
   it('?lang= wins over the saved choice, and an unknown value is ignored', () => {

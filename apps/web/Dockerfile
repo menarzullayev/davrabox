@@ -20,6 +20,7 @@ RUN pnpm --filter @davrabox/design-tokens build && pnpm --filter @davrabox/web b
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/nginx/security-headers.conf apps/web/nginx/precompressed.conf /etc/nginx/snippets/
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 COPY --chmod=755 apps/web/docker/40-runtime-config.sh /docker-entrypoint.d/40-runtime-config.sh
 LABEL org.opencontainers.image.source="https://github.com/menarzullayev/davrabox"

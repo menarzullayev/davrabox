@@ -1,3 +1,4 @@
+import '../../app-styles';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Lang } from '../../i18n';
 import { REACTIONS, type Reaction } from '../../signals';

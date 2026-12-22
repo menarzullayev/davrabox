@@ -15,6 +15,7 @@ import { TrialLimits } from '../signup/trial.guard.js';
 import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, mayRecordLocally, parseLivePerms, publishSources, roomPolicy, type LivePerms, type MeetingPolicyHooks, type RoomPolicy } from './meeting-policy.js';
 import { mergeRoomMetadata, parseLocalRecorders, readRoomMetadata } from './room-metadata.js';
+import { trackLivekit } from '../monitoring/signals.js';
 import type { Effective } from '../settings/catalog.js';
 import { openPasscode, passcodeKeyFrom, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
 
@@ -1023,7 +1024,7 @@ export class MeetingsService {
   async connectionTest(user: AuthedUser, requestHost?: string): Promise<{ url: string; token: string; room: string }> {
     if (!(await this.testLimiter.hit(user.userId)).allowed) throw new MeetingError(429, 'too many attempts, try again later');
     const room = `conntest-${user.userId}-${String(randomInt(0, 2 ** 31)).padStart(10, '0')}`;
-    await this.rooms.createRoom({ name: room, emptyTimeout: 30, maxParticipants: 2 }); // 2: one check may still be leaving while the next connects
+    await trackLivekit('create_room', this.rooms.createRoom({ name: room, emptyTimeout: 30, maxParticipants: 2 })); // 2: one check may still be leaving while the next connects
     const at = new AccessToken(this.cfg.LIVEKIT_API_KEY, this.cfg.LIVEKIT_API_SECRET, { identity: `conntest:${user.userId}`, name: user.name, ttl: 300 });
     at.addGrant({ roomJoin: true, room, canSubscribe: true, canPublish: true, canPublishData: false, canUpdateOwnMetadata: false });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
@@ -1095,7 +1096,7 @@ export class MeetingsService {
     // never outlives the limit.
     const limits = await this.trial.effectiveLimits(user.orgId);
     if (limits.trial) await this.assertRoomNotFull(meeting.id, user.userId, limits.maxParticipants);
-    const room = await this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants });
+    const room = await trackLivekit('create_room', this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants }));
     // The room's own creation time is what the trial watchdog counts from, so the screen shows the same clock (decision 56).
     const created = Number((room as { creationTime?: bigint | number } | undefined)?.creationTime ?? 0) * 1000;
     const startedAt = created > 0 ? new Date(created).toISOString() : undefined;

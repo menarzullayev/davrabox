@@ -1,0 +1,13 @@
+# SamMeet host watchdog: one run of every check (docs/monitoring.md). Started every minute by sammeet-watchdog.timer.
+[Unit]
+Description=SamMeet host watchdog (containers, disk, RAM, CPU, certificate, backup)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sammeet-watchdog run
+Nice=10
+TimeoutStartSec=90
+NoNewPrivileges=true
+PrivateTmp=true

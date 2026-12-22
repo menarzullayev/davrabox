@@ -13,6 +13,7 @@ import { statusForPlan, type DayPlan } from './shifts.js';
 import { arrivalOutsideWindow, loadPlans, planAround } from './shifts.store.js';
 import { CHALLENGE_ITEMS, MAX_FRAME_BYTES } from './schemas.js';
 import type { AttendanceStore } from './store.js';
+import { recordCheckin, refusalCodeOf } from '../monitoring/signals.js';
 
 export const CHALLENGE_TTL_MS = 90_000;
 /** The check-out prompt appears this many minutes before the planned end of the working day. */
@@ -175,8 +176,11 @@ export class CheckinService {
   async checkin(a: AuthedUser, i: CheckinInput, meta: { ip: string }) {
     let employeeId: string | undefined;
     try {
-      return await this.run(a, i, meta, (id) => (employeeId = id));
+      const r = await this.run(a, i, meta, (id) => (employeeId = id));
+      recordCheckin('app', null);
+      return r;
     } catch (e) {
+      recordCheckin('app', refusalCodeOf(e));
       const code = e instanceof AttendanceError ? (e.extra?.code as string | undefined) : undefined;
       // Refusals are traced (who and why, never an image or an embedding); the trace is its own transaction because the attempt's one rolled back.
       if (code && employeeId && code !== 'rate_limited') await withTenant(this.pool, a.orgId, (c) => this.audit(c, a, 'attendance.checkin.refused', `${employeeId}:${i.kind}:${code}`)).catch(() => undefined);

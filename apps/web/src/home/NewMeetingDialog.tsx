@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Alert, Button, Checkbox, DateTimePicker, Dialog, Switch, TextField, parseDateTime } from '../ui';
+import { Alert, Button, Checkbox, DateTimePicker, Dialog, toLocalValue, Switch, TextField, parseDateTime } from '../ui';
 import { t, type Lang } from '../i18n';
 import type { GuestMode, Meeting } from '../api';
 import { tx } from './text';
@@ -196,6 +196,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
             hint={`${tx(lang, 'schedWhenHint')} · ${tx(lang, 'hTimeZone', { zone: localZone() })}`}
             error={whenBad ? tx(lang, 'schedPast') : undefined}
             required
+            min={toLocalValue(new Date())}
             value={when}
             data-testid="schedule-when"
             onChange={(e) => {

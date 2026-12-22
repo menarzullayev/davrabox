@@ -12,13 +12,6 @@ import { holdUpdates } from '../platform/update-check';
 // Fonts come from our own origin (copied by scripts/prepare-assets.mjs); never from a CDN.
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = '/excalidraw/';
 
-/** Shown when a PNG/SVG export throws (kept here until a bd* key is added to the shell dictionaries). */
-const EXPORT_FAILED: Record<Lang, string> = {
-  uz: 'Rasmni saqlab bo‘lmadi. Qayta urinib ko‘ring.',
-  en: 'Could not export the board. Try again.',
-  ru: 'Не удалось сохранить изображение доски. Попробуйте ещё раз.',
-};
-
 type ExApi = Parameters<NonNullable<React.ComponentProps<typeof Excalidraw>['excalidrawAPI']>>[0];
 
 function currentTheme(): 'light' | 'dark' {
@@ -82,7 +75,7 @@ export default function PersonalBoard({ lang, id, name }: { lang: Lang; id: stri
       if (kind === 'png') saveBlob(await exportToBlob({ elements, appState, files: api.getFiles(), mimeType: 'image/png' }), file);
       else saveBlob(new Blob([(await exportToSvg({ elements, appState, files: api.getFiles() })).outerHTML], { type: 'image/svg+xml' }), file);
     } catch {
-      toast({ tone: 'danger', title: EXPORT_FAILED[lang] });
+      toast({ tone: 'danger', title: tx(lang, 'bdExportFailed') });
     }
   };
 

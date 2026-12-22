@@ -211,6 +211,19 @@ describe('Tabs', () => {
     expect(tab.getAttribute('aria-controls')).toBe(panel.id);
     expect(panel.getAttribute('aria-labelledby')).toBe(tab.id);
   });
+  it('scrolls a sideways-scrolling tab list (not the page) so the selected tab is in view', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, label: `Tab ${i}`, panel: <p>panel {i}</p> }));
+    // jsdom has no layout: each tab is 100px wide in a 300px list that scrolls.
+    const box = (el: HTMLElement, o: Record<string, number>) => Object.entries(o).forEach(([k, v]) => Object.defineProperty(el, k, { configurable: true, value: v }));
+    const { rerender } = render(<Tabs label="Many" tabs={many} value="t0" />);
+    const list = screen.getByRole('tablist');
+    box(list, { scrollWidth: 900, clientWidth: 300 });
+    screen.getAllByRole('tab').forEach((t, i) => box(t, { offsetLeft: i * 100, offsetWidth: 100 }));
+    rerender(<Tabs label="Many" tabs={many} value="t6" />);
+    expect(list.scrollLeft).toBe(450); // tab 6 ends at 700, plus half a tab, minus the 300px view
+    rerender(<Tabs label="Many" tabs={many} value="t1" />);
+    expect(list.scrollLeft).toBe(50);
+  });
 });
 
 describe('Alert', () => {
