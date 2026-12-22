@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key } from '../i18n';
-import { Button, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField } from '../ui';
+import { Button, Checkbox, DateTimePicker, FileField, IconDownload, Select, Tabs, TextField } from '../ui';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
@@ -82,7 +82,7 @@ function TimesheetDownload() {
           <option value="csv">CSV</option>
           <option value="pdf">{t(lang, 'attTimesheetPdf')}</option>
         </Select>
-        <Button variant="primary" disabled={busy || !month} loading={busy} data-testid="att-timesheet-download" onClick={() => void download()}>{t(lang, 'attTimesheetDownload')}</Button>
+        <Button variant="secondary" icon={<IconDownload size={18} />} disabled={busy || !month} loading={busy} data-testid="att-timesheet-download" onClick={() => void download()}>{t(lang, 'attTimesheetDownload')}</Button>
       </div>
       <ErrorBox text={err} />
     </div>
@@ -160,7 +160,7 @@ function Employees() {
       {d && d.employees.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
       {d && d.employees.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
-          <table className="data data--cards">
+          <table className="data data--cards att-emp">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'attName')}</th>

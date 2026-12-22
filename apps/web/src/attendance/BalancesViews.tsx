@@ -49,15 +49,19 @@ export function MyBalancesPanel({ client, lang, version = 0 }: { client: HrClien
       <h3 id="bal-mine">{t(lang, 'balTitle')}{r.data ? `, ${r.data.year}` : ''}</h3>
       {r.failed && <Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert>}
       {r.data && r.data.types.length === 0 && <p className="muted">{t(lang, 'balNone')}</p>}
-      {r.data?.types.map((ty) => {
-        const l = r.data!.balances.find((b) => b.typeId === ty.typeId);
-        return (
-          <div key={ty.typeId} data-testid="bal-type">
-            <strong>{ty.name}</strong>: {t(lang, 'balAvailable')} <Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge>
-            {l && <LineFacts l={l} lang={lang} />}
-          </div>
-        );
-      })}
+      {r.data && r.data.types.length > 0 && (
+        <div className="hr-bal-grid">
+          {r.data.types.map((ty) => {
+            const l = r.data!.balances.find((b) => b.typeId === ty.typeId);
+            return (
+              <div key={ty.typeId} className="hr-bal" data-testid="bal-type">
+                <strong>{ty.name}</strong>: {t(lang, 'balAvailable')} <Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge>
+                {l && <LineFacts l={l} lang={lang} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -125,7 +129,7 @@ export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lan
         <>
           <TypePicker types={types} lang={lang} value={current.typeId} onChange={setTypeId} />
           {r.data.items.length === 0 && <p className="muted">{t(lang, 'balNoTeam')}</p>}
-          <ul className="hr-list">
+          <ul className="hr-list hr-list--grid">
             {r.data.items.map((e) => {
               const l = e.balances.find((b) => b.typeId === current.typeId);
               return (

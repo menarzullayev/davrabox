@@ -35,6 +35,7 @@ export const saUz = {
   saErrGeneric: 'Amalni bajarib bo‘lmadi. Qayta urinib ko‘ring.',
   saDetailAdmins: 'Administratorlar',
   saDetailOwner: 'egasi',
+  saDetailDisabled: 'bloklangan',
   saDetailSlug: 'Ichki nomi',
   saRename: 'Nomni saqlash',
   saSuspend: 'To‘xtatish',

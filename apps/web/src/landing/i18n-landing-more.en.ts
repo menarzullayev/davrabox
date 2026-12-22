@@ -98,4 +98,5 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnSec4T: 'SSO, audit and SIEM',
   lnSec4D: 'OIDC, SAML and LDAP single sign-on, an audit log and forwarding to your SIEM.',
   lnCtaTitle: 'Try video meetings and employee attendance in one system',
+  lnCtaOrg: 'Contact us for an organisation',
 };

@@ -7,7 +7,7 @@ import { ToastProvider } from '../ui';
 import { isLang, isTheme, setPref, usePrefs } from '../prefs';
 import { AdminApp } from './AdminApp';
 import { AppShell } from '../shell/AppShell';
-import type { AdminClient, AdminUser, AuditEntry, Department, Page, Policies } from './client';
+import type { AdminClient, AdminUser, AttEmployee, AttKiosk, AttSchedule, AuditEntry, Department, Page, Policies } from './client';
 import type { SettingItem, SettingsView } from '../api';
 import type { SettingsApi } from '../settings/MySettings';
 
@@ -49,6 +49,29 @@ const AUDIT: AuditEntry[] = ACTIONS.map((a, i) => ({
   target: a.startsWith('meeting') ? '308 1234 5678' : a.startsWith('file') ? 'hisobot.pdf' : null,
 }));
 
+// Attendance employees, kiosks and work schedules for the Attendance section (one long Russian name to check wrapping).
+const ATT_EMPLOYEES: AttEmployee[] = [...NAMES.slice(0, 5), 'Константин Владимирович Белоусов-Кравченко'].map((n, i) => ({
+  id: `e${i}`,
+  userId: i === 5 ? null : `u${i}`,
+  displayName: n,
+  email: i === 5 ? null : USERS[i]!.email,
+  departmentId: DEPTS[i % DEPTS.length]!.id,
+  departmentName: DEPTS[i % DEPTS.length]!.name,
+  scheduleId: i % 2 ? 's1' : null,
+  remoteAllowed: i === 2,
+  active: i !== 4,
+  photoCount: i % 3,
+  createdAt: new Date(Date.UTC(2026, 10, 3 + i)).toISOString(),
+}));
+const SCHEDULES: AttSchedule[] = [
+  { id: 's1', name: 'Ofis 09:00–18:00', weekly: Object.fromEntries(['1', '2', '3', '4', '5'].map((d) => [d, { start: '09:00', end: '18:00' }])), lunchStart: '13:00', lunchEnd: '14:00', graceMinutes: 10 },
+  { id: 's2', name: 'Qisqartirilgan ish kuni (shanba bilan)', weekly: Object.fromEntries(['1', '2', '3', '4', '5', '6'].map((d) => [d, { start: '09:00', end: '15:00' }])), lunchStart: null, lunchEnd: null, graceMinutes: 5 },
+];
+const KIOSKS: AttKiosk[] = [
+  { id: 'k1', name: 'Kirish eshigi (1-qavat)', zoneId: 'z1', zoneName: 'Bosh ofis', state: 'paired', pairedAt: '2026-12-01T09:00:00Z', lastSeenAt: '2026-12-22T08:40:00Z', revokedAt: null, createdAt: '2026-12-01T08:55:00Z' },
+  { id: 'k2', name: 'Chilonzor filiali', zoneId: 'z2', zoneName: 'Chilonzor filiali', state: 'waiting', pairedAt: null, lastSeenAt: null, revokedAt: null, createdAt: '2026-12-21T10:00:00Z' },
+];
+
 const page = <T,>(items: T[]): Page<T> => ({ items, next: null });
 
 /** The organisation defaults the Settings tabs show (the catalog of apps/api/src/settings/catalog.ts, abridged). */
@@ -80,7 +103,13 @@ function fakeAttendance(): AdminClient['attendance'] {
     listZones: async () => ({ items: zones }),
     createZone: async (z: object) => ({ id: `z${zones.length + 1}`, ...z }),
     updateZone: async (id: string, z: object) => ({ id, ...z }),
-    listSchedules: async () => ({ items: [], departments: [] }),
+    listSchedules: async () => ({ items: SCHEDULES, departments: [{ departmentId: 'd1', scheduleId: 's1' }] }),
+    listEmployees: async () => ({ items: ATT_EMPLOYEES }),
+    listKiosks: async () => ({ items: KIOSKS }),
+    listAbsenceTypes: async () => ({ items: [{ id: 'a1', name: 'Kasallik', paid: true }, { id: 'a2', name: 'Mehnat taʼtili', paid: true, tracksBalance: true, quotaDays: 21, unit: 'calendar', accrual: 'monthly', carryOverCap: 5 }] }),
+    listManagers: async () => ({ items: [{ departmentId: 'd1', userId: 'u1', name: NAMES[1]! }] }),
+    getSettings: async () => ({ faceRequired: true, photoRetentionDays: 90, computerCheckin: true, officeCidrs: ['203.0.113.0/24'] }),
+    balancesTeam: async () => ({ year: 2026, types: [{ typeId: 'a2', name: 'Mehnat taʼtili', unit: 'calendar', accrual: 'monthly', quotaDays: 21, carryOverCap: 5 }], items: ATT_EMPLOYEES.map((e, i) => ({ employeeId: e.id, name: e.displayName, departmentId: e.departmentId, hiredOn: null, balances: [{ typeId: 'a2', balance: 12 - i * 2.5, carriedIn: 2, accrued: 17.5, adjusted: 0, used: 7.5 + i * 2.5, pending: i % 2 }] })) }),
   };
   return new Proxy({} as AdminClient['attendance'], {
     get: (_t, prop: string) => known[prop] ?? (async () => (prop.startsWith('list') ? { items: [] } : {})),
