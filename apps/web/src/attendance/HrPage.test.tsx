@@ -308,10 +308,10 @@ describe('unclosed-day notices', () => {
   it('shows the notice to an employee and marks it read when dismissed', async () => {
     const hr = hrClient({ notices: vi.fn(async () => ({ items: [{ id: 'n1', kind: 'unclosed', day: '2026-12-15' }] })) });
     show(employee, hr);
-    expect(await screen.findByText(/On 2026-12-15 you checked in but not out/)).toBeTruthy();
+    expect(await screen.findByText(/On Dec 15, 2026 you checked in but not out/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(hr.readNotice).toHaveBeenCalledWith('n1'));
-    expect(screen.queryByText(/On 2026-12-15/)).toBeNull();
+    expect(screen.queryByText(/On Dec 15, 2026/)).toBeNull();
   });
 });
 
@@ -325,7 +325,7 @@ describe('roster notices and tabs', () => {
     });
     show(employee, hr);
     expect(await screen.findByText(/Your shift roster was changed/)).toBeTruthy();
-    expect(screen.getByText('Your shift swap for 2026-12-21 was approved.')).toBeTruthy();
+    expect(screen.getByText('Your shift swap for Dec 21, 2026 was approved.')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'My schedule' }));
     expect(await screen.findByTestId('my-roster')).toBeTruthy();
     expect(await screen.findByTestId('swaps-view')).toBeTruthy();

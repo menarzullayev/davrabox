@@ -3,6 +3,8 @@
 @layer legacy {
 * { box-sizing: border-box; }
 body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; background: var(--bg); color: var(--text); }
+/* Page landmarks take focus from code (skip link, section change) so screen readers start there; they are not controls, so no focus ring. */
+main[tabindex="-1"]:focus { outline: none; }
 h1 { font-size: 1.4rem; margin: 0; }
 h2 { font-size: 1rem; color: var(--muted); font-weight: 600; margin: 1.5rem 0 .6rem; }
 button, input, select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .8rem; }

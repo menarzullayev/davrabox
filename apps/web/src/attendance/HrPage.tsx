@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t, type Key, type Lang } from '../i18n';
+import { dateText } from '../profile/display';
 import { LoadingState, Alert, Tabs } from '../ui';
 import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
@@ -35,7 +36,7 @@ function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
             void client.readNotice(n.id).catch(() => undefined);
           }}
         >
-          {t(lang, n.kind === 'roster_change' ? 'hrNoticeRoster' : n.kind === 'swap' ? 'hrNoticeSwap' : 'hrNoticeUnclosed').replace('{day}', n.day)}
+          {t(lang, n.kind === 'roster_change' ? 'hrNoticeRoster' : n.kind === 'swap' ? 'hrNoticeSwap' : 'hrNoticeUnclosed').replace('{day}', /^\d{4}-\d{2}-\d{2}$/u.test(n.day) ? dateText(new Date(`${n.day}T12:00:00Z`), lang) : n.day)}
         </Alert>
       ))}
     </>
