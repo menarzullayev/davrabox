@@ -133,13 +133,17 @@ describe('platform console', () => {
 
   it('renames and suspends an organisation from its detail (suspending asks first)', async () => {
     calls.platformOrgs.mockResolvedValue({ items: [org] });
-    calls.platformOrg.mockResolvedValue({ ...org, adminList: [{ name: 'Ali', email: 'ali@acme.uz', owner: true, disabled: false }] });
+    calls.platformOrg.mockResolvedValue({ ...org, adminList: [{ name: 'Ali', email: 'ali@acme.uz', owner: true, disabled: false }, { name: 'Vali', email: 'vali@acme.uz', owner: false, disabled: true }] });
     calls.platformUpdateOrg.mockResolvedValue(org);
     render(wrap(<PlatformConsole lang="en" getToken={token} />));
     fireEvent.click(await screen.findByRole('button', { name: `${en.saOpen}: Acme LLC` }));
     const detail = await screen.findByTestId('sa-detail');
     expect(detail.textContent).toContain('ali@acme.uz');
     expect(detail.textContent).toContain(en.saDetailOwner);
+    // A disabled administrator is marked; an active one is not.
+    const items = [...detail.querySelectorAll('.sa__admins li')].map((li) => li.textContent ?? '');
+    expect(items[0]).not.toContain(en.saDetailDisabled);
+    expect(items[1]).toContain(en.saDetailDisabled);
 
     fireEvent.change(screen.getByTestId('sa-rename'), { target: { value: 'Acme Group' } });
     fireEvent.click(screen.getByRole('button', { name: en.saRename }));
@@ -147,6 +151,9 @@ describe('platform console', () => {
 
     fireEvent.click(screen.getByTestId('sa-suspend'));
     expect(screen.getByText(en.saSuspendAsk.replace('{name}', 'Acme LLC'))).toBeTruthy();
+    // Cancel comes first, the destructive action last.
+    const confirm = screen.getByTestId('sa-suspend-confirm');
+    expect(confirm.parentElement!.lastElementChild).toBe(confirm);
     expect(calls.platformUpdateOrg).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('sa-suspend-confirm'));
     await waitFor(() => expect(calls.platformUpdateOrg).toHaveBeenCalledWith('tok', org.id, { suspended: true }));

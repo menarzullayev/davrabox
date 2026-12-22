@@ -45,6 +45,9 @@ const isLab = Lab !== null && location.pathname.replace(/\/+$/, '') === '/lab/ho
 // /lab/admin renders the admin console with fake data (admin/AdminLab.tsx) for the landing demo clips; same build gate.
 const AdminLab = import.meta.env.DEV || import.meta.env.VITE_HOME_LAB === '1' ? lazy(() => import('./admin/AdminLab')) : null;
 const isAdminLab = AdminLab !== null && location.pathname.replace(/\/+$/, '') === '/lab/admin';
+// /lab/hr renders the attendance tabs, check-in-first screen, platform console and kiosk with fake data; same build gate.
+const HrLab = import.meta.env.DEV || import.meta.env.VITE_HOME_LAB === '1' ? lazy(() => import('./attendance/AttendanceLab')) : null;
+const isHrLab = HrLab !== null && location.pathname.replace(/\/+$/, '') === '/lab/hr';
 
 // "/" is the landing page and "/app/signup" the trial sign-up, both lazy chunks that cost the application nothing; every
 // other path (/app, /admin) is the application. Old meeting links (/j/<code>, /?join=<code>, /?code=<code>) are sent to /app.
@@ -91,6 +94,10 @@ const mount = () =>
     ) : isAdminLab && AdminLab ? (
       <Suspense fallback={null}>
         <AdminLab />
+      </Suspense>
+    ) : isHrLab && HrLab ? (
+      <Suspense fallback={null}>
+        <HrLab />
       </Suspense>
     ) : isLab && Lab ? (
       <Suspense fallback={null}>

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
-import { ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, FileField, Select, TextField, type Tone } from '../ui';
+import { ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, FileField, IconDownload, Select, TextField, type Tone } from '../ui';
 import type { HolidayKind, HrClient, ImportResult, PlanDay, RosterEmployee, ShiftAssignment, ShiftPattern, ShiftSettings, ShiftType, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import './roster.css';
@@ -198,11 +198,13 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
           </div>
         )}
       </Dialog>
-      <ActionBar context="form" align="start">
-        <Button variant="secondary" disabled={!dept || busy} onClick={() => void exportXlsx()} data-testid="roster-export">{t(lang, 'roExport')}</Button>
-        <FileField label={`${t(lang, 'roImport')} — ${t(lang, 'roImportFile')}`} accept=".xlsx" disabled={!dept || busy} data-testid="roster-import" clearAfterPick onFile={(f) => void importXlsx(f)} />
-      </ActionBar>
-      {!dept && <p className="muted">{t(lang, 'roImportNeedDept')}</p>}
+      <div className="ro-excel">
+        {!dept && <p className="muted">{t(lang, 'roImportNeedDept')}</p>}
+        <ActionBar context="form" align="start">
+          <FileField label={`${t(lang, 'roImport')} — ${t(lang, 'roImportFile')}`} accept=".xlsx" disabled={!dept || busy} data-testid="roster-import" clearAfterPick onFile={(f) => void importXlsx(f)} />
+          <Button variant="secondary" icon={<IconDownload size={18} />} disabled={!dept || busy} onClick={() => void exportXlsx()} data-testid="roster-export">{t(lang, 'roExport')}</Button>
+        </ActionBar>
+      </div>
       <div role="status">
         {imp === 'failed' && <Alert tone="danger">{t(lang, 'roImportFailed')}</Alert>}
         {imp && imp !== 'failed' && imp.applied && <Alert tone="success">{fill(t(lang, 'roImported'), { changed: imp.changed, unchanged: imp.unchanged })}</Alert>}
@@ -231,7 +233,7 @@ const RosterGrid = memo(function RosterGrid({ lang, dates, emps, onOpen }: { lan
           <tr>
             <th scope="col">{t(lang, 'roEmployee')}</th>
             {dates.map((d) => (
-              <th key={d} scope="col" title={d}>{d.slice(8)}</th>
+              <th key={d} scope="col" title={d} className={weekendDate(d) ? 'ro-we' : undefined}>{d.slice(8)}</th>
             ))}
           </tr>
         </thead>
@@ -261,6 +263,12 @@ const RosterGrid = memo(function RosterGrid({ lang, dates, emps, onOpen }: { lan
     </div>
   );
 });
+
+/** Saturday or Sunday ("2026-12-26"): the grid shades those columns so the weeks read at a glance. */
+export function weekendDate(iso: string): boolean {
+  const wd = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return wd === 0 || wd === 6;
+}
 
 const ERR: Record<string, Key> = {
   bad_file: 'roErrBadFile',
@@ -319,7 +327,7 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
     }
   }
   return (
-    <form onSubmit={(e) => void submit(e)} className="form" aria-labelledby="ro-assign" data-testid="roster-assign-form">
+    <form onSubmit={(e) => void submit(e)} className="form ro-form" aria-labelledby="ro-assign" data-testid="roster-assign-form">
       <h4 id="ro-assign">{t(lang, 'roAssignTitle')}</h4>
       <Select label={t(lang, 'roEmployee')} required value={emp} onChange={(e) => setEmp(e.target.value)} data-testid="roster-assign-emp">
         <option value="">–</option>
@@ -551,7 +559,7 @@ function SettingsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
       <h3 id="ro-set">{t(lang, 'roSettings')}</h3>
       <Loading lang={lang} failed={s.failed} ready={v !== null} />
       {v && (
-        <form onSubmit={(e) => void submit(e)} className="form" data-testid="shift-settings">
+        <form onSubmit={(e) => void submit(e)} className="form ro-form" data-testid="shift-settings">
           <DateTimePicker label={t(lang, 'roNightStart')} mode="time" lang={lang} required value={v.nightStart} onChange={(e) => setV({ ...v, nightStart: e.target.value })} />
           <DateTimePicker label={t(lang, 'roNightEnd')} mode="time" lang={lang} required value={v.nightEnd} onChange={(e) => setV({ ...v, nightEnd: e.target.value })} />
           <TextField label={t(lang, 'roBefore')} type="number" min={0} max={720} required value={String(v.checkinBeforeMin)} onChange={(e) => setV({ ...v, checkinBeforeMin: num(e.target.value) })} />
@@ -611,13 +619,14 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
           </li>
         ))}
       </ul>
-      <form onSubmit={(e) => void submit(e)} className="form" aria-label={t(lang, 'roTypes')} data-testid="shift-type-form">
+      <form onSubmit={(e) => void submit(e)} className="form ro-form" aria-label={t(lang, 'roTypes')} data-testid="shift-type-form">
         <TextField label={t(lang, 'roName')} required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="shift-type-name" />
         <DateTimePicker label={t(lang, 'roStart')} mode="time" lang={lang} required value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
         <DateTimePicker label={t(lang, 'roEnd')} mode="time" lang={lang} required value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
         <TextField label={t(lang, 'roBreak')} type="number" min={0} max={600} value={String(form.breakMinutes)} onChange={(e) => setForm({ ...form, breakMinutes: num(e.target.value) })} />
         <TextField label={t(lang, 'roGrace')} type="number" min={0} max={240} value={String(form.graceMinutes)} onChange={(e) => setForm({ ...form, graceMinutes: num(e.target.value) })} />
         <ActionBar>
+          {form.id && <Button variant="secondary" onClick={() => setForm({ id: null, ...emptyType })} data-testid="shift-type-cancel">{t(lang, 'roCancel')}</Button>}
           <Button type="submit" variant="primary" disabled={!form.name.trim()} data-testid="shift-type-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
         </ActionBar>
       </form>
@@ -671,7 +680,7 @@ function PatternsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
           </li>
         ))}
       </ul>
-      <form onSubmit={(e) => void submit(e)} className="form" aria-label={t(lang, 'roPatterns')} data-testid="shift-pattern-form">
+      <form onSubmit={(e) => void submit(e)} className="form ro-form" aria-label={t(lang, 'roPatterns')} data-testid="shift-pattern-form">
         <TextField label={t(lang, 'roName')} required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="shift-pattern-name" />
         {form.days.map((d, i) => (
           <Select key={i} label={fill(t(lang, 'roCycleDay'), { n: i + 1 })} value={d ?? 'off'} onChange={(e) => setForm({ ...form, days: form.days.map((x, j) => (j === i ? (e.target.value === 'off' ? null : e.target.value) : x)) })}>
@@ -686,6 +695,7 @@ function PatternsEditor({ client, lang }: { client: HrClient; lang: Lang }) {
           <Button variant="secondary" disabled={form.days.length <= 1} onClick={() => setForm({ ...form, days: form.days.slice(0, -1) })}>{t(lang, 'roRemoveDay')}</Button>
         </ActionBar>
         <ActionBar>
+          {form.id && <Button variant="secondary" onClick={() => setForm({ id: null, name: '', days: [null, null] })} data-testid="shift-pattern-cancel">{t(lang, 'roCancel')}</Button>}
           <Button type="submit" variant="primary" disabled={!form.name.trim()} data-testid="shift-pattern-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
         </ActionBar>
       </form>
@@ -751,7 +761,7 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
           </li>
         ))}
       </ul>
-      <form onSubmit={(e) => void submit(e)} className="form" aria-label={t(lang, 'roHolidays')} data-testid="holiday-form">
+      <form onSubmit={(e) => void submit(e)} className="form ro-form" aria-label={t(lang, 'roHolidays')} data-testid="holiday-form">
         <DateTimePicker label={t(lang, 'roHolidayDate')} mode="date" lang={lang} required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} data-testid="holiday-date" />
         <TextField label={t(lang, 'roName')} required maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="holiday-name" />
         <Select label={t(lang, 'roKind')} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as HolidayKind })}>
@@ -760,6 +770,7 @@ function HolidaysEditor({ client, lang }: { client: HrClient; lang: Lang }) {
           ))}
         </Select>
         <ActionBar>
+          {form.id && <Button variant="secondary" onClick={() => setForm({ id: null, day: '', name: '', kind: 'holiday' })} data-testid="holiday-cancel">{t(lang, 'roCancel')}</Button>}
           <Button type="submit" variant="primary" disabled={!form.day || !form.name.trim()} data-testid="holiday-save">{t(lang, form.id ? 'roSave' : 'roAdd')}</Button>
         </ActionBar>
       </form>
