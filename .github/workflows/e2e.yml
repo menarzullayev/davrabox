@@ -42,7 +42,7 @@ jobs:
       - name: Run the suites (call, guest, e2ee, admin, meetings)
         run: |
           set -a; . "$E2E_STACK_DIR/env"; set +a
-          SKIP="call.e2e.mjs guest.e2e.mjs e2ee.e2e.mjs admin.e2e.mjs" E2E_DEBUG=1 bash apps/e2e/run-suite.sh 2>&1 | tee "$E2E_STACK_DIR/suites.log"
+          bash apps/e2e/run-suite.sh 2>&1 | tee "$E2E_STACK_DIR/suites.log"
           exit "${PIPESTATUS[0]}"
       - name: Collect container logs
         if: failure()
