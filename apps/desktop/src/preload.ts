@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld(
       });
       ipcRenderer.send('davra:join-listener');
     },
+    // Offline page only (checked in the main process): load the page that failed again.
+    retry: () => ipcRenderer.send('davra:retry'),
     setTheme: (mode: unknown, style?: unknown) => {
       if (mode !== 'light' && mode !== 'dark') return;
       if (typeof style === 'string' && /^[a-z-]{1,32}$/.test(style)) ipcRenderer.send('davra:theme', mode, style);
