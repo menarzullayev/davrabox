@@ -8,6 +8,13 @@ import './attendance.css';
 
 const CODE_CLASS: Record<string, string> = { P: 'ts-P', L: 'ts-L', E: 'ts-E', A: 'ts-A', U: 'ts-U', '-': 'ts-off' };
 const codeClass = (c: string) => CODE_CLASS[c] ?? 'ts-leave';
+/** Saturday or Sunday of day `d` of `month` ("2026-12"): the grid shades those columns so the weeks read at a glance. */
+export function isWeekend(month: string, d: number): boolean {
+  const [y, m] = month.split('-').map(Number);
+  if (!y || !m) return false;
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return wd === 0 || wd === 6;
+}
 
 /** The month's timesheet on screen for org admins: employees by days with the status codes and the totals, the department filter
  * and the same files as before (Excel, CSV, PDF), with headers in the admin's language. */
@@ -36,7 +43,7 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
   return (
     <section aria-labelledby="ts-h" className="adm-stack hr-view" data-testid="hr-timesheet">
       <h3 id="ts-h">{t(lang, 'hrTabTimesheet')}</h3>
-      <ActionBar align="start" context="row">
+      <ActionBar align="start" context="form">
         <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="ts-month" />
         <Select label={t(lang, 'tsDepartment')} value={dept} onChange={(e) => setDept(e.target.value)} data-testid="ts-dept">
           <option value="">{t(lang, 'tsAllDepartments')}</option>
@@ -58,14 +65,14 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
       {sheet && sheet.rows.length === 0 && <p className="muted">{t(lang, 'tsEmpty')}</p>}
       {sheet && sheet.rows.length > 0 && (
         <>
-          <div className="hr-scroll">
+          <div className="hr-scroll ts-scroll" role="region" aria-label={fill(t(lang, 'tsCaption'), { month: sheet.month })} tabIndex={0}>
             <table className="ts-grid" data-testid="ts-grid">
               <caption className="dx-sr-only">{fill(t(lang, 'tsCaption'), { month: sheet.month })}</caption>
               <thead>
                 <tr>
                   <th scope="col">{t(lang, 'tsEmployee')}</th>
                   {sheet.days.map((d) => (
-                    <th key={d} scope="col">{d}</th>
+                    <th key={d} scope="col" className={isWeekend(sheet.month, d) ? 'ts-we' : undefined}>{d}</th>
                   ))}
                   <th scope="col">{t(lang, 'tsColWorked')}</th>
                   <th scope="col">{t(lang, 'tsColLate')}</th>
@@ -92,8 +99,8 @@ function GridRow({ r }: { r: TimesheetRow }) {
   return (
     <tr data-testid="ts-row">
       <th scope="row">
-        {r.employee}
-        {r.department ? <span className="muted"> · {r.department}</span> : null}
+        <span className="ts-name">{r.employee}</span>
+        {r.department ? <span className="ts-dept"><span className="dx-sr-only">, </span>{r.department}</span> : null}
       </th>
       {r.cells.map((c, i) => (
         <td key={i} className={codeClass(c)}>{c}</td>

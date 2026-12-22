@@ -35,6 +35,7 @@ export const saRu: Record<keyof typeof saUz, string> = {
   saErrGeneric: 'Не получилось. Попробуйте ещё раз.',
   saDetailAdmins: 'Администраторы',
   saDetailOwner: 'владелец',
+  saDetailDisabled: 'заблокирован',
   saDetailSlug: 'Внутреннее имя',
   saRename: 'Сохранить название',
   saSuspend: 'Приостановить',

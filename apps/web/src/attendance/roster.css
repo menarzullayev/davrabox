@@ -13,4 +13,18 @@
   .ro-cell { min-inline-size: 3.5rem; }
   .ro-off { color: var(--text-muted); }
   .ro-holiday { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  /* The top-left header stays with the employee column; weekend columns are shaded in the header. */
+  table.ro-grid thead th { background: var(--surface-2); font-size: var(--text-xs); }
+  table.ro-grid thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 2; text-align: start; }
+  table.ro-grid thead th.ro-we { color: var(--text-muted); background: var(--surface-3); }
+  table.ro-grid th[scope="row"] { max-inline-size: 16rem; white-space: normal; }
+  @media (max-width: 479px) { table.ro-grid th[scope="row"] { max-inline-size: 8.5rem; } }
+
+  /* Excel in and out: the hint first, then the file field and the download in one row (wrapping on phones). */
+  .ro-excel { display: grid; gap: var(--space-2); }
+  .ro-excel > p { margin: 0; }
+
+  /* Setup forms: fields side by side where there is room; headings, buttons and messages take the whole row. */
+  .ro-form { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); align-items: end; }
+  .ro-form > :is(h4, .dx-actions, [role='status'], p) { grid-column: 1 / -1; margin: 0; }
 }

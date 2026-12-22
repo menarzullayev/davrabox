@@ -8,7 +8,7 @@ import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { fmt } from '../admin/helpers';
 import './platform.css';
-import { Alert, Badge, Button, Dialog, EmptyState, Spinner, Stack, TextField, useToast } from '../ui';
+import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, Spinner, Stack, TextField, useToast } from '../ui';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORGS_KEY = ['platform', 'orgs'] as const;
@@ -74,7 +74,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
         <EmptyState title={t(lang, 'saEmpty')} />
       ) : (
         <div className="table-wrap">
-          <table className="data" data-testid="sa-orgs">
+          <table className="data sa-orgs" data-testid="sa-orgs">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'saColName')}</th>
@@ -89,16 +89,16 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
             <tbody>
               {orgs.data.map((o) => (
                 <tr key={o.id} data-testid="sa-org-row">
-                  <td>{o.name}</td>
-                  <td>{o.members}</td>
-                  <td>{date(o.createdAt)}</td>
-                  <td>
+                  <td className="sa__name">{o.name}</td>
+                  <td data-label={t(lang, 'saColMembers')}>{o.members}</td>
+                  <td data-label={t(lang, 'saColCreated')}>{date(o.createdAt)}</td>
+                  <td data-label={t(lang, 'saColStatus')}>
                     <Badge tone={o.suspended ? 'warning' : 'success'} dot>
                       {t(lang, o.suspended ? 'saSuspended' : 'saActive')}
                     </Badge>
                   </td>
-                  <td>
-                    <Button size="sm" variant="ghost" onClick={() => setOpenId(o.id)} aria-label={`${t(lang, 'saOpen')}: ${o.name}`}>
+                  <td className="sa__open">
+                    <Button size="sm" variant="secondary" onClick={() => setOpenId(o.id)} aria-label={`${t(lang, 'saOpen')}: ${o.name}`}>
                       {t(lang, 'saOpen')}
                     </Button>
                   </td>
@@ -247,28 +247,33 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
           <ul className="sa__admins">
             {o.adminList.map((a) => (
               <li key={a.email}>
-                {a.name} <span className="muted">{a.email}</span> {a.owner ? <Badge>{t(lang, 'saDetailOwner')}</Badge> : null}
+                <span className="sa__admin-name">{a.name}</span> <span className="muted">{a.email}</span> {a.owner ? <Badge>{t(lang, 'saDetailOwner')}</Badge> : null}{' '}
+                {a.disabled ? <Badge tone="warning">{t(lang, 'saDetailDisabled')}</Badge> : null}
               </li>
             ))}
           </ul>
           {o.suspended ? (
-            <Button onClick={() => update.mutate({ suspended: false })} loading={update.isPending} data-testid="sa-resume">
-              {t(lang, 'saResume')}
-            </Button>
+            <ActionBar align="start">
+              <Button variant="primary" onClick={() => update.mutate({ suspended: false })} loading={update.isPending} data-testid="sa-resume">
+                {t(lang, 'saResume')}
+              </Button>
+            </ActionBar>
           ) : asking ? (
             <Alert tone="warning">
               <p>{tf(lang, 'saSuspendAsk', { name: o.name })}</p>
-              <Stack className="sa__confirm">
+              <ActionBar align="start" className="sa__confirm">
+                <Button variant="secondary" onClick={() => setAsking(false)}>{t(lang, 'saCancel')}</Button>
                 <Button variant="danger" onClick={() => update.mutate({ suspended: true })} loading={update.isPending} data-testid="sa-suspend-confirm">
                   {t(lang, 'saSuspend')}
                 </Button>
-                <Button onClick={() => setAsking(false)}>{t(lang, 'saCancel')}</Button>
-              </Stack>
+              </ActionBar>
             </Alert>
           ) : (
-            <Button variant="danger" onClick={() => setAsking(true)} data-testid="sa-suspend">
-              {t(lang, 'saSuspend')}
-            </Button>
+            <ActionBar align="start">
+              <Button variant="danger-ghost" onClick={() => setAsking(true)} data-testid="sa-suspend">
+                {t(lang, 'saSuspend')}
+              </Button>
+            </ActionBar>
           )}
         </Stack>
       )}
