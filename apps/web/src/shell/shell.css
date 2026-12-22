@@ -18,7 +18,9 @@
     width: min(100% - 2 * var(--hm-gutter), var(--hm-max));
     margin-inline: auto;
   }
+  /* Room under the last card for the floating help button (48px + its 16px offset), so it never sits on the end of a page. */
   .sh-content { min-width: 0; }
+  @media (min-width: 640px) { .sh-content { padding-bottom: var(--space-16); } }
   .sh .hm-main { width: 100%; margin: 0; }
 
   .sh-panel {

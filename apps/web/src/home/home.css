@@ -91,6 +91,7 @@
   .hm-hero { display: grid; gap: var(--space-1); margin-bottom: var(--space-6); }
   .hm-date { margin: 0; color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
   .hm-greeting { margin: 0; color: var(--text); font-size: clamp(1.75rem, 1.1rem + 1.6vw, 2.5rem); line-height: 1.08; font-weight: var(--weight-bold); letter-spacing: -0.025em; text-wrap: balance; overflow-wrap: anywhere; }
+  /* Notices above the quick actions (errors, the trial reminder): the same gap under each. .ln-trial is landing CSS, not loaded here. */
   .hm-error { margin-bottom: var(--space-5); }
 
   /* The cards sit side by side only when the column really has room for both (a container query: the side panel and the
@@ -175,6 +176,8 @@
   /* The figure decides the column width (never wraps, "40 daqiqa" broke in two); a longer label is cut instead. */
   .hm-plan__item dt { width: 0; min-width: 100%; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hm-plan__item dd { margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); font-weight: var(--weight-semibold); white-space: nowrap; }
+  /* "Unlimited" is a word, not a figure: it may wrap (ru "Без ограничений" overflowed a narrow side card). */
+  .hm-plan__item dd[data-unlimited] { white-space: normal; overflow-wrap: anywhere; }
   /* Phones: one row of bare figures. */
   @media (max-width: 639px) {
     .hm-card.hm-plan { padding: var(--space-4); }
@@ -195,8 +198,9 @@
   @media (max-width: 479px) {
     .hm-tabs .dx-tablist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
     /* Long labels ("Davom etayotgan") wrap inside their third instead of running into the next tab. */
-    .hm-tabs .dx-tab { justify-content: center; flex-wrap: wrap; row-gap: calc(var(--space-1) / 2); padding-inline: var(--space-1); font-size: var(--text-sm); line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }
-    .hm-tabs .hm-tab__count { margin-inline-start: var(--space-1); }
+    /* The count always sits under its label: wrapping only where the label was long gave tabs of different shapes ("Идущие 4" on one line, "Предстоящие / 6" on two). */
+    .hm-tabs .dx-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; row-gap: calc(var(--space-1) / 2); padding-inline: var(--space-1); font-size: var(--text-sm); line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+    .hm-tabs .hm-tab__count { margin-inline-start: 0; }
   }
   /* Edit meeting: the passcode field with a "make a new one" button under it. */
   .hm-edit__pass { display: grid; gap: var(--space-1); justify-items: start; }

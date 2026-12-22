@@ -193,7 +193,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
           <DateTimePicker
             lang={lang}
             label={tx(lang, 'schedWhen')}
-            hint={`${tx(lang, 'schedWhenHint')} ${tx(lang, 'hTimeZone', { zone: localZone() })}`}
+            hint={`${tx(lang, 'schedWhenHint')} · ${tx(lang, 'hTimeZone', { zone: localZone() })}`}
             error={whenBad ? tx(lang, 'schedPast') : undefined}
             required
             value={when}
