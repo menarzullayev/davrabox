@@ -24,6 +24,7 @@ let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
 let pendingLink: string | null = null; // app URL of a meeting link that arrived before the window existed
+let failedUrl: string = START_URL; // the app page the offline page retries
 let authFlow: number | null = null; // start time of a sign-in that began on APP_ORIGIN/auth/ (see isAllowedAuthNavigation)
 
 // The shell's own pages come from the package through sammeet-shell://app/ (the file:// fuse is off). Standard + secure so
@@ -221,11 +222,11 @@ function saveState(): void {
   }
 }
 
-function showOffline(failedUrl: string): void {
+function showOffline(url: string): void {
   if (!win) return;
   const t = text().offline;
-  const url = isAllowedNavigation(failedUrl, APP_ORIGIN) ? failedUrl : START_URL;
-  void win.loadURL(shellUrl('offline.html', { title: t.title, body: t.body, retry: t.retry, waiting: t.waiting, url }));
+  failedUrl = isAllowedNavigation(url, APP_ORIGIN) ? url : START_URL;
+  void win.loadURL(shellUrl('offline.html', { title: t.title, body: t.body, retry: t.retry, waiting: t.waiting }));
 }
 
 function createWindow(): void {
@@ -391,6 +392,9 @@ if (!app.requestSingleInstanceLock()) {
         joinListeners.add(event.sender.id);
         event.sender.once('did-navigate', () => joinListeners.delete(event.sender.id));
       }
+    });
+    ipcMain.on('davra:retry', (event) => {
+      if (win && event.sender === win.webContents && shellFileFor(event.senderFrame?.url ?? '') === 'offline.html') void win.loadURL(failedUrl);
     });
     ipcMain.handle('sammeet:picker-init', (event) => (picker && event.sender === picker.wc ? picker.data : null));
     ipcMain.on('sammeet:picker-choose', (event, id) => {

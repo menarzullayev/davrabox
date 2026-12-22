@@ -1,5 +1,5 @@
-// Offline page: the shell passes the texts and the app address in the query (main.ts showOffline). Retrying is an
-// ordinary navigation, which the shell's allowlist only lets through to the app origin.
+// Offline page: the shell passes the texts in the query (main.ts showOffline). Retrying asks the shell
+// (davraDesktop.retry), which reloads the page that failed; this page never chooses an address itself.
 (() => {
   const q = new URLSearchParams(location.search);
   const $ = (id) => document.getElementById(id);
@@ -7,13 +7,13 @@
   $('body').textContent = q.get('body') || '';
   $('retry').textContent = q.get('retry') || 'Retry';
   document.title = q.get('title') || 'SamMeet';
-  const target = q.get('url') || '';
   let tries = 0;
 
   function retry() {
-    if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(target)) return;
+    const shell = window.davraDesktop;
+    if (!shell || typeof shell.retry !== 'function') return;
     $('status').textContent = q.get('waiting') || '';
-    location.href = target;
+    shell.retry();
   }
 
   $('retry').addEventListener('click', retry);
