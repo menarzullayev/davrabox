@@ -36,8 +36,12 @@ def estimate_pose(kps) -> tuple[float, float]:
 
 
 def pose_label(yaw: float, pitch: float, s: Settings, mirror: bool | None = None) -> str:
+    """front / left / right / up / down. left and right are the PERSON'S OWN directions, the ones the check-in prompt names
+    ("turn your head left"). `yaw` is in image terms (nose toward image right > 0); in an unmirrored camera frame (what the web
+    capture sends) a turn to the person's own left moves the nose toward image RIGHT, so the sign flips. Mirrored (selfie-preview)
+    frames already show it the way the person sees it."""
     mirror = s.mirror if mirror is None else mirror
-    if mirror:
+    if not mirror:
         yaw = -yaw
     if abs(yaw) <= s.yaw_front_max and abs(pitch) <= s.pitch_front_max:
         return "front"

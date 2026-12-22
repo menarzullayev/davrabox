@@ -24,8 +24,14 @@ for `front`, `FACE_MATCH_THRESHOLD_TURNED` for side/up/down frames), its head po
 near-identical. `score` is the best similarity of the (first) `front` frame; the challenge must contain a `front` item.
 
 Pose: yaw/pitch are estimated geometrically from the 5 landmarks (nose shift against the eye midpoint for yaw; nose position between
-eye line and mouth line for pitch). `left`/`right` are as seen in the received image (nose toward image-left = `left`);
-set `FACE_MIRROR=1` if the device sends mirrored selfie frames. Thresholds (degrees, rough): front within 12, turn at least 15 (yaw) / 10 (pitch).
+eye line and mouth line for pitch). `left`/`right` are the person's OWN directions, the ones the check-in prompt names ("turn your
+head left"): in an unmirrored camera frame (what the web capture sends) a turn to the person's own left puts the nose toward image
+RIGHT. Set `FACE_MIRROR=1` only if a device sends mirrored selfie frames. (Until 2026-12 the labels were image sides, which made
+every left/right challenge fail for real people: 0 of 30 genuine verifies passed on the bench with the old meaning.)
+Thresholds (degrees, rough): front within 12, turn at least 15 (yaw) / 10 (pitch).
+
+Low light: a frame darker than mean brightness 70 that gives no usable face is analysed once more after a light denoise, gamma
+and CLAHE (`engine.enhance_low_light`). EXIF orientation is applied on decode (OpenCV `IMREAD_COLOR`).
 
 Liveness = the active random challenge plus a passive anti-spoof on the `front` frame. Model: MiniFASNetV2 (crop scale 2.7) and
 MiniFASNetV1SE (scale 4.0) from github.com/minivision-ai/Silent-Face-Anti-Spoofing (commit b6d5f04a), exported to ONNX in a
@@ -40,6 +46,11 @@ Not measured on real attacks (print, screen replay, mask): the score is a screen
 
 `FACE_MATCH_THRESHOLD=0.40`, `FACE_IDENTIFY_MARGIN=0.08`, `FACE_ANTISPOOF_THRESHOLD=0.5`, `FACE_MATCH_THRESHOLD_TURNED=0.35`, quality and pose limits are starting points, not measured.
 Measure on real, consented enrolments with `tools/measure.py` (a local folder outside the repo) and set the threshold for the target FAR.
+
+## Benchmark (CI)
+
+`bench/` measures the real image on a public CC BY 4.0 face set (FAR/FRR per capture condition, end-to-end verify/identify,
+latency, memory) and fails on regression: see `bench/README.md` and `.github/workflows/face-bench.yml`.
 
 ## Run / test
 
