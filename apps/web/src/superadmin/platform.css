@@ -22,7 +22,7 @@
   @media (max-width: 639px) {
     .sa .table-wrap:has(.sa-orgs) { overflow: visible; background: none; border: 0; }
     .sa-orgs, .sa-orgs tbody { display: grid; gap: var(--space-3); min-inline-size: 0; }
-    .sa-orgs thead { position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); }
+    .sa-orgs thead { display: block; position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); }
     .sa-orgs tr { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
     .sa-orgs td { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: 0; border: 0; min-inline-size: 0; }
     .sa-orgs td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-size: var(--text-sm); }

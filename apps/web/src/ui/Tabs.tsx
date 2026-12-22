@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface TabItem {
   id: string;
@@ -23,6 +23,17 @@ export function Tabs({ tabs, value, defaultValue, onChange, label }: TabsProps) 
   const [inner, setInner] = useState(defaultValue ?? tabs.find((t) => !t.disabled)?.id ?? '');
   const current = value ?? inner;
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // The list scrolls sideways when the tabs do not fit (HR has nine on a tablet): keep the selected one in view, scrolling only
+  // the list, never the page (scrollIntoView would move the page too). Device audit 2026-12-22: "Tabel" sat off-screen at 768px.
+  useEffect(() => {
+    const tab = refs.current[current];
+    const list = tab?.parentElement;
+    if (!tab || !list || list.scrollWidth <= list.clientWidth) return;
+    const pad = tab.offsetWidth / 2;
+    if (tab.offsetLeft - pad < list.scrollLeft) list.scrollLeft = Math.max(0, tab.offsetLeft - pad);
+    else if (tab.offsetLeft + tab.offsetWidth + pad > list.scrollLeft + list.clientWidth) list.scrollLeft = tab.offsetLeft + tab.offsetWidth + pad - list.clientWidth;
+  }, [current]);
 
   const select = (id: string, focus: boolean) => {
     if (value === undefined) setInner(id);
