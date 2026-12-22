@@ -96,6 +96,7 @@
   .dv-role { font-weight: var(--weight-semibold); }
   .dv-lock { min-height: 32px; }
   .dv-lock--icon.dx-btn { padding-inline: 0; min-width: 2.25rem; justify-content: center; }
+  @media (pointer: coarse) { .dv-lock--icon.dx-btn { min-width: var(--target-coarse); min-height: var(--target-coarse); } }
   /* Touch screens (tablets too, not only phones): a finger-sized lock button. */
   @media (pointer: coarse) { .dv-topbar .dv-lock.dx-btn[data-size='sm'] { min-width: var(--target-coarse); height: var(--target-coarse); min-height: var(--target-coarse); } }
 
@@ -463,6 +464,8 @@
     cursor: pointer;
     overflow-wrap: anywhere;
   }
+  @media (pointer: coarse) { .dv-file { min-height: var(--target-coarse); } } /* a chat file is opened by touch: 44px tall */
+
   .dv-file:hover { border-color: var(--accent); }
   .dv-file:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .dv-file .muted { color: var(--text-muted); white-space: nowrap; }

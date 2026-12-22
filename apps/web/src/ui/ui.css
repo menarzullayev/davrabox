@@ -183,10 +183,11 @@
   .dx-sheet {
     position: absolute;
     inset-inline: 0;
-    bottom: 0;
     box-sizing: border-box;
+    bottom: var(--kb-inset, 0rem); /* above the on-screen keyboard where the browser does not resize the layout */
     max-height: 70vh;
     max-height: 70dvh; /* the visible height on phones (with the browser bars shown), not the tallest possible one */
+    max-height: min(70dvh, calc(var(--vvh, 100dvh) - var(--space-4)));
     display: grid;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom, 0rem));
@@ -388,6 +389,9 @@
     width: min(520px, calc(100vw - 32px));
     max-height: min(86vh, 45rem);
     max-height: min(86dvh, 45rem);
+    /* With the on-screen keyboard open, browsers that do not shrink the layout (iOS Safari, older WebViews) still report the
+       visible height through --vvh (keyboard-inset.ts): the dialog stays inside it, so its field and buttons are reachable. */
+    max-height: min(86dvh, 45rem, calc(var(--vvh, 100dvh) - var(--space-4)));
     overflow: hidden;
   }
   /* The frost (a style's backdrop blur) sits on this layer, never on the dialog box: any filter or transform on the box
@@ -437,7 +441,8 @@
   .row input { flex: 1 1 11.25rem; }
 
   /* Data tables. :where() keeps these at the lowest specificity so a table's own class (ro-grid, cards mode) always wins. */
-  .table-wrap { overflow-x: auto; background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); margin: var(--space-3) 0; }
+  /* position: relative keeps visually hidden (absolute) labels in a cell inside the scroller; they made the page scroll sideways. */
+  .table-wrap { position: relative; overflow-x: auto; background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); margin: var(--space-3) 0; }
   .table-wrap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   table:where(.data) { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: var(--text-sm); }
   table:where(.data) :is(th, td) { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: var(--border-w) solid var(--border); vertical-align: middle; overflow-wrap: anywhere; min-width: 6rem; }
@@ -461,6 +466,7 @@
     min-width: 200px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - var(--space-4));
     overflow: auto;
     padding: var(--space-1);
     border: var(--border-w) solid var(--border);
@@ -495,7 +501,7 @@
   .dx-menu__sep { height: 1px; margin: var(--space-1) calc(var(--space-1) * -1); background: var(--border); border: 0; }
 
   /* ---- Tabs ------------------------------------------------------------------------------------------------ */
-  .dx-tablist { display: flex; gap: var(--space-1); overflow-x: auto; border-bottom: var(--border-w) solid var(--border); scrollbar-width: none; }
+  .dx-tablist { position: relative; display: flex; gap: var(--space-1); overflow-x: auto; border-bottom: var(--border-w) solid var(--border); scrollbar-width: none; }
   .dx-tab {
     position: relative;
     flex: none;
@@ -675,7 +681,7 @@
     .dx-check__input { width: 24px; height: 24px; }
     .dx-check__input::after { left: 7px; top: 3px; }
     .dx-check,
-    .dx-switch { min-height: var(--target-coarse); align-items: center; }
+    .dx-switch { min-height: var(--target-coarse); min-width: var(--target-coarse); align-items: center; } /* a bare row-select box too */
   }
   @media (prefers-reduced-motion: reduce) {
     [class*='dx-'],
