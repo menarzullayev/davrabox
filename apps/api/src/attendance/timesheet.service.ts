@@ -45,7 +45,7 @@ export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
     organization: 'Tashkilot',
     month: 'Oy',
     generatedAt: 'Tuzilgan vaqt',
-    department: 'Guruh',
+    department: 'Bo‘lim',
     employee: 'Xodim',
     totals: ['Ishlangan soat', 'Kechikish (daq.)', 'Kelmagan kunlar', 'Qo‘shimcha soat', 'Reja soat', 'Tungi soat', 'Bayram soat', 'Ta’til kunlari'],
     legend:
@@ -58,7 +58,7 @@ export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
     organization: 'Organisation',
     month: 'Month',
     generatedAt: 'Generated at',
-    department: 'Group',
+    department: 'Department',
     employee: 'Employee',
     totals: ['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours', 'Planned hours', 'Night hours', 'Holiday hours', 'Leave days'],
     legend:
@@ -71,7 +71,7 @@ export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
     organization: 'Организация',
     month: 'Месяц',
     generatedAt: 'Сформирован',
-    department: 'Группа',
+    department: 'Отдел',
     employee: 'Сотрудник',
     totals: ['Отработано, ч', 'Опоздания, мин', 'Неявки, дн', 'Сверхурочно, ч', 'По плану, ч', 'Ночные, ч', 'Праздничные, ч', 'Отпуск, дн'],
     legend:

@@ -36,7 +36,7 @@ export const lnMoreUz = {
   lnPriceBiz2: 'Yagona kirish: OIDC, SAML, LDAP',
   lnPriceBiz3: 'Audit eksporti va SIEM’ga yuborish',
   lnPriceBiz4: 'REST API va imzolangan vebhuklar',
-  lnPriceBiz5: 'Guruhlar, siyosatlar va mehmon rejimi',
+  lnPriceBiz5: 'Bo‘limlar, siyosatlar va mehmon rejimi',
   lnPriceEnt1: 'Business’dagi barcha imkoniyatlar',
   lnPriceEnt2: 'O‘z shifrlash kalitlaringiz (HashiCorp Vault)',
   lnPriceEnt3: 'O‘z serveringizda yoki tanlagan joyingizda',

@@ -35,7 +35,7 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnPriceBiz2: 'Единый вход: OIDC, SAML, LDAP',
   lnPriceBiz3: 'Выгрузка аудита и отправка в SIEM',
   lnPriceBiz4: 'REST API и подписанные вебхуки',
-  lnPriceBiz5: 'Группы, политики и гостевой режим',
+  lnPriceBiz5: 'Отделы, политики и гостевой режим',
   lnPriceEnt1: 'Все возможности Business',
   lnPriceEnt2: 'Свои ключи шифрования (HashiCorp Vault)',
   lnPriceEnt3: 'На вашем сервере или в выбранном месте',

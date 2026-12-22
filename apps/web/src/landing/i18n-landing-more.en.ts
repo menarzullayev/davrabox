@@ -35,7 +35,7 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnPriceBiz2: 'Single sign-on: OIDC, SAML, LDAP',
   lnPriceBiz3: 'Audit export and SIEM forwarding',
   lnPriceBiz4: 'REST API and signed webhooks',
-  lnPriceBiz5: 'Groups, policies and guest mode',
+  lnPriceBiz5: 'Departments, policies and guest mode',
   lnPriceEnt1: 'Everything in Business',
   lnPriceEnt2: 'Your own encryption keys (HashiCorp Vault)',
   lnPriceEnt3: 'On your own server or a location you choose',

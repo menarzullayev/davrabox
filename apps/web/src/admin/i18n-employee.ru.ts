@@ -28,7 +28,7 @@ export const empRu: Record<EmpKey, string> = {
   empCopied: 'Пароль скопирован',
   empMustChange: 'Попросить сменить пароль при первом входе',
   empRole: 'Роль',
-  empDepartment: 'Группа',
+  empDepartment: 'Отдел',
   empPhotos: 'Фото лица',
   empPhotosHint: 'Одно или несколько чётких, светлых фото (JPEG или PNG, до 5 МБ каждое, не больше 5). При отметке лицо сравнивается с ними.',
   empPhotosReplaceHint: 'Если добавить новые фото, они заменят все текущие.',

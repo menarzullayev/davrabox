@@ -2,7 +2,7 @@
 // enforced by the Record type below and by i18n.test.ts.
 export const profileUz = {
   shProfile: 'Profil',
-  pfVisibility: 'Uchrashuv ishtirokchilari (mehmonlar ham) ismingiz va rasmingizni ko‘radi. Tashkilotingiz a’zolari lavozim va guruhni ham ko‘radi. Email va telefonni faqat tashkilot administratorlari ko‘radi.',
+  pfVisibility: 'Uchrashuv ishtirokchilari (mehmonlar ham) ismingiz va rasmingizni ko‘radi. Tashkilotingiz a’zolari lavozim va bo‘limni ham ko‘radi. Email va telefonni faqat tashkilot administratorlari ko‘radi.',
   pfPrivacyLink: 'Maxfiylik siyosati',
   pfManagedName: 'Ism va email kirish hisobingizdan olinadi.',
   pfPhoto: 'Rasm',
@@ -27,7 +27,7 @@ export const profileUz = {
   pfPhotoFailed: 'Rasmni saqlab bo‘lmadi. Qaytadan urinib ko‘ring.',
   pfInfo: 'Shaxsiy ma’lumotlar',
   pfJobTitle: 'Lavozim',
-  pfDepartment: 'Guruh',
+  pfDepartment: 'Bo‘lim',
   pfNoDepartment: 'Tanlanmagan',
   pfPhone: 'Telefon',
   pfPhoneHint: 'Ixtiyoriy. Boshqa ishtirokchilarga hech qachon ko‘rsatilmaydi.',

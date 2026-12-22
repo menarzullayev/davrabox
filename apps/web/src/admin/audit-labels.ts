@@ -7,17 +7,17 @@ type Dict = Record<string, string>;
 
 const DOMAIN: Record<Lang, Dict> = {
   uz: {
-    auth: 'Kirish', user: 'Foydalanuvchi', department: 'Guruh', policy: 'Siyosat', meeting: 'Uchrashuv', audit: 'Audit jurnali',
+    auth: 'Kirish', user: 'Foydalanuvchi', department: 'Bo‘lim', policy: 'Siyosat', meeting: 'Uchrashuv', audit: 'Audit jurnali',
     invitation: 'Taklif', api_key: 'API kalit', webhook: 'Webhook', kms: 'Shifrlash kaliti', privacy: 'Maxfiylik', recording: 'Yozuv',
     file: 'Fayl', settings: 'Sozlamalar', signup: 'Ro‘yxatdan o‘tish', org: 'Tashkilot', sso: 'SSO',
   },
   en: {
-    auth: 'Sign-in', user: 'User', department: 'Group', policy: 'Policy', meeting: 'Meeting', audit: 'Audit log',
+    auth: 'Sign-in', user: 'User', department: 'Department', policy: 'Policy', meeting: 'Meeting', audit: 'Audit log',
     invitation: 'Invitation', api_key: 'API key', webhook: 'Webhook', kms: 'Encryption key', privacy: 'Privacy', recording: 'Recording',
     file: 'File', settings: 'Settings', signup: 'Sign-up', org: 'Organisation', sso: 'SSO',
   },
   ru: {
-    auth: 'Вход', user: 'Пользователь', department: 'Группа', policy: 'Политика', meeting: 'Встреча', audit: 'Журнал аудита',
+    auth: 'Вход', user: 'Пользователь', department: 'Отдел', policy: 'Политика', meeting: 'Встреча', audit: 'Журнал аудита',
     invitation: 'Приглашение', api_key: 'API-ключ', webhook: 'Вебхук', kms: 'Ключ шифрования', privacy: 'Конфиденциальность', recording: 'Запись',
     file: 'Файл', settings: 'Настройки', signup: 'Регистрация', org: 'Организация', sso: 'SSO',
   },

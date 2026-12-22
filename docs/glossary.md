@@ -8,7 +8,7 @@ mobile shells, the help FAQ and the privacy and terms pages. Owner's rule (2026-
 banned synonyms below, and Keycloak sign-in keys present in Uzbek. Key parity between uz, ru and en is checked by
 `apps/web/src/i18n.test.ts`. When a word here changes, change this file first, then the test's `BANNED` list, then the strings.
 
-Items marked **(confirm)** were chosen in the consistency pass and are waiting for the owner's yes.
+Items marked "owner, 2026-12-22" were confirmed by the owner on PR #319.
 
 ## Writing rules
 
@@ -18,7 +18,7 @@ Items marked **(confirm)** were chosen in the consistency pass and are waiting f
 | Uzbek apostrophes | **o‘ g‘** use U+2018 (‘): o‘zbek, bo‘lim, g‘oya. The **tutuq belgisi** uses U+2019 (’): ma’lumot, a’zo, e’tibor, ta’til. Never ASCII `'`, never ʻ/ʼ. (1 102 ‘ and 87 ’ in the app, no other style: kept.) |
 | Quotes | Uzbek and Russian: «…». English: “…”. |
 | Capitalisation | Sentence case everywhere, in all three languages: "Plan and limits", not "Plan & Limits". Product and third-party names keep their own case (Google Calendar, Excel). |
-| Buttons (uz) | Verbal noun: **Saqlash, Qo‘shilish, Bekor qilish, O‘chirish, Kelishni belgilash.** Not imperative ("Saqlang"). Headings and prompts may be polite imperative ("Kameraga to‘g‘ri qarang"). |
+| Buttons (uz) | Verbal noun: **Saqlash, Qo‘shilish, Bekor qilish, O‘chirish, Davomatdan o‘tish.** Not imperative ("Saqlang"). Headings and prompts may be polite imperative ("Kameraga to‘g‘ri qarang"). |
 | Buttons (ru) | Infinitive: **Сохранить, Присоединиться, Удалить, Отметиться.** Cancel is **Отмена** (stock Keycloak and desktop use it too). |
 | Buttons (en) | Imperative verb, sentence case: **Save, Join, Delete, Check in.** |
 | Status after an action | Past tense, short: Saqlandi / Сохранено / Saved; Nusxalandi / Скопировано / Copied. |
@@ -41,16 +41,16 @@ Items marked **(confirm)** were chosen in the consistency pass and are waiting f
 | tashkilotchi / yordamchi tashkilotchi | host / co-host | организатор / соорганизатор | hamtashkilotchi; organiser, organizer |
 | ishtirokchi | participant | участник | |
 | tashkilot | organisation (British spelling) | организация | organization, kompaniya |
-| guruh **(confirm)** | group | группа | bo‘lim; department; отдел (for the organisation's groups of people; "bo‘lim" stays for a *section* of a screen) |
+| bo‘lim (owner, 2026-12-22) | department | отдел | guruh; group; группа ("bo‘lim" also names a *section* of a screen; context tells them apart) |
 | xodim | employee | сотрудник | |
 | foydalanuvchi | user (console lists of accounts) | пользователь | |
 | a’zo | member (of an organisation) | участник | |
 | administrator / tashkilot egasi | admin (short labels), administrator / owner | администратор / владелец | |
 | platforma administratori | platform administrator | администратор платформы | super-admin, bosh admin |
-| hisob | account | аккаунт **(confirm)** | akkaunt, profil (for the account); учётная запись |
+| hisob | account | аккаунт (owner, 2026-12-22) | akkaunt, profil (for the account); учётная запись |
 | login | login (the name an employee signs in with) | логин | foydalanuvchi nomi; username; имя пользователя |
 | email | email | email | elektron pochta, e-mail; e-mail; электронная почта, эл. почта (pochta qutisi / почта = the mailbox is fine) |
-| seans **(confirm)** | session | сеанс | sessiya; сессия |
+| seans (owner, 2026-12-22) | session | сеанс | sessiya; сессия |
 | davomat | attendance | посещаемость, учёт посещаемости | |
 | tabel | timesheet | табель | |
 | hudud | zone | зона | geozona, zona |
@@ -92,7 +92,7 @@ Items marked **(confirm)** were chosen in the consistency pass and are waiting f
 | Nusxalandi | Copied | Скопировано | Nusxa olindi |
 | Qayta urinish | Try again | Повторить | |
 | Rad etish | Decline | Отклонить | Отказать |
-| Kelishni belgilash / Ketishni belgilash | Check in / Check out | Отметиться / Отметить уход | Davomatdan o‘tish; "Kirish" for check-in |
+| Davomatdan o‘tish (owner, 2026-12-22) / Ketishni belgilash | Check in / Check out | Отметиться / Отметить уход | Kelishni belgilash; "Kirish" for check-in |
 | Davom etish | Continue | Продолжить | |
 | Google orqali davom etish | Continue with Google | Продолжить через Google | Продолжить с Google |
 
@@ -103,13 +103,13 @@ Wording (web dictionaries, landing, legal pages, Keycloak, API, desktop, Android
 - **Waiting room**: "kutish zali" (4) → "kutish xonasi"; ru "комната ожидания" (3) → "зал ожидания"; en "lobby" → "waiting room".
 - **Meeting**: "qo‘ng‘iroq" in the leave dialogs, the shell link prompt and the Android notification → "uchrashuv"; "yig‘ilish/majlis" on the landing → "uchrashuv"; en "call" → "meeting"; ru "звонок/совещание" → "встреча".
 - **Account (ru)**: "учётная запись" (30 + legal + Keycloak) → "аккаунт", matching the Keycloak emails and the API emails that already said "аккаунт".
-- **Group**: the same entity was "Guruh/Group/Группа" in admin and the employee form but "Bo‘lim/Department/Отдел" in HR, roster, profile, timesheet export, audit labels, landing pricing, FAQ and the privacy notice → "Guruh/Group/Группа" everywhere.
+- **Department**: the same entity was "Guruh/Group/Группа" in admin, the attendance settings and the employee form but "Bo‘lim/Department/Отдел" in HR, roster, profile, timesheet export, audit labels, landing, FAQ and the privacy notice → "Bo‘lim/Department/Отдел" everywhere (owner's choice).
 - **Login**: Keycloak said "Foydalanuvchi nomi / Username" while the app tells admins to hand out a "login" → Keycloak uz/en/ru now say "Login / Login / Логин".
 - **Sign up**: Keycloak en "Register" → "Sign up" (the app and davrabox.js say Sign up); ru Keycloak got overrides so the sign-in page uses the app's words (Войти, Зарегистрироваться, Логин, аккаунт, Забыли пароль?).
 - **Sign in**: "Tizimga kirish / Вход в систему" → "Kirish / Вход"; "Tizimga kiring / Войдите в систему" → "Kirish tugmasidan foydalaning / Войдите".
 - **Email**: "elektron pochta / электронная почта / эл. почта / e-mail" → "email" (labels, errors, legal pages, FAQ).
 - **Session**: app "sessiya" → "seans" (Keycloak already said seans).
-- **Check-in**: "Davomatdan o‘tish" → "Kelishni belgilash"; attendance settings said "Kirishda / Kirish rasmlari" (= sign-in) → "Belgilashda / Belgilash rasmlari"; "Keldim/Ketdim" → "Kelish/Ketish".
+- **Check-in**: "Davomatdan o‘tish" stays (owner's choice); the HR tab "Belgilash" → "Davomatdan o‘tish"; attendance settings said "Kirishda / Kirish rasmlari" (reads as sign-in) → "Davomatdan o‘tishda / Davomat rasmlari".
 - **Copy**: "Nusxa olish / Nusxa olindi" → "Nusxalash / Nusxalandi"; ru "Скопировать ссылку" → "Копировать ссылку".
 - **Themes and density**: "Kunduzgi/Tungi" → "Yorug‘/Qorong‘i"; "Zich" → "Ixcham"; ru density and "Оформление/Вид" aligned.
 - **Smaller ones**: "Karnay" → "Dinamik"; "Cheklovsiz/cheklanmagan" → "cheksiz"; "Xabarlar" (notifications) → "Bildirishnomalar"; ru "Отказать" → "Отклонить"; ru progress texts unified ("Проверяем…", "Готовим проверку…", "Переподключение…"); en "Plan & Limits" → "Plan and limits"; en "organiser" → "host"; ru "Продолжить с Google" → "через"; desktop screen picker "ko‘rsatasiz" → "ulashasiz"; audit label "hamtashkilotchi" → "yordamchi tashkilotchi"; sign-up hint identical in the app and on the Keycloak page.

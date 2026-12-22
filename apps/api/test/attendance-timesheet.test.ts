@@ -267,10 +267,10 @@ describe('language of the file (lang=uz|en|ru)', () => {
     expect(uz[0]![0]).toBe('Tashkilot');
     expect(uz[1]).toEqual(['Oy', MONTH]);
     const uzHead = uz.find((x) => x[0] === 'Xodim')!;
-    expect(uzHead[1]).toBe('Guruh');
+    expect(uzHead[1]).toBe('Bo‘lim');
     expect(uzHead.slice(33)).toEqual(['Ishlangan soat', 'Kechikish (daq.)', 'Kelmagan kunlar', 'Qo‘shimcha soat', 'Reja soat', 'Tungi soat', 'Bayram soat', 'Ta’til kunlari']);
     const ru = parseCsv((await get(`?month=${MONTH}&format=csv&lang=ru`, adminA.token)).text.slice(1));
-    expect(ru.find((x) => x[0] === 'Сотрудник')![1]).toBe('Группа');
+    expect(ru.find((x) => x[0] === 'Сотрудник')![1]).toBe('Отдел');
     const en = parseCsv((await get(`?month=${MONTH}&format=csv&lang=en`, adminA.token)).text.slice(1));
     expect(en.some((x) => x[0] === 'Employee')).toBe(true);
     const row = (rows: string[][]) => rows.find((x) => x[0] === 'Test, Alisher')!;
@@ -415,7 +415,7 @@ describe('PDF', () => {
     const { pages, texts } = pdfTexts(r.buf);
     expect(pages).toBe(1);
     const all = texts.join('\n');
-    expect(all).toContain(`Group: Sales-${sfx}`);
+    expect(all).toContain(`Department: Sales-${sfx}`);
     expect(all).toContain('Test, Alisher');
     expect(all).toContain('Month: 2026-03');
     // The same numbers as the CSV row: 15.25 worked hours, 10 late minutes, 18 absent days, 0.33 overtime hours.

@@ -19,7 +19,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'collect',
         heading: 'What we collect and why',
         items: [
-          'Account: your name, email address, role and group, and a sign-in identifier. Purpose: to let you sign in and to show your name to the people you meet with.',
+          'Account: your name, email address, role and department, and a sign-in identifier. Purpose: to let you sign in and to show your name to the people you meet with.',
           'Meetings: the title, code and time of meetings, who hosted them, and who entered them (including waiting-room requests). Purpose: to run meetings, host controls and file access.',
           'Guests: if you join a meeting without an account, we keep the name you typed and a keyed hash of your network address (not the address itself) for that meeting. Purpose: so that the host can admit you and can keep a removed person from coming back. They are deleted with the meeting.',
           'Audio, video and screen sharing: sent live through a media server while you are in a call; the server does not store them. Recordings are made and kept on the recorder’s device; SamMeet does not store them. When someone records, everyone in the meeting sees who is recording; the server only notes that a recording started and stopped (security log), never its content.',
@@ -36,8 +36,8 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'profile',
         heading: 'Your profile and who sees it',
         paragraphs: [
-          'You may add a picture, a job title, a group, a phone number, your time zone and how dates and times are shown. Your name and email come from your sign-in account. Pictures are checked, scanned for viruses and stored encrypted; a new picture replaces the old one, which is deleted.',
-          'Who sees what: everybody in a meeting with you, guests included, sees your name and picture. Members of your organisation also see your job title and group. Only your organisation’s administrators also see your email address and phone number. Your phone number is never shown to other participants.',
+          'You may add a picture, a job title, a department, a phone number, your time zone and how dates and times are shown. Your name and email come from your sign-in account. Pictures are checked, scanned for viruses and stored encrypted; a new picture replaces the old one, which is deleted.',
+          'Who sees what: everybody in a meeting with you, guests included, sees your name and picture. Members of your organisation also see your job title and department. Only your organisation’s administrators also see your email address and phone number. Your phone number is never shown to other participants.',
           'Where you are signed in: for each sign-in we keep the browser and device name, a shortened network address (never the full one) and the city and country our network provider reports, so you can see your sessions and end them. This is kept 90 days after the session was last used.',
           'Meeting history: when a meeting really ran, how long, and who was connected (guests only as a number), so you see your recent meetings. It is kept as long as meeting records.',
         ],
@@ -130,7 +130,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'collect',
         heading: 'Что мы собираем и зачем',
         items: [
-          'Аккаунт: имя, адрес электронной почты, роль и группа, идентификатор для входа. Цель: чтобы вы могли войти, а собеседники видели ваше имя.',
+          'Аккаунт: имя, адрес электронной почты, роль и отдел, идентификатор для входа. Цель: чтобы вы могли войти, а собеседники видели ваше имя.',
           'Встречи: название, код и время встречи, кто её провёл и кто в неё входил (включая запросы из зала ожидания). Цель: проведение встреч, права ведущего, доступ к файлам.',
           'Гости: если вы присоединяетесь к встрече без аккаунта, мы храним введённое вами имя и ключевой хеш вашего сетевого адреса (не сам адрес) для этой встречи. Цель: чтобы организатор мог вас впустить и не пускать удалённого человека обратно. Удаляются вместе со встречей.',
           'Звук, видео и показ экрана: передаются в реальном времени через медиасервер, пока вы на звонке; сервер их не сохраняет. Записи создаются и хранятся на устройстве того, кто записывает; SamMeet их не хранит. Когда кто-то записывает, все участники видят, кто именно; сервер отмечает только начало и конец записи (журнал безопасности), но не её содержание.',
@@ -147,8 +147,8 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'profile',
         heading: 'Ваш профиль и кто его видит',
         paragraphs: [
-          'Вы можете добавить фото, должность, группу, номер телефона, часовой пояс и формат даты и времени. Имя и email берутся из вашего аккаунта. Фото проверяются, проходят антивирус и хранятся в зашифрованном виде; новое фото заменяет старое, старое удаляется.',
-          'Кто что видит: все участники встречи с вами, включая гостей, видят ваше имя и фото. Сотрудники вашей организации видят также должность и группу. Email и телефон видят только администраторы вашей организации. Телефон никогда не показывается другим участникам.',
+          'Вы можете добавить фото, должность, отдел, номер телефона, часовой пояс и формат даты и времени. Имя и email берутся из вашего аккаунта. Фото проверяются, проходят антивирус и хранятся в зашифрованном виде; новое фото заменяет старое, старое удаляется.',
+          'Кто что видит: все участники встречи с вами, включая гостей, видят ваше имя и фото. Сотрудники вашей организации видят также должность и отдел. Email и телефон видят только администраторы вашей организации. Телефон никогда не показывается другим участникам.',
           'Где выполнен вход: для каждого входа мы храним название браузера и устройства, сокращённый сетевой адрес (никогда не полный) и город и страну, которые сообщает наш сетевой провайдер, чтобы вы видели свои сеансы и могли их завершить. Хранится 90 дней после последнего использования сеанса.',
           'История встреч: когда встреча действительно проходила, сколько длилась и кто был подключён (гости только числом), чтобы вы видели свои недавние встречи. Хранится столько же, сколько записи о встречах.',
         ],
@@ -241,7 +241,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'collect',
         heading: 'Nimalarni yig‘amiz va nima uchun',
         items: [
-          'Hisob: ismingiz, elektron pochta manzilingiz, rolingiz va guruhingiz, kirish identifikatori. Maqsad: tizimga kirishingiz va suhbatdoshlaringiz ismingizni ko‘rishi uchun.',
+          'Hisob: ismingiz, elektron pochta manzilingiz, rolingiz va bo‘limingiz, kirish identifikatori. Maqsad: tizimga kirishingiz va suhbatdoshlaringiz ismingizni ko‘rishi uchun.',
           'Uchrashuvlar: uchrashuv nomi, kodi va vaqti, uni kim o‘tkazgani va kim kirgani (kutish xonasi so‘rovlari bilan). Maqsad: uchrashuvlarni o‘tkazish, boshlovchi boshqaruvi va fayllarga kirish.',
           'Mehmonlar: uchrashuvga hisobsiz qo‘shilsangiz, kiritgan ismingiz va tarmoq manzilingizning kalitli xeshi (manzilning o‘zi emas) shu uchrashuv uchun saqlanadi. Maqsad: host sizni kiritishi va chiqarilgan odam qaytib kirmasligi uchun. Uchrashuv bilan birga o‘chiriladi.',
           'Ovoz, video va ekranni ulashish: qo‘ng‘iroqda bo‘lganingizda media-server orqali jonli uzatiladi; server ularni saqlamaydi. Yozuvlar yozib olayotgan odamning qurilmasida tayyorlanadi va saqlanadi; SamMeet ularni saqlamaydi. Kimdir yozib olayotganda uchrashuvdagi hamma buni va kim yozayotganini ko‘radi; server faqat yozuv boshlangani va to‘xtaganini qayd etadi (xavfsizlik jurnali), mazmunini emas.',
@@ -258,8 +258,8 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'profile',
         heading: 'Profilingiz va uni kim ko‘radi',
         paragraphs: [
-          'Rasm, lavozim, guruh, telefon raqami, vaqt mintaqasi va sana-vaqt formatini qo‘shishingiz mumkin. Ism va email kirish hisobingizdan olinadi. Rasmlar tekshiriladi, antivirusdan o‘tadi va shifrlangan holda saqlanadi; yangi rasm eskisini almashtiradi, eskisi o‘chiriladi.',
-          'Kim nimani ko‘radi: siz bilan uchrashuvdagi hamma, mehmonlar ham, ismingiz va rasmingizni ko‘radi. Tashkilotingiz a’zolari lavozim va guruhni ham ko‘radi. Email va telefonni faqat tashkilotingiz administratorlari ko‘radi. Telefon raqamingiz boshqa qatnashchilarga hech qachon ko‘rsatilmaydi.',
+          'Rasm, lavozim, bo‘lim, telefon raqami, vaqt mintaqasi va sana-vaqt formatini qo‘shishingiz mumkin. Ism va email kirish hisobingizdan olinadi. Rasmlar tekshiriladi, antivirusdan o‘tadi va shifrlangan holda saqlanadi; yangi rasm eskisini almashtiradi, eskisi o‘chiriladi.',
+          'Kim nimani ko‘radi: siz bilan uchrashuvdagi hamma, mehmonlar ham, ismingiz va rasmingizni ko‘radi. Tashkilotingiz a’zolari lavozim va bo‘limni ham ko‘radi. Email va telefonni faqat tashkilotingiz administratorlari ko‘radi. Telefon raqamingiz boshqa qatnashchilarga hech qachon ko‘rsatilmaydi.',
           'Qayerda kirgansiz: har bir kirish uchun brauzer va qurilma nomi, qisqartirilgan tarmoq manzili (hech qachon to‘liq emas) hamda tarmoq provayderimiz bildirgan shahar va mamlakat saqlanadi, shunda sessiyalaringizni ko‘rib, ularni tugata olasiz. Sessiya oxirgi marta ishlatilganidan keyin 90 kun saqlanadi.',
           'Uchrashuvlar tarixi: uchrashuv haqiqatda qachon bo‘lgani, qancha davom etgani va kim ulangani (mehmonlar faqat soni), shunda so‘nggi uchrashuvlaringizni ko‘rasiz. Uchrashuv yozuvlari qancha saqlansa, shuncha saqlanadi.',
         ],

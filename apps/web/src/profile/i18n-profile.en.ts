@@ -3,7 +3,7 @@ import type { ProfileKey } from './i18n-profile';
 
 export const profileEn: Record<ProfileKey, string> = {
   shProfile: 'Profile',
-  pfVisibility: 'Meeting participants (guests too) see your name and picture. Members of your organisation also see your job title and group. Only organisation admins also see your email and phone.',
+  pfVisibility: 'Meeting participants (guests too) see your name and picture. Members of your organisation also see your job title and department. Only organisation admins also see your email and phone.',
   pfPrivacyLink: 'Privacy policy',
   pfManagedName: 'Your name and email come from your sign-in account.',
   pfPhoto: 'Picture',
@@ -28,7 +28,7 @@ export const profileEn: Record<ProfileKey, string> = {
   pfPhotoFailed: 'Could not save the picture. Please try again.',
   pfInfo: 'Personal information',
   pfJobTitle: 'Job title',
-  pfDepartment: 'Group',
+  pfDepartment: 'Department',
   pfNoDepartment: 'Not chosen',
   pfPhone: 'Phone',
   pfPhoneHint: 'Optional. Never shown to other participants.',

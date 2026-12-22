@@ -30,10 +30,10 @@ describe('timesheet labels', () => {
 
   it('CSV headers follow the language, the row stays the same', () => {
     const uz = toCsv(sheet, 'uz');
-    expect(uz).toContain('Xodim,Guruh,1,2,Ishlangan soat');
+    expect(uz).toContain('Xodim,Bo‘lim,1,2,Ishlangan soat');
     expect(uz.startsWith('\uFEFFTashkilot,Acme')).toBe(true);
-    expect(toCsv(sheet, 'ru')).toContain('Сотрудник,Группа,1,2,"Отработано, ч"');
-    expect(toCsv(sheet)).toContain('Employee,Group,1,2,Worked hours');
+    expect(toCsv(sheet, 'ru')).toContain('Сотрудник,Отдел,1,2,"Отработано, ч"');
+    expect(toCsv(sheet)).toContain('Employee,Department,1,2,Worked hours');
     const row = (csv: string) => csv.split('\r\n').find((x) => x.startsWith('Ali,'));
     expect(row(uz)).toBe('Ali,Sotuv,P,A,8,0,1,0,16,0,0,0');
     expect(row(toCsv(sheet, 'ru'))).toBe(row(uz));
