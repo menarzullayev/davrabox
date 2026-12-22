@@ -1,0 +1,73 @@
+name: Face benchmark
+
+# Runs the REAL face service image (models included) the way production runs it and measures accuracy (FAR/FRR at the configured
+# thresholds, end-to-end verify and kiosk identify) and speed on a licence-clean public face set (apps/face/bench/README.md).
+# Fails when a number crosses apps/face/bench/gates.json. Arm64 with 2 CPUs and 768 MB: the production host is a 2-OCPU arm64 VM
+# and deploy/prod/docker-compose.yml gives the face container cpus: 2, mem_limit: 768m.
+on:
+  pull_request:
+    paths: ['apps/face/**', '.github/workflows/face-bench.yml']
+  push:
+    branches: [main]
+    paths: ['apps/face/**', '.github/workflows/face-bench.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: face-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the face image (same Dockerfile as Publish)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: apps/face
+          platforms: linux/arm64
+          load: true
+          tags: davra-face:bench
+          cache-from: type=gha,scope=face-bench-arm64
+          cache-to: type=gha,mode=max,scope=face-bench-arm64
+      - name: Cache the public test set (downloaded and sha256-checked by the bench)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/face-bench
+          key: face-bench-london-set-v5
+      - name: Start the service like production
+        env:
+          FACE_SERVICE_TOKEN: ci-face-bench-token-0123456789
+        run: |
+          docker run -d --name face --cpus 2 --memory 768m --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -e FACE_SERVICE_TOKEN -e FACE_MATCH_THRESHOLD=0.40 -p 127.0.0.1:8080:8080 davra-face:bench
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/healthz > /tmp/health.json; then break; fi
+            sleep 2
+          done
+          cat /tmp/health.json
+          # The anti-spoof models must be in the image: production refuses check-ins without them.
+          python3 -c "import json,sys; m=json.load(open('/tmp/health.json'))['models']; sys.exit(0 if m['antiSpoof']['available'] else 1)"
+      - name: Benchmark
+        env:
+          FACE_SERVICE_TOKEN: ci-face-bench-token-0123456789
+          FACE_MATCH_THRESHOLD: '0.40'
+        run: |
+          python3 -m venv /tmp/bench
+          /tmp/bench/bin/pip install -q $(grep -E '^(numpy|opencv-python-headless)==' apps/face/requirements.txt)
+          /tmp/bench/bin/python -I apps/face/bench/bench.py prepare --cache ~/.cache/face-bench
+          /tmp/bench/bin/python -I apps/face/bench/bench.py run --cache ~/.cache/face-bench --container face --out face-bench.json
+      - name: Service log on failure
+        if: failure()
+        run: docker logs face 2>&1 | tail -50
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: face-bench
+          path: face-bench.json
+          if-no-files-found: ignore

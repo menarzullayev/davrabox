@@ -20,7 +20,7 @@ export interface CaptureEnv {
 
 export const TURN_MS = 1400; // time to move the head after a prompt
 export const POLL_MS = 250;
-export const GIVE_UP_MS = 7000; // with a detector: the frame stayed unusable this long
+export const GIVE_UP_MS = 9000; // with a detector: the frame stayed unusable this long (a head turn and a pause fit in it)
 
 /** One frame per item, taken after the person had time to turn and, when the device can judge, once the frame is usable. */
 export async function captureSequence(items: string[], env: CaptureEnv): Promise<string[]> {

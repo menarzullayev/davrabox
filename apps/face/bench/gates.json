@@ -1,0 +1,26 @@
+{
+  "max_enrol_failures": 0,
+  "max_frr": {
+    "phone": 0.02,
+    "dark": 0.03,
+    "very_dark": 0.04,
+    "backlit": 0.03,
+    "blur": 0.03,
+    "lowend": 0.03,
+    "far": 0.03,
+    "exif_rotated": 0.02
+  },
+  "max_far": 0.001,
+  "max_frr_turned": 0.03,
+  "min_verify_genuine_accept": 0.94,
+  "max_verify_impostor_accept": 0,
+  "min_identify_accept": 0.94,
+  "max_identify_wrong_id": 0,
+  "max_identify_absent_accept": 0,
+  "max_p95_ms": {
+    "enroll": 250,
+    "verify": 400,
+    "identify": 500
+  },
+  "max_memory_mb": 400
+}

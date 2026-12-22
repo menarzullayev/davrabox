@@ -47,6 +47,11 @@ Not measured on real attacks (print, screen replay, mask): the score is a screen
 `FACE_MATCH_THRESHOLD=0.40`, `FACE_IDENTIFY_MARGIN=0.08`, `FACE_ANTISPOOF_THRESHOLD=0.5`, `FACE_MATCH_THRESHOLD_TURNED=0.35`, quality and pose limits are starting points, not measured.
 Measure on real, consented enrolments with `tools/measure.py` (a local folder outside the repo) and set the threshold for the target FAR.
 
+## Benchmark (CI)
+
+`bench/` measures the real image on a public CC BY 4.0 face set (FAR/FRR per capture condition, end-to-end verify/identify,
+latency, memory) and fails on regression: see `bench/README.md` and `.github/workflows/face-bench.yml`.
+
 ## Run / test
 
 ```

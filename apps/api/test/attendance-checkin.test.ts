@@ -248,7 +248,7 @@ describe('POST /challenge', () => {
       expect(ch.items[0]).toBe('front');
       expect(ch.items[1]).not.toBe('front');
       expect(ch.items[2]).not.toBe(ch.items[1]);
-      expect(ch.items.every((x) => ['front', 'left', 'right', 'up'].includes(x))).toBe(true);
+      expect(ch.items.every((x) => ['front', 'left', 'right'].includes(x))).toBe(true);
       const ms = new Date(ch.expiresAt).getTime() - Date.now();
       expect(ms).toBeGreaterThan(80_000);
       expect(ms).toBeLessThan(100_000);

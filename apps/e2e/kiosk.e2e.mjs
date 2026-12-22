@@ -7,9 +7,10 @@
 //  5. A face the service is not sure about: the kiosk asks "who are you", the person picks their name, and the check-out is recorded.
 //  6. The API is briefly unreachable: a start that failed retries by itself, and a check-in that failed works once the API is back.
 //  7. A revoked kiosk goes back to the pairing screen and says why.
-// The face service is the e2e stub (apps/e2e/face-stub.mjs, started by ci-stack.sh): Chromium's fake camera shows a test pattern,
-// so the stub decides what the "face" is; the API, the encrypted gallery and the kiosk page are the real ones.
+// The face service is the e2e stub (apps/e2e/face-stub.mjs, started by ci-stack.sh): the fake camera plays a real face turning
+// (face-camera.mjs) so the on-device guidance lets frames through, and the stub decides who the "face" is; the API, the encrypted gallery and the kiosk page are the real ones.
 import { randomBytes } from 'node:crypto';
+import { faceCameraClip } from './face-camera.mjs';
 import { BASE, createUser, launchBrowser, newEnglishContext } from './kc.mjs';
 
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
@@ -28,7 +29,8 @@ async function faceMode(identify) {
 }
 
 const yes = (p) => p.then(() => true, () => false);
-const browser = await launchBrowser();
+const camera = await faceCameraClip();
+const browser = await launchBrowser([`--use-file-for-fake-video-capture=${camera.path}`]);
 
 async function signIn(username, password) {
   const ctx = await newEnglishContext(browser);
@@ -266,6 +268,7 @@ try {
     await admin.ctx.close();
   }
   await person.cleanup();
+  await camera.cleanup();
   await browser.close();
 }
 if (results.some((r) => !r)) exit = 1;

@@ -23,6 +23,7 @@ import { RosterNoticesJob } from './roster-notices.job.js';
 import { SWAPS, SwapsController } from './swaps.controller.js';
 import { SwapsService } from './swaps.service.js';
 import { UnclosedDaysJob } from './unclosed.job.js';
+import { CropRetentionJob } from './crop-retention.job.js';
 import { Notifier } from '../notify/notifier.js';
 import { createMailer } from '../notify/mailer.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -90,6 +91,20 @@ export class RosterNoticesLifecycle implements OnApplicationBootstrap, OnApplica
   }
 }
 
+export const CROP_RETENTION_JOB = Symbol('CROP_RETENTION_JOB');
+
+/** Starts the hourly check-in photo retention (photo_retention_days) with the application (off when background jobs are off). */
+export class CropRetentionLifecycle implements OnApplicationBootstrap, OnApplicationShutdown {
+  constructor(@Inject(CROP_RETENTION_JOB) private readonly job: CropRetentionJob) {}
+  onApplicationBootstrap(): void {
+    if (process.env['PRIVACY_BACKGROUND_JOBS'] === '0' || process.env['SIGNUP_BACKGROUND_JOBS'] === '0') return;
+    this.job.start();
+  }
+  onApplicationShutdown(): void {
+    this.job.stop();
+  }
+}
+
 export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController, ShiftsController, SwapsController, BalancesController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
@@ -112,5 +127,7 @@ export const attendanceProviders: Provider[] = [
   { provide: SWAPS, useFactory: (pool: Pool) => new SwapsService(pool), inject: [POOL] },
   { provide: ROSTER_NOTICES_JOB, useFactory: (pool: Pool) => new RosterNoticesJob(pool), inject: [POOL] },
   RosterNoticesLifecycle,
+  { provide: CROP_RETENTION_JOB, useFactory: (pool: Pool) => new CropRetentionJob(pool, { store: storageFrom(pool, loadConfig())?.store ?? null }), inject: [POOL] },
+  CropRetentionLifecycle,
   { provide: CLIENT_IP, useFactory: (rate: RateLimitService) => (req: Parameters<RateLimitService['clientIp']>[0]) => rate.clientIp(req), inject: [RateLimitService] },
 ];
