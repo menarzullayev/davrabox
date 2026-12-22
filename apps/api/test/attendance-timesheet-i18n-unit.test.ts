@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
+import { employedOn } from '../src/attendance/schedule.js';
 import { dayCell, parseTimesheetQuery, TIMESHEET_LABELS, TIMESHEET_LANGS, toCsv, toXlsx, type Timesheet } from '../src/attendance/timesheet.service.js';
 
 // Unit (no database): the export files speak the requester's language; the data and the day codes do not change.
@@ -48,13 +49,28 @@ describe('timesheet labels', () => {
 
 describe('timesheet day cells', () => {
   it('a working day still ahead is empty and not counted as absent (found by the attendance e2e)', () => {
-    expect(dayCell('absent', '2026-12-29', '2026-12-22', undefined)).toEqual({ code: '', absent: false, leave: false });
-    expect(dayCell('absent', '2026-12-22', '2026-12-22', undefined)).toEqual({ code: 'A', absent: true, leave: false }); // today counts
-    expect(dayCell('absent', '2026-12-15', '2026-12-22', undefined)).toEqual({ code: 'A', absent: true, leave: false });
+    expect(dayCell('absent', '2026-12-29', '2026-12-22', undefined)).toEqual({ code: '', absent: false, leave: false, counted: true });
+    expect(dayCell('absent', '2026-12-22', '2026-12-22', undefined)).toEqual({ code: 'A', absent: true, leave: false, counted: true }); // today counts
+    expect(dayCell('absent', '2026-12-15', '2026-12-22', undefined)).toEqual({ code: 'A', absent: true, leave: false, counted: true });
   });
   it('approved leave keeps its type code, also ahead; other states keep their code', () => {
-    expect(dayCell('absent', '2026-12-29', '2026-12-22', 'VAC')).toEqual({ code: 'VAC', absent: false, leave: true });
-    expect(dayCell('present', '2026-12-22', '2026-12-22', undefined)).toEqual({ code: 'P', absent: false, leave: false });
+    expect(dayCell('absent', '2026-12-29', '2026-12-22', 'VAC')).toEqual({ code: 'VAC', absent: false, leave: true, counted: true });
+    expect(dayCell('present', '2026-12-22', '2026-12-22', undefined)).toEqual({ code: 'P', absent: false, leave: false, counted: true });
     expect(dayCell('day_off', '2026-12-29', '2026-12-22', undefined).code).toBe('-');
+  });
+});
+
+describe('hire date cut-off', () => {
+  it('a day before the hire date is empty and counts nothing, whatever the state (owner decision 2026-12-22)', () => {
+    expect(dayCell('absent', '2026-12-01', '2026-12-22', undefined, '2026-12-10')).toEqual({ code: '', absent: false, leave: false, counted: false });
+    expect(dayCell('present', '2026-12-09', '2026-12-22', undefined, '2026-12-10')).toEqual({ code: '', absent: false, leave: false, counted: false });
+    expect(dayCell('absent', '2026-12-01', '2026-12-22', 'VAC', '2026-12-10').code).toBe('');
+  });
+  it('from the hire date on, and without one, days count as before', () => {
+    expect(dayCell('absent', '2026-12-10', '2026-12-22', undefined, '2026-12-10')).toEqual({ code: 'A', absent: true, leave: false, counted: true });
+    expect(dayCell('absent', '2026-12-01', '2026-12-22', undefined, null)).toEqual({ code: 'A', absent: true, leave: false, counted: true });
+    expect(employedOn(null, '1999-01-01')).toBe(true);
+    expect(employedOn('2026-12-10', '2026-12-09')).toBe(false);
+    expect(employedOn('2026-12-10', '2026-12-10')).toBe(true);
   });
 });

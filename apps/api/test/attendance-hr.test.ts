@@ -236,6 +236,26 @@ describe('requests and decisions', () => {
   });
 });
 
+describe('hire date (owner decision 2026-12-22)', () => {
+  it('history starts on the hire date and today does not expect someone who starts later', async () => {
+    const e = await mkEmp(deptX);
+    await owner.query("UPDATE users SET hired_on = '2026-12-10' WHERE id = $1", [e.actor.userId]);
+    const days = (await call('GET', '/attendance/history?month=2026-12', e.actor.token)).body.days as Array<{ date: string; state: string }>;
+    expect(days[0]!.date).toBe('2026-12-10');
+    expect(days.some((d) => d.date < '2026-12-10')).toBe(false);
+    expect(days.find((d) => d.date === '2026-12-11')!.state).toBe('absent'); // from the hire date on, days count as before
+
+    const dep = (await owner.query('INSERT INTO departments (org_id, name) VALUES ($1, $2) RETURNING id', [adminA.orgId, `H-${uniq()}`])).rows[0].id;
+    const later = await mkEmp(dep);
+    const now = await mkEmp(dep);
+    await owner.query("UPDATE users SET hired_on = '2026-12-21' WHERE id = $1", [later.actor.userId]);
+    await owner.query("UPDATE users SET hired_on = '2026-12-16' WHERE id = $1", [now.actor.userId]); // starts today: expected
+    const t = (await call('GET', `/attendance/today?departmentId=${dep}`, adminA.token)).body;
+    expect(t.totals).toMatchObject({ expected: 1, absent: 1 });
+    expect(t.lists.absent.map((p: any) => p.employeeId)).toEqual([now.empId]);
+  });
+});
+
 describe('GET /attendance/today', () => {
   it('counts present, late, absent, on absence, remote and unclosed per department; scoped to the role', async () => {
     const ox = await mkUser(slugA, `dash-${uniq()}`);

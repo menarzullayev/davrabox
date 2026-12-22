@@ -47,6 +47,12 @@ export function validateEmployee(v: EmployeeValues, photos: number, mode: 'creat
 }
 
 /** A JPEG or PNG of at most 5 MB (the server checks the bytes again). */
+/** Today's date "YYYY-MM-DD" on the office clock (Asia/Tashkent, the attendance zone): the default start date of a new employee. */
+export function attendanceToday(now: Date = new Date()): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
 export function acceptablePhoto(f: Blob): boolean {
   return (f.type === 'image/jpeg' || f.type === 'image/png') && f.size > 0 && f.size <= MAX_PHOTO_BYTES;
 }

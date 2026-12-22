@@ -1,11 +1,12 @@
 // End-to-end: the attendance flow role by role, in a real browser against the real API, Keycloak, MinIO and a face-service
 // stand-in (face-stub.mjs; the face models themselves are tested in apps/face).
 //   1. The organization admin creates an office zone in the map dialog and adds an employee with the one-form flow (login,
-//      password, a photo file, consent); the employee is then in the people list.
+//      password, a photo file, consent, the start date that defaults to today); the employee is then in the people list.
 //   2. The employee signs in with that login on a phone-sized screen and gets the check-in-first screen. Outside the zone the
 //      check-in is refused with the distance; inside it, with the fake camera, the arrival is recorded. Near the end of the
 //      (test) working day the same screen asks for the check-out.
-//   3. The admin, as HR, opens the timesheet grid: the employee's day is "P" (present), and the CSV export downloads.
+//   3. The admin, as HR, opens the timesheet grid: the employee's day is "P" (present), the days before the start date are blank,
+//      and the CSV export downloads.
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -145,6 +146,9 @@ try {
   await a.fill('[data-testid=emp-last]', emp.last);
   await a.fill('[data-testid=emp-login]', emp.login);
   await a.fill('[data-testid=emp-password]', emp.password);
+  const hireDefault = await a.getByTestId('emp-hired-on').getAttribute('data-value');
+  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  check('the start date of a new employee defaults to today', hireDefault === todayIso, `${hireDefault} vs ${todayIso}`);
   await a.setInputFiles('[data-testid=emp-file]', photo);
   await a.waitForSelector('[data-testid=emp-thumb]', { timeout: 5000 });
   check('the photo file shows as a thumbnail in the form', (await a.locator('[data-testid=emp-thumb]').count()) === 1);
@@ -233,6 +237,8 @@ try {
   const code = (await cell.innerText()).trim();
   check("the timesheet grid shows the employee's day as present (P)", code === 'P' && ((await cell.getAttribute('class')) ?? '').includes('ts-P'), `day ${t.day} = ${code}`);
 
+  const earlier = (await row.locator('td').allInnerTexts()).slice(0, t.day - 1).map((x) => x.trim());
+  check('days before the start date are blank, never absent', earlier.every((x) => x === ''), earlier.join('|'));
   const ahead = t.day + 7;
   if (ahead <= (await row.locator('td').count()) - 5) {
     const next = (await row.locator('td').nth(ahead - 1).innerText()).trim();

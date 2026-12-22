@@ -41,6 +41,8 @@ export interface EmployeeDetails {
   lastName: string;
   role: Role;
   departmentId: string | null;
+  /** "YYYY-MM-DD"; null = not known (attendance then has no cut-off). */
+  hiredOn: string | null;
   employeeId: string | null;
   photos: Array<{ id: string; quality: number; createdAt: string }>;
 }

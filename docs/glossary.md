@@ -43,6 +43,7 @@ Items marked "owner, 2026-12-22" were confirmed by the owner on PR #319.
 | tashkilot | organisation (British spelling) | организация | organization, kompaniya |
 | bo‘lim (owner, 2026-12-22) | department | отдел | guruh; group; группа ("bo‘lim" also names a *section* of a screen; context tells them apart) |
 | xodim | employee | сотрудник | |
+| ishga kirgan sana (owner, 2026-12-22) | start date (of an employee) | дата приёма | ishga qabul sanasi; hire date; дата найма |
 | foydalanuvchi | user (console lists of accounts) | пользователь | |
 | a’zo | member (of an organisation) | участник | |
 | administrator / tashkilot egasi | admin (short labels), administrator / owner | администратор / владелец | |

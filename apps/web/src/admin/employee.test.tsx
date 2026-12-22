@@ -4,7 +4,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
 import type { AdminClient, AdminUser } from './client';
 import { EmployeeDialog } from './EmployeeDialog';
-import { employeeError, generatePassword, validateEmployee } from './employee-helpers';
+import { attendanceToday, employeeError, generatePassword, validateEmployee } from './employee-helpers';
+import { setPicker } from '../ui/testing';
 import { weakPassword } from '../landing/passwordRules';
 import { AdminCtx } from './ui';
 
@@ -132,6 +133,7 @@ describe('EmployeeDialog (create)', () => {
       login: 'ali.valiyev',
       password: PW,
       role: 'member',
+      hiredOn: attendanceToday(), // the start date defaults to today
       mustChangePassword: 'true',
       consent: 'true',
       consentVersion: 'v1',
@@ -166,5 +168,40 @@ describe('EmployeeDialog (create)', () => {
     const pw = (screen.getByTestId('emp-password') as HTMLInputElement).value;
     expect(pw).toHaveLength(16);
     expect(weakPassword(pw)).toBeNull();
+  });
+});
+
+describe('start date (owner decision 2026-12-22)', () => {
+  it('today on the office clock (Asia/Tashkent), not the device clock', () => {
+    expect(attendanceToday(new Date('2026-12-21T19:30:00Z'))).toBe('2026-12-22'); // 00:30 in Tashkent
+    expect(attendanceToday(new Date('2026-12-21T18:30:00Z'))).toBe('2026-12-21');
+  });
+
+  it('a new employee: a chosen start date is sent', async () => {
+    const { client, onCreated } = setup(async () => ({ user: created, employeeId: 'e1', photos: 1 }));
+    expect(screen.getByTestId('emp-hired-on').getAttribute('data-value')).toBe(attendanceToday());
+    fill();
+    setPicker('emp-hired-on', '2026-12-01');
+    save();
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect((client.createEmployee.mock.calls[0]![0] as FormData).getAll('hiredOn')).toEqual(['2026-12-01']);
+  });
+
+  it('edit: shows the stored start date and sends it only when it changed', async () => {
+    const details = { userId: 'u1', login: 'ali.valiyev', email: null, firstName: 'Ali', lastName: 'Valiyev', role: 'member', departmentId: null, hiredOn: '2026-11-03', employeeId: 'e1', photos: [] };
+    const client = { getEmployee: vi.fn(async () => details), updateEmployee: vi.fn(async (_id: string, _f: FormData) => details) };
+    const onSaved = vi.fn();
+    render(
+      <AdminCtx.Provider value={{ client, lang: 'en', report: () => 'errGeneric', me: undefined } as never}>
+        <EmployeeDialog depts={[]} user={created} onClose={() => undefined} onSaved={onSaved} />
+      </AdminCtx.Provider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('emp-hired-on').getAttribute('data-value')).toBe('2026-11-03'));
+    setPicker('emp-hired-on', '2026-11-10');
+    save();
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    const f = client.updateEmployee.mock.calls[0]![1];
+    expect([...f.keys()]).toEqual(['hiredOn']);
+    expect(f.getAll('hiredOn')).toEqual(['2026-11-10']);
   });
 });

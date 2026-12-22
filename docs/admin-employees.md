@@ -21,11 +21,19 @@ Rules (the same on the page and in the API):
 
 ```
 POST  /v1/admin/employees            multipart: firstName, lastName, login, password, email?, role?, departmentId?,
-                                     mustChangePassword?, consent=true, consentVersion, photos (1-5 files)
-GET   /v1/admin/employees/:userId    account view (never a password) + photo list
+                                     hiredOn?, mustChangePassword?, consent=true, consentVersion, photos (1-5 files)
+GET   /v1/admin/employees/:userId    account view (never a password) + hiredOn + photo list
 PATCH /v1/admin/employees/:userId    multipart: any of firstName, lastName, login, email, password (+ mustChangePassword),
-                                     photos (+ consent, consentVersion) - photos replace all current ones
+                                     hiredOn ('' clears it), photos (+ consent, consentVersion) - photos replace all current ones
 ```
+
+**Start date** (`hiredOn`, "Ishga kirgan sana", column `users.hired_on`, migration 051; owner decision 2026-12-22): a calendar
+date `YYYY-MM-DD`; the form fills in today (Asia/Tashkent) for a new employee. Attendance treats the days before it as "not
+employed yet": the timesheet (grid and every export) leaves them blank and counts nothing for them (no absent day, no planned
+or worked hours), the person's own month history starts there, today's overview does not expect someone who starts later, the
+unclosed-day notice skips them and the check-in-first screen asks for nothing. NULL (people created before this column, or a
+cleared field) means not known: no cut-off. Existing people are not backfilled from `created_at`, which is when the account was
+made, not when the person started. Changing it alone does not touch Keycloak.
 
 Create is all-or-nothing: the photos go through the face service first (nothing is stored), then the Keycloak account is
 created, then the photos are sealed and stored and one transaction writes the member, the attendance employee and the photo

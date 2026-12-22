@@ -40,6 +40,19 @@ const flag = z.enum(['true', 'false']).transform((v) => v === 'true');
 const password = z.string().min(1).max(PASSWORD_MAX);
 const consentVersion = z.string().trim().min(1).max(40).refine(noControl);
 
+/** A real calendar date "YYYY-MM-DD" between 1950 and 2100 (the hire date). */
+export function isCalendarDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= '1950-01-01' && v <= '2100-12-31';
+}
+// The hire date: an empty field means "not known" (no cut-off in attendance).
+const hiredOn = z
+  .string()
+  .trim()
+  .transform((v) => (v === '' ? null : v))
+  .refine((v) => v === null || isCalendarDate(v), 'hiredOn must be a date YYYY-MM-DD');
+
 export const employeeCreateFields = z
   .object({
     firstName: personName,
@@ -49,6 +62,7 @@ export const employeeCreateFields = z
     email: optionalEmail.optional(),
     role: z.enum(['org_admin', 'member']).default('member'),
     departmentId: z.union([z.literal(''), uuid]).optional(),
+    hiredOn: hiredOn.optional(),
     mustChangePassword: flag.optional(),
     consent: z.literal('true'),
     consentVersion,
@@ -62,6 +76,7 @@ export const employeeUpdateFields = z
     login: login.optional(),
     email: optionalEmail.optional(),
     password: password.optional(),
+    hiredOn: hiredOn.optional(),
     mustChangePassword: flag.optional(),
     consent: z.literal('true').optional(),
     consentVersion: consentVersion.optional(),
@@ -79,6 +94,8 @@ export interface EmployeeDetails {
   lastName: string;
   role: OrgRole;
   departmentId: string | null;
+  /** "YYYY-MM-DD"; null = not known (attendance then has no cut-off). */
+  hiredOn: string | null;
   employeeId: string | null;
   photos: Array<{ id: string; quality: number; createdAt: string }>;
 }
@@ -187,14 +204,14 @@ export class EmployeesService {
       return await withTenant(this.pool, a.orgId, async (c) => {
         await assertSeatFree(c, a.orgId); // again, under the organization's seat lock
         const ins = await c.query(
-          `INSERT INTO users (org_id, external_sub, email, login, display_name, role, department_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-          [a.orgId, sub, email ?? '', input.login, `${input.firstName} ${input.lastName}`.trim(), input.role, departmentId],
+          `INSERT INTO users (org_id, external_sub, email, login, display_name, role, department_id, hired_on)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+          [a.orgId, sub, email ?? '', input.login, `${input.firstName} ${input.lastName}`.trim(), input.role, departmentId, input.hiredOn ?? null],
         );
         const userId = ins.rows[0].id as string;
         await c.query('INSERT INTO attendance_employees (id, org_id, user_id, department_id) VALUES ($1, $2, $3, $4)', [employeeId, a.orgId, userId, departmentId]);
         await this.attendance.insertPhotos(c, a, employeeId, stored, input.consentVersion);
-        await this.audit(c, a, 'admin.employee.create', `${userId}:role=${input.role},employee=${employeeId},photos=${stored.length},mustChange=${input.mustChangePassword ?? false}`);
+        await this.audit(c, a, 'admin.employee.create', `${userId}:role=${input.role},employee=${employeeId},photos=${stored.length},mustChange=${input.mustChangePassword ?? false}${input.hiredOn ? `,hiredOn=${input.hiredOn}` : ''}`);
         return { user: await this.userItem(c, userId), employeeId, photos: stored.length };
       });
     } catch (e) {
@@ -212,8 +229,8 @@ export class EmployeesService {
 
   private async target(c: PoolClient, userId: string, lock: boolean) {
     if (!UUID_RE.test(userId)) throw new AdminError(404, 'user not found');
-    const r = await c.query(`SELECT id, external_sub, email, login, role, department_id, erased_at FROM users WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [userId]);
-    const t = r.rows[0] as { id: string; external_sub: string; email: string; login: string | null; role: OrgRole; department_id: string | null; erased_at: Date | null } | undefined;
+    const r = await c.query(`SELECT id, external_sub, email, login, role, department_id, to_char(hired_on, 'YYYY-MM-DD') AS hired_on, erased_at FROM users WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [userId]);
+    const t = r.rows[0] as { id: string; external_sub: string; email: string; login: string | null; role: OrgRole; department_id: string | null; hired_on: string | null; erased_at: Date | null } | undefined;
     if (!t || t.erased_at) throw new AdminError(404, 'user not found'); // RLS hides other organizations' rows
     return t;
   }
@@ -254,6 +271,7 @@ export class EmployeesService {
         lastName: profile.lastName,
         role: t.role,
         departmentId: t.department_id,
+        hiredOn: t.hired_on,
         employeeId,
         photos: ph.rows.map((p: { id: string; quality: number; created_at: Date }) => ({ id: p.id, quality: p.quality, createdAt: p.created_at.toISOString() })),
       };
@@ -270,7 +288,8 @@ export class EmployeesService {
     if (photos.length > MAX_EMPLOYEE_PHOTOS) throw new AdminError(400, `at most ${MAX_EMPLOYEE_PHOTOS} photos`, 'too_many_photos');
     if (photos.length && (input.consent !== 'true' || !input.consentVersion)) throw new AdminError(400, 'the employee consent is required', 'consent_required');
     const profileChange = input.firstName !== undefined || input.lastName !== undefined || input.login !== undefined || input.email !== undefined;
-    if (!profileChange && input.password === undefined && photos.length === 0) throw new AdminError(400, 'nothing to change', 'empty_update');
+    const hireChange = input.hiredOn !== undefined;
+    if (!profileChange && !hireChange && input.password === undefined && photos.length === 0) throw new AdminError(400, 'nothing to change', 'empty_update');
 
     // Read first (outside the transaction): the current provider profile and the password check against the final login/e-mail.
     const signIn = input.login !== undefined || input.email !== undefined || input.password !== undefined;
@@ -317,6 +336,10 @@ export class EmployeesService {
             input.email === undefined ? null : input.email ?? '',
           ]);
           for (const k of ['firstName', 'lastName', 'login', 'email'] as const) if (input[k] !== undefined) changes.push(k);
+        }
+        if (hireChange && input.hiredOn !== t.hired_on) {
+          await c.query('UPDATE users SET hired_on = $2 WHERE id = $1', [userId, input.hiredOn]);
+          changes.push(`hiredOn=${input.hiredOn ?? 'none'}`);
         }
         if (stored.length) {
           if (!employeeId) {

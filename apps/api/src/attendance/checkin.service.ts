@@ -8,7 +8,7 @@ import type { RateLimiter } from '../rate-limit/limiter.js';
 import type { FaceVerifier } from './face-client.js';
 import { AttendanceError, imageMime } from './attendance.service.js';
 import { ipAllowed } from './ip-allow.js';
-import { localDayRange, localTime, type EventStatus } from './schedule.js';
+import { employedOn, localDayRange, localTime, type EventStatus } from './schedule.js';
 import { statusForPlan, type DayPlan } from './shifts.js';
 import { arrivalOutsideWindow, loadPlans, planAround } from './shifts.store.js';
 import { CHALLENGE_ITEMS, MAX_FRAME_BYTES } from './schemas.js';
@@ -93,15 +93,15 @@ export class CheckinService {
     this.now = deps.now ?? (() => new Date());
   }
 
-  private async employee(c: PoolClient, a: AuthedUser): Promise<{ id: string; displayName: string; remoteAllowed: boolean; scheduleId: string | null; departmentId: string | null }> {
+  private async employee(c: PoolClient, a: AuthedUser): Promise<{ id: string; displayName: string; remoteAllowed: boolean; scheduleId: string | null; departmentId: string | null; hiredOn: string | null }> {
     const r = await c.query(
-      `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS display_name, e.remote_allowed, e.schedule_id, e.department_id
+      `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS display_name, e.remote_allowed, e.schedule_id, e.department_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on
        FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.user_id = $1 AND e.active`,
       [a.userId],
     );
     if (!r.rows[0]) throw refuse(403, 'not_an_employee');
     const x = r.rows[0];
-    return { id: x.id, displayName: x.display_name, remoteAllowed: x.remote_allowed, scheduleId: x.schedule_id, departmentId: x.department_id };
+    return { id: x.id, displayName: x.display_name, remoteAllowed: x.remote_allowed, scheduleId: x.schedule_id, departmentId: x.department_id, hiredOn: x.hired_on ?? null };
   }
 
   private async settings(c: PoolClient) {
@@ -125,7 +125,8 @@ export class CheckinService {
       const ev = await c.query('SELECT id, kind, at, schedule_status, outside_zone FROM attendance_checkins WHERE employee_id = $1 AND at >= $2 AND at < $3 ORDER BY at, id', [e.id, range.from, range.to]);
       const events = ev.rows.map((r) => ({ id: r.id as string, kind: r.kind as 'in' | 'out', at: (r.at as Date).toISOString(), scheduleStatus: (r.schedule_status ?? null) as EventStatus | null, outsideZone: r.outside_zone as boolean }));
       const plan = (await loadPlans(c, [e], date, date)).plan(e.id, date);
-      const prompt = await this.promptFor(c, e, events, plan, now);
+      // Before the hire date there is no working day to ask about (a check-in is still possible from the HR tab).
+      const prompt = employedOn(e.hiredOn, date) ? await this.promptFor(c, e, events, plan, now) : null;
       return {
         isEmployee: true as const,
         employee: { id: e.id, displayName: e.displayName, remoteAllowed: e.remoteAllowed },

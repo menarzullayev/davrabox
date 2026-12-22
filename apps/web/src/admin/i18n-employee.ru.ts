@@ -29,6 +29,8 @@ export const empRu: Record<EmpKey, string> = {
   empMustChange: 'Попросить сменить пароль при первом входе',
   empRole: 'Роль',
   empDepartment: 'Отдел',
+  empHiredOn: 'Дата приёма',
+  empHiredOnHint: 'Дни до этой даты не учитываются в табеле и не отмечаются как неявка.',
   empPhotos: 'Фото лица',
   empPhotosHint: 'Одно или несколько чётких, светлых фото (JPEG или PNG, до 5 МБ каждое, не больше 5). При отметке лицо сравнивается с ними.',
   empPhotosReplaceHint: 'Если добавить новые фото, они заменят все текущие.',

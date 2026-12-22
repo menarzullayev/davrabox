@@ -214,6 +214,12 @@ describe('POST /v1/admin/employees', () => {
     expect(idp.created.at(-1)).toMatchObject({ email: `bek-${sfx}@t.local`, role: 'org_admin', mustChangePassword: true });
   });
 
+  it('keeps the start date given at creation', async () => {
+    const r = await call('POST', '', adminA.token, form(valid({ login: `hd.${sfx}`, hiredOn: '2026-12-15' }), [fakeJpeg()]));
+    expect(r.status).toBe(201);
+    expect((await call('GET', `/${r.body.user.id}`, adminA.token)).body.hiredOn).toBe('2026-12-15');
+  });
+
   it.each([
     ['a login with capitals or spaces', { login: 'Ali Valiyev' }, 'invalid_input'],
     ['a too short login', { login: 'al' }, 'invalid_input'],
@@ -303,6 +309,20 @@ describe('GET/PATCH /v1/admin/employees/:userId', () => {
   it('another organization sees nothing', async () => {
     expect((await call('GET', `/${userId}`, adminB.token)).status).toBe(404);
     expect((await call('PATCH', `/${userId}`, adminB.token, form({ firstName: 'X' }))).status).toBe(404);
+  });
+
+  it('stores, shows, changes and clears the start date (hired_on) without touching the provider', async () => {
+    expect((await call('GET', `/${userId}`, adminA.token)).body.hiredOn).toBeNull(); // created without one
+    const before = idp.accounts.size;
+    const r = await call('PATCH', `/${userId}`, adminA.token, form({ hiredOn: '2026-12-01' }));
+    expect(r.status).toBe(200);
+    expect(r.body.hiredOn).toBe('2026-12-01');
+    expect((await owner.query("SELECT to_char(hired_on, 'YYYY-MM-DD') AS d FROM users WHERE id = $1", [userId])).rows[0].d).toBe('2026-12-01');
+    expect((await call('PATCH', `/${userId}`, adminA.token, form({ hiredOn: '2026-02-30' }))).status).toBe(400);
+    expect((await call('PATCH', `/${userId}`, adminA.token, form({ hiredOn: '' }))).body.hiredOn).toBeNull();
+    expect(idp.accounts.size).toBe(before);
+    const audit = (await owner.query("SELECT target FROM audit_log WHERE org_id = $1 AND action = 'admin.employee.update' ORDER BY id DESC LIMIT 2", [adminA.orgId])).rows.map((x) => x.target);
+    expect(audit).toEqual([`${userId}:hiredOn=none`, `${userId}:hiredOn=2026-12-01`]);
   });
 
   it('changes names, login and password (temporary) together', async () => {
