@@ -7,7 +7,7 @@ const auth = vi.hoisted(() => ({
   currentUser: vi.fn<() => Promise<unknown>>(),
   signIn: vi.fn<(o?: unknown) => Promise<void>>(),
 }));
-const ctl = vi.hoisted(() => ({ guestResult: 'joined' as 'joined' | 'waiting' }));
+const ctl = vi.hoisted(() => ({ guestResult: 'joined' as 'joined' | 'waiting', memberAsGuest: false }));
 
 vi.mock('./auth', () => ({
   currentUser: auth.currentUser,
@@ -32,7 +32,15 @@ vi.mock('./prefs', () => ({
   startPrefsSync: async () => () => undefined,
 }));
 vi.mock('./platform/join-links', () => ({ watchJoinLinks: () => () => undefined, joinLinkAction: () => 'open' }));
-vi.mock('./home/HomeContainer', () => ({ HomeContainer: () => <div>home</div> }));
+vi.mock('./home/HomeContainer', () => ({
+  HomeContainer: (p: { error: string | null; onJoin: (c: string) => Promise<void> }) => (
+    <div>
+      home
+      <span data-testid="home-error">{p.error ?? ''}</span>
+      <a onClick={() => void p.onJoin('12345678901')}>join-code</a>
+    </div>
+  ),
+}));
 vi.mock('./home/AuthScreens', () => ({
   LoadingScreen: () => <div data-testid="loading" />,
   ReconnectingScreen: () => <div data-testid="reconnecting" />,
@@ -79,7 +87,8 @@ vi.mock('./session/useMeetingFlow', async () => {
       };
       return {
         joined, setJoined, waiting, setWaiting, guestJoined, setGuestJoined, guestWaiting, setGuestWaiting, ended, setEnded, err, setErr,
-        notice, setNotice, hostWait: null, restoring: false, inCall: false, doJoin: async () => undefined, doGuestJoin,
+        // A signed-in person joining another account's meeting goes through the guest path (useMeetingFlow.doJoin).
+        notice, setNotice, hostWait: null, restoring: false, inCall: false, doJoin: async (code: string) => (ctl.memberAsGuest ? setGuestWaiting({ code, requestId: 'r', guestToken: 'g' }) : undefined), doGuestJoin,
         leaveFlow: () => undefined, cancelPending: () => undefined,
       };
     },
@@ -107,6 +116,7 @@ beforeEach(() => {
   auth.currentUser.mockReset().mockResolvedValue(null);
   auth.signIn.mockReset().mockResolvedValue(undefined);
   ctl.guestResult = 'joined';
+  ctl.memberAsGuest = false;
 });
 afterEach(cleanup);
 
@@ -158,5 +168,17 @@ describe('guest waiting room', () => {
     expect(screen.getByTestId('code').textContent).toBe('12345678901');
     expect(screen.getByTestId('notice').textContent).not.toBe('');
     expect(auth.signIn).not.toHaveBeenCalled();
+  });
+});
+
+describe('signed-in person in another account\'s waiting room', () => {
+  it('lands on the home screen with the reason after a refusal', async () => {
+    auth.currentUser.mockResolvedValue({ access_token: 'tok', expired: false, profile: { sub: 's', name: 'Bekzod' } });
+    ctl.memberAsGuest = true;
+    await mount();
+    await click('join-code');
+    await click('fail-wait');
+    expect(screen.getByText('home')).toBeTruthy();
+    expect(screen.getByTestId('home-error').textContent).toBe('errGeneric');
   });
 });
