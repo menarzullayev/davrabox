@@ -58,6 +58,8 @@
     .ln-header__in .ln-signin { --btn-px: var(--space-3); }
   }
   .ln-header__in .dx-btn { font-weight: var(--weight-semibold); }
+  /* The kit gives the language menu the touch height everywhere (44px); with a mouse it matches the 40px header buttons beside it. */
+  @media (pointer: fine) { .ln-header__in .dx-langmenu { --btn-h: var(--control-h); min-width: var(--control-h); } }
 
   /* ---- hero ------------------------------------------------------------------------------------------------- */
   .ln-hero { display: grid; gap: var(--space-8); padding-block: var(--space-8) var(--space-10); align-items: center; }
@@ -137,7 +139,10 @@
   .ln-su:not(:has(> .ln-header)) .ln-su__main { display: grid; align-content: center; justify-items: stretch; gap: var(--space-5); padding-block: clamp(var(--space-6), 6vh, var(--space-12)); }
   .ln-su__brand { justify-self: center; display: inline-flex; border-radius: var(--radius-md); }
   .ln-su__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+  /* The same compact language pills as the sign-in page (Keycloak theme): 32px with a mouse, 44px on touch screens. */
   .ln-su__langs { flex: none; }
+  .ln-su__langs .dx-seg__btn { min-width: 2.5rem; min-height: 2rem; font-size: var(--text-xs); letter-spacing: 0.04em; }
+  @media (pointer: coarse) { .ln-su__langs .dx-seg__btn { min-height: var(--target-coarse); } }
   /* Google and Microsoft side by side (their names are the labels) under the form; the divider spans the row. */
   .ln-su__social { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .ln-su__social .dx-btn { flex: 1 1 8rem; min-width: 0; }
@@ -159,6 +164,12 @@
   @media (max-width: 599px) {
     .ln-su__main { padding-block-start: var(--space-4); }
     .ln-su__card { padding: var(--space-5); }
+  }
+  /* Phones: the language pills take their own row above the title (as on the sign-in page), so the title is not broken. */
+  @media (max-width: 480px) {
+    .ln-su__head { flex-wrap: wrap; row-gap: var(--space-2); }
+    .ln-su__langs { order: -1; margin-inline-start: auto; }
+    .ln-su__title { flex-basis: 100%; }
   }
   .ln-su__foot a { color: var(--accent); font-weight: var(--weight-semibold); }
   .ln-su__foot a:focus-visible, .ln-su__brand:focus-visible, .ln-su__home:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }

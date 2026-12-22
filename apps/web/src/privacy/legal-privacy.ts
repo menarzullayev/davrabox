@@ -4,7 +4,7 @@ import { PRIVACY_CONTACT, type LegalTexts } from './legal-types';
 export const PRIVACY_TEXT: LegalTexts = {
   en: {
     title: 'Privacy notice',
-    updated: 'Updated 16 December 2026',
+    updated: 'Updated 22 December 2026',
     sections: [
       {
         id: 'who',
@@ -28,7 +28,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Calendar (only if you connect it): a refresh token of your Google or Microsoft calendar, stored encrypted, so that SamMeet can add meetings to your calendar. You can disconnect it at any time.',
           'Integrations created by your organisation: API keys and webhook addresses (the key secrets are stored only as a one-way hash).',
           'Security log: a record of important actions (who created a meeting, uploaded or downloaded a file, changed a setting). It exists for security and accountability and is visible to your organisation\'s administrators.',
-          'Sign-up protection: when a free trial is requested, we keep a keyed hash of the e-mail address and of the network address and the e-mail domain, to limit abuse.',
+          'Sign-up protection: when a personal account is opened, we keep a keyed hash of the e-mail address and of the network address and the e-mail domain, to limit abuse.',
           'We do not use advertising or analytics cookies and we load no third-party scripts. The browser stores your language and theme choice, and your sign-in session for the open tab.',
         ],
       },
@@ -47,11 +47,11 @@ export const PRIVACY_TEXT: LegalTexts = {
         heading: 'How long we keep it',
         paragraphs: ['These are the default periods of the pilot. The operator can set shorter ones.'],
         items: [
-          'Account: until the account is erased (see your rights). A free-trial organisation is deleted 30 days after its trial ends.',
+          'Account: until the account is erased (see your rights). An organisation from the earlier free trial is deleted 30 days after its trial ended.',
           'Files shared in meetings: 90 days after upload, then deleted automatically.',
           'Recordings stored by the server before December 2026 (recordings are now kept only on the recorder’s device): 90 days after the meeting, then deleted automatically; the host side can download or delete them earlier.',
           'Meeting information (title, code, who joined): 365 days after the meeting, then deleted automatically.',
-          'Sign-up protection records: 90 days. A hash of the e-mail address is kept longer so that one address cannot start a free trial again and again.',
+          'Sign-up protection records: 90 days. A hash of the e-mail address is kept longer so that one address cannot open new accounts again and again.',
           'Identity-provider sign-in events: 90 days.',
           'Security log: kept. When a person is erased, the log keeps the actions but they no longer point to a name or an e-mail address.',
           'Backups: a copy of the databases and stored files is made every day and kept for 14 days on our server, so data that was deleted can remain in a backup for up to 14 days.',
@@ -115,7 +115,7 @@ export const PRIVACY_TEXT: LegalTexts = {
   },
   ru: {
     title: 'Уведомление о конфиденциальности',
-    updated: 'Обновлено 16 декабря 2026 г.',
+    updated: 'Обновлено 22 декабря 2026 г.',
     sections: [
       {
         id: 'who',
@@ -139,7 +139,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Календарь (только если вы его подключили): токен обновления вашего календаря Google или Microsoft, в зашифрованном виде, чтобы SamMeet мог добавлять встречи в календарь. Отключить можно в любой момент.',
           'Интеграции, созданные вашей организацией: ключи API и адреса вебхуков (секреты ключей хранятся только в виде односторонней свёртки).',
           'Журнал безопасности: запись важных действий (кто создал встречу, загрузил или скачал файл, изменил настройку). Нужен для безопасности и подотчётности, виден администраторам вашей организации.',
-          'Защита регистрации: при запросе бесплатного пробного периода мы храним ключевую свёртку адреса электронной почты и сетевого адреса, а также домен почты, чтобы ограничить злоупотребления.',
+          'Защита регистрации: при открытии личной учётной записи мы храним ключевую свёртку адреса электронной почты и сетевого адреса, а также домен почты, чтобы ограничить злоупотребления.',
           'Мы не используем рекламные и аналитические cookie и не подключаем сторонние скрипты. Браузер хранит выбранный язык и тему, а также сессию входа в открытой вкладке.',
         ],
       },
@@ -158,11 +158,11 @@ export const PRIVACY_TEXT: LegalTexts = {
         heading: 'Как долго мы это храним',
         paragraphs: ['Это сроки по умолчанию на время пилота. Оператор может установить более короткие.'],
         items: [
-          'Аккаунт: до удаления аккаунта (см. «Ваши права»). Организация с бесплатным пробным периодом удаляется через 30 дней после его окончания.',
+          'Аккаунт: до удаления аккаунта (см. «Ваши права»). Организация из прежнего бесплатного пробного периода удаляется через 30 дней после его окончания.',
           'Файлы, которыми поделились на встречах: 90 дней после загрузки, затем удаляются автоматически.',
           'Записи, сохранённые сервером до декабря 2026 года (теперь записи хранятся только на устройстве того, кто записывает): 90 дней после встречи, затем удаляются автоматически; ведущий может скачать или удалить их раньше.',
           'Сведения о встрече (название, код, кто входил): 365 дней после встречи, затем удаляются автоматически.',
-          'Записи защиты регистрации: 90 дней. Свёртка адреса электронной почты хранится дольше, чтобы один адрес не мог бесконечно запускать пробный период.',
+          'Записи защиты регистрации: 90 дней. Свёртка адреса электронной почты хранится дольше, чтобы один адрес не мог открывать учётные записи снова и снова.',
           'События входа в службе идентификации: 90 дней.',
           'Журнал безопасности: сохраняется. Когда человека удаляют, журнал сохраняет действия, но они больше не указывают на имя или адрес электронной почты.',
           'Резервные копии: копия баз данных и сохранённых файлов делается каждый день и хранится 14 дней на нашем сервере, поэтому удалённые данные могут оставаться в резервной копии до 14 дней.',
@@ -226,7 +226,7 @@ export const PRIVACY_TEXT: LegalTexts = {
   },
   uz: {
     title: 'Maxfiylik to‘g‘risida xabarnoma',
-    updated: '2026-yil 16-dekabrda yangilangan',
+    updated: '2026-yil 22-dekabrda yangilangan',
     sections: [
       {
         id: 'who',
@@ -250,7 +250,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Kalendar (faqat siz ulasangiz): Google yoki Microsoft kalendaringizning yangilash tokeni, shifrlangan holda, SamMeet uchrashuvlarni kalendaringizga qo‘sha olishi uchun. Uni istalgan vaqt uzishingiz mumkin.',
           'Tashkilotingiz yaratgan integratsiyalar: API kalitlari va webhook manzillari (kalit sirlari faqat bir tomonlama xesh ko‘rinishida saqlanadi).',
           'Xavfsizlik jurnali: muhim amallar yozuvi (kim uchrashuv yaratdi, fayl yukladi yoki yuklab oldi, sozlamani o‘zgartirdi). U xavfsizlik va hisobdorlik uchun mavjud va tashkilotingiz administratorlariga ko‘rinadi.',
-          'Ro‘yxatdan o‘tishni himoya qilish: bepul sinov so‘ralganda suiiste’molni cheklash uchun elektron pochta va tarmoq manzilining kalitli xeshi hamda pochta domenini saqlaymiz.',
+          'Ro‘yxatdan o‘tishni himoya qilish: shaxsiy hisob ochilganda suiiste’molni cheklash uchun elektron pochta va tarmoq manzilining kalitli xeshi hamda pochta domenini saqlaymiz.',
           'Biz reklama va analitika cookie fayllaridan foydalanmaymiz va uchinchi tomon skriptlarini yuklamaymiz. Brauzer til va mavzu tanlovingizni hamda ochiq varaqdagi kirish seansini saqlaydi.',
         ],
       },
@@ -269,11 +269,11 @@ export const PRIVACY_TEXT: LegalTexts = {
         heading: 'Qancha vaqt saqlaymiz',
         paragraphs: ['Bu — pilot davridagi standart muddatlar. Operator qisqaroq muddat belgilashi mumkin.'],
         items: [
-          'Hisob: hisob o‘chirilgunga qadar (“Huquqlaringiz” bo‘limiga qarang). Bepul sinovdagi tashkilot sinov tugaganidan 30 kun o‘tgach o‘chiriladi.',
+          'Hisob: hisob o‘chirilgunga qadar (“Huquqlaringiz” bo‘limiga qarang). Avvalgi bepul sinovdagi tashkilot sinov tugaganidan 30 kun o‘tgach o‘chiriladi.',
           'Uchrashuvlarda ulashilgan fayllar: yuklanganidan 90 kun o‘tgach avtomatik o‘chiriladi.',
           'Server 2026-yil dekabrigacha saqlagan yozuvlar (endi yozuvlar faqat yozib olgan odamning qurilmasida saqlanadi): uchrashuvdan 90 kun o‘tgach avtomatik o‘chiriladi; boshlovchi ularni undan oldin yuklab olishi yoki o‘chirishi mumkin.',
           'Uchrashuv ma’lumotlari (nomi, kodi, kim kirgani): uchrashuvdan 365 kun o‘tgach avtomatik o‘chiriladi.',
-          'Ro‘yxatdan o‘tishni himoya qilish yozuvlari: 90 kun. Bir manzil bepul sinovni qayta-qayta boshlay olmasligi uchun elektron pochta xeshi uzoqroq saqlanadi.',
+          'Ro‘yxatdan o‘tishni himoya qilish yozuvlari: 90 kun. Bir manzil bilan qayta-qayta yangi hisob ochib bo‘lmasligi uchun elektron pochta xeshi uzoqroq saqlanadi.',
           'Identifikatsiya xizmatidagi kirish hodisalari: 90 kun.',
           'Xavfsizlik jurnali: saqlanadi. Shaxs o‘chirilganda jurnal amallarni saqlaydi, lekin ular endi ism yoki elektron pochtaga ishora qilmaydi.',
           'Zaxira nusxalar: ma’lumotlar bazasi va saqlangan fayllarning nusxasi har kuni olinadi va serverimizda 14 kun saqlanadi, shuning uchun o‘chirilgan ma’lumot zaxira nusxada 14 kungacha qolishi mumkin.',

@@ -83,7 +83,7 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 .pf-v5-c-login__container { max-width: 30rem; margin-inline: auto; padding-inline: 1rem; }
 .pf-v5-c-login__main { width: 100%; }
 .pf-v5-c-form-control::before, .pf-v5-c-form-control::after { display: none; }
-.pf-v5-c-form-control { min-height: 2.75rem; }
+.pf-v5-c-form-control { min-height: 2.5rem; }
 .pf-v5-c-form-control input { background: transparent; border: 0; box-shadow: none; outline: none; height: 100%; min-height: inherit; }
 .pf-v5-c-button.pf-m-control::before, .pf-v5-c-button.pf-m-control::after { display: none; }
 .pf-v5-c-input-group { gap: 0; }
@@ -95,7 +95,7 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 .pf-v5-c-check__input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; transform: none; align-self: center; cursor: pointer; }
 .pf-v5-c-check__label { line-height: 1.25rem; align-self: center; cursor: pointer; }
 .pf-v5-c-input-group .pf-v5-c-form-control { border-start-end-radius: 0; border-end-end-radius: 0; }
-.pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-width: 2.75rem; min-height: 2.75rem; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start: 0; border-radius: 0 10px 10px 0; }
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-width: 2.75rem; min-height: 2.5rem; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start: 0; border-radius: 0 10px 10px 0; }
 .pf-v5-c-form__group.pf-m-action, .pf-v5-c-form__actions, #kc-login { margin: 0; }
 /* The stock language dropdown gives way to the pills only when davrabox.js ran (it marks <html> with dx-js): without script it stays usable. */
 .dx-js .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { display: none; }
@@ -120,7 +120,7 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 /* Social sign-in providers as two buttons side by side under "Or sign in with", each with its logo and name (davrabox.js adds the name). */
 #kc-social-providers ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0 2rem 1.25rem; }
 #kc-social-providers li { width: 100%; margin: 0; padding: 0; }
-#kc-social-providers a.dx-kc-social { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid; border-radius: 999px; font-weight: 600; text-decoration: none; }
+#kc-social-providers a.dx-kc-social { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid; border-radius: 10px; font-weight: 600; text-decoration: none; }
 /* The stock ".pf-v5-c-login__main > :last-child" rule adds a 4rem bottom padding to the sign-up block: the longer selector wins. */
 .dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { margin: 0; padding: 1rem 2rem 1.25rem; text-align: center; }
 .dx-kc-signup__ask { margin: 0; font-size: 0.9375rem; }
@@ -137,6 +137,8 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
 .pf-v5-c-login__main-body:has(> #kc-reset-password-form) { display: flex; flex-direction: column; }
 .pf-v5-c-login__main-body > #kc-reset-password-form ~ #kc-info { order: -1; margin: 0 0 1rem; padding: 0; font-size: 0.9375rem; line-height: 1.5; }
 .pf-v5-c-login__main-body > #kc-reset-password-form ~ #kc-info #kc-info-wrapper { padding: 0; }
+/* The question on the sign-out page and the text of a message page keep a gap above their button. */
+#kc-logout-confirm .instruction, #kc-info-message .instruction { margin: 0 0 1rem; line-height: 1.5; }
 /* Messages (an email was sent, a link expired) as a compact note in the card instead of a tall banner. */
 .pf-v5-c-login__main-body .pf-v5-c-alert { margin-block-end: 1rem; padding: 0.75rem 1rem; border-radius: 10px; }
 #kc-social-providers a.dx-kc-social svg { flex: none; width: 1.25rem; height: 1.25rem; fill: currentColor; }
@@ -148,6 +150,14 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
 .pf-v5-c-login__main-header h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .pf-v5-c-login__main-header-utilities { flex: none; margin: 0; }
 .dx-kc-langs a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2rem; padding-inline: 0.625rem; border: 0; border-radius: 999px; background: transparent; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; text-decoration: none; transition: background-color 150ms, color 150ms; }
+/* The same sizes as the app's controls (design tokens control-h, target-coarse): fields 40px and large buttons 48px with a
+   mouse; on touch screens 44px fields, 52px buttons and finger-sized language pills. */
+.pf-v5-c-button.pf-m-primary, #kc-social-providers a.dx-kc-social { min-height: 3rem; }
+@media (pointer: coarse) {
+  .pf-v5-c-form-control, .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-height: 2.75rem; }
+  .pf-v5-c-button.pf-m-primary, #kc-social-providers a.dx-kc-social { min-height: 3.25rem; }
+  .dx-kc-langs a { min-height: 2.75rem; }
+}
 /* Short laptop windows (1366x768 and smaller): fields, gaps and the social buttons a little tighter so nothing scrolls. */
 @media (max-height: 760px) and (min-width: 481px) {
   #kc-header { margin-block-end: 0.75rem; }
@@ -155,15 +165,17 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
   .pf-v5-c-login__main-body { padding-block: 1.125rem 1.25rem; }
   .pf-v5-c-form { gap: 0.75rem; }
   .pf-v5-c-form__group > .pf-v5-c-form__label { padding-block-end: 0.375rem; }
-  .pf-v5-c-form-control, .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-height: 2.5rem; }
   #kc-social-providers ul { padding-block-end: 1rem; }
-  #kc-social-providers a.dx-kc-social { min-height: 2.5rem; padding-inline: 0.5rem; font-size: 0.875rem; }
+  #kc-social-providers a.dx-kc-social { min-height: 2.75rem; padding-inline: 0.5rem; font-size: 0.875rem; }
   .dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { padding-block: 0.75rem 1rem; }
   a.dx-kc-home { margin-top: 0.625rem; }
 }
 @media (max-width: 480px) {
   .pf-v5-c-login__main-header { padding: 1.25rem 1.25rem 0; gap: 0.75rem; }
-  .pf-v5-c-login__main-header h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
+  /* The language pills take their own row above the title: beside them "Hisobingizga kiring" broke in the middle of a word. */
+  .pf-v5-c-login__main-header { flex-wrap: wrap; row-gap: 0.5rem; }
+  .pf-v5-c-login__main-header-utilities { order: -1; margin-inline-start: auto; }
+  .pf-v5-c-login__main-header h1 { flex-basis: 100%; font-size: 1.375rem; }
   .pf-v5-c-login__main-body { padding: 1.25rem 1.25rem 1.25rem; }
   .pf-v5-c-form { gap: 0.875rem; }
   .pf-v5-c-login__main-footer-band { padding-inline: 1.25rem; }
@@ -201,11 +213,14 @@ function keycloakGlassCss(): string {
 ${sel} body { font-family: ${r('fontSans', 'inherit')}; }
 ${sel} .pf-v5-c-login__main { background: ${tint(g.regular)}; border: 0; border-radius: ${r('radiusXl', '28px')}; box-shadow: ${rim}, ${mv['glassShadow'] ?? 'none'}; -webkit-backdrop-filter: ${frost}; backdrop-filter: var(--dx-refract, ${frost}); }
 ${sel} .pf-v5-c-login__main-header h1, ${sel} .pf-v5-c-title { font-family: ${r('fontHeading', 'inherit')}; font-weight: 700; letter-spacing: -0.02em; }
-${sel} .pf-v5-c-form-control { border-radius: ${r('radiusMd', '14px')}; }
-${sel} .pf-v5-c-input-group .pf-v5-c-form-control { border-radius: ${r('radiusMd', '14px')} 0 0 ${r('radiusMd', '14px')}; }
-${sel} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { border-radius: 0 ${r('radiusMd', '14px')} ${r('radiusMd', '14px')} 0; }
-${sel} .pf-v5-c-input-group:focus-within { border-radius: ${r('radiusMd', '14px')}; }
-${sel} .pf-v5-c-button.pf-m-primary { border-radius: 999px; min-height: 3rem; font-weight: 600; box-shadow: ${rim}; transition: transform ${r('durSpring', '400ms')} ${r('easeSpring', 'ease-out')}; }
+${sel} .pf-v5-c-form-control { border-radius: 999px; }
+${sel} .pf-v5-c-input-group .pf-v5-c-form-control { border-radius: 999px 0 0 999px; }
+${sel} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { border-radius: 0 999px 999px 0; }
+${sel} .pf-v5-c-input-group:focus-within { border-radius: 999px; }
+${sel} .pf-v5-c-form-control input { padding-inline: 1.125rem; }
+${sel} #kc-social-providers a.dx-kc-social { border-radius: 999px; }
+${sel} .pf-v5-c-alert { border-radius: ${r('radiusLg', '14px')}; }
+${sel} .pf-v5-c-button.pf-m-primary { border-radius: 999px; font-weight: 600; box-shadow: ${rim}; transition: transform ${r('durSpring', '400ms')} ${r('easeSpring', 'ease-out')}; }
 ${sel} .pf-v5-c-button.pf-m-primary:active { transform: scale(0.97); }
 ${sel} .dx-kc-langs { background: ${mode === 'dark' ? 'rgb(255 255 255 / 0.06)' : 'rgb(18 22 58 / 0.06)'}; box-shadow: none; }
 ${sel} .dx-kc-langs a { flex: 1; }
