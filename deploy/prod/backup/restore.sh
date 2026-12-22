@@ -269,16 +269,16 @@ cmd_user() {
   # yet fails with a foreign key error: retry such tables until no pass makes progress.
   cat >>"$sql" <<'EOF'
 DO $$
-DECLARE r record; progress bool := true; n int; tbl text; cols text;
+DECLARE r record; progress bool := true; n int; v_tbl text; v_cols text;
 BEGIN
   WHILE progress LOOP
     progress := false;
-    FOR r IN SELECT * FROM _restore_report WHERE NOT done ORDER BY (tbl LIKE 'users.%') DESC, tbl LOOP
-      tbl := split_part(split_part(r.tbl, '#', 1), '.', 1);
-      SELECT string_agg(quote_ident(attname), ',') INTO cols FROM pg_attribute
+    FOR r IN SELECT * FROM _restore_report WHERE NOT done ORDER BY (_restore_report.tbl LIKE 'users.%') DESC, _restore_report.tbl LOOP
+      v_tbl := split_part(split_part(r.tbl, '#', 1), '.', 1);
+      SELECT string_agg(quote_ident(attname), ',') INTO v_cols FROM pg_attribute
         WHERE attrelid = ('pg_temp._r' || split_part(r.tbl, '#', 2))::regclass AND attnum > 0 AND NOT attisdropped;
       BEGIN
-        EXECUTE format('INSERT INTO %I (%s) SELECT %s FROM pg_temp._r%s ON CONFLICT DO NOTHING', tbl, cols, cols, split_part(r.tbl, '#', 2));
+        EXECUTE format('INSERT INTO %I (%s) SELECT %s FROM pg_temp._r%s ON CONFLICT DO NOTHING', v_tbl, v_cols, v_cols, split_part(r.tbl, '#', 2));
         GET DIAGNOSTICS n = ROW_COUNT;
         UPDATE _restore_report SET inserted = n, done = true WHERE _restore_report.tbl = r.tbl;
         progress := true;
