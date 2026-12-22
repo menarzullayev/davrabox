@@ -147,6 +147,7 @@ export const shellRu: Record<ShellKey, string> = {
   bdSaveFailed: 'Не удалось сохранить: на устройстве не хватает места.',
   bdExportPng: 'PNG',
   bdExportSvg: 'SVG',
+  bdExportFailed: 'Не удалось сохранить доску как изображение. Попробуйте ещё раз.',
   bdUpdated: 'Изменено: {when}',
   bdLoading: 'Доска загружается…',
 

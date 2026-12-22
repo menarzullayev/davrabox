@@ -1,5 +1,5 @@
 // Rasterises the brand SVGs (public/brand/*.svg, made by build-brand.py) to PNG and ICO with the system Edge through
-// playwright-core (installed in apps/e2e), and renders the 1200x630 social preview.
+// playwright-core (installed in apps/e2e), and renders the 1200x630 social previews (uz/ru/en).
 //   node apps/web/scripts/build-brand.mjs
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -62,27 +62,37 @@ const dir = images.map(({ s, data }) => {
 });
 writeFileSync(join(brand, 'app-icon.ico'), Buffer.concat([head, ...dir, ...images.map((i) => i.data)]));
 
-// Social preview (1200x630).
+// Social previews (1200x630): one per interface language, with the landing hero line (i18n-landing*.ts lnHeroKicker/lnHeroTitle).
+// social-preview.png is Uzbek (the default og:image in index.html); the landing page swaps in -ru/-en when the language changes.
 const ornament = davraSvg({ rings: 4, petals: 14, rotation: 8 }, { size: 760, color: '#3dd6c8', hubColor: '#f4c24f', stroke: 1.1, fill: 0.07 });
-const logo = svg('logo.svg').replace(/width="[\d.]+" height="[\d.]+"/, 'style="width:520px;height:auto"');
-const font = pathToFileURL(join(web, 'public', 'fonts', 'onest-latin.woff2')).href;
-const html = `<!doctype html><meta charset="utf-8"><style>
-@font-face{font-family:Onest;font-weight:400 700;src:url(${font}) format('woff2')}
+const logo = svg('logo.svg').replace(/width="[\d.]+" height="[\d.]+"/, 'style="width:440px;height:auto"');
+const fontLatin = pathToFileURL(join(web, 'public', 'fonts', 'onest-latin.woff2')).href;
+const fontCyr = pathToFileURL(join(web, 'public', 'fonts', 'onest-cyrillic.woff2')).href;
+const previews = [
+  { file: 'social-preview.png', lang: 'uz', kicker: 'Tashkilotlar uchun elektron tizim', title: 'Video uchrashuvlar va <span>xodimlar davomati</span> tizimi' },
+  { file: 'social-preview-ru.png', lang: 'ru', kicker: 'Электронная система для организаций', title: 'Система видеовстреч и <span>учёта посещаемости</span> сотрудников' },
+  { file: 'social-preview-en.png', lang: 'en', kicker: 'An electronic system for organisations', title: 'Video meetings and <span>employee attendance</span> system' },
+];
+const dirTmp = mkdtempSync(join(tmpdir(), 'davra-brand-'));
+await page.setViewportSize({ width: 1200, height: 630 });
+for (const p of previews) {
+  const html = `<!doctype html><html lang="${p.lang}"><meta charset="utf-8"><style>
+@font-face{font-family:Onest;font-weight:400 700;src:url(${fontLatin}) format('woff2');unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:Onest;font-weight:400 700;src:url(${fontCyr}) format('woff2');unicode-range:U+0400-04FF}
 html,body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Onest,sans-serif;color:#eef0fc}
 body{background:radial-gradient(900px 600px at 80% 45%,#1b2150 0%,#0a0d21 70%);position:relative}
 .orn{position:absolute;right:-230px;top:-65px;opacity:.55}
-.copy{position:absolute;left:84px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:34px}
-h1{margin:0;font-size:46px;line-height:1.18;font-weight:600;letter-spacing:-.01em;max-width:640px}
+.copy{position:absolute;left:84px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:30px}
+.kicker{margin:0;font-size:22px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#3dd6c8}
+h1{margin:0;font-size:56px;line-height:1.12;font-weight:700;letter-spacing:-.015em;max-width:700px}
 h1 span{color:#f4c24f}
-p{margin:0;font-size:24px;color:#b4b9de}
-</style><div class="orn">${ornament}</div><div class="copy">${logo}<h1>Xavfsiz. Oddiy. <span>Sizning nazoratingizda.</span></h1><p>Korporativ videokonferensiya platformasi</p></div>`;
-const dirTmp = mkdtempSync(join(tmpdir(), 'davra-brand-'));
-const htmlPath = join(dirTmp, 'social.html');
-writeFileSync(htmlPath, html);
-await page.setViewportSize({ width: 1200, height: 630 });
-await page.goto(pathToFileURL(htmlPath).href);
-await page.evaluate(() => document.fonts.ready);
-writeFileSync(join(brand, 'social-preview.png'), await page.screenshot({ type: 'png' }));
+</style><div class="orn">${ornament}</div><div class="copy">${logo}<p class="kicker">${p.kicker}</p><h1>${p.title}</h1></div></html>`;
+  const htmlPath = join(dirTmp, `social-${p.lang}.html`);
+  writeFileSync(htmlPath, html);
+  await page.goto(pathToFileURL(htmlPath).href);
+  await page.evaluate(() => document.fonts.ready);
+  writeFileSync(join(brand, p.file), await page.screenshot({ type: 'png' }));
+}
 
 await browser.close();
 console.log('brand rasters written to', brand);

@@ -65,7 +65,9 @@
   backdrop-filter: none;
 }
 /* The modal backdrop dims and softens what is behind, like an iOS sheet presentation. */
-:root[data-style='liquid-glass'] :is(.dx-dialog::backdrop, .dx-sheet__backdrop, .dv-scrim) {
+/* ::backdrop gets its own rule: a pseudo-element inside :is() matches nothing (forgiving list), so the dialog was never blurred. */
+:root[data-style='liquid-glass'] :is(.dx-sheet__backdrop, .dv-scrim),
+:root[data-style='liquid-glass'] .dx-dialog::backdrop {
   -webkit-backdrop-filter: blur(var(--space-1));
   backdrop-filter: blur(var(--space-1));
 }
@@ -208,7 +210,8 @@
 
 /* ---- motion: springs ------------------------------------------------------------------------------------------ */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-style='liquid-glass'] :is(.dx-btn, .dv-ctl, .dv-emoji, .dx-seg__btn, .dx-tab, .dx-switch__input::after) {
+  :root[data-style='liquid-glass'] :is(.dx-btn, .dv-ctl, .dv-emoji, .dx-seg__btn, .dx-tab),
+  :root[data-style='liquid-glass'] .dx-switch__input::after {
     transition:
       transform var(--dur-spring) var(--ease-spring),
       background-color var(--dur-1) var(--ease-standard),
