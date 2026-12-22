@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Button, IconCheckCircle, TextField } from '../ui';
+import { Card, Button, IconCheckCircle, TextField } from '../ui';
 import type { Lang } from '../i18n';
 import { extractKeyFromText, storeKey } from '../e2ee/keys';
 import { formatCode, parseJoinInput, type JoinInvalidReason } from './logic';
@@ -106,7 +106,7 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
   };
 
   return (
-    <section className="hm-card hm-join" aria-labelledby="hm-join-h">
+    <Card as="section" className="hm-join" aria-labelledby="hm-join-h">
       <h2 className="hm-card__title" id="hm-join-h">
         {tx(lang, 'hJoinTitle')}
       </h2>
@@ -161,6 +161,6 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
           </span>
         ) : null}
       </form>
-    </section>
+    </Card>
   );
 });

@@ -1,4 +1,4 @@
-import { Badge, ButtonLink, IconShieldCheck } from '../ui';
+import { Card, Badge, ButtonLink, IconShieldCheck } from '../ui';
 import type { Lang } from '../i18n';
 import type { PlanSummary } from './logic';
 import { tx } from './text';
@@ -25,7 +25,7 @@ function PlanBadge({ lang, plan }: { lang: Lang; plan: PlanSummary }) {
 export function PlanPanel({ lang, plan, canManage = true }: { lang: Lang; plan: PlanSummary; canManage?: boolean }) {
   const unlimited = tx(lang, 'hPlanUnlimited');
   return (
-    <section className="hm-card hm-plan" aria-labelledby="hm-plan-h" data-testid="plan-panel" data-kind={plan.kind}>
+    <Card as="section" className="hm-plan" aria-labelledby="hm-plan-h" data-testid="plan-panel" data-kind={plan.kind}>
       <PhoneFold title={tx(lang, 'hPlanTitle')} testId="plan-fold" extra={<PlanBadge lang={lang} plan={plan} />}>
         <div className="hm-plan__head">
           <h2 className="hm-card__title" id="hm-plan-h">
@@ -65,6 +65,6 @@ export function PlanPanel({ lang, plan, canManage = true }: { lang: Lang; plan: 
           </div>
         ) : null}
       </PhoneFold>
-    </section>
+    </Card>
   );
 }

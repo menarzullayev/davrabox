@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '../i18n';
-import { Alert, Badge, Button, TextField, Checkbox, Select } from '../ui';
+import { EmptyState, LoadingState, Alert, Badge, Button, TextField, Checkbox, Select } from '../ui';
 import type { ApiKeyItem, DeliveryItem, WebhookItem } from './client';
 import { formatTimestamp, mergePage, type PagedState } from './helpers';
 import {
@@ -159,8 +159,8 @@ function ApiKeys() {
       <p className="muted sec-lead">{t(lang, 'admIntKeysHint')}</p>
       <Status text={notice} />
       <ErrorBox text={err} />
-      {items === null && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {items !== null && active.length === 0 && <p className="muted">{t(lang, 'admIntKeyNoItems')}</p>}
+      {items === null && !err && <LoadingState label={t(lang, 'admLoading')} />}
+      {items !== null && active.length === 0 && <EmptyState compact title={t(lang, 'admIntKeyNoItems')} />}
       {rows.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
           <table className="data" data-testid="int-keys">
@@ -336,7 +336,7 @@ function DeliveriesDialog({ hook, lang, onClose }: { hook: WebhookItem; lang: La
       </Select>
       <ErrorBox text={err} />
       <Status text={resent} />
-      {loading && state.items.length === 0 && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
+      {loading && state.items.length === 0 && <LoadingState label={t(lang, 'admLoading')} />}
       {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, 'admIntDelNone')}</p>}
       {state.items.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
@@ -472,8 +472,8 @@ function Webhooks() {
       <p className="muted sec-lead">{t(lang, 'admIntHooksHint')}</p>
       <Status text={notice} />
       <ErrorBox text={err} />
-      {items === null && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {items !== null && items.length === 0 && <p className="muted">{t(lang, 'admIntHookNoItems')}</p>}
+      {items === null && !err && <LoadingState label={t(lang, 'admLoading')} />}
+      {items !== null && items.length === 0 && <EmptyState compact title={t(lang, 'admIntHookNoItems')} />}
       {items !== null && items.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
           <table className="data" data-testid="int-hooks">

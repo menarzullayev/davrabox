@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { ActionBar, Button, Checkbox, FileField, IconButton, IconTrash, Select, TextField } from '../ui';
+import { LoadingState, ActionBar, Button, Checkbox, FileField, IconButton, IconTrash, Select, TextField } from '../ui';
 import { ApiError } from '../http';
 import type { AdminUser, Department, EmployeeDetails, Role } from './client';
 import { CONSENT_VERSION } from './Attendance';
@@ -233,7 +233,7 @@ export function EmployeeDialog({
       <form onSubmit={(e) => void submit(e)} className="form emp-form" noValidate data-testid="emp-form">
         {mode === 'create' && <p className="muted">{t(lang, 'empAddHint')}</p>}
         {loading ? (
-          <p className="muted" role="status">{t(lang, 'admLoading')}</p>
+          <LoadingState label={t(lang, 'admLoading')} />
         ) : (
           <>
             <div className="emp-grid">

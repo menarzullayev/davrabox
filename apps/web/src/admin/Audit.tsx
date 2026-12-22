@@ -1,4 +1,4 @@
-import { Alert, Button, Combobox, DateTimePicker, Select, TextField } from '../ui';
+import { EmptyState, LoadingState, Alert, Button, Combobox, DateTimePicker, Select, TextField } from '../ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import type { AuditEntry, AuditFilters, ExportFormat } from './client';
@@ -188,8 +188,8 @@ export function Audit() {
           </tbody>
         </table>
       </TableWrap>
-      {loading && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, Object.keys(applied).length > 0 ? 'admNoMatches' : 'admNoItems')}</p>}
+      {loading && <LoadingState label={t(lang, 'admLoading')} />}
+      {!loading && !err && state.items.length === 0 && <EmptyState compact title={t(lang, Object.keys(applied).length > 0 ? 'admNoMatches' : 'admNoItems')} />}
       {state.next && !loading && <Button onClick={() => void load(applied, state.next)}>{t(lang, 'admLoadMore')}</Button>}
     </section>
   );

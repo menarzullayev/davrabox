@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SettingItem, SettingsView } from '../api';
 import { dictionaries, t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, Button, IconLock, IconRefresh, Select, Skeleton, Switch, TextField, useToast, type ThemeChoice } from '../ui';
+import { Card, Alert, Badge, Button, IconLock, IconRefresh, Select, Skeleton, Switch, TextField, useToast, type ThemeChoice } from '../ui';
 import { AppearanceFields } from '../home/AppearanceFields';
 
 export interface SettingsApi {
@@ -188,7 +188,7 @@ export function MySettings({ lang, api, theme, onTheme, onLang, only = GROUPS, t
     </fieldset>
   );
   return (
-    <section className="hm-card st-card ms" aria-labelledby="ms-h" data-testid="my-settings">
+    <Card as="section" className="st-card ms" aria-labelledby="ms-h" data-testid="my-settings">
       <div className="ms-head">
         <h2 className="hm-card__title" id="ms-h">
           {title ?? t(lang, 'msTitle')}
@@ -197,6 +197,6 @@ export function MySettings({ lang, api, theme, onTheme, onLang, only = GROUPS, t
       </div>
       {groups.length === 0 ? <p className="pg-empty" data-testid="ms-empty">{t(lang, 'msNoMatch')}</p> : null}
       {groups.map(({ g, items }) => groupBody(g, items))}
-    </section>
+    </Card>
   );
 }

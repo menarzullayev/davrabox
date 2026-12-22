@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { PersonalRoom, PersonalRoomView } from '../api';
 import { t, type Lang } from '../i18n';
-import { Alert, Badge, Button, Checkbox, Dialog, IconButton, IconCopy, IconLock, IconMore, IconRefresh, IconSettings, IconUnlock, IconUsers, Menu, Skeleton, Switch, TextField, useToast, type MenuItem } from '../ui';
+import { Card, Alert, Badge, Button, Checkbox, ConfirmDialog, Dialog, IconButton, IconCopy, IconLock, IconMore, IconRefresh, IconSettings, IconUnlock, IconUsers, Menu, Skeleton, Switch, TextField, useToast, type MenuItem } from '../ui';
 import type { HomeApi } from './homeApi';
 import { rememberPasscode, storedPasscode } from './link-passcode';
 import { formatCode } from './logic';
@@ -45,7 +45,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
 
   if (failed) {
     return (
-      <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
+      <Card as="section" className="hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
         <h2 className="hm-card__title" id="hm-pr-h">
           {tx(lang, 'prTitle')}
         </h2>
@@ -55,15 +55,15 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
             {tx(lang, 'hRetry')}
           </Button>
         </div>
-      </section>
+      </Card>
     );
   }
   if (!view) {
     return (
-      <section className="hm-card hm-pr" aria-busy="true" data-testid="personal-room">
+      <Card as="section" className="hm-pr" aria-busy="true" data-testid="personal-room">
         <Skeleton height="1.5rem" width="40%" />
         <Skeleton height="2.5rem" width="70%" />
-      </section>
+      </Card>
     );
   }
 
@@ -85,7 +85,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
       }
     };
     return (
-      <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
+      <Card as="section" className="hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
         <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold">
         <h2 className="hm-card__title" id="hm-pr-h">
           {tx(lang, 'prTitle')}
@@ -100,7 +100,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
           </Button>
         </form>
         </PhoneFold>
-      </section>
+      </Card>
     );
   }
 
@@ -156,7 +156,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
   ];
 
   return (
-    <section className="hm-card hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
+    <Card as="section" className="hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
       <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold" extra={<strong className="dx-tabular">{formatCode(room.code)}</strong>}>
       <div className="hm-pr__head">
         <h2 className="hm-card__title" id="hm-pr-h">
@@ -217,26 +217,21 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
           <TextField label={tx(lang, 'prPasscode')} secret maxLength={64} value={askValue} data-testid="pr-copy-pass-input" onChange={(e) => setAskValue(e.target.value)} />
         </form>
       </Dialog>
-      <Dialog
+      <ConfirmDialog
         open={confirmRegen}
-        onClose={() => setConfirmRegen(false)}
-        closeLabel={t(lang, 'uiClose')}
+        onCancel={() => setConfirmRegen(false)}
+        onConfirm={() => void regenerate()}
         title={tx(lang, 'prRegenTitle')}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmRegen(false)}>
-              {t(lang, 'cancel')}
-            </Button>
-            <Button variant="danger" loading={busy} data-testid="pr-regenerate-confirm" onClick={() => void regenerate()}>
-              {tx(lang, 'prRegenConfirm')}
-            </Button>
-          </>
-        }
-      >
-        <p className="hm-new__lead">{tx(lang, 'prRegenBody')}</p>
-      </Dialog>
+        message={tx(lang, 'prRegenBody')}
+        confirmLabel={tx(lang, 'prRegenConfirm')}
+        cancelLabel={t(lang, 'cancel')}
+        closeLabel={t(lang, 'uiClose')}
+        danger
+        busy={busy}
+        confirmTestId="pr-regenerate-confirm"
+      />
       <RoomSettingsDialog lang={lang} open={editing} room={room} policy={view.policy} onClose={() => setEditing(false)} onSave={async (p) => setRoom(await api.updatePersonalRoom(p))} />
-    </section>
+    </Card>
   );
 }
 

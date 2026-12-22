@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { Alert, Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
+import { EmptyState, LoadingState, Alert, Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
 import type { AdminUser, Department, Role, UserListFilters } from './client';
 import { OPEN_INVITE, formatTimestamp, isForbidden, mergePage, type PagedState } from './helpers';
 import { EmployeeDialog } from './EmployeeDialog';
@@ -456,8 +456,8 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           </tbody>
         </table>
       </TableWrap>
-      {loading && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {!loading && !err && state.items.length === 0 && <p className="muted">{t(lang, filtered ? 'admNoMatches' : 'admNoItems')}</p>}
+      {loading && <LoadingState label={t(lang, 'admLoading')} />}
+      {!loading && !err && state.items.length === 0 && <EmptyState compact title={t(lang, filtered ? 'admNoMatches' : 'admNoItems')} />}
       {state.next && !loading && <Button onClick={() => void load(filters, state.next)}>{t(lang, 'admLoadMore')}</Button>}
 
       {inviting && <InviteDialog onClose={() => setInviting(false)} onIssued={() => setInvitesVersion((v) => v + 1)} />}

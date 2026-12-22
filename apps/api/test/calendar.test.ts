@@ -428,6 +428,7 @@ describe('K2 create event with a join link', () => {
     expect(body.summary).toBe('Quarterly review');
     expect(body.description).toContain(`https://meet.example.test/j/${m.code}`);
     expect(body.description).toContain(m.code);
+    expect(body.description).toContain('Uchrashuv kodi:'); // no lang sent and none saved: Uzbek
     expect(body.location).toBe(`https://meet.example.test/j/${m.code}`);
     expect(body.attendees).toEqual([]);
     const a = await admin.query("SELECT target FROM audit_log WHERE org_id = $1 AND action = 'calendar.event.create' AND target LIKE $2", [host.orgId, `${m.code}%`]);
@@ -442,6 +443,16 @@ describe('K2 create event with a join link', () => {
     expect(call.url).toContain('sendUpdates=all');
     expect(JSON.parse(call.body).attendees).toEqual([{ email: 'ann@example.com' }, { email: 'bob@example.org' }]);
     expect(call.body).not.toContain('S3cret-pass-1');
+  });
+
+  it('writes the description in the language the client sends', async () => {
+    const { mock, events, m } = await setup('google', { passcode: 'S3cret-pass-1' });
+    mock.on(G_EVENTS, json(200, { htmlLink: 'https://www.google.com/calendar/event?eid=2' }));
+    await events.createEvent(host, m.code, input({ lang: 'ru' }));
+    const description = JSON.parse(mock.to(G_EVENTS)[0]!.body).description as string;
+    expect(description).toContain(`Код встречи: ${m.code}`);
+    expect(description).toContain('защищена паролем');
+    expect(await status(events.createEvent(host, m.code, input({ lang: 'de' })))).toBe(400);
   });
 
   it('creates a Microsoft event with plain-text body (a hostile title cannot inject HTML) and UTC times', async () => {

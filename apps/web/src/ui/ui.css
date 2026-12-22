@@ -153,6 +153,8 @@
   .dx-input--eye { padding-inline-end: calc(var(--control-h) + var(--space-2)); }
   .dx-input-eye { position: absolute; inset-block: 0; inset-inline-end: 0; margin-block: auto; }
   .dx-input--code { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; letter-spacing: 0.08em; font-size: var(--text-lg); }
+  .dx-input--area { height: auto; min-height: calc(var(--control-h) * 2.5); padding-block: var(--space-2); resize: vertical; line-height: var(--leading-sm); }
+  .dx-input--mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--text-sm); }
 
   .dx-select { position: relative; display: block; min-width: 0; }
   .dx-select__control { appearance: none; min-width: 0; padding-inline-end: 40px; cursor: pointer; display: flex; align-items: center; text-align: start; }
@@ -391,6 +393,7 @@
   /* The frost (a style's backdrop blur) sits on this layer, never on the dialog box: any filter or transform on the box
      makes it the reference box of position:fixed children, and the dropdowns, date picker and phone sheets portaled into
      an open dialog are placed in viewport coordinates. */
+  .dx-dialog[data-size='wide'] { width: min(47.5rem, calc(100vw - 2rem)); }
   .dx-dialog { isolation: isolate; }
   .dx-dialog::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
   .dx-dialog[open] { display: flex; flex-direction: column; animation: dx-dialog-in var(--dur-3) var(--ease-out); }
@@ -602,12 +605,14 @@
   .dx-avatar[data-ring='hand'] { box-shadow: 0 0 0 2px var(--bg), var(--glow-gold); }
 
   .dx-card {
+    position: relative;
     box-sizing: border-box;
     padding: var(--space-5);
     border: var(--border-w) solid var(--border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     background: var(--surface-1);
     color: var(--text);
+    box-shadow: var(--shadow-1);
   }
   .dx-card[data-elevated] { box-shadow: var(--shadow-2); background: var(--surface-2); }
   .dx-card--interactive { cursor: pointer; transition: border-color var(--dur-1) var(--ease-standard), transform var(--dur-2) var(--ease-out), background-color var(--dur-1) var(--ease-standard); }
@@ -619,6 +624,9 @@
   .dx-empty__title { color: var(--text); margin: 0; font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
   .dx-empty__text { margin: 0; max-width: 36ch; font-size: var(--text-sm); line-height: var(--leading-sm); color: var(--text-muted); }
   .dx-empty__action { margin-top: var(--space-2); }
+  .dx-empty[data-compact] { gap: var(--space-2); padding: var(--space-5) var(--space-4); }
+  .dx-empty[data-compact] .dx-empty__title { font-size: var(--text-base); line-height: var(--leading-base); font-weight: var(--weight-medium); color: var(--text-muted); }
+  .dx-loading { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-3) 0; color: var(--text-muted); font-size: var(--text-sm); }
 
   .dx-skeleton { position: relative; display: block; overflow: hidden; width: var(--w, 100%); height: var(--h, 1em); border-radius: var(--r, var(--radius-sm)); background: var(--surface-3); }
   .dx-skeleton::after {
@@ -735,7 +743,7 @@
   body { isolation: isolate; }
   body::before { content: ''; position: fixed; inset: 0; z-index: -1; background-image: var(--bg-image); background-size: cover; pointer-events: none; }
   h1, h2, h3, .si__statement, .ln-hero__title { font-family: var(--font-heading); }
-  :where(.dx-dialog, .dx-popover, .dx-sheet, .si__card, .hm-card, .hm-row__card, .menu-list, .ln-su__card, .dv-request, .dx-alert, .hm-settings) {
+  :where(.dx-dialog, .dx-popover, .dx-sheet, .si__card, .dx-card, .hm-row__card, .menu-list, .ln-su__card, .dv-request, .dx-alert, .hm-settings) {
     background-image: var(--sheen);
   }
   /* Frosted floating panels, only in a style whose --blur is not 0 (a blur(0px) filter still costs a compositing layer per

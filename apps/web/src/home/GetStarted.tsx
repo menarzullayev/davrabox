@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Key, Lang } from '../i18n';
 import { t } from '../i18n';
 import type { OnboardingStepId, OnboardingView } from '../api';
-import { Alert, Button, IconCamera, IconCheck, IconChevronRight, IconMail, IconPlus, IconShield, IconUsers, IconX, Spinner, IconButton, ButtonLink } from '../ui';
+import { Card, Alert, Button, IconCamera, IconCheck, IconChevronRight, IconMail, IconPlus, IconShield, IconUsers, IconX, Spinner, IconButton, ButtonLink } from '../ui';
 import { tx } from './text';
 
 const STEP: Record<OnboardingStepId, { title: Key; text: Key; action: Key; icon: typeof IconCamera }> = {
@@ -115,7 +115,7 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
   };
 
   return (
-    <section className="hm-card hm-gs" aria-labelledby="hm-gs-h" data-testid="get-started">
+    <Card as="section" className="hm-gs" aria-labelledby="hm-gs-h" data-testid="get-started">
       <div className="hm-gs__head">
         <div>
           <h2 className="hm-card__title" id="hm-gs-h">
@@ -173,7 +173,7 @@ export function GetStarted({ lang, view, onTestDevices, onNewMeeting, onSendVeri
           <Alert tone={sent === 'ok' ? 'success' : 'danger'}>{tx(lang, sent === 'ok' ? 'obEmailSent' : 'obEmailFail')}</Alert>
         </div>
       ) : null}
-    </section>
+    </Card>
   );
 }
 

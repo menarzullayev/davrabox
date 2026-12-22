@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t, type Key } from '../i18n';
-import { Button } from '../ui';
+import { LoadingState, Button } from '../ui';
 import type { AssistantConversation, AssistantMessage, AssistantUsage } from './client';
 import { ConfirmDialog, ErrorBox, Modal, TableWrap, tf, useAdmin } from './ui';
 import { dateText } from '../ui/dates';
@@ -123,7 +123,7 @@ export function AssistantLog() {
       {open && (
         <Modal title={`${t(lang, 'admAssistant')} · ${when(open.conv.lastAt, lang)}`} onClose={() => setOpen(null)} wide>
           {!open.messages ? (
-            <p className="muted" role="status">{t(lang, 'admLoading')}</p>
+            <LoadingState label={t(lang, 'admLoading')} />
           ) : (
             <ol className="as-thread">
               {open.messages.map((m, i) => (

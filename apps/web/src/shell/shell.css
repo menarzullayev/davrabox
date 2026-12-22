@@ -197,7 +197,7 @@
   .pg-empty { margin: 0; padding: var(--space-6) 0; color: var(--text-muted); text-align: center; }
 }
 
-/* Home package blocks (owner decisions 2, 3, 5, 6, 7 of 2026-11-27). Every block is an .hm-card, so each style dresses it. */
+/* Home package blocks (owner decisions 2, 3, 5, 6, 7 of 2026-11-27). Every block is a .dx-card (kit Card), so each style dresses it. */
 @layer dx {
   .hm-settings__more { justify-content: space-between; width: 100%; margin-top: calc(-1 * var(--space-1)); border-top: var(--border-w) solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); }
   .hm-plan__foot { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }

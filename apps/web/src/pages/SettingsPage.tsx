@@ -1,5 +1,5 @@
 import { t, type Lang } from '../i18n';
-import { Switch, type ThemeChoice } from '../ui';
+import { Card, Switch, type ThemeChoice } from '../ui';
 import { AppearanceFields } from '../home/AppearanceFields';
 import { tx } from '../home/text';
 import { GROUPS, MySettings, type SettingsApi } from '../settings/MySettings';
@@ -24,12 +24,12 @@ export function SettingsPage({ lang, onLang, theme, onTheme, relay, settingsApi 
       <SettingsHead lang={lang} tab="settings" />
       <div className="pg-stack">
         {settingsApi ? <MySettings lang={lang} api={settingsApi} theme={theme} onTheme={onTheme} onLang={onLang} only={MEETING_GROUPS} /> : null}
-        <section className="hm-card st-card" aria-labelledby="st-conn-h">
+        <Card as="section" className="st-card" aria-labelledby="st-conn-h">
           <h2 className="hm-card__title" id="st-conn-h">
             {tx(lang, 'stConnection')}
           </h2>
           <Switch label={t(lang, 'relayMode')} hint={t(lang, 'relayHint')} checked={relay.value} data-testid="st-relay" onChange={(e) => relay.onChange(e.target.checked)} />
-        </section>
+        </Card>
       </div>
     </main>
   );
@@ -44,14 +44,14 @@ export function AppearancePage({ lang, onLang, theme, onTheme, settingsApi }: Om
         {settingsApi ? (
           <MySettings lang={lang} api={settingsApi} theme={theme} onTheme={onTheme} onLang={onLang} only={['appearance']} title={tx(lang, 'stAppearance')} />
         ) : (
-          <section className="hm-card st-card" aria-labelledby="st-look-h">
+          <Card as="section" className="st-card" aria-labelledby="st-look-h">
             <h2 className="hm-card__title" id="st-look-h">
               {tx(lang, 'stAppearance')}
             </h2>
             <div className="st-fields">
               <AppearanceFields lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
             </div>
-          </section>
+          </Card>
         )}
       </div>
     </main>

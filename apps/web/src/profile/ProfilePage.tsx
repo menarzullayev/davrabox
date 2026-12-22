@@ -4,7 +4,7 @@ import { ApiError } from '../api';
 import type { ProviderStatus } from '../calendar/calendarApi';
 import type { CalProvider } from '../calendar/logic';
 import { t, type Lang } from '../i18n';
-import { Alert, Avatar, Badge, Button, Combobox, Dialog, IconCalendar, IconKey, IconLink, IconLock, IconLogout, IconMonitor, IconSmartphone, IconTrash, IconUser, Select, Skeleton, TextField, useToast } from '../ui';
+import { Card, Alert, Avatar, Badge, Button, Combobox, Dialog, IconCalendar, IconKey, IconLink, IconLock, IconLogout, IconMonitor, IconSmartphone, IconTrash, IconUser, Select, Skeleton, TextField, useToast } from '../ui';
 import { tx } from '../home/text';
 import { linkProvider, startKcAction, type KcAction } from '../auth';
 import { pathFor } from '../shell/nav';
@@ -126,7 +126,7 @@ function PhotoCard({ lang, api, profile, onChange }: { lang: Lang; api: ProfileA
     }
   };
   return (
-    <section className="hm-card pf-head" aria-labelledby="pf-photo-h">
+    <Card as="section" className="pf-head" aria-labelledby="pf-photo-h">
       <h2 className="dx-sr-only" id="pf-photo-h">
         {tx(lang, 'pfPhoto')}
       </h2>
@@ -156,7 +156,7 @@ function PhotoCard({ lang, api, profile, onChange }: { lang: Lang; api: ProfileA
         </div>
       </div>
       <AvatarEditor lang={lang} file={file} onClose={() => setFile(null)} onSave={save} />
-    </section>
+    </Card>
   );
 }
 
@@ -208,7 +208,7 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
   };
 
   return (
-    <section className="hm-card st-card" aria-labelledby="pf-info-h">
+    <Card as="section" className="st-card" aria-labelledby="pf-info-h">
       <h2 className="hm-card__title" id="pf-info-h">
         {tx(lang, 'pfInfo')}
       </h2>
@@ -241,7 +241,7 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
           </Button>
         </div>
       </form>
-    </section>
+    </Card>
   );
 }
 
@@ -280,7 +280,7 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
   };
 
   return (
-    <section className="hm-card st-card" aria-labelledby="pf-sec-h" data-testid="pf-security">
+    <Card as="section" className="st-card" aria-labelledby="pf-sec-h" data-testid="pf-security">
       <h2 className="hm-card__title" id="pf-sec-h">
         {tx(lang, 'pfSecurity')}
       </h2>
@@ -441,7 +441,7 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
       >
         <p className="hm-new__lead">{tx(lang, 'pfSessionEndAllConfirm')}</p>
       </Dialog>
-    </section>
+    </Card>
   );
 }
 
@@ -475,7 +475,7 @@ function CalendarCard({ lang, api, navigateAway }: { lang: Lang; api: ProfileApi
     }
   };
   return (
-    <section className="hm-card st-card" aria-labelledby="pf-cal-h" data-testid="pf-calendar">
+    <Card as="section" className="st-card" aria-labelledby="pf-cal-h" data-testid="pf-calendar">
       <h2 className="hm-card__title" id="pf-cal-h">
         {tx(lang, 'pfCalendar')}
       </h2>
@@ -509,6 +509,6 @@ function CalendarCard({ lang, api, navigateAway }: { lang: Lang; api: ProfileApi
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

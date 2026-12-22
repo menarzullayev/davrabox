@@ -14,16 +14,18 @@ export interface AlertProps {
   /** Required with onDismiss. */
   dismissLabel?: string;
   className?: string;
+  /** No role of its own: the caller's live region (kept mounted) announces it. */
+  inLiveRegion?: boolean;
 }
 
 /**
  * Inline message. Warnings and errors use role="alert" (announced at once); info and success use role="status"
  * (polite). Colour is paired with an icon and text, never the only cue.
  */
-export function Alert({ tone = 'info', title, children, onDismiss, dismissLabel, className }: AlertProps) {
+export function Alert({ tone = 'info', title, children, onDismiss, dismissLabel, className, inLiveRegion }: AlertProps) {
   const Icon = toneIcon[tone];
   return (
-    <div className={`dx-alert${className ? ` ${className}` : ''}`} data-tone={tone === 'info' ? 'accent' : tone} role={tone === 'danger' || tone === 'warning' ? 'alert' : 'status'}>
+    <div className={`dx-alert${className ? ` ${className}` : ''}`} data-tone={tone === 'info' ? 'accent' : tone} role={inLiveRegion ? undefined : tone === 'danger' || tone === 'warning' ? 'alert' : 'status'}>
       <span className="dx-alert__icon">
         <Icon size={20} />
       </span>

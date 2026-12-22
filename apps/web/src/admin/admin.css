@@ -105,7 +105,7 @@
 .adm button:not([class*='dx-']):not(.adm-nav button),
 .adm select:not(.dx-select__control),
 .adm input:not(.dx-input):not([type='checkbox']):not([type='radio']),
-.adm textarea,
+.adm textarea:not(.dx-input),
 .adm dialog.dx-dialog button:not([class*='dx-']),
 .adm dialog.dx-dialog select:not(.dx-select__control),
 .adm dialog.dx-dialog input:not(.dx-input):not([type='checkbox']):not([type='radio']) {
@@ -136,16 +136,13 @@
 .adm dialog.dx-dialog button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* Row actions are <Button size="sm">: 32px on desktop, the 44px touch floor on coarse pointers comes from ui.css. */
 
-.adm .field-error { color: var(--danger); margin: var(--space-1) 0; }
 .adm .hint { color: var(--text-muted); font-size: var(--text-xs); }
 .adm .muted { color: var(--text-muted); }
 .adm .code { font-variant-numeric: tabular-nums; }
-.adm .error { background: color-mix(in srgb, var(--danger) 14%, var(--bg)); border: 1px solid var(--danger); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
-.adm .warn { background: color-mix(in srgb, var(--warning, var(--gold)) 14%, var(--bg)); border: 1px solid var(--warning, var(--gold)); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
 .adm input.pw { font-size: var(--text-base); letter-spacing: 0.03em; }
-.adm .status { min-height: 1.2rem; color: var(--success); margin: var(--space-1) 0; font-size: var(--text-sm); }
+.adm .adm-status { margin: var(--space-2) 0; }
 /* Nothing to say: the live region stays for screen readers but takes no room. */
-.adm .status:empty { min-height: 0; margin: 0; }
+.adm .adm-status:empty { margin: 0; }
 .adm .status-row { min-height: 1.4rem; margin: var(--space-1) 0; display: flex; gap: var(--space-4); flex-wrap: wrap; }
 .adm .status-row:empty { min-height: 0; margin: 0; }
 .adm .status-row .ok { color: var(--success); font-weight: var(--weight-semibold); }
@@ -295,8 +292,6 @@
 .adm .ov-actions { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
 .adm .ov-actions__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .adm .ov-link { color: var(--accent); font-weight: var(--weight-semibold); text-underline-offset: 0.2em; }
-.adm .inv-emails { min-height: 5rem; resize: vertical; font: inherit; }
-.adm .inv-bulk-links { width: 100%; font-size: var(--text-xs); }
 
 /* Phones: tables that are not cards keep their actions in view; the column sticks to the right edge while the rest scrolls. */
 @media (max-width: 639px) {

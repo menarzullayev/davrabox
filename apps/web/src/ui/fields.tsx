@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { t } from '../i18n';
 import { usePrefs } from '../prefs';
 import { IconButton } from './Button';
@@ -89,6 +89,47 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
       ) : (
         input
       )}
+      {hint ? (
+        <div className="dx-field__hint" id={hintId}>
+          {hint}
+        </div>
+      ) : null}
+      {error ? (
+        <div className="dx-field__error" id={errId}>
+          <IconError size={14} />
+          <span>{error}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+export interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'children'>, FieldCommon {
+  /** Monospaced, for links, keys and lists to copy. */
+  code?: boolean;
+}
+
+/** Several lines of text, with the same label, hint and error as TextField. */
+export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea({ label, hint, error, optionalText, code, className, id, required, ...rest }, ref) {
+  const auto = useId();
+  const fid = id ?? auto;
+  const hintId = `${fid}-hint`;
+  const errId = `${fid}-err`;
+  return (
+    <div className="dx-field">
+      <label className="dx-field__label" htmlFor={fid}>
+        {label}
+        {!required && optionalText ? <span className="dx-field__opt">{optionalText}</span> : null}
+      </label>
+      <textarea
+        {...rest}
+        ref={ref}
+        id={fid}
+        required={required}
+        className={`dx-input dx-input--area${code ? ' dx-input--mono' : ''}${className ? ` ${className}` : ''}`}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(rest['aria-describedby'], !!hint && hintId, !!error && errId)}
+      />
       {hint ? (
         <div className="dx-field__hint" id={hintId}>
           {hint}

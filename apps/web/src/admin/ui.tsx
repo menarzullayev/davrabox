@@ -1,6 +1,7 @@
-import { ActionBar, Alert, Button } from '../ui';
-import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
+import { Alert, ConfirmDialog as KitConfirmDialog, Dialog } from '../ui';
+import { createContext, useContext, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
+import { usePrefs } from '../prefs';
 import type { AdminClient } from './client';
 import { adminErrorKey, fmt, isForbidden, type ErrorContext } from './helpers';
 
@@ -14,6 +15,13 @@ export interface AdminCtxValue {
 }
 
 export const AdminCtx = createContext<AdminCtxValue | null>(null);
+
+/** The console language, also outside an AdminCtx (unit tests render a lone Modal): falls back to the page language. */
+function useAdminLang(): { lang: Lang } {
+  const v = useContext(AdminCtx);
+  const { lang } = usePrefs();
+  return { lang: v?.lang ?? lang };
+}
 
 export function useAdmin(): AdminCtxValue {
   const v = useContext(AdminCtx);
@@ -34,37 +42,19 @@ export function tf(lang: Lang, key: Key, values: Record<string, string | number>
 }
 
 /**
- * Native modal dialog: focus trap, Escape and inert background come from the platform. `escape={false}` makes Escape do
- * nothing (a secret shown once must not vanish on a stray key; a request in flight must not be abandoned).
+ * The admin console's dialogs are the kit Dialog. `escape={false}` keeps it open (a secret shown once must not vanish on a
+ * stray key; a request in flight must not be abandoned): Escape, the back button and the close button then do nothing.
  */
 export function Modal({ title, onClose, children, wide, escape = true }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; escape?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const id = useId();
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-    return () => {
-      if (d?.open) d.close();
-    };
-  }, []);
+  const { lang } = useAdminLang();
   return (
-    <dialog
-      ref={ref}
-      className={wide ? 'dx-dialog dx-dialog--wide' : 'dx-dialog'}
-      aria-labelledby={id}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (escape) onClose();
-      }}
-    >
-      <div className="dx-dialog__head">
-        <h2 id={id} className="dx-dialog__title">{title}</h2>
-      </div>
-      <div className="dx-dialog__body">{children}</div>
-    </dialog>
+    <Dialog open onClose={onClose} title={title} closeLabel={t(lang, 'uiClose')} dismissible={escape} dismissOnBackdrop={false} wide={wide}>
+      {children}
+    </Dialog>
   );
 }
 
+/** The kit ConfirmDialog with the console's language. */
 export function ConfirmDialog({ title, message, confirmLabel, danger, busy, error, onConfirm, onCancel }: {
   title: string;
   message: string;
@@ -77,20 +67,32 @@ export function ConfirmDialog({ title, message, confirmLabel, danger, busy, erro
 }) {
   const { lang } = useAdmin();
   return (
-    <Modal title={title} onClose={onCancel} escape={!busy}>
-      <p>{message}</p>
-      {error && <Alert tone="danger">{error}</Alert>}
-      <ActionBar context="dialog">
-        <Button type="button" variant="secondary" onClick={onCancel} disabled={busy} autoFocus>{t(lang, 'cancel')}</Button>
-        <Button type="button" variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={busy}>{confirmLabel}</Button>
-      </ActionBar>
-    </Modal>
+    <KitConfirmDialog
+      open
+      title={title}
+      message={message}
+      confirmLabel={confirmLabel}
+      cancelLabel={t(lang, 'cancel')}
+      closeLabel={t(lang, 'uiClose')}
+      danger={danger}
+      busy={busy}
+      error={error}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }
 
-/** Polite live region for results; keep it mounted so screen readers announce changes. */
-export function Status({ text }: { text: string }) {
-  return <div className="status" role="status" aria-live="polite">{text}</div>;
+/**
+ * The result of an action ("Saqlandi", "Nusxalandi"): a kit Alert inside a polite live region that stays mounted, so screen
+ * readers announce each change. Success by default; progress and neutral notes pass tone="info".
+ */
+export function Status({ text, tone = 'success' }: { text: string; tone?: 'success' | 'info' }) {
+  return (
+    <div className="adm-status" role="status" aria-live="polite">
+      {text ? <Alert tone={tone} inLiveRegion>{text}</Alert> : null}
+    </div>
+  );
 }
 
 export function ErrorBox({ text }: { text: string | null }) {

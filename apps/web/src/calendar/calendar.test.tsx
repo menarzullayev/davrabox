@@ -65,12 +65,13 @@ describe('AddToCalendarDialog', () => {
     const link = (await screen.findByTestId('cal-event-link')) as HTMLAnchorElement;
     expect(link.href).toBe('https://www.google.com/calendar/event?eid=1');
     expect(link.rel).toContain('noopener');
-    const [token, code, body] = api.createEvent.mock.calls[0] as [string, string, { provider: string; start: string; end: string; attendees: string[] }];
+    const [token, code, body] = api.createEvent.mock.calls[0] as [string, string, { provider: string; start: string; end: string; attendees: string[]; lang: string }];
     expect(token).toBe('tok');
     expect(code).toBe('12345678901');
     expect(body.provider).toBe('google');
     expect(Date.parse(body.end) - Date.parse(body.start)).toBe(90 * 60_000);
     expect(body.attendees).toEqual(['ann@example.com', 'bob@example.org']);
+    expect(body.lang).toBe('en'); // the event text follows the UI language
   });
 
   it('refuses invalid attendees before calling the server', async () => {

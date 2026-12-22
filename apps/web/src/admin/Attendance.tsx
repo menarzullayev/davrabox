@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key } from '../i18n';
-import { Button, Checkbox, DateTimePicker, FileField, IconDownload, Select, Tabs, TextField } from '../ui';
+import { EmptyState, LoadingState, Button, Checkbox, DateTimePicker, FileField, IconDownload, Select, Tabs, TextArea, TextField } from '../ui';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
@@ -156,8 +156,8 @@ function Employees() {
       </div>
       <Status text={notice} />
       <ErrorBox text={emps.err} />
-      {d === null && !emps.err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {d && d.employees.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {d === null && !emps.err && <LoadingState label={t(lang, 'admLoading')} />}
+      {d && d.employees.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {d && d.employees.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
           <table className="data data--cards att-emp">
@@ -380,7 +380,7 @@ function Schedules() {
         <Button variant="primary" onClick={() => setEditing('new')} data-testid="att-sched-add">{t(lang, 'attScheduleAdd')}</Button>
       </div>
       <ErrorBox text={data.err} />
-      {d?.items.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {d?.items.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {d && d.items.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
           <table className="data data--cards">
@@ -447,7 +447,7 @@ function Managers() {
     <div className="adm-stack">
       <p className="muted">{t(lang, 'attManagersLead')}</p>
       <ErrorBox text={data.err} />
-      {d?.departments.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {d?.departments.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {d?.departments.map((dep) => {
         const mine = d.managers.filter((m) => m.departmentId === dep.id);
         const chosen = pick[dep.id] ?? NONE;
@@ -531,7 +531,7 @@ function Kiosks() {
         </form>
       )}
       <ErrorBox text={list.err} />
-      {d === null && !list.err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
+      {d === null && !list.err && <LoadingState label={t(lang, 'admLoading')} />}
       {d?.kiosks.length === 0 && <p className="muted">{t(lang, 'attNoKiosks')}</p>}
       {d && d.kiosks.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
@@ -614,7 +614,7 @@ function Absence() {
         <Button type="submit" variant="primary" data-testid="att-absence-add">{t(lang, 'attAbsenceAdd')}</Button>
       </form>
       <ErrorBox text={types.err} />
-      {types.data?.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {types.data?.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {types.data && types.data.length > 0 && (
         <ul className="adm-stack" style={{ listStyle: 'none', padding: 0 }}>
           {types.data.map((x) => (
@@ -703,7 +703,7 @@ function Balances() {
     setLedger(null);
     if (current) setLedger((await a.balanceLedger(e.id, current.typeId).catch((x) => (setErr(t(lang, report(x))), { items: [] }))).items);
   };
-  if (!team.data) return <><ErrorBox text={team.err} /><p className="muted" role="status">{t(lang, 'admLoading')}</p></>;
+  if (!team.data) return <><ErrorBox text={team.err} /><LoadingState label={t(lang, 'admLoading')} /></>;
   const adjust = async (ev: React.FormEvent) => {
     ev.preventDefault();
     const n = Number(adjDays);
@@ -803,7 +803,7 @@ function Settings() {
       setCidrs(s.data.officeCidrs.join('\n'));
     }
   }, [s.data]);
-  if (!draft) return <><ErrorBox text={s.err} /><p className="muted" role="status">{t(lang, 'admLoading')}</p></>;
+  if (!draft) return <><ErrorBox text={s.err} /><LoadingState label={t(lang, 'admLoading')} /></>;
   const keep = draft.photoRetentionDays === null;
   const cidrList = cidrs.split(/[\s,;]+/).filter(Boolean);
   const save = async (e: React.FormEvent) => {
@@ -826,11 +826,7 @@ function Settings() {
       <Checkbox label={t(lang, 'attFaceRequired')} checked={draft.faceRequired} onChange={(e) => setDraft({ ...draft, faceRequired: e.target.checked })} />
       <Checkbox label={t(lang, 'attComputerCheckin')} checked={draft.computerCheckin} onChange={(e) => setDraft({ ...draft, computerCheckin: e.target.checked })} />
       {draft.computerCheckin && (
-        <div className="dx-field">
-          <label className="dx-field__label" htmlFor="att-cidrs">{t(lang, 'attOfficeCidrs')}</label>
-          <textarea id="att-cidrs" className="dx-input" rows={3} spellCheck={false} autoComplete="off" value={cidrs} onChange={(e) => setCidrs(e.target.value)} aria-describedby="att-cidrs-hint" data-testid="att-cidrs" />
-          <div className="dx-field__hint" id="att-cidrs-hint">{t(lang, 'attOfficeCidrsHint')}</div>
-        </div>
+        <TextArea id="att-cidrs" code label={t(lang, 'attOfficeCidrs')} hint={t(lang, 'attOfficeCidrsHint')} rows={3} spellCheck={false} autoComplete="off" value={cidrs} onChange={(e) => setCidrs(e.target.value)} data-testid="att-cidrs" />
       )}
       <Checkbox label={t(lang, 'attKeepForever')} hint={t(lang, 'attRetentionHint')} checked={keep} onChange={(e) => setDraft({ ...draft, photoRetentionDays: e.target.checked ? null : 90 })} data-testid="att-keep" />
       {!keep && <TextField label={t(lang, 'attRetentionDays')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} data-testid="att-days" />}

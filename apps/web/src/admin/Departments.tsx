@@ -1,4 +1,4 @@
-import { Button, TextField } from '../ui';
+import { EmptyState, LoadingState, Button, TextField } from '../ui';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import type { Department } from './client';
@@ -109,8 +109,8 @@ export function Departments() {
       </form>
       <Status text={notice} />
       <ErrorBox text={err} />
-      {items === null && !err && <p className="muted" role="status">{t(lang, 'admLoading')}</p>}
-      {items !== null && items.length === 0 && <p className="muted">{t(lang, 'admNoItems')}</p>}
+      {items === null && !err && <LoadingState label={t(lang, 'admLoading')} />}
+      {items !== null && items.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {items !== null && items.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
           <table className="data data--cards">

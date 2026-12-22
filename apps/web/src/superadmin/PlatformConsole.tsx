@@ -9,7 +9,7 @@ import { t, type Key, type Lang } from '../i18n';
 import { fmt } from '../admin/helpers';
 import { dateText } from '../ui/dates';
 import './platform.css';
-import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, Spinner, Stack, TextField, useToast } from '../ui';
+import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Stack, TextField, useToast } from '../ui';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORGS_KEY = ['platform', 'orgs'] as const;
@@ -64,9 +64,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
       </header>
 
       {orgs.isPending ? (
-        <p className="muted" role="status">
-          <Spinner size={16} /> {t(lang, 'saLoading')}
-        </p>
+        <LoadingState label={t(lang, 'saLoading')} />
       ) : orgs.isError ? (
         <Alert tone="danger" title={t(lang, orgs.error instanceof ApiError && orgs.error.status === 403 ? 'saNotAllowed' : 'saLoadFailed')}>
           <Button onClick={() => void orgs.refetch()}>{t(lang, 'saRetry')}</Button>
@@ -210,9 +208,7 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
   return (
     <Dialog open onClose={onClose} title={o?.name ?? t(lang, 'saLoading')} closeLabel={t(lang, 'uiClose')}>
       {detail.isPending ? (
-        <p className="muted" role="status">
-          <Spinner size={16} /> {t(lang, 'saLoading')}
-        </p>
+        <LoadingState label={t(lang, 'saLoading')} />
       ) : detail.isError || !o ? (
         <Alert tone="danger">{t(lang, 'saLoadFailed')}</Alert>
       ) : (

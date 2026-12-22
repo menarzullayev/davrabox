@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
-import { Badge, Button, TextField } from '../ui';
+import { LoadingState, Badge, Button, TextField } from '../ui';
 import type { KmsView } from './client';
 import { kmsErrorKey, kmsStatusKey, kmsStatusTone, rewrapAll, validateKmsForm, type KmsForm } from './byok-helpers';
 import { formatTimestamp } from './helpers';
@@ -174,9 +174,9 @@ export function Encryption() {
     <section aria-labelledby="sec-encryption" data-testid="kms-section">
       <h2 id="sec-encryption" className="sec-title">{t(lang, 'admEncryption')}</h2>
       <p className="muted sec-lead">{t(lang, 'admEncIntro')}</p>
-      <Status text={notice || jobText} />
+      <Status text={notice || jobText} tone={notice ? 'success' : 'info'} />
       <ErrorBox text={err ?? jobErr} />
-      {view === null && !err && <p className="muted" role="status">{t(lang, 'admEncLoading')}</p>}
+      {view === null && !err && <LoadingState label={t(lang, 'admEncLoading')} />}
       {view !== null && !view.configured && (
         <div className="int-block int-block--row">
           <p data-testid="kms-platform">{t(lang, 'admEncPlatform')}</p>

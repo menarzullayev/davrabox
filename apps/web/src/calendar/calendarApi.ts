@@ -1,4 +1,5 @@
 import { json } from '../http';
+import type { Lang } from '../i18n';
 import type { CalProvider, EventBody } from './logic';
 
 export interface ProviderStatus {
@@ -17,7 +18,8 @@ export interface CalendarApi {
   /** The provider's consent page URL; the caller navigates to it (a fetch cannot follow the 302 with the bearer token). */
   start: (token: string, provider: CalProvider) => Promise<{ url: string }>;
   disconnect: (token: string, provider: CalProvider) => Promise<{ disconnected: boolean }>;
-  createEvent: (token: string, code: string, body: EventBody) => Promise<{ eventUrl: string }>;
+  /** `lang` is the language the event's description is written in (the UI language). */
+  createEvent: (token: string, code: string, body: EventBody & { lang?: Lang }) => Promise<{ eventUrl: string }>;
 }
 
 export const calendarApi: CalendarApi = {

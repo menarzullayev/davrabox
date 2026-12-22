@@ -27,15 +27,19 @@ export interface EmptyStateProps {
   action?: ReactNode;
   /** Heading level of the title. Default h3. */
   as?: 'h2' | 'h3' | 'h4';
+  /** A one-line empty list inside a panel or table: no ornament, less room. */
+  compact?: boolean;
 }
 
 /** Empty list or first-run state: the davra ornament, one sentence, one action. */
-export function EmptyState({ title, description, action, as: Tag = 'h3' }: EmptyStateProps) {
+export function EmptyState({ title, description, action, as: Tag = 'h3', compact }: EmptyStateProps) {
   return (
-    <div className="dx-empty">
-      <div className="dx-empty__art">
-        <Davra size={112} rings={2} petals={8} rotation={12} />
-      </div>
+    <div className="dx-empty" data-compact={compact ? '' : undefined}>
+      {compact ? null : (
+        <div className="dx-empty__art">
+          <Davra size={112} rings={2} petals={8} rotation={12} />
+        </div>
+      )}
       <Tag className="dx-empty__title">{title}</Tag>
       {description ? <p className="dx-empty__text">{description}</p> : null}
       {action ? <div className="dx-empty__action">{action}</div> : null}

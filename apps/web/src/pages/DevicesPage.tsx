@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConnectionCheck } from 'livekit-client';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
-import { Alert, Badge, Button, IconCamera, IconMic, IconRefresh, IconVolume, IconGlobe, Select, Switch, type Tone } from '../ui';
+import { Card, Alert, Badge, Button, IconCamera, IconMic, IconRefresh, IconVolume, IconGlobe, Select, Switch, type Tone } from '../ui';
 import { mediaErrorText } from '../platform/capacitor';
 import { holdUpdates } from '../platform/update-check';
 import { nextCameraId, readMirror, shouldMirror, writeMirror } from '../platform/camera';
@@ -362,11 +362,11 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
       ) : null}
       <div className="dvp-grid">
         {/* The pre-join check can be turned off from its own screen ("Do not show again"); this brings it back. */}
-        <section className="hm-card dvp-card dvp-wide" aria-labelledby="dv-pre-h">
+        <Card as="section" className="dvp-card dvp-wide" aria-labelledby="dv-pre-h">
           <h2 className="hm-card__title dvp-h" id="dv-pre-h">{tx(lang, 'dvPreTitle')}</h2>
           <Switch label={tx(lang, 'dvPreShow')} hint={tx(lang, 'dvPreShowHint')} checked={preJoin} data-testid="dv-prejoin" onChange={(e) => { setPreJoin(e.target.checked); writeSkipPreJoin(!e.target.checked); }} />
-        </section>
-        <section className="hm-card dvp-card" aria-labelledby="dv-cam-h">
+        </Card>
+        <Card as="section" className="dvp-card" aria-labelledby="dv-cam-h">
           <h2 className="hm-card__title dvp-h" id="dv-cam-h">
             <IconCamera size={20} />
             {tx(lang, 'dvCamera')}
@@ -414,9 +414,9 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
           ) : (
             <p className="pg-item__meta">{tx(lang, 'dvNoDevices')}</p>
           )}
-        </section>
+        </Card>
 
-        <section className="hm-card dvp-card" aria-labelledby="dv-mic-h">
+        <Card as="section" className="dvp-card" aria-labelledby="dv-mic-h">
           <h2 className="hm-card__title dvp-h" id="dv-mic-h">
             <IconMic size={20} />
             {tx(lang, 'dvMic')}
@@ -438,9 +438,9 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
           ) : (
             <p className="pg-item__meta">{tx(lang, 'dvNoDevices')}</p>
           )}
-        </section>
+        </Card>
 
-        <section className="hm-card dvp-card" aria-labelledby="dv-spk-h">
+        <Card as="section" className="dvp-card" aria-labelledby="dv-spk-h">
           <h2 className="hm-card__title dvp-h" id="dv-spk-h">
             <IconVolume size={20} />
             {tx(lang, 'dvSpeaker')}
@@ -464,9 +464,9 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
               {tx(lang, 'dvHeard')}
             </Button>
           </div>
-        </section>
+        </Card>
 
-        <section className="hm-card dvp-card dvp-net" aria-labelledby="dv-net-h">
+        <Card as="section" className="dvp-card dvp-net" aria-labelledby="dv-net-h">
           <h2 className="hm-card__title dvp-h" id="dv-net-h">
             <IconGlobe size={20} />
             {tx(lang, 'dvNet')}
@@ -501,7 +501,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
               {tx(lang, netState === 'idle' ? 'dvNetRun' : netState === 'running' ? 'dvNetRunning' : 'dvNetAgain')}
             </Button>
           </div>
-        </section>
+        </Card>
       </div>
       <div className="pg-actions dvp-foot">
         <Button variant="primary" size="lg" data-testid="dv-done" onClick={onDone}>

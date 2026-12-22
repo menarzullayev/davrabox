@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { dictionaries } from './i18n';
+import { PRIVACY_TEXT } from './privacy/legal-privacy';
+import { TERMS_TEXT } from './privacy/legal-terms';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const kc = join(repo, 'deploy/helm/davrabox/files/keycloak-theme');
@@ -36,6 +38,19 @@ function faqStrings(): Entry[] {
   return out;
 }
 
+/** Every string in the privacy policy and terms, per language. */
+function legalStrings(): Entry[] {
+  const out: Entry[] = [];
+  const walk = (v: unknown, lang: Lang, path: string): void => {
+    if (typeof v === 'string') out.push({ where: path, lang, text: v });
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, lang, `${path}[${i}]`));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, lang, `${path}.${k}`);
+  };
+  for (const [name, texts] of [['privacy', PRIVACY_TEXT], ['terms', TERMS_TEXT]] as const)
+    for (const lang of ['uz', 'ru', 'en'] as const) walk(texts[lang], lang, `legal ${name} ${lang}`);
+  return out;
+}
+
 const entries: Entry[] = [
   ...(['uz', 'ru', 'en'] as const).flatMap((lang) =>
     Object.entries(dictionaries[lang] as Record<string, string>).map(([k, text]) => ({ where: `web ${lang}.${k}`, lang, text })),
@@ -46,6 +61,7 @@ const entries: Entry[] = [
     ),
   ),
   ...faqStrings(),
+  ...legalStrings(),
 ];
 
 /** Words the glossary replaced: [pattern, the glossary word to use]. Case-insensitive, matched inside the text. */
@@ -63,6 +79,8 @@ const BANNED: Record<Lang, Array<[RegExp, string]>> = {
     [/cheklovsiz|cheklanmagan/i, 'cheksiz'],
     [/kelishni belgila/i, 'Davomatdan o‘tish'],
     [/\bguruh/i, 'bo‘lim'],
+    [/hamtashkilotchi|boshlovchi/i, 'tashkilotchi / yordamchi tashkilotchi'],
+    [/7 kunlik sinov|7 kun bepul/i, 'shaxsiy akkaunt bepul (no trial)'],
   ],
   ru: [
     [/комнат\S* ожидания/i, 'зал ожидания'],
@@ -74,6 +92,8 @@ const BANNED: Record<Lang, Array<[RegExp, string]>> = {
     [/групп/i, 'отдел'],
     [/сесси[яиюей]/i, 'сеанс'],
     [/продолжить с (google|microsoft)/i, 'Продолжить через'],
+    [/\bхост|ведущ(ий|его|ему|им)\b/i, 'организатор'],
+    [/7-дневн|7 дней бесплатно/i, 'личный аккаунт бесплатный (no trial)'],
   ],
   en: [
     [/e-mail/i, 'email'],
@@ -85,6 +105,7 @@ const BANNED: Record<Lang, Array<[RegExp, string]>> = {
     [/\bgroups?\b/i, 'department'],
     [/leave the call|this call\b/i, 'meeting'],
     [/Plan & Limits/, 'Plan and limits'],
+    [/7-day (free )?trial/i, 'personal account is free (no trial)'],
   ],
 };
 

@@ -10,7 +10,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'The service',
         paragraphs: [
-          'SamMeet lets organisations hold video meetings, share files in a meeting and record it on the recorder’s own computer. The operator of the service (name, legal form and address: to be confirmed) is called "we" here.',
+          'SamMeet lets people and organisations hold video meetings, share files in a meeting and record it on the recorder’s own computer, and lets organisations keep employee attendance. The operator of the service (name, legal form and address: to be confirmed) is called “we” here.',
           'The service is in a pilot. It is provided as it is, without a promise of uninterrupted availability. The data is backed up every day and backups are kept for 14 days; still keep your own copy of anything you cannot lose.',
         ],
       },
@@ -75,7 +75,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'Сервис',
         paragraphs: [
-          'SamMeet позволяет организациям проводить видеовстречи, делиться файлами во встрече и записывать её на компьютер того, кто записывает. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
+          'SamMeet позволяет людям и организациям проводить видеовстречи, делиться файлами во встрече и записывать её на компьютер того, кто записывает, а организациям — вести учёт посещаемости сотрудников. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
           'Сервис работает в режиме пилота. Он предоставляется «как есть», без обещания бесперебойной доступности. Данные ежедневно копируются, резервные копии хранятся 14 дней; всё же храните свою копию того, что нельзя потерять.',
         ],
       },
@@ -85,7 +85,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Бесплатный личный аккаунт может открыть любой на странице регистрации. Аккаунт организации открывает только администратор платформы SamMeet, а сотрудников добавляют администраторы организации. Аккаунт организации принадлежит этой организации: её администраторы решают, у кого есть аккаунт, какая у него роль и какие настройки у организации; они видят журнал безопасности и могут выгрузить или удалить данные своих участников.',
           'Не передавайте свои данные для входа. Вы отвечаете за то, что происходит под вашим аккаунтом.',
-          'Личный аккаунт бесплатен и бессрочен. Для его встреч действуют ограничения, указанные на главной странице (до 25 участников, каждая встреча до 60 минут). На один адрес электронной почты открывается одна личная учётная запись.',
+          'Личный аккаунт бесплатен и бессрочен. Для его встреч действуют ограничения, указанные на главной странице (до 25 участников, каждая встреча до 60 минут). На один email открывается один личный аккаунт.',
         ],
       },
       {
@@ -102,7 +102,7 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'Встречи, записи и то, чем вы делитесь',
         items: [
           'Вы отвечаете за то, что говорите, показываете и передаёте во встрече.',
-          'Встречу могут записывать те, кому разрешил ведущий. Запись делается в браузере записывающего и сохраняется на его устройстве; SamMeet её не хранит. Все участники видят, кто записывает. Если вы не согласны на запись, покиньте встречу. Тот, кто записывает, должен убедиться, что вправе это делать, и соблюдать применимые к нему правила.',
+          'Встречу могут записывать те, кому разрешил организатор. Запись делается в браузере записывающего и сохраняется на его устройстве; SamMeet её не хранит. Все участники видят, кто записывает. Если вы не согласны на запись, покиньте встречу. Тот, кто записывает, должен убедиться, что вправе это делать, и соблюдать применимые к нему правила.',
           'Встречи могут быть со сквозным шифрованием. Тогда сервер не может прочитать содержимое, обмен файлами отключён, а потерянный ключ из ссылки мы восстановить не можем.',
         ],
       },
@@ -140,8 +140,8 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'Xizmat',
         paragraphs: [
-          'SamMeet tashkilotlarga video uchrashuvlar o‘tkazish, uchrashuvda fayl ulashish va uni yozib olayotgan odamning o‘z kompyuteriga yozib olish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda “biz” deb ataladi.',
-          'Xizmat pilot rejimida ishlamoqda. U “borligicha” taqdim etiladi, uzluksiz ishlashga va’da berilmaydi. Ma’lumotlarning zaxira nusxasi har kuni olinadi va 14 kun saqlanadi; baribir yo‘qotib bo‘lmaydigan narsaning o‘z nusxasini saqlang.',
+          'SamMeet odamlar va tashkilotlarga video uchrashuvlar o‘tkazish, uchrashuvda fayl ulashish va uni yozib olayotgan odamning o‘z kompyuteriga yozib olish, tashkilotlarga esa xodimlar davomatini yuritish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda «biz» deb ataladi.',
+          'Xizmat pilot rejimida ishlamoqda. U «borligicha» taqdim etiladi, uzluksiz ishlashga va’da berilmaydi. Ma’lumotlarning zaxira nusxasi har kuni olinadi va 14 kun saqlanadi; baribir yo‘qotib bo‘lmaydigan narsaning o‘z nusxasini saqlang.',
         ],
       },
       {
@@ -150,7 +150,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Bepul shaxsiy hisobni ro‘yxatdan o‘tish sahifasida istalgan kishi ochadi. Tashkilot hisobini faqat SamMeet platforma administratori ochadi, xodimlarni esa tashkilot administratorlari qo‘shadi. Tashkilot hisobi shu tashkilotga tegishli: uning administratorlari kimda hisob borligini, uning rolini va tashkilot sozlamalarini hal qiladi; ular xavfsizlik jurnalini ko‘ra oladi va a’zolarining ma’lumotlarini yuklab olishi yoki o‘chirishi mumkin.',
           'Kirish ma’lumotlaringizni boshqalarga bermang. Hisobingiz ostida sodir bo‘lgan narsalar uchun siz javobgarsiz.',
-          'Shaxsiy hisob bepul va muddatsiz. Undagi uchrashuvlarga bosh sahifada ko‘rsatilgan cheklovlar qo‘llanadi (25 tagacha ishtirokchi, har biri 60 daqiqagacha). Bitta elektron pochta bilan bitta shaxsiy hisob ochiladi.',
+          'Shaxsiy hisob bepul va muddatsiz. Undagi uchrashuvlarga bosh sahifada ko‘rsatilgan cheklovlar qo‘llanadi (25 tagacha ishtirokchi, har biri 60 daqiqagacha). Bitta email bilan bitta shaxsiy hisob ochiladi.',
         ],
       },
       {
@@ -167,8 +167,8 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'Uchrashuvlar, yozuvlar va siz ulashgan narsalar',
         items: [
           'Uchrashuvda aytgan, ko‘rsatgan va ulashgan narsalaringiz uchun siz javobgarsiz.',
-          'Uchrashuvni boshlovchi ruxsat bergan odamlar yozib olishi mumkin. Yozuv yozayotgan odamning brauzerida qilinadi va uning o‘z qurilmasida saqlanadi; SamMeet uni saqlamaydi. Uchrashuvdagi hamma kim yozayotganini ko‘radi. Yozib olinishga rozi bo‘lmasangiz, uchrashuvni tark eting. Yozib olayotgan odam bunga haqi borligiga ishonch hosil qilishi va o‘ziga tegishli qoidalarga amal qilishi shart.',
-          'Uchrashuvlar uchidan-uchiga shifrlangan (E2EE) bo‘lishi mumkin. Unda server mazmunni o‘qiy olmaydi, fayl almashish o‘chirilgan, yo‘qotilgan havola kalitini esa biz tiklay olmaymiz.',
+          'Uchrashuvni tashkilotchi ruxsat bergan odamlar yozib olishi mumkin. Yozuv yozayotgan odamning brauzerida qilinadi va uning o‘z qurilmasida saqlanadi; SamMeet uni saqlamaydi. Uchrashuvdagi hamma kim yozayotganini ko‘radi. Yozib olinishga rozi bo‘lmasangiz, uchrashuvni tark eting. Yozib olayotgan odam bunga haqi borligiga ishonch hosil qilishi va o‘ziga tegishli qoidalarga amal qilishi shart.',
+          'Uchrashuvlar uchidan-uchigacha shifrlangan (E2EE) bo‘lishi mumkin. Unda server mazmunni o‘qiy olmaydi, fayl almashish o‘chirilgan, yo‘qotilgan havola kalitini esa biz tiklay olmaymiz.',
         ],
       },
       {
