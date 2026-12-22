@@ -2,7 +2,7 @@
 // be looked at and screenshotted without a backend or a sign-in. main.tsx only loads this module when
 // import.meta.env.DEV or VITE_HOME_LAB=1 is set, so a normal production build contains neither this file nor its data.
 //   /lab/home                      index of the states
-//   /lab/home?screen=home&state=few|many|long|empty|loading|error|passcode|onboard&lang=uz|ru|en&theme=dark|light
+//   /lab/home?screen=home&state=few|many|long|empty|loading|error|passcode|onboard|trial|expired|unlimited&lang=uz|ru|en&theme=dark|light
 //   /lab/home?screen=signin|waiting|loading|prejoin
 import { useMemo, useState } from 'react';
 import type { Meeting } from '../api';
@@ -76,7 +76,7 @@ export function labMeetings(state: string): Meeting[] | null {
   }
 }
 
-const STATES = ['few', 'many', 'long', 'empty', 'loading', 'error', 'passcode'] as const;
+const STATES = ['few', 'many', 'long', 'empty', 'loading', 'error', 'passcode', 'trial', 'expired', 'unlimited'] as const;
 
 function Index() {
   return (
@@ -246,7 +246,15 @@ export default function HomeLab() {
           ? { steps: [{ id: 'devices', done: false }, { id: 'invite', done: false }, { id: 'meeting', done: true }, { id: 'guests', done: false }, { id: 'email', done: true }], dismissed: false, emailVerified: true, canSendVerification: true }
           : null
       }
-      trial={state === 'trial' ? { trial: true, expired: false, endsAt: '2026-11-25T10:00:00Z', maxParticipants: 10, maxMinutes: 40 } : null}
+      trial={
+        state === 'trial'
+          ? { trial: true, expired: false, endsAt: '2026-11-25T10:00:00Z', maxParticipants: 10, maxMinutes: 40 }
+          : state === 'expired'
+            ? { trial: true, expired: true, endsAt: '2026-11-20T10:00:00Z', maxParticipants: null, maxMinutes: null }
+            : state === 'unlimited'
+              ? { trial: false, expired: false, endsAt: null, maxParticipants: null, maxMinutes: null }
+              : null
+      }
       banner={state === 'trial' ? { key: 'lnTrialEnds', n: 2 } : null}
     />
   );

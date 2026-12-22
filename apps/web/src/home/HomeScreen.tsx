@@ -9,7 +9,7 @@ import { MeetingGuestsDialog } from './MeetingGuestsDialog';
 import { EditMeetingDialog } from './EditMeetingDialog';
 import type { MeetingEdit } from '../api';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Button, ButtonLink, Dialog, IconCalendar, IconClock, IconPlus, IconSettings, ToastProvider, useToast, type ThemeChoice } from '../ui';
+import { Alert, Button, ButtonLink, Dialog, IconCalendar, IconPlus, IconSettings, ToastProvider, useToast, type ThemeChoice } from '../ui';
 import { JoinCard, type JoinCardHandle } from './JoinCard';
 import { NewMeetingDialog, randomPasscode, type NewMeetingData } from './NewMeetingDialog';
 import { defaultGuestMode } from './GuestModeSelect';
@@ -226,7 +226,7 @@ function HomeBody(props: HomeScreenProps) {
   const timeline = useMemo(() => (meetings ? groupMeetings(meetings, clock) : null), [meetings, clock]);
   // An ended meeting is "removed from the list"; an upcoming one is "cancelled" (same server action, clearer words).
   const cancelEnded = Boolean(cancelFor && (cancelFor.ended_at || timeline?.recent.includes(cancelFor) || timeline?.earlier.includes(cancelFor)));
-  const plan = planSummary(props.trial, clock);
+  const plan = planSummary(props.trial, clock, { personal: props.personal });
   const name = firstName(props.profile);
   const greeting = tx(lang, GREETING[greetingSlot(clock)]);
 
@@ -312,7 +312,7 @@ function HomeBody(props: HomeScreenProps) {
               <Button variant="primary" icon={<IconPlus size={18} />} data-testid="meetings-new" loading={newBusy} onClick={() => void newMeeting()}>
                 {t(lang, 'newMeeting')}
               </Button>
-              <Button variant="secondary" icon={<IconClock size={18} />} data-testid="meetings-schedule" onClick={() => setDialog('schedule')}>
+              <Button variant="secondary" icon={<IconCalendar size={18} />} data-testid="meetings-schedule" onClick={() => setDialog('schedule')}>
                 {tx(lang, 'qkSchedule')}
               </Button>
             </div>
@@ -375,10 +375,10 @@ function HomeBody(props: HomeScreenProps) {
         {/* Plans and limits are the administrator's business: members see nothing about tariffs (owner request 2026-12-07). */}
         {props.banner && props.isAdmin ? (
           <div data-testid="trial-reminder">
-            <Alert tone="info" className="ln-trial">
+            <Alert tone="info" className="ln-trial hm-error">
               <span className="hm-verify">
                 <span>{tx(lang, props.banner.key, props.banner.n === undefined ? undefined : { n: props.banner.n })}</span>
-                <ButtonLink variant="secondary" size="sm" href={PRICING_HREF} data-testid="trial-upgrade">
+                <ButtonLink variant="highlight" size="sm" href={PRICING_HREF} data-testid="trial-upgrade">
                   {tx(lang, 'plUpgrade')}
                 </ButtonLink>
               </span>
@@ -406,10 +406,10 @@ function HomeBody(props: HomeScreenProps) {
             </h2>
             <div className="hm-new__buttons">
               {/* Starts at once, no questions (owner request 2026-12-09); the link is offered inside the meeting. */}
-              <Button variant="highlight" size="lg" fullWidth icon={<IconPlus />} data-testid="start-now" loading={newBusy} onClick={() => void newMeeting()}>
+              <Button variant="primary" size="lg" fullWidth icon={<IconPlus size={18} />} data-testid="start-now" loading={newBusy} onClick={() => void newMeeting()}>
                 {t(lang, 'newMeeting')}
               </Button>
-              <Button variant="secondary" size="lg" fullWidth icon={<IconCalendar />} data-testid="schedule-meeting" onClick={() => setDialog('schedule')}>
+              <Button variant="secondary" size="lg" fullWidth icon={<IconCalendar size={18} />} data-testid="schedule-meeting" onClick={() => setDialog('schedule')}>
                 {tx(lang, 'qkSchedule')}
               </Button>
             </div>

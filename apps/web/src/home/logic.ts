@@ -262,21 +262,37 @@ export function fillTemplate(template: string, values: Record<string, string | n
 // ---- plan and limits ---------------------------------------------------------------------------------------
 
 export interface PlanSummary {
-  /** Whole days left, rounded up (a trial with 5 h left shows 1); 0 once it is over. */
-  daysLeft: number;
+  /** trial: a running free trial; expired: the trial is over; unlimited: no trial and no licence limits (a hand-made organisation). */
+  kind: 'trial' | 'expired' | 'unlimited';
+  /** Whole days left, rounded up (a trial with 5 h left shows 1); 0 once it is over; null when there is no end date. */
+  daysLeft: number | null;
   expired: boolean;
+  /** null = no limit ("Unlimited"), never "0". */
   maxParticipants: number | null;
   maxMinutes: number | null;
 }
 
-/** What the "Plan & Limits" card shows for a trial organization; null for a paid one (nothing to show) or bad data. */
+/** A licence limit that means something: a positive whole number. NULL, 0 or garbage is "no limit". */
+const limit = (n: number | null | undefined): number | null => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : null);
+
+/**
+ * What the "Plan & Limits" card shows. A trial organisation gets its days and limits; an organisation without a trial
+ * (opened by the platform owner, no licence limits) gets "Unlimited". null when there is nothing trustworthy to show: no
+ * data, a broken date, or a personal workspace (its caps are not part of this answer).
+ */
 export function planSummary(
   s: { trial: boolean; endsAt: string | null; maxParticipants: number | null; maxMinutes: number | null } | null | undefined,
   now: Date,
+  opts: { personal?: boolean } = {},
 ): PlanSummary | null {
-  if (!s || !s.trial || !s.endsAt) return null;
+  if (!s || opts.personal) return null;
+  if (!s.trial || !s.endsAt) {
+    if (s.trial) return null;
+    return { kind: 'unlimited', daysLeft: null, expired: false, maxParticipants: limit(s.maxParticipants), maxMinutes: limit(s.maxMinutes) };
+  }
   const end = Date.parse(s.endsAt);
   if (!Number.isFinite(end)) return null;
   const left = end - now.getTime();
-  return { daysLeft: left > 0 ? Math.ceil(left / 86_400_000) : 0, expired: left <= 0, maxParticipants: s.maxParticipants, maxMinutes: s.maxMinutes };
+  const expired = left <= 0;
+  return { kind: expired ? 'expired' : 'trial', daysLeft: expired ? 0 : Math.ceil(left / 86_400_000), expired, maxParticipants: limit(s.maxParticipants), maxMinutes: limit(s.maxMinutes) };
 }
