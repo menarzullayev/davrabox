@@ -26,6 +26,17 @@ try {
     return v === 'uz' || v === 'ru' || v === 'en';
   };
   document.documentElement.lang = ok(q) ? q : ok(sl) ? sl : nl === 'ru' ? 'ru' : nl === 'en' ? 'en' : 'uz';
+  // index.html preloads only the Latin font file (uz and en). A Russian page needs the Cyrillic one on its first screen:
+  // start it now instead of when the stylesheet has been parsed and the first Cyrillic text laid out.
+  if (document.documentElement.lang === 'ru') {
+    var f = document.createElement('link');
+    f.rel = 'preload';
+    f.as = 'font';
+    f.type = 'font/woff2';
+    f.crossOrigin = 'anonymous';
+    f.href = '/fonts/onest-cyrillic.woff2';
+    document.head.appendChild(f);
+  }
 } catch (e) {
   /* storage unavailable: index.html keeps lang="uz" until the app sets it */
 }

@@ -140,8 +140,6 @@
   /* ---- shared page parts of the sections ------------------------------------------------------------------------- */
   .pg-head { display: grid; gap: var(--space-1); margin-bottom: var(--space-5); }
   .pg-title { margin: 0; color: var(--text); font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.875rem); line-height: 1.2; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
-  .pg-lead { margin: 0; max-width: 60ch; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
-  .pg-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 
   /* ---- Library (recordings + whiteboards) ---------------------------------------------------------------------- */
   .lb-head { gap: var(--space-4); margin-bottom: var(--space-5); }
@@ -204,7 +202,6 @@
 
 /* Home package blocks (owner decisions 2, 3, 5, 6, 7 of 2026-11-27). Every block is a .dx-card (kit Card), so each style dresses it. */
 @layer dx {
-  .hm-settings__more { justify-content: space-between; width: 100%; margin-top: calc(-1 * var(--space-1)); border-top: var(--border-w) solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); }
   .hm-plan__foot { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 
   .hm-pr { display: grid; gap: var(--space-3); }

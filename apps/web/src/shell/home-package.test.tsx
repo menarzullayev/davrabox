@@ -92,15 +92,15 @@ describe('left panel', () => {
     const { rerender } = render(<HomeScreen {...homeProps({ section: 'meetings' })} />);
     expect(screen.getByTestId('meetings-page')).toBeTruthy();
     rerender(<HomeScreen {...homeProps({ section: 'settings' })} />);
-    expect(screen.getByTestId('settings-page')).toBeTruthy();
+    expect(await screen.findByTestId('settings-page')).toBeTruthy();
     // Settings is one page with four link tabs; the panel keeps "Settings" lit on each of them.
     expect(['profile', 'settings', 'devices', 'appearance'].map((id) => screen.getByTestId(`st-tab-${id}`).getAttribute('href'))).toEqual(['/app/profile', '/app/settings', '/app/devices', '/app/appearance']);
     expect(screen.getByTestId('st-tab-settings').getAttribute('aria-current')).toBe('page');
     rerender(<HomeScreen {...homeProps({ section: 'appearance' })} />);
-    expect(screen.getByTestId('appearance-page')).toBeTruthy();
+    expect(await screen.findByTestId('appearance-page')).toBeTruthy();
     expect(screen.getByTestId('nav-settings').getAttribute('aria-current')).toBe('page');
     rerender(<HomeScreen {...homeProps({ section: 'whiteboards' })} />);
-    expect(screen.getByTestId('whiteboards-page')).toBeTruthy();
+    expect(await screen.findByTestId('whiteboards-page')).toBeTruthy();
     rerender(<HomeScreen {...homeProps({ section: 'recordings' })} />);
     expect(await screen.findByTestId('rc-local')).toBeTruthy();
   });

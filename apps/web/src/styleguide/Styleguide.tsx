@@ -1,3 +1,4 @@
+import '../app-styles';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { contrast, nonTextPairs, scales, textPairs, themes, NON_TEXT_MIN, TEXT_MIN, type TokenName } from '@davrabox/design-tokens';
 import { Davra } from '../brand/Davra';

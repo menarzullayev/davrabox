@@ -45,3 +45,4 @@ deploy/prod/backups/
 # local Caddy root CA copied by scripts/devenv.sh (public certificate, machine-specific)
 deploy/compose/.caddy-local-root.crt
 docs/design/
+.size-report.json

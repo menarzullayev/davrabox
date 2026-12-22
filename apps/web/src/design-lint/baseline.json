@@ -135,7 +135,7 @@
  "home/home.css": {
   "colours": 0,
   "offBreakpoints": 5,
-  "literalPx": 73,
+  "literalPx": 68,
   "rawControls": 0,
   "adHocActions": 0
  },
@@ -154,6 +154,13 @@
   "adHocActions": 0
  },
  "privacy/privacy.css": {
+  "colours": 0,
+  "offBreakpoints": 0,
+  "literalPx": 5,
+  "rawControls": 0,
+  "adHocActions": 0
+ },
+ "shell/shared.css": {
   "colours": 0,
   "offBreakpoints": 0,
   "literalPx": 5,
