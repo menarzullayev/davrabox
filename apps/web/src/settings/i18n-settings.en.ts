@@ -71,7 +71,7 @@ export const settingsEn: Record<SettingsKey, string> = {
   msh_rename: 'Change one’s own name during the meeting.',
   ms_joinLeaveSound: 'Sound when people join or leave',
   msh_joinLeaveSound: 'A short sound when someone joins or leaves.',
-  ms_emailLobby: 'Email when someone waits in the lobby',
+  ms_emailLobby: 'Email when someone waits in the waiting room',
   msh_emailLobby: 'When a person appears in the waiting room of your meeting.',
   ms_emailCancelled: 'Email when a meeting is cancelled',
   msh_emailCancelled: 'When a meeting you host or co-host is cancelled.',

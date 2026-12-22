@@ -12,7 +12,7 @@ export function JoinNotice({ lang, text, onAccept, onCancel }: { lang: Lang; tex
       title={t(lang, 'jnDisclaimerTitle')}
       footer={
         <>
-          <Button variant="ghost" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             {t(lang, 'cancel')}
           </Button>
           <Button variant="primary" onClick={onAccept} data-testid="join-notice-accept">

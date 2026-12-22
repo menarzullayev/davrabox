@@ -74,7 +74,7 @@ export const lnMoreUz = {
   lnVgE2ee: 'Uchidan-uchigacha shifrlash',
   lnVgDavra: 'Davra tartibi',
   lnVgShare: 'Ekran ulashish — {name}',
-  lnVgAgenda: 'Ichki majlis kun tartibi',
+  lnVgAgenda: 'Ichki uchrashuv kun tartibi',
   lnVgAg1: '1. Kirish siyosati (SSO)',
   lnVgAg2: '2. Smena va davomat',
   lnVgAg3: '3. Oylik tabel eksporti',

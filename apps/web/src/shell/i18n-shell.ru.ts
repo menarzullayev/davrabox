@@ -35,7 +35,7 @@ export const shellRu: Record<ShellKey, string> = {
   prSetupLead: 'Вы получите постоянный номер и ссылку. Зал ожидания включён по умолчанию.',
   prNameTemplate: '{name} — личная комната',
   prNumber: 'Номер комнаты',
-  prCopy: 'Скопировать ссылку',
+  prCopy: 'Копировать ссылку',
   prStart: 'Войти в комнату',
   prEdit: 'Настройки комнаты',
   prRegenerate: 'Создать новую ссылку',
@@ -62,7 +62,7 @@ export const shellRu: Record<ShellKey, string> = {
   prCopyPassBody: 'Пароль будет добавлен в ссылку: у перешедшего по ней пароль не спросят. Пароль на сервере не хранится, поэтому введите его один раз.',
   hGuestsOffAdmin: 'Встречи «для всех» в вашей организации выключены: войти могут только участники. Включить: Админ → Настройки → Безопасность.',
   hGuestsOffMember: 'В вашей организации только внутренние встречи: на эту встречу могут войти только её участники. Это решают администраторы.',
-  orgPersonal: 'Личная учётная запись',
+  orgPersonal: 'Личный аккаунт',
 
   raTitle: 'Недавняя активность',
   raEmpty: 'Здесь появятся завершённые встречи.',
@@ -100,7 +100,7 @@ export const shellRu: Record<ShellKey, string> = {
   dvNetLead: 'Проверяется настоящее подключение к медиасерверу и резервные пути.',
   dvNetRun: 'Начать проверку',
   dvNetAgain: 'Проверить снова',
-  dvNetRunning: 'Идёт проверка…',
+  dvNetRunning: 'Проверяем…',
   dvCheckWs: 'Сигнал (WebSocket)',
   dvCheckRtc: 'WebRTC',
   dvCheckTurn: 'Резервный путь через сервер',
@@ -157,5 +157,5 @@ export const shellRu: Record<ShellKey, string> = {
   stTabProfile: 'Профиль',
   stTabMeeting: 'Встречи',
   stTabDevices: 'Устройства',
-  stTabLook: 'Вид',
+  stTabLook: 'Внешний вид',
 };

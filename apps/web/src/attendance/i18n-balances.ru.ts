@@ -35,7 +35,7 @@ export const balRu: Record<keyof typeof balUz, string> = {
   balAccrualMonthly: 'Равными долями каждый месяц',
   balAccrualUpfront: 'Весь год 1 января',
   balCap: 'Предел переноса на следующий год (дней)',
-  balCapUnlimited: 'Без ограничения',
+  balCapUnlimited: 'Без ограничений',
   balRuleSave: 'Сохранить правило',
   balRuleBad: 'Квота и предел: от 0 до 366, не более двух знаков после запятой.',
   balAdjustDays: 'Дни (+ или −)',

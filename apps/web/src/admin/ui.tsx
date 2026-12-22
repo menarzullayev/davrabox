@@ -1,4 +1,4 @@
-import { Button } from '../ui';
+import { ActionBar, Alert, Button } from '../ui';
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import type { AdminClient } from './client';
@@ -79,11 +79,11 @@ export function ConfirmDialog({ title, message, confirmLabel, danger, busy, erro
   return (
     <Modal title={title} onClose={onCancel} escape={!busy}>
       <p>{message}</p>
-      {error && <div className="error" role="alert">{error}</div>}
-      <div className="modal-actions">
+      {error && <Alert tone="danger">{error}</Alert>}
+      <ActionBar context="dialog">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={busy} autoFocus>{t(lang, 'cancel')}</Button>
         <Button type="button" variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={busy}>{confirmLabel}</Button>
-      </div>
+      </ActionBar>
     </Modal>
   );
 }
@@ -94,7 +94,7 @@ export function Status({ text }: { text: string }) {
 }
 
 export function ErrorBox({ text }: { text: string | null }) {
-  return text ? <div className="error" role="alert">{text}</div> : null;
+  return text ? <Alert tone="danger">{text}</Alert> : null;
 }
 
 export function TableWrap({ label, children }: { label: string; children: ReactNode }) {

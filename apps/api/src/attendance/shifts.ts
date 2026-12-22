@@ -11,11 +11,11 @@ export type PlanSource = 'override' | 'pattern' | 'weekly' | 'none';
 export const FIXED_HOLIDAYS: ReadonlyArray<readonly [string, string]> = [
   ['01-01', 'Yangi yil'],
   ['03-08', 'Xalqaro xotin-qizlar kuni'],
-  ['03-21', "Navro'z bayrami"],
+  ['03-21', 'Navro‘z bayrami'],
   ['05-09', 'Xotira va qadrlash kuni'],
   ['09-01', 'Mustaqillik kuni'],
-  ['10-01', "O'qituvchi va murabbiylar kuni"],
-  ['12-08', "O'zbekiston Respublikasi Konstitutsiyasi kuni"],
+  ['10-01', 'O‘qituvchi va murabbiylar kuni'],
+  ['12-08', 'O‘zbekiston Respublikasi Konstitutsiyasi kuni'],
 ];
 
 export interface ShiftTypeDef {

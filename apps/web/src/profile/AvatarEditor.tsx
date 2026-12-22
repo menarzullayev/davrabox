@@ -150,7 +150,7 @@ export function AvatarEditor({ lang, file, onClose, onSave }: AvatarEditorProps)
       title={tx(lang, 'pfPhotoCrop')}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             {t(lang, 'cancel')}
           </Button>
           <Button variant="primary" loading={busy} disabled={!img} onClick={() => void save()} data-testid="pf-photo-save">

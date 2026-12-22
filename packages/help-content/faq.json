@@ -118,7 +118,7 @@
       "id": "sso",
       "cat": "admin",
       "uz": { "q": "Yagona kirishni (SSO) qanday ulayman?", "a": "SamMeet OIDC, SAML va LDAP/Active Directory orqali yagona kirishni qo‘llaydi. Uni SamMeet jamoasi tashkilotingiz IT bo‘limi bilan birga sozlaydi: biz bilan bog‘laning. Sozlangandan keyin xodimlar o‘zlarining ish hisobi bilan kiradi.", "k": "sso yagona kirish saml oidc ldap active directory" },
-      "ru": { "q": "Как подключить единый вход (SSO)?", "a": "SamMeet поддерживает единый вход через OIDC, SAML и LDAP/Active Directory. Его настраивает команда SamMeet вместе с IT-отделом вашей организации — свяжитесь с нами. После настройки сотрудники входят со своей рабочей учётной записью.", "k": "sso единый вход saml oidc ldap active directory" },
+      "ru": { "q": "Как подключить единый вход (SSO)?", "a": "SamMeet поддерживает единый вход через OIDC, SAML и LDAP/Active Directory. Его настраивает команда SamMeet вместе с IT-отделом вашей организации — свяжитесь с нами. После настройки сотрудники входят со своим рабочим аккаунтом.", "k": "sso единый вход saml oidc ldap active directory" },
       "en": { "q": "How do I connect single sign-on (SSO)?", "a": "SamMeet supports single sign-on through OIDC, SAML and LDAP/Active Directory. The SamMeet team sets it up together with your IT department: contact us. Once it is set up, people sign in with their work account.", "k": "sso single sign on saml oidc ldap active directory" }
     },
     {
@@ -145,9 +145,9 @@
     {
       "id": "trial",
       "cat": "account",
-      "uz": { "q": "Bepul sinov shartlari qanday?", "a": "Sinov 7 kun davom etadi: 10 tagacha ishtirokchi va hisob, har bir uchrashuv 30 daqiqagacha. To‘lov kartasi ham, elektron pochta tasdig‘i ham kerak emas. Sinov tugagach yangi uchrashuv ochish va qo‘shilish to‘xtaydi; tashkilot sinov tugaganidan 30 kun o‘tib o‘chiriladi.", "k": "bepul sinov trial 7 kun muddat chegara" },
+      "uz": { "q": "Bepul sinov shartlari qanday?", "a": "Sinov 7 kun davom etadi: 10 tagacha ishtirokchi va hisob, har bir uchrashuv 30 daqiqagacha. To‘lov kartasi ham, email tasdig‘i ham kerak emas. Sinov tugagach yangi uchrashuv ochish va qo‘shilish to‘xtaydi; tashkilot sinov tugaganidan 30 kun o‘tib o‘chiriladi.", "k": "bepul sinov trial 7 kun muddat chegara" },
       "ru": { "q": "Каковы условия бесплатного пробного периода?", "a": "Пробный период длится 7 дней: до 10 участников и аккаунтов, каждая встреча до 30 минут. Не нужны ни банковская карта, ни подтверждение почты. После окончания нельзя создавать встречи и подключаться к ним; организация удаляется через 30 дней после окончания пробного периода.", "k": "бесплатно пробный trial 7 дней срок лимит" },
-      "en": { "q": "What are the free trial terms?", "a": "The trial lasts 7 days: up to 10 participants and accounts, each meeting up to 30 minutes. No payment card and no e-mail confirmation are needed. When it ends, new meetings and joining stop; the organisation is deleted 30 days after the trial ended.", "k": "free trial 7 days limits terms" }
+      "en": { "q": "What are the free trial terms?", "a": "The trial lasts 7 days: up to 10 participants and accounts, each meeting up to 30 minutes. No payment card and no email confirmation are needed. When it ends, new meetings and joining stop; the organisation is deleted 30 days after the trial ended.", "k": "free trial 7 days limits terms" }
     },
     {
       "id": "pricing",
@@ -159,9 +159,9 @@
     {
       "id": "password-reset",
       "cat": "account",
-      "uz": { "q": "Parolimni unutdim", "a": "Tashkilotingiz hisobidan foydalansangiz, administratoringizga murojaat qiling. Bepul sinov davrida parolni elektron pochta orqali tiklab bo‘lmaydi, shuning uchun ro‘yxatdan o‘tishda uni saqlab qo‘yish so‘raladi; yordam kerak bo‘lsa hello@davrabox.uz manziliga yozing.", "k": "parol unutdim tiklash kira olmayapman" },
+      "uz": { "q": "Parolimni unutdim", "a": "Tashkilotingiz hisobidan foydalansangiz, administratoringizga murojaat qiling. Bepul sinov davrida parolni email orqali tiklab bo‘lmaydi, shuning uchun ro‘yxatdan o‘tishda uni saqlab qo‘yish so‘raladi; yordam kerak bo‘lsa hello@davrabox.uz manziliga yozing.", "k": "parol unutdim tiklash kira olmayapman" },
       "ru": { "q": "Я забыл пароль", "a": "Если вы входите с аккаунтом организации, обратитесь к её администратору. В бесплатном пробном периоде пароль нельзя восстановить по почте, поэтому при регистрации мы просим его сохранить; если нужна помощь, напишите на hello@davrabox.uz.", "k": "пароль забыл восстановить не могу войти" },
-      "en": { "q": "I forgot my password", "a": "If you use an organisation account, ask your administrator. During the free trial a password cannot be reset by e-mail, which is why sign-up asks you to save it; if you need help, write to hello@davrabox.uz.", "k": "forgot password reset cannot sign in" }
+      "en": { "q": "I forgot my password", "a": "If you use an organisation account, ask your administrator. During the free trial a password cannot be reset by email, which is why sign-up asks you to save it; if you need help, write to hello@davrabox.uz.", "k": "forgot password reset cannot sign in" }
     },
     {
       "id": "language-style",
@@ -194,9 +194,9 @@
     {
       "id": "assistant",
       "cat": "security",
-      "uz": { "q": "Yordamchi chat bot suhbatlarni saqlaydimi?", "a": "Ha. Savol-javoblar FAQ’ni yaxshilash uchun 30 kun saqlanadi va keyin avtomatik o‘chiriladi. Saqlashdan oldin telefon raqami, elektron pochta va karta raqamiga o‘xshash qatorlar yashiriladi. Suhbatlarni faqat platforma egasi ko‘radi, tashkilot administratorlari ko‘rmaydi. Botga parol yoki shaxsiy ma’lumot yozmang.", "k": "bot yordamchi chat suhbat saqlanadimi maxfiylik" },
+      "uz": { "q": "Yordamchi chat bot suhbatlarni saqlaydimi?", "a": "Ha. Savol-javoblar FAQ’ni yaxshilash uchun 30 kun saqlanadi va keyin avtomatik o‘chiriladi. Saqlashdan oldin telefon raqami, email va karta raqamiga o‘xshash qatorlar yashiriladi. Suhbatlarni faqat platforma egasi ko‘radi, tashkilot administratorlari ko‘rmaydi. Botga parol yoki shaxsiy ma’lumot yozmang.", "k": "bot yordamchi chat suhbat saqlanadimi maxfiylik" },
       "ru": { "q": "Сохраняет ли чат-помощник переписку?", "a": "Да. Вопросы и ответы хранятся 30 дней, чтобы улучшать FAQ, затем удаляются автоматически. Перед сохранением номера телефонов, адреса почты и строки, похожие на номер карты, скрываются. Переписку видит только владелец платформы, администраторы организаций — нет. Не пишите боту пароли и личные данные.", "k": "бот помощник чат переписка сохраняется конфиденциальность" },
-      "en": { "q": "Does the help assistant store conversations?", "a": "Yes. Questions and answers are kept for 30 days to improve the FAQ and then deleted automatically. Phone numbers, e-mail addresses and card-like numbers are masked before storing. Only the platform owner can read them; organisation administrators cannot. Do not type passwords or personal data into the assistant.", "k": "bot assistant chat conversation stored privacy" }
+      "en": { "q": "Does the help assistant store conversations?", "a": "Yes. Questions and answers are kept for 30 days to improve the FAQ and then deleted automatically. Phone numbers, email addresses and card-like numbers are masked before storing. Only the platform owner can read them; organisation administrators cannot. Do not type passwords or personal data into the assistant.", "k": "bot assistant chat conversation stored privacy" }
     },
     {
       "id": "contact",
@@ -233,9 +233,9 @@
     },
     {
       "id": "org-setup",
-      "uz": { "title": "Tashkilotni ochish va jamoani taklif qilish", "steps": ["«Bepul boshlash»ni bosing va ismingiz, pochta va parolni kiriting. Tashkilot nomini keyin Boshqaruv konsolining «Umumiy ko‘rinish» bo‘limida o‘zgartirasiz.", "Parolni xavfsiz joyga saqlang: sinovda uni pochta orqali tiklab bo‘lmaydi.", "Boshqaruv konsolida «Foydalanuvchilar» bo‘limida hamkasblaringizni qo‘shing.", "«Siyosatlar»da parol, kutish xonasi va mehmonlar qoidalarini tanlang.", "Birinchi uchrashuvni yarating va havolani jamoaga yuboring."] },
+      "uz": { "title": "Tashkilotni ochish va jamoani taklif qilish", "steps": ["«Bepul boshlash»ni bosing va ismingiz, email va parolni kiriting. Tashkilot nomini keyin Boshqaruv konsolining «Umumiy ko‘rinish» bo‘limida o‘zgartirasiz.", "Parolni xavfsiz joyga saqlang: sinovda uni pochta orqali tiklab bo‘lmaydi.", "Boshqaruv konsolida «Foydalanuvchilar» bo‘limida hamkasblaringizni qo‘shing.", "«Siyosatlar»da parol, kutish xonasi va mehmonlar qoidalarini tanlang.", "Birinchi uchrashuvni yarating va havolani jamoaga yuboring."] },
       "ru": { "title": "Открыть организацию и пригласить команду", "steps": ["Нажмите «Начать бесплатно» и введите имя, почту и пароль. Название организации потом можно изменить в консоли управления, в разделе «Обзор».", "Сохраните пароль в надёжном месте: в пробном периоде его нельзя восстановить по почте.", "В консоли управления в разделе «Пользователи» добавьте коллег.", "В «Политиках» выберите правила пароля, зала ожидания и гостей.", "Создайте первую встречу и отправьте ссылку команде."] },
-      "en": { "title": "Open your organisation and invite the team", "steps": ["Choose “Start free” and enter your name, e-mail and password. Rename the organisation later in the admin console, under “Overview”.", "Save the password somewhere safe: during the trial it cannot be reset by e-mail.", "In the admin console, add colleagues under “Users”.", "Under “Policies”, choose the passcode, waiting-room and guest rules.", "Create your first meeting and send the link to the team."] }
+      "en": { "title": "Open your organisation and invite the team", "steps": ["Choose “Start free” and enter your name, email and password. Rename the organisation later in the admin console, under “Overview”.", "Save the password somewhere safe: during the trial it cannot be reset by email.", "In the admin console, add colleagues under “Users”.", "Under “Policies”, choose the passcode, waiting-room and guest rules.", "Create your first meeting and send the link to the team."] }
     }
   ]
 }

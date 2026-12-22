@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
+import { Alert, Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
 import type { AdminUser, Department, Role, UserListFilters } from './client';
 import { OPEN_INVITE, formatTimestamp, isForbidden, mergePage, type PagedState } from './helpers';
 import { EmployeeDialog } from './EmployeeDialog';
@@ -81,7 +81,7 @@ function EditDialog({ user, depts, self, owner = false, onClose, onSaved }: { us
           </Select>
         {depts.length > 0 && <DeptSelect id="eu-dept" label={t(lang, 'admDepartment')} value={dept} onChange={setDept} depts={depts} />}
         {!changed && !self && !owner && <p className="muted edit-nothing" data-testid="edit-nothing">{t(lang, 'admEditNothing')}</p>}
-        {confirming && <div className="warn" role="alert">{tf(lang, role === 'org_admin' ? 'admConfirmMakeAdmin' : 'admConfirmMakeMember', { name: who })}</div>}
+        {confirming && <Alert tone="warning">{tf(lang, role === 'org_admin' ? 'admConfirmMakeAdmin' : 'admConfirmMakeMember', { name: who })}</Alert>}
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>

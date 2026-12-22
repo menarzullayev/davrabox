@@ -17,7 +17,7 @@ export const kioRu: Record<keyof typeof kioUz, string> = {
   kioChoose: 'Выберите, что отметить',
   kioIn: 'Я пришёл',
   kioOut: 'Я ухожу',
-  kioStepChallenge: 'Подготовка проверки…',
+  kioStepChallenge: 'Готовим проверку…',
   kioStepCamera: 'Открываем камеру…',
   kioStepSending: 'Проверяем…',
   kioWelcomeIn: 'Добро пожаловать, {name}!',

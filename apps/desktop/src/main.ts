@@ -38,7 +38,7 @@ function handleDeepLink(raw: string | undefined): void {
 function pickerText(locale: string): { ask: string; cancel: string } {
   if (locale.startsWith('ru')) return { ask: 'Какой экран показать?', cancel: 'Отмена' };
   if (locale.startsWith('en')) return { ask: 'Which screen do you want to share?', cancel: 'Cancel' };
-  return { ask: 'Qaysi ekranni ko‘rsatasiz?', cancel: 'Bekor qilish' };
+  return { ask: 'Qaysi ekranni ulashasiz?', cancel: 'Bekor qilish' };
 }
 
 function hardenSession(): void {

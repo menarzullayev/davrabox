@@ -22,7 +22,7 @@ export const helpEn: Record<HelpKey, string> = {
   asTitle: 'SamMeet assistant',
   asClose: 'Close the assistant',
   asIntro: 'Hi! Ask a question about using SamMeet: meetings, apps, security or plans.',
-  asStored: 'Conversations are kept for 30 days to improve the FAQ; phone numbers, e-mail addresses and card numbers are masked. Do not type passwords or personal data.',
+  asStored: 'Conversations are kept for 30 days to improve the FAQ; phone numbers, email addresses and card numbers are masked. Do not type passwords or personal data.',
   asPrivacyLink: 'Details',
   asModeFaq: 'Right now I answer from the frequently asked questions only.',
   asInputLabel: 'Your question',

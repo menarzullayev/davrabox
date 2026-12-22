@@ -5,7 +5,7 @@ export const profileRu: Record<ProfileKey, string> = {
   shProfile: 'Профиль',
   pfVisibility: 'Участники встреч (и гости) видят ваше имя и фото. Сотрудники вашей организации видят также должность и отдел. Email и телефон видят только администраторы организации.',
   pfPrivacyLink: 'Политика конфиденциальности',
-  pfManagedName: 'Имя и email берутся из вашей учётной записи для входа.',
+  pfManagedName: 'Имя и email берутся из вашего аккаунта для входа.',
   pfPhoto: 'Фото',
   pfPhotoChange: 'Изменить фото',
   pfPhotoRemove: 'Убрать фото',

@@ -213,7 +213,7 @@ describe('CSV', () => {
     expect(r.headers.get('content-disposition')).toBe(`attachment; filename="timesheet-${MONTH}.csv"`);
     expect(r.buf.subarray(0, 3).toString('hex')).toBe('efbbbf');
     const rows = parseCsv(r.text.slice(1));
-    expect(rows[0]).toEqual(['Organization', expect.any(String)]);
+    expect(rows[0]).toEqual(['Organisation', expect.any(String)]);
     expect(rows[1]).toEqual(['Month', MONTH]);
     const header = rows.find((x) => x[0] === 'Employee')!;
     expect(header.slice(2, 33)).toEqual(monthDates(MONTH).map((d) => String(Number(d.slice(8)))));

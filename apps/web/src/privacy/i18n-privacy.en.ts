@@ -15,8 +15,8 @@ export const privacyEn: Record<keyof typeof privacyUz, string> = {
   admPrivExportDone: 'Data of {name} downloaded',
   admPrivEraseTitle: 'Erase the account of {name}',
   admPrivEraseBody:
-    'The name and e-mail address are anonymised, the sign-in account is deleted, the files and recordings the person uploaded are deleted, the calendar connection is removed and their API keys are revoked. This cannot be undone.',
-  admPrivEraseType: 'To confirm, type the e-mail address of this account ({email})',
+    'The name and email address are anonymised, the sign-in account is deleted, the files and recordings the person uploaded are deleted, the calendar connection is removed and their API keys are revoked. This cannot be undone.',
+  admPrivEraseType: 'To confirm, type the email address of this account ({email})',
   admPrivEraseGo: 'Erase permanently',
   admPrivEraseDone: '{name} was erased',
   admPrivErrMismatch: 'The address you typed does not match the account',

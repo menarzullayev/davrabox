@@ -175,7 +175,7 @@ describe('holiday calendar', () => {
     const e = await mkEmp(deptX);
     const list = (await call('GET', '/holidays?year=2031', e.actor.token)).body.items as Array<{ id: string; day: string; name: string; kind: string }>;
     expect(list.map((h) => h.day.slice(5))).toEqual(['01-01', '03-08', '03-21', '05-09', '09-01', '10-01', '12-08']);
-    expect(list.find((h) => h.day === '2031-03-21')?.name).toBe("Navro'z bayrami");
+    expect(list.find((h) => h.day === '2031-03-21')?.name).toBe('Navro‘z bayrami');
     expect((await call('GET', '/holidays?year=2031', adminA.token)).body.items).toHaveLength(7); // read twice: no duplicates
     expect((await call('DELETE', `/holidays/${list[0]!.id}`, adminA.token)).status).toBe(200);
     expect((await call('GET', '/holidays?year=2031', adminA.token)).body.items).toHaveLength(6); // a deleted row does not come back

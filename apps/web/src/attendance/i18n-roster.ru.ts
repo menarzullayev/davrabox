@@ -73,7 +73,7 @@ export const rosterRu: Record<RosterKey, string> = {
   roStCancelled: 'отменено',
   roStExpired: 'срок истёк',
   roAccept: 'Принять',
-  roDecline: 'Отказать',
+  roDecline: 'Отклонить',
   roCancelSwap: 'Отменить запрос',
   roSwapApprovals: 'Обмены сменами на утверждение',
   roNoSwapApprovals: 'Обменов на утверждении нет.',

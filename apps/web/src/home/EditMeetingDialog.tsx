@@ -112,7 +112,7 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired
       title={tx(lang, 'edTitle')}
       footer={
         <>
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
+          <Button variant="secondary" disabled={busy} onClick={onClose}>
             {t(lang, 'cancel')}
           </Button>
           <Button variant="primary" type="submit" form={FORM_ID} loading={busy} data-testid="edit-save">

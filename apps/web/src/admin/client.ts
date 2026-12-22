@@ -265,7 +265,7 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn?: Fet
     // Privacy: export of one person's data (a file, like the audit export) and erasure by anonymisation.
     async exportUserData(id: string): Promise<{ blob: Blob; filename: string }> {
       const res = await raw(`/v1/admin/users/${enc(id)}/export`);
-      return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), 'davrabox-export.json') };
+      return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), 'sammeet-export.json') };
     },
     eraseUser: (id: string, confirm: string) =>
       call<{ status: 'erased'; alreadyErased: boolean }>(`/v1/admin/users/${enc(id)}`, { method: 'DELETE', body: { confirm } }),

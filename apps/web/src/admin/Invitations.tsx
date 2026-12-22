@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { FRESH, keys } from '../data/freshness';
 import { t } from '../i18n';
-import { Badge, Button, Checkbox, TextField } from '../ui';
+import { Alert, Badge, Button, Checkbox, TextField } from '../ui';
 import type { Invitation, IssuedInvitation } from './client';
 import { adminErrorKey } from './helpers';
 import { ConfirmDialog, ErrorBox, Modal, Status, tf, useAdmin } from './ui';
@@ -29,7 +29,7 @@ function LinkResult({ issued, onDone }: { issued: IssuedInvitation; onDone: () =
   return (
     <Modal title={t(lang, 'admInviteLinkReady')} onClose={onDone} escape={copied}>
       <p className="muted">{issued.invitation.email}</p>
-      <div className="warn" role="note">{t(lang, 'admInviteLinkWarn')}</div>
+      <Alert tone="warning">{t(lang, 'admInviteLinkWarn')}</Alert>
       <div className="row">
         <TextField ref={field} readOnly label={t(lang, 'admInviteLinkReady')} value={issued.link} className="code" autoComplete="off" spellCheck={false} onFocus={(e) => e.currentTarget.select()} data-testid="invite-link" />
         <Button type="button" onClick={() => void copy()}>{t(lang, 'admInviteCopy')}</Button>
@@ -72,21 +72,14 @@ function BulkResult({ issued, failed, onDone }: { issued: IssuedInvitation[]; fa
   };
   return (
     <Modal title={tf(lang, 'admInviteBulkDone', { n: issued.length })} onClose={onDone} escape={copied || issued.length === 0} wide>
-      {issued.length > 0 && <div className="warn" role="note">{t(lang, 'admInviteLinkWarn')}</div>}
+      {issued.length > 0 && <Alert tone="warning">{t(lang, 'admInviteLinkWarn')}</Alert>}
       {issued.length > 0 && (
         <textarea className="code inv-bulk-links" readOnly rows={Math.min(10, issued.length + 1)} value={all} aria-label={t(lang, 'admInviteLinkReady')} onFocus={(e) => e.currentTarget.select()} data-testid="invite-bulk-links" />
       )}
       {failed.length > 0 && (
-        <div className="error" role="alert">
-          <p>{t(lang, 'admInviteBulkFailed')}</p>
-          <ul>
-            {failed.map((f) => (
-              <li key={f.email}>
-                {f.email} — {f.reason}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Alert tone="danger" title={t(lang, 'admInviteBulkFailed')}>
+          {failed.map((f) => `${f.email} — ${f.reason}`).join('; ')}
+        </Alert>
       )}
       <Status text={copied ? t(lang, 'admCopied') : ''} />
       <div className="modal-actions">

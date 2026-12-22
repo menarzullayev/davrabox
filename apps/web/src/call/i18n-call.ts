@@ -17,7 +17,7 @@ export const callUz = {
   clDevFail: 'Qurilmani almashtirib bo‘lmadi. Boshqasini tanlang.',
   clInviteCode: 'Uchrashuv kodi',
   clInviteCopyLink: 'Taklif havolasini nusxalash',
-  clInviteCopied: 'Nusxa olindi',
+  clInviteCopied: 'Nusxalandi',
   clInviteFail: 'Nusxalab bo‘lmadi',
   clTimeLeft: '{time} qoldi',
   clTimeWarn: 'Sinov uchrashuvi 5 daqiqadan keyin yopiladi',

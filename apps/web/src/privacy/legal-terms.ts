@@ -20,7 +20,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Anyone can open a free personal account on the sign-up page. An organisation account is opened only by the SamMeet platform administrator; its employees are added by the organisation\'s administrators. An account of an organisation belongs to that organisation: its administrators decide who has an account, their role and the organisation\'s settings, and can see the security log and export or erase the data of their members.',
           'Keep your sign-in details to yourself. You are responsible for what happens under your account.',
-          'A personal account is free and has no time limit. Its meetings have the limits shown on the home page (up to 25 participants, up to 60 minutes each). One e-mail address can open one personal account.',
+          'A personal account is free and has no time limit. Its meetings have the limits shown on the home page (up to 25 participants, up to 60 minutes each). One email address can open one personal account.',
         ],
       },
       {
@@ -83,9 +83,9 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'accounts',
         heading: 'Аккаунты и организации',
         items: [
-          'Бесплатную личную учётную запись может открыть любой на странице регистрации. Учётную запись организации открывает только администратор платформы SamMeet, а сотрудников добавляют администраторы организации. Аккаунт организации принадлежит этой организации: её администраторы решают, у кого есть аккаунт, какая у него роль и какие настройки у организации; они видят журнал безопасности и могут выгрузить или удалить данные своих участников.',
+          'Бесплатный личный аккаунт может открыть любой на странице регистрации. Аккаунт организации открывает только администратор платформы SamMeet, а сотрудников добавляют администраторы организации. Аккаунт организации принадлежит этой организации: её администраторы решают, у кого есть аккаунт, какая у него роль и какие настройки у организации; они видят журнал безопасности и могут выгрузить или удалить данные своих участников.',
           'Не передавайте свои данные для входа. Вы отвечаете за то, что происходит под вашим аккаунтом.',
-          'Личная учётная запись бесплатна и бессрочна. Для её встреч действуют ограничения, указанные на главной странице (до 25 участников, каждая встреча до 60 минут). На один адрес электронной почты открывается одна личная учётная запись.',
+          'Личный аккаунт бесплатен и бессрочен. Для его встреч действуют ограничения, указанные на главной странице (до 25 участников, каждая встреча до 60 минут). На один адрес электронной почты открывается одна личная учётная запись.',
         ],
       },
       {

@@ -15,8 +15,8 @@ export const privacyUz = {
   admPrivExportDone: '{name} ma’lumotlari yuklab olindi',
   admPrivEraseTitle: '{name} hisobini o‘chirish',
   admPrivEraseBody:
-    'Ism va elektron pochta anonimlashtiriladi, kirish hisobi o‘chiriladi, foydalanuvchi yuklagan fayllar va yozuvlar o‘chiriladi, kalendar ulanishi uziladi va API kalitlari bekor qilinadi. Bu amalni qaytarib bo‘lmaydi.',
-  admPrivEraseType: 'Tasdiqlash uchun hisobning elektron pochta manzilini kiriting ({email})',
+    'Ism va email anonimlashtiriladi, kirish hisobi o‘chiriladi, foydalanuvchi yuklagan fayllar va yozuvlar o‘chiriladi, kalendar ulanishi uziladi va API kalitlari bekor qilinadi. Bu amalni qaytarib bo‘lmaydi.',
+  admPrivEraseType: 'Tasdiqlash uchun hisobning email manzilini kiriting ({email})',
   admPrivEraseGo: 'Butunlay o‘chirish',
   admPrivEraseDone: '{name} o‘chirildi',
   admPrivErrMismatch: 'Kiritilgan manzil hisob manziliga mos kelmadi',

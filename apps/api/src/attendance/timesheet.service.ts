@@ -55,7 +55,7 @@ export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
   en: {
     title: 'Attendance timesheet',
     sheet: 'Timesheet',
-    organization: 'Organization',
+    organization: 'Organisation',
     month: 'Month',
     generatedAt: 'Generated at',
     department: 'Department',

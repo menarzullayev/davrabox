@@ -337,7 +337,7 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
                   <p className="pf-row" key={k.id} data-testid="pf-passkey">
                     <span>{k.label || tx(lang, 'pfPasskeys')}</span>
                     <span className="pg-item__meta">{k.createdAt ? tx(lang, 'pfAdded', { when: when(k.createdAt) }) : ''}</span>
-                    <Button variant="ghost" size="sm" aria-label={`${tx(lang, 'pfPasskeyRemove')}: ${k.label ?? ''}`} onClick={() => go(`delete_credential:${k.id}`, RETURN)}>
+                    <Button variant="danger-ghost" size="sm" aria-label={`${tx(lang, 'pfPasskeyRemove')}: ${k.label ?? ''}`} onClick={() => go(`delete_credential:${k.id}`, RETURN)}>
                       {tx(lang, 'pfPasskeyRemove')}
                     </Button>
                   </p>
@@ -423,7 +423,7 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
         title={tx(lang, 'pfSessionEndAll')}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setConfirmAll(false)}>
+            <Button variant="secondary" onClick={() => setConfirmAll(false)}>
               {t(lang, 'cancel')}
             </Button>
             <Button

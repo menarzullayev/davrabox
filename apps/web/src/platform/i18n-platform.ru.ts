@@ -3,7 +3,7 @@ import type { PlatformKey } from './i18n-platform';
 
 export const platformRu: Record<PlatformKey, string> = {
   errMediaApp: 'Нет доступа к камере или микрофону. В настройках телефона откройте Приложения, SamMeet, Разрешения, включите камеру и микрофон и повторите попытку.',
-  joinLinkAsk: 'Присоединиться к встрече {code}? Вы выйдете из текущего звонка.',
+  joinLinkAsk: 'Присоединиться к встрече {code}? Вы выйдете из текущей встречи.',
   joinLinkGo: 'Присоединиться',
   joinLinkStay: 'Остаться',
 };

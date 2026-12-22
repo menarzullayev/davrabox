@@ -5,7 +5,7 @@ export const hrUz = {
   hrNoAccess: 'Davomat sizga ulanmagan. Administratorga murojaat qiling.',
   hrLoading: 'Yuklanmoqda…',
   hrError: 'Yuklab bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.',
-  hrTabCheckin: 'Belgilash',
+  hrTabCheckin: 'Davomatdan o‘tish',
   hrTabHistory: 'Mening tarixim',
   hrTabRequests: 'So‘rovlar',
   hrTabTeam: 'Jamoa',

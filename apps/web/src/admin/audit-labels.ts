@@ -31,7 +31,7 @@ const WORD: Record<Lang, Dict> = {
     deny: 'rad etildi', start: 'boshlandi', stop: 'to‘xtatildi', download: 'yuklab olindi', upload: 'yuklandi', list: 'ro‘yxat ko‘rildi',
     export: 'eksport qilindi', accept: 'qabul qilindi', test: 'tekshirildi', rotate: 'almashtirildi', rewrap: 'qayta o‘raldi',
     configure: 'sozlandi', regenerate: 'yangilandi', spotlight: 'diqqat markazi', clear: 'olib tashlandi', permissions: 'ruxsatlar',
-    participant: 'ishtirokchi', cohost: 'hamtashkilotchi', grant: 'berildi', guests: 'mehmonlar', change: 'o‘zgardi', personal: 'shaxsiy xona',
+    participant: 'ishtirokchi', cohost: 'yordamchi tashkilotchi', grant: 'berildi', guests: 'mehmonlar', change: 'o‘zgardi', personal: 'shaxsiy xona',
     time_limit: 'vaqt chegarasi', trial: 'sinov', email: 'email', verify_sent: 'tasdiqlash xati yuborildi', erasure: 'o‘chirish',
     requested: 'so‘raldi', completed: 'bajarildi', encrypt: 'shifrlash', unavailable: 'mavjud emas',
     denied: 'rad etildi', failed: 'muvaffaqiyatsiz', refused: 'rad etildi', login: 'kirdi', logout: 'chiqdi',
