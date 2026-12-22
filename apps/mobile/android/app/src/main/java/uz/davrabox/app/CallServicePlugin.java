@@ -3,6 +3,7 @@ package uz.davrabox.app;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.view.WindowManager;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -29,13 +30,25 @@ public class CallServicePlugin extends Plugin {
             ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATION_PERMISSION_REQUEST);
         }
         CallForegroundService.start(getContext());
+        keepScreenOn(true);
         call.resolve();
     }
 
     @PluginMethod
     public void stop(final PluginCall call) {
         CallForegroundService.stop(getContext());
+        keepScreenOn(false);
         call.resolve();
+    }
+
+    /** During a call the screen does not dim or lock by itself (only while the app is in front; Android drops the flag otherwise). */
+    private void keepScreenOn(final boolean on) {
+        final android.app.Activity a = getActivity();
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            if (on) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
     }
 
     @Override

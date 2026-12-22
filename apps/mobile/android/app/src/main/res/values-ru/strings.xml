@@ -3,4 +3,12 @@
     <string name="call_channel_name">Текущая встреча</string>
     <string name="call_notification_title">Идёт встреча SamMeet</string>
     <string name="call_notification_text">Микрофон и камера остаются включены. Нажмите, чтобы вернуться к встрече.</string>
+    <string name="file_saved">Сохранено в «Загрузки»: %1$s</string>
+    <string name="webview_title">Обновите Android System WebView</string>
+    <string name="webview_text">Для SamMeet нужна более новая версия Android System WebView (компонент, которым приложения показывают веб-страницы). Обновите его в Google Play и снова откройте SamMeet.</string>
+    <string name="webview_missing_text">На этом телефоне Android System WebView отключён или не установлен. Включите его или установите из Google Play, затем снова откройте SamMeet.</string>
+    <string name="webview_button">Открыть Google Play</string>
+    <string name="offline_title">Нет связи с SamMeet</string>
+    <string name="offline_text">Проверьте, что на телефоне есть интернет (мобильный или Wi-Fi), и повторите. Когда связь вернётся, приложение повторит само.</string>
+    <string name="offline_button">Повторить</string>
 </resources>

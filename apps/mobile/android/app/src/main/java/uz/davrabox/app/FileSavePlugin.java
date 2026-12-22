@@ -53,7 +53,7 @@ public class FileSavePlugin extends Plugin {
             return;
         }
         final String shown = name;
-        getActivity().runOnUiThread(() -> Toast.makeText(getContext(), shown, Toast.LENGTH_LONG).show());
+        getActivity().runOnUiThread(() -> Toast.makeText(getContext(), getContext().getString(R.string.file_saved, shown), Toast.LENGTH_LONG).show());
         call.resolve(new JSObject());
     }
 

@@ -79,5 +79,6 @@ export const chkUz = {
   chkFixAppSettings: 'Ilova sozlamalarini ochish',
   chkFixLocation: 'Joylashuvni yoqish',
   chkLocDisabled: 'Telefonda joylashuv (GPS) o‘chiq. Uni yoqing va qayta urining.',
+  chkLocApproximate: 'SamMeet’ga faqat taxminiy joylashuv berilgan. Ilova sozlamalarida «Aniq joylashuv»ni yoqing va qayta urining.',
   chkErrAccuracyM: 'Joylashuv aniqligi past (±{m} m, kerak: {max} m gacha). Ochiq joyga chiqing yoki Wi-Fi ni yoqing va qayta urining.',
 } as const;
