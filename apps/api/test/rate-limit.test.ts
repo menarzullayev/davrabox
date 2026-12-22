@@ -1,3 +1,4 @@
+import { SignJWT, errors, generateKeyPair, jwtVerify } from 'jose';
 import 'reflect-metadata';
 import { Controller, Get, Module, Post, UseGuards, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -174,6 +175,7 @@ describe('client IP resolver (one rule for every limiter)', () => {
 const slow = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const fakeVerifier = async (token: string) => {
   if (token === 'good') return { sub: 'u1', email: 'u1@t.local', name: 'U', orgSlug: 'acme', role: 'member' as const };
+  if (token === 'expired') throw new errors.JWTExpired('"exp" claim timestamp check failed', {}, 'exp', 'check_failed');
   throw new Error('bad token');
 };
 const fakePool = { query: async () => ({ rows: [{ org_id: 'o1', user_id: 'u1', role: 'member', disabled: false }] }) };
@@ -245,6 +247,23 @@ describe('failed authentication from one address is throttled before token verif
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
     expect((await get(ctx.base, '/private', { 'x-forwarded-for': '192.0.2.51', authorization: 'Bearer good' })).status).toBe(200);
+  });
+});
+
+describe('expired tokens of colleagues behind one address', () => {
+  let ctx: { app: INestApplication; base: string };
+  beforeAll(async () => { ctx = await start({ RATE_LIMIT_AUTH_FAIL_MAX: '4', RATE_LIMIT_IP_PER_MINUTE: '1000', SIGNUP_TRUSTED_PROXY_HOPS: '1' }); });
+  afterAll(async () => { await ctx.app.close(); });
+  it('are refused but never shut the office out', async () => {
+    const ip = { 'x-forwarded-for': '192.0.2.60' };
+    for (let i = 0; i < 12; i++) expect((await get(ctx.base, '/private', { ...ip, authorization: 'Bearer expired' })).status).toBe(401);
+    expect((await get(ctx.base, '/private', { ...ip, authorization: 'Bearer good' })).status).toBe(200);
+  });
+  it('a forged token that also claims to be expired is reported as forged, not as expired', async () => {
+    const [ours, theirs] = await Promise.all([generateKeyPair('RS256'), generateKeyPair('RS256')]);
+    const old = (key: CryptoKey) => new SignJWT({}).setProtectedHeader({ alg: 'RS256' }).setExpirationTime(1).sign(key);
+    await expect(jwtVerify(await old(ours.privateKey), ours.publicKey)).rejects.toMatchObject({ code: 'ERR_JWT_EXPIRED' });
+    await expect(jwtVerify(await old(theirs.privateKey), ours.publicKey)).rejects.toMatchObject({ code: 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED' });
   });
 });
 

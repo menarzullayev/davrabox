@@ -43,7 +43,7 @@ class Settings:
     # True when the device sends mirrored (selfie-preview) frames. left/right always mean the person's own directions; this tells
     # the service which way the picture is flipped. The web capture sends unmirrored frames (default False).
     mirror: bool = False
-    threads: int = 2
+    threads: int = 1  # per check; with two checks at a time on two cores, 1 gives 12.8 checks/s and 2 only 8 (docs/capacity.md)
     max_concurrency: int = 2
     max_pixels: int = 40_000_000
 
@@ -64,6 +64,6 @@ class Settings:
             identify_margin=_f("FACE_IDENTIFY_MARGIN", 0.08),
             max_identify_body_bytes=int(os.environ.get("FACE_MAX_IDENTIFY_BODY_BYTES", 48 * 1024 * 1024)),
             mirror=os.environ.get("FACE_MIRROR", "") in ("1", "true"),
-            threads=int(os.environ.get("FACE_THREADS", 2)),
+            threads=int(os.environ.get("FACE_THREADS", 1)),
             max_concurrency=int(os.environ.get("FACE_MAX_CONCURRENCY", 2)),
         )
