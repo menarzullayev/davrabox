@@ -22,14 +22,14 @@ const manager: HrAccess = { ...none, isManager: true, managedDepartments: [{ id:
 const admin: HrAccess = { ...none, isAdmin: true };
 
 const checkinClient = (): CheckinClient => ({ me: vi.fn(async () => ({ isEmployee: false as const })), challenge: vi.fn(), checkin: vi.fn() }) as unknown as CheckinClient;
-const req = (o: Partial<HrRequest> = {}): HrRequest => ({ id: 'r1', type: 'correction', correctionKind: 'out', absenceName: null, from: '2026-12-15T13:00:00Z', to: '2026-12-15T13:00:00Z', reason: 'forgot', state: 'pending', note: null, employee: { id: 'e1', name: 'Dilnoza' }, mine: false, canDecide: true, ...o });
+const req = (o: Partial<HrRequest> = {}): HrRequest => ({ id: 'r1', type: 'correction', absenceName: null, from: '2026-12-15T13:00:00Z', to: '2026-12-15T13:00:00Z', reason: 'forgot', state: 'pending', note: null, employee: { id: 'e1', name: 'Dilnoza' }, mine: false, canDecide: true, ...o });
 const annualType = { typeId: 'a2', name: 'Annual', unit: 'calendar' as const, accrual: 'monthly' as const, quotaDays: 21, carryOverCap: 0 };
-const counts = { expected: 5, present: 3, late: 1, absent: 1, onAbsence: 1, remote: 0, unclosed: 0 };
+const counts = { expected: 5, present: 3, late: 1, absent: 1, onAbsence: 1, remote: 0 };
 const today: TodayView = {
   date: '2026-12-16',
   totals: counts,
   departments: [{ ...counts, departmentId: 'd1', name: 'Sales' }],
-  lists: { present: [], late: [{ employeeId: 'e2', name: 'Bobur', departmentId: 'd1', firstIn: '2026-12-16T04:45:00Z', lateMinutes: 35 }], absent: [{ employeeId: 'e3', name: 'Anvar', departmentId: 'd1', firstIn: null, lateMinutes: 0 }], remote: [], unclosed: [] },
+  lists: { present: [], late: [{ employeeId: 'e2', name: 'Bobur', departmentId: 'd1', firstIn: '2026-12-16T04:45:00Z', lateMinutes: 35 }], absent: [{ employeeId: 'e3', name: 'Anvar', departmentId: 'd1', firstIn: null, lateMinutes: 0 }], remote: [], notArrived: [] },
 };
 function hrClient(o: Partial<Record<keyof HrClient, unknown>> = {}): HrClient {
   return {
@@ -37,8 +37,8 @@ function hrClient(o: Partial<Record<keyof HrClient, unknown>> = {}): HrClient {
     history: vi.fn(async (month: string) => ({
       month,
       days: [
-        { date: `${month}-01`, state: 'late', firstIn: '2026-12-01T04:40:00Z', lastOut: '2026-12-01T13:00:00Z', workedMinutes: 500, lateMinutes: 30, corrected: true, absence: null, requests: [] },
-        { date: `${month}-02`, state: 'unclosed', firstIn: '2026-12-02T04:00:00Z', lastOut: null, workedMinutes: 0, lateMinutes: 0, corrected: false, absence: null, requests: [{ id: 'r9', type: 'correction', state: 'pending' }] },
+        { date: `${month}-01`, state: 'late', firstIn: '2026-12-01T04:40:00Z', lateMinutes: 30, corrected: true, absence: null, requests: [] },
+        { date: `${month}-02`, state: 'present', firstIn: '2026-12-02T04:00:00Z', lateMinutes: 0, corrected: false, absence: null, requests: [{ id: 'r9', type: 'correction', state: 'pending' }] },
       ],
     })),
     absenceTypes: vi.fn(async () => ({ items: [{ id: 'a1', name: 'Sick', paid: true }, { id: 'a2', name: 'Annual', paid: true, tracksBalance: true, unit: 'calendar' as const }] })),
@@ -122,7 +122,7 @@ describe('history', () => {
     fireEvent.click(nav('history'));
     const rows = await screen.findAllByTestId('hr-day');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getByText('unclosed')).toBeTruthy();
+    expect(within(rows[0]!).getByText('present')).toBeTruthy();
     expect(within(rows[0]!).getByText(/correction: pending/)).toBeTruthy();
     expect(within(rows[1]!).getByText('late')).toBeTruthy();
     expect(within(rows[1]!).getByText('corrected')).toBeTruthy();
@@ -132,8 +132,8 @@ describe('history', () => {
     const pending: Array<() => void> = [];
     const history = vi.fn((month: string) => new Promise((res) => {
       const days = month === '2026-11'
-        ? [{ date: '2026-11-03', state: 'present', firstIn: null, lastOut: null, workedMinutes: 0, lateMinutes: 0, corrected: false, absence: null, requests: [] }]
-        : [1, 2].map((d) => ({ date: `${month}-0${d}`, state: 'present', firstIn: null, lastOut: null, workedMinutes: 0, lateMinutes: 0, corrected: false, absence: null, requests: [] }));
+        ? [{ date: '2026-11-03', state: 'present', firstIn: null, lateMinutes: 0, corrected: false, absence: null, requests: [] }]
+        : [1, 2].map((d) => ({ date: `${month}-0${d}`, state: 'present', firstIn: null, lateMinutes: 0, corrected: false, absence: null, requests: [] }));
       pending.push(() => res({ month, days }));
     }));
     render(<HistoryView client={hrClient({ history })} lang="en" />);
@@ -242,7 +242,7 @@ describe('leave balances', () => {
     expect(screen.queryByTestId('bal-over')).toBeNull();
   });
   it('the manager sees the same warning on a pending absence request, and the team balances with a history', async () => {
-    const pending = req({ type: 'absence', correctionKind: null, absenceName: 'Annual', balance: { typeId: 'a2', unit: 'calendar', days: 5, balance: 1.75, over: 3.25 } });
+    const pending = req({ type: 'absence', absenceName: 'Annual', balance: { typeId: 'a2', unit: 'calendar', days: 5, balance: 1.75, over: 3.25 } });
     const hr = hrClient({ requests: vi.fn(async () => ({ items: [pending] })) });
     show(manager, hr);
     fireEvent.click(nav('team'));
@@ -315,14 +315,14 @@ describe('team and dashboard', () => {
   });
 });
 
-describe('unclosed-day notices', () => {
+describe('notices', () => {
   it('shows the notice to an employee and marks it read when dismissed', async () => {
-    const hr = hrClient({ notices: vi.fn(async () => ({ items: [{ id: 'n1', kind: 'unclosed', day: '2026-12-15' }] })) });
+    const hr = hrClient({ notices: vi.fn(async () => ({ items: [{ id: 'n1', kind: 'roster_change', day: '2026-12-15' }] })) });
     show(employee, hr);
-    expect(await screen.findByText(/On Dec 15, 2026 you checked in but not out/)).toBeTruthy();
+    expect(await screen.findByText(/Your shift roster was changed/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(hr.readNotice).toHaveBeenCalledWith('n1'));
-    expect(screen.queryByText(/On Dec 15, 2026/)).toBeNull();
+    expect(screen.queryByText(/Your shift roster was changed/)).toBeNull();
   });
 });
 

@@ -127,15 +127,15 @@ beforeAll(async () => {
     emp2 = (await c.query('INSERT INTO attendance_employees (org_id, user_id) VALUES ($1, $2) RETURNING id', [adminA.orgId, user2])).rows[0].id as string;
 
     const checkin = (emp: string, kind: 'in' | 'out', when: Date) => c.query('INSERT INTO attendance_checkins (org_id, employee_id, kind, at) VALUES ($1, $2, $3, $4)', [adminA.orgId, emp, kind, when]);
-    // Mon 2 March: 08:55-18:30 -> on time, 20 min overtime, 515 min worked (lunch excluded).
+    // Mon 2 March: 08:55-18:30 -> on time; the departure (recorded before 2026-12-23) is ignored.
     await checkin(emp1, 'in', at('2026-03-02', '08:55'));
     await checkin(emp1, 'out', at('2026-03-02', '18:30'));
-    // Tue 3 March: 09:20-17:00 -> late by 10 min, 400 min worked.
+    // Tue 3 March: 09:20-17:00 -> late by 10 min.
     await checkin(emp1, 'in', at('2026-03-03', '09:20'));
     await checkin(emp1, 'out', at('2026-03-03', '17:00'));
-    // Wed 4 March: arrival only -> unclosed.
+    // Wed 4 March: arrival only -> present.
     await checkin(emp1, 'in', at('2026-03-04', '09:00'));
-    // Employee 2 on Mon 2 March: 09:00-17:00 with no schedule -> unscheduled ("-"), 480 min worked.
+    // Employee 2 on Mon 2 March: came, with no schedule -> present, no hours.
     await checkin(emp2, 'in', at('2026-03-02', '09:00'));
     await checkin(emp2, 'out', at('2026-03-02', '17:00'));
 
@@ -217,7 +217,7 @@ describe('CSV', () => {
     expect(rows[1]).toEqual(['Month', MONTH]);
     const header = rows.find((x) => x[0] === 'Employee')!;
     expect(header.slice(2, 33)).toEqual(monthDates(MONTH).map((d) => String(Number(d.slice(8)))));
-    expect(header.slice(33)).toEqual(['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours', 'Planned hours', 'Night hours', 'Holiday hours', 'Leave days']);
+    expect(header.slice(33)).toEqual(['Days at work', 'Late minutes', 'Absent days', 'Leave days', 'Work hours', 'Planned hours', 'Night hours', 'Holiday hours']);
 
     const e1 = rows.find((x) => x[0] === 'Test, Alisher')!;
     const cells = e1.slice(2, 33);
@@ -225,24 +225,24 @@ describe('CSV', () => {
     expect(cells[0]).toBe('-'); // Sunday
     expect(cells[1]).toBe('P'); // 2 March on time
     expect(cells[2]).toBe('L'); // 3 March late
-    expect(cells[3]).toBe('U'); // 4 March no check-out
+    expect(cells[3]).toBe('P'); // 4 March
     expect(cells[4]).toBe('A'); // 5 March, nothing recorded
     expect(cells[5]).toBe('SIC'); // 6 March approved sick leave
     expect(cells[6]).toBe('-'); // Saturday
     expect(cells[8]).toBe('A'); // 9 March: pending absence does not count
     // 22 weekdays - 3 with events - 1 approved absence = 18 absent days. Planned: 22 weekdays x 8 h (9-18 minus 1 h lunch) = 176 h.
     // No night or holiday hours; one leave day (6 March).
-    expect(e1.slice(33)).toEqual(['15.25', '10', '18', '0.33', '176', '0', '0', '1']);
+    expect(e1.slice(33)).toEqual(['3', '10', '18', '1', '24', '176', '0', '0']);
   });
 
-  it('escapes formula-like names and counts worked hours for an unscheduled employee', async () => {
+  it('escapes formula-like names and counts the days of an unscheduled employee', async () => {
     const rows = parseCsv((await get(`?month=${MONTH}&format=csv`, adminA.token)).text.slice(1));
     const e2 = rows.find((x) => x[0] === guardText('=HYPERLINK("a,b")'))!;
     expect(e2).toBeDefined();
     expect(e2[0]).toBe(`'=HYPERLINK("a,b")`);
-    expect(new Set(e2.slice(2, 33))).toEqual(new Set(['-']));
-    // No schedule at all: the 8 worked hours on 2 March are unscheduled work, neither holiday hours nor overtime.
-    expect(e2.slice(33)).toEqual(['8', '0', '0', '0', '0', '0', '0', '0']);
+    expect(new Set(e2.slice(2, 33))).toEqual(new Set(['-', 'P']));
+    // No schedule at all: 2 March is a day at work, but there are no scheduled hours to count.
+    expect(e2.slice(33)).toEqual(['1', '0', '0', '0', '0', '0', '0', '0']);
     expect(guardText('-')).toBe('-');
     expect(guardText('+1')).toBe(`'+1`);
     expect(guardText('@a')).toBe(`'@a`);
@@ -268,7 +268,7 @@ describe('language of the file (lang=uz|en|ru)', () => {
     expect(uz[1]).toEqual(['Oy', MONTH]);
     const uzHead = uz.find((x) => x[0] === 'Xodim')!;
     expect(uzHead[1]).toBe('Bo‘lim');
-    expect(uzHead.slice(33)).toEqual(['Ishlangan soat', 'Kechikish (daq.)', 'Kelmagan kunlar', 'Qo‘shimcha soat', 'Reja soat', 'Tungi soat', 'Bayram soat', 'Ta’til kunlari']);
+    expect(uzHead.slice(33)).toEqual(['Kelgan kunlar', 'Kechikish (daq.)', 'Kelmagan kunlar', 'Sababli kunlar', 'Ish soati', 'Reja soat', 'Tungi soat', 'Bayram soat']);
     const ru = parseCsv((await get(`?month=${MONTH}&format=csv&lang=ru`, adminA.token)).text.slice(1));
     expect(ru.find((x) => x[0] === 'Сотрудник')![1]).toBe('Отдел');
     const en = parseCsv((await get(`?month=${MONTH}&format=csv&lang=en`, adminA.token)).text.slice(1));
@@ -299,7 +299,7 @@ describe('language of the file (lang=uz|en|ru)', () => {
     expect(sheet.month).toBe(MONTH);
     expect(sheet.days).toHaveLength(31);
     const e1 = sheet.rows.find((x: { employee: string }) => x.employee === 'Test, Alisher');
-    expect(e1.cells.slice(0, 6)).toEqual(['-', 'P', 'L', 'U', 'A', 'SIC']);
+    expect(e1.cells.slice(0, 6)).toEqual(['-', 'P', 'L', 'P', 'A', 'SIC']);
     expect(e1.absentDays).toBe(18);
     expect(sheet.departments).toEqual(expect.arrayContaining([{ id: deptId, name: `Sales-${sfx}` }]));
     const dept = JSON.parse((await get(`?month=${MONTH}&format=json&departmentId=${deptId}`, adminA.token)).text);
@@ -335,26 +335,26 @@ describe('XLSX', () => {
     expect(ws.getCell(r1, 3 + 1).value).toBe('P'); // day 2
     expect(ws.getCell(r1, 3 + 2).value).toBe('L'); // day 3
     expect(ws.getCell(r1, 3 + 5).value).toBe('SIC'); // day 6
-    expect(ws.getCell(r1, 34).value).toBe(15.25);
+    expect(ws.getCell(r1, 34).value).toBe(3);
     expect(ws.getCell(r1, 35).value).toBe(10);
     expect(ws.getCell(r1, 36).value).toBe(18);
-    expect(ws.getCell(r1, 37).value).toBe(0.33);
-    expect(ws.getCell(r1, 38).value).toBe(176); // planned
-    expect(ws.getCell(r1, 39).value).toBe(0); // night
-    expect(ws.getCell(r1, 40).value).toBe(0); // holiday
-    expect(ws.getCell(r1, 41).value).toBe(1); // leave days
+    expect(ws.getCell(r1, 37).value).toBe(1);
+    expect(ws.getCell(r1, 38).value).toBe(24); // work hours
+    expect(ws.getCell(r1, 39).value).toBe(176); // planned
+    expect(ws.getCell(r1, 40).value).toBe(0); // night
+    expect(ws.getCell(r1, 41).value).toBe(0); // holiday
     const r2 = find(`'=HYPERLINK("a,b")`);
     expect(r2).toBeGreaterThan(0);
     expect(ws.getCell(r2, 1).type).not.toBe(ExcelJS.ValueType.Formula);
-    expect(ws.getCell(r2, 34).value).toBe(8);
-    expect(ws.getCell(r2, 40).value).toBe(0); // no schedule: not holiday hours
+    expect(ws.getCell(r2, 34).value).toBe(1);
+    expect(ws.getCell(r2, 38).value).toBe(0); // no schedule: no hours
     const r3 = find('Night Worker');
     expect(r3).toBeGreaterThan(0);
-    expect(ws.getCell(r3, 34).value).toBe(12.58);
-    expect(ws.getCell(r3, 37).value).toBe(0.5);
+    expect(ws.getCell(r3, 34).value).toBe(2);
     expect(ws.getCell(r3, 38).value).toBe(12);
-    expect(ws.getCell(r3, 39).value).toBe(8);
-    expect(ws.getCell(r3, 40).value).toBe(4.08);
+    expect(ws.getCell(r3, 39).value).toBe(12);
+    expect(ws.getCell(r3, 40).value).toBe(8);
+    expect(ws.getCell(r3, 41).value).toBe(4);
   });
 });
 
@@ -418,10 +418,10 @@ describe('PDF', () => {
     expect(all).toContain(`Department: Sales-${sfx}`);
     expect(all).toContain('Test, Alisher');
     expect(all).toContain('Month: 2026-03');
-    // The same numbers as the CSV row: 15.25 worked hours, 10 late minutes, 18 absent days, 0.33 overtime hours.
-    expect(all).toContain('15.25');
-    expect(all).toContain('0.33');
-    // Day codes: P (2 March), L (3 March), U (4 March), SIC (6 March, approved sick leave).
+    // The same numbers as the CSV row: 24 work hours, 176 planned hours.
+    expect(all).toContain('24');
+    expect(all).toContain('176');
+    // Day codes: P (2 March), L (3 March), SIC (6 March, approved sick leave).
     expect(all).toContain('SIC');
     expect(all).toContain('Page 1 of 1');
     expect(all).toContain('Planned');
@@ -465,15 +465,15 @@ describe('audit', () => {
 });
 
 describe('approved corrections', () => {
-  it('count like check-ins: the unclosed 4 March becomes present after an approved check-out correction', async () => {
-    const out = new Date('2026-03-04T13:00:00Z'); // 18:00 in Tashkent
+  it('count like check-ins: the absent 5 March becomes present after an approved correction', async () => {
+    const came = new Date('2026-03-05T04:00:00Z'); // 09:00 in Tashkent
     const req = await owner.query(
-      "INSERT INTO attendance_requests (org_id, employee_id, type, correction_kind, from_at, to_at, state) VALUES ($1, $2, 'correction', 'out', $3, $3, 'approved') RETURNING id",
-      [adminA.orgId, emp1, out],
+      "INSERT INTO attendance_requests (org_id, employee_id, type, correction_kind, from_at, to_at, state) VALUES ($1, $2, 'correction', 'in', $3, $3, 'approved') RETURNING id",
+      [adminA.orgId, emp1, came],
     );
-    await owner.query('INSERT INTO attendance_corrections (org_id, request_id, employee_id, kind, at, decided_by) VALUES ($1, $2, $3, $4, $5, $6)', [adminA.orgId, req.rows[0].id, emp1, 'out', out, adminA.userId]);
+    await owner.query('INSERT INTO attendance_corrections (org_id, request_id, employee_id, kind, at, decided_by) VALUES ($1, $2, $3, $4, $5, $6)', [adminA.orgId, req.rows[0].id, emp1, 'in', came, adminA.userId]);
     const rows = parseCsv((await get(`?month=${MONTH}&format=csv`, adminA.token)).text.slice(1));
-    expect(rows.find((x) => x[0] === 'Test, Alisher')!.slice(2, 33)[3]).toBe('P');
+    expect(rows.find((x) => x[0] === 'Test, Alisher')!.slice(2, 33)[4]).toBe('P');
   });
 });
 

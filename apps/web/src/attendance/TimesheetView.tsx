@@ -6,8 +6,10 @@ import type { HrClient, TimesheetFile, TimesheetRow } from './hrApi';
 import { fill, Loading, thisMonth, useLoad } from './HrViews';
 import './attendance.css';
 
-const CODE_CLASS: Record<string, string> = { '': '', P: 'ts-P', L: 'ts-L', E: 'ts-E', A: 'ts-A', U: 'ts-U', '-': 'ts-off' };
+const CODE_CLASS: Record<string, string> = { '': '', P: 'ts-P', L: 'ts-L', A: 'ts-A', '-': 'ts-off' };
 const codeClass = (c: string) => CODE_CLASS[c] ?? 'ts-leave';
+/** What the letters mean, in the colours of the grid, above it. 'ABC' stands for the three-letter code of an absence type. */
+const LEGEND = [['P', 'tsCodeP'], ['L', 'tsCodeL'], ['A', 'tsCodeA'], ['ABC', 'tsCodeLeave'], ['-', 'tsCodeOff']] as const;
 /** Saturday or Sunday of day `d` of `month` ("2026-12"): the grid shades those columns so the weeks read at a glance. */
 export function isWeekend(month: string, d: number): boolean {
   const [y, m] = month.split('-').map(Number);
@@ -65,6 +67,13 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
       {sheet && sheet.rows.length === 0 && <p className="muted">{t(lang, 'tsEmpty')}</p>}
       {sheet && sheet.rows.length > 0 && (
         <>
+          <ul className="ts-legend" aria-label={t(lang, 'tsLegendTitle')}>
+            {LEGEND.map(([code, k]) => (
+              <li key={k}>
+                <b className={codeClass(code)}>{code}</b> {t(lang, k)}
+              </li>
+            ))}
+          </ul>
           <div className="hr-scroll ts-scroll" role="region" aria-label={fill(t(lang, 'tsCaption'), { month: sheet.month })} tabIndex={0}>
             <table className="ts-grid" data-testid="ts-grid">
               <caption className="dx-sr-only">{fill(t(lang, 'tsCaption'), { month: sheet.month })}</caption>
@@ -74,11 +83,11 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
                   {sheet.days.map((d) => (
                     <th key={d} scope="col" className={isWeekend(sheet.month, d) ? 'ts-we' : undefined}>{d}</th>
                   ))}
-                  <th scope="col">{t(lang, 'tsColWorked')}</th>
+                  <th scope="col">{t(lang, 'tsColDays')}</th>
                   <th scope="col">{t(lang, 'tsColLate')}</th>
                   <th scope="col">{t(lang, 'tsColAbsent')}</th>
-                  <th scope="col">{t(lang, 'tsColOvertime')}</th>
                   <th scope="col">{t(lang, 'tsColLeave')}</th>
+                  <th scope="col">{t(lang, 'tsColWorked')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -88,7 +97,6 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
               </tbody>
             </table>
           </div>
-          <p className="ts-legend">{t(lang, 'tsLegend')}</p>
         </>
       )}
     </section>
@@ -105,11 +113,11 @@ function GridRow({ r }: { r: TimesheetRow }) {
       {r.cells.map((c, i) => (
         <td key={i} className={codeClass(c)}>{c}</td>
       ))}
-      <td>{r.workedHours}</td>
+      <td>{r.workedDays}</td>
       <td>{r.lateMinutes}</td>
       <td>{r.absentDays}</td>
-      <td>{r.overtimeHours}</td>
       <td>{r.leaveDays}</td>
+      <td>{r.workedHours}</td>
     </tr>
   );
 }

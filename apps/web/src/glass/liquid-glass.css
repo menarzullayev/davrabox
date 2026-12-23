@@ -144,7 +144,7 @@
 :root[data-style='liquid-glass'] .dx-switch__input:checked { background: var(--accent); box-shadow: none; }
 :root[data-style='liquid-glass'] .dx-switch__input:checked::after { transform: translateX(1rem); }
 /* Round check boxes. */
-:root[data-style='liquid-glass'] .dx-check__input { border-radius: 50%; }
+:root[data-style='liquid-glass'] .dx-check__input { border-radius: 0.3rem; }
 
 /* Tabs: an iOS segmented control (a capsule with a raised pill under the chosen tab). */
 :root[data-style='liquid-glass'] .dx-tablist {
@@ -206,7 +206,8 @@
 :root[data-style='liquid-glass'] :is(.adm, .ln-page) { background: transparent; }
 :root[data-style='liquid-glass'] .adm-nav button { border-radius: var(--radius-pill); }
 :root[data-style='liquid-glass'] .adm-nav button[aria-current='page'],
-:root[data-style='liquid-glass'] .adm-nav button[aria-selected='true'] { background: var(--glass-sheen), var(--glass-regular); box-shadow: var(--glass-rim); color: var(--text); }
+:root[data-style='liquid-glass'] .adm-nav button[aria-selected='true'],
+:root[data-style='liquid-glass'] .adm-nav .dx-btn[data-variant][data-active]:not(.dv-ctl) { background: var(--accent-soft); border-color: transparent; box-shadow: none; color: var(--accent); }
 
 /* ---- motion: springs ------------------------------------------------------------------------------------------ */
 @media (prefers-reduced-motion: no-preference) {

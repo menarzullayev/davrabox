@@ -6,7 +6,7 @@ import type { CheckinRecord, HrClient, RecordsPage } from './hrApi';
 import { day, Loading, thisMonth, time } from './HrViews';
 import './attendance.css';
 
-/** The check-in log: every arrival and departure of the people this person looks after, with the photo taken at that moment. */
+/** The check-in log: every arrival of the people this person looks after, with the photo taken at that moment. */
 export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) {
   const [month, setMonth] = useState(thisMonth());
   const [employeeId, setEmployeeId] = useState('');
@@ -63,7 +63,7 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
           <table className="data hr-recs">
             <thead>
               <tr>
-                {(['hrColDate', 'hrRecTime', 'hrRecEmployee', 'hrRecKind', 'hrRecPlace', 'hrRecPhoto'] as const).map((k) => (
+                {(['hrColDate', 'hrRecTime', 'hrRecEmployee', 'hrColStatus', 'hrRecPlace', 'hrRecPhoto'] as const).map((k) => (
                   <th key={k} scope="col">{t(lang, k)}</th>
                 ))}
               </tr>
@@ -75,8 +75,7 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
                   <td className="hr-recs__time">{time(r.at, lang)}</td>
                   <th scope="row">{r.name}</th>
                   <td className="hr-recs__kind">
-                    {t(lang, r.kind === 'in' ? 'chkKindIn' : 'chkKindOut')}
-                    {r.scheduleStatus && STATUS[r.scheduleStatus] && <Badge tone={r.scheduleStatus === 'on_time' ? 'success' : r.scheduleStatus === 'late' || r.scheduleStatus === 'early' ? 'warning' : 'neutral'}>{t(lang, STATUS[r.scheduleStatus]!)}</Badge>}
+                    {r.scheduleStatus && STATUS[r.scheduleStatus] && <Badge tone={r.scheduleStatus === 'on_time' ? 'success' : r.scheduleStatus === 'late' ? 'warning' : 'neutral'}>{t(lang, STATUS[r.scheduleStatus]!)}</Badge>}
                   </td>
                   <td className="hr-recs__place">{placeText(r, lang)}</td>
                   <td className="hr-recs__photo">
@@ -139,7 +138,7 @@ function RecordPhoto({ r, client, lang }: { r: CheckinRecord; client: HrClient; 
       <figcaption>
         <strong>{r.name}</strong>
         <span>
-          {t(lang, r.kind === 'in' ? 'chkKindIn' : 'chkKindOut')}: {day(r.at, lang)}, {time(r.at, lang)}
+          {t(lang, 'chkKindIn')}: {day(r.at, lang)}, {time(r.at, lang)}
         </span>
         <span className="muted">{placeText(r, lang)}</span>
       </figcaption>

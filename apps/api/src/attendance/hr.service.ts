@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
-import { employedOn, localDayRange, localTime, type DayEvent, type DayState, type ScheduleDef } from './schedule.js';
+import { employedOn, localDayRange, localTime, type DayEvent } from './schedule.js';
 import { planDayStatus, type PlanCtx } from './shifts.js';
 import { loadPlans } from './shifts.store.js';
 import { deductForApproval, pendingWarnings } from './balances.store.js';
@@ -13,8 +13,8 @@ const refuse = (status: number, code: string) => new AttendanceError(status, cod
 const DAY_MS = 86_400_000;
 export const MAX_PENDING_REQUESTS = 50;
 const LIST_CAP = 500;
-
-const toDef = (r: Row | undefined): ScheduleDef | null => (r ? { weekly: r.weekly, lunchStart: r.lunch_start, lunchEnd: r.lunch_end, graceMinutes: r.grace_minutes } : null);
+/** Requests (alias r) without the corrections of a departure that people sent before 2026-12-23: departures are not recorded any more. */
+const ARRIVALS_ONLY = "r.correction_kind IS DISTINCT FROM 'out'";
 
 export interface EmpRef {
   id: string;
@@ -31,7 +31,6 @@ const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''),
 
 export interface DayData {
   events: Array<DayEvent & { outside: boolean; corrected: boolean; zoneId: string | null; /** "kiosk:<id>" for a kiosk check-in. */ device?: string | null }>;
-  sched: { own: ScheduleDef | null; department: ScheduleDef | null };
   absences: Array<{ from: Date; to: Date; typeName: string | null; paid: boolean | null }>;
   requests: Array<{ id: string; type: string; state: string; from: Date; to: Date }>;
   /** The day plan of a local date (override > pattern > weekly, holidays applied) with its previous day, for planDayStatus. */
@@ -43,7 +42,7 @@ export const nextDate = (d: string): string => new Date(new Date(`${d}T00:00:00Z
 
 /**
  * Everything the day summaries of some employees need for the local dates [fromDate, toDate): check-ins plus applied corrections,
- * the schedules, approved absences and requests. The one reader shared by history, today and the unclosed-day job.
+ * the schedules, approved absences and requests. The one reader shared by history and today.
  */
 export async function loadEmployeeDays(c: PoolClient, emps: EmpRef[], fromDate: string, toDate: string): Promise<Map<string, DayData>> {
   const out = new Map<string, DayData>();
@@ -51,33 +50,28 @@ export async function loadEmployeeDays(c: PoolClient, emps: EmpRef[], fromDate: 
   const ids = emps.map((e) => e.id);
   const from = localDayRange(fromDate).from;
   const to = localDayRange(toDate).from;
-  const eventsTo = localDayRange(nextDate(toDate)).from; // a night shift's departure falls on the next date
+  const eventsTo = localDayRange(nextDate(toDate)).from; // a late arrival to a night shift can fall on the next date
   const book = await loadPlans(c, emps, fromDate, toDate);
-  const [ev, cor, sch, dsch, abs, req] = await Promise.all([
-    c.query("SELECT employee_id, kind, at, outside_zone, zone_id, device FROM attendance_checkins WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3 AND status <> 'rejected'", [ids, from, eventsTo]),
-    c.query('SELECT employee_id, kind, at FROM attendance_corrections WHERE employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3', [ids, from, eventsTo]),
-    c.query('SELECT * FROM attendance_schedules'),
-    c.query('SELECT department_id, schedule_id FROM attendance_department_schedules'),
+  const [ev, cor, abs, req] = await Promise.all([
+    c.query("SELECT employee_id, at, outside_zone, zone_id, device FROM attendance_checkins WHERE kind = 'in' AND employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3 AND status <> 'rejected'", [ids, from, eventsTo]),
+    c.query("SELECT employee_id, at FROM attendance_corrections WHERE kind = 'in' AND employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3", [ids, from, eventsTo]),
     c.query(
       `SELECT r.employee_id, r.from_at, r.to_at, t.name, t.paid FROM attendance_requests r LEFT JOIN attendance_absence_types t ON t.id = r.absence_type_id
         WHERE r.type = 'absence' AND r.state = 'approved' AND r.employee_id = ANY($1::uuid[]) AND r.from_at < $3 AND r.to_at >= $2`,
       [ids, from, to],
     ),
-    c.query('SELECT id, employee_id, type, state, from_at, to_at FROM attendance_requests WHERE employee_id = ANY($1::uuid[]) AND from_at < $3 AND to_at >= $2 ORDER BY created_at', [ids, from, to]),
+    c.query(`SELECT id, employee_id, type, state, from_at, to_at FROM attendance_requests r WHERE employee_id = ANY($1::uuid[]) AND from_at < $3 AND to_at >= $2 AND ${ARRIVALS_ONLY} ORDER BY created_at`, [ids, from, to]),
   ]);
-  const defs = new Map<string, ScheduleDef | null>(sch.rows.map((r: Row) => [r.id as string, toDef(r)]));
-  const deptSched = new Map<string, string>(dsch.rows.map((r: Row) => [r.department_id as string, r.schedule_id as string]));
   for (const e of emps) {
     out.set(e.id, {
       events: [],
-      sched: { own: e.scheduleId ? (defs.get(e.scheduleId) ?? null) : null, department: e.departmentId && deptSched.has(e.departmentId) ? (defs.get(deptSched.get(e.departmentId)!) ?? null) : null },
       absences: [],
       requests: [],
       ctx: (date) => book.ctx(e.id, date),
     });
   }
-  for (const r of ev.rows as Row[]) out.get(r.employee_id)?.events.push({ kind: r.kind, at: r.at, outside: r.outside_zone, corrected: false, zoneId: r.zone_id, device: r.device ?? null });
-  for (const r of cor.rows as Row[]) out.get(r.employee_id)?.events.push({ kind: r.kind, at: r.at, outside: false, corrected: true, zoneId: null });
+  for (const r of ev.rows as Row[]) out.get(r.employee_id)?.events.push({ at: r.at, outside: r.outside_zone, corrected: false, zoneId: r.zone_id, device: r.device ?? null });
+  for (const r of cor.rows as Row[]) out.get(r.employee_id)?.events.push({ at: r.at, outside: false, corrected: true, zoneId: null });
   for (const r of abs.rows as Row[]) out.get(r.employee_id)?.absences.push({ from: r.from_at, to: r.to_at, typeName: r.name, paid: r.paid });
   for (const r of req.rows as Row[]) out.get(r.employee_id)?.requests.push({ id: r.id, type: r.type, state: r.state, from: r.from_at, to: r.to_at });
   return out;
@@ -91,7 +85,7 @@ export type CheckinSource = { kind: 'kiosk' | 'zone' | 'remote' | 'correction'; 
  */
 export function checkinSource(events: DayData['events'], firstIn: Date | null, names: { zones: Map<string, string>; kiosks: Map<string, string> }): CheckinSource | null {
   if (!firstIn) return null;
-  const e = events.find((x) => x.kind === 'in' && x.at.getTime() === firstIn.getTime());
+  const e = events.find((x) => x.at.getTime() === firstIn.getTime());
   if (!e) return null;
   if (e.corrected) return { kind: 'correction', name: null };
   if (e.device?.startsWith('kiosk:')) return { kind: 'kiosk', name: names.kiosks.get(e.device.slice(6)) ?? null };
@@ -163,14 +157,10 @@ export class HrService {
         if (!employedOn(emp.hiredOn, d)) continue; // not employed yet: no day to show
         const sum = planDayStatus(data.events, data.ctx(d));
         const abs = data.absences.find((x) => covers(x, d));
-        // The day is not over: a check-in without a check-out is "in progress", not yet "unclosed".
-        const state: DayState | 'in_progress' = sum.state === 'unclosed' && d === today ? 'in_progress' : sum.state;
         days.push({
           date: d,
-          state,
+          state: sum.state,
           firstIn: sum.firstIn?.toISOString() ?? null,
-          lastOut: sum.lastOut?.toISOString() ?? null,
-          workedMinutes: sum.workedMinutes,
           lateMinutes: sum.lateMinutes,
           corrected: data.events.some((e) => e.corrected && localTime(e.at).date === d),
           absence: abs ? { typeName: abs.typeName, paid: abs.paid } : null,
@@ -192,20 +182,20 @@ export class HrService {
 
   // --- requests --------------------------------------------------------------------------------------------
 
-  createRequest(a: AuthedUser, i: { type: 'correction'; kind: 'in' | 'out'; at: Date; reason: string } | { type: 'absence'; absenceTypeId: string; from: string; to: string; reason: string }) {
+  createRequest(a: AuthedUser, i: { type: 'correction'; at: Date; reason: string } | { type: 'absence'; absenceTypeId: string; from: string; to: string; reason: string }) {
     return withTenant(this.pool, a.orgId, async (c) => {
       const s = await loadScope(c, a);
       if (!s.employee) throw refuse(403, 'not_an_employee');
       const now = this.now();
       const today = localTime(now).date;
-      const pending = (await c.query("SELECT count(*)::int AS n FROM attendance_requests WHERE employee_id = $1 AND state = 'pending'", [s.employee.id])).rows[0].n as number;
+      const pending = (await c.query("SELECT count(*)::int AS n FROM attendance_requests r WHERE employee_id = $1 AND state = 'pending' AND " + ARRIVALS_ONLY, [s.employee.id])).rows[0].n as number;
       if (pending >= MAX_PENDING_REQUESTS) throw refuse(409, 'too_many_pending');
       let id: string;
       if (i.type === 'correction') {
         if (i.at > now || i.at.getTime() < now.getTime() - 45 * DAY_MS) throw refuse(400, 'bad_time');
         id = (await c.query(
-          `INSERT INTO attendance_requests (org_id, employee_id, type, correction_kind, from_at, to_at, reason) VALUES ($1, $2, 'correction', $3, $4, $4, $5) RETURNING id`,
-          [a.orgId, s.employee.id, i.kind, i.at, i.reason],
+          `INSERT INTO attendance_requests (org_id, employee_id, type, correction_kind, from_at, to_at, reason) VALUES ($1, $2, 'correction', 'in', $3, $3, $4) RETURNING id`,
+          [a.orgId, s.employee.id, i.at, i.reason],
         )).rows[0].id;
       } else {
         const span = (new Date(`${i.to}T00:00:00Z`).getTime() - new Date(`${i.from}T00:00:00Z`).getTime()) / DAY_MS;
@@ -227,11 +217,11 @@ export class HrService {
     return withTenant(this.pool, a.orgId, async (c) => {
       const s = await loadScope(c, a);
       const r = await c.query(
-        `SELECT r.id, r.type, r.correction_kind, r.from_at, r.to_at, r.reason, r.state, r.decided_at, r.decision_note, r.created_at, r.absence_type_id, t.name AS absence_name,
+        `SELECT r.id, r.type, r.from_at, r.to_at, r.reason, r.state, r.decided_at, r.decision_note, r.created_at, r.absence_type_id, t.name AS absence_name,
                 e.id AS employee_id, e.user_id, e.department_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS employee_name
            FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id LEFT JOIN users u ON u.id = e.user_id
            LEFT JOIN attendance_absence_types t ON t.id = r.absence_type_id
-          WHERE ($1::text IS NULL OR r.state = $1) AND ($2::boolean OR e.user_id = $3 OR e.department_id = ANY($4::uuid[]))
+          WHERE ${ARRIVALS_ONLY} AND ($1::text IS NULL OR r.state = $1) AND ($2::boolean OR e.user_id = $3 OR e.department_id = ANY($4::uuid[]))
           ORDER BY r.created_at DESC, r.id LIMIT 200`,
         [state ?? null, s.admin, a.userId, s.managed],
       );
@@ -243,7 +233,6 @@ export class HrService {
           return {
             id: x.id as string,
             type: x.type as 'correction' | 'absence',
-            correctionKind: x.correction_kind as 'in' | 'out' | null,
             absenceTypeId: x.absence_type_id as string | null,
             absenceName: x.absence_name as string | null,
             from: (x.from_at as Date).toISOString(),
@@ -268,8 +257,8 @@ export class HrService {
       if (!UUID_RE.test(id)) throw new AttendanceError(404, 'request not found');
       const s = await loadScope(c, a);
       const r = (await c.query(
-        `SELECT r.id, r.type, r.state, r.correction_kind, r.from_at, r.to_at, r.absence_type_id, r.employee_id, e.user_id, e.department_id
-           FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE r.id = $1 FOR UPDATE OF r`,
+        `SELECT r.id, r.type, r.state, r.from_at, r.to_at, r.absence_type_id, r.employee_id, e.user_id, e.department_id
+           FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE r.id = $1 AND ${ARRIVALS_ONLY} FOR UPDATE OF r`,
         [id],
       )).rows[0] as Row | undefined;
       if (!r) throw new AttendanceError(404, 'request not found');
@@ -280,7 +269,7 @@ export class HrService {
       await c.query('UPDATE attendance_requests SET state = $2, decided_by = $3, decided_at = now(), decision_note = $4 WHERE id = $1', [id, state, a.userId, note || null]);
       // The original check-ins stay as they are: an approved correction is a record of its own that the day summaries read next to them.
       if (decision === 'approve' && r.type === 'correction') {
-        await c.query('INSERT INTO attendance_corrections (org_id, request_id, employee_id, kind, at, decided_by) VALUES ($1, $2, $3, $4, $5, $6)', [a.orgId, id, r.employee_id, r.correction_kind, r.from_at, a.userId]);
+        await c.query("INSERT INTO attendance_corrections (org_id, request_id, employee_id, kind, at, decided_by) VALUES ($1, $2, $3, 'in', $4, $5)", [a.orgId, id, r.employee_id, r.from_at, a.userId]);
       }
       await this.audit(c, a, `attendance.request.${decision}`, `${id}:${r.type}:${r.employee_id}`);
       // A tracked leave type: the days of the range leave the balance now (it may go negative; later accruals repay it).
@@ -296,8 +285,8 @@ export class HrService {
 
   notices(a: AuthedUser) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const r = await c.query('SELECT id, kind, day::text AS day, created_at FROM attendance_notices WHERE user_id = $1 AND read_at IS NULL ORDER BY day DESC LIMIT 30', [a.userId]);
-      return { items: r.rows.map((x: Row) => ({ id: x.id as string, kind: x.kind as 'unclosed' | 'roster_change' | 'swap', day: x.day as string, createdAt: (x.created_at as Date).toISOString() })) };
+      const r = await c.query("SELECT id, kind, day::text AS day, created_at FROM attendance_notices WHERE user_id = $1 AND read_at IS NULL AND kind <> 'unclosed' ORDER BY day DESC LIMIT 30", [a.userId]);
+      return { items: r.rows.map((x: Row) => ({ id: x.id as string, kind: x.kind as 'roster_change' | 'swap', day: x.day as string, createdAt: (x.created_at as Date).toISOString() })) };
     });
   }
 
@@ -334,18 +323,17 @@ export class HrService {
         departmentId: string | null;
         department: string | null;
         firstIn: string | null;
-        lastOut: string | null;
         lateMinutes: number;
         expectedAt: string | null;
         source: CheckinSource | null;
       };
-      const empty = () => ({ expected: 0, present: 0, late: 0, absent: 0, onAbsence: 0, remote: 0, unclosed: 0 });
+      const empty = () => ({ expected: 0, present: 0, late: 0, absent: 0, onAbsence: 0, remote: 0 });
       type Counts = ReturnType<typeof empty>;
       const total = empty();
       const per = new Map<string, Counts & { departmentId: string | null; name: string | null }>();
-      // The counted lists, plus the people behind the overview: still in (atWork), gone for the day (left), expected and not in yet (notArrived).
-      type ListKey = 'present' | 'late' | 'absent' | 'remote' | 'unclosed' | 'atWork' | 'left' | 'notArrived';
-      const lists: Record<ListKey, Person[]> = { present: [], late: [], absent: [], remote: [], unclosed: [], atWork: [], left: [], notArrived: [] };
+      // The counted lists, plus the people expected today and not in yet (notArrived).
+      type ListKey = 'present' | 'late' | 'absent' | 'remote' | 'notArrived';
+      const lists: Record<ListKey, Person[]> = { present: [], late: [], absent: [], remote: [], notArrived: [] };
       const add = (list: ListKey, p: Person) => void (lists[list].length < LIST_CAP && lists[list].push(p));
       for (const e of emps) {
         const d = data.get(e.id)!;
@@ -365,7 +353,6 @@ export class HrService {
           departmentId: e.departmentId,
           department: e.departmentId ? (names.get(e.departmentId) ?? null) : null,
           firstIn: sum.firstIn?.toISOString() ?? null,
-          lastOut: sum.lastOut?.toISOString() ?? null,
           lateMinutes: sum.lateMinutes,
           expectedAt: working ? plan.start!.toISOString() : null,
           source: checkinSource(d.events, sum.firstIn, places),
@@ -379,10 +366,8 @@ export class HrService {
         if (working && !away) hit('expected');
         if (sum.firstIn) {
           hit('present', 'present');
-          add(sum.lastOut ? 'left' : 'atWork', person);
           if (sum.lateMinutes > 0) hit('late', 'late');
           if (d.events.some((x) => x.outside && localTime(x.at).date === date)) hit('remote', 'remote');
-          if (working && !sum.lastOut && now.getTime() > plan.end!.getTime() + grace) hit('unclosed', 'unclosed');
         } else if (away) hit('onAbsence');
         else if (working) {
           add('notArrived', person); // expected today and not in yet, before or after the start

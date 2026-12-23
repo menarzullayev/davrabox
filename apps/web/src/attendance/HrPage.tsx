@@ -55,7 +55,7 @@ export function groupsFor(a: HrAccess): Group[] {
   return groups.filter((g) => g.items.length > 0);
 }
 
-/** Unclosed-day reminders: shown until the person dismisses them. */
+/** Roster and swap notices: shown until the person dismisses them. */
 function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
   const [items, setItems] = useState<Notice[]>([]);
   useEffect(() => {
@@ -73,7 +73,7 @@ function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
             void client.readNotice(n.id).catch(() => undefined);
           }}
         >
-          {t(lang, n.kind === 'roster_change' ? 'hrNoticeRoster' : n.kind === 'swap' ? 'hrNoticeSwap' : 'hrNoticeUnclosed').replace('{day}', /^\d{4}-\d{2}-\d{2}$/u.test(n.day) ? dateText(new Date(`${n.day}T12:00:00Z`), lang) : n.day)}
+          {t(lang, n.kind === 'swap' ? 'hrNoticeSwap' : 'hrNoticeRoster').replace('{day}', /^\d{4}-\d{2}-\d{2}$/u.test(n.day) ? dateText(new Date(`${n.day}T12:00:00Z`), lang) : n.day)}
         </Alert>
       ))}
     </>

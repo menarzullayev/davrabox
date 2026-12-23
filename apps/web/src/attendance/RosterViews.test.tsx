@@ -141,7 +141,7 @@ describe('roster grid', () => {
     const form = within(screen.getByTestId('roster-assign-form'));
     expect((form.getByTestId('roster-assign') as HTMLButtonElement).disabled).toBe(true);
     await pick(/^Employee/, 'Dilnoza');
-    await pick(/^Pattern/, '2/2');
+    await pick(/^Shift pattern/, '2/2');
     setPicker(form.getByTestId('roster-assign-start'), '2026-12-10');
     await act(async () => fireEvent.click(form.getByTestId('roster-assign')));
     await waitFor(() => expect(c.createAssignment).toHaveBeenCalledWith({ employeeId: 'e1', patternId: 'p1', startDate: '2026-12-10', endDate: null }));
@@ -153,7 +153,7 @@ describe('roster grid', () => {
     await screen.findAllByTestId('roster-cell');
     const form = within(screen.getByTestId('roster-assign-form'));
     await pick(/^Employee/, 'Dilnoza');
-    await pick(/^Pattern/, '2/2');
+    await pick(/^Shift pattern/, '2/2');
     setPicker(form.getByTestId('roster-assign-start'), start);
     await act(async () => fireEvent.click(form.getByTestId('roster-assign')));
   };

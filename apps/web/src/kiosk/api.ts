@@ -1,5 +1,5 @@
 import { json, type HttpOptions } from '../http';
-import type { CheckKind, ScheduleStatus } from '../attendance/api';
+import type { ScheduleStatus } from '../attendance/api';
 
 export interface KioskInfo {
   id: string;
@@ -11,7 +11,7 @@ export interface Candidate {
   name: string;
 }
 export type KioskResult =
-  | { status: 'ok'; id: string; kind: CheckKind; at: string; scheduleStatus: ScheduleStatus; employee: { name: string } }
+  | { status: 'ok'; id: string; at: string; scheduleStatus: ScheduleStatus; employee: { name: string } }
   | { status: 'confirm'; confirmationId: string; expiresAt: string; candidates: Candidate[] };
 
 /** The kiosk's own calls. The kiosk token is not a user session: a 401 is handed back to the page (back to pairing), never to the sign-in flow. */
@@ -22,7 +22,7 @@ export function createKioskClient(fetchFn?: HttpOptions['fetchFn']) {
     me: (token: string) => json<{ kiosk: KioskInfo }>('/v1/kiosk/me', o(token)),
     challenge: (token: string) => json<{ id: string; items: string[]; expiresAt: string }>('/v1/kiosk/challenge', { ...o(token), method: 'POST' }),
     // JSON sent as a raw body: the frames are larger than the API's default JSON limit.
-    checkin: (token: string, p: { kind: CheckKind; challengeId: string; frames: string[] }) => json<KioskResult>('/v1/kiosk/checkins', { ...o(token), method: 'POST', raw: JSON.stringify(p) }),
+    checkin: (token: string, p: { challengeId: string; frames: string[] }) => json<KioskResult>('/v1/kiosk/checkins', { ...o(token), method: 'POST', raw: JSON.stringify(p) }),
     confirm: (token: string, p: { confirmationId: string; employeeId: string; frames: string[] }) => json<KioskResult>('/v1/kiosk/confirm', { ...o(token), method: 'POST', raw: JSON.stringify(p) }),
   };
 }

@@ -9,7 +9,7 @@ import { checkFrames, openEmbeddings, randomChallengeItems, refuse, CHALLENGE_TT
 import type { FaceIdentifier, FaceVerifier, IdentifyResult } from './face-client.js';
 import { hashSecret, normalizeCode, type KioskPrincipal } from './kiosk-auth.js';
 import { statusForPlan } from './shifts.js';
-import { arrivalOutsideWindow, planAround } from './shifts.store.js';
+import { arrivalOutsideWindow, lockArrival, planAround, recordedArrival } from './shifts.store.js';
 import { keptPhoto } from './face-client.js';
 import type { AttendanceStore } from './store.js';
 import { recordCheckin, refusalCodeOf } from '../monitoring/signals.js';
@@ -30,7 +30,6 @@ export interface KioskDeps {
 }
 
 type Row = Record<string, any>;
-type Kind = 'in' | 'out';
 const sha256 = (frames: string[]) => createHash('sha256').update(frames.join('|')).digest('hex');
 
 /**
@@ -85,25 +84,25 @@ export class KioskService {
     return this.deps.storage;
   }
 
-  async checkin(k: KioskPrincipal, i: { kind: Kind; challengeId: string; frames: string[] }, meta: { ip: string }) {
+  async checkin(k: KioskPrincipal, i: { challengeId: string; frames: string[] }, meta: { ip: string }) {
     try {
       const r = await this.identifyRun(k, i, meta);
       if ((r as { status?: string }).status !== 'confirm') recordCheckin('kiosk', null); // "confirm" is decided by the next request
       return r;
     } catch (e) {
       recordCheckin('kiosk', refusalCodeOf(e));
-      await this.traceRefusal(k, i.kind, e);
+      await this.traceRefusal(k, e);
       throw e;
     }
   }
 
-  private async traceRefusal(k: KioskPrincipal, kind: string, e: unknown) {
+  private async traceRefusal(k: KioskPrincipal, e: unknown, step = 'in') {
     const code = e instanceof AttendanceError ? (e.extra?.['code'] as string | undefined) : undefined;
     // Never an image or an embedding; its own transaction because the attempt's one rolled back.
-    if (code && code !== 'rate_limited') await withTenant(this.pool, k.orgId, (c) => this.audit(c, k.orgId, 'attendance.kiosk.refused', `${k.id}:${kind}:${code}`)).catch(() => undefined);
+    if (code && code !== 'rate_limited') await withTenant(this.pool, k.orgId, (c) => this.audit(c, k.orgId, 'attendance.kiosk.refused', `${k.id}:${step}:${code}`)).catch(() => undefined);
   }
 
-  private async identifyRun(k: KioskPrincipal, i: { kind: Kind; challengeId: string; frames: string[] }, meta: { ip: string }) {
+  private async identifyRun(k: KioskPrincipal, i: { challengeId: string; frames: string[] }, meta: { ip: string }) {
     if (!(await this.deps.limiter.hit(k.id)).allowed) throw refuse(429, 'rate_limited');
     const { store, keys } = this.storage();
     const now = this.now();
@@ -142,24 +141,24 @@ export class KioskService {
     const spoof = res.antiSpoof?.live === false || !res.liveness.active;
 
     if (res.decision === 'accept' && res.match && people.has(res.match.id) && !spoof) {
-      return this.record(k, res.match.id, i.kind, keptPhoto(res.photo, bytes[Math.max(0, gate.items.indexOf('front'))]!), res.match.score, true, meta.ip, now, store, keys);
+      return this.record(k, res.match.id, keptPhoto(res.photo, bytes[Math.max(0, gate.items.indexOf('front'))]!), res.match.score, true, meta.ip, now, store, keys);
     }
     if (res.decision === 'confirm' && !spoof) {
       const ids = [res.match?.id, res.second?.id].filter((x): x is string => Boolean(x) && people.has(x!)).slice(0, 2);
-      if (ids.length) return this.offer(k, i.kind, ids, gate.items, i.frames);
+      if (ids.length) return this.offer(k, ids, gate.items, i.frames);
     }
     const code = res.reasons.some((r) => /:(no_face|many_faces|low_quality)$/.test(r)) || res.reasons.includes('invalid_input') ? 'face_quality' : spoof ? 'liveness_failed' : 'face_mismatch';
     throw refuse(422, code);
   }
 
   /** The service is not sure: keep only who may be picked and a hash of the frames; the kiosk re-sends the frames with the pick. */
-  private async offer(k: KioskPrincipal, kind: Kind, ids: string[], items: string[], frames: string[]) {
+  private async offer(k: KioskPrincipal, ids: string[], items: string[], frames: string[]) {
     const expiresAt = new Date(this.now().getTime() + CONFIRM_TTL_MS);
     return withTenant(this.pool, k.orgId, async (c) => {
-      const r = await c.query('INSERT INTO attendance_kiosk_confirmations (org_id, kiosk_id, kind, candidate_ids, challenge_items, frames_sha256, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', [k.orgId, k.id, kind, ids, items, sha256(frames), expiresAt]);
+      const r = await c.query('INSERT INTO attendance_kiosk_confirmations (org_id, kiosk_id, kind, candidate_ids, challenge_items, frames_sha256, expires_at) VALUES ($1,$2,$7,$3,$4,$5,$6) RETURNING id', [k.orgId, k.id, ids, items, sha256(frames), expiresAt, 'in']);
       const names = await c.query("SELECT e.id, COALESCE(NULLIF(u.display_name, ''), u.email) AS name FROM attendance_employees e JOIN users u ON u.id = e.user_id WHERE e.id = ANY($1::uuid[])", [ids]);
       const nameOf = new Map(names.rows.map((x) => [x.id as string, x.name as string]));
-      await this.audit(c, k.orgId, 'attendance.kiosk.confirm_offered', `${k.id}:${kind}:${ids.length}`);
+      await this.audit(c, k.orgId, 'attendance.kiosk.confirm_offered', `${k.id}:in:${ids.length}`);
       return { status: 'confirm' as const, confirmationId: r.rows[0].id as string, expiresAt: expiresAt.toISOString(), candidates: ids.map((id) => ({ id, name: nameOf.get(id) ?? '' })) };
     });
   }
@@ -171,7 +170,7 @@ export class KioskService {
       return r;
     } catch (e) {
       recordCheckin('kiosk', refusalCodeOf(e));
-      await this.traceRefusal(k, 'confirm', e);
+      await this.traceRefusal(k, e, 'confirm');
       throw e;
     }
   }
@@ -187,7 +186,7 @@ export class KioskService {
     const now = this.now();
 
     const gate = await withTenant(this.pool, k.orgId, async (c) => {
-      const cur = (await c.query('SELECT kind, candidate_ids, challenge_items, frames_sha256, used_at, expires_at <= now() AS expired FROM attendance_kiosk_confirmations WHERE id = $1 AND kiosk_id = $2 FOR UPDATE', [i.confirmationId, k.id])).rows[0];
+      const cur = (await c.query('SELECT candidate_ids, challenge_items, frames_sha256, used_at, expires_at <= now() AS expired FROM attendance_kiosk_confirmations WHERE id = $1 AND kiosk_id = $2 FOR UPDATE', [i.confirmationId, k.id])).rows[0];
       if (!cur) throw refuse(400, 'confirmation_invalid');
       if (cur.used_at) throw refuse(409, 'confirmation_used');
       if (cur.expired) throw refuse(410, 'confirmation_expired');
@@ -202,7 +201,7 @@ export class KioskService {
           [i.employeeId],
         )
       ).rows as Row[];
-      return { kind: cur.kind as Kind, items: cur.challenge_items as string[], photos };
+      return { items: cur.challenge_items as string[], photos };
     });
 
     const bytes = checkFrames(i.frames, gate.items);
@@ -218,11 +217,11 @@ export class KioskService {
     if (res.decision !== 'accept' || res.antiSpoof?.live === false || !res.liveness.active) {
       throw refuse(422, res.reasons.some((r) => /:(no_face|many_faces|low_quality)$/.test(r)) || res.reasons.includes('invalid_input') ? 'face_quality' : !res.match ? 'face_mismatch' : 'liveness_failed');
     }
-    return this.record(k, i.employeeId, gate.kind, keptPhoto(res.photo, bytes[Math.max(0, gate.items.indexOf('front'))]!), res.score, res.liveness.active, meta.ip, now, store, keys);
+    return this.record(k, i.employeeId, keptPhoto(res.photo, bytes[Math.max(0, gate.items.indexOf('front'))]!), res.score, res.liveness.active, meta.ip, now, store, keys);
   }
 
   /** The check-in itself: the zone's centre as the position, the front frame sealed like a reference photo (decision 157). */
-  private async record(k: KioskPrincipal, employeeId: string, kind: Kind, front: Buffer, score: number, liveness: boolean, ip: string, now: Date, store: AttendanceStore, keys: KeyResolver) {
+  private async record(k: KioskPrincipal, employeeId: string, front: Buffer, score: number, liveness: boolean, ip: string, now: Date, store: AttendanceStore, keys: KeyResolver) {
     const id = randomUUID();
     let wrapper;
     try {
@@ -241,16 +240,19 @@ export class KioskService {
         const zone = (await c.query('SELECT lat, lng FROM attendance_zones WHERE id = $1', [k.zoneId])).rows[0];
         if (!zone) throw refuse(409, 'zone_missing');
         const around = await planAround(c, { id: employeeId, scheduleId: e.schedule_id, departmentId: e.department_id }, now);
-        if (arrivalOutsideWindow(kind, now, around)) throw refuse(403, 'outside_checkin_window', { start: around.plan!.start!.toISOString(), end: around.plan!.end!.toISOString(), beforeMin: around.settings.checkinBeforeMin, afterMin: around.settings.checkinAfterMin });
-        const scheduleStatus = statusForPlan(kind, now, around.plan);
+        if (arrivalOutsideWindow(now, around)) throw refuse(403, 'outside_checkin_window', { start: around.plan!.start!.toISOString(), end: around.plan!.end!.toISOString(), beforeMin: around.settings.checkinBeforeMin, afterMin: around.settings.checkinAfterMin });
+        await lockArrival(c, employeeId);
+        const already = await recordedArrival(c, employeeId, now, around);
+        if (already) throw refuse(409, 'already_checked_in', { at: already.toISOString(), name: e.name as string });
+        const scheduleStatus = statusForPlan(now, around.plan);
         await c.query(
           `INSERT INTO attendance_checkins (id, org_id, employee_id, kind, at, lat, lng, accuracy_m, zone_id, distance_m, outside_zone, face_score, liveness_ok,
              crop_object_key, crop_wrapped_key, crop_kek_id, device, client_ip, status, schedule_status)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,$8,0,false,$9,$10,$11,$12,$13,$14,$15,'accepted',$16)`,
-          [id, k.orgId, employeeId, kind, now, zone.lat, zone.lng, k.zoneId, score, liveness, objectKey, sealed.wrappedKey, wrapper.kekId, `kiosk:${k.id}`, ip.slice(0, 64), scheduleStatus],
+           VALUES ($1,$2,$3,'in',$4,$5,$6,NULL,$7,0,false,$8,$9,$10,$11,$12,$13,$14,'accepted',$15)`,
+          [id, k.orgId, employeeId, now, zone.lat, zone.lng, k.zoneId, score, liveness, objectKey, sealed.wrappedKey, wrapper.kekId, `kiosk:${k.id}`, ip.slice(0, 64), scheduleStatus],
         );
-        await this.audit(c, k.orgId, 'attendance.kiosk.checkin', `${k.id}:${employeeId}:${kind}:${id}`);
-        return { status: 'ok' as const, id, kind, at: now.toISOString(), scheduleStatus, employee: { name: e.name as string } };
+        await this.audit(c, k.orgId, 'attendance.kiosk.checkin', `${k.id}:${employeeId}:in:${id}`);
+        return { status: 'ok' as const, id, at: now.toISOString(), scheduleStatus, employee: { name: e.name as string } };
       });
     } catch (err) {
       await store.delete(objectKey).catch(() => undefined); // no orphan object without its row

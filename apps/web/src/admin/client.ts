@@ -435,7 +435,9 @@ export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?
     createZone: (z: Omit<AttZone, 'id'>) => call<AttZone>('/zones', { method: 'POST', body: z }),
     updateZone: (id: string, z: Omit<AttZone, 'id'>) => call<AttZone>(`/zones/${enc(id)}`, { method: 'PUT', body: z }),
     deleteZone: (id: string) => call<{ ok: true }>(`/zones/${enc(id)}`, { method: 'DELETE' }),
-    listSchedules: () => call<{ items: AttSchedule[]; departments: Array<{ departmentId: string; scheduleId: string }> }>('/schedules'),
+    listSchedules: () => call<{ items: AttSchedule[]; departments: Array<{ departmentId: string; scheduleId: string }>; defaultScheduleId: string | null }>('/schedules'),
+    /** The organisation's own working hours: used for everyone without a schedule of their own or their department's. */
+    setDefaultSchedule: (scheduleId: string | null) => call<{ defaultScheduleId: string | null }>('/default-schedule', { method: 'PUT', body: { scheduleId } }),
     createSchedule: (s: AttScheduleInput) => call<AttSchedule>('/schedules', { method: 'POST', body: s }),
     updateSchedule: (id: string, s: AttScheduleInput) => call<AttSchedule>(`/schedules/${enc(id)}`, { method: 'PUT', body: s }),
     deleteSchedule: (id: string) => call<{ ok: true }>(`/schedules/${enc(id)}`, { method: 'DELETE' }),

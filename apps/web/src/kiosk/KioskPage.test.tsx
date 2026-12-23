@@ -9,7 +9,7 @@ afterEach(cleanup);
 beforeEach(() => localStorage.clear());
 
 const info: KioskInfo = { id: 'k1', name: 'Lobby', zone: { id: 'z1', name: 'HQ' } };
-const ok: KioskResult = { status: 'ok', id: 'c1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', employee: { name: 'Aziza Karimova' } };
+const ok: KioskResult = { status: 'ok', id: 'c1', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', employee: { name: 'Aziza Karimova' } };
 const confirm: KioskResult = { status: 'confirm', confirmationId: 'cf1', expiresAt: '2099-01-01T00:00:00Z', candidates: [{ id: 'e1', name: 'Anvar Aliyev' }, { id: 'e2', name: 'Bahrom Bekov' }] };
 
 function setup(o: { token?: string | null; me?: () => Promise<{ kiosk: KioskInfo }>; checkin?: () => Promise<KioskResult>; confirm?: () => Promise<KioskResult>; pair?: (c: string) => Promise<{ token: string; kiosk: KioskInfo }>; resultMs?: number; confirmMs?: number; bootRetryMs?: number[] } = {}) {
@@ -18,7 +18,7 @@ function setup(o: { token?: string | null; me?: () => Promise<{ kiosk: KioskInfo
     pair: vi.fn(o.pair ?? (async () => ({ token: 'kt-new', kiosk: info }))),
     me: vi.fn(o.me ?? (async () => ({ kiosk: info }))),
     challenge: vi.fn(async () => ({ id: 'ch1', items: ['front', 'left', 'front'], expiresAt: '2099-01-01T00:00:00Z' })),
-    checkin: vi.fn<(token: string, p: { kind: string; challengeId: string; frames: string[] }) => Promise<KioskResult>>(o.checkin ?? (async () => ok)),
+    checkin: vi.fn<(token: string, p: { challengeId: string; frames: string[] }) => Promise<KioskResult>>(o.checkin ?? (async () => ok)),
     confirm: vi.fn(o.confirm ?? (async () => ({ ...ok, employee: { name: 'Bahrom Bekov' } }))),
   };
   const cam = { assess: vi.fn(async () => null), grab: vi.fn(async () => 'QUJD'), stop: vi.fn() };
@@ -102,15 +102,18 @@ describe('KioskPage: check-in', () => {
     expect(deps.openCamera).toHaveBeenCalledTimes(1);
     expect(cam.grab).toHaveBeenCalledTimes(3);
     expect(cam.stop).toHaveBeenCalled();
-    expect(client.checkin).toHaveBeenCalledWith('kt-test', { kind: 'in', challengeId: 'ch1', frames: ['QUJD', 'QUJD', 'QUJD'] });
+    expect(client.checkin).toHaveBeenCalledWith('kt-test', { challengeId: 'ch1', frames: ['QUJD', 'QUJD', 'QUJD'] });
     await waitFor(() => expect(screen.queryByTestId('kiosk-result')).toBeNull()); // 3 s in production, 30 ms here
     expect(await screen.findByTestId('kiosk-in')).toBeTruthy();
   });
-  it('Out sends the other kind', async () => {
-    const { client } = setup({ checkin: async () => ({ ...ok, kind: 'out' as const }) });
-    fireEvent.click(await screen.findByTestId('kiosk-out'));
-    await screen.findByTestId('kiosk-result');
-    expect(client.checkin.mock.calls[0]![1].kind).toBe('out');
+  it('someone who came earlier today is told when; nothing looks like an error', async () => {
+    setup({ checkin: async () => { throw new ApiError(409, '', 'already_checked_in', { code: 'already_checked_in', at: '2026-12-21T03:52:00Z', name: 'Aziza Karimova' }); } });
+    fireEvent.click(await screen.findByTestId('kiosk-in'));
+    const r = await screen.findByTestId('kiosk-result');
+    expect(r.textContent).toMatch(/Aziza Karimova/);
+    expect(r.textContent).toContain('08:52');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByTestId('kiosk-out')).toBeNull(); // only arrivals are recorded
   });
   it('a refusal is explained and the kiosk stays ready for the next try', async () => {
     const { cam } = setup({ checkin: async () => { throw new ApiError(422, '', 'face_mismatch', { code: 'face_mismatch' }); } });

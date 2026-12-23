@@ -20,10 +20,7 @@ export const thisMonth = (now = new Date()) => now.toLocaleDateString('en-CA', {
 const STATE: Record<DayState, { key: Key; tone: Tone }> = {
   present: { key: 'hrStPresent', tone: 'success' },
   late: { key: 'hrStLate', tone: 'warning' },
-  left_early: { key: 'hrStLeftEarly', tone: 'warning' },
   absent: { key: 'hrStAbsent', tone: 'danger' },
-  unclosed: { key: 'hrStUnclosed', tone: 'danger' },
-  in_progress: { key: 'hrStInProgress', tone: 'accent' },
   day_off: { key: 'hrStDayOff', tone: 'neutral' },
   unscheduled: { key: 'hrStUnscheduled', tone: 'neutral' },
 };
@@ -82,7 +79,7 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
           <table className="data hr-days">
             <thead>
               <tr>
-                {(['hrColDate', 'hrColStatus', 'hrColIn', 'hrColOut', 'hrColWorked', 'hrColLate'] as const).map((k) => (
+                {(['hrColDate', 'hrColStatus', 'hrColIn', 'hrColLate'] as const).map((k) => (
                   <th key={k} scope="col">{t(lang, k)}</th>
                 ))}
               </tr>
@@ -99,13 +96,13 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
   );
 }
 
-/** The month in four numbers: days present (on time, late or left early), days late, days absent, time worked. */
+/** The month in four numbers: days at work, days late, days absent, total lateness in minutes. */
 export function monthTotals(days: HistoryDay[]) {
   return {
-    present: days.filter((d) => d.state === 'present' || d.state === 'late' || d.state === 'left_early').length,
+    present: days.filter((d) => d.state === 'present' || d.state === 'late').length,
     late: days.filter((d) => d.lateMinutes > 0).length,
     absent: days.filter((d) => d.state === 'absent' && !d.absence).length,
-    worked: days.reduce((n, d) => n + d.workedMinutes, 0),
+    lateMinutes: days.reduce((n, d) => n + d.lateMinutes, 0),
   };
 }
 
@@ -118,7 +115,7 @@ function MonthSummary({ days, lang }: { days: HistoryDay[]; lang: Lang }) {
         <div><dt>{t(lang, 'hrSumPresent')}</dt><dd>{s.present}</dd></div>
         <div><dt>{t(lang, 'hrSumLate')}</dt><dd>{s.late}</dd></div>
         <div><dt>{t(lang, 'hrSumAbsent')}</dt><dd>{s.absent}</dd></div>
-        <div><dt>{t(lang, 'hrSumWorked')}</dt><dd>{s.worked ? minutes(s.worked, lang) : '–'}</dd></div>
+        <div><dt>{t(lang, 'hrSumLateTime')}</dt><dd>{s.lateMinutes ? minutes(s.lateMinutes, lang) : '–'}</dd></div>
       </dl>
     </section>
   );
@@ -140,15 +137,13 @@ function DayRow({ d, lang }: { d: HistoryDay; lang: Lang }) {
         ))}
       </td>
       <td data-label={t(lang, 'hrColIn')}>{time(d.firstIn, lang)}</td>
-      <td data-label={t(lang, 'hrColOut')}>{time(d.lastOut, lang)}</td>
-      <td data-label={t(lang, 'hrColWorked')}>{d.workedMinutes ? minutes(d.workedMinutes, lang) : '–'}</td>
       <td data-label={t(lang, 'hrColLate')}>{d.lateMinutes ? minutes(d.lateMinutes, lang) : '–'}</td>
     </tr>
   );
 }
 
 function RequestLine({ r, lang, children }: { r: HrRequest; lang: Lang; children?: React.ReactNode }) {
-  const what = r.type === 'correction' ? fill(t(lang, 'hrCorrectionOf'), { kind: t(lang, r.correctionKind === 'in' ? 'hrKindIn' : 'hrKindOut'), at: dateTime(r.from, lang) }) : `${r.absenceName ?? ''}, ${day(r.from, lang)} – ${day(r.to, lang)}`;
+  const what = r.type === 'correction' ? fill(t(lang, 'hrCorrectionOf'), { at: dateTime(r.from, lang) }) : `${r.absenceName ?? ''}, ${day(r.from, lang)} – ${day(r.to, lang)}`;
   return (
     <li data-testid="hr-request">
       <strong>{r.employee.name}</strong><span className="dx-sr-only">: </span>
@@ -165,7 +160,6 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
   const list = useLoad(() => client.requests(), [client]);
   const types = useLoad(() => client.absenceTypes(), [client]);
   const [type, setType] = useState<'correction' | 'absence'>('correction');
-  const [kind, setKind] = useState<'in' | 'out'>('out');
   const [at, setAt] = useState('');
   const [absenceType, setAbsenceType] = useState('');
   const [from, setFrom] = useState('');
@@ -181,7 +175,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
     setResult(null);
     try {
       // The wall-clock time the person picks is the attendance zone's (UTC+5, no daylight saving): the API takes an instant with an offset.
-      await client.createRequest(type === 'correction' ? { type, kind, at: `${at}:00+05:00`, reason: reason.trim() } : { type, absenceTypeId: absenceType, from, to, reason: reason.trim() });
+      await client.createRequest(type === 'correction' ? { type, at: `${at}:00+05:00`, reason: reason.trim() } : { type, absenceTypeId: absenceType, from, to, reason: reason.trim() });
       setResult('sent');
       setSentCount((n) => n + 1);
       setReason('');
@@ -205,13 +199,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
           <option value="absence">{t(lang, 'hrTypeAbsence')}</option>
         </Select>
         {type === 'correction' ? (
-          <>
-            <Select label={t(lang, 'hrReqKind')} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-              <option value="in">{t(lang, 'hrKindIn')}</option>
-              <option value="out">{t(lang, 'hrKindOut')}</option>
-            </Select>
-            <DateTimePicker label={t(lang, 'hrReqAt')} required lang={lang} value={at} onChange={(e) => setAt(e.target.value)} data-testid="hr-at" />
-          </>
+          <DateTimePicker label={t(lang, 'hrReqAt')} required lang={lang} value={at} onChange={(e) => setAt(e.target.value)} data-testid="hr-at" />
         ) : (
           <>
             <Select label={t(lang, 'hrReqAbsenceType')} required value={absenceType} onChange={(e) => setAbsenceType(e.target.value)} data-testid="hr-absence-type">
@@ -301,7 +289,7 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   );
 }
 
-const COUNTS: Array<[keyof Counts, Key]> = [['expected', 'hrExpected'], ['present', 'hrPresent'], ['late', 'hrLate'], ['absent', 'hrAbsent'], ['onAbsence', 'hrOnAbsence'], ['remote', 'hrRemote'], ['unclosed', 'hrUnclosed']];
+const COUNTS: Array<[keyof Counts, Key]> = [['expected', 'hrExpected'], ['present', 'hrPresent'], ['late', 'hrLate'], ['absent', 'hrAbsent'], ['onAbsence', 'hrOnAbsence'], ['remote', 'hrRemote']];
 
 /** How many of today's expected people have checked in: a ring with the share, and the numbers as text. */
 function ArrivedRing({ arrived, expected, lang }: { arrived: number; expected: number; lang: Lang }) {

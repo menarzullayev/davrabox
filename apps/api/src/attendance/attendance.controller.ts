@@ -147,6 +147,10 @@ export class AttendanceController {
   deleteSchedule(@Req() req: Request, @Param('id') id: string) {
     return wrap(this.svc.deleteSchedule(req.user, id));
   }
+  @Put('default-schedule')
+  setDefaultSchedule(@Req() req: Request, @Body() body: unknown) {
+    return wrap(this.svc.setDefaultSchedule(req.user, parse(departmentScheduleSchema, body).scheduleId));
+  }
   @Put('department-schedules/:departmentId')
   assignDepartment(@Req() req: Request, @Param('departmentId') departmentId: string, @Body() body: unknown) {
     return wrap(this.svc.assignDepartmentSchedule(req.user, departmentId, parse(departmentScheduleSchema, body).scheduleId));

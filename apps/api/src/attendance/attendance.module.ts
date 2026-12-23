@@ -24,11 +24,7 @@ import { ShiftsService } from './shifts.service.js';
 import { RosterNoticesJob } from './roster-notices.job.js';
 import { SWAPS, SwapsController } from './swaps.controller.js';
 import { SwapsService } from './swaps.service.js';
-import { UnclosedDaysJob } from './unclosed.job.js';
 import { CropRetentionJob } from './crop-retention.job.js';
-import { Notifier } from '../notify/notifier.js';
-import { createMailer } from '../notify/mailer.js';
-import { SettingsService } from '../settings/settings.service.js';
 import { TimesheetController } from './timesheet.controller.js';
 
 function storageFrom(pool: Pool, cfg: Config) {
@@ -63,20 +59,6 @@ export function createKioskService(pool: Pool, cfg: Config, rate: RateLimitServi
     challengeLimiter: rate.limiter({ name: 'att-kiosk-challenge', max: 60, windowMs: 60_000 }),
     pairLimiter: rate.limiter({ name: 'att-kiosk-pair', max: 10, windowMs: 60_000 }),
   });
-}
-
-export const UNCLOSED_JOB = Symbol('UNCLOSED_JOB');
-
-/** Starts the daily look for unclosed days with the application (off when background jobs are off, like the other jobs). */
-export class UnclosedLifecycle implements OnApplicationBootstrap, OnApplicationShutdown {
-  constructor(@Inject(UNCLOSED_JOB) private readonly job: UnclosedDaysJob) {}
-  onApplicationBootstrap(): void {
-    if (process.env['PRIVACY_BACKGROUND_JOBS'] === '0' || process.env['SIGNUP_BACKGROUND_JOBS'] === '0') return;
-    this.job.start();
-  }
-  onApplicationShutdown(): void {
-    this.job.stop();
-  }
 }
 
 export const ROSTER_NOTICES_JOB = Symbol('ROSTER_NOTICES_JOB');
@@ -116,17 +98,6 @@ export const attendanceProviders: Provider[] = [
   { provide: BALANCES, useFactory: (pool: Pool) => new BalancesService(pool), inject: [POOL] },
   { provide: RECORDS, useFactory: (pool: Pool) => new RecordsService(pool, storageFrom(pool, loadConfig())), inject: [POOL] },
   { provide: HR, useFactory: (pool: Pool) => new HrService(pool), inject: [POOL] },
-  {
-    provide: UNCLOSED_JOB,
-    // Its own Notifier: the application's one lives behind a symbol in app.module (a cycle); the notifier keeps no state that is shared.
-    useFactory: (pool: Pool) => {
-      const cfg = loadConfig();
-      const notifier = new Notifier(pool, createMailer(cfg), new SettingsService(pool, { recordingEnabled: false, mailEnabled: Boolean(cfg.SMTP_HOST) }), (process.env['CALENDAR_PUBLIC_URL'] || cfg.CORS_ORIGINS.split(',')[0] || '').trim().replace(/\/+$/, ''));
-      return new UnclosedDaysJob(pool, { notify: (orgId, userId, day) => notifier.attendanceUnclosed(orgId, userId, day) });
-    },
-    inject: [POOL],
-  },
-  UnclosedLifecycle,
   { provide: SWAPS, useFactory: (pool: Pool) => new SwapsService(pool), inject: [POOL] },
   { provide: ROSTER_NOTICES_JOB, useFactory: (pool: Pool) => new RosterNoticesJob(pool), inject: [POOL] },
   RosterNoticesLifecycle,

@@ -3,6 +3,9 @@
   .hr-view { min-width: 0; overflow-wrap: anywhere; }
   .hr-view .dx-badge { white-space: normal; }
   .hr-scroll { max-width: 100%; overflow-x: auto; }
+  /* A table stands on a card on every screen, like the administrator's tables: never on the bare page background. */
+  .hr-scroll:has(> table.data) { border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+  @media (max-width: 639px) { .hr-scroll:has(> :is(.hr-days, .hr-recs)) { padding-inline: var(--space-3); } }
   /* Request, swap, shift and balance lines: one card per line, the line's own actions below the text. */
   .hr-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
   .hr-list > li { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
@@ -55,12 +58,13 @@
   .chk-video { display: block; max-width: 100%; border-radius: var(--radius-lg); transform: scaleX(-1); }
   .chk-video[hidden] { display: none; }
   .chk-prompt { font-size: var(--text-lg); }
+  .chk-events { margin: 0; padding: 0; list-style: none; }
   .chk-problem { display: grid; gap: var(--space-2); justify-items: start; }
 
   /* Check-in first: a full screen in the Android app and on phones, a card on top of home on a wide screen. */
   .chk-gate { display: grid; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
   .chk-gate > *, .chk-gate__body > * { margin: 0; }
-  .chk-gate__title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); outline: none; }
+  .chk-gate__title { color: var(--text); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); outline: none; }
   .chk-gate__shift { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
   .chk-gate__explain { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
   .chk-gate__explain > * { margin: 0; }
@@ -93,12 +97,13 @@
   /* Phones: the employee column gives most of the width to the days. */
   @media (max-width: 639px) { .ts-grid th[scope='row'] { min-inline-size: 7rem; max-inline-size: 8.5rem; } .ts-dept { max-inline-size: 8.5rem; white-space: normal; } }
   .ts-grid .ts-off { color: var(--text-subtle); }
-  .ts-grid .ts-A { background: var(--danger-soft); }
-  .ts-grid :is(.ts-L, .ts-E, .ts-U) { background: var(--warning-soft); }
-  .ts-grid .ts-leave { background: var(--accent-soft); }
-  .ts-legend { font-size: var(--text-sm); color: var(--text-muted); }
+  :is(.ts-grid, .ts-legend) .ts-A { background: var(--danger-soft); }
+  :is(.ts-grid, .ts-legend) .ts-L { background: var(--warning-soft); }
+  :is(.ts-grid, .ts-legend) .ts-leave { background: var(--accent-soft); }
+  .ts-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--text-muted); }
+  .ts-legend b { display: inline-block; min-inline-size: 1.75rem; padding: 0 var(--space-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-weight: var(--weight-medium); text-align: center; }
 
-  /* Today overview: one disclosure per group (at work now, late, not arrived yet, left...), the count beside its title. */
+  /* Today overview: one disclosure per group (arrived, late, not arrived yet...), the count beside its title. */
   .hr-groups { display: grid; gap: var(--space-2); min-width: 0; }
   .hr-group { border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); min-width: 0; }
   .hr-group > summary { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--target-touch); padding: var(--space-2) var(--space-4); cursor: pointer; font-weight: var(--weight-semibold); }
@@ -122,8 +127,27 @@
   .hr-page .toolbar:has(> .dx-field) { align-items: flex-end; }
   .hr-page .adm-stack > :is(.toolbar, p, ul, .table-wrap) { margin-block: 0; }
   .hr-page .att-absence__head { justify-self: stretch; }
+  .att-absence__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+  /* The leave rule of an absence type: the switch, its fields in even columns on one line, then the button. */
+  .att-rule { display: grid; gap: var(--space-3); justify-items: start; justify-self: stretch; }
+  .att-rule__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); align-items: end; justify-self: stretch; }
+  .att-rule__fields > .dx-check { min-block-size: 2.5rem; align-items: center; }
+  /* A checkbox beside a field stands level with the field's box. */
+  .hr-page .toolbar:has(> .dx-field) > .dx-check { min-block-size: 2.5rem; align-items: center; }
   .hr-page .hr-list .toolbar { margin: 0; }
+  /* A picker in a row keeps room for a name, not only for "Choose…". */
+  .hr-page .toolbar > .dx-field:has(.dx-select) { min-inline-size: min(100%, 16rem); }
   .att-depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-4); }
+  /* The organisation's working hours: one card above the list of schedules. */
+  .att-org { display: grid; gap: var(--space-2); }
+  .att-org > * { margin: 0; }
+  .att-org > .dx-field { max-inline-size: 32rem; }
+  /* One working day: its switch, then its hours side by side. */
+  .att-day { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 9rem)); gap: var(--space-3); align-items: end; }
+  .att-day > .dx-check { min-block-size: 2.5rem; align-items: center; }
+  @media (max-width: 639px) { .att-day { grid-template-columns: repeat(2, minmax(0, 1fr)); } .att-day > .dx-check { grid-column: 1 / -1; min-block-size: 0; } }
+  .att-same { justify-self: start; }
+  .att-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .att-manager { display: grid; gap: var(--space-3); }
   .att-manager > * { margin: 0; }
 
@@ -132,10 +156,10 @@
   @media (max-width: 639px) {
     table.hr-days, table.hr-days tbody { display: block; min-inline-size: 0; }
     table.hr-days thead { position: absolute; display: block; inline-size: 0.0625rem; block-size: 0.0625rem; overflow: hidden; clip-path: inset(50%); }
-    table.hr-days tr { display: grid; grid-template-columns: 3rem 3rem minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-1) var(--space-2); padding-block: var(--space-3); border-block-end: var(--border-w) solid var(--border); }
+    table.hr-days tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-1) var(--space-2); padding-block: var(--space-3); border-block-end: var(--border-w) solid var(--border); }
     table.hr-days :is(th, td) { min-inline-size: 0; padding: 0; border: 0; }
-    table.hr-days tbody th { grid-column: span 3; }
-    table.hr-days tbody th + td { grid-column: auto; text-align: end; }
+    table.hr-days tbody th + td { text-align: end; }
+    table.hr-days tbody td:last-child { text-align: end; }
     table.hr-days td[data-label]::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: var(--text-xs); }
   }
 }
@@ -145,7 +169,6 @@
   .hr-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); max-inline-size: 44rem; }
   .hr-recs__time { font-variant-numeric: tabular-nums; }
   @media (min-width: 640px) { .hr-recs__kind { white-space: nowrap; } }
-  .hr-recs__kind .dx-badge { margin-inline-start: var(--space-2); }
   .hr-photo { display: grid; gap: var(--space-3); justify-items: center; margin: 0; }
   .hr-photo img { display: block; max-inline-size: 100%; max-block-size: 60vh; border-radius: var(--radius-lg); }
   .hr-photo figcaption { display: grid; gap: var(--space-1); justify-self: stretch; overflow-wrap: anywhere; }

@@ -93,7 +93,7 @@ Items marked "owner, 2026-12-22" were confirmed by the owner on PR #319.
 | Nusxalandi | Copied | Скопировано | Nusxa olindi |
 | Qayta urinish | Try again | Повторить | |
 | Rad etish | Decline | Отклонить | Отказать |
-| Davomatdan o‘tish (owner, 2026-12-22) / Ketishni belgilash | Check in / Check out | Отметиться / Отметить уход | Kelishni belgilash; "Kirish" for check-in |
+| Davomatdan o‘tish; the button: Ishga keldim (owner, 2026-12-23; no check-out exists) | Check in | Отметиться; the button: Я на работе | Kelishni belgilash; "Kirish" for check-in |
 | Davom etish | Continue | Продолжить | |
 | Google orqali davom etish | Continue with Google | Продолжить через Google | Продолжить с Google |
 

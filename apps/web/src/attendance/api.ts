@@ -1,11 +1,9 @@
 import { json, type HttpOptions } from '../http';
 
-export type CheckKind = 'in' | 'out';
-export type ScheduleStatus = 'on_time' | 'late' | 'early' | 'overtime' | 'unscheduled';
+export type ScheduleStatus = 'on_time' | 'late' | 'unscheduled';
 
 export interface CheckinEvent {
   id: string;
-  kind: CheckKind;
   at: string;
   scheduleStatus: ScheduleStatus | null;
   outsideZone: boolean;
@@ -17,9 +15,10 @@ export type CheckinMe =
       employee: { id: string; displayName: string; remoteAllowed: boolean };
       settings: { faceRequired: boolean };
       today: { date: string; events: CheckinEvent[]; workday: { startMin: number; endMin: number } | null; plan?: { start: string | null; end: string | null; off: boolean } };
-      next: CheckKind;
+      /** When the person came today; null = not yet. Only arrivals are recorded (owner decision 2026-12-23). */
+      arrivedAt: string | null;
       /** What the check-in-first screen after sign-in asks for now; null or absent = nothing (older API: absent). */
-      prompt?: CheckKind | null;
+      prompt?: 'in' | null;
       /** "Later" is offered on that screen. */
       canSkip?: boolean;
     };
@@ -29,7 +28,6 @@ export interface Challenge {
   expiresAt: string;
 }
 export interface CheckinPayload {
-  kind: CheckKind;
   challengeId: string;
   frames: string[];
   location: { lat: number; lng: number; accuracy_m: number; mock: boolean; source: 'android' };
@@ -37,7 +35,6 @@ export interface CheckinPayload {
 }
 export interface CheckinResult {
   id: string;
-  kind: CheckKind;
   at: string;
   scheduleStatus: ScheduleStatus;
   outsideZone: boolean;

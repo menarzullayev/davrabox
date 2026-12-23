@@ -23,6 +23,10 @@
   /* Excel in and out: the hint first, then the file field and the download in one row (wrapping on phones). */
   .ro-excel { display: grid; gap: var(--space-2); }
   .ro-excel > p { margin: 0; }
+  /* The download button stands level with the "choose a file" button, which has a label above and the file's name below. */
+  .ro-excel .dx-actions { align-items: center; }
+  /* The state of the month stands level with the fields beside it. */
+  .dx-actions > .dx-badge { align-self: end; margin-block-end: var(--space-2); }
 
   /* Setup forms: fields side by side where there is room; headings, buttons and messages take the whole row. */
   .ro-form { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); align-items: end; }

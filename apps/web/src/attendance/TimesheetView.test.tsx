@@ -15,8 +15,8 @@ const grid = (departmentId?: string): TimesheetGrid => ({
   generatedAt: '2026-12-22T00:00:00Z',
   days: [1, 2, 3, 4],
   rows: [
-    { employee: 'Dilnoza', department: 'Sales', cells: ['P', 'L', 'A', 'SIC'], workedHours: 16.5, lateMinutes: 20, absentDays: 1, overtimeHours: 0, plannedHours: 32, nightHours: 0, holidayHours: 0, leaveDays: 1 },
-    ...(departmentId ? [] : [{ employee: 'Bobur', department: 'IT', cells: ['-', 'U', 'E', 'P'], workedHours: 8, lateMinutes: 0, absentDays: 0, overtimeHours: 1.5, plannedHours: 24, nightHours: 0, holidayHours: 0, leaveDays: 0 }]),
+    { employee: 'Dilnoza', department: 'Sales', cells: ['P', 'L', 'A', 'SIC'], workedDays: 2, workedHours: 16, lateMinutes: 20, absentDays: 1, plannedHours: 32, nightHours: 0, holidayHours: 0, leaveDays: 1 },
+    ...(departmentId ? [] : [{ employee: 'Bobur', department: 'IT', cells: ['-', 'P', 'L', 'P'], workedDays: 3, workedHours: 24, lateMinutes: 5, absentDays: 0, plannedHours: 24, nightHours: 0, holidayHours: 0, leaveDays: 0 }]),
   ],
   departments: [{ id: 'd1', name: 'Sales' }, { id: 'd2', name: 'IT' }],
 });
@@ -35,14 +35,14 @@ describe('TimesheetView (HR month grid)', () => {
     render(<TimesheetView client={c} lang="en" />);
     const table = await screen.findByTestId('ts-grid');
     const heads = within(table).getAllByRole('columnheader').map((x) => x.textContent);
-    expect(heads).toEqual(['Employee', '1', '2', '3', '4', 'Hours', 'Late, min', 'Absent', 'Overtime, h', 'Leave']);
+    expect(heads).toEqual(['Employee', '1', '2', '3', '4', 'Days', 'Late, min', 'Absent', 'On leave', 'Hours']);
     const rows = screen.getAllByTestId('ts-row');
     expect(rows).toHaveLength(2);
     const cells = within(rows[0]!).getAllByRole('cell').map((x) => x.textContent);
-    expect(cells).toEqual(['P', 'L', 'A', 'SIC', '16.5', '20', '1', '0', '1']);
+    expect(cells).toEqual(['P', 'L', 'A', 'SIC', '2', '20', '1', '1', '16']);
     expect(within(rows[0]!).getAllByRole('cell')[2]!.className).toBe('ts-A');
     expect(within(rows[0]!).getAllByRole('cell')[3]!.className).toBe('ts-leave');
-    expect(screen.getByText(/P present · L late/)).toBeTruthy();
+    expect(within(screen.getByRole('list')).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['P present', 'L late', 'A absent', 'ABC approved absence', '- day off']);
     expect(c.timesheet).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), undefined);
   });
 
@@ -79,25 +79,25 @@ describe('TimesheetView (HR month grid)', () => {
 });
 
 describe("the employee's own month", () => {
-  const d = (o: Partial<HistoryDay>): HistoryDay => ({ date: '2026-12-01', state: 'present', firstIn: null, lastOut: null, workedMinutes: 0, lateMinutes: 0, corrected: false, absence: null, requests: [], ...o });
-  it('adds up days present, late, absent (approved leave is not absence) and time worked', () => {
+  const d = (o: Partial<HistoryDay>): HistoryDay => ({ date: '2026-12-01', state: 'present', firstIn: null, lateMinutes: 0, corrected: false, absence: null, requests: [], ...o });
+  it('adds up days present, late, absent (approved leave is not absence) and the total lateness', () => {
     expect(
       monthTotals([
-        d({ state: 'present', workedMinutes: 480 }),
-        d({ state: 'late', lateMinutes: 15, workedMinutes: 465 }),
+        d({ state: 'present' }),
+        d({ state: 'late', lateMinutes: 15 }),
         d({ state: 'absent' }),
         d({ state: 'absent', absence: { typeName: 'Sick', paid: true } }),
         d({ state: 'day_off' }),
       ]),
-    ).toEqual({ present: 2, late: 1, absent: 1, worked: 945 });
+    ).toEqual({ present: 2, late: 1, absent: 1, lateMinutes: 15 });
   });
   it('shows the summary above the day list', async () => {
-    const hr = { history: vi.fn(async (month: string) => ({ month, days: [d({ date: `${month}-01`, state: 'late', lateMinutes: 30, workedMinutes: 500 })] })) } as unknown as HrClient;
+    const hr = { history: vi.fn(async (month: string) => ({ month, days: [d({ date: `${month}-01`, state: 'late', lateMinutes: 80 })] })) } as unknown as HrClient;
     render(<HistoryView client={hr} lang="en" />);
     const sum = await screen.findByTestId('hr-month-summary');
     expect(sum.textContent).toContain('Days present1');
     expect(sum.textContent).toContain('Days late1');
-    expect(sum.textContent).toContain('Time worked8 h 20 min');
+    expect(sum.textContent).toContain('Total lateness1 h 20 min');
   });
 });
 

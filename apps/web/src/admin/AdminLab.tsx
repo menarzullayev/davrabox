@@ -104,7 +104,7 @@ function fakeAttendance(): AdminClient['attendance'] {
     listZones: async () => ({ items: zones }),
     createZone: async (z: object) => ({ id: `z${zones.length + 1}`, ...z }),
     updateZone: async (id: string, z: object) => ({ id, ...z }),
-    listSchedules: async () => ({ items: SCHEDULES, departments: [{ departmentId: 'd1', scheduleId: 's1' }] }),
+    listSchedules: async () => ({ items: SCHEDULES, departments: [{ departmentId: 'd1', scheduleId: 's2' }], defaultScheduleId: 's1' }),
     listEmployees: async () => ({ items: ATT_EMPLOYEES }),
     listKiosks: async () => ({ items: KIOSKS }),
     listAbsenceTypes: async () => ({ items: [{ id: 'a1', name: 'Kasallik', paid: true }, { id: 'a2', name: 'Mehnat taʼtili', paid: true, tracksBalance: true, quotaDays: 21, unit: 'calendar', accrual: 'monthly', carryOverCap: 5 }] }),

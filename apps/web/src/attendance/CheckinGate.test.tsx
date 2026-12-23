@@ -23,12 +23,12 @@ const emp = (over: Partial<Extract<CheckinMe, { isEmployee: true }>> = {}): Chec
   employee: { id: 'e1', displayName: 'A', remoteAllowed: false },
   settings: { faceRequired: true },
   today: { date: '2026-12-22', events: [], workday: { startMin: 540, endMin: 1080 }, plan: { start: '2026-12-22T04:00:00Z', end: '2026-12-22T13:00:00Z', off: false } },
-  next: 'in',
+  arrivedAt: null,
   prompt: 'in',
   canSkip: true,
   ...over,
 });
-const result: CheckinResult = { id: 'c1', kind: 'in', at: '2026-12-22T04:05:00Z', scheduleStatus: 'late', outsideZone: false, zone: null, distanceM: 3 };
+const result: CheckinResult = { id: 'c1', at: '2026-12-22T04:05:00Z', scheduleStatus: 'late', outsideZone: false, zone: null, distanceM: 3 };
 const granted: PermStatus = { camera: 'granted', location: 'granted' };
 
 function setup(o: { me?: CheckinMe; checkin?: () => Promise<CheckinResult>; perms?: Partial<GatePerms>; layout?: 'screen' | 'card'; device?: CheckinDevice } = {}) {
@@ -57,7 +57,7 @@ describe('check-in first screen', () => {
     expect(screen.queryByTestId('checkin-gate')).toBeNull();
   });
 
-  it('shows nothing when the server asks for nothing (day off, already checked out, older API)', async () => {
+  it('shows nothing when the server asks for nothing (day off, already checked in, older API)', async () => {
     const { client } = setup({ me: emp({ prompt: null }) });
     await waitFor(() => expect(client.me).toHaveBeenCalled());
     expect(screen.queryByTestId('checkin-gate')).toBeNull();
@@ -80,7 +80,7 @@ describe('check-in first screen', () => {
     await press(/^Check in$/);
     expect(await screen.findByText(/Welcome! Your arrival was recorded at 09:05/)).toBeTruthy();
     expect(deps.locate).toHaveBeenCalled();
-    expect(client.checkin).toHaveBeenCalledWith(expect.objectContaining({ kind: 'in', challengeId: 'ch1' }));
+    expect(client.checkin).toHaveBeenCalledWith(expect.objectContaining({ challengeId: 'ch1' }));
     await press(/Go to meetings/);
     expect(screen.queryByTestId('checkin-gate')).toBeNull();
     expect(document.body.style.overflow).toBe('');
@@ -132,7 +132,7 @@ describe('check-in first screen', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/±180 m, needed: up to 100 m/);
   });
 
-  it('Later closes it for this session and this kind only', async () => {
+  it('Later closes it for this session', async () => {
     setup();
     await press(/Later/);
     expect(screen.queryByTestId('checkin-gate')).toBeNull();
@@ -140,9 +140,6 @@ describe('check-in first screen', () => {
     setup();
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByTestId('checkin-gate')).toBeNull();
-    cleanup();
-    setup({ me: emp({ prompt: 'out', next: 'out' }) });
-    expect(await screen.findByTestId('checkin-gate')).toBeTruthy(); // the check-out still comes
   });
 
   it('no Later when the server does not allow it', async () => {
@@ -151,36 +148,23 @@ describe('check-in first screen', () => {
     expect(screen.queryByRole('button', { name: /Later/ })).toBeNull();
   });
 
-  it('end of the day: asks for the check-out and sends kind out', async () => {
-    const { client } = setup({ me: emp({ prompt: 'out', next: 'out', today: { date: '2026-12-22', events: [{ id: '1', kind: 'in', at: '2026-12-22T04:05:00Z', scheduleStatus: 'late', outsideZone: false }], workday: null } }), checkin: async () => ({ ...result, kind: 'out', at: '2026-12-22T13:02:00Z', scheduleStatus: 'on_time' }) });
-    expect(await screen.findByRole('heading', { name: /working day is ending/ })).toBeTruthy();
-    expect(screen.getByText(/Arrived 09:05/)).toBeTruthy();
-    await press(/^Check out$/);
-    expect(await screen.findByText(/Your departure was recorded at 18:02/)).toBeTruthy();
-    expect(client.checkin).toHaveBeenCalledWith(expect.objectContaining({ kind: 'out' }));
-  });
-
-  it('keeps the confirmation on screen after the check-out, when the server then has nothing more to ask', async () => {
-    const before = emp({ prompt: 'out', next: 'out', today: { date: '2026-12-22', events: [{ id: '1', kind: 'in', at: '2026-12-22T04:05:00Z', scheduleStatus: 'on_time', outsideZone: false }], workday: null } });
-    const { client } = setup({ me: before, checkin: async () => ({ ...result, kind: 'out', at: '2026-12-22T13:02:00Z', scheduleStatus: 'on_time' }) });
-    await screen.findByRole('heading', { name: /working day is ending/ });
-    client.me.mockImplementation(async () => emp({ prompt: null, next: 'in' })); // the day is closed now (found by the attendance e2e)
-    await press(/^Check out$/);
-    expect(await screen.findByText(/Your departure was recorded at 18:02/)).toBeTruthy();
+  it('keeps the confirmation on screen after the arrival, when the server has nothing more to ask', async () => {
+    const { client } = setup({ checkin: async () => ({ ...result, scheduleStatus: 'on_time' }) });
+    await screen.findByTestId('checkin-gate');
+    client.me.mockImplementation(async () => emp({ prompt: null, arrivedAt: result.at }));
+    await press(/^Check in$/);
+    expect(await screen.findByText(/Welcome! Your arrival was recorded at 09:05/)).toBeTruthy();
     await waitFor(() => expect(client.me).toHaveBeenCalledTimes(2));
-    expect(screen.getByTestId('checkin-gate')).toBeTruthy();
     fireEvent.click(screen.getByTestId('chk-gate-continue'));
     expect(screen.queryByTestId('checkin-gate')).toBeNull();
   });
 
-  it('after the arrival the confirmation stays an arrival while the server already asks for the check-out', async () => {
-    const { client } = setup({ checkin: async () => ({ ...result, scheduleStatus: 'on_time' }) });
-    await screen.findByTestId('checkin-gate');
-    client.me.mockImplementation(async () => emp({ prompt: 'out', next: 'out' }));
+  it('someone who came earlier (the kiosk) is told when, not shown an error', async () => {
+    setup({ checkin: async () => Promise.reject(new ApiError(409, 'already_checked_in', 'already_checked_in', { code: 'already_checked_in', at: '2026-12-22T03:52:00Z' })) });
     await press(/^Check in$/);
-    expect(await screen.findByText(/Welcome! Your arrival was recorded at 09:05/)).toBeTruthy();
-    await waitFor(() => expect(client.me).toHaveBeenCalledTimes(2));
-    expect(screen.getByTestId('checkin-gate').getAttribute('data-kind')).toBe('in');
+    expect(await screen.findByRole('heading', { name: 'You have already checked in today, at 08:52.' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
+    expect(screen.getByTestId('chk-gate-continue')).toBeTruthy();
   });
 
   it('wide screen: a card in place, no portal, no scroll lock', async () => {

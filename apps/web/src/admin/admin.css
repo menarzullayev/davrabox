@@ -61,7 +61,8 @@
 }
 .adm-body .adm-nav button:hover { background: var(--surface-2); color: var(--text); }
 .adm-body .adm-nav button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.adm-body .adm-nav button[data-active] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.adm-body .adm-nav button[data-active] { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
+@media (forced-colors: active) { .adm-body .adm-nav button[data-active] { border-color: Highlight; } }
 .adm-body .adm-nav svg { flex: none; }
 /* Tables turn into cards by the room the content has, not by the window: inside the app shell a 1600px screen left the
    content ~1100px and the audit log and groups still showed as cards with a label on every line (owner report 2026-12-17). */
@@ -69,9 +70,10 @@
 
 /* Layout primitives (.form, .toolbar, .row, .adm-stack, .table-wrap, table.data) live in ui/ui.css so the HR screens get them too. */
 /* ---- content ---------------------------------------------------------------------------------------------- */
-.adm .sec-title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-semibold); letter-spacing: -0.01em; color: var(--text); margin: 0 0 var(--space-3); }
+.adm .sec-title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); letter-spacing: -0.01em; color: var(--text); margin: 0 0 var(--space-3); }
 /* A heading and what acts on the whole section (export, "Create") share one line; on a phone the actions wrap below. */
 .adm .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
+.adm .adm-stack :is(.sec-title, .sec-title + p) { margin: 0; }
 .adm .sec-head > :is(.sec-title, .sub-title) { margin: 0; }
 .adm .sec-head > .toolbar { margin: 0; }
 /* The one short line under a heading. */
@@ -188,7 +190,7 @@
 
 /* Attendance employees: the inline pickers keep a readable width (the table scrolls instead of squeezing them), and the
    checkboxes need no text of their own beside the column header (the label stays for screen readers and in cards). */
-.adm table.att-emp td:has(.dx-select) { min-inline-size: 10rem; }
+.adm table.att-emp td:has(.dx-select) { min-inline-size: 12rem; }
 .adm table.att-emp td:first-child { min-inline-size: 10rem; }
 .adm table.att-emp .dx-check__label { position: absolute; inline-size: 0.0625rem; block-size: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @container adm-content (max-width: 46rem) {

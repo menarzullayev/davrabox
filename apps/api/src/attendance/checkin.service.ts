@@ -9,17 +9,13 @@ import type { FaceVerifier } from './face-client.js';
 import { AttendanceError, imageMime } from './attendance.service.js';
 import { employedOn, localDayRange, localTime, type EventStatus } from './schedule.js';
 import { statusForPlan, type DayPlan } from './shifts.js';
-import { arrivalOutsideWindow, loadPlans, planAround } from './shifts.store.js';
+import { arrivalOutsideWindow, loadPlans, lockArrival, planAround, recordedArrival, type PlanAround } from './shifts.store.js';
 import { CHALLENGE_ITEMS, MAX_FRAME_BYTES } from './schemas.js';
 import type { AttendanceStore } from './store.js';
 import { keptPhoto } from './face-client.js';
 import { recordCheckin, refusalCodeOf } from '../monitoring/signals.js';
 
 export const CHALLENGE_TTL_MS = 90_000;
-/** The check-out prompt appears this many minutes before the planned end of the working day. */
-export const CHECKOUT_LEAD_MIN = 15;
-/** An arrival older than this no longer counts as an open working day for the check-out prompt. */
-const OPEN_DAY_MS = 20 * 3_600_000;
 export const MAX_ACCURACY_M = 100;
 
 export interface CheckinDeps {
@@ -33,7 +29,6 @@ export interface CheckinDeps {
 }
 
 export interface CheckinInput {
-  kind: 'in' | 'out';
   challengeId: string;
   frames: string[];
   location: { lat: number; lng: number; accuracy_m: number; mock: boolean | null; source: 'android' | 'browser' | 'desktop' };
@@ -123,17 +118,20 @@ export class CheckinService {
       const now = this.now();
       const date = localTime(now).date;
       const range = localDayRange(date);
-      const ev = await c.query('SELECT id, kind, at, schedule_status, outside_zone FROM attendance_checkins WHERE employee_id = $1 AND at >= $2 AND at < $3 ORDER BY at, id', [e.id, range.from, range.to]);
-      const events = ev.rows.map((r) => ({ id: r.id as string, kind: r.kind as 'in' | 'out', at: (r.at as Date).toISOString(), scheduleStatus: (r.schedule_status ?? null) as EventStatus | null, outsideZone: r.outside_zone as boolean }));
+      const ev = await c.query("SELECT id, at, schedule_status, outside_zone FROM attendance_checkins WHERE employee_id = $1 AND kind = 'in' AND status <> 'rejected' AND at >= $2 AND at < $3 ORDER BY at, id", [e.id, range.from, range.to]);
+      const events = ev.rows.map((r) => ({ id: r.id as string, at: (r.at as Date).toISOString(), scheduleStatus: (r.schedule_status ?? null) as EventStatus | null, outsideZone: r.outside_zone as boolean }));
       const plan = (await loadPlans(c, [e], date, date)).plan(e.id, date);
+      const around = await planAround(c, e, now);
+      const arrivedAt = await recordedArrival(c, e.id, now, around);
       // Before the hire date there is no working day to ask about (a check-in is still possible from the HR tab).
-      const prompt = employedOn(e.hiredOn, date) ? await this.promptFor(c, e, events, plan, now) : null;
+      const prompt = !arrivedAt && employedOn(e.hiredOn, date) ? this.promptFor(around, plan, now) : null;
       return {
         isEmployee: true as const,
         employee: { id: e.id, displayName: e.displayName, remoteAllowed: e.remoteAllowed },
         settings: { faceRequired: s.faceRequired },
         today: { date, events, workday: plan.start && plan.end ? { startMin: localTime(plan.start).minutes, endMin: localTime(plan.end).minutes } : null, plan: { source: plan.source, off: plan.off, start: plan.start?.toISOString() ?? null, end: plan.end?.toISOString() ?? null, isNight: plan.isNight, holidayKind: plan.holidayKind } },
-        next: (events.length && events[events.length - 1]!.kind === 'in' ? 'out' : 'in') as 'in' | 'out',
+        /** When the person came to work today (a night shift's arrival yesterday evening counts); null = not yet. */
+        arrivedAt: arrivedAt?.toISOString() ?? null,
         // The check-in-first screen after sign-in: what to ask for now (null = nothing), and whether "Later" is offered.
         prompt,
         canSkip: true,
@@ -142,20 +140,12 @@ export class CheckinService {
   }
 
   /**
-   * What the check-in-first screen asks for now. 'in': no arrival yet today on a working day (or for someone with no schedule at
-   * all), inside the check-in window. 'out': the person is checked in (a night shift's arrival yesterday counts) and the working
-   * day ends within CHECKOUT_LEAD_MIN or has ended. null otherwise (day off, window closed, day already closed).
+   * Whether the check-in-first screen asks for the arrival now: a working day (or someone with no schedule at all) with no arrival
+   * yet, inside the check-in window and before the day has ended.
    */
-  private async promptFor(c: PoolClient, e: { id: string; scheduleId: string | null; departmentId: string | null }, events: Array<{ kind: 'in' | 'out' }>, plan: DayPlan, now: Date): Promise<'in' | 'out' | null> {
-    const last = (await c.query("SELECT kind FROM attendance_checkins WHERE employee_id = $1 AND at > $2 AND status <> 'rejected' ORDER BY at DESC, id DESC LIMIT 1", [e.id, new Date(now.getTime() - OPEN_DAY_MS)])).rows[0] as { kind: 'in' | 'out' } | undefined;
-    const around = await planAround(c, e, now);
-    if (last?.kind === 'in') {
-      const end = around.plan?.end;
-      return end && now.getTime() >= end.getTime() - CHECKOUT_LEAD_MIN * 60_000 ? 'out' : null;
-    }
-    if (events.some((x) => x.kind === 'in')) return null; // came and left already
-    if (plan.off && plan.source !== 'none') return null; // a day off or a holiday
-    if (arrivalOutsideWindow('in', now, around)) return null;
+  private promptFor(around: PlanAround, plan: DayPlan, now: Date): 'in' | null {
+    if (plan.off && plan.source !== 'none' && !around.plan) return null; // a day off or a holiday, and no night shift is running
+    if (arrivalOutsideWindow(now, around)) return null;
     // A working day that has already ended (weekly schedule, which has no window of its own): too late to ask for an arrival.
     if (around.plan?.end && now.getTime() > around.plan.end.getTime()) return null;
     return 'in';
@@ -183,7 +173,7 @@ export class CheckinService {
       recordCheckin('app', refusalCodeOf(e));
       const code = e instanceof AttendanceError ? (e.extra?.code as string | undefined) : undefined;
       // Refusals are traced (who and why, never an image or an embedding); the trace is its own transaction because the attempt's one rolled back.
-      if (code && employeeId && code !== 'rate_limited') await withTenant(this.pool, a.orgId, (c) => this.audit(c, a, 'attendance.checkin.refused', `${employeeId}:${i.kind}:${code}`)).catch(() => undefined);
+      if (code && employeeId && code !== 'rate_limited') await withTenant(this.pool, a.orgId, (c) => this.audit(c, a, 'attendance.checkin.refused', `${employeeId}:in:${code}`)).catch(() => undefined);
       throw e;
     }
   }
@@ -204,7 +194,9 @@ export class CheckinService {
       // computer or a phone, cannot tell a faked position from a real one; the app always says whether it was mocked.
       if (i.location.source !== 'android' || i.location.mock === null) throw refuse(403, 'android_app_only');
       const around = await planAround(c, emp, now);
-      if (arrivalOutsideWindow(i.kind, now, around)) throw refuse(403, 'outside_checkin_window', { start: around.plan!.start!.toISOString(), end: around.plan!.end!.toISOString(), beforeMin: around.settings.checkinBeforeMin, afterMin: around.settings.checkinAfterMin });
+      if (arrivalOutsideWindow(now, around)) throw refuse(403, 'outside_checkin_window', { start: around.plan!.start!.toISOString(), end: around.plan!.end!.toISOString(), beforeMin: around.settings.checkinBeforeMin, afterMin: around.settings.checkinAfterMin });
+      const already = await recordedArrival(c, emp.id, now, around);
+      if (already) throw refuse(409, 'already_checked_in', { at: already.toISOString() });
       if (i.location.mock === true) throw refuse(403, 'mock_location');
       if (i.location.accuracy_m > MAX_ACCURACY_M) throw refuse(422, 'low_accuracy', { accuracyM: Math.round(i.location.accuracy_m), maxM: MAX_ACCURACY_M });
 
@@ -226,7 +218,7 @@ export class CheckinService {
         throw why ? (why.used_at ? refuse(409, 'challenge_used') : refuse(410, 'challenge_expired')) : refuse(400, 'challenge_invalid');
       }
       const photos = s.faceRequired ? (await c.query('SELECT id, kek_id, embedding_enc, embedding_wrapped_key FROM attendance_photos WHERE employee_id = $1 ORDER BY created_at, id', [emp.id])).rows : [];
-      return { emp, faceRequired: s.faceRequired, nearest, outside, items: used.rows[0].items as string[], photos, plan: around.plan };
+      return { emp, faceRequired: s.faceRequired, nearest, outside, items: used.rows[0].items as string[], photos, around };
     });
 
     // The challenge is spent from here on. Every frame is checked before anything is sent anywhere.
@@ -266,17 +258,20 @@ export class CheckinService {
     const sealed = await sealWith(wrapper, id, keptPhoto(small, bytes[Math.max(0, gate.items.indexOf('front'))]!));
     const objectKey = `attendance/${a.orgId}/${gate.emp.id}/checkins/${id}`;
     await store.put(objectKey, sealed.blob);
-    const scheduleStatus = statusForPlan(i.kind, now, gate.plan);
+    const scheduleStatus = statusForPlan(now, gate.around.plan);
     try {
       await withTenant(this.pool, a.orgId, async (c) => {
+        await lockArrival(c, gate.emp.id);
+        const already = await recordedArrival(c, gate.emp.id, now, gate.around);
+        if (already) throw refuse(409, 'already_checked_in', { at: already.toISOString() });
         await c.query(
           `INSERT INTO attendance_checkins (id, org_id, employee_id, kind, at, lat, lng, accuracy_m, zone_id, distance_m, outside_zone, face_score, liveness_ok,
              crop_object_key, crop_wrapped_key, crop_kek_id, device, client_ip, status, schedule_status)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'accepted',$19)`,
-          [id, a.orgId, gate.emp.id, i.kind, now, i.location.lat, i.location.lng, i.location.accuracy_m, gate.nearest?.id ?? null, gate.nearest?.distanceM ?? null, gate.outside, faceScore, liveness,
+           VALUES ($1,$2,$3,'in',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'accepted',$18)`,
+          [id, a.orgId, gate.emp.id, now, i.location.lat, i.location.lng, i.location.accuracy_m, gate.nearest?.id ?? null, gate.nearest?.distanceM ?? null, gate.outside, faceScore, liveness,
             objectKey, sealed.wrappedKey, wrapper.kekId, (i.device ?? i.location.source).slice(0, 300), meta.ip.slice(0, 64), scheduleStatus],
         );
-        await this.audit(c, a, 'attendance.checkin', `${gate.emp.id}:${i.kind}:${id}`);
+        await this.audit(c, a, 'attendance.checkin', `${gate.emp.id}:in:${id}`);
       });
     } catch (e) {
       await store.delete(objectKey).catch(() => undefined); // no orphan object without its row
@@ -284,7 +279,6 @@ export class CheckinService {
     }
     return {
       id,
-      kind: i.kind,
       at: now.toISOString(),
       scheduleStatus,
       outsideZone: gate.outside,

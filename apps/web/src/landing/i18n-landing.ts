@@ -8,7 +8,7 @@ import { lnMoreUz } from './i18n-landing-more';
 export const landingUz = {
   ...lnMoreUz,
   lnPageTitle: 'SamMeet: video uchrashuvlar va xodimlar davomati tizimi',
-  lnPageDesc: 'SamMeet — tashkilotlar uchun elektron tizim: ichki video uchrashuvlar va xodimlarning ishga kelib-ketishini hisobga olish. Brauzerda, o‘zbek, rus va ingliz tillarida.',
+  lnPageDesc: 'SamMeet — tashkilotlar uchun elektron tizim: ichki video uchrashuvlar va xodimlar davomatini hisobga olish. Brauzerda, o‘zbek, rus va ingliz tillarida.',
 
   lnSkip: 'Asosiy qismga o‘tish',
   lnSignIn: 'Kirish',
@@ -17,7 +17,7 @@ export const landingUz = {
 
   lnHeroKicker: 'Tashkilotlar uchun elektron tizim',
   lnHeroTitle: 'Video uchrashuvlar va xodimlar davomati tizimi',
-  lnHeroText: 'SamMeet tashkilot ichidagi uchrashuvlarni o‘tkazish va xodimlarning ishga kelib-ketishini hisobga olishni bitta tizimda birlashtiradi. Hammasi brauzerda ishlaydi, o‘zbek, rus va ingliz tillarida.',
+  lnHeroText: 'SamMeet tashkilot ichidagi uchrashuvlarni o‘tkazish va xodimlar davomatini hisobga olishni bitta tizimda birlashtiradi. Hammasi brauzerda ishlaydi, o‘zbek, rus va ingliz tillarida.',
   lnHeroNote: 'Shaxsiy hisob bepul: uchrashuv oching va havolani yuboring. Tashkilot hisobini va xodimlar davomatini platforma administratori ulaydi.',
   lnHeroShotAlt: 'SamMeet uchrashuv oynasi: ishtirokchilar bitta davra bo‘ylab joylashgan',
   lnJoinLabel: 'Uchrashuv kodi bormi?',
@@ -35,7 +35,7 @@ export const landingUz = {
   lnModMeet4: 'Ixtiyoriy uchidan-uchigacha shifrlash',
   lnModMeet5: 'Yozuv faqat yozayotgan kishining kompyuterida saqlanadi',
   lnModAttT: 'Xodimlar davomati',
-  lnModAttD: 'Kim qachon ishga kelgani va ketganini avtomatik hisobga oladi.',
+  lnModAttD: 'Kim soat nechada ishga kelgani va kim kechikkanini avtomatik hisobga oladi.',
   lnModAtt1: 'Telefondagi SamMeet ilovasida davomatdan o‘tish: joylashuv va yuz tekshiruvi bilan',
   lnModAtt2: 'Ofisdagi kiosk xodimni yuzidan taniydi',
   lnModAtt3: 'Smenalar, ish jadvali va bayram kunlari',

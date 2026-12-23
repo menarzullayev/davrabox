@@ -89,7 +89,8 @@ const frameList = z.array(z.string().min(100).max(Math.ceil((MAX_FRAME_BYTES * 4
 
 export const checkinSchema = z
   .object({
-    kind: z.enum(['in', 'out']),
+    /** Only arrivals are recorded; a page opened before 2026-12-23 may still send the kind. */
+    kind: z.literal('in').optional(),
     challengeId: uuid,
     frames: frameList,
     location: z
@@ -107,7 +108,7 @@ export const checkinSchema = z
 
 export const kioskCreateSchema = z.object({ name, zoneId: uuid }).strict();
 export const kioskPairSchema = z.object({ code: z.string().trim().min(6).max(20) }).strict();
-export const kioskCheckinSchema = z.object({ kind: z.enum(['in', 'out']), challengeId: uuid, frames: frameList }).strict();
+export const kioskCheckinSchema = z.object({ kind: z.literal('in').optional(), challengeId: uuid, frames: frameList }).strict();
 export const kioskConfirmSchema = z.object({ confirmationId: uuid, employeeId: uuid, frames: frameList }).strict();
 
 // --- shifts (phase 3) ------------------------------------------------------------------------------------------

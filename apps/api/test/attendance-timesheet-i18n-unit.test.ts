@@ -10,7 +10,7 @@ const sheet: Timesheet = {
   month: '2026-03',
   generatedAt: '2026-04-01T00:00:00.000Z',
   days: [1, 2],
-  rows: [{ employee: 'Ali', department: 'Sotuv', cells: ['P', 'A'], workedHours: 8, lateMinutes: 0, absentDays: 1, overtimeHours: 0, plannedHours: 16, nightHours: 0, holidayHours: 0, leaveDays: 0 }],
+  rows: [{ employee: 'Ali', department: 'Sotuv', cells: ['P', 'A'], workedDays: 1, lateMinutes: 0, absentDays: 1, workedHours: 8, plannedHours: 16, nightHours: 0, holidayHours: 0, leaveDays: 0 }],
   departments: [],
 };
 
@@ -31,12 +31,12 @@ describe('timesheet labels', () => {
 
   it('CSV headers follow the language, the row stays the same', () => {
     const uz = toCsv(sheet, 'uz');
-    expect(uz).toContain('Xodim,Bo‘lim,1,2,Ishlangan soat');
+    expect(uz).toContain('Xodim,Bo‘lim,1,2,Kelgan kunlar');
     expect(uz.startsWith('\uFEFFTashkilot,Acme')).toBe(true);
-    expect(toCsv(sheet, 'ru')).toContain('Сотрудник,Отдел,1,2,"Отработано, ч"');
-    expect(toCsv(sheet)).toContain('Employee,Department,1,2,Worked hours');
+    expect(toCsv(sheet, 'ru')).toContain('Сотрудник,Отдел,1,2,"Явки, дн"');
+    expect(toCsv(sheet)).toContain('Employee,Department,1,2,Days at work');
     const row = (csv: string) => csv.split('\r\n').find((x) => x.startsWith('Ali,'));
-    expect(row(uz)).toBe('Ali,Sotuv,P,A,8,0,1,0,16,0,0,0');
+    expect(row(uz)).toBe('Ali,Sotuv,P,A,1,0,1,0,8,16,0,0');
     expect(row(toCsv(sheet, 'ru'))).toBe(row(uz));
   });
 

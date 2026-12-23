@@ -12,7 +12,7 @@ type Row = Record<string, any>;
 export const RECORDS_PAGE = 50;
 
 /**
- * The check-in journal: every arrival and departure with its time, place and photo. Administrators see everyone, a department's
+ * The check-in journal: every arrival with its time, place and photo. Administrators see everyone, a department's
  * manager its employees, an employee their own. A photo is opened one at a time and each view of someone else's is audited.
  */
 export class RecordsService {
@@ -31,10 +31,10 @@ export class RecordsService {
       // Keyset paging: "before" is the last row of the previous page.
       const rows = (
         await c.query(
-          `SELECT k.id, k.employee_id, ${name} AS name, k.kind, k.at, k.schedule_status, k.outside_zone, k.distance_m, z.name AS zone, q.name AS kiosk, k.crop_object_key IS NOT NULL AS has_photo
+          `SELECT k.id, k.employee_id, ${name} AS name, k.at, k.schedule_status, k.outside_zone, k.distance_m, z.name AS zone, q.name AS kiosk, k.crop_object_key IS NOT NULL AS has_photo
              FROM attendance_checkins k JOIN attendance_employees e ON e.id = k.employee_id LEFT JOIN users u ON u.id = e.user_id
              LEFT JOIN attendance_zones z ON z.id = k.zone_id LEFT JOIN attendance_kiosks q ON k.device = 'kiosk:' || q.id
-            WHERE ${mine} AND k.at >= $4 AND k.at < $5 AND k.status <> 'rejected' AND ($6::uuid IS NULL OR k.employee_id = $6)
+            WHERE ${mine} AND k.at >= $4 AND k.at < $5 AND k.kind = 'in' AND k.status <> 'rejected' AND ($6::uuid IS NULL OR k.employee_id = $6)
               AND ($7::uuid IS NULL OR (k.at, k.id) < (SELECT b.at, b.id FROM attendance_checkins b WHERE b.id = $7))
             ORDER BY k.at DESC, k.id DESC LIMIT ${RECORDS_PAGE + 1}`,
           [...scope, from, to, f.employeeId ?? null, f.before ?? null],
@@ -48,7 +48,6 @@ export class RecordsService {
           id: r.id as string,
           employeeId: r.employee_id as string,
           name: r.name as string,
-          kind: r.kind as 'in' | 'out',
           at: (r.at as Date).toISOString(),
           scheduleStatus: (r.schedule_status ?? null) as string | null,
           outsideZone: r.outside_zone as boolean,

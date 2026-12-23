@@ -74,7 +74,7 @@ const SCREENS = [
   { name: 'hr-employee', path: '/lab/hr?view=hr&role=employee' },
   { name: 'hr-empty', path: '/lab/hr?view=hr&role=all&empty=1' },
   { name: 'gate', path: '/lab/hr?view=gate' },
-  { name: 'gate-out', path: '/lab/hr?view=gate&prompt=out' },
+  { name: 'checkin-done', path: '/lab/hr?view=hr&role=employee&section=checkin&came=1' },
   { name: 'platform', path: '/lab/hr?view=platform' },
   { name: 'kiosk', path: '/lab/hr?view=kiosk' },
   { name: 'kiosk-pair', path: '/lab/hr?view=kiosk&mode=pair' },

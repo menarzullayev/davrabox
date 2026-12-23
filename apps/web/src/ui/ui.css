@@ -754,6 +754,8 @@
   /* The page background image is a fixed layer of its own: background-attachment: fixed on body repaints the whole page
      on every scroll frame. body is a stacking context so the layer sits over body's colour and under its content. */
   body { isolation: isolate; }
+  /* A link without a style of its own is in the product's colour, not the browser's blue. */
+  :where(a[href]) { color: var(--accent); text-underline-offset: 0.2em; }
   body::before { content: ''; position: fixed; inset: 0; z-index: -1; background-image: var(--bg-image); background-size: cover; pointer-events: none; }
   h1, h2, h3, .si__statement, .ln-hero__title { font-family: var(--font-heading); }
   :where(.dx-dialog, .dx-popover, .dx-sheet, .si__card, .dx-card, .hm-row__card, .menu-list, .ln-su__card, .dv-request, .dx-alert, .hm-settings) {

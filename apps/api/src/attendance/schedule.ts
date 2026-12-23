@@ -1,5 +1,5 @@
-// Pure schedule rules for attendance (no I/O): which working day applies, whether one event is on time, and what a whole day
-// adds up to. The later HR reports reuse dayStatus.
+// Pure schedule rules for attendance (no I/O): which working day applies on a date, and what a day can add up to
+// (planDayStatus in shifts.ts works it out).
 
 /** Wall-clock zone of every schedule. The organization has no time-zone setting yet; one place to change when it gets one. */
 export const ATTENDANCE_TIME_ZONE = 'Asia/Tashkent';
@@ -20,12 +20,13 @@ export interface WorkDay {
   graceMinutes: number;
 }
 
+/** An arrival. Departures are not recorded (owner decision 2026-12-23): the day is judged by when the person came. */
 export interface DayEvent {
-  kind: 'in' | 'out';
   at: Date;
 }
 
-export type EventStatus = 'on_time' | 'late' | 'early' | 'overtime' | 'unscheduled';
+/** How an arrival compares with the plan. (Rows written before 2026-12-23 may also hold 'early' and 'overtime': departures, no longer read.) */
+export type EventStatus = 'on_time' | 'late' | 'unscheduled';
 
 const hm = (s: string): number => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
 
@@ -66,7 +67,7 @@ export function localDayRange(date: string, tz: string = ATTENDANCE_TIME_ZONE): 
   return { from: start(date), to: start(next) };
 }
 
-/** The working day that applies on a local date: the employee's own schedule, else the department's; null = day off or no schedule. */
+/** The working day that applies on a local date: the employee's own schedule, else the department's (or the organisation's); null = day off or no schedule. */
 export function resolveScheduleForDay(own: ScheduleDef | null | undefined, department: ScheduleDef | null | undefined, date: string): WorkDay | null {
   const s = own ?? department;
   const d = s?.weekly[String(isoWeekday(date))];
@@ -74,54 +75,12 @@ export function resolveScheduleForDay(own: ScheduleDef | null | undefined, depar
   return { startMin: hm(d.start), endMin: hm(d.end), lunch: s.lunchStart && s.lunchEnd ? [hm(s.lunchStart), hm(s.lunchEnd)] : null, graceMinutes: s.graceMinutes };
 }
 
-/**
- * An arrival is late after start + grace. A departure is early before end - grace and overtime after end + grace.
- * shortcut: a shift that crosses midnight is not supported (a day is one local calendar date); upgrade with night shifts.
- */
-export function eventStatus(kind: 'in' | 'out', at: Date, day: WorkDay | null, tz: string = ATTENDANCE_TIME_ZONE): EventStatus {
-  if (!day) return 'unscheduled';
-  const m = localTime(at, tz).minutes;
-  if (kind === 'in') return m > day.startMin + day.graceMinutes ? 'late' : 'on_time';
-  if (m < day.endMin - day.graceMinutes) return 'early';
-  return m > day.endMin + day.graceMinutes ? 'overtime' : 'on_time';
-}
-
-export type DayState = 'day_off' | 'unscheduled' | 'absent' | 'unclosed' | 'late' | 'left_early' | 'present';
+export type DayState = 'day_off' | 'unscheduled' | 'absent' | 'late' | 'present';
 
 export interface DaySummary {
   state: DayState;
   firstIn: Date | null;
-  lastOut: Date | null;
   lateMinutes: number;
-  earlyMinutes: number;
-  overtimeMinutes: number;
-  /** Time between the first arrival and the last departure, minus the lunch break that falls inside it. */
-  workedMinutes: number;
-}
-
-/** What one local date adds up to. Events of other dates are ignored; the day is judged by its first 'in' and its last 'out'. */
-export function dayStatus(events: DayEvent[], schedule: { own?: ScheduleDef | null; department?: ScheduleDef | null }, date: string, tz: string = ATTENDANCE_TIME_ZONE): DaySummary {
-  const todays = events.filter((e) => localTime(e.at, tz).date === date).sort((a, b) => a.at.getTime() - b.at.getTime());
-  const firstIn = todays.find((e) => e.kind === 'in')?.at ?? null;
-  const lastOut = [...todays].reverse().find((e) => e.kind === 'out' && (!firstIn || e.at > firstIn))?.at ?? null;
-  const day = resolveScheduleForDay(schedule.own, schedule.department, date);
-  const empty = { firstIn, lastOut, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, workedMinutes: 0 };
-  const hasSchedule = Boolean(schedule.own ?? schedule.department);
-  if (!firstIn) return { ...empty, state: day ? 'absent' : hasSchedule ? 'day_off' : 'unscheduled' };
-
-  const inMin = localTime(firstIn, tz).minutes;
-  const outMin = lastOut ? localTime(lastOut, tz).minutes : null;
-  let worked = outMin === null ? 0 : Math.max(0, outMin - inMin);
-  if (day?.lunch && outMin !== null) worked -= Math.max(0, Math.min(outMin, day.lunch[1]) - Math.max(inMin, day.lunch[0]));
-  const out = { ...empty, workedMinutes: Math.round(worked) };
-  if (!day) return { ...out, state: lastOut ? 'unscheduled' : 'unclosed' };
-
-  const late = Math.max(0, Math.round(inMin - day.startMin - day.graceMinutes));
-  const early = outMin === null ? 0 : Math.max(0, Math.round(day.endMin - day.graceMinutes - outMin));
-  const over = outMin === null ? 0 : Math.max(0, Math.round(outMin - day.endMin - day.graceMinutes));
-  const r = { ...out, lateMinutes: late, earlyMinutes: early, overtimeMinutes: over };
-  if (!lastOut) return { ...r, state: 'unclosed' };
-  return { ...r, state: late > 0 ? 'late' : early > 0 ? 'left_early' : 'present' };
 }
 
 /**

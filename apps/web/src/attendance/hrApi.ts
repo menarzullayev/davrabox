@@ -6,7 +6,7 @@ function buildQuery(params: Record<string, string | undefined>): string {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-export type DayState = 'day_off' | 'unscheduled' | 'absent' | 'unclosed' | 'late' | 'left_early' | 'present' | 'in_progress';
+export type DayState = 'day_off' | 'unscheduled' | 'absent' | 'late' | 'present';
 export type RequestState = 'pending' | 'approved' | 'rejected';
 
 export interface HrAccess {
@@ -19,19 +19,16 @@ export interface HistoryDay {
   date: string;
   state: DayState;
   firstIn: string | null;
-  lastOut: string | null;
-  workedMinutes: number;
   lateMinutes: number;
   corrected: boolean;
   absence: { typeName: string | null; paid: boolean | null } | null;
   requests: Array<{ id: string; type: 'correction' | 'absence'; state: RequestState }>;
 }
-/** One arrival or departure in the check-in log (GET /v1/attendance/records). */
+/** One arrival in the check-in log (GET /v1/attendance/records). */
 export interface CheckinRecord {
   id: string;
   employeeId: string;
   name: string;
-  kind: 'in' | 'out';
   at: string;
   scheduleStatus: string | null;
   outsideZone: boolean;
@@ -49,7 +46,6 @@ export interface RecordsPage {
 export interface HrRequest {
   id: string;
   type: 'correction' | 'absence';
-  correctionKind: 'in' | 'out' | null;
   absenceName: string | null;
   from: string;
   to: string;
@@ -102,7 +98,7 @@ export interface LedgerEntry {
   by: string | null;
   createdAt: string;
 }
-export type NewRequest = { type: 'correction'; kind: 'in' | 'out'; at: string; reason: string } | { type: 'absence'; absenceTypeId: string; from: string; to: string; reason: string };
+export type NewRequest = { type: 'correction'; at: string; reason: string } | { type: 'absence'; absenceTypeId: string; from: string; to: string; reason: string };
 /** Where today's first check-in came from: a kiosk, a zone (phone or computer), outside every zone, or an approved correction. */
 export interface CheckinSource {
   kind: 'kiosk' | 'zone' | 'remote' | 'correction';
@@ -115,14 +111,12 @@ export interface Person {
   /** The department's name (null without a department). */
   department?: string | null;
   firstIn: string | null;
-  /** The last check-out after the first check-in today; null while the person is still in. */
-  lastOut?: string | null;
   lateMinutes: number;
   /** Today's planned start (null without a working plan). */
   expectedAt?: string | null;
   source?: CheckinSource | null;
 }
-export type TodayListKey = 'present' | 'atWork' | 'left' | 'notArrived' | 'late' | 'absent' | 'remote' | 'unclosed';
+export type TodayListKey = 'present' | 'notArrived' | 'late' | 'absent' | 'remote';
 export interface Counts {
   expected: number;
   present: number;
@@ -130,18 +124,16 @@ export interface Counts {
   absent: number;
   onAbsence: number;
   remote: number;
-  unclosed: number;
 }
 export interface TodayView {
   date: string;
   totals: Counts;
   departments: Array<Counts & { departmentId: string | null; name: string | null }>;
-  /** atWork, left and notArrived came with the people lists (2026-12-22); an older API leaves them out. */
-  lists: Record<'present' | 'late' | 'absent' | 'remote' | 'unclosed', Person[]> & Partial<Record<'atWork' | 'left' | 'notArrived', Person[]>>;
+  lists: Record<TodayListKey, Person[]>;
 }
 export interface Notice {
   id: string;
-  kind: 'unclosed' | 'roster_change' | 'swap';
+  kind: 'roster_change' | 'swap';
   day: string;
 }
 
@@ -240,12 +232,13 @@ export interface Swap {
 export interface TimesheetRow {
   employee: string;
   department: string;
-  /** One code per day: P, L, E, A, U, a 3-letter absence type, or "-" (day off or not scheduled). */
+  /** One code per day: P, L, A, a 3-letter absence type, or "-" (day off or not scheduled). */
   cells: string[];
+  workedDays: number;
+  /** Scheduled hours of the days the person came. */
   workedHours: number;
   lateMinutes: number;
   absentDays: number;
-  overtimeHours: number;
   plannedHours: number;
   nightHours: number;
   holidayHours: number;

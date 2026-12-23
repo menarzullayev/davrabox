@@ -29,10 +29,11 @@ const LEAKY = /^Cannot (GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) |\bJSON\b|positi
 /**
  * The details a refusal may carry besides its message and code, because the app words its message with them: the distance to
  * the work zone and its radius, the position accuracy and its limit, the check-in window, the face service's reason for a photo,
- * the meeting title of a "host has not started" answer, a limit. Only these keys, and only numbers, booleans or short strings
- * (redacted): anything else an exception carries stays on the server.
+ * the meeting title of a "host has not started" answer, a limit, the time of today's first check-in and, at the kiosk, whose it
+ * is. Only these keys, and only numbers, booleans or short strings (redacted): anything else an exception carries stays on the
+ * server.
  */
-export const DETAIL_KEYS = ['distanceM', 'radiusM', 'zone', 'accuracyM', 'maxM', 'start', 'end', 'beforeMin', 'afterMin', 'reason', 'title', 'max'] as const;
+export const DETAIL_KEYS = ['distanceM', 'radiusM', 'zone', 'accuracyM', 'maxM', 'start', 'end', 'beforeMin', 'afterMin', 'reason', 'title', 'max', 'at', 'name'] as const;
 const DETAIL_MAX_CHARS = 200;
 
 export function detailsOf(r: unknown): Record<string, number | boolean | string> {

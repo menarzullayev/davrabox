@@ -8,7 +8,6 @@ import { AuthGuard, POOL, VERIFIER } from '../src/auth/auth.guard.js';
 import type { Identity } from '../src/auth/jwt.js';
 import { HR, HrController } from '../src/attendance/hr.controller.js';
 import { HrService } from '../src/attendance/hr.service.js';
-import { UnclosedDaysJob } from '../src/attendance/unclosed.job.js';
 import { withTenant } from '../src/db/tenant.js';
 
 // Integration: the HR tab API over real HTTP against real Postgres (RLS). The clock is fixed: Wednesday 2026-12-16, 15:00 in Tashkent (UTC+5).
@@ -112,27 +111,30 @@ describe('GET /attendance/absence-types', () => {
 });
 
 describe('GET /attendance/history', () => {
-  it('summarises days through dayStatus: on time, late, left early, unclosed, absent, in progress, absence and request badges', async () => {
+  it('summarises days through dayStatus: on time, late, absent, absence and request badges; departures recorded earlier are ignored', async () => {
     const e = await mkEmp(deptX);
     await ev(e, 'in', '2026-12-01T08:55');
-    await ev(e, 'out', '2026-12-01T18:05'); // on time -> present, 9 h minus 0 lunch = 550 min
+    await ev(e, 'out', '2026-12-01T18:05');
     await ev(e, 'in', '2026-12-02T09:40'); // late by 30 after the 10 minutes of grace
     await ev(e, 'out', '2026-12-02T18:00');
     await ev(e, 'in', '2026-12-03T09:00');
-    await ev(e, 'out', '2026-12-03T16:00'); // left early
-    await ev(e, 'in', '2026-12-04T09:00'); // no out: unclosed
-    await ev(e, 'in', '2026-12-16T09:00'); // today, still in: in progress
+    await ev(e, 'out', '2026-12-03T16:00');
+    await ev(e, 'in', '2026-12-04T09:00');
+    await ev(e, 'out', '2026-12-09T18:00'); // a departure alone is no day at work
+    await ev(e, 'in', '2026-12-16T09:00'); // today
     await owner.query("INSERT INTO attendance_requests (org_id, employee_id, type, absence_type_id, from_at, to_at, state) VALUES ($1,$2,'absence',$3,$4,$5,'approved')", [e.actor.orgId, e.empId, absenceTypeId, local('2026-12-07T00:00'), local('2026-12-07T23:59')]);
     const r = await call('GET', '/attendance/history?month=2026-12', e.actor.token);
     expect(r.status).toBe(200);
     const by = Object.fromEntries((r.body.days as any[]).map((d) => [d.date, d]));
-    expect(by['2026-12-01']).toMatchObject({ state: 'present', workedMinutes: 550, lateMinutes: 0 });
+    expect(by['2026-12-01']).toMatchObject({ state: 'present', lateMinutes: 0 });
     expect(by['2026-12-02']).toMatchObject({ state: 'late', lateMinutes: 30 });
-    expect(by['2026-12-03'].state).toBe('left_early');
-    expect(by['2026-12-04']).toMatchObject({ state: 'unclosed', lastOut: null });
+    expect(by['2026-12-01'].lastOut).toBeUndefined();
+    expect(by['2026-12-03'].state).toBe('present');
+    expect(by['2026-12-04'].state).toBe('present');
+    expect(by['2026-12-09'].state).toBe('absent');
     expect(by['2026-12-05'].state).toBe('absent'); // Saturday has a working day in this fixture
     expect(by['2026-12-07']).toMatchObject({ state: 'absent', absence: { typeName: 'Sick', paid: true } });
-    expect(by['2026-12-16'].state).toBe('in_progress');
+    expect(by['2026-12-16'].state).toBe('present');
     expect(by['2026-12-17']).toBeUndefined(); // future days are not listed
   });
 
@@ -156,7 +158,7 @@ describe('GET /attendance/history', () => {
 describe('requests and decisions', () => {
   it('creates a correction and an absence request and audits both; refuses bad input', async () => {
     const e = await mkEmp(deptX);
-    const c = await call('POST', '/attendance/requests', e.actor.token, { type: 'correction', kind: 'out', at: '2026-12-15T18:00:00+05:00', reason: 'forgot' });
+    const c = await call('POST', '/attendance/requests', e.actor.token, { type: 'correction', at: '2026-12-15T09:00:00+05:00', reason: 'forgot' });
     expect(c.status).toBe(201);
     const a = await call('POST', '/attendance/requests', e.actor.token, { type: 'absence', absenceTypeId, from: '2026-12-17', to: '2026-12-18', reason: 'flu' });
     expect(a.status).toBe(201);
@@ -164,11 +166,12 @@ describe('requests and decisions', () => {
     const row = (await owner.query('SELECT from_at, to_at FROM attendance_requests WHERE id = $1', [a.body.id])).rows[0];
     expect((row.to_at as Date).toISOString()).toBe('2026-12-18T18:59:59.000Z'); // the last second of 18 December in Tashkent
     const bad = (b: unknown) => call('POST', '/attendance/requests', e.actor.token, b);
-    expect((await bad({ type: 'correction', kind: 'out', at: '2026-12-17T18:00:00+05:00' })).status).toBe(400); // the future
-    expect((await bad({ type: 'correction', kind: 'out', at: '2026-01-01T18:00:00+05:00' })).status).toBe(400); // too old
+    expect((await bad({ type: 'correction', at: '2026-12-17T18:00:00+05:00' })).status).toBe(400); // the future
+    expect((await bad({ type: 'correction', at: '2026-01-01T18:00:00+05:00' })).status).toBe(400); // too old
     expect((await bad({ type: 'absence', absenceTypeId, from: '2026-12-18', to: '2026-12-17' })).status).toBe(400);
     expect((await bad({ type: 'absence', absenceTypeId, from: '2026-12-17', to: '2027-06-17' })).status).toBe(400);
     expect((await bad({ type: 'absence', absenceTypeId: '00000000-0000-4000-8000-000000000000', from: '2026-12-17', to: '2026-12-17' })).status).toBe(404);
+    expect((await bad({ type: 'correction', kind: 'out', at: '2026-12-15T18:00:00+05:00' })).status).toBe(400); // departures are not recorded
     expect((await bad({ type: 'other' })).status).toBe(400);
     expect((await call('POST', '/attendance/requests', plain.token, { type: 'correction', kind: 'in', at: '2026-12-15T09:00:00+05:00' })).status).toBe(403); // no employee
     // an absence type of another organization is not usable
@@ -178,17 +181,17 @@ describe('requests and decisions', () => {
 
   it('a manager approves a correction: the original check-ins are untouched, a separate record is added, the day changes, the decision is audited', async () => {
     const e = await mkEmp(deptX);
-    await ev(e, 'in', '2026-12-14T09:00'); // no out
+    await ev(e, 'in', '2026-12-14T11:00'); // the phone was dead at 09:00
     const before = await checkinsOf(e.empId);
-    const req = await call('POST', '/attendance/requests', e.actor.token, { type: 'correction', kind: 'out', at: '2026-12-14T18:00:00+05:00', reason: 'forgot' });
+    const req = await call('POST', '/attendance/requests', e.actor.token, { type: 'correction', kind: 'in', at: '2026-12-14T09:00:00+05:00', reason: 'forgot' });
     const dayOf = async () => ((await call('GET', '/attendance/history?month=2026-12', e.actor.token)).body.days as any[]).find((d) => d.date === '2026-12-14');
-    expect(await dayOf()).toMatchObject({ state: 'unclosed', requests: [{ type: 'correction', state: 'pending' }] });
+    expect(await dayOf()).toMatchObject({ state: 'late', requests: [{ type: 'correction', state: 'pending' }] });
     expect((await call('POST', `/attendance/requests/${req.body.id}/decision`, e.actor.token, { decision: 'approve' })).status).toBe(403); // its own author
     const d = await call('POST', `/attendance/requests/${req.body.id}/decision`, mgrX.token, { decision: 'approve', note: 'ok' });
     expect(d).toMatchObject({ status: 200, body: { state: 'approved' } });
     expect(await checkinsOf(e.empId)).toEqual(before); // the originals are as they were
     expect((await owner.query('SELECT kind, at FROM attendance_corrections WHERE employee_id = $1', [e.empId])).rows).toHaveLength(1);
-    expect(await dayOf()).toMatchObject({ state: 'present', corrected: true, workedMinutes: 540 });
+    expect(await dayOf()).toMatchObject({ state: 'present', corrected: true, lateMinutes: 0 });
     expect(await auditOf(e.actor.orgId, 'attendance.request.approve')).toEqual(expect.arrayContaining([expect.stringContaining(req.body.id)]));
     expect((await call('POST', `/attendance/requests/${req.body.id}/decision`, mgrX.token, { decision: 'reject' })).status).toBe(409); // decided once
     expect((await owner.query('SELECT count(*)::int AS n FROM attendance_corrections WHERE employee_id = $1', [e.empId])).rows[0].n).toBe(1);
@@ -257,7 +260,7 @@ describe('hire date (owner decision 2026-12-22)', () => {
 });
 
 describe('GET /attendance/today', () => {
-  it('counts present, late, absent, on absence, remote and unclosed per department; scoped to the role', async () => {
+  it('counts present, late, absent, on absence and remote per department; scoped to the role', async () => {
     const ox = await mkUser(slugA, `dash-${uniq()}`);
     const dep = (await owner.query("INSERT INTO departments (org_id, name) VALUES ($1, $2) RETURNING id", [adminA.orgId, `D-${uniq()}`])).rows[0].id;
     await owner.query('INSERT INTO attendance_department_managers (org_id, department_id, user_id) VALUES ($1,$2,$3)', [adminA.orgId, dep, ox.userId]);
@@ -276,30 +279,23 @@ describe('GET /attendance/today', () => {
     const r = await call('GET', `/attendance/today?departmentId=${dep}`, ox.token);
     expect(r.status).toBe(200);
     expect(r.body.date).toBe('2026-12-16');
-    expect(r.body.totals).toEqual({ expected: 4, present: 3, late: 1, absent: 1, onAbsence: 1, remote: 1, unclosed: 0 });
+    expect(r.body.totals).toEqual({ expected: 4, present: 3, late: 1, absent: 1, onAbsence: 1, remote: 1 });
     expect(r.body.lists.absent.map((p: any) => p.employeeId)).toEqual([absent.empId]);
     expect(r.body.lists.late[0]).toMatchObject({ employeeId: late.empId, lateMinutes: 35 });
     expect(r.body.departments).toHaveLength(1);
-    // the people behind the numbers: still in, gone for the day, expected and not in yet, with department, times and source
+    // the people behind the numbers: who came, expected and not in yet, with department, times and source
     const ids = (k: string) => r.body.lists[k].map((p: any) => p.employeeId).sort();
-    expect(ids('atWork')).toEqual([onTime.empId, late.empId, remote.empId].sort());
-    expect(ids('left')).toEqual([]);
+    expect(ids('present')).toEqual([onTime.empId, late.empId, remote.empId].sort());
     expect(ids('notArrived')).toEqual([absent.empId]);
-    const lateOne = r.body.lists.atWork.find((p: any) => p.employeeId === late.empId);
-    expect(lateOne).toMatchObject({ department: expect.stringMatching(/^D-/), lateMinutes: 35, lastOut: null, source: { kind: 'kiosk', name: null } });
+    const lateOne = r.body.lists.present.find((p: any) => p.employeeId === late.empId);
+    expect(lateOne).toMatchObject({ department: expect.stringMatching(/^D-/), lateMinutes: 35, source: { kind: 'kiosk', name: null } });
     expect(lateOne.firstIn).toBe(local('2026-12-16T09:45').toISOString());
-    expect(r.body.lists.atWork.find((p: any) => p.employeeId === remote.empId).source).toEqual({ kind: 'remote', name: null });
+    expect(r.body.lists.present.find((p: any) => p.employeeId === remote.empId).source).toEqual({ kind: 'remote', name: null });
     expect(r.body.lists.notArrived[0].expectedAt).toEqual(expect.any(String));
-    // after the working day: those who came and never left are unclosed
-    nowMs = Date.parse('2026-12-16T14:00:00Z'); // 19:00 local
-    expect((await call('GET', `/attendance/today?departmentId=${dep}`, ox.token)).body.totals.unclosed).toBe(3);
-    nowMs = Date.parse('2026-12-16T10:00:00Z');
-    // zone filter keeps people who checked in at that zone
-    await ev(onTime, 'out', '2026-12-16T12:00', { zone: zoneId });
-    const afterOut = (await call('GET', `/attendance/today?departmentId=${dep}`, ox.token)).body;
-    expect(afterOut.lists.left.map((p: any) => p.employeeId)).toEqual([onTime.empId]);
-    expect(afterOut.lists.left[0].lastOut).toBe(local('2026-12-16T12:00').toISOString());
-    expect(afterOut.lists.atWork.map((p: any) => p.employeeId)).not.toContain(onTime.empId);
+    // zone filter keeps people who checked in at that zone; a departure recorded before 2026-12-23 changes nothing
+    await ev(onTime, 'out', '2026-12-16T12:00');
+    expect((await call('GET', `/attendance/today?departmentId=${dep}`, ox.token)).body.totals.present).toBe(3);
+    await ev(onTime, 'in', '2026-12-16T09:01', { zone: zoneId });
     expect((await call('GET', `/attendance/today?departmentId=${dep}&zoneId=${zoneId}`, ox.token)).body.totals.present).toBe(1);
     // scope: another department's manager, a plain employee and no role are refused; the manager's whole view is only their departments
     expect((await call('GET', `/attendance/today?departmentId=${deptY}`, ox.token)).status).toBe(404);
@@ -333,55 +329,21 @@ describe('department managers (administrator)', () => {
   });
 });
 
-describe('unclosed days job', () => {
-  it('notifies once per employee and day (idempotent), leaves the day unclosed, and skips days that have an out or a correction', async () => {
-    const open = await mkEmp(deptX);
-    const closed = await mkEmp(deptX);
-    const fixed = await mkEmp(deptX);
-    await ev(open, 'in', '2026-12-15T09:00');
-    await ev(closed, 'in', '2026-12-15T09:00');
-    await ev(closed, 'out', '2026-12-15T18:00');
-    await ev(fixed, 'in', '2026-12-15T09:00');
-    await owner.query("INSERT INTO attendance_requests (org_id, employee_id, type, correction_kind, from_at, to_at, state) VALUES ($1,$2,'correction','out',$3,$3,'approved') RETURNING id", [fixed.actor.orgId, fixed.empId, local('2026-12-15T18:00')]);
-    const rid = (await owner.query('SELECT id FROM attendance_requests WHERE employee_id = $1', [fixed.empId])).rows[0].id;
-    await owner.query('INSERT INTO attendance_corrections (org_id, request_id, employee_id, kind, at, decided_by) VALUES ($1,$2,$3,$4,$5,$6)', [fixed.actor.orgId, rid, fixed.empId, 'out', local('2026-12-15T18:00'), adminA.userId]);
-    const sent: string[] = [];
-    const job = new UnclosedDaysJob(pool, { notify: async (_o, userId, day) => void sent.push(`${userId}:${day}`), now: () => new Date(nowMs), onlyOrgs: [adminA.orgId] });
-    const first = await job.runOnce();
-    expect(first.skipped).toBe(false);
-    expect(sent).toContain(`${open.actor.userId}:2026-12-15`);
-    expect(sent).not.toContain(`${closed.actor.userId}:2026-12-15`);
-    expect(sent).not.toContain(`${fixed.actor.userId}:2026-12-15`);
-    const n = sent.length;
-    const again = await job.runOnce();
-    expect(again.notified).toBe(0);
-    expect(sent).toHaveLength(n); // no second email
-    expect((await owner.query("SELECT count(*)::int AS c FROM attendance_notices WHERE employee_id = $1 AND kind = 'unclosed'", [open.empId])).rows[0].c).toBe(1);
-    // the day stays computed as unclosed: no automatic out was written
-    expect((await owner.query("SELECT count(*)::int AS c FROM attendance_checkins WHERE employee_id = $1 AND kind = 'out'", [open.empId])).rows[0].c).toBe(0);
-    // the employee sees the notice and can mark it read
-    const notices = (await call('GET', '/attendance/notices', open.actor.token)).body.items as any[];
-    expect(notices).toMatchObject([{ kind: 'unclosed', day: '2026-12-15' }]);
-    expect((await call('GET', '/attendance/notices', closed.actor.token)).body.items).toEqual([]);
-    expect((await call('POST', `/attendance/notices/${notices[0].id}/read`, closed.actor.token)).status).toBe(404); // not theirs
-    expect((await call('POST', `/attendance/notices/${notices[0].id}/read`, open.actor.token)).status).toBe(200);
-    expect((await call('GET', '/attendance/notices', open.actor.token)).body.items).toEqual([]);
-  });
-
-  it('a second instance holding the lock skips its turn; a failing notify does not undo the notice', async () => {
+describe('departures recorded before 2026-12-23', () => {
+  it('their notices and correction requests are not shown and cannot be decided', async () => {
     const e = await mkEmp(deptX);
-    await ev(e, 'in', '2026-12-15T09:00');
-    const holder = await pool.connect();
-    try {
-      await holder.query("SELECT pg_advisory_lock(hashtextextended('davrabox.attendance_unclosed', 0))");
-      expect(await new UnclosedDaysJob(pool, { now: () => new Date(nowMs), onlyOrgs: [adminA.orgId] }).runOnce()).toEqual({ skipped: true, notified: 0 });
-    } finally {
-      await holder.query("SELECT pg_advisory_unlock(hashtextextended('davrabox.attendance_unclosed', 0))");
-      holder.release();
-    }
-    const r = await new UnclosedDaysJob(pool, { notify: async () => { throw new Error('smtp down'); }, now: () => new Date(nowMs), onlyOrgs: [adminA.orgId] }).runOnce();
-    expect(r.notified).toBeGreaterThanOrEqual(1);
-    expect((await owner.query('SELECT count(*)::int AS c FROM attendance_notices WHERE employee_id = $1', [e.empId])).rows[0].c).toBe(1);
+    const day = (d: string, kind: string) => owner.query('INSERT INTO attendance_notices (org_id, employee_id, user_id, kind, day) VALUES ($1,$2,$3,$4,$5) RETURNING id', [e.actor.orgId, e.empId, e.actor.userId, kind, d]);
+    await day('2026-12-15', 'unclosed');
+    const swap = (await day('2026-12-14', 'swap')).rows[0].id;
+    expect((await call('GET', '/attendance/notices', e.actor.token)).body.items).toMatchObject([{ id: swap, kind: 'swap' }]);
+    const other = await mkEmp(deptX);
+    expect((await call('POST', `/attendance/notices/${swap}/read`, other.actor.token)).status).toBe(404); // not theirs
+    expect((await call('POST', `/attendance/notices/${swap}/read`, e.actor.token)).status).toBe(200);
+    expect((await call('GET', '/attendance/notices', e.actor.token)).body.items).toEqual([]);
+
+    const old = (await owner.query("INSERT INTO attendance_requests (org_id, employee_id, type, correction_kind, from_at, to_at) VALUES ($1,$2,'correction','out',$3,$3) RETURNING id", [e.actor.orgId, e.empId, local('2026-12-15T18:00')])).rows[0].id;
+    expect(((await call('GET', '/attendance/requests', e.actor.token)).body.items as any[]).map((i) => i.id)).not.toContain(old);
+    expect((await call('POST', `/attendance/requests/${old}/decision`, mgrX.token, { decision: 'approve' })).status).toBe(404);
   });
 });
 
@@ -389,7 +351,7 @@ describe('row-level security of migration 041', () => {
   it('another organization sees none of the managers, corrections or notices, and cannot write into this one', async () => {
     const e = await mkEmp(deptX);
     await ev(e, 'in', '2026-12-15T09:00');
-    await new UnclosedDaysJob(pool, { now: () => new Date(nowMs), onlyOrgs: [adminA.orgId] }).runOnce();
+    await owner.query("INSERT INTO attendance_notices (org_id, employee_id, user_id, kind, day) VALUES ($1,$2,$3,'swap','2026-12-15')", [adminA.orgId, e.empId, e.actor.userId]);
     const count = (orgId: string | null, table: string) =>
       orgId
         ? withTenant(pool, orgId, async (c) => (await c.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n as number)
