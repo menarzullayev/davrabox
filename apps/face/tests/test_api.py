@@ -1,5 +1,10 @@
+import base64
 import json
 
+import cv2
+import numpy as np
+
+from app.server import small_photo
 from tests.conftest import AUTH, face, img_b64, kps_for, unit
 
 
@@ -70,10 +75,18 @@ def test_verify_validation(make_client):
     assert verify(c, refs=[unit(1).tolist()] * 11).status_code == 422
 
 
+def test_small_photo_shrinks_and_keeps_shape():
+    big = np.random.default_rng(1).integers(0, 255, (480, 640, 3), dtype=np.uint8)
+    out = cv2.imdecode(np.frombuffer(base64.b64decode(small_photo(big)), np.uint8), cv2.IMREAD_COLOR)
+    assert out.shape == (240, 320, 3)
+    assert cv2.imdecode(np.frombuffer(base64.b64decode(small_photo(big[:96, :96])), np.uint8), cv2.IMREAD_COLOR).shape == (96, 96, 3)
+
+
 def test_verify_accept(make_client):
     c, _ = make_client([(1, face(unit(1), kps_for(0, 0.6))), (1, face(unit(1), kps_for(0.5, 0.6)))])
     j = verify(c).json()
     assert j["decision"] == "accept" and j["match"] and j["liveness"]["active"]
+    assert base64.b64decode(j["photo"])[:3] == b"\xff\xd8\xff"  # the small picture the API keeps
     assert [f["pose"] for f in j["perFrame"]] == ["front", "right"]
 
 

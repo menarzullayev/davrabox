@@ -26,6 +26,26 @@ export interface HistoryDay {
   absence: { typeName: string | null; paid: boolean | null } | null;
   requests: Array<{ id: string; type: 'correction' | 'absence'; state: RequestState }>;
 }
+/** One arrival or departure in the check-in log (GET /v1/attendance/records). */
+export interface CheckinRecord {
+  id: string;
+  employeeId: string;
+  name: string;
+  kind: 'in' | 'out';
+  at: string;
+  scheduleStatus: string | null;
+  outsideZone: boolean;
+  zone: string | null;
+  kiosk: string | null;
+  distanceM: number | null;
+  hasPhoto: boolean;
+}
+export interface RecordsPage {
+  items: CheckinRecord[];
+  more: boolean;
+  /** On the first page only. */
+  employees: Array<{ id: string; name: string }>;
+}
 export interface HrRequest {
   id: string;
   type: 'correction' | 'absence';
@@ -249,6 +269,8 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
   return {
     access: () => json<HrAccess>(`${P}/access`, o),
     history: (month: string, employeeId?: string) => json<{ month: string; days: HistoryDay[] }>(`${P}/history${buildQuery({ month, employeeId })}`, o),
+    records: (f: { month: string; employeeId?: string; before?: string }) => json<RecordsPage>(`${P}/records${buildQuery(f)}`, o),
+    recordPhoto: async (id: string): Promise<Blob> => (await request(`${P}/records/${encodeURIComponent(id)}/photo`, o)).blob(),
     absenceTypes: () => json<{ items: Array<{ id: string; name: string; paid: boolean; tracksBalance?: boolean; unit?: LeaveUnit }> }>(`${P}/absence-types`, o),
     createRequest: (body: NewRequest) => json<{ id: string }>(`${P}/requests`, { ...o, method: 'POST', body }),
     requests: (state?: RequestState) => json<{ items: HrRequest[] }>(`${P}/requests${buildQuery({ state })}`, o),

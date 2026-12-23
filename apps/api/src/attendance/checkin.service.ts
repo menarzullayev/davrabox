@@ -7,12 +7,12 @@ import { KeyResolver, KeyUnavailableError } from '../byok/key-resolver.js';
 import type { RateLimiter } from '../rate-limit/limiter.js';
 import type { FaceVerifier } from './face-client.js';
 import { AttendanceError, imageMime } from './attendance.service.js';
-import { ipAllowed } from './ip-allow.js';
 import { employedOn, localDayRange, localTime, type EventStatus } from './schedule.js';
 import { statusForPlan, type DayPlan } from './shifts.js';
 import { arrivalOutsideWindow, loadPlans, planAround } from './shifts.store.js';
 import { CHALLENGE_ITEMS, MAX_FRAME_BYTES } from './schemas.js';
 import type { AttendanceStore } from './store.js';
+import { keptPhoto } from './face-client.js';
 import { recordCheckin, refusalCodeOf } from '../monitoring/signals.js';
 
 export const CHALLENGE_TTL_MS = 90_000;
@@ -106,8 +106,8 @@ export class CheckinService {
   }
 
   private async settings(c: PoolClient) {
-    const x = (await c.query('SELECT face_required, computer_checkin, office_cidrs::text[] AS office_cidrs FROM attendance_settings')).rows[0];
-    return { faceRequired: (x?.face_required ?? true) as boolean, computerAllowed: (x?.computer_checkin ?? false) as boolean, officeCidrs: (x?.office_cidrs ?? []) as string[] };
+    const x = (await c.query('SELECT face_required FROM attendance_settings')).rows[0];
+    return { faceRequired: (x?.face_required ?? true) as boolean };
   }
 
   private audit(c: PoolClient, a: AuthedUser, action: string, target: string) {
@@ -131,7 +131,7 @@ export class CheckinService {
       return {
         isEmployee: true as const,
         employee: { id: e.id, displayName: e.displayName, remoteAllowed: e.remoteAllowed },
-        settings: { faceRequired: s.faceRequired, computerAllowed: s.computerAllowed },
+        settings: { faceRequired: s.faceRequired },
         today: { date, events, workday: plan.start && plan.end ? { startMin: localTime(plan.start).minutes, endMin: localTime(plan.end).minutes } : null, plan: { source: plan.source, off: plan.off, start: plan.start?.toISOString() ?? null, end: plan.end?.toISOString() ?? null, isNight: plan.isNight, holidayKind: plan.holidayKind } },
         next: (events.length && events[events.length - 1]!.kind === 'in' ? 'out' : 'in') as 'in' | 'out',
         // The check-in-first screen after sign-in: what to ask for now (null = nothing), and whether "Later" is offered.
@@ -200,10 +200,9 @@ export class CheckinService {
       const emp = await this.employee(c, a);
       seen(emp.id);
       const s = await this.settings(c);
-      if (i.location.source === 'desktop') {
-        if (!s.computerAllowed) throw refuse(403, 'computer_not_allowed');
-        if (!ipAllowed(meta.ip, s.officeCidrs)) throw refuse(403, 'ip_not_allowed');
-      }
+      // Owner decision 2026-12-23: only the SamMeet Android app (and the office kiosk, which has its own route). A browser, on a
+      // computer or a phone, cannot tell a faked position from a real one; the app always says whether it was mocked.
+      if (i.location.source !== 'android' || i.location.mock === null) throw refuse(403, 'android_app_only');
       const around = await planAround(c, emp, now);
       if (arrivalOutsideWindow(i.kind, now, around)) throw refuse(403, 'outside_checkin_window', { start: around.plan!.start!.toISOString(), end: around.plan!.end!.toISOString(), beforeMin: around.settings.checkinBeforeMin, afterMin: around.settings.checkinAfterMin });
       if (i.location.mock === true) throw refuse(403, 'mock_location');
@@ -235,6 +234,7 @@ export class CheckinService {
 
     let faceScore: number | null = null;
     let liveness: boolean | null = null;
+    let small: string | undefined;
     if (gate.faceRequired) {
       if (!gate.photos.length) throw refuse(409, 'no_reference_photo');
       const references = await openEmbeddings(keys, a.orgId, gate.photos);
@@ -246,6 +246,7 @@ export class CheckinService {
       }
       faceScore = res.score;
       liveness = res.liveness.active;
+      small = res.photo;
       if (res.decision === 'accept' && res.antiSpoof?.live === false) throw refuse(422, 'liveness_failed');
       if (res.decision !== 'accept') {
         const code = res.reasons.some((r) => /:(no_face|many_faces|low_quality)$/.test(r)) || res.reasons.includes('invalid_input') ? 'face_quality' : !res.match ? 'face_mismatch' : 'liveness_failed';
@@ -262,7 +263,7 @@ export class CheckinService {
       if (e instanceof KeyUnavailableError) throw new AttendanceError(e.status, e.message, { code: 'key_unavailable' });
       throw e;
     }
-    const sealed = await sealWith(wrapper, id, bytes[Math.max(0, gate.items.indexOf('front'))]!);
+    const sealed = await sealWith(wrapper, id, keptPhoto(small, bytes[Math.max(0, gate.items.indexOf('front'))]!));
     const objectKey = `attendance/${a.orgId}/${gate.emp.id}/checkins/${id}`;
     await store.put(objectKey, sealed.blob);
     const scheduleStatus = statusForPlan(i.kind, now, gate.plan);

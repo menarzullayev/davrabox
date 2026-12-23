@@ -104,11 +104,18 @@ const covers = (a: { from: Date; to: Date }, date: string): boolean => {
   return a.from < r.to && a.to >= r.from;
 };
 
-interface Scope {
+export interface Scope {
   admin: boolean;
   employee: EmpRef | null;
   managed: string[];
 }
+/** Whose attendance this person may read: everyone's (administrator), the managed departments', their own. From the database, never the token. */
+export async function loadScope(c: PoolClient, a: AuthedUser): Promise<Scope> {
+  const e = (await c.query(`${EMP_SELECT} WHERE e.user_id = $1 AND e.active`, [a.userId])).rows[0];
+  const m = await c.query('SELECT department_id FROM attendance_department_managers WHERE user_id = $1', [a.userId]);
+  return { admin: a.role === 'org_admin', employee: e ? toEmp(e) : null, managed: m.rows.map((r: Row) => r.department_id as string) };
+}
+const canSee = (s: Scope, e: EmpRef): boolean => s.admin || s.employee?.id === e.id || (e.departmentId !== null && s.managed.includes(e.departmentId));
 
 export interface HrDeps {
   now?: () => Date;
@@ -125,20 +132,10 @@ export class HrService {
     return c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [a.orgId, a.userId, action, target.slice(0, 500)]);
   }
 
-  private async scope(c: PoolClient, a: AuthedUser): Promise<Scope> {
-    const e = (await c.query(`${EMP_SELECT} WHERE e.user_id = $1 AND e.active`, [a.userId])).rows[0];
-    const m = await c.query('SELECT department_id FROM attendance_department_managers WHERE user_id = $1', [a.userId]);
-    return { admin: a.role === 'org_admin', employee: e ? toEmp(e) : null, managed: m.rows.map((r: Row) => r.department_id as string) };
-  }
-
-  private canSee(s: Scope, e: EmpRef): boolean {
-    return s.admin || s.employee?.id === e.id || (e.departmentId !== null && s.managed.includes(e.departmentId));
-  }
-
   /** What the HR tab shows this person; the role comes from the database, never from the token. */
   access(a: AuthedUser) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const s = await this.scope(c, a);
+      const s = await loadScope(c, a);
       const depts = s.managed.length ? (await c.query('SELECT id, name FROM departments WHERE id = ANY($1::uuid[]) ORDER BY lower(name)', [s.managed])).rows : [];
       return { isEmployee: s.employee !== null, isManager: s.managed.length > 0, isAdmin: s.admin, managedDepartments: depts.map((d: Row) => ({ id: d.id as string, name: d.name as string })) };
     });
@@ -148,11 +145,11 @@ export class HrService {
 
   history(a: AuthedUser, month: string, employeeId?: string) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const s = await this.scope(c, a);
+      const s = await loadScope(c, a);
       let emp = s.employee;
       if (employeeId && employeeId !== s.employee?.id) {
         const r = UUID_RE.test(employeeId) ? (await c.query(`${EMP_SELECT} WHERE e.id = $1`, [employeeId])).rows[0] : undefined;
-        if (!r || !this.canSee(s, toEmp(r))) throw new AttendanceError(404, 'employee not found'); // the same answer for "missing" and "not yours"
+        if (!r || !canSee(s, toEmp(r))) throw new AttendanceError(404, 'employee not found'); // the same answer for "missing" and "not yours"
         emp = toEmp(r);
       }
       if (!emp) throw refuse(403, 'not_an_employee');
@@ -187,7 +184,7 @@ export class HrService {
   /** The absence types an employee can pick (the administrator defines them). */
   absenceTypes(a: AuthedUser) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const s = await this.scope(c, a);
+      const s = await loadScope(c, a);
       if (!s.employee) throw refuse(403, 'not_an_employee');
       return { items: (await c.query('SELECT id, name, paid, tracks_balance, unit FROM attendance_absence_types ORDER BY lower(name)')).rows.map((r: Row) => ({ id: r.id as string, name: r.name as string, paid: r.paid as boolean, tracksBalance: r.tracks_balance as boolean, unit: r.unit as 'calendar' | 'working' })) };
     });
@@ -197,7 +194,7 @@ export class HrService {
 
   createRequest(a: AuthedUser, i: { type: 'correction'; kind: 'in' | 'out'; at: Date; reason: string } | { type: 'absence'; absenceTypeId: string; from: string; to: string; reason: string }) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const s = await this.scope(c, a);
+      const s = await loadScope(c, a);
       if (!s.employee) throw refuse(403, 'not_an_employee');
       const now = this.now();
       const today = localTime(now).date;
@@ -228,7 +225,7 @@ export class HrService {
 
   listRequests(a: AuthedUser, state?: 'pending' | 'approved' | 'rejected') {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const s = await this.scope(c, a);
+      const s = await loadScope(c, a);
       const r = await c.query(
         `SELECT r.id, r.type, r.correction_kind, r.from_at, r.to_at, r.reason, r.state, r.decided_at, r.decision_note, r.created_at, r.absence_type_id, t.name AS absence_name,
                 e.id AS employee_id, e.user_id, e.department_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS employee_name
@@ -269,7 +266,7 @@ export class HrService {
   decide(a: AuthedUser, id: string, decision: 'approve' | 'reject', note: string) {
     return withTenant(this.pool, a.orgId, async (c) => {
       if (!UUID_RE.test(id)) throw new AttendanceError(404, 'request not found');
-      const s = await this.scope(c, a);
+      const s = await loadScope(c, a);
       const r = (await c.query(
         `SELECT r.id, r.type, r.state, r.correction_kind, r.from_at, r.to_at, r.absence_type_id, r.employee_id, e.user_id, e.department_id
            FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE r.id = $1 FOR UPDATE OF r`,
@@ -317,7 +314,7 @@ export class HrService {
 
   today(a: AuthedUser, f: { departmentId?: string; zoneId?: string }) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const s = await this.scope(c, a);
+      const s = await loadScope(c, a);
       if (!s.admin && !s.managed.length) throw refuse(403, 'not_a_manager');
       if (f.departmentId && !s.admin && !s.managed.includes(f.departmentId)) throw new AttendanceError(404, 'department not found');
       const now = this.now();

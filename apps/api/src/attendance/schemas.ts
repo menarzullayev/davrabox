@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { noControl } from '../common/text.js';
-import { isCidr } from './ip-allow.js';
 
 const uuid = z.string().uuid();
 const name = z.string().trim().min(1).max(80).refine(noControl);
@@ -63,12 +62,17 @@ export const absenceTypeSchema = z
     carryOverCap: dayCount.nullable().optional(),
   })
   .strict();
+/** Check-in photos are always temporary: this long when the organization has not chosen a period (they would fill the server). */
+export const DEFAULT_PHOTO_RETENTION_DAYS = 365;
+
 export const settingsSchema = z
   .object({
     faceRequired: z.boolean(),
+    /** null (older clients: "keep for ever") means the default, DEFAULT_PHOTO_RETENTION_DAYS. */
     photoRetentionDays: z.number().int().min(1).max(3650).nullable(),
-    computerCheckin: z.boolean(),
-    officeCidrs: z.array(z.string().trim().max(50).refine(isCidr, 'not a network like 203.0.113.0/24')).max(50),
+    // Computer check-in was removed on 2026-12-23; a page opened before the update still sends these. Ignored.
+    computerCheckin: z.unknown().optional(),
+    officeCidrs: z.unknown().optional(),
   })
   .strict();
 

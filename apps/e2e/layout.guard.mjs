@@ -3,7 +3,8 @@
 //   VITE_CALL_LAB=1 VITE_HOME_LAB=1 pnpm --filter @davrabox/web exec vite build --outDir dist-lab
 //   node apps/e2e/layout.guard.mjs
 // LAYOUT_FULL=1 runs the whole device matrix (both orientations, dark theme, 130% text) and also lists tap targets
-// under 44px on touch screens (a report, not a failure). LAYOUT_ONLY=<substring> limits the screens.
+// under 44px on touch screens (a report, not a failure). LAYOUT_ONLY=<substring> limits the screens,
+// LAYOUT_SIZE=<names> the sizes (to run parts side by side, each with its own LAYOUT_PORT).
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,7 @@ const SIZES = FULL
       { name: '2560', width: 2560, height: 1440 },
     ]
   : [...PHONES, { name: '768', width: 768, height: 1024, touch: true }, { name: '1366', width: 1366, height: 768 }];
+const WIDTHS = process.env.LAYOUT_SIZE?.split(',');
 const VARIANTS = FULL
   ? [
       { lang: 'uz', theme: 'light' },
@@ -43,7 +45,7 @@ const VARIANTS = FULL
   : [{ lang: 'uz', theme: 'light' }, { lang: 'ru', theme: 'dark' }];
 
 /** Every section of the HR side panel (apps/web/src/attendance/HrPage.tsx). */
-const HR = ['checkin', 'history', 'requests', 'schedule', 'today', 'team', 'timesheet', 'roster', 'people', 'departments', 'settings', 'shifts'];
+const HR = ['checkin', 'history', 'requests', 'schedule', 'today', 'team', 'records', 'timesheet', 'roster', 'people', 'departments', 'settings', 'shifts'];
 const ADMIN = ['overview', 'settings', 'settings/security', 'settings/recording', 'audit', 'integrations', 'encryption'];
 const HOME = ['few', 'many', 'long', 'empty', 'error', 'passcode', 'onboard', 'trial', 'expired'];
 /** Screens: a lab address, and optionally the tabs to click through on it (each tab is checked). */
@@ -61,6 +63,8 @@ const SCREENS = [
   { name: 'call-people', path: '/lab/call?n=12&panel=people&role=host&requests=2&ui=0' },
   ...ADMIN.map((s) => ({ name: `admin-${s.replace('/', '-')}`, path: `/lab/admin?shell=1#${s}` })),
   ...HR.map((s) => ({ name: `hr-${s}`, path: `/lab/hr?view=hr&role=all&section=${s}`, tabs: s === 'settings' })),
+  ...['computer', 'android', 'iphone', 'update'].map((d) => ({ name: `gate-${d}`, path: `/lab/hr?view=gate&device=${d}` })),
+  { name: 'dlg-photo', path: '/lab/hr?view=hr&role=admin&section=records', click: ['[data-testid=hr-rec-photo] >> nth=0'] },
   // Dialogs: opened by clicks (Playwright selectors, in order); each open dialog or sheet must fit the screen.
   { name: 'dlg-zone', path: '/lab/hr?view=hr&role=admin&section=settings', click: ['role=tab >> nth=1', '[data-testid=att-zone-add]'] },
   { name: 'dlg-add-user', path: '/lab/hr?view=hr&role=admin&section=people', click: ['[data-testid=add-user]', 'role=menuitem >> nth=0'] },
@@ -116,7 +120,34 @@ function measure() {
     if (r.width === 0 || r.height === 0) continue;
     if (r.top < -1 || r.left < -1 || r.bottom > vh + 1 || r.right > vw + 1) off.push(`${name(el)} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`);
   }
-  return { vw, sw, wide, small: [...new Set(small)], off };
+  // Buttons: none may lie on another one, lose part of its label or be cut at the edge of the screen. Floating bars (fixed or
+  // sticky) pass over the content while it scrolls, so a pair counts only when both are in the same layer.
+  const layer = (el) => {
+    for (let p = el; p && p !== document.body; p = p.parentElement) if (/(fixed|sticky)/.test(getComputedStyle(p).position) || p.matches('dialog, [popover]')) return p;
+    return null;
+  };
+  const scroller = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true;
+    return false;
+  };
+  const top = [...document.querySelectorAll('dialog[open]')].pop() ?? document;
+  const buttons = [...top.querySelectorAll('button, a.dx-btn, [role="tab"], [role="combobox"]')]
+    .filter((el) => !el.closest('[inert],[aria-hidden="true"],.dx-sr-only') && (typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true, opacityProperty: true })))
+    .map((el) => ({ el, r: el.getBoundingClientRect(), l: layer(el) }))
+    .filter(({ r }) => r.width > 4 && r.height > 4);
+  const say = ({ el, r }) => `"${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 28)}" ${name(el)} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+  const btn = [];
+  buttons.forEach((a, i) => {
+    if ((a.r.right > vw + 1 || a.r.left < -1) && !scroller(a.el)) btn.push(`cut at the edge: ${say(a)}`);
+    if (a.el.scrollWidth > a.el.clientWidth + 2 && getComputedStyle(a.el).textOverflow !== 'ellipsis' && a.el.matches('button, a.dx-btn') && a.r.width > 48 /* an icon button with a count badge */) btn.push(`label wider than the button: ${say(a)}`);
+    for (const b of buttons.slice(i + 1)) {
+      if (a.l !== b.l || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (w > 2 && h > 2 && !scroller(a.el) && !scroller(b.el)) btn.push(`overlap ${Math.round(w)}x${Math.round(h)}: ${say(a)} / ${say(b)}`);
+    }
+  });
+  return { vw, sw, wide, small: [...new Set(small)], off, btn: btn.slice(0, 6) };
 }
 
 const server = spawn(process.execPath, [join(here, 'serve-dist.mjs')], {
@@ -135,7 +166,7 @@ const failures = [];
 const smallTargets = new Map();
 let checks = 0;
 try {
-  for (const size of SIZES) {
+  for (const size of SIZES.filter((s) => !WIDTHS || WIDTHS.includes(s.name))) {
     for (const v of VARIANTS) {
       const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: !!size.touch && size.width < 1024, hasTouch: !!size.touch, reducedMotion: 'reduce', colorScheme: v.theme });
       const page = await ctx.newPage();
@@ -172,6 +203,7 @@ try {
           checks++;
           if (m.sw > m.vw + 1) failures.push(`${label}: page is ${m.sw}px wide in a ${m.vw}px viewport\n    ${m.wide.join('\n    ')}`);
           if (m.off.length) failures.push(`${label}: a dialog or menu sticks out of the ${m.vw}px screen\n    ${m.off.join('\n    ')}`);
+          if (m.btn.length) failures.push(`${label}: buttons\n    ${m.btn.join('\n    ')}`);
           for (const s of m.small) {
             const k = `${screen.name}: ${s}`;
             smallTargets.set(k, [...new Set([...(smallTargets.get(k) ?? []), size.name])]);

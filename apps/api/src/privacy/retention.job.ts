@@ -160,6 +160,13 @@ export class PrivacyRetentionJob {
     // "Where you're signed in": what was seen of a sign-in session is kept 90 days after it was last seen.
     await withTenant(this.pool, orgId, (c) => c.query("DELETE FROM user_session_devices WHERE last_seen < now() - interval '90 days'"));
 
+    // Working rows of the check-in that nothing reads any more: spent challenges and kiosk questions, old reminders.
+    await withTenant(this.pool, orgId, async (c) => {
+      await c.query("DELETE FROM attendance_challenges WHERE expires_at < now() - interval '1 day'");
+      await c.query("DELETE FROM attendance_kiosk_confirmations WHERE expires_at < now() - interval '1 day'");
+      await c.query("DELETE FROM attendance_notices WHERE created_at < now() - interval '180 days'");
+    });
+
     // Runs of meetings ("Recent activity") age out like the meetings themselves; personal rooms keep only recent runs.
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const n = await withTenant(this.pool, orgId, async (c) => {

@@ -38,7 +38,7 @@ Every correction is written to the audit log. The original event is kept and the
 4. Create schedule templates and assign them to employees or departments.
 5. Set the retention period for check-in face crops and the remote-work exceptions.
 
-**Check-in (Android app or phone browser)**
+**Check-in (Android app)**
 1. The user taps "Keldim" or "Ketdim".
 2. The device reads its location. Low accuracy: the user is asked to retry. Mock location (Android): refused.
 3. The server checks the location against the employee's zones. Outside all zones: refused, unless remote work is allowed for
@@ -143,16 +143,18 @@ A day without a check-out stays open as "unclosed". The employee is reminded. Th
 | Employee identity and department | Who the attendance belongs to | Access by role |
 | Reference photos | Face verification reference | Encrypted at rest |
 | Face embeddings (from reference photos) | Matching without re-reading photos | Encrypted at rest |
-| Face crop per check-in | Evidence for disputes and review | Encrypted; retention set by the administrator |
+| Front photo per check-in (about 320 px, 15 kB) | Evidence for disputes and review | Encrypted; deleted after the administrator's period, 365 days by default; shown in the check-in log, each view audited |
 | Location (coordinates, accuracy) per check-in | Geofence proof | Access by role |
 | Check-in events and corrections (with originals) | Timesheet and audit | Append-only history; every change audited |
 | Consent record per employee | Legal basis for face data | Kept with the reference photos |
 
 ## Devices
 
-- Android app: full flow (location, face, challenge).
-- Phone browser: same flow, subject to browser location and camera support.
-- Computer: organisation opt-in, accepted only from the office networks (CIDR list in Settings); the browser location is still checked.
+- Android app: the only personal way to check in (owner decision 2026-12-23): location with the system's mock flag, face, challenge.
+- Browsers (computer or phone): refused with `android_app_only`, because their position is easily faked; the page says how to get the app.
+  iPhone: later, with an app of its own.
+- Known limit: the app's name (`source: android`) is a claim in the request, so a technically skilled person could forge it. The
+  fix is hardware key attestation (AndroidKeyStore), planned; it needs a real phone to test. The face check applies either way.
 - Office kiosk (/kiosk): an admin creates a kiosk (name + zone) and gets a one-time code (15 min, shown once). The device pairs and keeps
   a revocable token that can only do kiosk check-ins. The server identifies the person one-to-many; when the face service is unsure
   it offers two names and the person picks themselves, then the server verifies that pick on the same frames (re-sent by the kiosk,
@@ -179,12 +181,11 @@ All three are built and running on staging (#260-#271, 2026-12-20); none is yet 
 
 1. **Core flow:** employees, reference photos, zones, schedules, Android and phone-browser check-in (geofence, face,
    active challenge), stored crops, requests and approvals, today dashboard, monthly Excel/CSV.
-2. **Hardening and reach:** passive anti-spoof model, office kiosk with 1:N identification (every employee has an account), computer check-in by office IP, PDF reports.
+2. **Hardening and reach:** passive anti-spoof model, office kiosk with 1:N identification (every employee has an account), PDF reports.
 3. **Planning:** shifts (wave 1 backend, wave 2 roster screen, Excel, swaps, notices), leave balances, timesheet columns for planned, night and holiday hours and leave days.
 
 ## Open questions
 
-- Default retention for check-in face crops.
 - Match thresholds (after accuracy measurement).
 - Legal review of the consent text and of biometric data handling, and of the leave rule (21 days, public holidays not deducted).
 - Timesheet column headers are English only.

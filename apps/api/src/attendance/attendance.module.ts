@@ -17,6 +17,8 @@ import { KioskService } from './kiosk.service.js';
 import { S3AttendanceStore } from './store.js';
 import { HR, HrController } from './hr.controller.js';
 import { HrService } from './hr.service.js';
+import { RECORDS, RecordsController } from './records.controller.js';
+import { RecordsService } from './records.service.js';
 import { SHIFTS, ShiftsController } from './shifts.controller.js';
 import { ShiftsService } from './shifts.service.js';
 import { RosterNoticesJob } from './roster-notices.job.js';
@@ -105,13 +107,14 @@ export class CropRetentionLifecycle implements OnApplicationBootstrap, OnApplica
   }
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, TimesheetController, ShiftsController, SwapsController, BalancesController];
+export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, RecordsController, TimesheetController, ShiftsController, SwapsController, BalancesController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
   { provide: KIOSK, useFactory: (pool: Pool, rate: RateLimitService) => createKioskService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
   { provide: SHIFTS, useFactory: (pool: Pool) => new ShiftsService(pool), inject: [POOL] },
   { provide: BALANCES, useFactory: (pool: Pool) => new BalancesService(pool), inject: [POOL] },
+  { provide: RECORDS, useFactory: (pool: Pool) => new RecordsService(pool, storageFrom(pool, loadConfig())), inject: [POOL] },
   { provide: HR, useFactory: (pool: Pool) => new HrService(pool), inject: [POOL] },
   {
     provide: UNCLOSED_JOB,

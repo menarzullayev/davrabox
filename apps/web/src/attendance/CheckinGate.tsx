@@ -11,6 +11,7 @@ import { ActionBar, Alert, Button, IconCamera, IconPin } from '../ui';
 import type { CheckKind, CheckinClient, CheckinMe } from './api';
 import { attendanceTime, CheckinLive, realDeps, STATUS, TodayEvents, useCheckinFlow, useCheckinMe, type CheckinDeps } from './CheckInPanel';
 import { canOpenSettings, checkPermissions, markExplained, openSettings, requestPermissions, wasExplained, type PermStatus } from './device-permissions';
+import { AppOnlyNotice } from './AppOnlyNotice';
 import './attendance.css';
 
 /** Permission calls of the screen; replaced in tests. */
@@ -59,9 +60,10 @@ export function useGateLayout(): 'screen' | 'card' {
 }
 
 /** Mounted on the meetings home for attendance employees. Renders nothing once there is nothing to ask, or after Later / Continue. */
-export function CheckinFirst({ client, lang, deps, perms, layout: forced }: { client: CheckinClient; lang: Lang; deps?: CheckinDeps; perms?: GatePerms; layout?: 'screen' | 'card' }) {
+export function CheckinFirst({ client, lang, deps = realDeps, perms, layout: forced }: { client: CheckinClient; lang: Lang; deps?: CheckinDeps; perms?: GatePerms; layout?: 'screen' | 'card' }) {
   const auto = useGateLayout();
-  const layout = forced ?? auto;
+  // A device that cannot check in is only told so: a card on home, never a screen that blocks the meetings.
+  const layout = deps.device() === 'ready' ? (forced ?? auto) : 'card';
   const { me, reload } = useCheckinMe(client);
   const [closed, setClosed] = useState(false);
   // The kind the screen opened with stays until Continue or Later: after a check-out the server asks for nothing more (prompt
@@ -71,7 +73,7 @@ export function CheckinFirst({ client, lang, deps, perms, layout: forced }: { cl
   if (live && !held) setHeld(live);
   const kind = held ?? live;
   if (closed || !me || !me.isEmployee || !kind) return null;
-  const gate = <CheckinGate me={me} kind={kind} client={client} lang={lang} layout={layout} deps={deps ?? realDeps} perms={perms ?? realPerms} onReload={reload} onClose={() => setClosed(true)} />;
+  const gate = <CheckinGate me={me} kind={kind} client={client} lang={lang} layout={layout} deps={deps} perms={perms ?? realPerms} onReload={reload} onClose={() => setClosed(true)} />;
   return layout === 'screen' && typeof document !== 'undefined' ? createPortal(gate, document.body) : gate;
 }
 
@@ -124,6 +126,7 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
   const shift = plan?.start && plan.end ? t(lang, 'chkGateShift').replace('{start}', attendanceTime(plan.start, lang)).replace('{end}', attendanceTime(plan.end, lang)) : null;
   const done = flow.done;
   const busy = flow.busy || asking;
+  const device = deps.device();
 
   const body = done ? (
     <>
@@ -134,6 +137,19 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
       <ActionBar align="start">
         <Button variant="primary" size="lg" fullWidth={screen} data-testid="chk-gate-continue" onClick={onClose}>
           {t(lang, 'chkGateContinue')}
+        </Button>
+      </ActionBar>
+    </>
+  ) : device !== 'ready' ? (
+    <>
+      <h2 id="chk-gate-h" ref={heading} tabIndex={-1} className="chk-gate__title">
+        {t(lang, kind === 'in' ? 'chkGateTitleIn' : 'chkGateTitleOut')}
+      </h2>
+      {shift && <p className="chk-gate__shift">{shift}</p>}
+      <AppOnlyNotice device={device} lang={lang} />
+      <ActionBar align="start">
+        <Button variant="secondary" data-testid="chk-gate-later" onClick={later}>
+          {t(lang, 'chkGateLater')}
         </Button>
       </ActionBar>
     </>

@@ -11,6 +11,8 @@ import { AttendanceService } from '../src/attendance/attendance.service.js';
 import { CHECKIN, CLIENT_IP, CheckinController } from '../src/attendance/checkin.controller.js';
 import { CheckinService, haversineM } from '../src/attendance/checkin.service.js';
 import { FaceUnavailableError, type FaceEnroller, type FaceVerifier, type VerifyInput, type VerifyResult } from '../src/attendance/face-client.js';
+import { RECORDS, RecordsController } from '../src/attendance/records.controller.js';
+import { RecordsService } from '../src/attendance/records.service.js';
 import type { AttendanceStore } from '../src/attendance/store.js';
 import { localTime } from '../src/attendance/schedule.js';
 import { KeyResolver } from '../src/byok/key-resolver.js';
@@ -78,8 +80,8 @@ const attSvc = new AttendanceService(pool, { faces: enroller, storage: { store, 
 
 const fakeVerifier = async (token: string): Promise<Identity> => JSON.parse(Buffer.from(token, 'base64url').toString('utf8')) as Identity;
 @Module({
-  controllers: [CheckinController],
-  providers: [{ provide: POOL, useValue: pool }, { provide: VERIFIER, useValue: fakeVerifier }, { provide: CHECKIN, useValue: svc }, { provide: CLIENT_IP, useValue: () => '203.0.113.9' }, AuthGuard],
+  controllers: [CheckinController, RecordsController],
+  providers: [{ provide: POOL, useValue: pool }, { provide: VERIFIER, useValue: fakeVerifier }, { provide: CHECKIN, useValue: svc }, { provide: RECORDS, useValue: new RecordsService(pool, { store, keys }) }, { provide: CLIENT_IP, useValue: () => '203.0.113.9' }, AuthGuard],
 })
 class TestModule {}
 
@@ -187,7 +189,7 @@ describe('GET /me', () => {
   it('shows settings, today\'s events and the next action (in, then out, then in)', async () => {
     const e = await mkEmployee({ schedule: { start: '23:59', end: '23:59' } });
     let me = (await call('GET', '/me', e.actor.token)).body;
-    expect(me).toMatchObject({ isEmployee: true, employee: { id: e.empId, remoteAllowed: false }, settings: { faceRequired: true, computerAllowed: false }, next: 'in' });
+    expect(me).toMatchObject({ isEmployee: true, employee: { id: e.empId, remoteAllowed: false }, settings: { faceRequired: true }, next: 'in' });
     expect(me.today.events).toEqual([]);
     expect((await checkin(e)).status).toBe(200);
     me = (await call('GET', '/me', e.actor.token)).body;
@@ -326,9 +328,14 @@ describe('POST /checkins refusals (nothing is stored)', () => {
     await none(e);
     expect(await auditOf(e.actor.orgId, 'attendance.checkin.refused')).toContain(`${e.empId}:in:mock_location`);
   });
-  it('unknown mock state (browser) is allowed', async () => {
+  it('only the Android app: a browser on a phone or a computer is refused whatever it claims, and nothing is stored', async () => {
     const e = await mkEmployee();
-    expect((await checkin(e, { location: { ...ok, mock: null, source: 'browser' } })).status).toBe(200);
+    // The old organization switch for computers no longer opens anything.
+    await owner.query("INSERT INTO attendance_settings (org_id, computer_checkin, office_cidrs) VALUES ($1, true, '{203.0.113.0/24}') ON CONFLICT (org_id) DO UPDATE SET computer_checkin = true, office_cidrs = '{203.0.113.0/24}'", [adminA.orgId]);
+    for (const location of [{ ...ok, source: 'desktop' }, { ...ok, mock: null, source: 'browser' }, { ...ok, source: 'browser' }, { ...ok, mock: null }]) {
+      expect(await checkin(e, { location }), JSON.stringify(location)).toMatchObject({ status: 403, body: { code: 'android_app_only' } });
+    }
+    expect(await rows(e.empId)).toHaveLength(0);
   });
   it('low accuracy, and the challenge survives so the client can retry', async () => {
     const e = await mkEmployee();
@@ -353,31 +360,6 @@ describe('POST /checkins refusals (nothing is stored)', () => {
     expect(r.status).toBe(200);
     expect(r.body.outsideZone).toBe(true);
     expect((await rows(e.empId))[0]).toMatchObject({ outside_zone: true, status: 'accepted' });
-  });
-  it('computer source needs the organization switch AND an office address', async () => {
-    const e = await mkEmployee();
-    const desktop = { location: { ...ok, source: 'desktop' as const } };
-    expect(await checkin(e, desktop)).toMatchObject({ status: 403, body: { code: 'computer_not_allowed' } });
-    const set = (on: boolean, cidrs: string[]) => owner.query('INSERT INTO attendance_settings (org_id, computer_checkin, office_cidrs) VALUES ($1, $2, $3::cidr[]) ON CONFLICT (org_id) DO UPDATE SET computer_checkin = $2, office_cidrs = $3::cidr[]', [adminA.orgId, on, cidrs]);
-    try {
-      // The fake client address is 203.0.113.9. Switch on but no network listed: nobody is inside.
-      await set(true, []);
-      expect(await checkin(e, desktop)).toMatchObject({ status: 403, body: { code: 'ip_not_allowed' } });
-      await set(true, ['198.51.100.0/24', '10.0.0.0/8', '2001:db8::/32']);
-      expect(await checkin(e, desktop)).toMatchObject({ status: 403, body: { code: 'ip_not_allowed' } });
-      await set(false, ['203.0.113.0/24']); // right address, switch off
-      expect(await checkin(e, desktop)).toMatchObject({ status: 403, body: { code: 'computer_not_allowed' } });
-      expect(await rows(e.empId)).toHaveLength(0); // refusals store nothing
-      await set(true, ['198.51.100.0/24', '203.0.113.8/30']);
-      expect((await checkin(e, desktop)).status).toBe(200);
-      // A phone is not subject to the list; the browser location is still checked for the computer (outside the zone is refused).
-      await set(true, []);
-      expect((await checkin(e, { kind: 'out' })).status).toBe(200);
-      await set(true, ['203.0.113.0/24']);
-      expect(await checkin(e, { location: { ...desktop.location, lat: 0, lng: 0 } })).toMatchObject({ status: 403, body: { code: 'outside_zone' } });
-    } finally {
-      await owner.query("UPDATE attendance_settings SET computer_checkin = false, office_cidrs = '{}' WHERE org_id = $1", [adminA.orgId]);
-    }
   });
   it('challenge: used twice, expired, unknown, and another employee\'s', async () => {
     const e = await mkEmployee();
@@ -491,5 +473,81 @@ describe('tenant isolation (RLS)', () => {
     } finally {
       c.release();
     }
+  });
+});
+
+describe('check-in log (GET /attendance/records) and its photos', () => {
+  const month = () => localTime(new Date()).date.slice(0, 7);
+  const list = (token: string, q = '') => call('GET', `/records?month=${month()}${q}`, token);
+  const photo = async (token: string, id: string) => {
+    const r = await fetch(`${base}/v1/attendance/records/${id}/photo`, { headers: { Authorization: `Bearer ${token}` } });
+    return { status: r.status, type: r.headers.get('content-type'), cache: r.headers.get('cache-control'), body: Buffer.from(await r.arrayBuffer()) };
+  };
+
+  it('administrators see everyone, an employee only their own; the photo is the picture sent, and only a view of someone else is audited', async () => {
+    const e = await mkEmployee();
+    const other = await mkEmployee();
+    const front = fakeJpeg();
+    const ch = await newChallenge(e);
+    const r = await checkin(e, { frames: ch.items.map((i) => (i === 'front' ? front : fakeJpeg()).toString('base64')) }, ch);
+    expect(r.status).toBeLessThan(300);
+    const id = r.body.id as string;
+
+    const seen = (await list(adminA.token, `&employeeId=${e.empId}`)).body;
+    expect(seen.items).toHaveLength(1);
+    expect(seen.items[0]).toMatchObject({ id, employeeId: e.empId, kind: 'in', zone: 'HQ', kiosk: null, outsideZone: false, hasPhoto: true });
+    expect(seen.employees.map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining([e.empId, other.empId]));
+
+    expect((await list(e.actor.token)).body.items.map((x: { id: string }) => x.id)).toEqual([id]);
+    expect((await list(other.actor.token)).body.items).toEqual([]);
+    expect((await list(other.actor.token)).body.employees).toEqual([{ id: other.empId, name: expect.any(String) }]);
+    expect((await list(other.actor.token, `&employeeId=${e.empId}`)).body.items).toEqual([]);
+    expect((await list(adminB.token)).body.items).toEqual([]);
+
+    const own = await photo(e.actor.token, id);
+    expect(own).toMatchObject({ status: 200, type: 'image/jpeg', cache: 'private, no-store' });
+    expect(own.body.equals(front)).toBe(true);
+    expect(await auditOf(adminA.orgId, 'attendance.checkin.photo.view')).not.toContain(`${e.empId}:${id}`);
+    expect((await photo(adminA.token, id)).status).toBe(200);
+    expect(await auditOf(adminA.orgId, 'attendance.checkin.photo.view')).toContain(`${e.empId}:${id}`);
+    for (const t of [other.actor.token, adminB.token]) expect((await photo(t, id)).status).toBe(404);
+  });
+
+  it("a department's manager sees that department only", async () => {
+    const e = await mkEmployee();
+    const other = await mkEmployee();
+    const mgr = await mkUser(slugA, `mgr-${Math.random().toString(36).slice(2, 8)}`);
+    expect((await list(mgr.token)).status).toBe(403); // neither an employee nor a manager
+    const dept = (await owner.query("INSERT INTO departments (org_id, name) VALUES ($1, 'Log') RETURNING id", [adminA.orgId])).rows[0].id;
+    await owner.query('UPDATE attendance_employees SET department_id = $1 WHERE id = $2', [dept, e.empId]);
+    await owner.query('INSERT INTO attendance_department_managers (org_id, department_id, user_id) VALUES ($1,$2,$3)', [adminA.orgId, dept, mgr.userId]);
+    const mine = (await checkin(e)).body.id as string;
+    const notMine = (await checkin(other)).body.id as string;
+    expect((await list(mgr.token)).body.items.map((x: { id: string }) => x.id)).toEqual([mine]);
+    expect((await photo(mgr.token, mine)).status).toBe(200);
+    expect((await photo(mgr.token, notMine)).status).toBe(404);
+  });
+
+  it('pages newest first without a gap or a repeat, and refuses a bad query', async () => {
+    const e = await mkEmployee();
+    await owner.query("INSERT INTO attendance_checkins (org_id, employee_id, kind, at) SELECT $1, $2, 'in', $3::timestamptz + (n / 2) * interval '1 second' FROM generate_series(1, 60) n", [adminA.orgId, e.empId, `${month()}-01T06:00:00Z`]);
+    const first = (await list(adminA.token, `&employeeId=${e.empId}`)).body;
+    expect([first.items.length, first.more]).toEqual([50, true]);
+    const rest = (await list(adminA.token, `&employeeId=${e.empId}&before=${first.items[49].id}`)).body;
+    expect([rest.items.length, rest.more]).toEqual([10, false]);
+    const all = [...first.items, ...rest.items] as Array<{ id: string; at: string; hasPhoto: boolean }>;
+    expect(new Set(all.map((x) => x.id)).size).toBe(60);
+    expect(all.map((x) => x.at)).toEqual(all.map((x) => x.at).sort().reverse());
+    expect((await photo(adminA.token, all[0]!.id)).status).toBe(404); // a record without a photo
+    for (const q of ['?month=2026-13', '?month=2026-12&employeeId=x', '']) expect((await call('GET', `/records${q}`, adminA.token)).status).toBe(400);
+  });
+
+  it('deleting an employee also deletes the photos of their check-ins from the storage', async () => {
+    const e = await mkEmployee();
+    expect((await checkin(e)).status).toBeLessThan(300);
+    const key = (await rows(e.empId))[0].crop_object_key as string;
+    expect(store.objects.has(key)).toBe(true);
+    await attSvc.deleteEmployee({ orgId: adminA.orgId, userId: adminA.userId } as AuthedUser, e.empId);
+    expect([...store.objects.keys()].filter((k) => k.includes(e.empId))).toEqual([]);
   });
 });

@@ -151,6 +151,12 @@ try {
 
   // ---------- 2. the employee, on a phone ----------
   const ectx = await newEnglishContext(browser, { ...devices['Pixel 7'], timezoneId: TZ, geolocation: { latitude: OUTSIDE.lat, longitude: OUTSIDE.lng, accuracy: 15 }, permissions: ['geolocation', 'camera'] });
+  // Check-in works only in the Android app: this stands in for the app's shell and its LocationCheck plugin.
+  await ectx.addInitScript(() => {
+    const granted = async () => ({ camera: 'granted', location: 'granted' });
+    const getLocation = () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, mock: false }), () => no(new Error('unavailable'))));
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { LocationCheck: { getLocation, checkPermissions: granted, requestPermissions: granted } } };
+  });
   const e = await signIn(ectx, emp.login, emp.password);
   check('the employee signs in with the login and password the admin chose', true);
   const gate = e.getByTestId('checkin-gate');
@@ -194,7 +200,24 @@ try {
   const outOk = await e.locator('[data-testid=checkin-gate] [data-testid=chk-gate-continue]').waitFor({ timeout: 40000 }).then(() => true).catch(() => false);
   check('the check-out is recorded', outOk, outOk ? '' : await refusal.innerText().catch(() => ''));
 
+  // The same person in a browser on a computer: told to use the app, with nothing to press.
+  const lctx = await newEnglishContext(browser, { timezoneId: TZ, viewport: { width: 1366, height: 900 }, geolocation: { latitude: OFFICE.lat, longitude: OFFICE.lng, accuracy: 15 }, permissions: ['geolocation', 'camera'] });
+  const l = await signIn(lctx, emp.login, emp.password);
+  await l.goto(BASE + '/hr/checkin');
+  const told = await l.getByTestId('chk-app-only').first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+  check('on a computer there is no check-in, only the way to the Android app', told && (await l.getByRole('button', { name: /^(I have arrived|I am leaving|Check in|Check out)$/ }).count()) === 0);
+  await lctx.close();
+
   // ---------- 3. HR (the organization admin) ----------
+  await a.goto(BASE + '/hr/records');
+  const recs = a.locator(`[data-testid=hr-rec]:has-text("${emp.last}")`);
+  await recs.first().waitFor({ timeout: 20000 });
+  check('the check-in log lists the arrival and the departure', (await recs.count()) === 2, `${await recs.count()}`);
+  await recs.first().getByTestId('hr-rec-photo').click();
+  const pic = a.getByTestId('hr-photo-img');
+  await pic.waitFor({ timeout: 15000 });
+  const decoded = await a.waitForFunction(() => document.querySelector('[data-testid=hr-photo-img]')?.naturalWidth > 0, null, { timeout: 10000 }).then(() => true).catch(() => false);
+  check('the photo taken at the check-in opens', decoded);
   await a.goto(BASE + '/hr');
   await a.getByTestId('hr-nav-timesheet').click();
   await a.waitForSelector('[data-testid=ts-grid]', { timeout: 20000 });

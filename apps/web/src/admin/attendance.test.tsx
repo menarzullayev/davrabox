@@ -4,7 +4,7 @@ import { setPicker } from '../ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
 import type { AdminClient, AttEmployee, AttKiosk } from './client';
-import { Attendance, CONSENT_VERSION, dayCountOk, isCidr, zoneInputError } from './Attendance';
+import { Attendance, CONSENT_VERSION, dayCountOk, zoneInputError } from './Attendance';
 import { AdminCtx } from './ui';
 
 
@@ -33,7 +33,7 @@ function setup(over: Record<string, unknown> = {}) {
     addMember: vi.fn(),
     listZones: vi.fn(async () => ({ items: [{ id: 'z1', name: 'HQ', lat: 41.3, lng: 69.2, radiusM: 150 }] })),
     createZone: vi.fn(async (z: object) => ({ id: 'z2', ...z })),
-    getSettings: vi.fn(async () => ({ faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] as string[] })),
+    getSettings: vi.fn(async () => ({ faceRequired: true, photoRetentionDays: 365 })),
     listKiosks: vi.fn(async () => ({ items: [kiosk()] })),
     createKiosk: vi.fn(async (name: string, zoneId: string) => ({ id: 'k2', name, zoneId, pairingCode: 'ABCD-2345', pairingExpiresAt: '2099-01-01T00:00:00Z' })),
     revokeKiosk: vi.fn(async () => ({ ok: true as const })),
@@ -165,39 +165,19 @@ describe('Attendance admin section', () => {
     await waitFor(() => expect(a.createZone).toHaveBeenCalledWith({ name: 'Annex', lat: 41.31, lng: 69.21, radiusM: 120 }));
   });
 
-  it('settings: "keep until deleted" is the default and is saved as null', async () => {
+  it('settings: the photo storage period is always a number of days, checked before it is saved', async () => {
     const a = setup();
     fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
-    const keep = (await screen.findByTestId('att-keep')) as HTMLInputElement;
-    expect(keep.checked).toBe(true);
-    expect(screen.queryByTestId('att-days')).toBeNull();
+    const days = (await screen.findByTestId('att-days')) as HTMLInputElement;
+    expect(days.value).toBe('365');
+    fireEvent.change(days, { target: { value: '' } });
     fireEvent.click(screen.getByTestId('att-settings-save'));
-    await waitFor(() => expect(a.putSettings).toHaveBeenCalledWith({ faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] }));
-    fireEvent.click(keep);
-    fireEvent.change(await screen.findByTestId('att-days'), { target: { value: '30' } });
-    fireEvent.click(screen.getByTestId('att-settings-save'));
-    await waitFor(() => expect(a.putSettings).toHaveBeenLastCalledWith({ faceRequired: true, photoRetentionDays: 30, computerCheckin: false, officeCidrs: [] }));
-  });
-
-  it('settings: the office network list shows only with computer check-in, is checked before the server, and is saved one network per line', async () => {
-    const a = setup();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
-    expect(screen.queryByTestId('att-cidrs')).toBeNull();
-    fireEvent.click(await screen.findByRole('checkbox', { name: /from a computer/ }));
-    const box = await screen.findByTestId('att-cidrs');
-    fireEvent.change(box, { target: { value: '203.0.113.0/24\nnot-a-network' } });
-    fireEvent.click(screen.getByTestId('att-settings-save'));
-    expect((await screen.findByRole('alert')).textContent).toContain('written wrongly');
+    expect(await screen.findByRole('alert')).toBeTruthy();
     expect(a.putSettings).not.toHaveBeenCalled();
-    fireEvent.change(box, { target: { value: '203.0.113.0/24\n2001:db8::/32' } });
+    fireEvent.change(days, { target: { value: '30' } });
     fireEvent.click(screen.getByTestId('att-settings-save'));
-    await waitFor(() => expect(a.putSettings).toHaveBeenCalledWith({ faceRequired: true, photoRetentionDays: null, computerCheckin: true, officeCidrs: ['203.0.113.0/24', '2001:db8::/32'] }));
+    await waitFor(() => expect(a.putSettings).toHaveBeenLastCalledWith({ faceRequired: true, photoRetentionDays: 30 }));
   });
-});
-
-describe('network rule (mirrors the API)', () => {
-  it.each(['203.0.113.0/24', '10.0.0.0/8', '0.0.0.0/0', '2001:db8::/32', '::1/128'])('accepts %s', (c) => expect(isCidr(c)).toBe(true));
-  it.each(['203.0.113.7', '10.0.0.0/33', '300.1.1.1/24', 'office', '2001:db8::/129', '1.2.3/8', '/8', ''])('refuses %s', (c) => expect(isCidr(c)).toBe(false));
 });
 
 describe('kiosks tab', () => {

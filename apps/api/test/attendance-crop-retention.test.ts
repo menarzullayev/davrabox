@@ -65,14 +65,14 @@ afterAll(async () => {
 });
 
 describe('check-in photo retention (photo_retention_days)', () => {
-  it('keeps every crop while the organization keeps photos until deleted (NULL days)', async () => {
+  it('uses one year when the organization has not chosen a period (NULL days), so photos never pile up for ever', async () => {
     await setDays(null);
-    const old = await checkin(400);
+    const old = await checkin(366);
+    const kept = await checkin(364);
     const objects = new Objects();
-    const rep = await job(objects).runOnce();
-    expect(rep).toMatchObject({ skipped: false, purged: 0, failures: 0 });
-    expect(objects.deleted).toEqual([]);
-    expect((await row(old.id)).crop_object_key).toBe(old.key);
+    expect(await job(objects).runOnce()).toMatchObject({ skipped: false, purged: 1, failures: 0 });
+    expect(objects.deleted).toEqual([old.key]);
+    expect((await row(kept.id)).crop_object_key).toBe(kept.key);
   });
 
   it('deletes the object and clears the crop of check-ins older than the retention days; the check-in row and newer crops stay', async () => {

@@ -219,6 +219,19 @@ describe('retention pass', () => {
     await owner.query('DELETE FROM signup_events WHERE ip_hash = $1', [tag]);
   });
 
+  it('drops spent check-in challenges, kiosk questions and old reminders, keeps the live ones', async () => {
+    const emp = (await owner.query('INSERT INTO attendance_employees (org_id, user_id) VALUES ($1,$2) RETURNING id', [orgId, host])).rows[0].id;
+    const ch = (d: number) => owner.query("INSERT INTO attendance_challenges (org_id, employee_id, items, expires_at) VALUES ($1,$2,'{front,left}',now() - $3 * interval '1 day')", [orgId, emp, d]);
+    await ch(3);
+    await ch(0.1);
+    const notice = (day: string, d: number) => owner.query("INSERT INTO attendance_notices (org_id, employee_id, user_id, kind, day, created_at) VALUES ($1,$2,$3,'unclosed',$4,now() - $5 * interval '1 day')", [orgId, emp, host, day, d]);
+    await notice('2026-01-05', 200);
+    await notice('2026-01-06', 100);
+    await job().runOnce();
+    expect((await owner.query('SELECT 1 FROM attendance_challenges WHERE org_id = $1', [orgId])).rowCount).toBe(1);
+    expect((await owner.query('SELECT day::text AS day FROM attendance_notices WHERE org_id = $1', [orgId])).rows).toEqual([{ day: '2026-01-06' }]);
+  });
+
   it('only one instance runs at a time (advisory lock) and the loser changes nothing', async () => {
     const m = await meeting(3);
     const f = await file(m, 300);

@@ -15,7 +15,7 @@ export type CheckinMe =
   | {
       isEmployee: true;
       employee: { id: string; displayName: string; remoteAllowed: boolean };
-      settings: { faceRequired: boolean; computerAllowed: boolean };
+      settings: { faceRequired: boolean };
       today: { date: string; events: CheckinEvent[]; workday: { startMin: number; endMin: number } | null; plan?: { start: string | null; end: string | null; off: boolean } };
       next: CheckKind;
       /** What the check-in-first screen after sign-in asks for now; null or absent = nothing (older API: absent). */
@@ -32,7 +32,7 @@ export interface CheckinPayload {
   kind: CheckKind;
   challengeId: string;
   frames: string[];
-  location: { lat: number; lng: number; accuracy_m: number; mock: boolean | null; source: 'android' | 'browser' | 'desktop' };
+  location: { lat: number; lng: number; accuracy_m: number; mock: boolean; source: 'android' };
   device: string;
 }
 export interface CheckinResult {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key } from '../i18n';
-import { EmptyState, LoadingState, Button, Checkbox, DateTimePicker, FileField, Select, Tabs, TextArea, TextField } from '../ui';
+import { EmptyState, LoadingState, Button, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField } from '../ui';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
@@ -15,16 +15,6 @@ const TAB_LABEL = { employees: 'attTabEmployees', zones: 'attTabZones', kiosks: 
 /** The consent text the admin confirms for the employee; stored with every photo so a later text change can be told apart. */
 export const CONSENT_VERSION = 'v1';
 const NONE = '';
-
-/** "203.0.113.0/24", "2001:db8::/32": an address and a prefix (the server checks it again and refuses host bits set to the right of the mask). */
-export function isCidr(s: string): boolean {
-  const m = /^([0-9a-fA-F:.]+)\/(\d{1,3})$/.exec(s);
-  if (!m) return false;
-  const bits = Number(m[2]);
-  if (m[1]!.includes(':')) return bits <= 128 && /^[0-9a-fA-F:]*:[0-9a-fA-F:]*$/.test(m[1]!);
-  const o = m[1]!.split('.');
-  return bits <= 32 && o.length === 4 && o.every((x) => /^\d{1,3}$/.test(x) && Number(x) <= 255);
-}
 
 export { zoneInputError } from './zones/Zones';
 
@@ -759,28 +749,22 @@ function Settings() {
   const s = useLoad(() => client.attendance.getSettings());
   const [draft, setDraft] = useState<AttSettings | null>(null);
   const [days, setDays] = useState('');
-  const [cidrs, setCidrs] = useState('');
   const [notice, setNotice] = useState('');
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (s.data) {
       setDraft(s.data);
-      setDays(s.data.photoRetentionDays === null ? '' : String(s.data.photoRetentionDays));
-      setCidrs(s.data.officeCidrs.join('\n'));
+      setDays(String(s.data.photoRetentionDays));
     }
   }, [s.data]);
   if (!draft) return <><ErrorBox text={s.err} /><LoadingState label={t(lang, 'admLoading')} /></>;
-  const keep = draft.photoRetentionDays === null;
-  const cidrList = cidrs.split(/[\s,;]+/).filter(Boolean);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const n = Number(days);
-    if (!keep && !(Number.isInteger(n) && n >= 1 && n <= 3650)) return setErr(t(lang, 'admErrBadRequest'));
-    if (cidrList.some((c) => !isCidr(c))) return setErr(t(lang, 'attOfficeCidrsBad'));
+    if (!(Number.isInteger(n) && n >= 1 && n <= 3650)) return setErr(t(lang, 'admErrBadRequest'));
     try {
-      const out = await client.attendance.putSettings({ ...draft, photoRetentionDays: keep ? null : n, officeCidrs: cidrList });
+      const out = await client.attendance.putSettings({ ...draft, photoRetentionDays: n });
       setDraft(out);
-      setCidrs(out.officeCidrs.join('\n'));
       setErr(null);
       setNotice(t(lang, 'attSaved'));
     } catch (x) {
@@ -790,12 +774,7 @@ function Settings() {
   return (
     <form className="form narrow" onSubmit={(e) => void save(e)} noValidate>
       <Checkbox label={t(lang, 'attFaceRequired')} checked={draft.faceRequired} onChange={(e) => setDraft({ ...draft, faceRequired: e.target.checked })} />
-      <Checkbox label={t(lang, 'attComputerCheckin')} checked={draft.computerCheckin} onChange={(e) => setDraft({ ...draft, computerCheckin: e.target.checked })} />
-      {draft.computerCheckin && (
-        <TextArea id="att-cidrs" code label={t(lang, 'attOfficeCidrs')} hint={t(lang, 'attOfficeCidrsHint')} rows={3} spellCheck={false} autoComplete="off" value={cidrs} onChange={(e) => setCidrs(e.target.value)} data-testid="att-cidrs" />
-      )}
-      <Checkbox label={t(lang, 'attKeepForever')} hint={t(lang, 'attRetentionHint')} checked={keep} onChange={(e) => setDraft({ ...draft, photoRetentionDays: e.target.checked ? null : 90 })} data-testid="att-keep" />
-      {!keep && <TextField label={t(lang, 'attRetentionDays')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} data-testid="att-days" />}
+      <TextField label={t(lang, 'attRetentionDays')} hint={t(lang, 'attRetentionHint')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} data-testid="att-days" />
       <Status text={notice} />
       <ErrorBox text={err} />
       <div><Button type="submit" variant="primary" data-testid="att-settings-save">{t(lang, 'attSave')}</Button></div>

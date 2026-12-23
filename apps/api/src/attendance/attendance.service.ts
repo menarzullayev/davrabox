@@ -6,6 +6,7 @@ import { openWith, sealWith } from '../files/crypto.js';
 import { KeyResolver, KeyUnavailableError } from '../byok/key-resolver.js';
 import { FaceRefusedError, type FaceEnroller } from './face-client.js';
 import { hashSecret, newPairingCode, PAIRING_TTL_MS, showCode } from './kiosk-auth.js';
+import { DEFAULT_PHOTO_RETENTION_DAYS } from './schemas.js';
 import type { AttendanceStore } from './store.js';
 import { localTime } from './schedule.js';
 
@@ -194,7 +195,8 @@ export class AttendanceService {
   async deleteEmployee(a: AuthedUser, id: string): Promise<{ ok: true }> {
     this.uuid(id, 'employee');
     const keys = await withTenant(this.pool, a.orgId, async (c) => {
-      const ph = await c.query('SELECT object_key FROM attendance_photos WHERE employee_id = $1', [id]);
+      // The check-in rows go with the employee (cascade), so their photos must go too: nothing else would ever find them.
+      const ph = await c.query('SELECT object_key FROM attendance_photos WHERE employee_id = $1 UNION ALL SELECT crop_object_key FROM attendance_checkins WHERE employee_id = $1 AND crop_object_key IS NOT NULL', [id]);
       const r = await c.query('DELETE FROM attendance_employees WHERE id = $1', [id]);
       if (!r.rowCount) throw new AttendanceError(404, 'employee not found');
       await this.audit(c, a, 'attendance.employee.delete', `${id}:photos=${ph.rowCount}`);
@@ -448,27 +450,20 @@ export class AttendanceService {
 
   getSettings(a: AuthedUser) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const r = await c.query('SELECT face_required, photo_retention_days, computer_checkin, office_cidrs::text[] AS office_cidrs FROM attendance_settings');
-      const x = r.rows[0];
-      return { faceRequired: (x?.face_required ?? true) as boolean, photoRetentionDays: (x?.photo_retention_days ?? null) as number | null, computerCheckin: (x?.computer_checkin ?? false) as boolean, officeCidrs: (x?.office_cidrs ?? []) as string[] };
+      const x = (await c.query('SELECT face_required, photo_retention_days FROM attendance_settings')).rows[0];
+      return { faceRequired: (x?.face_required ?? true) as boolean, photoRetentionDays: (x?.photo_retention_days ?? DEFAULT_PHOTO_RETENTION_DAYS) as number };
     });
   }
-  putSettings(a: AuthedUser, s: { faceRequired: boolean; photoRetentionDays: number | null; computerCheckin: boolean; officeCidrs: string[] }) {
+  putSettings(a: AuthedUser, s: { faceRequired: boolean; photoRetentionDays: number | null }) {
+    const days = s.photoRetentionDays ?? DEFAULT_PHOTO_RETENTION_DAYS;
     return withTenant(this.pool, a.orgId, async (c) => {
-      try {
-        const r = await c.query(
-          `INSERT INTO attendance_settings (org_id, face_required, photo_retention_days, computer_checkin, office_cidrs) VALUES ($1, $2, $3, $4, $5::cidr[])
-           ON CONFLICT (org_id) DO UPDATE SET face_required = $2, photo_retention_days = $3, computer_checkin = $4, office_cidrs = $5::cidr[], updated_at = now()
-           RETURNING office_cidrs::text[] AS office_cidrs`,
-          [a.orgId, s.faceRequired, s.photoRetentionDays, s.computerCheckin, s.officeCidrs],
-        );
-        await this.audit(c, a, 'attendance.settings.update', `face=${s.faceRequired},days=${s.photoRetentionDays ?? 'keep'},computer=${s.computerCheckin},networks=${s.officeCidrs.length}`);
-        return { ...s, officeCidrs: r.rows[0].office_cidrs as string[] };
-      } catch (e) {
-        // 22P02: a network with bits set to the right of its mask (10.0.0.5/8).
-        if ((e as { code?: string }).code === '22P02') throw new AttendanceError(400, 'invalid network');
-        throw e;
-      }
+      await c.query(
+        `INSERT INTO attendance_settings (org_id, face_required, photo_retention_days) VALUES ($1, $2, $3)
+         ON CONFLICT (org_id) DO UPDATE SET face_required = $2, photo_retention_days = $3, updated_at = now()`,
+        [a.orgId, s.faceRequired, days],
+      );
+      await this.audit(c, a, 'attendance.settings.update', `face=${s.faceRequired},days=${days}`);
+      return { faceRequired: s.faceRequired, photoRetentionDays: days };
     });
   }
 

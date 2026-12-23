@@ -13,7 +13,7 @@ The product interface is available in Uzbek, Russian and English.
 ## Modules
 
 - Meetings: start or schedule a meeting, share the link or code, waiting room, host and co-host controls, chat and files (up to 25 MB), screen sharing, recording saved on the recorder's own device, optional end-to-end encryption, calendar add (Google, Outlook).
-- Employee attendance (organisations only): an employee checks in ("Check in") from the phone app or browser with a face photo and their location, which must be inside an office zone; an organisation can also allow check-in from a computer on its office network, or use an office kiosk where employees check in with their face. Administrators set zones, schedules, absence types and department managers, approve corrections and absences, and export a monthly timesheet.
+- Employee attendance (organisations only): an employee checks in ("Check in") in the SamMeet Android app with a face photo and their location, which must be inside an office zone (not in a browser, where a location is easily faked; an iPhone app may follow); an organisation can also use an office kiosk where employees check in with their face. Administrators set zones, schedules, absence types and department managers, approve corrections and absences, and export a monthly timesheet.
 
 ## Pages
 

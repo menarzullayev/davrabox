@@ -175,7 +175,7 @@ function labCheckin(kind: string | null) {
   const me = {
     isEmployee: true as const,
     employee: { id: 'e1', displayName: 'Alisher', remoteAllowed: false },
-    settings: { faceRequired: true, computerAllowed: false },
+    settings: { faceRequired: true },
     today: { date: '2026-11-24', events: kind === 'out' ? [{ id: 'c1', kind: 'in' as const, at: '2026-11-24T03:58:00Z', scheduleStatus: 'on_time' as const, outsideZone: false }] : [], workday: { startMin: 540, endMin: 1080 }, plan: { start: '2026-11-24T04:00:00Z', end: '2026-11-24T13:00:00Z', off: false } },
     next: kind,
     prompt: kind,

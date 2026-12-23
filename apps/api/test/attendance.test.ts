@@ -122,7 +122,7 @@ describe('access control', () => {
     ['GET', '/absence-types'],
     ['POST', '/absence-types', { name: 'Sick' }],
     ['GET', '/settings'],
-    ['PUT', '/settings', { faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] }],
+    ['PUT', '/settings', { faceRequired: true, photoRetentionDays: 90 }],
   ];
   it.each(routes)('a member gets 403 and nobody gets in without a token: %s %s', async (m, p, b) => {
     expect((await api(m, p, memberA.token, b)).status).toBe(403);
@@ -318,17 +318,13 @@ describe('zones, schedules, absence types, settings', () => {
   });
 
   it('settings: defaults, update, validation', async () => {
-    expect((await api('GET', '/settings', adminB.token)).body).toEqual({ faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] });
-    expect((await api('PUT', '/settings', adminB.token, { faceRequired: false, photoRetentionDays: 30, computerCheckin: true, officeCidrs: ['203.0.113.0/24', '2001:db8::/32'] })).status).toBe(200);
-    expect((await api('GET', '/settings', adminB.token)).body).toEqual({ faceRequired: false, photoRetentionDays: 30, computerCheckin: true, officeCidrs: ['203.0.113.0/24', '2001:db8::/32'] });
-    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: null, computerCheckin: false, officeCidrs: [] })).status).toBe(200);
-    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: 0, computerCheckin: false, officeCidrs: [] })).status).toBe(400);
-    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, computerCheckin: false })).status).toBe(400);
-    // Networks: a bare address, a bad prefix, text, host bits set and more than 50 are all refused.
-    for (const bad of ['203.0.113.7', '10.0.0.0/33', 'office', '10.0.0.5/8', '::/129']) {
-      expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: null, computerCheckin: true, officeCidrs: [bad] })).status, bad).toBe(400);
-    }
-    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: null, computerCheckin: true, officeCidrs: Array.from({ length: 51 }, (_, n) => `10.${n}.0.0/16`) })).status).toBe(400);
+    expect((await api('GET', '/settings', adminB.token)).body).toEqual({ faceRequired: true, photoRetentionDays: 365 });
+    expect((await api('PUT', '/settings', adminB.token, { faceRequired: false, photoRetentionDays: 30 })).status).toBe(200);
+    expect((await api('GET', '/settings', adminB.token)).body).toEqual({ faceRequired: false, photoRetentionDays: 30 });
+    // A page opened before the update: "keep for ever" becomes the default and the computer switch is ignored.
+    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: null, computerCheckin: true, officeCidrs: ['10.0.0.0/8'] })).body).toEqual({ faceRequired: true, photoRetentionDays: 365 });
+    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true, photoRetentionDays: 0 })).status).toBe(400);
+    expect((await api('PUT', '/settings', adminB.token, { faceRequired: true })).status).toBe(400);
     expect((await api('GET', '/settings', adminA.token)).body.faceRequired).toBe(true); // org A is untouched by org B's writes
     expect((await actions(adminB.orgId)).map((a) => a.action)).toContain('attendance.settings.update');
   });
