@@ -130,5 +130,12 @@ export const hrRu: Record<HrKey, string> = {
   tsColAbsent: 'Неявки',
   tsColOvertime: 'Сверхур., ч',
   tsColLeave: 'Отпуск',
-  tsLegend: 'P явка · L опоздание · E ранний уход · A неявка · U нет ухода · - выходной · 3 буквы: одобренное отсутствие',
+  tsLegendTitle: 'Что значат буквы',
+  tsCodeP: 'явка',
+  tsCodeL: 'опоздание',
+  tsCodeE: 'ранний уход',
+  tsCodeA: 'неявка',
+  tsCodeU: 'нет ухода',
+  tsCodeLeave: 'одобренное отсутствие',
+  tsCodeOff: 'выходной',
 };

@@ -3,6 +3,9 @@
   .hr-view { min-width: 0; overflow-wrap: anywhere; }
   .hr-view .dx-badge { white-space: normal; }
   .hr-scroll { max-width: 100%; overflow-x: auto; }
+  /* A table stands on a card on every screen, like the administrator's tables: never on the bare page background. */
+  .hr-scroll:has(> table.data) { border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+  @media (max-width: 639px) { .hr-scroll:has(> :is(.hr-days, .hr-recs)) { padding-inline: var(--space-3); } }
   /* Request, swap, shift and balance lines: one card per line, the line's own actions below the text. */
   .hr-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
   .hr-list > li { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
@@ -60,7 +63,7 @@
   /* Check-in first: a full screen in the Android app and on phones, a card on top of home on a wide screen. */
   .chk-gate { display: grid; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
   .chk-gate > *, .chk-gate__body > * { margin: 0; }
-  .chk-gate__title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); outline: none; }
+  .chk-gate__title { color: var(--text); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); outline: none; }
   .chk-gate__shift { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
   .chk-gate__explain { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
   .chk-gate__explain > * { margin: 0; }
@@ -93,10 +96,11 @@
   /* Phones: the employee column gives most of the width to the days. */
   @media (max-width: 639px) { .ts-grid th[scope='row'] { min-inline-size: 7rem; max-inline-size: 8.5rem; } .ts-dept { max-inline-size: 8.5rem; white-space: normal; } }
   .ts-grid .ts-off { color: var(--text-subtle); }
-  .ts-grid .ts-A { background: var(--danger-soft); }
-  .ts-grid :is(.ts-L, .ts-E, .ts-U) { background: var(--warning-soft); }
-  .ts-grid .ts-leave { background: var(--accent-soft); }
-  .ts-legend { font-size: var(--text-sm); color: var(--text-muted); }
+  :is(.ts-grid, .ts-legend) .ts-A { background: var(--danger-soft); }
+  :is(.ts-grid, .ts-legend) :is(.ts-L, .ts-E, .ts-U) { background: var(--warning-soft); }
+  :is(.ts-grid, .ts-legend) .ts-leave { background: var(--accent-soft); }
+  .ts-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--text-muted); }
+  .ts-legend b { display: inline-block; min-inline-size: 1.75rem; padding: 0 var(--space-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-weight: var(--weight-medium); text-align: center; }
 
   /* Today overview: one disclosure per group (at work now, late, not arrived yet, left...), the count beside its title. */
   .hr-groups { display: grid; gap: var(--space-2); min-width: 0; }
@@ -122,6 +126,13 @@
   .hr-page .toolbar:has(> .dx-field) { align-items: flex-end; }
   .hr-page .adm-stack > :is(.toolbar, p, ul, .table-wrap) { margin-block: 0; }
   .hr-page .att-absence__head { justify-self: stretch; }
+  .att-absence__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+  /* The leave rule of an absence type: the switch, its fields in even columns on one line, then the button. */
+  .att-rule { display: grid; gap: var(--space-3); justify-items: start; justify-self: stretch; }
+  .att-rule__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); align-items: end; justify-self: stretch; }
+  .att-rule__fields > .dx-check { min-block-size: 2.5rem; align-items: center; }
+  /* A checkbox beside a field stands level with the field's box. */
+  .hr-page .toolbar:has(> .dx-field) > .dx-check { min-block-size: 2.5rem; align-items: center; }
   .hr-page .hr-list .toolbar { margin: 0; }
   .att-depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-4); }
   .att-manager { display: grid; gap: var(--space-3); }

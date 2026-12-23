@@ -101,7 +101,7 @@ function Employees() {
     <div className="adm-stack">
       <div className="row toolbar">
         <Select label={t(lang, 'attPickMember')} value={member} onChange={(e) => setMember(e.target.value)}>
-          <option value={NONE}>{t(lang, 'attPickMember')}</option>
+          <option value={NONE}>{t(lang, 'attChoose')}</option>
           {d?.users.filter((u) => !taken.has(u.id) && !u.disabled).map((u) => (
             <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
           ))}
@@ -421,7 +421,7 @@ function Managers() {
             </ul>
             <div className="row toolbar">
               <Select label={t(lang, 'attPickManager')} value={chosen} onChange={(e) => setPick({ ...pick, [dep.id]: e.target.value })}>
-                <option value={NONE}>{t(lang, 'attPickManager')}</option>
+                <option value={NONE}>{t(lang, 'attChoose')}</option>
                 {d.users.filter((u) => !u.disabled && !mine.some((m) => m.userId === u.id)).map((u) => (
                   <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
                 ))}
@@ -480,7 +480,7 @@ function Kiosks() {
         >
           <TextField label={t(lang, 'attKioskName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-kiosk-name" />
           <Select label={t(lang, 'attKioskZone')} value={zone} onChange={(e) => setZone(e.target.value)} data-testid="att-kiosk-zone">
-            <option value={NONE}>{t(lang, 'attKioskZone')}</option>
+            <option value={NONE}>{t(lang, 'attChoose')}</option>
             {d?.zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
           </Select>
           <Button type="submit" variant="primary" disabled={busy || !zone} data-testid="att-kiosk-create">{t(lang, 'attKioskCreate')}</Button>
@@ -577,8 +577,10 @@ function Absence() {
             <li key={x.id} data-testid="att-absence">
               <div className="hr-head att-absence__head">
                 <strong>{x.name}</strong>
-                <Checkbox label={t(lang, 'attPaid')} checked={x.paid} onChange={(e) => void act(() => a.updateAbsenceType(x.id, x.name, e.target.checked))} />
-                <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.deleteAbsenceType(x.id))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
+                <span className="att-absence__acts">
+                  <Checkbox label={t(lang, 'attPaid')} checked={x.paid} onChange={(e) => void act(() => a.updateAbsenceType(x.id, x.name, e.target.checked))} />
+                  <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.deleteAbsenceType(x.id))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
+                </span>
               </div>
               <RuleEditor type={x} save={(rule) => act(() => a.updateAbsenceType(x.id, x.name, x.paid, rule))} />
             </li>
@@ -612,10 +614,10 @@ function RuleEditor({ type, save }: { type: AttAbsenceType; save: (rule: Partial
     void save(tracks ? { tracksBalance: true, quotaDays: Number(quota), unit, accrual, carryOverCap: unlimited ? null : Number(cap) } : { tracksBalance: false });
   };
   return (
-    <form className="row toolbar" onSubmit={submit} noValidate data-testid="att-rule">
+    <form className="att-rule" onSubmit={submit} noValidate data-testid="att-rule">
       <Checkbox label={t(lang, 'balTracks')} checked={tracks} onChange={(e) => setTracks(e.target.checked)} data-testid="att-rule-tracks" />
       {tracks && (
-        <>
+        <div className="att-rule__fields">
           <TextField label={t(lang, 'balQuota')} type="number" min={0} max={366} step="0.01" value={quota} onChange={(e) => setQuota(e.target.value)} data-testid="att-rule-quota" />
           <Select label={t(lang, 'balUnit')} value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)} data-testid="att-rule-unit">
             <option value="calendar">{t(lang, 'balUnitCalendar')}</option>
@@ -625,11 +627,11 @@ function RuleEditor({ type, save }: { type: AttAbsenceType; save: (rule: Partial
             <option value="monthly">{t(lang, 'balAccrualMonthly')}</option>
             <option value="upfront">{t(lang, 'balAccrualUpfront')}</option>
           </Select>
-          <Checkbox label={t(lang, 'balCapUnlimited')} checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} data-testid="att-rule-unlimited" />
           {!unlimited && <TextField label={t(lang, 'balCap')} type="number" min={0} max={366} step="0.01" value={cap} onChange={(e) => setCap(e.target.value)} data-testid="att-rule-cap" />}
-        </>
+          <Checkbox label={t(lang, 'balCapUnlimited')} checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} data-testid="att-rule-unlimited" />
+        </div>
       )}
-      <Button type="submit" size="sm" variant="secondary" data-testid="att-rule-save">{t(lang, 'balRuleSave')}</Button>
+      <Button type="submit" variant="secondary" data-testid="att-rule-save">{t(lang, 'balRuleSave')}</Button>
       {bad && <span role="alert" className="muted">{t(lang, 'balRuleBad')}</span>}
     </form>
   );
@@ -772,7 +774,7 @@ function Settings() {
     }
   };
   return (
-    <form className="form narrow" onSubmit={(e) => void save(e)} noValidate>
+    <form className="form narrow hr-bal" onSubmit={(e) => void save(e)} noValidate>
       <Checkbox label={t(lang, 'attFaceRequired')} checked={draft.faceRequired} onChange={(e) => setDraft({ ...draft, faceRequired: e.target.checked })} />
       <TextField label={t(lang, 'attRetentionDays')} hint={t(lang, 'attRetentionHint')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} data-testid="att-days" />
       <Status text={notice} />

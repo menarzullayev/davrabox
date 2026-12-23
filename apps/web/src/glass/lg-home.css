@@ -79,4 +79,3 @@
 :root[data-style='liquid-glass'][data-glass='refract'] .sh-panel {
   backdrop-filter: var(--lg-refract, ) blur(var(--glass-refract-blur)) saturate(var(--glass-sat));
 }
-:root[data-style='liquid-glass'] .sh-link:is([aria-current='page'], [aria-current='true']) { background: var(--glass-pressed); }

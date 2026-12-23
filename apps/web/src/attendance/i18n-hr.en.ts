@@ -130,5 +130,12 @@ export const hrEn: Record<HrKey, string> = {
   tsColAbsent: 'Absent',
   tsColOvertime: 'Overtime, h',
   tsColLeave: 'Leave',
-  tsLegend: 'P present · L late · E left early · A absent · U no check-out · - day off · 3 letters: approved absence',
+  tsLegendTitle: 'What the letters mean',
+  tsCodeP: 'present',
+  tsCodeL: 'late',
+  tsCodeE: 'left early',
+  tsCodeA: 'absent',
+  tsCodeU: 'no check-out',
+  tsCodeLeave: 'approved absence',
+  tsCodeOff: 'day off',
 };

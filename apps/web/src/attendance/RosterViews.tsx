@@ -199,7 +199,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
       <div className="ro-excel">
         {!dept && <p className="muted">{t(lang, 'roImportNeedDept')}</p>}
         <ActionBar context="form" align="start">
-          <FileField label={`${t(lang, 'roImport')} — ${t(lang, 'roImportFile')}`} accept=".xlsx" disabled={!dept || busy} data-testid="roster-import" clearAfterPick onFile={(f) => void importXlsx(f)} />
+          <FileField label={`${t(lang, 'roImport')} (.xlsx)`} accept=".xlsx" disabled={!dept || busy} data-testid="roster-import" clearAfterPick onFile={(f) => void importXlsx(f)} />
           <Button variant="secondary" icon={<IconDownload size={18} />} disabled={!dept || busy} onClick={() => void exportXlsx()} data-testid="roster-export">{t(lang, 'roExport')}</Button>
         </ActionBar>
       </div>

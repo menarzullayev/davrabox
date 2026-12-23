@@ -128,6 +128,13 @@ export const hrUz = {
   tsColAbsent: 'Kelm.',
   tsColOvertime: 'Qo‘sh., soat',
   tsColLeave: 'Ta’til',
-  tsLegend: 'P keldi · L kechikdi · E erta ketdi · A kelmadi · U ketish belgilanmagan · - dam olish · 3 harf: sababli kelmaslik',
+  tsLegendTitle: 'Harflar ma’nosi',
+  tsCodeP: 'keldi',
+  tsCodeL: 'kechikdi',
+  tsCodeE: 'erta ketdi',
+  tsCodeA: 'kelmadi',
+  tsCodeU: 'ketgani belgilanmagan',
+  tsCodeLeave: 'sababli kelmadi',
+  tsCodeOff: 'dam olish',
 } as const;
 export type HrKey = keyof typeof hrUz;
