@@ -204,8 +204,10 @@ try {
   const lctx = await newEnglishContext(browser, { timezoneId: TZ, viewport: { width: 1366, height: 900 }, geolocation: { latitude: OFFICE.lat, longitude: OFFICE.lng, accuracy: 15 }, permissions: ['geolocation', 'camera'] });
   const l = await signIn(lctx, emp.login, emp.password);
   await l.goto(BASE + '/hr/checkin');
-  const told = await l.getByTestId('chk-app-only').first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
-  check('on a computer there is no check-in, only the way to the Android app', told && (await l.getByRole('button', { name: /^(I have arrived|I am leaving|Check in|Check out)$/ }).count()) === 0);
+  const panel = l.locator('section[aria-labelledby="chk-title"]'); // the panel only: the side menu has a "Check in" section button
+  const told = await panel.locator('[data-testid=chk-app-only][data-device=computer]').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+  const toPress = await panel.getByRole('button').allInnerTexts();
+  check('on a computer there is no check-in, only the way to the Android app', told && toPress.length === 0, `told=${told} buttons=${toPress.join('|')}`);
   await lctx.close();
 
   // ---------- 3. HR (the organization admin) ----------
