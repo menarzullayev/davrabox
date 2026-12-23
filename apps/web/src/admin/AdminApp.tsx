@@ -73,7 +73,7 @@ export function routeFromLocation(path: string, hash: string): { section: Sectio
   return r.kind === 'admin' ? routeFromHash(`#${r.section}${r.tab ? `/${r.tab}` : ''}`) : routeFromHash(hash);
 }
 
-export function AdminApp({ lang, langPicker, user, onSignOut, client: injected, settingsApi = orgSettingsApi }: { lang: Lang; langPicker: ReactNode; user: User; onSignOut: () => void; client?: AdminClient; settingsApi?: SettingsApi }) {
+export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, client: injected, settingsApi = orgSettingsApi }: { lang: Lang; langPicker: ReactNode; user: User; onSignOut: () => void; denied?: boolean; client?: AdminClient; settingsApi?: SettingsApi }) {
   const loc = useLocationPath();
   const [section, setSection] = useState<Section>(() => routeFromLocation(loc.path, loc.hash).section);
   const [tab, setTab] = useState<SettingsTab>(() => routeFromLocation(loc.path, loc.hash).tab);
@@ -135,7 +135,7 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected, 
     </header>
   );
 
-  if (forbidden) {
+  if (forbidden || denied) {
     return (
       <main className={shell.inShell ? 'adm adm--embedded' : 'adm'}>
         {shell.inShell ? null : header}

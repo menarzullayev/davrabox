@@ -114,8 +114,8 @@ try {
   const worker = await signIn(emp.login, emp.password);
   check('the employee signs in with the login and password they were given', true);
   await worker.goto(BASE + '/admin');
-  await worker.waitForSelector('.home, main', { timeout: 20000 });
-  check('the employee has no administration', (await worker.locator('.adm-nav').count()) === 0);
+  const refused = await worker.getByTestId('admin-no-access').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+  check('the employee has no administration', refused && (await worker.locator('.adm-nav').count()) === 0);
 
   // ---------- 4. suspended and resumed ----------
   await row.getByRole('button').click();

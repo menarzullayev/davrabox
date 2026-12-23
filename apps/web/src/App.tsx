@@ -470,9 +470,14 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           onSignOut={() => void manager.signoutRedirect()}
           onNew={() => navigate('/#new')}
         >
-          <Suspense fallback={<main className="center">{t(lang, 'admLoading')}</main>}>
-            <AdminApp lang={lang} langPicker={langPicker} user={user} onSignOut={() => void manager.signoutRedirect()} />
-          </Suspense>
+          {orgsQ.isPending ? (
+            <LoadingScreen lang={lang} />
+          ) : (
+            <Suspense fallback={<main className="center">{t(lang, 'admLoading')}</main>}>
+              {/* A known non-administrator is told so at once, without the console's sections showing until the first refusal. */}
+              <AdminApp lang={lang} langPicker={langPicker} user={user} denied={orgsQ.data !== undefined && !isAdmin} onSignOut={() => void manager.signoutRedirect()} />
+            </Suspense>
+          )}
         </AppShell>
         {prompt}
       </ToastProvider>
