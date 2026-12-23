@@ -17,3 +17,19 @@ export function hasLiveSession(storage: Pick<Storage, 'length' | 'key' | 'getIte
   }
   return false;
 }
+
+/** "This browser has signed in before": a flag in localStorage, no token (auth.ts sets and clears it). */
+export const SSO_HINT = 'davra.signedIn';
+
+/**
+ * Whether "/" should open the application: a live sign-in in this tab, or a browser that signed in before (the application then
+ * restores the session without a page, and comes back to the landing page when it is over).
+ */
+export function signedInHere(): boolean {
+  if (hasLiveSession()) return true;
+  try {
+    return localStorage.getItem(SSO_HINT) === '1';
+  } catch {
+    return false;
+  }
+}

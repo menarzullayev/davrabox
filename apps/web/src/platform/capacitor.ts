@@ -13,6 +13,12 @@ export function isCapacitorShell(win: { Capacitor?: CapacitorGlobal } | undefine
   return typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() === true : true;
 }
 
+/** The installed apps (Android, Windows, macOS): they have no use for the landing page, so "/" is always the application there. */
+export function isInstalledApp(win: unknown = typeof window === 'undefined' ? undefined : window): boolean {
+  const w = win as { Capacitor?: CapacitorGlobal; davraDesktop?: { isDesktop?: boolean } } | undefined;
+  return isCapacitorShell(w) || w?.davraDesktop !== undefined;
+}
+
 /** Shown when camera or microphone access fails. In the app the user must enable it in Android settings. */
 export function mediaErrorText(lang: Lang, win?: Parameters<typeof isCapacitorShell>[0], err?: unknown): string {
   // NotReadableError / AbortError: the device exists and is allowed but could not start (another app or another open stream

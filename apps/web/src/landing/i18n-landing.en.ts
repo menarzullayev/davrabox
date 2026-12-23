@@ -10,7 +10,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnSkip: 'Skip to main content',
   lnSignIn: 'Sign in',
   lnStartFree: 'Start free',
-  lnOpenApp: 'Open app',
+  lnOpenApp: 'Go to my workspace',
 
   lnHeroKicker: 'An electronic system for organisations',
   lnHeroTitle: 'Video meetings and employee attendance system',

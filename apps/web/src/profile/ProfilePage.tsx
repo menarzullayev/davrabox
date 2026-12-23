@@ -37,7 +37,7 @@ export interface ProfilePageProps {
 }
 
 /**
- * /app/profile (owner decisions 1-3, 5, 6): picture, job title and department, phone, time zone and formats; self-service
+ * /profile (owner decisions 1-3, 5, 6): picture, job title and department, phone, time zone and formats; self-service
  * security through the identity provider's own flows; the calendar connection with consent asked only on "Connect".
  */
 export function ProfilePage(props: ProfilePageProps) {

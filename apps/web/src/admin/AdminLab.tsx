@@ -118,7 +118,7 @@ function fakeAttendance(): AdminClient['attendance'] {
 }
 
 /** Answers the calls the console makes while browsing; anything else resolves to an empty value. */
-function fakeClient(): AdminClient {
+export function fakeClient(): AdminClient {
   const known: Partial<Record<keyof AdminClient, (...a: never[]) => Promise<unknown>>> = {
     overview: async () => ({ org: { name: 'Namuna MChJ', slug: 'namuna' }, users: USERS.length, seatsLimit: 25, meetingsLast30d: 42, liveMeetings: 2, pendingInvitations: 3, kmsStatus: null, failedWebhooks7d: 1 }),
     listUsers: async () => ({ ...page(USERS), ownerId: USERS[0]!.id }),

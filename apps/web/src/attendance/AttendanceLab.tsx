@@ -12,12 +12,13 @@ import KioskPage from '../kiosk/KioskPage';
 import type { KioskClient } from '../kiosk/api';
 import type { CheckinClient, CheckinMe } from './api';
 import { CheckinFirst } from './CheckinGate';
+import { fakeClient } from '../admin/AdminLab';
 import { HrPage } from './HrPage';
 import type { HrAccess, HrClient, HistoryDay, PlanDay, RosterGrid, TimesheetGrid, TodayView } from './hrApi';
 
 // /lab/hr: the attendance (HR) tabs, the check-in-first screen, the platform console and the kiosk with fake data (no backend,
 // no sign-in), for checking their layout at every width. Development builds (or VITE_HOME_LAB=1) only: main.tsx drops it from a
-// normal build. ?view=hr|gate|platform|kiosk, ?role=employee|manager|admin|all, ?empty=1 (empty lists), ?fail=1 (every call fails).
+// normal build. ?view=hr|gate|platform|kiosk, ?role=employee|manager|admin|all, ?section=people&tab=..., ?empty=1 (empty lists), ?fail=1 (every call fails).
 
 const NAMES = [
   'Alisher Narzullayev',
@@ -221,6 +222,7 @@ export default function AttendanceLab() {
   const fail = q.get('fail') === '1';
   const hr = useMemo(() => fakeHr(empty, fail), [empty, fail]);
   const checkin = useMemo(() => fakeCheckin(q.get('prompt') === 'out' ? 'out' : 'in'), [q]);
+  const admin = useMemo(fakeClient, []);
   const kiosk = useMemo(() => (view === 'kiosk' ? fakeKiosk(q.get('mode') ?? 'ready') : null), [view, q]);
   useMemo(() => view === 'platform' && patchPlatformApi(empty, fail), [view, empty, fail]);
   const [queries] = useState(createQueryClient);
@@ -240,7 +242,7 @@ export default function AttendanceLab() {
                 <CheckinFirst client={checkin} lang={lang} layout={gateLayout} />
               </main>
             ) : (
-              <HrPage lang={lang} access={ROLES[q.get('role') ?? 'all'] ?? ROLES.all!} hr={hr} checkin={checkin} />
+              <HrPage lang={lang} access={ROLES[q.get('role') ?? 'all'] ?? ROLES.all!} hr={hr} checkin={checkin} adminClient={admin} start={{ section: q.get('section') ?? '', tab: q.get('tab') ?? '' }} />
             )}
           </AppShell>
         )}

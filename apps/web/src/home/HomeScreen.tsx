@@ -88,7 +88,7 @@ export interface HomeScreenProps {
   section?: AppSection;
   /** Server calls of the home package (personal room, activity, recordings, device check); the blocks need it. */
   homeApi?: HomeApi;
-  /** Server calls of /app/profile. */
+  /** Server calls of /profile. */
   profileApi?: ProfileApi;
   /** The sign-in session id (profile: "this device", account linking). */
   sid?: string;
@@ -330,7 +330,7 @@ function HomeBody(props: HomeScreenProps) {
   } else if (section === 'whiteboards') {
     page = <sectionPages.WhiteboardsPage lang={lang} />;
   } else if (section === 'attendance' && props.hr) {
-    page = <sectionPages.HrPage lang={lang} access={props.hr.access} hr={props.hr.client} checkin={props.hr.checkin} />;
+    page = <sectionPages.HrPage lang={lang} access={props.hr.access} hr={props.hr.client} checkin={props.hr.checkin} me={props.email} />;
   } else if (section === 'settings') {
     page = <sectionPages.SettingsPage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={relay} settingsApi={props.settingsApi} />;
   } else if (section === 'appearance') {

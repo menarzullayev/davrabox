@@ -53,7 +53,7 @@ let exit = 0;
 try {
   // ---------- 1. not for organisation administrators ----------
   const demoAdmin = await signIn('admin.demo', PASSWORD);
-  const [me] = await Promise.all([demoAdmin.waitForRequest((r) => r.url().includes('/api/v1/platform/me'), { timeout: 20000 }), demoAdmin.goto(BASE + '/app/platform')]);
+  const [me] = await Promise.all([demoAdmin.waitForRequest((r) => r.url().includes('/api/v1/platform/me'), { timeout: 20000 }), demoAdmin.goto(BASE + '/platform')]);
   await demoAdmin.waitForSelector('[data-testid=platform-denied]', { timeout: 20000 });
   check("an organisation's administrator is refused the platform console", (await demoAdmin.getByTestId('platform-console').count()) === 0);
   const headers = { Authorization: me.headers()['authorization'], Origin: BASE };
@@ -64,7 +64,7 @@ try {
 
   // ---------- 2. the platform administrator opens an organisation ----------
   const owner = await signIn('owner.demo', PASSWORD);
-  await owner.goto(BASE + '/app/platform');
+  await owner.goto(BASE + '/platform');
   await owner.waitForSelector('[data-testid=platform-console]', { timeout: 20000 });
   await owner.getByTestId('sa-new').click();
   await owner.fill('[data-testid=sa-name]', org);
@@ -85,11 +85,11 @@ try {
   await admin.locator('#password-confirm').press('Enter');
   await admin.waitForSelector('.home', { timeout: 45000 });
   check('with the new password the administrator lands on the meetings home', true);
-  await admin.goto(BASE + '/app/platform');
+  await admin.goto(BASE + '/platform');
   await admin.waitForSelector('[data-testid=platform-denied]', { timeout: 20000 });
   check('the new administrator does not get the platform console', true);
 
-  await admin.goto(BASE + '/app/admin/users');
+  await admin.goto(BASE + '/hr/people');
   const people = admin.locator('section[aria-labelledby="sec-users"] table.data tbody tr');
   await people.first().waitFor({ timeout: 20000 });
   const names = await people.allInnerTexts();
@@ -113,7 +113,7 @@ try {
 
   const worker = await signIn(emp.login, emp.password);
   check('the employee signs in with the login and password they were given', true);
-  await worker.goto(BASE + '/app/admin');
+  await worker.goto(BASE + '/admin');
   await worker.waitForSelector('.home, main', { timeout: 20000 });
   check('the employee has no administration', (await worker.locator('.adm-nav').count()) === 0);
 

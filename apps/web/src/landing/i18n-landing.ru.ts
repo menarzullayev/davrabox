@@ -10,7 +10,7 @@ export const landingRu: Record<LandingKey, string> = {
   lnSkip: 'Перейти к основному содержимому',
   lnSignIn: 'Войти',
   lnStartFree: 'Начать бесплатно',
-  lnOpenApp: 'Открыть приложение',
+  lnOpenApp: 'Перейти в кабинет',
 
   lnHeroKicker: 'Электронная система для организаций',
   lnHeroTitle: 'Система видеовстреч и учёта посещаемости сотрудников',

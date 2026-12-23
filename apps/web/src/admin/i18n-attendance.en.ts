@@ -2,7 +2,6 @@
 import type { attUz } from './i18n-attendance';
 
 export const attEn: Record<keyof typeof attUz, string> = {
-  admAttendance: 'Attendance',
   attLead: 'Employee attendance: who is tracked, office zones, work schedules and face check settings.',
   attTabEmployees: 'Employees',
   attTabZones: 'Zones',
@@ -80,9 +79,6 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attRetentionDays: 'Keep check-in photos for, days',
   attRetentionHint: 'No automatic period is chosen yet: unless you set one, photos are kept until you delete them.',
   attSaved: 'Saved',
-  attTimesheetMonth: 'Month',
-  attTimesheetFormat: 'Format',
-  attTimesheetDownload: 'Download timesheet',
   attTabKiosks: 'Kiosks',
   attKiosksLead: 'Office kiosk: a tablet or computer where employees check in with their face. A kiosk is bound to one zone and can only record check-ins.',
   attNoKiosks: 'No kiosks.',
@@ -105,7 +101,6 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attOfficeCidrs: 'Office networks (one per line, for example 203.0.113.0/24)',
   attOfficeCidrsHint: 'Check-in from a computer is accepted only from these networks. With an empty list, computer check-in is not possible.',
   attOfficeCidrsBad: 'A network is written wrongly. Examples: 203.0.113.0/24 or 2001:db8::/32.',
-  attTimesheetPdf: 'PDF (.pdf)',
   attMapHint: 'Click the map or drag the pin to mark the office. The circle is the area where check-in is accepted.',
   attMapLabel: 'Office zone map',
   attZonesMapLabel: 'Map of all office zones',

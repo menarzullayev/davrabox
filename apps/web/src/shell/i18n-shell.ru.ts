@@ -4,6 +4,9 @@ import type { ShellKey } from './i18n-shell';
 export const shellRu: Record<ShellKey, string> = {
   shNav: 'Главное меню',
   shHome: 'Главная',
+  shHr: 'HR и посещаемость',
+  shGroupOrg: 'Организация',
+  shAccount: 'Меню аккаунта',
   shOrg: 'Организация',
   shMeetings: 'Встречи',
   shLibrary: 'Библиотека',

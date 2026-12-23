@@ -4,6 +4,9 @@ import type { ShellKey } from './i18n-shell';
 export const shellEn: Record<ShellKey, string> = {
   shNav: 'Main menu',
   shHome: 'Home',
+  shHr: 'HR and attendance',
+  shGroupOrg: 'Organisation',
+  shAccount: 'Account menu',
   shOrg: 'Organisation',
   shMeetings: 'Meetings',
   shLibrary: 'Library',

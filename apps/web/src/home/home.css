@@ -43,8 +43,11 @@
   @media (max-width: 639px) { .hm-header__in { gap: var(--space-1); } }
   @container (max-width: 22.4rem) { .hm-header__in > [role='img'] > svg + svg { display: none; } }
   .hm-spacer { flex: 1; }
-  .hm-who { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 240px; margin-inline-end: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); }
-  .hm-who__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hm-account.dx-btn { --btn-px: var(--space-1); min-width: 0; padding-inline-end: var(--space-2); border-radius: var(--radius-pill); color: var(--text); font-size: var(--text-sm); }
+  .hm-account .dx-btn__label { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  .hm-account svg { flex: none; color: var(--text-muted); }
+  .hm-account__name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 959px) { .hm-account.dx-btn { padding-inline-end: var(--space-1); } .hm-account :is(.hm-account__name, svg) { display: none; } }
 
   .hm-main {
     box-sizing: border-box;
@@ -242,12 +245,7 @@
     .hm-row__time { font-size: var(--text-xs); }
     .hm-row__card { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: var(--space-3); }
     .hm-row__actions { justify-content: flex-end; }
-    .hm-signout__label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    /* Icon only here; the attribute outranks the size rule of the button itself. */
-    .dx-btn.hm-signout[data-size='sm'] { --btn-px: 0; flex: none; }
   }
-  @media (max-width: 719px) { .hm-who__name { display: none; } }
-  @media (max-width: 479px) { .hm-who { display: none; } }
   @media (max-width: 479px) { .hm-main { padding-top: var(--space-6); } }
 
   .hm-skeletons { display: grid; gap: var(--space-3); }

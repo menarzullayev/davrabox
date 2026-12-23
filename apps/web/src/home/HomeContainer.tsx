@@ -52,7 +52,7 @@ export function HomeContainer(p: {
   const homeApi = useMemo(() => homeApiFor(freshToken), []);
   const profileApi = useMemo(() => profileApiFor(freshToken), []);
   const hr = useMemo(() => ({ client: createHrClient(freshToken), checkin: createCheckinClient(freshToken) }), []);
-  // Which HR tab parts the person gets comes from the API (the role in the database), never from the token. A failed call hides the tab.
+  // Which HR tab parts the person gets comes from the API (the role in the database), never from the token. When the call fails an administrator still gets the employees and settings.
   const hrQ = useQuery({ queryKey: ['hr-access', scope], queryFn: () => hr.client.access(), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const settingsApi = useMemo(() => ({ load: async () => api.mySettings(await freshToken()), save: async (v: Record<string, unknown>) => api.saveMySettings(await freshToken(), v) }), []);
   // The profile's picture and display choices (time zone, formats) apply on every screen.
@@ -91,7 +91,7 @@ export function HomeContainer(p: {
       onRelayMode={p.onRelayMode}
       profile={user.profile}
       isAdmin={p.isAdmin}
-      hr={{ access: hrQ.data ?? (hrQ.isError ? { isEmployee: false, isManager: false, isAdmin: false, managedDepartments: [] } : null), ...hr }}
+      hr={{ access: hrQ.data ?? (hrQ.isError ? { isEmployee: false, isManager: false, isAdmin: p.isAdmin, managedDepartments: [] } : null), ...hr }}
       meetings={meetings}
       // A list that could not be loaded is shown as such, with Retry, never as "no meetings yet".
       meetingsFailed={meetingsQ.isError && !meetingsQ.data}

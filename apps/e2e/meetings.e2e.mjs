@@ -1,5 +1,5 @@
 // End-to-end: meetings "like Zoom" through the real UI (owner decision 2026-12-22, personal accounts of #311).
-//  1. A new person signs up on /app/signup, lands on the meetings home of a personal account (no organisation or admin
+//  1. A new person signs up on /signup, lands on the meetings home of a personal account (no organisation or admin
 //     surfaces), schedules a meeting and copies its link, then starts an instant meeting and copies the invite link.
 //  2. Guests without an account join by the link and by a typed code, wait, are admitted, see the host and are seen, chat
 //     both ways; the host ends the meeting for everyone.
@@ -37,14 +37,14 @@ async function context({ skipPreJoin = true } = {}) {
   return { ctx, page };
 }
 
-/** Signs up a new personal account through /app/signup and the identity provider's sign-in; returns the page on the home screen. */
+/** Signs up a new personal account through /signup and the identity provider's sign-in; returns the page on the home screen. */
 async function signUp(name) {
   const { ctx, page } = await context();
   const tag = randomBytes(5).toString('hex');
   // A domain of its own per account: the sign-up limit counts addresses per domain and hour.
   const email = `e2e.${tag}@${tag}.sammeet-e2e.test`;
   const password = `Su-${randomBytes(12).toString('base64url')}`;
-  await page.goto(BASE + '/app/signup');
+  await page.goto(BASE + '/signup');
   await page.getByTestId('su-name').fill(name);
   await page.getByTestId('su-email').fill(email);
   await page.getByTestId('su-password').fill(password);
@@ -84,10 +84,10 @@ async function deleteAccount(email) {
 }
 
 async function setGuestPolicy(admin, value) {
-  await admin.page.goto(BASE + '/app/admin');
+  await admin.page.goto(BASE + '/admin');
   await admin.page.waitForSelector('.adm-nav', { timeout: 20000 });
   await admin.page.evaluate(() => {
-    history.pushState({}, '', '/app/admin/settings/security');
+    history.pushState({}, '', '/admin/settings/security');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
   await admin.page.waitForSelector('[data-testid=guest-policy]', { timeout: 15000 });
@@ -97,7 +97,7 @@ async function setGuestPolicy(admin, value) {
 }
 
 const clipboard = (page) => page.evaluate(() => navigator.clipboard.readText());
-const codeFromCall = (page) => /\/app\/m\/(\d{11,12})/.exec(page.url())?.[1] ?? '';
+const codeFromCall = (page) => /\/m\/(\d{11,12})/.exec(page.url())?.[1] ?? '';
 
 /** Types a code into the home screen's join card and presses Join. */
 async function joinByCode(page, code) {
@@ -130,7 +130,7 @@ let admin;
 try {
   // ---- 1. Sign-up of a personal account --------------------------------------------------------------------------------
   const host = await signUp('Zarina Host');
-  check('a new person signs up on /app/signup and lands on the meetings home', true, host.email);
+  check('a new person signs up on /signup and lands on the meetings home', true, host.email);
   check('the personal account has no admin console and no attendance', (await host.page.getByTestId('admin-link').count()) === 0 && (await host.page.getByTestId('nav-attendance').count()) === 0);
   check('the home screen offers Start now and Schedule', (await host.page.getByTestId('start-now').count()) === 1 && (await host.page.getByTestId('schedule-meeting').count()) === 1);
 
@@ -158,7 +158,7 @@ try {
   // An instant meeting: Start now goes straight into the call; the invite link is copied there.
   await host.page.getByTestId('start-now').click();
   await host.page.waitForSelector('.call', { timeout: 30000 });
-  await host.page.waitForURL(/\/app\/m\/\d+\/call/, { timeout: 15000 });
+  await host.page.waitForURL(/\/m\/\d+\/call/, { timeout: 15000 });
   const code = codeFromCall(host.page);
   check('Start now opens the call of a new meeting', /^\d{11,12}$/.test(code), code);
   const invite = host.page.getByTestId('invite-copy-link').first();
@@ -243,7 +243,7 @@ try {
   check('an organisation member is offered "only my organisation" and "for everyone"', orgChoices.join() === 'off,waiting_room,open', orgChoices.join());
   await pickOption(org.page, '[data-testid=guest-mode]', 'off');
   await org.page.getByTestId('new-meeting-start').click();
-  await org.page.waitForURL(/\/app\/m\/\d+\/call/, { timeout: 30000 });
+  await org.page.waitForURL(/\/m\/\d+\/call/, { timeout: 30000 });
   await org.page.waitForSelector('.call', { timeout: 30000 });
   const orgCode = codeFromCall(org.page);
 

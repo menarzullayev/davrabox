@@ -1,4 +1,4 @@
-// The platform console (/app/platform): only the platform administrator (PLATFORM_OWNER_SUBS) opens organisations, owner
+// The platform console (/platform): only the platform administrator (PLATFORM_OWNER_SUBS) opens organisations, owner
 // decision 2026-12-22. Merged into ../i18n.ts.
 
 export const saUz = {

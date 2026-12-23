@@ -71,7 +71,7 @@ Ofisda (admin belgilagan hudud ichida) turib:
 
 | # | Nima qilish | Kutilgan natija |
 |---|---|---|
-| 1 | Davomat → bugungi ro‘yxat, hisobotlar | Kichik ekranda ham o‘qiladi, jadval surilib ko‘rinadi |
+| 1 | HR → bugungi holat, tabel | Kichik ekranda ham o‘qiladi, jadval surilib ko‘rinadi |
 | 2 | Ofis hududini xaritada ko‘rish/o‘zgartirish | Xarita barmoq bilan suriladi va kattalashadi |
 | 3 | Xodim qo‘shish/tahrirlash | Klaviatura ochilganda maydon yopilib qolmaydi |
 | 4 | Hisobotni eksport qilish | Fayl Yuklab olishlar papkasida |

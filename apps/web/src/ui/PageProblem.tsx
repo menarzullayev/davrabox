@@ -15,7 +15,7 @@ function ProblemPage({ lang, title, body, testId, reload }: { lang: Lang; title:
             {t(lang, 'pbReload')}
           </Button>
         ) : null}
-        <ButtonLink href="/app" variant={reload ? 'secondary' : 'primary'}>
+        <ButtonLink href="/" variant={reload ? 'secondary' : 'primary'}>
           {t(lang, 'pbHome')}
         </ButtonLink>
       </div>

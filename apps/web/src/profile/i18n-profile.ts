@@ -1,4 +1,4 @@
-// Strings of /app/profile (owner decisions 1-3, 5, 6 of the profile package, 2026-11-27). Merged in ../i18n.ts; key parity is
+// Strings of /profile (owner decisions 1-3, 5, 6 of the profile package, 2026-11-27). Merged in ../i18n.ts; key parity is
 // enforced by the Record type below and by i18n.test.ts.
 export const profileUz = {
   shProfile: 'Profil',

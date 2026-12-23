@@ -165,7 +165,7 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                 {t(lang, 'signIn')}
               </Button>
               <p className="si__or">{tx(lang, 'hSiOr')}</p>
-              <ButtonLink className="si__new" href={appUrl('signup')} variant="secondary" size="lg" fullWidth aria-describedby="si-new-hint">
+              <ButtonLink className="si__new" href="/signup" variant="secondary" size="lg" fullWidth aria-describedby="si-new-hint">
                 {tx(lang, 'hSignInNewOrg')}
               </ButtonLink>
               <p className="si__new-hint" id="si-new-hint">{tx(lang, 'hSiNewHint')}</p>

@@ -49,7 +49,7 @@
   :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item:hover { background: var(--glass-pressed); color: var(--accent); }
   /* Header buttons become round glass buttons. They all stay (the shared test ids must work in every style and width);
      the tab bar repeats the common ones within thumb reach. */
-  :root[data-style='liquid-glass'] .hm-header :is(.hm-signout, .dx-btn--icon) {
+  :root[data-style='liquid-glass'] .hm-header .dx-btn--icon {
     width: 2.75rem;
     min-width: 2.75rem;
     height: 2.75rem;
@@ -57,9 +57,6 @@
     background: var(--glass-sheen), var(--glass-clear);
     box-shadow: var(--glass-rim);
   }
-  /* A round button has no room for a word: sign-out shows only its icon here (the label stays for screen readers). */
-  :root[data-style='liquid-glass'] .hm-header .dx-btn.hm-signout { --btn-px: 0; flex: none; }
-  :root[data-style='liquid-glass'] .hm-header .hm-signout__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The new-meeting card shrinks to its button (the tab bar has New too). */
   :root[data-style='liquid-glass'] .hm-new { padding: var(--space-2); gap: var(--space-2); }
   :root[data-style='liquid-glass'] .hm-new > .hm-card__title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

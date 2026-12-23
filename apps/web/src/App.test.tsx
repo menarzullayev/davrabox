@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({
   currentUser: vi.fn<() => Promise<unknown>>(),
   signIn: vi.fn<(o?: unknown) => Promise<void>>(),
+  rememberSignedIn: vi.fn<(on: boolean) => void>(),
 }));
 const ctl = vi.hoisted(() => ({ guestResult: 'joined' as 'joined' | 'waiting', memberAsGuest: false }));
 
 vi.mock('./auth', () => ({
   currentUser: auth.currentUser,
   signIn: auth.signIn,
+  rememberSignedIn: auth.rememberSignedIn,
   freshToken: async () => 'tok',
   takeRefusedUrlState: () => null,
   takeReturnTo: () => null,
@@ -113,6 +115,8 @@ const click = async (text: string) => {
 
 beforeEach(() => {
   sessionStorage.clear();
+  history.replaceState(null, '', '/app'); // the sign-in entry; "/" is the landing page for a signed-out browser
+  auth.rememberSignedIn.mockReset();
   auth.currentUser.mockReset().mockResolvedValue(null);
   auth.signIn.mockReset().mockResolvedValue(undefined);
   ctl.guestResult = 'joined';
@@ -121,9 +125,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('automatic sign-in', () => {
-  it('starts on a plain visit', async () => {
+  it('starts on a plain visit to the sign-in entry', async () => {
     await mount();
     expect(auth.signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not started on "/": a browser whose session is over gets the landing page back', async () => {
+    history.replaceState(null, '', '/');
+    await mount();
+    expect(auth.rememberSignedIn).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId('signin')).toBeNull(); // the page reloads as the landing page (main.tsx)
+    expect(auth.signIn).not.toHaveBeenCalled();
+  });
+
+  it('signed in, the entry /app becomes the site\'s own address', async () => {
+    auth.currentUser.mockResolvedValue({ access_token: 't', profile: { sub: 'u' } } as never);
+    await mount();
+    await waitFor(() => expect(location.pathname).toBe('/'));
   });
 
   it('is not started for a guest who left the meeting', async () => {

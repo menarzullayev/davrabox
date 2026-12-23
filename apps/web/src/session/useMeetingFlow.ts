@@ -44,7 +44,7 @@ const forgetPendingJoin = () => {
 
 /**
  * Where the person is in a meeting (pre-join, waiting room, in the call; member or guest) and the address that shows it:
- * /app/m/<code>, /app/m/<code>/wait, /app/m/<code>/call. The state holds the session data (tokens); the address says which
+ * /m/<code>, /m/<code>/wait, /m/<code>/call. The state holds the session data (tokens); the address says which
  * screen. Back leaves pre-join and the waiting room, never a running call; a link to a meeting address enters that meeting.
  * The passcode and the E2EE key never go into the address.
  */
@@ -122,13 +122,13 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
             return;
           } catch (g) {
             setErr(errorKey(g));
-            if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/app', { replace: true });
+            if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/', { replace: true });
             return;
           }
         }
       }
       setErr(errorKey(e));
-      if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/app', { replace: true }); // the address of a meeting we could not enter
+      if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/', { replace: true }); // the address of a meeting we could not enter
     } finally {
       joining.current = null;
     }
@@ -276,7 +276,7 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
   useEffect(() => {
     if (loading || restoring) return;
     if (wanted) go(wanted, parseAppRoute(location.pathname).kind === 'meeting');
-    else if (hadFlow.current && parseAppRoute(location.pathname).kind === 'meeting') go('/app', true);
+    else if (hadFlow.current && parseAppRoute(location.pathname).kind === 'meeting') go('/', true);
     hadFlow.current = wanted !== null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, loading, restoring]);
@@ -315,7 +315,7 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
   const cancelPending = useCallback(() => {
     setHostWait(null);
     setNotice(null);
-    if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/app', { replace: true });
+    if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/', { replace: true });
   }, []);
 
   return {

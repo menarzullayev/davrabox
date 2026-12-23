@@ -36,13 +36,13 @@
 .adm-who__name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .adm-body { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--space-6); max-width: 1280px; margin: 0 auto; padding: var(--space-6) var(--space-5) var(--space-8); }
-.adm-nav { min-width: 0; }
-.adm-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.adm-body .adm-nav { min-width: 0; }
+.adm-body .adm-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
 .adm-body .adm-nav { position: sticky; top: 76px; align-self: start; }
 /* The menu's three groups: a small caps title over each. */
-.adm-nav__group + .adm-nav__group { margin-top: var(--space-3); }
-.adm-nav__title { margin: 0 var(--space-3) var(--space-1); color: var(--text-subtle); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-bold); letter-spacing: 0.06em; text-transform: uppercase; }
-.adm-nav button {
+.adm-body .adm-nav__group + .adm-nav__group { margin-top: var(--space-3); }
+.adm-body .adm-nav__title { margin: 0 var(--space-3) var(--space-1); color: var(--text-subtle); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-bold); letter-spacing: 0.06em; text-transform: uppercase; }
+.adm-body .adm-nav button {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -59,10 +59,10 @@
   cursor: pointer;
   transition: background-color var(--dur-1) var(--ease-standard), color var(--dur-1) var(--ease-standard);
 }
-.adm-nav button:hover { background: var(--surface-2); color: var(--text); }
-.adm-nav button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.adm-nav button[data-active] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.adm-nav svg { flex: none; }
+.adm-body .adm-nav button:hover { background: var(--surface-2); color: var(--text); }
+.adm-body .adm-nav button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.adm-body .adm-nav button[data-active] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.adm-body .adm-nav svg { flex: none; }
 /* Tables turn into cards by the room the content has, not by the window: inside the app shell a 1600px screen left the
    content ~1100px and the audit log and groups still showed as cards with a label on every line (owner report 2026-12-17). */
 .adm-content { min-width: 0; container: adm-content / inline-size; }
@@ -84,10 +84,6 @@
 .adm .ov-meter::-webkit-progress-value { border-radius: inherit; background: var(--accent); }
 .adm .ov-meter::-moz-progress-bar { border-radius: inherit; background: var(--accent); }
 
-/* Inside the app shell the section list is plain rows of the side panel: one line each, no glass card of its own
-   (this file is unlayered like the glass rules, so these selectors outrank them). */
-.sh .sh-admin-slot .adm-nav ul { position: static; padding: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.sh .sh-admin-slot .adm-nav button.dx-btn { box-sizing: border-box; width: 100%; min-height: 2.5rem; padding-inline: var(--space-3); white-space: nowrap; line-height: var(--leading-sm); }
 .adm .stat { background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); position: relative; overflow: hidden; }
 .adm .stat::before { content: ''; position: absolute; inset: 0 var(--space-4) auto; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), transparent 70%); }
 .adm .stat dt { color: var(--text-muted); font-size: var(--text-sm); }
@@ -231,7 +227,6 @@
   .adm button:not([class*='dx-']),
   .adm dialog.dx-dialog button:not([class*='dx-']),
   .adm table.data td.actions button { min-height: var(--target-coarse); }
-  .sh .sh-admin-slot .adm-nav button.dx-btn { min-height: var(--target-coarse); }
   .adm input:not(.dx-input):not([type='checkbox']):not([type='radio']),
   .adm select:not(.dx-select__control) { min-height: var(--target-coarse); }
 }
@@ -265,12 +260,6 @@
 .adm .as-thread__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm .as-sr { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .adm .as-actions { display: flex; gap: var(--space-2); }
-
-/* Phones, inside the app shell: the sections are one "Section" picker (a bottom sheet) instead of a strip that scrolls sideways. */
-.adm-picker { display: none; }
-@media (max-width: 639px) {
-  .adm-picker { display: block; margin-bottom: var(--space-4); }
-}
 
 /* ---- audit 2 (PR4): filters, bulk bar, overview attention list ----------------------------------------------- */
 /* Filters above a list sit in one plain row, without a box of their own (less empty space). */

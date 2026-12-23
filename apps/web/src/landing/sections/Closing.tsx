@@ -19,7 +19,7 @@ export function Closing({ lang }: { lang: Lang }) {
         <ButtonLink href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(tx(lang, 'lnPriceMailSubject'))}`} variant="secondary" size="lg" data-testid="closing-contact">
           {tx(lang, 'lnCtaOrg')}
         </ButtonLink>
-        <ButtonLink href="/app/signup" variant="primary" size="lg">{tx(lang, 'lnStartFree')}</ButtonLink>
+        <ButtonLink href="/signup" variant="primary" size="lg">{tx(lang, 'lnStartFree')}</ButtonLink>
       </ActionBar>
     </section>
   );

@@ -6,16 +6,13 @@ import { adminPath, parseAppRoute } from '../routes';
 import type { User } from 'oidc-client-ts';
 import { freshToken } from '../auth';
 import { t, type Lang } from '../i18n';
-import { Avatar, Button, ButtonLink, Select, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLayoutRing, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, IconUsers, Logo } from '../ui';
+import { Avatar, Button, ButtonLink, Select, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, Logo } from '../ui';
 import { AssistantLog } from './AssistantLog';
-import { Attendance } from './Attendance';
 import { Audit } from './Audit';
 import { createAdminClient, type AdminClient } from './client';
-import { Departments } from './Departments';
 import { Encryption } from './Encryption';
 import { Integrations } from './Integrations';
 import { Overview } from './Overview';
-import { Users } from './Users';
 import { AdminSettings, SETTINGS_TABS, type SettingsTab } from './AdminSettings';
 import { AdminCtx, makeReport } from './ui';
 import './admin.css';
@@ -29,21 +26,18 @@ const orgSettingsApi = {
 };
 
 // Owner request 2026-12-17 ("like Zoom"): "Policies" and "Meeting settings" are one Settings page with tabs, and "Privacy"
-// left the menu (its export and erase are in every user's "more" menu). Old links (#policies, #privacy) still land right.
-const SECTIONS = ['overview', 'users', 'departments', 'attendance', 'settings', 'audit', 'integrations', 'encryption', 'assistant'] as const;
+// left the menu (its export and erase are in every user's "more" menu). Users, departments and attendance are in HR (/hr) since
+// 2026-12-23; routes.ts sends their old addresses there.
+const SECTIONS = ['overview', 'settings', 'audit', 'integrations', 'encryption', 'assistant'] as const;
 type Section = (typeof SECTIONS)[number];
-/** The menu in three short groups (owner request: clearer than one long list). Every section is in exactly one. */
+/** The menu in two short groups. Every section is in exactly one. */
 export const GROUPS = [
-  { label: 'admGroupOrg', sections: ['overview', 'users', 'departments', 'attendance'] },
-  { label: 'admGroupSecurity', sections: ['settings', 'audit'] },
+  { label: 'admGroupOrg', sections: ['overview', 'settings', 'audit'] },
   // Keys and connected systems are the IT department's business, so they wait at the bottom (owner request 2026-12-09).
   { label: 'admGroupSetup', sections: ['integrations', 'encryption', 'assistant'] },
 ] as const satisfies ReadonlyArray<{ label: string; sections: readonly Section[] }>;
 const ICON = {
   overview: IconLayoutGrid,
-  users: IconUsers,
-  departments: IconLayoutRing,
-  attendance: IconShieldCheck,
   integrations: IconLink,
   audit: IconShieldCheck,
   encryption: IconLock,
@@ -52,9 +46,6 @@ const ICON = {
 } as const;
 const LABEL = {
   overview: 'admOverview',
-  users: 'admUsers',
-  departments: 'admDepartments',
-  attendance: 'admAttendance',
   integrations: 'admIntegrations',
   audit: 'admAudit',
   encryption: 'admEncryption',
@@ -62,22 +53,21 @@ const LABEL = {
   assistant: 'admAssistant',
 } as const;
 
-/** A section named in the address (#users, #settings/security: links from the home "Get started" card), else the overview. */
+/** A section named in the address (#settings/security: a link from the home "Get started" card), else the overview. */
 export function sectionFromHash(hash: string): Section {
   return routeFromHash(hash).section;
 }
 
-/** The section and, for Settings, the tab: "#settings/recording". The retired "#policies" opens Settings > Security, "#privacy" the users. */
+/** The section and, for Settings, the tab: "#settings/recording". The retired "#policies" opens Settings > Security. */
 export function routeFromHash(hash: string): { section: Section; tab: SettingsTab } {
   const [h = '', sub = ''] = hash.replace(/^#/, '').split('/');
   if (h === 'policies') return { section: 'settings', tab: 'security' };
-  if (h === 'privacy') return { section: 'users', tab: 'meeting' };
   const section = (SECTIONS as readonly string[]).includes(h) && h !== 'assistant' ? (h as Section) : 'overview';
   const tab = (SETTINGS_TABS as readonly string[]).includes(sub) ? (sub as SettingsTab) : 'meeting';
   return { section, tab };
 }
 
-/** The section and tab an address names: "/app/admin/settings/security" (the old "#settings/security" still reads). */
+/** The section and tab an address names: "/admin/settings/security" (the old "#settings/security" still reads). */
 export function routeFromLocation(path: string, hash: string): { section: Section; tab: SettingsTab } {
   const r = parseAppRoute(path);
   return r.kind === 'admin' ? routeFromHash(`#${r.section}${r.tab ? `/${r.tab}` : ''}`) : routeFromHash(hash);
@@ -184,9 +174,6 @@ export function AdminApp({ lang, langPicker, user, onSignOut, client: injected, 
   const content = (
           <div className="adm-content">
             {section === 'overview' && <Overview />}
-            {section === 'users' && <Users />}
-            {section === 'departments' && <Departments />}
-            {section === 'attendance' && <Attendance />}
             {section === 'integrations' && <Integrations />}
             {section === 'audit' && <Audit />}
             {section === 'encryption' && <Encryption />}

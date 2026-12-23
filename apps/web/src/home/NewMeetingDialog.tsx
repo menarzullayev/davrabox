@@ -244,7 +244,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
             {isAdmin ? (
               <>
                 {' '}
-                <a href="/app/admin/settings/security">{t(lang, 'admPolGuests')}</a>
+                <a href="/admin/settings/security">{t(lang, 'admPolGuests')}</a>
               </>
             ) : null}
           </p>

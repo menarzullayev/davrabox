@@ -8,7 +8,7 @@ export const privacyUz = {
   privBackHome: 'SamMeet bosh sahifasi',
   admPrivacy: 'Maxfiylik',
   admPrivIntro:
-    'Shaxsiy ma’lumotlarni faylga yuklab olish yoki hisobni butunlay o‘chirish. Bu amallar “Foydalanuvchilar” bo‘limida ham bor.',
+    'Shaxsiy ma’lumotlarni faylga yuklab olish yoki hisobni butunlay o‘chirish. Bu amallar “HR → Xodimlar” bo‘limida ham bor.',
   admPrivExport: 'Ma’lumotlarni yuklab olish',
   admPrivErase: 'O‘chirish',
   admPrivErased: 'O‘chirilgan',

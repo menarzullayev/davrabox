@@ -424,11 +424,6 @@ export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?
     updateEmployee: (id: string, body: Partial<Pick<AttEmployee, 'departmentId' | 'scheduleId' | 'remoteAllowed' | 'active'>>) =>
       call<AttEmployee>(`/employees/${enc(id)}`, { method: 'PUT', body }),
     deleteEmployee: (id: string) => call<{ ok: true }>(`/employees/${enc(id)}`, { method: 'DELETE' }),
-    /** Monthly timesheet file; fetched with the token so the Authorization header is sent. */
-    async exportTimesheet(month: string, format: 'csv' | 'xlsx' | 'pdf', lang?: string): Promise<{ blob: Blob; filename: string }> {
-      const res = await request(`${P}/timesheet${buildQuery({ month, format, lang })}`, { token: getToken, fetchFn });
-      return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), `timesheet-${month}.${format}`) };
-    },
     listPhotos: (id: string) => call<{ items: AttPhoto[] }>(`/employees/${enc(id)}/photos`),
     /** The consent checkbox is mandatory: the server refuses an upload without it. */
     uploadPhoto: (id: string, file: Blob, consentVersion: string) =>

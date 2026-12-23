@@ -86,7 +86,7 @@ try {
   });
   const a = await signIn(actx, 'admin.demo', PASSWORD);
 
-  await a.goto(BASE + '/app/admin/attendance');
+  await a.goto(BASE + '/hr/settings');
   await a.getByRole('tab', { name: 'Zones' }).click();
   await a.getByTestId('att-zone-add').click();
   await a.waitForSelector('dialog.dx-dialog[open] [data-testid=att-zone-name]', { timeout: 10000 });
@@ -105,7 +105,7 @@ try {
   const zoneText = await zoneRow.innerText();
   check('the new zone is listed with its coordinates and radius', zoneText.includes(String(OFFICE.lat)) && zoneText.includes(String(OFFICE.lng)) && zoneText.includes(String(RADIUS)), zoneText.replace(/\s+/g, ' '));
 
-  await gotoPath(a, '/app/admin/users');
+  await gotoPath(a, '/hr/people');
   await a.waitForSelector('section[aria-labelledby="sec-users"]', { timeout: 15000 });
   await a.getByTestId('add-user').click();
   await a.getByTestId('employee-open').click();
@@ -195,8 +195,8 @@ try {
   check('the check-out is recorded', outOk, outOk ? '' : await refusal.innerText().catch(() => ''));
 
   // ---------- 3. HR (the organization admin) ----------
-  await a.goto(BASE + '/app/attendance');
-  await a.getByRole('tab', { name: 'Timesheet' }).click();
+  await a.goto(BASE + '/hr');
+  await a.getByTestId('hr-nav-timesheet').click();
   await a.waitForSelector('[data-testid=ts-grid]', { timeout: 20000 });
   const row = a.locator(`[data-testid=ts-row]:has-text("${emp.last}")`);
   await row.waitFor({ timeout: 15000 });
@@ -235,8 +235,8 @@ try {
     const done = e.getByTestId('dt-done');
     if (await done.isVisible().catch(() => false)) await done.click();
   };
-  await e.goto(BASE + '/app/attendance');
-  await e.getByRole('tab', { name: 'Requests' }).click();
+  await e.goto(BASE + '/hr');
+  await e.getByTestId('hr-nav-requests').click();
   await e.waitForSelector('[data-testid=hr-request-form]', { timeout: 15000 });
   await pickOption(e, '[data-testid=hr-req-type]', 'absence');
   await pickOption(e, '[data-testid=hr-absence-type]', typeId);
@@ -247,9 +247,9 @@ try {
   const mine = e.locator(`[data-testid=hr-request]:has-text("Family day ${tag}")`);
   await mine.waitFor({ timeout: 15000 });
   check('the employee sends a day-off request and sees it as pending', /pending/i.test(await mine.innerText()), (await mine.innerText()).replace(/\s+/g, ' '));
-  check('the employee cannot approve their own request', (await e.getByTestId('hr-approve').count()) === 0 && (await e.getByRole('tab', { name: 'Team' }).count()) === 0);
+  check('the employee cannot approve their own request', (await e.getByTestId('hr-approve').count()) === 0 && (await e.getByTestId('hr-nav-team').count()) === 0);
 
-  await a.getByRole('tab', { name: 'Team' }).click();
+  await a.getByTestId('hr-nav-team').click();
   const waiting = a.locator(`[data-testid=hr-request]:has-text("Family day ${tag}")`);
   await waiting.waitFor({ timeout: 15000 });
   check('the admin sees who asks and why', (await waiting.innerText()).includes(empName));
@@ -258,10 +258,10 @@ try {
   check('the approved request leaves the waiting list', await a.getByText('Decision saved.').isVisible());
 
   await e.reload();
-  await e.getByRole('tab', { name: 'Requests' }).click();
+  await e.getByTestId('hr-nav-requests').click();
   await mine.waitFor({ timeout: 15000 });
   check('the employee sees the request as approved', /approved/i.test(await mine.innerText()), (await mine.innerText()).replace(/\s+/g, ' '));
-  await a.getByRole('tab', { name: 'Timesheet' }).click();
+  await a.getByTestId('hr-nav-timesheet').click();
   await a.waitForSelector('[data-testid=ts-grid]', { timeout: 20000 });
   if (nextMonth) {
     await a.getByTestId('ts-month').click();

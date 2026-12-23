@@ -164,7 +164,7 @@ describe('HomeScreen content', () => {
     // Home: what is next as one short list (no tabs, nothing ended) and a link to the whole list.
     expect(screen.queryByRole('tab')).toBeNull();
     expect(groups()).toEqual(['Now', 'Later today', 'Recent meetings']);
-    expect(screen.getByTestId('home-all-meetings').getAttribute('href')).toBe('/app/meetings');
+    expect(screen.getByTestId('home-all-meetings').getAttribute('href')).toBe('/meetings');
     cleanup();
     // The Meetings page: the same groups in Ongoing / Upcoming / Ended tabs.
     render(<HomeScreen {...props({ section: 'meetings' })} />);
@@ -213,7 +213,7 @@ describe('HomeScreen content', () => {
     const { rerender } = render(<HomeScreen {...props()} />);
     expect(screen.queryByTestId('admin-link')).toBeNull();
     rerender(<HomeScreen {...props({ isAdmin: true })} />);
-    expect(screen.getByTestId('admin-link').getAttribute('href')).toBe('/app/admin');
+    expect(screen.getByTestId('admin-link').getAttribute('href')).toBe('/admin');
     // The label is its own element: the icon rail of mid widths hides it and leaves the icon.
     expect(screen.getByTestId('admin-link').querySelector('.sh-link__label')?.textContent).toBe('Admin');
   });
@@ -356,7 +356,7 @@ describe('join by code or link', () => {
     const { rerender } = render(<HomeScreen {...props({ section: 'meetings', onJoin })} />);
     openTab(/^Upcoming/);
     fireEvent.click(within(screen.getByText('Loyiha taqdimoti').closest('li')!).getByRole('button', { name: /Join: Loyiha taqdimoti/ }));
-    expect(location.pathname).toBe('/app');
+    expect(location.pathname).toBe('/');
     rerender(<HomeScreen {...props({ section: 'home', onJoin })} />);
     expect(codeInput().value).toMatch(/^\d{3} \d{4} \d+$/);
     expect(onJoin).not.toHaveBeenCalled();
@@ -445,11 +445,11 @@ describe('phone tab bar of the shell (every style; liquid-glass makes it a float
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog', { name: 'New meeting' })).toBeNull();
     fireEvent.click(within(bar).getByTestId('tab-settings'));
-    expect(location.pathname).toBe('/app/settings');
+    expect(location.pathname).toBe('/settings');
     fireEvent.click(within(bar).getByTestId('tab-more'));
     const sheet = await screen.findByTestId('more-sheet');
-    expect(within(sheet).getByTestId('more-library').getAttribute('href')).toBe('/app/recordings');
-    expect(within(sheet).getByTestId('more-devices').getAttribute('href')).toBe('/app/devices');
+    expect(within(sheet).getByTestId('more-library').getAttribute('href')).toBe('/recordings');
+    expect(within(sheet).getByTestId('more-devices').getAttribute('href')).toBe('/devices');
     history.replaceState({}, '', '/app');
   });
   it('More holds "Ask the assistant" on phones (the floating button is hidden there, LT-7) and it opens the assistant', async () => {
@@ -582,20 +582,23 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     expect([...document.querySelectorAll('button')].filter((b) => /Create|Yaratish|Создать/.test(b.textContent ?? '')).length).toBe(1);
   });
 
-  it('sign-in: exactly one button named /Sign in|Kirish|Войти/ with the primary variant; sign out is a button on home', () => {
+  it('sign-in: exactly one button named /Sign in|Kirish|Войти/ with the primary variant; sign out is in the account menu on home', () => {
     render(<SignInScreen lang={lang} onLang={vi.fn()} theme="dark" onTheme={vi.fn()} onSignIn={vi.fn()} />);
     const b = screen.getAllByRole('button', { name: /Sign in|Kirish|Войти/ });
     expect(b).toHaveLength(1);
     expect(b[0]!.getAttribute('data-variant')).toBe('primary');
     cleanup();
     render(<HomeScreen {...props({ lang })} />);
-    expect(screen.getAllByRole('button', { name: /Sign out|Chiqish|Выйти/ })).toHaveLength(1);
+    // Sign out is in the account menu at the end of the header.
+    fireEvent.click(screen.getByTestId('account-menu'));
+    expect(screen.getAllByRole('menuitem', { name: /Sign out|Chiqish|Выйти/ })).toHaveLength(1);
   });
 
-  it('sign out is immediate: no extra "are you sure" step (signing in again is cheap)', () => {
+  it('sign out is immediate: no extra "are you sure" step (signing in again is cheap)', async () => {
     const onSignOut = vi.fn();
     render(<HomeScreen {...props({ lang: 'en', onSignOut })} />);
-    fireEvent.click(screen.getByTestId('signout'));
+    fireEvent.click(screen.getByTestId('account-menu'));
+    fireEvent.click(await screen.findByTestId('signout'));
     expect(onSignOut).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
   });

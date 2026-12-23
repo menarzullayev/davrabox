@@ -12,7 +12,7 @@ export interface JoinLink {
   passcode?: string;
 }
 
-/** The meeting a same-origin link names (/j/<code>, /app?join=<code>, /app/m/<code>[/...]); null for anything else. */
+/** The meeting a same-origin link names (/j/<code>, /app?join=<code>, /m/<code>[/...] with or without the old /app); null for anything else. */
 export function parseJoinLink(url: unknown, origin: string = typeof location === 'undefined' ? '' : location.origin): JoinLink | null {
   if (typeof url !== 'string') return null;
   if (CODE.test(url)) return { code: url };
@@ -23,7 +23,7 @@ export function parseJoinLink(url: unknown, origin: string = typeof location ===
     return null;
   }
   if (u.origin !== origin) return null;
-  const code = /^\/j\/(\d+)\/?$/.exec(u.pathname)?.[1] ?? /^\/app\/m\/(\d+)(?:\/|$)/.exec(u.pathname)?.[1] ?? u.searchParams.get('join');
+  const code = /^\/j\/(\d+)\/?$/.exec(u.pathname)?.[1] ?? /^(?:\/app)?\/m\/(\d+)(?:\/|$)/.exec(u.pathname)?.[1] ?? u.searchParams.get('join');
   if (!code || !CODE.test(code)) return null;
   const key = parseKeyFromHash(u.hash);
   const passcode = passcodeFromLocation(u.search, u.hash);

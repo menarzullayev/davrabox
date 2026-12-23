@@ -16,7 +16,7 @@ const TABS = [
 
 /**
  * The shared head of Settings: one title and four tabs (Profile, Meeting, Devices, Appearance). The tabs are links, so each
- * one keeps its own address (/app/profile, /app/settings, /app/devices, /app/appearance) and Back and shared links work.
+ * one keeps its own address (/profile, /settings, /devices, /appearance) and Back and shared links work.
  */
 export function SettingsHead({ lang, tab, lead, aside }: { lang: Lang; tab: SettingsTab; lead?: ReactNode; aside?: ReactNode }) {
   return (

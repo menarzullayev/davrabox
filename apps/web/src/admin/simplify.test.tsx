@@ -33,7 +33,7 @@ describe('admin, simpler for a manager (2026-12-09)', () => {
   it('the overview offers the everyday jobs as buttons; "Invite" opens the invite dialog on the users page', async () => {
     renderOverview();
     const invite = await screen.findByTestId('ov-invite');
-    expect(invite.getAttribute('href')).toBe('/app/admin/users');
+    expect(invite.getAttribute('href')).toBe('/hr/people');
     invite.click();
     expect(sessionStorage.getItem(OPEN_INVITE)).toBe('1');
     expect(screen.getByTestId('ov-actions').querySelectorAll('a')).toHaveLength(4);
@@ -41,6 +41,6 @@ describe('admin, simpler for a manager (2026-12-09)', () => {
 
   it('keys and connected systems wait in the last menu group', () => {
     expect([...GROUPS[GROUPS.length - 1]!.sections]).toEqual(['integrations', 'encryption', 'assistant']);
-    expect([...GROUPS[1]!.sections]).toEqual(['settings', 'audit']);
+    expect([...GROUPS[0]!.sections]).toEqual(['overview', 'settings', 'audit']);
   });
 });

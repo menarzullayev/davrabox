@@ -102,9 +102,9 @@ try {
   check('set-up: a zone is created', zone.status === 201 || zone.status === 200, `status=${zone.status}`);
 
   // 1. Employee and reference photo, through the admin console.
-  await admin.page.goto(BASE + '/app/admin');
+  await admin.page.goto(BASE + '/admin');
   await admin.page.waitForSelector('.adm-nav', { timeout: 20000 });
-  await go(admin.page, '/app/admin/attendance');
+  await go(admin.page, '/hr/settings');
   await admin.page.waitForSelector('[data-testid=admin-attendance]', { timeout: 15000 });
   // The member's id from the admin API (by e-mail): the select lists people by display name, which another suite may share.
   const found = await admin.api('GET', `/v1/admin/users?search=${encodeURIComponent(person.username)}&limit=10`);
@@ -194,8 +194,8 @@ try {
   await kiosk.getByTestId('kiosk-in').waitFor({ timeout: 15000 });
   check('the greeting goes away by itself and the kiosk is ready again', true);
 
-  await go(admin.page, '/app/attendance');
-  await admin.page.getByRole('tab', { name: 'Today overview' }).click();
+  await go(admin.page, '/hr');
+  await admin.page.getByTestId('hr-nav-today').click();
   const totals = admin.page.getByTestId('hr-totals');
   await totals.waitFor({ timeout: 15000 });
   const presentAfter = await presentNow();
@@ -241,7 +241,7 @@ try {
   await kiosk.getByTestId('kiosk-in').waitFor({ timeout: 15000 });
 
   // 7. Revoked.
-  await go(admin.page, '/app/admin/attendance');
+  await go(admin.page, '/hr/settings');
   await admin.page.waitForSelector('[data-testid=admin-attendance]', { timeout: 15000 });
   await tab(admin.page, 'Kiosks');
   await admin.page.locator(`[data-testid=att-kiosk]:has-text("${kioskName}")`).getByTestId('att-kiosk-revoke').click();

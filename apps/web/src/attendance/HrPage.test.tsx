@@ -7,7 +7,7 @@ import { labMeetings, LAB_NOW } from '../home/HomeLab';
 import { ToastProvider } from '../ui';
 import type { CheckinClient } from './api';
 import type { HrAccess, HrClient, HrRequest, TodayView } from './hrApi';
-import { HrPage, tabsFor } from './HrPage';
+import { HrPage, groupsFor } from './HrPage';
 import { ApiError } from '../http';
 import { HistoryView } from './HrViews';
 
@@ -55,22 +55,25 @@ function hrClient(o: Partial<Record<keyof HrClient, unknown>> = {}): HrClient {
     ...o,
   } as unknown as HrClient;
 }
+const tabsFor = (a: HrAccess) => groupsFor(a).flatMap((g) => g.items);
+/** A section button of the HR side panel. */
+const nav = (id: string) => screen.getByTestId(`hr-nav-${id}`);
 const show = (access: HrAccess | null, hr = hrClient(), checkin = checkinClient()) => render(<HrPage lang="en" access={access} hr={hr} checkin={checkin} />);
 
 describe('tab visibility by role', () => {
-  it('maps the API role to the tabs: employees check in and see their own; managers get Team; administrators get Team and Today overview', () => {
+  it('maps the API role to the side panel: employees check in and see their own; managers get today, approvals and the roster; administrators everything about staff', () => {
     expect(tabsFor(employee)).toEqual(['checkin', 'history', 'requests', 'schedule']);
-    expect(tabsFor(manager)).toEqual(['team', 'roster']);
-    expect(tabsFor(admin)).toEqual(['team', 'roster', 'timesheet', 'setup', 'dashboard']);
-    expect(tabsFor({ ...employee, isManager: true })).toEqual(['checkin', 'history', 'requests', 'schedule', 'team', 'roster']);
+    expect(tabsFor(manager)).toEqual(['today', 'team', 'roster']);
+    expect(tabsFor(admin)).toEqual(['today', 'team', 'timesheet', 'roster', 'people', 'departments', 'settings', 'shifts']);
+    expect(tabsFor({ ...employee, isManager: true })).toEqual(['checkin', 'history', 'requests', 'schedule', 'today', 'team', 'roster']);
     expect(tabsFor(none)).toEqual([]);
   });
   it('renders only those tabs, and a "not set up" text for nobody', () => {
     show(employee);
-    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Check in', 'My history', 'Requests', 'My schedule']);
+    expect(within(screen.getByRole('navigation')).getAllByRole('button').map((x) => x.textContent)).toEqual(['Check in', 'My history', 'Requests', 'My schedule']);
     cleanup();
     show(none);
-    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('navigation')).toBeNull();
     expect(screen.getByText(/not set up for you/)).toBeTruthy();
     cleanup();
     show(null);
@@ -92,7 +95,7 @@ describe('the app shell tab', () => {
     </ToastProvider>
   );
   type HomeScreenHr = NonNullable<React.ComponentProps<typeof HomeScreen>['hr']>;
-  it('appears in the left panel only for people with an attendance role, and opens /app/attendance', async () => {
+  it('appears in the left panel only for people with an attendance role, and opens /hr', async () => {
     const { rerender } = render(wrapped({ access: none, client: hrClient(), checkin: checkinClient() }));
     expect(screen.queryByTestId('nav-attendance')).toBeNull();
     rerender(wrapped({ access: null, client: hrClient(), checkin: checkinClient() }));
@@ -101,12 +104,14 @@ describe('the app shell tab', () => {
     expect(screen.queryByTestId('nav-attendance')).toBeNull();
     rerender(wrapped({ access: employee, client: hrClient(), checkin: checkinClient() }));
     const link = screen.getByTestId('nav-attendance');
-    expect(link.getAttribute('href')).toBe('/app/attendance');
-    expect(link.textContent).toBe('Attendance');
+    expect(link.getAttribute('href')).toBe('/hr');
+    expect(link.textContent).toBe('HR and attendance');
     rerender(wrapped({ access: employee, client: hrClient(), checkin: checkinClient() }, 'attendance'));
     expect(await screen.findByTestId('attendance-page')).toBeTruthy();
-    expect(screen.getByTestId('nav-attendance').getAttribute('aria-current')).toBe('page');
-    expect(document.title).toBe('Attendance - SamMeet');
+    // HR brings its own side panel instead of the app's list.
+    expect(screen.queryByTestId('nav-attendance')).toBeNull();
+    expect(screen.getByTestId('admin-back')).toBeTruthy();
+    expect(document.title).toBe('HR and attendance - SamMeet');
   });
 });
 
@@ -114,7 +119,7 @@ describe('history', () => {
   it('lists the month newest first with status, corrected and request badges', async () => {
     const hr = hrClient();
     show(employee, hr);
-    fireEvent.click(screen.getByRole('tab', { name: 'My history' }));
+    fireEvent.click(nav('history'));
     const rows = await screen.findAllByTestId('hr-day');
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText('unclosed')).toBeTruthy();
@@ -142,7 +147,7 @@ describe('history', () => {
   });
   it('shows a failure as a message, not as an empty month', async () => {
     show(employee, hrClient({ history: vi.fn(async () => { throw new Error('x'); }) }));
-    fireEvent.click(screen.getByRole('tab', { name: 'My history' }));
+    fireEvent.click(nav('history'));
     expect(await screen.findByText(/Could not load/)).toBeTruthy();
   });
 });
@@ -151,7 +156,7 @@ describe('requests', () => {
   it('sends an absence request with the chosen type and dates, and lists only own requests', async () => {
     const hr = hrClient();
     show(employee, hr);
-    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    fireEvent.click(nav('requests'));
     await screen.findByTestId('hr-request-form');
     expect((screen.getByTestId('hr-send') as HTMLButtonElement).disabled).toBe(true);
     // the type select is a custom listbox: pick "Absence"
@@ -170,14 +175,14 @@ describe('requests', () => {
   it('says so when the server refuses', async () => {
     const hr = hrClient({ createRequest: vi.fn(async () => { throw new Error('400'); }) });
     show(employee, hr);
-    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    fireEvent.click(nav('requests'));
     await screen.findByTestId('hr-request-form');
     fireEvent.change(screen.getByTestId('hr-reason'), { target: { value: 'x' } });
     expect((screen.getByTestId('hr-send') as HTMLButtonElement).disabled).toBe(true); // a correction needs its time
   });
   it('an absence that ends before it starts cannot be sent', async () => {
     show(employee, hrClient());
-    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    fireEvent.click(nav('requests'));
     await screen.findByTestId('hr-request-form');
     fireEvent.click(screen.getByRole('combobox', { name: /Request type/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Absence/ }));
@@ -194,7 +199,7 @@ describe('requests', () => {
 describe('leave balances', () => {
   it('the requests tab shows the employee\'s balance per tracked type: available, carried, accrued, used, pending', async () => {
     show(employee);
-    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    fireEvent.click(nav('requests'));
     const panel = await screen.findByTestId('bal-mine');
     const row = await within(panel).findByTestId('bal-type');
     expect(row.textContent).toContain('Annual');
@@ -205,7 +210,7 @@ describe('leave balances', () => {
   it('the form warns "N days over" before sending, and sending is still allowed', async () => {
     const hr = hrClient({ previewBalance: vi.fn(async () => ({ tracked: true as const, unit: 'calendar' as const, days: 5, balance: 1.75, pending: 0, over: 3.25 })) });
     show(employee, hr);
-    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    fireEvent.click(nav('requests'));
     await screen.findByTestId('hr-request-form');
     fireEvent.click(screen.getByRole('combobox', { name: /Request type/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Absence/ }));
@@ -222,7 +227,7 @@ describe('leave balances', () => {
   it('a type without a balance asks for no preview; a fitting request shows days and balance without a warning', async () => {
     const hr = hrClient();
     show(employee, hr);
-    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    fireEvent.click(nav('requests'));
     await screen.findByTestId('hr-request-form');
     fireEvent.click(screen.getByRole('combobox', { name: /Request type/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Absence/ }));
@@ -240,6 +245,7 @@ describe('leave balances', () => {
     const pending = req({ type: 'absence', correctionKind: null, absenceName: 'Annual', balance: { typeId: 'a2', unit: 'calendar', days: 5, balance: 1.75, over: 3.25 } });
     const hr = hrClient({ requests: vi.fn(async () => ({ items: [pending] })) });
     show(manager, hr);
+    fireEvent.click(nav('team'));
     expect((await screen.findByTestId('bal-request-over')).textContent).toBe('Balance 1.75 days, request 5 days: 3.25 days over, the balance will go negative.');
     const row = await screen.findByTestId('bal-team-row');
     expect(row.textContent).toContain('Dilnoza');
@@ -252,7 +258,7 @@ describe('leave balances', () => {
   });
   it('a failed load is said, not shown as an empty balance', async () => {
     show(employee, hrClient({ balances: vi.fn(async () => { throw new Error('x'); }) }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
+    fireEvent.click(nav('requests'));
     expect(await screen.findByText('Could not load the balance.')).toBeTruthy();
   });
 });
@@ -261,6 +267,7 @@ describe('team and dashboard', () => {
   it('a manager approves a pending request with a note; the list reloads; today counts are shown', async () => {
     const hr = hrClient();
     show(manager, hr);
+    fireEvent.click(nav('team'));
     await screen.findByTestId('hr-approve');
     fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'ok' } });
     await act(async () => fireEvent.click(screen.getByTestId('hr-approve')));
@@ -268,6 +275,7 @@ describe('team and dashboard', () => {
     expect(await screen.findByText('Decision saved.')).toBeTruthy();
     expect(hr.requests).toHaveBeenCalledTimes(2);
     expect(hr.requests).toHaveBeenCalledWith('pending');
+    fireEvent.click(nav('today'));
     const totals = await screen.findByTestId('hr-totals');
     expect(within(totals).getByText('Absent').nextSibling?.textContent).toBe('1');
     expect(screen.getByText(/Bobur/)).toBeTruthy();
@@ -275,6 +283,7 @@ describe('team and dashboard', () => {
   it('rejects, and shows a failed decision', async () => {
     const hr = hrClient({ decide: vi.fn(async () => { throw new Error('409'); }) });
     show(manager, hr);
+    fireEvent.click(nav('team'));
     const reject = await screen.findByTestId('hr-reject');
     await act(async () => fireEvent.click(reject));
     expect(await screen.findByText(/could not be saved/)).toBeTruthy();
@@ -285,6 +294,7 @@ describe('team and dashboard', () => {
     const decide = vi.fn(() => new Promise((_, rej) => { release = () => rej(new ApiError(409, '', 'already_decided', { code: 'already_decided' })); }));
     const hr = hrClient({ decide });
     show(manager, hr);
+    fireEvent.click(nav('team'));
     const approve = await screen.findByTestId('hr-approve');
     fireEvent.click(approve);
     fireEvent.click(approve);
@@ -298,8 +308,9 @@ describe('team and dashboard', () => {
   it('the administrator gets the overview tab; only requests the person may decide are offered', async () => {
     const hr = hrClient({ requests: vi.fn(async () => ({ items: [req({ canDecide: false })] })) });
     show(admin, hr);
+    fireEvent.click(nav('team'));
     expect(await screen.findByText('Nothing waits for your approval.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Today overview' }));
+    fireEvent.click(nav('today'));
     expect(await screen.findByTestId('hr-totals')).toBeTruthy();
   });
 });
@@ -326,18 +337,19 @@ describe('roster notices and tabs', () => {
     show(employee, hr);
     expect(await screen.findByText(/Your shift roster was changed/)).toBeTruthy();
     expect(screen.getByText('Your shift swap for Dec 21, 2026 was approved.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'My schedule' }));
+    fireEvent.click(nav('schedule'));
     expect(await screen.findByTestId('my-roster')).toBeTruthy();
     expect(await screen.findByTestId('swaps-view')).toBeTruthy();
   });
   it('a manager gets the swap approvals under Team and the roster tab; an administrator also Shift setup', async () => {
     const hr = hrClient({ swaps: vi.fn(async () => ({ items: [] })), roster: vi.fn(async () => ({ month: '2026-12', departments: [], published: false, publications: [], holidays: [], employees: [] })), shiftTypes: vi.fn(async () => ({ items: [] })), patterns: vi.fn(async () => ({ items: [] })) });
     show(manager, hr);
+    fireEvent.click(nav('team'));
     expect(await screen.findByTestId('swap-approvals')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Shift roster' }));
+    fireEvent.click(nav('roster'));
     expect(await screen.findByTestId('roster-view')).toBeTruthy();
     cleanup();
     show(admin, hr);
-    expect(screen.getByRole('tab', { name: 'Shift setup' })).toBeTruthy();
+    expect(nav('shifts')).toBeTruthy();
   });
 });

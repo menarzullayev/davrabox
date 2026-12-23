@@ -12,9 +12,9 @@ const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
 const browser = await launchBrowser();
 
-// Sections are reached through their address (/app/admin/users, /app/admin/audit, ...): the menu order is not part of what this suite tests.
+// Sections are reached through their address (/hr/people, /admin/audit, ...): the menu order is not part of what this suite tests.
 const openRowMenu = (page, email) => page.locator(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${email}")`).getByTestId('user-more').click();
-const gotoSection = (page, section) => page.evaluate((h) => { history.pushState({}, '', '/app/admin/' + h); window.dispatchEvent(new PopStateEvent('popstate')); }, section);
+const gotoSection = (page, section) => page.evaluate((h) => { history.pushState({}, '', h === 'users' ? '/hr/people' : '/admin/' + h); window.dispatchEvent(new PopStateEvent('popstate')); }, section);
 
 async function openAdmin(username, password, locale = 'en-US') {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale });
@@ -30,7 +30,7 @@ async function openAdmin(username, password, locale = 'en-US') {
   await page.fill('#password', password);
   await page.click('#kc-login');
   await page.waitForSelector('.home', { timeout: 30000 });
-  await page.goto(BASE + '/app/admin');
+  await page.goto(BASE + '/admin');
   return { ctx, page };
 }
 
@@ -41,7 +41,7 @@ try {
   const a = await openAdmin('admin.demo', PASSWORD);
   await a.page.waitForSelector('.adm-nav', { timeout: 20000 });
   const items = await a.page.locator('.adm-nav button').count();
-  check('an organization admin sees the eight sections (overview, users, departments, attendance, settings, audit, integrations, encryption keys)', items === 8, `sections=${items}`);
+  check('an organization admin sees the five sections (overview, settings, audit, integrations, encryption keys)', items === 5, `sections=${items}`);
 
   await a.page.waitForSelector('.stat', { timeout: 15000 });
   check('the overview shows the organization numbers', (await a.page.locator('.stat').count()) >= 4);
