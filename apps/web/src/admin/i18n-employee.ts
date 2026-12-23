@@ -64,6 +64,7 @@ export const empUz = {
   empErrPartialPassword: 'Yangi parol o‘rnatildi, ammo boshqa o‘zgarishlar saqlanmadi. Ularni qayta saqlang.',
   empErrOwner: 'Tashkilot egasining hisobini faqat egasining o‘zi o‘zgartira oladi.',
   empErrAdmin: 'Boshqa administratorning login, email yoki parolini faqat tashkilot egasi o‘zgartira oladi.',
+  empErrShared: 'Bu hisob boshqa tashkilotda ham ishlatiladi, shuning uchun login, email va parolni faqat odamning o‘zi o‘zgartira oladi.',
   empErrNoAccount: 'Bu odamning tashkilotdagi kirish hisobi topilmadi.',
   empErrSeats: 'Litsenziyadagi o‘rinlar tugagan.',
   empNotSaved: 'Hech narsa saqlanmadi.',

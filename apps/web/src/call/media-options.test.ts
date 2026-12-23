@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameraEncoding, publishDefaults, SCREEN_AUDIO_PUBLISH, SCREEN_SHARE_ENCODING } from './media-options';
+import { cameraEncoding, patientReconnect, publishDefaults, RECONNECT_TRIES, SCREEN_AUDIO_PUBLISH, SCREEN_SHARE_ENCODING } from './media-options';
 
 describe('media options', () => {
   it('sends the camera at 2.5 Mbit/s on desktops and 1.7 Mbit/s on phones, both at 30 frames a second', () => {
@@ -22,5 +22,16 @@ describe('media options', () => {
     expect(d['dtx']).toBeUndefined();
     expect(d['red']).toBeUndefined();
     expect(d['audioPreset']).toBeUndefined();
+  });
+
+  it('retries a broken connection for about five minutes before the call ends', () => {
+    const p = patientReconnect(() => 0.5);
+    const at = (retryCount: number) => p.nextRetryDelayInMs({ retryCount, elapsedMs: 0 });
+    let total = 0;
+    for (let i = 0; i < RECONNECT_TRIES; i++) total += at(i)!;
+    expect(at(1)).toBe(300);
+    expect(total).toBeGreaterThan(4.5 * 60_000);
+    expect(total).toBeLessThan(6 * 60_000);
+    expect(at(RECONNECT_TRIES)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { t, type Key, type Lang } from '../i18n';
-import { ApiError } from '../api';
+import { ApiError, type UsableOrg } from '../api';
+import { fmt } from '../call/announcer';
 import { Alert, Button, Logo, LogoMark, type ThemeChoice } from '../ui';
 import { AppearanceControls } from './AppearanceControls';
 
@@ -25,10 +26,13 @@ export interface AccountBlockedProps {
   busy: boolean;
   onRetry: () => void;
   onSignOut: () => void;
+  /** The account's other organisations (its personal account included), where it still works. */
+  others?: readonly UsableOrg[];
+  onOrg?: (slug: string) => void;
 }
 
 /** Signed in, but the organisation is suspended or closed, or the account is blocked: the reason, "try again" and another account. */
-export function AccountBlockedScreen({ lang, onLang, theme, onTheme, reason, busy, onRetry, onSignOut }: AccountBlockedProps) {
+export function AccountBlockedScreen({ lang, onLang, theme, onTheme, reason, busy, onRetry, onSignOut, others = [], onOrg }: AccountBlockedProps) {
   return (
     <div className="si">
       <header className="si__bar">
@@ -50,7 +54,14 @@ export function AccountBlockedScreen({ lang, onLang, theme, onTheme, reason, bus
             </h1>
             <div className="si__join">
               <Alert tone="warning">{t(lang, reason)}</Alert>
-              <Button variant="primary" size="lg" fullWidth onClick={onRetry} loading={busy} data-testid="ac-retry">
+              {onOrg
+                ? others.map((o) => (
+                    <Button key={o.slug} variant="primary" size="lg" fullWidth onClick={() => onOrg(o.slug)} data-testid="ac-org">
+                      {fmt(t(lang, 'acContinueIn'), { name: o.kind === 'personal' ? t(lang, 'orgPersonal') : o.name })}
+                    </Button>
+                  ))
+                : null}
+              <Button variant={onOrg && others.length ? 'secondary' : 'primary'} size="lg" fullWidth onClick={onRetry} loading={busy} data-testid="ac-retry">
                 {t(lang, 'obSetupRetry')}
               </Button>
               <Button variant="ghost" size="md" fullWidth onClick={onSignOut} data-testid="ac-signout">

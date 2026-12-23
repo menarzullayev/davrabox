@@ -28,7 +28,7 @@ import { withTenant } from './db/tenant.js';
 export const NOTIFIER = Symbol('NOTIFIER');
 export const POLICY_HOOKS = Symbol('POLICY_HOOKS');
 import { GUESTS, GuestController } from './meetings/guest.controller.js';
-import { OrgsController } from './auth/orgs.controller.js';
+import { OrgsController, UsableOrgsController } from './auth/orgs.controller.js';
 import { HISTORY, HISTORY_JOB, GuestHistoryController, HistoryController, HistoryLifecycle } from './meetings/history.controller.js';
 import { HistoryRetentionJob } from './meetings/history.job.js';
 import { HistoryService } from './meetings/history.service.js';
@@ -73,7 +73,7 @@ export const CONFIG = Symbol('CONFIG');
 
 @Module({
   imports: [RateLimitModule.forRoot(), SignupModule, ExtApiModule],
-  controllers: [MeetingsController, OrgsController, HistoryController, GuestHistoryController, PollsController, GuestPollsController, E2eeRelayController, GuestE2eeRelayController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, EmployeesController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers, ...attendanceControllers, ...monitoringControllers],
+  controllers: [MeetingsController, OrgsController, UsableOrgsController, HistoryController, GuestHistoryController, PollsController, GuestPollsController, E2eeRelayController, GuestE2eeRelayController, MeController, MySettingsController, OrgSettingsController, ProfileController, PeopleController, AvatarController, GuestController, PrefsController, OnboardingController, FilesController, AdminController, EmployeesController, InvitationsAdminController, InvitationsPublicController, InvitationsMeController, AuditController, HealthController, RawLogController, ...recordingControllers, ...calendarControllers, ...byokControllers, ...privacyControllers, ...assistantControllers, ...attendanceControllers, ...monitoringControllers],
   providers: [
     ...recordingProviders,
     ...byokProviders,

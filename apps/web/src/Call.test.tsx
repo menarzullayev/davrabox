@@ -514,7 +514,7 @@ describe('Call with a fake room', () => {
     render(<Call join={{ ...join, isHost: false }} code="1" getToken={async () => 'jwt'} lang="en" onLeave={vi.fn()} />);
     await flush();
     await waitFor(() => expect(screen.getByTestId('lock')).toBeTruthy());
-    expect(api.me).not.toHaveBeenCalled();
+    expect(api.me).toHaveBeenCalledTimes(1); // once at the promotion, never polled
   });
 
   it('shows the reconnecting notice and the connection quality, and an error when the room cannot be joined', async () => {
@@ -837,6 +837,7 @@ describe('Call role check (the role follows the server-written attribute; nothin
     await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
     expect(screen.queryByTestId('lock')).toBeNull();
     expect(api.listRequests).not.toHaveBeenCalled();
+    expect(api.me).not.toHaveBeenCalled();
     setRole('cohost');
     await waitFor(() => expect(screen.getByTestId('lock')).toBeTruthy());
     expect(document.body.textContent).toContain('You are now a co-host');
@@ -844,7 +845,7 @@ describe('Call role check (the role follows the server-written attribute; nothin
     setRole('member');
     await waitFor(() => expect(screen.queryByTestId('lock')).toBeNull());
     expect(document.body.textContent).toContain('You are no longer a co-host');
-    expect(api.me).not.toHaveBeenCalled();
+    expect(api.me).toHaveBeenCalledTimes(1); // once, at the promotion: whose meeting it is and its guest setting
   });
 
   it('the host is never told they were demoted or promoted, and a plain member starts without any request for the role', async () => {
@@ -852,7 +853,7 @@ describe('Call role check (the role follows the server-written attribute; nothin
     await flush();
     await waitFor(() => expect(document.querySelector('.dv-connecting')).toBeNull());
     expect(screen.getByTestId('lock')).toBeTruthy();
-    expect(api.me).not.toHaveBeenCalled();
+    expect(api.me).toHaveBeenCalledTimes(1); // once, for whose meeting it is; never polled
     expect(document.body.textContent).not.toMatch(/co-host/);
   });
 
@@ -907,7 +908,7 @@ describe('Call: what the others show comes from the join token, not from per-per
     await waitFor(() => expect(screen.getAllByTestId('roster-subtitle').map((x) => x.textContent)).toEqual(['Engineer · Platform', 'Analyst']));
     await flush();
     expect(person).not.toHaveBeenCalled();
-    expect(api.me).not.toHaveBeenCalled();
+    expect(api.me).toHaveBeenCalledTimes(1); // once for the meeting, not per person
   });
 
   it('a guest never sees job titles or departments, even if the attributes were there', async () => {

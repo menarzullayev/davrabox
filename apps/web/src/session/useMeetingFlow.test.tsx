@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, type JoinedResult } from '../api';
+import { api, ApiError, type JoinedResult } from '../api';
 import { useMeetingFlow } from './useMeetingFlow';
 
 const CODE = '12345678901';
@@ -70,6 +70,46 @@ describe('meeting addresses', () => {
     const again = setup();
     await waitFor(() => expect(again.result.current.err).not.toBeNull());
     expect(location.pathname).toBe('/');
+  });
+});
+
+describe('a code of another organisation of the same account', () => {
+  const orgs = { items: [{ orgId: '1', slug: 'home', name: 'Home', role: 'member', disabled: false, active: true }, { orgId: '2', slug: 'acme', name: 'Acme', role: 'member', disabled: false, active: false }] } as Awaited<ReturnType<typeof api.orgs>>;
+  const reload = vi.fn();
+  beforeEach(() => {
+    localStorage.clear();
+    reload.mockClear();
+    vi.spyOn(api, 'orgs').mockResolvedValue(orgs);
+    const real = window.location;
+    vi.stubGlobal('location', { get pathname() { return real.pathname; }, get search() { return real.search; }, get hash() { return real.hash; }, get href() { return real.href; }, get origin() { return real.origin; }, assign: reload });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const refuse = (status: number, detail = '') => new ApiError(status, detail);
+
+  it('waits for the organisation list, and one that only asks for the passcode is entered, passcode kept', async () => {
+    const join = vi.spyOn(api, 'join').mockImplementation(async (_t, _c, _p, _a, org) => Promise.reject(org === 'acme' ? refuse(403, 'wrong passcode') : refuse(404)));
+    const guest = vi.spyOn(api, 'guestJoin');
+    const { result } = setup();
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    await act(() => result.current.doJoin(CODE, 'secret'));
+    expect(join).toHaveBeenLastCalledWith('tok', CODE, 'secret', false, 'acme');
+    expect(localStorage.getItem('davra.org')).toBe('acme');
+    expect([sessionStorage.getItem('pendingJoin'), sessionStorage.getItem('autoJoin'), sessionStorage.getItem('pendingJoinPass')]).toEqual([CODE, '1', 'secret']);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(guest).not.toHaveBeenCalled();
+  });
+
+  it('a server failure there is said and changes nothing; unknown everywhere stays in the chosen organisation', async () => {
+    vi.spyOn(api, 'join').mockImplementation(async (_t, _c, _p, _a, org) => Promise.reject(org ? refuse(503) : refuse(404)));
+    const { result } = setup();
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    await act(() => result.current.doJoin(CODE));
+    expect(result.current.err).not.toBeNull();
+    vi.spyOn(api, 'join').mockRejectedValue(refuse(404));
+    await act(() => result.current.doJoin(CODE));
+    expect(result.current.err).not.toBeNull();
+    expect(localStorage.getItem('davra.org')).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 

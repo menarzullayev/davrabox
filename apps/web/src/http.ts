@@ -116,7 +116,10 @@ export function errorDetail(body: unknown): string {
   return typeof m === 'string' ? m : '';
 }
 
-export async function toError(res: Response): Promise<ApiError> {
+/** Refusals that mean "this account cannot work in the chosen organisation". */
+const ORG_LOST = ['not a member of this organization', 'account is disabled'];
+
+export async function toError(res: Response, o: HttpOptions = {}): Promise<ApiError> {
   let detail = '';
   let code: string | undefined;
   let extra: Record<string, unknown> | undefined;
@@ -128,8 +131,9 @@ export async function toError(res: Response): Promise<ApiError> {
   } catch {
     /* body was not JSON */
   }
-  // The remembered organisation is not one of this account's (removed, or left over from another account): forget it, start again.
-  if (res.status === 403 && detail === 'not a member of this organization' && activeOrg()) {
+  // The remembered organisation is closed to this account (removed, blocked there, suspended, or left over from another account):
+  // forget it and start again from the home organisation. A call that named its organisation itself only gets the refusal.
+  if (res.status === 403 && ORG_LOST.includes(detail) && activeOrg() && !o.headers?.['X-Org']) {
     setActiveOrg(null);
     location.reload();
   }
@@ -139,7 +143,7 @@ export async function toError(res: Response): Promise<ApiError> {
 /** Like send(), but a refusal throws ApiError. */
 export async function request(path: string, o: HttpOptions = {}): Promise<Response> {
   const res = await send(path, o);
-  if (!res.ok) throw await toError(res);
+  if (!res.ok) throw await toError(res, o);
   return res;
 }
 

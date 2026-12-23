@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
@@ -454,6 +454,30 @@ describe('files with the customer key', () => {
     expect((await byok.get(o.admin)) as { configured: boolean }).toMatchObject({ configured: false });
     expect((await files.download(o.host, m.code, ids[0]!)).data.toString()).toBe('old file 0');
     expect(await auditActions(o.admin.orgId)).toContain('kms.remove');
+  });
+
+  it('attendance photos count as wrapped objects and move with the re-wrap, face template included', async () => {
+    const o = await setupOrg('f7', false);
+    const emp = (await admin.query('INSERT INTO attendance_employees (org_id, user_id) VALUES ($1, $2) RETURNING id', [o.host.orgId, o.host.userId])).rows[0].id as string;
+    const w = platformWrapper(master);
+    const [ph, ck] = [randomUUID(), randomUUID()];
+    const img = await sealWith(w, ph, Buffer.from('face'));
+    const emb = await sealWith(w, `${ph}:emb`, Buffer.from('template'));
+    const crop = await sealWith(w, ck, Buffer.from('crop'));
+    await admin.query(
+      `INSERT INTO attendance_photos (id, org_id, employee_id, object_key, wrapped_key, embedding_enc, embedding_wrapped_key, quality, consent_at, consent_by, consent_version) VALUES ($1,$2,$3,'k',$4,$5,$6,0.9,now(),$7,'v1')`,
+      [ph, o.host.orgId, emp, img.wrappedKey, emb.blob, emb.wrappedKey, o.admin.userId],
+    );
+    await admin.query(`INSERT INTO attendance_checkins (id, org_id, employee_id, kind, crop_object_key, crop_wrapped_key) VALUES ($1,$2,$3,'in','c',$4)`, [ck, o.host.orgId, emp, crop.wrappedKey]);
+    await byok.put(o.admin, { addr: VAULT!, token: o.token, keyName: o.key });
+    expect(await byok.rewrap(o.admin, {})).toMatchObject({ processed: 2, failed: 0, remaining: 0, next: null });
+    expect(await byok.get(o.admin)).toMatchObject({ wrapped: { files: 0, recordings: 0, photos: 2 } });
+    expect(await status(byok.remove(o.admin))).toBe(409); // or the photos would become unreadable
+    expect(await byok.rewrap(o.admin, { target: 'platform' })).toMatchObject({ processed: 2, remaining: 0 });
+    const p = (await admin.query('SELECT wrapped_key, embedding_wrapped_key, embedding_enc FROM attendance_photos WHERE id = $1', [ph])).rows[0];
+    expect((await openWith(w, ph, img.blob, p.wrapped_key)).toString()).toBe('face');
+    expect((await openWith(w, `${ph}:emb`, p.embedding_enc, p.embedding_wrapped_key)).toString()).toBe('template');
+    await byok.remove(o.admin);
   });
 
   it('after a re-wrap to the customer key, disabling the key makes the old objects unreadable too (423)', async () => {

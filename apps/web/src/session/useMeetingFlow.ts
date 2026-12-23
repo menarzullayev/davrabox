@@ -4,7 +4,7 @@ import { api, ApiError, type JoinedResult, type OrgMembership } from '../api';
 import { appErrorKey as errorKey } from '../errors';
 import { readMediaChoice, readSkipPreJoin, type MediaChoice } from '../home/PreJoin';
 import type { Key } from '../i18n';
-import { activeOrg, setActiveOrg } from '../platform/org';
+import { setActiveOrg } from '../platform/org';
 import { meetingPath, parseAppRoute } from '../routes';
 import { navigate, useLocationPath } from '../shell/nav';
 import { clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './activeCall';
@@ -33,6 +33,11 @@ function titleOf(e: ApiError): string | undefined {
   const v = e.extra?.['title'];
   return typeof v === 'string' && v ? v : undefined;
 }
+
+/** The passcode typed before the switch to the meeting's organisation, for the one join after the reload (this tab only). */
+const CARRIED_PASS = 'pendingJoinPass';
+/** This account cannot work in that organisation: look further. */
+const ORG_CLOSED = ['not a member of this organization', 'account is disabled'];
 
 const forgetPendingJoin = () => {
   try {
@@ -93,25 +98,33 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
       setHostWait(null);
       // A code of ANOTHER organisation of the same account (decision 91): find it there, switch to it and join.
       if (e instanceof ApiError && e.status === 404) {
-        const mine = activeOrg();
-        const others = (qc.getQueryData<OrgMembership[]>(['orgs']) ?? []).filter((o) => !o.disabled && !o.active);
-        for (const o of others) {
+        // The list may still be loading when a link is opened: wait for it, or the person would join their own meeting as a guest.
+        const orgs = await qc.fetchQuery({ queryKey: ['orgs'], queryFn: async () => (await api.orgs(token)).items, staleTime: Infinity }).catch(() => [] as OrgMembership[]);
+        for (const o of orgs.filter((x) => !x.disabled && !x.active)) {
+          try {
+            await api.join(token, clean, p || undefined, accepted, o.slug);
+          } catch (x) {
+            const no = x instanceof ApiError ? x.status : 0;
+            if (no === 404 || (x instanceof ApiError && ORG_CLOSED.includes(x.detail))) continue;
+            // No answer about the meeting (network, server, too many tries): say that, and stay where we are.
+            if (no < 400 || no >= 500 || no === 401 || no === 429) {
+              setErr(errorKey(x));
+              if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/', { replace: true });
+              return;
+            }
+            // The meeting is there, but asks for something first (passcode, notice, its host): that is answered in that organisation.
+          }
           setActiveOrg(o.slug);
           try {
-            await api.join(token, clean, p || undefined, accepted);
-            try {
-              sessionStorage.setItem('pendingJoin', clean);
-              sessionStorage.setItem('autoJoin', '1');
-            } catch {
-              /* the code is asked for again */
-            }
-            location.assign('/app'); // a clean start in that organisation; the join then runs by itself
-            return;
-          } catch (x) {
-            if (!(x instanceof ApiError && x.status === 404)) break;
+            sessionStorage.setItem('pendingJoin', clean);
+            sessionStorage.setItem('autoJoin', '1');
+            if (p) sessionStorage.setItem(CARRIED_PASS, p);
+          } catch {
+            /* the code is asked for again */
           }
+          location.assign('/app'); // a clean start in that organisation; the join then runs by itself
+          return;
         }
-        setActiveOrg(mine);
         // A meeting of another organisation or of someone's personal account (owner decision 2026-12-22, "like Zoom"): a
         // signed-in person joins "for everyone" meetings the way a guest does, under their account name. The API applies the
         // meeting's rules there (waiting room, passcode) and refuses "only for my organisation" meetings with org_only.
@@ -235,7 +248,10 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
   useEffect(() => {
     if (loading || restoring || !token || autoJoined.current || !pendingCode) return;
     let want = false;
+    let carried = '';
     try {
+      carried = sessionStorage.getItem(CARRIED_PASS) ?? '';
+      sessionStorage.removeItem(CARRIED_PASS);
       want = sessionStorage.getItem('autoJoin') === '1';
       sessionStorage.removeItem('autoJoin');
     } catch {
@@ -243,7 +259,7 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
     }
     if (!want) return;
     autoJoined.current = true;
-    void doJoin(pendingCode, pendingPwd);
+    void doJoin(pendingCode, carried || pendingPwd);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, restoring, token, pendingCode]);
 

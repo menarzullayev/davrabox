@@ -20,7 +20,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Anyone can open a free personal account on the sign-up page. An organisation account is opened only by the SamMeet platform administrator; its employees are added by the organisation\'s administrators. An account of an organisation belongs to that organisation: its administrators decide who has an account, their role and the organisation\'s settings, and can see the security log and export or erase the data of their members.',
           'Keep your sign-in details to yourself. You are responsible for what happens under your account.',
-          'A personal account is free and has no time limit. Its meetings have the limits shown on the home page (up to 25 participants, up to 60 minutes each). One email address can open one personal account.',
+          'A personal account is free and has no time limit. Its meetings have the limits shown on the home page (up to 100 participants in a meeting). One email address can open one personal account.',
         ],
       },
       {
@@ -85,7 +85,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Бесплатный личный аккаунт может открыть любой на странице регистрации. Аккаунт организации открывает только администратор платформы SamMeet, а сотрудников добавляют администраторы организации. Аккаунт организации принадлежит этой организации: её администраторы решают, у кого есть аккаунт, какая у него роль и какие настройки у организации; они видят журнал безопасности и могут выгрузить или удалить данные своих участников.',
           'Не передавайте свои данные для входа. Вы отвечаете за то, что происходит под вашим аккаунтом.',
-          'Личный аккаунт бесплатен и бессрочен. Для его встреч действуют ограничения, указанные на главной странице (до 25 участников, каждая встреча до 60 минут). На один email открывается один личный аккаунт.',
+          'Личный аккаунт бесплатен и бессрочен. Для его встреч действуют ограничения, указанные на главной странице (до 100 участников во встрече). На один email открывается один личный аккаунт.',
         ],
       },
       {
@@ -150,7 +150,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Bepul shaxsiy hisobni ro‘yxatdan o‘tish sahifasida istalgan kishi ochadi. Tashkilot hisobini faqat SamMeet platforma administratori ochadi, xodimlarni esa tashkilot administratorlari qo‘shadi. Tashkilot hisobi shu tashkilotga tegishli: uning administratorlari kimda hisob borligini, uning rolini va tashkilot sozlamalarini hal qiladi; ular xavfsizlik jurnalini ko‘ra oladi va a’zolarining ma’lumotlarini yuklab olishi yoki o‘chirishi mumkin.',
           'Kirish ma’lumotlaringizni boshqalarga bermang. Hisobingiz ostida sodir bo‘lgan narsalar uchun siz javobgarsiz.',
-          'Shaxsiy hisob bepul va muddatsiz. Undagi uchrashuvlarga bosh sahifada ko‘rsatilgan cheklovlar qo‘llanadi (25 tagacha ishtirokchi, har biri 60 daqiqagacha). Bitta email bilan bitta shaxsiy hisob ochiladi.',
+          'Shaxsiy hisob bepul va muddatsiz. Undagi uchrashuvlarga bosh sahifada ko‘rsatilgan cheklovlar qo‘llanadi (bitta uchrashuvda 100 tagacha ishtirokchi). Bitta email bilan bitta shaxsiy hisob ochiladi.',
         ],
       },
       {

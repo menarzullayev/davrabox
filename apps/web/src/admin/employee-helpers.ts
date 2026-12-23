@@ -127,6 +127,8 @@ export function employeeError(e: unknown): { key: Key; n?: number; field?: Emplo
       return { key: 'empErrOwner' };
     case 'admin_protected':
       return { key: 'empErrAdmin' };
+    case 'shared_account':
+      return { key: 'empErrShared' };
     case 'no_account':
       return { key: 'empErrNoAccount' };
     case 'seat_limit':

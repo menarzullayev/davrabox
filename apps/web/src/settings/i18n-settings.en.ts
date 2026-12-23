@@ -119,6 +119,7 @@ export const settingsEn: Record<SettingsKey, string> = {
   tlCancelDone: 'Meeting cancelled',
   clRename: 'Rename',
   clRenameLabel: 'New name',
+  clFilesOff: 'Sending files is off in this meeting',
   clChatOff: 'Chat is off in this meeting',
   clChatHostOnly: 'In this meeting you can write to the host only',
   clPrivateOff: 'Private messages are off in this meeting',

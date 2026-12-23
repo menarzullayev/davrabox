@@ -8,6 +8,7 @@ import { ControlBar, type ControlBarProps } from './ControlBar';
 import { CallView, type CallViewProps } from './CallView';
 import { Stage } from './Stage';
 import { ParticipantTile, tileDescription, tileSize } from './Tile';
+import { personMenuItems } from './PersonMenu';
 import type { ManageActions, ParticipantView } from './types';
 
 afterEach(cleanup);
@@ -85,7 +86,13 @@ describe('Tile', () => {
     rerender(<ParticipantTile p={person(1)} {...base} manage={{ ...manage, isHost: false }} />);
     fireEvent.click(screen.getByTestId('tile-menu'));
     expect(screen.queryByTestId('pm-cohost')).toBeNull(); // a co-host cannot appoint co-hosts
+    expect(screen.getByTestId('pm-remove')).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    // Only what the server allows is offered: a co-host cannot remove another one, and nobody the meeting's host.
+    const ids = (p: Partial<ParticipantView>, isHost: boolean) => personMenuItems('en', person(1, p), { ...manage, isHost }).map((i) => i.id);
+    expect(ids({ isCohost: true }, false)).not.toContain('remove');
+    expect(ids({ isCohost: true }, true)).toEqual(expect.arrayContaining(['cohost', 'remove']));
+    expect(ids({ owner: true }, true).filter((i) => i === 'cohost' || i === 'remove')).toEqual([]);
     rerender(<ParticipantTile p={person(1)} {...base} manage={null} />);
     expect(document.querySelectorAll('.tile-actions').length).toBe(0);
   });

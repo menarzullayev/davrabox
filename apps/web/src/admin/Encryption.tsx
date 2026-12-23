@@ -204,7 +204,7 @@ export function Encryption() {
             )}
           </dl>
           <p className="enc-wrapped">
-            {tf(lang, 'admEncWrapped', { files: view.wrapped?.files ?? 0, recordings: view.wrapped?.recordings ?? 0 })}
+            {tf(lang, 'admEncWrapped', { files: view.wrapped?.files ?? 0, recordings: view.wrapped?.recordings ?? 0, photos: view.wrapped?.photos ?? 0 })}
             <span className="hint">{t(lang, 'admEncRewrapHint')}</span>
           </p>
           <div className="toolbar">

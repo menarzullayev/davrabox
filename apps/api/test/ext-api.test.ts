@@ -115,6 +115,20 @@ describe('D1 api keys: authentication and scopes', () => {
     expect((await call('GET', '/v1/ext-probe/read', k.secret)).status).toBe(200);
   });
 
+  it('a key stops with its owner\'s administrator role and with a suspended organisation', async () => {
+    const owner3 = await mkUser(slugs.a, 'a-owner3', 'org_admin', 'Owner 3');
+    const k = await newKey(owner3, ['meetings:read']);
+    const probe = async () => (await call('GET', '/v1/ext-probe/read', k.secret)).status;
+    expect(await probe()).toBe(200);
+    await owner.query("UPDATE users SET role = 'member' WHERE id = $1", [owner3.userId]);
+    expect(await probe()).toBe(401);
+    await owner.query("UPDATE users SET role = 'org_admin' WHERE id = $1", [owner3.userId]);
+    await owner.query('UPDATE organizations SET suspended_at = now() WHERE slug = $1', [slugs.a]);
+    expect(await probe()).toBe(401);
+    await owner.query('UPDATE organizations SET suspended_at = NULL WHERE slug = $1', [slugs.a]);
+    expect(await probe()).toBe(200);
+  });
+
   it('a missing scope is 403; an unscoped handler is denied by default', async () => {
     const k = await newKey(adminA, ['meetings:read']);
     expect((await call('GET', '/v1/ext-probe/write', k.secret)).status).toBe(403);

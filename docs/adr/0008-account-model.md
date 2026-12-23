@@ -13,8 +13,8 @@ administrator, not a self-serve trial.
   address and a password and opens a personal account. Internally it is a one-seat workspace: `organizations.kind = 'personal'`
   (migration 049, `create_personal_workspace`). Its user has the `member` role, so the admin console and the attendance tab are
   not shown. An account without any workspace gets one automatically and idempotently (`POST /v1/onboarding/personal`).
-- **Limits of a personal account** (`apps/api/src/signup/limits.ts`, `PERSONAL`): 25 participants and 60 minutes per meeting, no
-  end date. The licence row carries the caps and no `trial_ends_at`.
+- **Limits of a personal account** (`apps/api/src/signup/limits.ts`, `PERSONAL`): 100 participants per meeting, no length limit, no
+  end date (25 and 60 minutes until 2026-12-23; the owner asked for no limits, 100 is what the server carries). The licence row carries the caps and no `trial_ends_at`.
 - **Meetings are open to everyone in a personal account.** Anyone with the link or the code joins (through the waiting room by
   default, or directly). "Only my organisation" is not offered there.
 - **Organisations are opened only by the platform administrator**, the account listed in `PLATFORM_OWNER_SUBS`. The console at

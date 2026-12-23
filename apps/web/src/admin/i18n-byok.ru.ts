@@ -31,7 +31,7 @@ export const byokRu: Record<keyof typeof byokUz, string> = {
   admEncStatusUnreachable: 'Vault недоступен',
   admEncStatusUnknown: 'Ещё не проверялось',
   admEncChecked: 'Последняя проверка',
-  admEncWrapped: 'Обёрнуто ключом клиента: файлов {files}, записей {recordings}',
+  admEncWrapped: 'Обёрнуто ключом клиента: файлов {files}, записей {recordings}, фото посещаемости {photos}',
   admEncTest: 'Проверить подключение',
   admEncTestOk: 'Подключение работает',
   admEncTestFailed: 'Проверка не пройдена: {status}',

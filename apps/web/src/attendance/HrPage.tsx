@@ -122,6 +122,11 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
   const [local, setLocal] = useState(start ?? { section: '', tab: '' });
   const wanted = route.kind === 'hr' ? route : local;
   const current = all.find((s) => s === wanted.section) ?? all[0];
+  // An address this person has no right to (or an old one) becomes the address of what is shown.
+  const stray = route.kind === 'hr' && route.section !== '' && current !== undefined && current !== route.section;
+  useEffect(() => {
+    if (stray && current) navigate(hrPath(current), { replace: true });
+  }, [stray, current]);
   const go = (section: HrSection, tab = '', replace = false) => {
     if (route.kind === 'hr') navigate(hrPath(section, tab), { replace });
     else setLocal({ section, tab });

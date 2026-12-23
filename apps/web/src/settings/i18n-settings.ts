@@ -119,6 +119,7 @@ export const settingsUz = {
   tlCancelDone: 'Uchrashuv bekor qilindi',
   clRename: 'Ismni o‘zgartirish',
   clRenameLabel: 'Yangi ism',
+  clFilesOff: 'Bu uchrashuvda fayl yuborish o‘chirilgan',
   clChatOff: 'Bu uchrashuvda chat o‘chirilgan',
   clChatHostOnly: 'Bu uchrashuvda faqat tashkilotchi bilan yozishish mumkin',
   clPrivateOff: 'Bu uchrashuvda shaxsiy xabarlar o‘chirilgan',

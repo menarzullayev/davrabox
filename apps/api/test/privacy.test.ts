@@ -392,6 +392,44 @@ describe('erasure', () => {
     expect((await row(victim.userId)).erasure_requested_at).toBeNull();
   });
 
+  it('takes the face photos, positions and devices out of the attendance and keeps the hours', async () => {
+    const adm = await mkUser(slugs.a, `adm-att-${sfx}`, 'org_admin');
+    const p = await mkUser(slugs.a, `att-${sfx}`, 'member');
+    const emp = randomUUID();
+    await owner.query('INSERT INTO attendance_employees (id, org_id, user_id) VALUES ($1, $2, $3)', [emp, p.orgId, p.userId]);
+    await owner.query(
+      `INSERT INTO attendance_photos (org_id, employee_id, object_key, wrapped_key, embedding_enc, embedding_wrapped_key, quality, consent_at, consent_by, consent_version)
+       VALUES ($1, $2, 'att/ref', 'k', '\\x00', 'k', 0.9, now(), $3, 'v1')`,
+      [p.orgId, emp, adm.userId],
+    );
+    await owner.query(
+      `INSERT INTO attendance_checkins (org_id, employee_id, kind, lat, lng, device, client_ip, crop_object_key, crop_wrapped_key) VALUES ($1, $2, 'in', 41.3, 69.2, 'android:x', '10.0.0.1', 'att/crop', 'k')`,
+      [p.orgId, emp],
+    );
+    const exp = await call('GET', '/v1/me/export', p.token);
+    expect(exp.json.attendance).toMatchObject({ checkIns: [{ kind: 'in', latitude: 41.3, hasPhoto: true }], facePhotos: [{ consentVersion: 'v1' }] });
+    objects.files.length = 0;
+    expect((await call('DELETE', `/v1/admin/users/${p.userId}`, adm.token, { confirm: p.email })).status).toBe(200);
+    expect(objects.files.sort()).toEqual(['att/crop', 'att/ref']);
+    expect((await owner.query('SELECT 1 FROM attendance_photos WHERE employee_id = $1', [emp])).rowCount).toBe(0);
+    const k = (await owner.query('SELECT kind, lat, lng, device, client_ip, crop_object_key FROM attendance_checkins WHERE employee_id = $1', [emp])).rows;
+    expect(k).toEqual([{ kind: 'in', lat: null, lng: null, device: null, client_ip: null, crop_object_key: null }]);
+    expect((await owner.query('SELECT active FROM attendance_employees WHERE id = $1', [emp])).rows[0].active).toBe(false);
+  });
+
+  it('another administrator is erased by the owner only; an account used elsewhere keeps its sign-in', async () => {
+    const boss = await mkUser(slugs.b, `boss-${sfx}`, 'org_admin');
+    const adm2 = await mkUser(slugs.b, `adm2-${sfx}`, 'org_admin');
+    const adm3 = await mkUser(slugs.b, `adm3-${sfx}`, 'org_admin');
+    await owner.query('UPDATE organizations SET owner_user_id = $1 WHERE slug = $2', [boss.userId, slugs.b]);
+    expect((await call('DELETE', `/v1/admin/users/${adm3.userId}`, adm2.token, { confirm: adm3.email })).status).toBe(403);
+    await owner.query("INSERT INTO users (org_id, external_sub, email, display_name, role) SELECT id, $2, $3, 'Elsewhere', 'member' FROM organizations WHERE slug = $1", [slugs.a, adm3.sub, adm3.email]);
+    idp.erased.length = 0;
+    expect((await call('DELETE', `/v1/admin/users/${adm3.userId}`, boss.token, { confirm: adm3.email })).status).toBe(200);
+    expect(idp.erased).toEqual([]);
+    expect((await row(adm3.userId)).erased_at).not.toBeNull();
+  });
+
   it('a failed identity-provider call leaves a retryable request; the retry completes it', async () => {
     const admin = await mkUser(slugs.a, `adm-rt-${sfx}`, 'org_admin');
     const u = await mkUser(slugs.a, `u-rt-${sfx}`, 'member');

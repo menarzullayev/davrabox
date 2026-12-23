@@ -798,6 +798,8 @@ export class MeetingsService {
       const targetIsCohost = await c.query('SELECT 1 FROM meeting_cohosts WHERE meeting_id = $1 AND user_id = $2', [meeting.id, identity]);
       const callerIsHostOrAdmin = meeting.host_user_id === user.userId || user.role === 'org_admin';
       if (targetIsCohost.rowCount && !callerIsHostOrAdmin) throw new MeetingError(403, 'only the host can remove a co-host');
+      // The co-host role goes with them: a manager passes the ban, so they would be back at once with the host's controls.
+      if (targetIsCohost.rowCount) await c.query('DELETE FROM meeting_cohosts WHERE meeting_id = $1 AND user_id = $2', [meeting.id, identity]);
       // "Removed participant may rejoin" (host setting): removed from the call now, but not banned from the meeting.
       const hs = await this.hostSettings(user.orgId, meeting.host_user_id);
       if (hs?.['rejoinAfterRemoval'] !== true) {
@@ -868,12 +870,13 @@ export class MeetingsService {
   }
 
   /** The caller's role in this meeting, so a client can follow promotions and demotions while connected. */
-  async myRole(user: AuthedUser, code: string): Promise<{ role: 'host' | 'cohost' | 'member'; passcode?: string }> {
+  async myRole(user: AuthedUser, code: string): Promise<{ role: 'host' | 'cohost' | 'member'; passcode?: string; hostId?: string; guestMode?: GuestMode }> {
     return withTenant(this.pool, user.orgId, async (c) => {
       const m = await this.meetingByCode(c, code, user.userId);
       // The passcode goes to the meeting's own host and co-hosts only (not to org admins, who manage without it).
       const passcode = this.passcodeFor(user.userId, m);
-      const extra = passcode ? { passcode } : {};
+      // The host side also learns whose meeting it is (that person cannot be removed) and the guest setting it may change.
+      const extra = { ...(passcode ? { passcode } : {}), ...(this.canManage(user, m) ? { hostId: m.host_user_id, guestMode: m.guest_mode } : {}) };
       if (m.host_user_id === user.userId || user.role === 'org_admin') return { role: 'host' as const, ...extra };
       return { role: m.is_cohost ? ('cohost' as const) : ('member' as const), ...extra };
     });

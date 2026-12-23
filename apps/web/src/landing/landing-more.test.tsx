@@ -75,11 +75,11 @@ describe('pricing', () => {
     const plans = screen.getAllByTestId('plan');
     expect(plans.map((p) => p.getAttribute('data-plan'))).toEqual(['trial', 'business', 'enterprise']);
     const trial = plans[0]!;
-    // the personal-account limits of apps/api/src/signup/limits.ts (PERSONAL = 25 participants, 60 minutes, no end date) and the 25 MB file cap
+    // the personal-account limits of apps/api/src/signup/limits.ts (PERSONAL = 100 participants, no length limit, no end date) and the 25 MB file cap
     expect(trial.textContent).toMatch(/Personal account/);
     expect(trial.textContent).toMatch(/No time limit/);
-    expect(trial.textContent).toMatch(/Up to 25 participants/);
-    expect(trial.textContent).toMatch(/up to 60 minutes/);
+    expect(trial.textContent).toMatch(/Up to 100 participants/);
+    expect(trial.textContent).toMatch(/Meetings of any length/);
     expect(trial.textContent).toMatch(/25 MB/);
     expect(within(trial).getByRole('link', { name: 'Start free' }).getAttribute('href')).toBe('/signup');
     for (const p of plans.slice(1)) {

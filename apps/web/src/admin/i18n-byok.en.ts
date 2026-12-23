@@ -31,7 +31,7 @@ export const byokEn: Record<keyof typeof byokUz, string> = {
   admEncStatusUnreachable: 'Vault is unreachable',
   admEncStatusUnknown: 'Not checked yet',
   admEncChecked: 'Last check',
-  admEncWrapped: 'Wrapped by the customer key: {files} files, {recordings} recordings',
+  admEncWrapped: 'Wrapped by the customer key: {files} files, {recordings} recordings, {photos} attendance photos',
   admEncTest: 'Test connection',
   admEncTestOk: 'The connection works',
   admEncTestFailed: 'The test failed: {status}',

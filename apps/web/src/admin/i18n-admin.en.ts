@@ -71,7 +71,7 @@ export const adminEn: Record<AdminKey, string> = {
   admConfirmDisable: 'Disable employee {name}? They will no longer be able to sign in.',
   admConfirmMakeAdmin: 'Make {name} an administrator? They will be able to manage all of the organisation’s settings and employees.',
   admConfirmMakeMember: 'Remove administrator rights from {name}? They will lose access to the admin console.',
-  admEncRewrapConfirm: 'The keys of all files ({files}) and recordings ({recordings}) will be re-wrapped. This can take a few minutes; keep this page open. Continue?',
+  admEncRewrapConfirm: 'The keys of all files ({files}) and recordings ({recordings}) and attendance photos will be re-wrapped. This can take a few minutes; keep this page open. Continue?',
   admSelfRow: 'This is your account: you cannot change your own role or disable yourself.',
   admErrSelf: 'You cannot demote or disable yourself',
   admErrLastAdmin: 'The organisation must keep at least one active administrator',

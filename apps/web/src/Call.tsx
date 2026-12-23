@@ -103,6 +103,20 @@ export function Call({
   const [draft, setDraft] = useState('');
   const [target, setTarget] = useState(''); // '' = everyone, otherwise a participant identity
   const [guestMode, setGuestMode] = useState<GuestMode | undefined>(join.guestMode);
+  const [ownerId, setOwnerId] = useState<string | undefined>();
+  // On the host side, also after a promotion in the call: whose meeting it is and its guest setting (the join answer has the
+  // latter only for those who came in as host side).
+  useEffect(() => {
+    if (!manages || guest || !st.connected) return;
+    let live = true;
+    void (async () => {
+      const v = await api.me(await getToken(), code);
+      if (!live) return;
+      setOwnerId(v.hostId);
+      if (v.guestMode) setGuestMode(v.guestMode);
+    })().catch(() => undefined);
+    return () => void (live = false);
+  }, [manages, guest, st.connected, getToken, code]);
   const fxs = useCameraFx(liveRoom, st.cam, lang, fail);
   const pip = usePip();
 
@@ -159,6 +173,7 @@ export function Call({
   const { views, sharer, manage } = useCallViews({
     session, actions, st, lang, guest, manages, pinnedId,
     guestsAllowed: guestMode !== undefined && guestMode !== 'off',
+    ownerId,
     askRemove: setRemoveTarget,
     askMuteAll,
   });
@@ -177,6 +192,7 @@ export function Call({
   // The host's chat rules, as the sender sees them: the controls say so before anything is tried.
   const toManager = target ? isManagerAttr(st.room?.remoteParticipants.get(target)) : false;
   const chatBlocked = maySend(st.policy, 'chat', { manager: manages }, target ? { manager: toManager } : undefined) ? undefined : t(lang, st.policy.chat === 'off' ? 'clChatOff' : target ? 'clPrivateOff' : 'clChatHostOnly');
+  const filesBlocked = !chatBlocked && !maySend(st.policy, 'chat', { manager: manages }, target ? { manager: toManager } : undefined, true) ? t(lang, 'clFilesOff') : undefined;
 
   if (e2ee.meeting && (!e2ee.key || unsupported)) {
     return <E2eeGate lang={lang} title={join.title} unsupported={unsupported} onKey={e2ee.enterKey} onLeave={onLeave} />;
@@ -293,14 +309,14 @@ export function Call({
         onRenameSelf={!guest && (manages || st.policy.rename) ? () => setRenameOpen(true) : undefined}
         activityPanel={<ActivityPanelHost lang={lang} panel={panel} activity={activity} board={board} participants={st.participants} title={join.title} e2ee={e2ee.meeting} qaSort={qaSort} onQaSort={setQaSort} onClose={() => setPanel(null)} />}
         unread={st.unread}
-        chat={{ lines: st.lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void actions.attach(f, target), onSave: (f) => void actions.saveFile(f), noFiles: e2ee.meeting || guest, guest, blocked: chatBlocked, fetchBlob }}
+        chat={{ lines: st.lines, target, onTarget: setTarget, draft, onDraft: setDraft, onSend: (e) => void sendChat(e), onAttach: (f) => void actions.attach(f, target), onSave: (f) => void actions.saveFile(f), noFiles: e2ee.meeting || guest, filesBlocked, guest, blocked: chatBlocked, fetchBlob }}
         layout={layout}
         onLayout={setLayout}
         invite={guest ? undefined : inviteInfo(code, join.title)}
         devices={devices}
         e2ee={e2ee.meeting ? { on: st.e2eeOn, mismatch: e2ee.mismatch, code: st.e2eeCode } : { off: true }}
         guests={
-          !guest && guestMode !== undefined && (guestMax !== 'off' || guestMode !== 'off')
+          !guest && manages && guestMode !== undefined && (guestMax !== 'off' || guestMode !== 'off')
             ? { value: guestMode, max: guestMax, onChange: (m) => void call((tk) => api.setGuests(tk, code, m).then((r) => setGuestMode(r.guest_mode))) }
             : undefined
         }

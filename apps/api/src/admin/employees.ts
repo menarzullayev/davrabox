@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isSharedAccount } from './shared-account.js';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import type { AuthedUser } from '../auth/auth.guard.js';
@@ -237,15 +238,19 @@ export class EmployeesService {
 
   /**
    * Who may change whose sign-in: the owner's account only the owner; another administrator's login, e-mail or password only the
-   * owner (otherwise one admin could sign in as another and act in their name in the audit trail). Members: any admin.
+   * owner (otherwise one admin could sign in as another and act in their name in the audit trail). Members: any admin, unless
+   * the account is also used in another organisation or belongs to the platform administrator.
    */
-  private async assertMayChange(c: PoolClient, a: AuthedUser, target: { id: string; role: OrgRole }, signIn: boolean): Promise<void> {
+  private async assertMayChange(c: PoolClient, a: AuthedUser, target: { id: string; role: OrgRole; external_sub: string }, signIn: boolean): Promise<void> {
     if (target.id === a.userId) return;
     const o = await c.query('SELECT owner_user_id FROM organizations');
     const ownerId = (o.rows[0]?.owner_user_id ?? null) as string | null;
     if (ownerId === target.id) throw new AdminError(403, 'only the organization owner can change the owner’s account', 'owner_protected');
     if (signIn && target.role === 'org_admin' && ownerId !== a.userId) {
       throw new AdminError(403, 'only the organization owner can change another administrator’s sign-in', 'admin_protected');
+    }
+    if (signIn && (await isSharedAccount(c, target.external_sub, a.orgId))) {
+      throw new AdminError(403, 'this account is also used outside the organization: only the person can change its sign-in', 'shared_account');
     }
   }
 

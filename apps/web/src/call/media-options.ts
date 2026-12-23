@@ -1,4 +1,4 @@
-import type { TrackPublishDefaults, TrackPublishOptions, VideoEncoding } from 'livekit-client';
+import type { ReconnectPolicy, TrackPublishDefaults, TrackPublishOptions, VideoEncoding } from 'livekit-client';
 
 // Publish settings of a call that differ from the SDK's defaults, kept apart from Call.tsx so they can be tested.
 // Plain numbers are used instead of the SDK's preset objects so that nothing here depends on the SDK at run time.
@@ -35,4 +35,24 @@ export function cameraEncoding(hd: boolean): VideoEncoding {
 /** Everything of the room's publish defaults except the camera's simulcast layers (those need the SDK's presets). */
 export function publishDefaults(hd: boolean): Pick<TrackPublishDefaults, 'videoEncoding' | 'screenShareEncoding'> {
   return { videoEncoding: cameraEncoding(hd), screenShareEncoding: SCREEN_SHARE_ENCODING };
+}
+
+/** Quick tries first, then one about every seven seconds: 45 of them, some five minutes. */
+const RECONNECT_DELAYS_MS = [0, 300, 1200, 2700, 4800];
+const RECONNECT_STEADY_MS = 7000;
+export const RECONNECT_TRIES = 45;
+
+/**
+ * How long a broken connection is retried before the call ends. The SDK gives up after ten tries (under a minute), which is a
+ * lift, a tunnel or a router restart; here the call comes back by itself for about five minutes. The delays vary by half
+ * either way, so a whole meeting does not come back in the same instant.
+ */
+export function patientReconnect(random: () => number = Math.random): ReconnectPolicy {
+  return {
+    nextRetryDelayInMs: ({ retryCount }) => {
+      if (retryCount >= RECONNECT_TRIES) return null;
+      if (retryCount === 0) return random() * 500;
+      return Math.round((RECONNECT_DELAYS_MS[retryCount] ?? RECONNECT_STEADY_MS) * (0.5 + random()));
+    },
+  };
 }

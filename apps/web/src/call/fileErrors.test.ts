@@ -10,6 +10,8 @@ describe('fileErrorKey (decision 51)', () => {
   });
   it.each([
     ['file sharing is not configured', 'errFilesOff'],
+    ['file sending is turned off in this meeting', 'clFilesOff'],
+    ['file sharing is turned off in end-to-end encrypted meetings', 'e2eeNoFiles'],
     ['this file type is not allowed', 'errFileType'],
     ['file too large', 'errFileSize'],
     ['something else', 'errGeneric'],

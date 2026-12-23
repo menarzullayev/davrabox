@@ -3,6 +3,7 @@ import type { AuthedUser } from '../auth/auth.guard.js';
 import type { RateLimiter } from '../rate-limit/limiter.js';
 import { RateLimitService } from '../rate-limit/service.js';
 import { IdentityAdminError } from '../admin/identity-admin.js';
+import { isSharedAccount } from '../admin/shared-account.js';
 import { withTenant } from '../db/tenant.js';
 import type { CalendarRevoker, ObjectEraser, PrivacyIdentity } from './ports.js';
 
@@ -143,6 +144,14 @@ export class PrivacyService {
       const calendar = await q(`SELECT provider, scope, created_at, updated_at FROM calendar_connections WHERE user_id = $1 ORDER BY provider`);
       const keys = await q(`SELECT name, prefix, scopes, created_at, last_used_at, revoked_at FROM api_keys WHERE created_by = $1 ORDER BY created_at`);
       const hooks = await q(`SELECT id, url, events, created_at FROM webhook_endpoints WHERE created_by = $1 ORDER BY created_at`);
+      const checkins = await q(
+        `SELECT k.kind, k.at, k.lat, k.lng, k.outside_zone, k.device, k.crop_object_key IS NOT NULL AS has_photo, z.name AS zone
+           FROM attendance_checkins k JOIN attendance_employees e ON e.id = k.employee_id LEFT JOIN attendance_zones z ON z.id = k.zone_id WHERE e.user_id = $1 ORDER BY k.at`,
+      );
+      const facePhotos = await q(`SELECT p.created_at, p.consent_at, p.consent_version FROM attendance_photos p JOIN attendance_employees e ON e.id = p.employee_id WHERE e.user_id = $1 ORDER BY p.created_at`);
+      const absences = await q(
+        `SELECT r.type, r.from_at, r.to_at, r.reason, r.state, r.created_at FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE e.user_id = $1 ORDER BY r.created_at`,
+      );
       const trail = await c.query(
         `SELECT created_at, action, target FROM audit_log WHERE actor_id = $1 ORDER BY id LIMIT ${EXPORT_AUDIT_CAP + 1}`,
         [targetId],
@@ -178,6 +187,11 @@ export class PrivacyService {
         apiKeys: keys.map((k) => ({ name: k.name, prefix: k.prefix, scopes: k.scopes, createdAt: iso(k.created_at), lastUsedAt: iso(k.last_used_at), revokedAt: iso(k.revoked_at) })),
         // Only the host name of a webhook URL: the path of an endpoint often carries a secret token.
         webhookEndpoints: hooks.map((h) => ({ id: h.id, host: safeHost(h.url), events: h.events, createdAt: iso(h.created_at) })),
+        attendance: {
+          checkIns: checkins.map((k) => ({ kind: k.kind, at: iso(k.at), zone: k.zone, latitude: k.lat, longitude: k.lng, outsideZone: k.outside_zone, device: k.device, hasPhoto: k.has_photo })),
+          facePhotos: facePhotos.map((f) => ({ addedAt: iso(f.created_at), consentAt: iso(f.consent_at), consentVersion: f.consent_version })),
+          requests: absences.map((r) => ({ type: r.type, from: iso(r.from_at), to: iso(r.to_at), reason: r.reason, state: r.state, createdAt: iso(r.created_at) })),
+        },
         auditAsActor: trail.rows.slice(0, EXPORT_AUDIT_CAP).map((a) => ({ at: iso(a.created_at), action: a.action, target: a.target })),
         auditAsActorTruncated: trail.rows.length > EXPORT_AUDIT_CAP,
       };
@@ -203,6 +217,9 @@ export class PrivacyService {
       if (!t) throw new PrivacyError(404, 'user not found'); // RLS hides other organizations
       if (t.erased_at) return t;
       if (!this.deps.idp) throw new PrivacyError(503, 'identity provider admin access is not configured');
+      if (t.role === 'org_admin' && targetId !== actor.userId && !(await c.query('SELECT 1 FROM organizations WHERE owner_user_id = $1', [actor.userId])).rowCount) {
+        throw new PrivacyError(403, 'only the organization owner can erase another administrator');
+      }
       // The typed confirmation is the account's e-mail address, or its login for a person without one (migration 048).
       const expected = (t.email.trim() || t.login || '').toLowerCase();
       if (!expected || confirm.trim().toLowerCase() !== expected) {
@@ -259,7 +276,8 @@ export class PrivacyService {
       /* best effort: the stored grants are deleted below either way */
     }
     try {
-      await idp.eraseUser(sub, orgSlug);
+      // An account that is also used in another organisation stays: only its place in this one is erased.
+      if (!(await withTenant(this.pool, orgId, (c) => isSharedAccount(c, sub, orgId)))) await idp.eraseUser(sub, orgSlug);
     } catch (e) {
       await withTenant(this.pool, orgId, (c) => audit(c, orgId, actorId, 'privacy.erasure.failed', `${userId}:identity_provider`)).catch(() => undefined);
       throw mapIdp(e);
@@ -276,6 +294,15 @@ export class PrivacyService {
       await c.query('DELETE FROM user_profiles WHERE user_id = $1', [userId]); // title, phone, time zone (the picture went above)
       await c.query('DELETE FROM user_settings WHERE user_id = $1', [userId]); // "My settings"
       await c.query('DELETE FROM user_session_devices WHERE user_id = $1', [userId]); // "Where you're signed in"
+      // Attendance: the hours worked stay for the organization's records, without a name, a face, a position or a device.
+      await c.query('UPDATE attendance_employees SET active = false WHERE user_id = $1', [userId]);
+      await c.query(
+        `UPDATE attendance_checkins SET lat = NULL, lng = NULL, accuracy_m = NULL, distance_m = NULL, face_score = NULL, device = NULL, client_ip = NULL
+          WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)`,
+        [userId],
+      );
+      await c.query("UPDATE attendance_requests SET reason = '' WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
+      await c.query('DELETE FROM attendance_notices WHERE user_id = $1', [userId]);
       // The personal room stops being the person's: locked (nobody gets in through the old link) and left to retention.
       await c.query('UPDATE meetings SET personal_owner = NULL, locked = true WHERE personal_owner = $1', [userId]);
       const cal = await c.query('DELETE FROM calendar_connections WHERE user_id = $1', [userId]);
@@ -304,12 +331,19 @@ export class PrivacyService {
 
   /** Objects first, rows after: a row is dropped only once its objects are gone, so a failure can always be retried. */
   private async removeStored(orgId: string, userId: string): Promise<{ files: number; recordings: number }> {
-    const { files, recs, avatar } = await withTenant(this.pool, orgId, async (c) => ({
+    const { files, recs, avatar, faces, crops } = await withTenant(this.pool, orgId, async (c) => ({
       files: (await c.query<{ id: string; object_key: string }>('SELECT id, object_key FROM meeting_files WHERE uploader_id = $1', [userId])).rows,
       recs: (await c.query<{ id: string; object_key: string; staging_key: string }>('SELECT id, object_key, staging_key FROM recordings WHERE started_by = $1', [userId])).rows,
       avatar: (await c.query<{ avatar_object: string | null }>('SELECT avatar_object FROM user_profiles WHERE user_id = $1', [userId])).rows[0]?.avatar_object ?? null,
+      faces: (await c.query<{ id: string; object_key: string }>('SELECT p.id, p.object_key FROM attendance_photos p JOIN attendance_employees e ON e.id = p.employee_id WHERE e.user_id = $1', [userId])).rows,
+      crops: (
+        await c.query<{ id: string; object_key: string }>(
+          'SELECT k.id, k.crop_object_key AS object_key FROM attendance_checkins k JOIN attendance_employees e ON e.id = k.employee_id WHERE e.user_id = $1 AND k.crop_object_key IS NOT NULL',
+          [userId],
+        )
+      ).rows,
     }));
-    if ((files.length || recs.length || avatar) && !this.deps.objects) throw new PrivacyError(503, 'object storage is not configured');
+    if ((files.length || recs.length || avatar || faces.length || crops.length) && !this.deps.objects) throw new PrivacyError(503, 'object storage is not configured');
     const objects = this.deps.objects;
     const goneFiles: string[] = [];
     const goneRecs: string[] = [];
@@ -331,6 +365,23 @@ export class PrivacyService {
         failed = true;
       }
     }
+    // Reference photos and check-in photos (attendance) live in the file bucket too.
+    const goneOf = async (rows: Array<{ id: string; object_key: string }>): Promise<string[]> => {
+      const gone: string[] = [];
+      for (let i = 0; i < rows.length; i += 10) {
+        await Promise.all(
+          rows.slice(i, i + 10).map((r) =>
+            objects!.deleteFileObject(r.object_key).then(
+              () => void gone.push(r.id),
+              () => void (failed = true),
+            ),
+          ),
+        );
+      }
+      return gone;
+    };
+    const goneFaces = await goneOf(faces);
+    const goneCrops = await goneOf(crops);
     let avatarGone = false;
     if (avatar) {
       try {
@@ -343,6 +394,8 @@ export class PrivacyService {
     await withTenant(this.pool, orgId, async (c) => {
       if (avatarGone) await c.query('UPDATE user_profiles SET avatar_id = NULL, avatar_object = NULL, avatar_wrapped_key = NULL, avatar_mime = NULL WHERE user_id = $1', [userId]);
       if (goneFiles.length) await c.query('DELETE FROM meeting_files WHERE id = ANY($1::uuid[])', [goneFiles]);
+      if (goneFaces.length) await c.query('DELETE FROM attendance_photos WHERE id = ANY($1::uuid[])', [goneFaces]); // the face template goes with the row
+      if (goneCrops.length) await c.query('UPDATE attendance_checkins SET crop_object_key = NULL, crop_wrapped_key = NULL, crop_kek_id = NULL WHERE id = ANY($1::uuid[])', [goneCrops]);
       if (goneRecs.length) await c.query('DELETE FROM recordings WHERE id = ANY($1::uuid[])', [goneRecs]);
     });
     if (failed) throw new PrivacyError(502, 'object storage could not delete every file, try again');
