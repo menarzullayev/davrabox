@@ -23,7 +23,7 @@ export function OrgSwitcher({ lang, orgs }: { lang: Lang; orgs: readonly OrgMemb
       onChange={(e) => {
         if (e.target.value === current) return;
         setActiveOrg(e.target.value);
-        location.assign('/app');
+        location.assign('/');
       }}
       className="hm-org"
       data-testid="org-switcher"

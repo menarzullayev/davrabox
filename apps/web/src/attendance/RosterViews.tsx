@@ -151,7 +151,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
   const typeList = types.data?.items ?? [];
   return (
     <section aria-labelledby="ro-title" className="adm-stack" data-testid="roster-view">
-      <h3 id="ro-title">{t(lang, 'roTabRoster')}</h3>
+      <h3 id="ro-title" className="dx-sr-only">{t(lang, 'roTabRoster')}</h3>
       <ActionBar context="form" align="start">
         <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="roster-month" />
         <Select label={t(lang, 'roDepartment')} value={dept} onChange={(e) => setDept(e.target.value)} data-testid="roster-dept">

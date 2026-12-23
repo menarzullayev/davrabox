@@ -8,7 +8,7 @@ export const privacyRu: Record<keyof typeof privacyUz, string> = {
   privBackHome: 'На главную SamMeet',
   admPrivacy: 'Конфиденциальность',
   admPrivIntro:
-    'Выгрузка персональных данных файлом или безвозвратное удаление аккаунта. Те же действия есть в разделе «Пользователи».',
+    'Выгрузка персональных данных файлом или безвозвратное удаление аккаунта. Те же действия есть в разделе «HR → Сотрудники».',
   admPrivExport: 'Выгрузить данные',
   admPrivErase: 'Удалить',
   admPrivErased: 'Удалён',

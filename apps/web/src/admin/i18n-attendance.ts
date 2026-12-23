@@ -1,7 +1,6 @@
 // Admin console "Attendance" section (employee attendance, HR). Spread into the main dictionaries at the end of ../i18n.ts;
 // key parity with English and Russian is enforced by the Record types and by i18n.test.ts.
 export const attUz = {
-  admAttendance: 'Davomat',
   attLead: 'Xodimlar davomati: kim hisobga olinadi, ofis hududlari, ish jadvallari va yuz tekshiruvi sozlamalari.',
   attTabEmployees: 'Xodimlar',
   attTabZones: 'Hududlar',
@@ -79,9 +78,6 @@ export const attUz = {
   attRetentionDays: 'Davomat rasmlarini saqlash muddati, kun',
   attRetentionHint: 'Avtomatik muddat hali tanlanmagan: belgilamasangiz rasmlar siz o‘chirmaguningizcha saqlanadi.',
   attSaved: 'Saqlandi',
-  attTimesheetMonth: 'Oy',
-  attTimesheetFormat: 'Format',
-  attTimesheetDownload: 'Oylik tabelni yuklab olish',
   attTabKiosks: 'Kiosklar',
   attKiosksLead: 'Ofis kioski: planshet yoki kompyuter, xodimlar yuzi bilan o‘zini belgilaydi. Kiosk bitta hududga bog‘lanadi va faqat belgilash qila oladi.',
   attNoKiosks: 'Kiosk yo‘q.',
@@ -104,7 +100,6 @@ export const attUz = {
   attOfficeCidrs: 'Ofis tarmog‘i (har qatorda bitta, masalan 203.0.113.0/24)',
   attOfficeCidrsHint: 'Kompyuterdan belgilash faqat shu tarmoqlardan qabul qilinadi. Ro‘yxat bo‘sh bo‘lsa, kompyuterdan belgilab bo‘lmaydi.',
   attOfficeCidrsBad: 'Tarmoq noto‘g‘ri yozilgan. Namuna: 203.0.113.0/24 yoki 2001:db8::/32.',
-  attTimesheetPdf: 'PDF (.pdf)',
   attMapHint: 'Xaritani bosing yoki belgini sudrab ofis joyini belgilang. Doira — belgilash qabul qilinadigan hudud.',
   attMapLabel: 'Ofis hududi xaritasi',
   attZonesMapLabel: 'Barcha ofis hududlari xaritasi',

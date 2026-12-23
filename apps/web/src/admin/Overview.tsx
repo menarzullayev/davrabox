@@ -156,12 +156,12 @@ export function Overview() {
           <div className="ov-actions" data-testid="ov-actions">
             <h3 className="sub-title">{t(lang, 'admQuickActions')}</h3>
             <div className="ov-actions__row">
-              <ButtonLink href="/app/admin/users" variant="primary" icon={<IconPlus size={16} />} onClick={(e) => { sessionStorage.setItem(OPEN_INVITE, '1'); onLinkClick(e, '/app/admin/users'); }} data-testid="ov-invite">
+              <ButtonLink href="/hr/people" variant="primary" icon={<IconPlus size={16} />} onClick={(e) => { sessionStorage.setItem(OPEN_INVITE, '1'); onLinkClick(e, '/hr/people'); }} data-testid="ov-invite">
                 {t(lang, 'admInvite')}
               </ButtonLink>
-              <ButtonLink href="/app/admin/users" icon={<IconUsers size={16} />} onClick={(e) => onLinkClick(e, '/app/admin/users')}>{t(lang, 'admUsers')}</ButtonLink>
-              <ButtonLink href="/app/admin/settings" icon={<IconSettings size={16} />} onClick={(e) => onLinkClick(e, '/app/admin/settings')}>{t(lang, 'admSettings')}</ButtonLink>
-              <ButtonLink href="/app/admin/audit" icon={<IconShieldCheck size={16} />} onClick={(e) => onLinkClick(e, '/app/admin/audit')}>{t(lang, 'admAudit')}</ButtonLink>
+              <ButtonLink href="/hr/people" icon={<IconUsers size={16} />} onClick={(e) => onLinkClick(e, '/hr/people')}>{t(lang, 'admUsers')}</ButtonLink>
+              <ButtonLink href="/admin/settings" icon={<IconSettings size={16} />} onClick={(e) => onLinkClick(e, '/admin/settings')}>{t(lang, 'admSettings')}</ButtonLink>
+              <ButtonLink href="/admin/audit" icon={<IconShieldCheck size={16} />} onClick={(e) => onLinkClick(e, '/admin/audit')}>{t(lang, 'admAudit')}</ButtonLink>
             </div>
           </div>
         </>

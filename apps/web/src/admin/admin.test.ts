@@ -260,7 +260,7 @@ describe('return path', () => {
     expect(consumeReturnPath(s)).toBe('/admin');
     expect(consumeReturnPath(s)).toBeNull();
     rememberReturnPath('/app/settings/', s);
-    expect(consumeReturnPath(s)).toBe('/app/settings');
+    expect(consumeReturnPath(s)).toBe('/settings');
   });
   it('never returns a foreign stored path', () => {
     const s = store();

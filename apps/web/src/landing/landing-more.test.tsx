@@ -81,7 +81,7 @@ describe('pricing', () => {
     expect(trial.textContent).toMatch(/Up to 25 participants/);
     expect(trial.textContent).toMatch(/up to 60 minutes/);
     expect(trial.textContent).toMatch(/25 MB/);
-    expect(within(trial).getByRole('link', { name: 'Start free' }).getAttribute('href')).toBe('/app/signup');
+    expect(within(trial).getByRole('link', { name: 'Start free' }).getAttribute('href')).toBe('/signup');
     for (const p of plans.slice(1)) {
       const a = within(p).getByRole('link', { name: 'Contact us' });
       expect(a.getAttribute('href')).toMatch(/^mailto:sammeeet\.uz@gmail\.com\?subject=/);

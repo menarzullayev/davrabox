@@ -2,6 +2,7 @@ import { tx } from '../../home/text';
 import type { Lang } from '../../i18n';
 import { IconChevronRight } from '../../ui';
 import { ButtonLink } from '../../ui/ButtonLink';
+import { signedInHere } from '../session';
 import { JoinForm } from '../JoinForm';
 import { MeetingVignette } from './Vignettes';
 
@@ -11,6 +12,7 @@ export interface HeroProps {
 }
 
 export function Hero({ lang, navigate }: HeroProps) {
+  const signedIn = signedInHere();
   return (
     <section className="ln-hero" aria-labelledby="ln-hero-title">
       <div className="ln-hero__copy">
@@ -20,11 +22,11 @@ export function Hero({ lang, navigate }: HeroProps) {
         </h1>
         <p className="ln-hero__text">{tx(lang, 'lnHeroText')}</p>
         <div className="ln-hero__cta">
-          <ButtonLink href="/app/signup" variant="primary" size="lg" iconEnd={<IconChevronRight size={18} />}>
-            {tx(lang, 'lnStartFree')}
+          <ButtonLink href={signedIn ? '/' : '/signup'} variant="primary" size="lg" iconEnd={<IconChevronRight size={18} />}>
+            {tx(lang, signedIn ? 'lnOpenApp' : 'lnStartFree')}
           </ButtonLink>
         </div>
-        <p className="ln-hero__note">{tx(lang, 'lnHeroNote')}</p>
+        {signedIn ? null : <p className="ln-hero__note">{tx(lang, 'lnHeroNote')}</p>}
         <JoinForm lang={lang} navigate={navigate} testId="landing-join" id="join" />
       </div>
       <div className="ln-hero__art">

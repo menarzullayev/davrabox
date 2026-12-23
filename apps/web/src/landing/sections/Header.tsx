@@ -3,7 +3,7 @@ import { AppearanceControls } from '../../home/AppearanceControls';
 import type { Lang } from '../../i18n';
 import { LanguageMenu, Logo, type ThemeChoice } from '../../ui';
 import { ButtonLink } from '../../ui/ButtonLink';
-import { hasLiveSession } from '../session';
+import { signedInHere } from '../session';
 import { MegaMenu, MenuSheet } from './MegaMenu';
 
 export interface HeaderProps {
@@ -15,8 +15,8 @@ export interface HeaderProps {
 
 /** Shared header of the landing page and /help: mega-menu on wide screens, a menu sheet on narrow ones (decision 6). */
 export function Header({ lang, onLang, theme, onTheme }: HeaderProps) {
-  // Signed in (this tab): "Open app" instead of "Sign in / Start free" (decision 41), so /help or /privacy does not look like a sign-out.
-  const signedIn = hasLiveSession();
+  // Signed in (this browser): the way to the application, "/", instead of "Sign in / Start free" (decision 41), so /help or /privacy does not look like a sign-out.
+  const signedIn = signedInHere();
   return (
     <header className="ln-header">
       <div className="ln-header__in">
@@ -28,7 +28,7 @@ export function Header({ lang, onLang, theme, onTheme }: HeaderProps) {
         <LanguageMenu lang={lang} onLang={onLang} />
         <AppearanceControls lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
         {signedIn ? (
-          <ButtonLink href="/app" variant="primary" data-testid="open-app">
+          <ButtonLink href="/" variant="primary" data-testid="open-app">
             {tx(lang, 'lnOpenApp')}
           </ButtonLink>
         ) : (
@@ -36,7 +36,7 @@ export function Header({ lang, onLang, theme, onTheme }: HeaderProps) {
             <ButtonLink className="ln-signin" href="/app" variant="secondary">
               {tx(lang, 'lnSignIn')}
             </ButtonLink>
-            <ButtonLink href="/app/signup" variant="primary">
+            <ButtonLink href="/signup" variant="primary">
               {tx(lang, 'lnStartFree')}
             </ButtonLink>
           </>

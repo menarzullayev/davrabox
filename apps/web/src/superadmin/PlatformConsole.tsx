@@ -1,4 +1,4 @@
-// The platform console (/app/platform): the super admin (PLATFORM_OWNER_SUBS) opens organisations with their first
+// The platform console (/platform): the super admin (PLATFORM_OWNER_SUBS) opens organisations with their first
 // administrator, renames and suspends them (owner decision 2026-12-22, docs/adr/0008-account-model.md). Everybody else
 // signs up as a personal account; the API refuses this console to them, the app only hides the link.
 import { useEffect, useState, type FormEvent } from 'react';

@@ -105,13 +105,13 @@ describe('profile page', () => {
     const kcAction = vi.fn();
     mount(fakeApi(), { kcAction });
     fireEvent.click(await screen.findByTestId('pf-password-change'));
-    expect(kcAction).toHaveBeenLastCalledWith('UPDATE_PASSWORD', '/app/profile');
+    expect(kcAction).toHaveBeenLastCalledWith('UPDATE_PASSWORD', '/profile');
     fireEvent.click(screen.getByTestId('pf-totp-add'));
-    expect(kcAction).toHaveBeenLastCalledWith('CONFIGURE_TOTP', '/app/profile');
+    expect(kcAction).toHaveBeenLastCalledWith('CONFIGURE_TOTP', '/profile');
     fireEvent.click(screen.getByTestId('pf-passkey-add'));
-    expect(kcAction).toHaveBeenLastCalledWith('webauthn-register-passwordless', '/app/profile');
+    expect(kcAction).toHaveBeenLastCalledWith('webauthn-register-passwordless', '/profile');
     fireEvent.click(screen.getByRole('button', { name: 'Remove: Laptop' }));
-    expect(kcAction).toHaveBeenLastCalledWith('delete_credential:pk1', '/app/profile');
+    expect(kcAction).toHaveBeenLastCalledWith('delete_credential:pk1', '/profile');
   });
 
   it('lists sessions with this device first; ends another one; "end all" asks first', async () => {
@@ -135,7 +135,7 @@ describe('profile page', () => {
     const api = fakeApi({ unlink: vi.fn(async () => Promise.reject(new ApiError(409, '', 'last_sign_in'))) });
     mount(api, { link });
     fireEvent.click(await screen.findByTestId('pf-link-add-microsoft'));
-    expect(link).toHaveBeenCalledWith('microsoft', 's1', '/app/profile');
+    expect(link).toHaveBeenCalledWith('microsoft', 's1', '/profile');
     fireEvent.click(screen.getByTestId('pf-unlink-google'));
     expect(await screen.findByText('Set a password or a passkey first: this is your only way to sign in.')).toBeTruthy();
   });

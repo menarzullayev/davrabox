@@ -7,7 +7,7 @@ import { appErrorKey as errorKey } from './errors';
 import { consumeReturnPath, rememberReturnPath } from './admin/helpers';
 import { needsOrganization } from './admin/jwt';
 import { isActiveOrgAdmin, isActivePersonal } from './admin/helpers';
-import { currentUser, freshToken, manager, signIn, takeRefusedUrlState, takeReturnTo } from './auth';
+import { currentUser, freshToken, manager, rememberSignedIn, signIn, takeRefusedUrlState, takeReturnTo } from './auth';
 import { HostWait, JoinNotice } from './settings/JoinRules';
 import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
 import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
@@ -27,7 +27,8 @@ import { Waiting } from './home/Waiting';
 import { PreJoin } from './home/PreJoin';
 import { takeKeyFromLocation, storeKey } from './e2ee/keys';
 import { joinLinkAction, watchJoinLinks, type JoinLink } from './platform/join-links';
-import { legacyAdminRedirect, meetingPath, parseAppRoute } from './routes';
+import { isEntryPath, isLandingPath, meetingPath, parseAppRoute } from './routes';
+import { isInstalledApp } from './platform/capacitor';
 import { startPrefsSync, usePrefs } from './prefs';
 import { AppearanceControls } from './home/AppearanceControls';
 import { AppShell } from './shell/AppShell';
@@ -44,6 +45,18 @@ const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m
 const Call = lazy(() => import('./Call').then((m) => ({ default: m.Call })));
 // The platform console of the super admin: its own chunk, nobody else downloads it.
 const PlatformConsole = lazy(() => import('./superadmin/PlatformConsole').then((m) => ({ default: m.PlatformConsole })));
+
+/** Set while a silent sign-in started on "/" is away: when there is no session any more, the person gets the landing page back. */
+const FROM_ROOT = 'davra.fromRoot';
+function takeFromRoot(): boolean {
+  try {
+    const v = sessionStorage.getItem(FROM_ROOT) === '1';
+    sessionStorage.removeItem(FROM_ROOT);
+    return v;
+  } catch {
+    return false;
+  }
+}
 
 export function App() {
   // Whether this account is the platform administrator: every AppShell reads it to show the "Platform" link.
@@ -66,7 +79,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
       return false;
     }
   });
-  // A meeting link (?join=<code> or /app/m/<code>, e.g. from the desktop deep link) pre-fills the code field and survives the
+  // A meeting link (?join=<code> or /m/<code>, e.g. from the desktop deep link) pre-fills the code field and survives the
   // sign-in redirect through sessionStorage. Only well-formed codes are accepted.
   const [pendingCode, setPendingCode] = useState(() => {
     try {
@@ -110,10 +123,24 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
     currentUser({
       beforeSilent: () => {
         rememberReturnPath(location.pathname);
+        if (isLandingPath(location.pathname)) {
+          try {
+            sessionStorage.setItem(FROM_ROOT, '1');
+          } catch {
+            /* the sign-in page is shown instead of the landing page */
+          }
+        }
         return carryPasscode(LINK_PASSCODE);
       },
     })
       .then(async (u) => {
+        const fromRoot = takeFromRoot();
+        if (!u && !isInstalledApp() && (fromRoot || isLandingPath(location.pathname))) {
+          // Nobody asked to sign in: the site's own address shows the landing page to a browser whose session is over.
+          rememberSignedIn(false);
+          location.replace('/');
+          return;
+        }
         // A refused silent sign-in (no session at the identity provider) brings no user but still the state: the passcode
         // is opened then too, so the sign-in that follows carries it again instead of asking for it.
         const urlState = u ? u.url_state : takeRefusedUrlState();
@@ -121,20 +148,22 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           const carried = await takeCarriedPasscode(urlState);
           if (carried) setPendingPwd(carried);
         }
-        // The Keycloak redirect always lands on /app: go back to the page the person was headed to (admin or a section).
+        // The Keycloak redirect always lands on /app: go back to the page the person was headed to, else to "/", the home screen.
         const headed = u ? consumeReturnPath() : null;
-        if (headed) navigate(legacyAdminRedirect({ pathname: headed }) ?? headed, { replace: true });
+        if (headed) navigate(headed, { replace: true });
         // Back from an identity-provider page the profile opened (password, 2FA, passkey, account linking).
         const back = u ? takeReturnTo() : null;
         if (back) navigate(back, { replace: true });
+        if (u && isEntryPath(location.pathname)) navigate(`/${location.hash}`, { replace: true });
         setUser(u);
+        setLoading(false);
       })
       .catch(() => {
         // A failed return from the identity provider (expired or reused sign-in link, provider unreachable) is said, not swallowed.
         setUser(null);
         setAuthNotice('authSignInFailed');
-      })
-      .finally(() => setLoading(false));
+        setLoading(false);
+      });
     const onRenew = (u: User) => setUser(u);
     manager.events.addUserLoaded(onRenew);
     return () => manager.events.removeUserLoaded(onRenew);
@@ -435,10 +464,11 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           relay={{ value: relayMode, onChange: changeRelay }}
           current="admin"
           isAdmin={isAdmin}
+          hr={isAdmin}
           who={displayName(user.profile)}
           whoId={user.profile.sub}
           onSignOut={() => void manager.signoutRedirect()}
-          onNew={() => navigate('/app#new')}
+          onNew={() => navigate('/#new')}
         >
           <Suspense fallback={<main className="center">{t(lang, 'admLoading')}</main>}>
             <AdminApp lang={lang} langPicker={langPicker} user={user} onSignOut={() => void manager.signoutRedirect()} />
@@ -460,10 +490,11 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           relay={{ value: relayMode, onChange: changeRelay }}
           current="platform"
           isAdmin={isAdmin}
+          hr={isAdmin}
           who={displayName(user.profile)}
           whoId={user.profile.sub}
           onSignOut={() => void manager.signoutRedirect()}
-          onNew={() => navigate('/app#new')}
+          onNew={() => navigate('/#new')}
         >
           {platformQ.isPending ? (
             <LoadingScreen lang={lang} />

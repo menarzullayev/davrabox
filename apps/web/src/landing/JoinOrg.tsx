@@ -8,7 +8,7 @@ import { weakPassword } from './passwordRules';
 import { usePrefs } from './usePrefs';
 import './landing.css';
 
-// "/app/join-org#<token>": a person opens the link an organization administrator sent. Only the organization name and the
+// "/join-org#<token>": a person opens the link an organization administrator sent. Only the organization name and the
 // email of the invitation are shown; they choose a name and a password, and the account is created on submit (decisions 25-31).
 
 export interface PostResult {

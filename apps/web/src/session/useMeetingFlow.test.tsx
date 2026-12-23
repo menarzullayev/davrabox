@@ -28,32 +28,32 @@ describe('meeting addresses', () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.restoring).toBe(false));
     act(() => result.current.setJoined({ result: joinedResult, code: CODE }));
-    await waitFor(() => expect(location.pathname).toBe(`/app/m/${CODE}`));
+    await waitFor(() => expect(location.pathname).toBe(`/m/${CODE}`));
     act(() => result.current.setJoined({ result: joinedResult, code: CODE, media: { mic: true, cam: true } }));
-    await waitFor(() => expect(location.pathname).toBe(`/app/m/${CODE}/call`));
+    await waitFor(() => expect(location.pathname).toBe(`/m/${CODE}/call`));
     act(() => result.current.setJoined(null));
-    await waitFor(() => expect(location.pathname).toBe('/app'));
+    await waitFor(() => expect(location.pathname).toBe('/'));
   });
 
   it('the waiting room has its address', async () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.restoring).toBe(false));
     act(() => result.current.setWaiting({ code: CODE, requestId: 'r' }));
-    await waitFor(() => expect(location.pathname).toBe(`/app/m/${CODE}/wait`));
+    await waitFor(() => expect(location.pathname).toBe(`/m/${CODE}/wait`));
   });
 
   it('Back leaves pre-join but never a running call', async () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.restoring).toBe(false));
     act(() => result.current.setJoined({ result: joinedResult, code: CODE }));
-    await waitFor(() => expect(location.pathname).toBe(`/app/m/${CODE}`));
+    await waitFor(() => expect(location.pathname).toBe(`/m/${CODE}`));
     act(() => navigateAway());
     await waitFor(() => expect(result.current.joined).toBeNull());
 
     act(() => result.current.setJoined({ result: joinedResult, code: CODE, media: { mic: true, cam: true } }));
-    await waitFor(() => expect(location.pathname).toBe(`/app/m/${CODE}/call`));
+    await waitFor(() => expect(location.pathname).toBe(`/m/${CODE}/call`));
     act(() => navigateAway());
-    await waitFor(() => expect(location.pathname).toBe(`/app/m/${CODE}/call`));
+    await waitFor(() => expect(location.pathname).toBe(`/m/${CODE}/call`));
     expect(result.current.joined).not.toBeNull();
   });
 
@@ -69,7 +69,7 @@ describe('meeting addresses', () => {
     vi.spyOn(api, 'join').mockRejectedValue(Object.assign(new Error('x'), { status: 404 }));
     const again = setup();
     await waitFor(() => expect(again.result.current.err).not.toBeNull());
-    expect(location.pathname).toBe('/app');
+    expect(location.pathname).toBe('/');
   });
 });
 

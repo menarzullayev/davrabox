@@ -2,7 +2,6 @@
 import type { attUz } from './i18n-attendance';
 
 export const attRu: Record<keyof typeof attUz, string> = {
-  admAttendance: 'Посещаемость',
   attLead: 'Посещаемость сотрудников: кто учитывается, зоны офиса, графики работы и настройки проверки лица.',
   attTabEmployees: 'Сотрудники',
   attTabZones: 'Зоны',
@@ -80,9 +79,6 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attRetentionDays: 'Хранить фото отметок, дней',
   attRetentionHint: 'Автоматический срок пока не выбран: если не задать, фото хранятся, пока вы их не удалите.',
   attSaved: 'Сохранено',
-  attTimesheetMonth: 'Месяц',
-  attTimesheetFormat: 'Формат',
-  attTimesheetDownload: 'Скачать табель',
   attTabKiosks: 'Киоски',
   attKiosksLead: 'Офисный киоск: планшет или компьютер, где сотрудники отмечаются по лицу. Киоск привязан к одной зоне и умеет только отмечать.',
   attNoKiosks: 'Киосков нет.',
@@ -105,7 +101,6 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attOfficeCidrs: 'Сети офиса (по одной в строке, например 203.0.113.0/24)',
   attOfficeCidrsHint: 'Отметка с компьютера принимается только из этих сетей. Если список пуст, отметиться с компьютера нельзя.',
   attOfficeCidrsBad: 'Сеть записана неверно. Примеры: 203.0.113.0/24 или 2001:db8::/32.',
-  attTimesheetPdf: 'PDF (.pdf)',
   attMapHint: 'Нажмите на карту или перетащите метку, чтобы отметить офис. Круг — зона, где принимается отметка.',
   attMapLabel: 'Карта офисной зоны',
   attZonesMapLabel: 'Карта всех офисных зон',

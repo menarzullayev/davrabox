@@ -42,7 +42,9 @@ const VARIANTS = FULL
     ]
   : [{ lang: 'uz', theme: 'light' }, { lang: 'ru', theme: 'dark' }];
 
-const ADMIN = ['overview', 'users', 'departments', 'attendance', 'settings', 'settings/security', 'settings/recording', 'audit', 'integrations', 'encryption'];
+/** Every section of the HR side panel (apps/web/src/attendance/HrPage.tsx). */
+const HR = ['checkin', 'history', 'requests', 'schedule', 'today', 'team', 'timesheet', 'roster', 'people', 'departments', 'settings', 'shifts'];
+const ADMIN = ['overview', 'settings', 'settings/security', 'settings/recording', 'audit', 'integrations', 'encryption'];
 const HOME = ['few', 'many', 'long', 'empty', 'error', 'passcode', 'onboard', 'trial', 'expired'];
 /** Screens: a lab address, and optionally the tabs to click through on it (each tab is checked). */
 const SCREENS = [
@@ -57,14 +59,15 @@ const SCREENS = [
   { name: 'call-share', path: '/lab/call?n=6&share=1&ui=0' },
   { name: 'call-chat', path: '/lab/call?n=6&panel=chat&ui=0' },
   { name: 'call-people', path: '/lab/call?n=12&panel=people&role=host&requests=2&ui=0' },
-  ...ADMIN.map((s) => ({ name: `admin-${s.replace('/', '-')}`, path: `/lab/admin?shell=1#${s}`, tabs: s === 'attendance' })),
+  ...ADMIN.map((s) => ({ name: `admin-${s.replace('/', '-')}`, path: `/lab/admin?shell=1#${s}` })),
+  ...HR.map((s) => ({ name: `hr-${s}`, path: `/lab/hr?view=hr&role=all&section=${s}`, tabs: s === 'settings' })),
   // Dialogs: opened by clicks (Playwright selectors, in order); each open dialog or sheet must fit the screen.
-  { name: 'dlg-zone', path: '/lab/admin?shell=1#attendance', click: ['role=tab >> nth=1', '[data-testid=att-zone-add]'] },
-  { name: 'dlg-add-user', path: '/lab/admin?shell=1#users', click: ['[data-testid=add-user]', 'role=menuitem >> nth=0'] },
+  { name: 'dlg-zone', path: '/lab/hr?view=hr&role=admin&section=settings', click: ['role=tab >> nth=1', '[data-testid=att-zone-add]'] },
+  { name: 'dlg-add-user', path: '/lab/hr?view=hr&role=admin&section=people', click: ['[data-testid=add-user]', 'role=menuitem >> nth=0'] },
   { name: 'dlg-more', path: '/lab/home?screen=home&state=few', click: ['[data-testid=tab-more]'], phoneOnly: true },
+  { name: 'dlg-account', path: '/lab/home?screen=home&state=few', click: ['[data-testid=account-menu]'] },
   { name: 'dlg-new-meeting', path: '/lab/home?screen=home&state=few', click: ['[data-testid=new-meeting]'] },
-  { name: 'hr', path: '/lab/hr?view=hr&role=all', tabs: true },
-  { name: 'hr-employee', path: '/lab/hr?view=hr&role=employee', tabs: true },
+  { name: 'hr-employee', path: '/lab/hr?view=hr&role=employee' },
   { name: 'hr-empty', path: '/lab/hr?view=hr&role=all&empty=1' },
   { name: 'gate', path: '/lab/hr?view=gate' },
   { name: 'gate-out', path: '/lab/hr?view=gate&prompt=out' },

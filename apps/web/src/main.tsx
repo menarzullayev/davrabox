@@ -5,7 +5,9 @@ import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadLang } from './i18n';
 import { getPrefs } from './prefs/store';
-import { isHelpPath, isJoinOrgPath, isKioskPath, isKnownPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyAdminRedirect, legacyJoinRedirect } from './routes';
+import { canonicalPath, isHelpPath, isJoinOrgPath, isKioskPath, isKnownPath, isLandingPath, isPrivacyPath, isSignupPath, isTermsPath, legacyAdminRedirect, legacyJoinRedirect, rootIsApp } from './routes';
+import { signedInHere } from './landing/session';
+import { isInstalledApp } from './platform/capacitor';
 import '@davrabox/design-tokens/tokens.css';
 import './fonts.css';
 import './styles.css';
@@ -47,10 +49,14 @@ const isAdminLab = AdminLab !== null && location.pathname.replace(/\/+$/, '') ==
 const HrLab = import.meta.env.DEV || import.meta.env.VITE_HOME_LAB === '1' ? lazy(() => import('./attendance/AttendanceLab')) : null;
 const isHrLab = HrLab !== null && location.pathname.replace(/\/+$/, '') === '/lab/hr';
 
-// "/" is the landing page and "/app/signup" the trial sign-up, both lazy chunks that cost the application nothing; every
-// other path (/app, /admin) is the application. Old meeting links (/j/<code>, /?join=<code>, /?code=<code>) are sent to /app.
+// "/" is the application for a signed-in browser and the landing page for everybody else; "/signup" is the sign-up. The public
+// pages are lazy chunks that cost the application nothing; every other path (/meetings, /hr, /admin) is the application. Old meeting links (/j/<code>, /?join=<code>, /?code=<code>) are sent to /app.
 const legacy = legacyJoinRedirect(location) ?? legacyAdminRedirect(location); // old meeting links and the old /admin console address
 if (legacy) location.replace(legacy);
+// An old "/app/..." address becomes today's one before anything reads it.
+else if (isKnownPath(location.pathname) && canonicalPath(location.pathname) !== location.pathname.replace(/(.)\/+$/, '$1') && !/^\/j\//.test(location.pathname)) {
+  history.replaceState(history.state, '', canonicalPath(location.pathname) + location.search + location.hash);
+}
 // The application (call SDK, admin, OIDC) is a chunk of its own, so a visitor of the landing page does not download it.
 const App = lazy(() => import('./AppWithData'));
 const Landing = lazy(() => import('./landing/Landing'));
@@ -65,7 +71,7 @@ const KioskPage = lazy(() => import('./kiosk/KioskPage'));
 const isKiosk = isKioskPath(location.pathname);
 const isHelp = isHelpPath(location.pathname);
 const legalKind = isPrivacyPath(location.pathname) ? 'privacy' : isTermsPath(location.pathname) ? 'terms' : null;
-const isLanding = !legacy && isLandingPath(location.pathname);
+const isLanding = !legacy && isLandingPath(location.pathname) && !rootIsApp(location, signedInHere() || isInstalledApp());
 const isSignup = isSignupPath(location.pathname);
 const isJoinOrg = isJoinOrgPath(location.pathname);
 const isUnknown = !legacy && !isKnownPath(location.pathname);

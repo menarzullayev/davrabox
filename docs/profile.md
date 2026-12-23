@@ -1,4 +1,4 @@
-# Profile page (`/app/profile`)
+# Profile page (`/profile`)
 
 Owner decisions of 2026-11-27 (`davrabox-builds/decisions/2026-11-27-profile-vs-zoom.md`, decisions 1-3, 5, 6).
 

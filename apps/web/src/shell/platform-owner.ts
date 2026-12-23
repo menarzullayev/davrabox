@@ -4,4 +4,4 @@ import { createContext } from 'react';
 
 export const PlatformOwner = createContext(false);
 
-export const PLATFORM_PATH = '/app/platform';
+export const PLATFORM_PATH = '/platform';

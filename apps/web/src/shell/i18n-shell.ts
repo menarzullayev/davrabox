@@ -4,6 +4,9 @@
 export const shellUz = {
   shNav: 'Asosiy menyu',
   shHome: 'Bosh sahifa',
+  shHr: 'HR va davomat',
+  shGroupOrg: 'Tashkilot',
+  shAccount: 'Hisob menyusi',
   shOrg: 'Tashkilot',
   shMeetings: 'Uchrashuvlar',
   shLibrary: 'Kutubxona',

@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { t, type Key, type Lang } from '../i18n';
 import { dateText } from '../profile/display';
-import { LoadingState, Alert, Tabs } from '../ui';
+import { hrPath, parseAppRoute } from '../routes';
+import { useShellSlot } from '../shell/AppShell';
+import { navigate, useLocationPath } from '../shell/nav';
+import { Alert, Button, IconActivity, IconCalendar, IconCamera, IconCheckCircle, IconClock, IconLayoutGrid, IconLayoutRing, IconRefresh, IconSend, IconSettings, IconUsers, LoadingState, Select, type IconComponent } from '../ui';
+import type { AdminClient } from '../admin/client';
 import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
 import type { HrAccess, HrClient, Notice } from './hrApi';
@@ -10,12 +15,42 @@ import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrVie
 import { TimesheetView } from './TimesheetView';
 import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 
-type Tab = 'checkin' | 'history' | 'requests' | 'schedule' | 'team' | 'roster' | 'timesheet' | 'setup' | 'dashboard';
-const LABEL: Record<Tab, Key> = { checkin: 'hrTabCheckin', history: 'hrTabHistory', requests: 'hrTabRequests', schedule: 'roTabSchedule', team: 'hrTabTeam', roster: 'roTabRoster', timesheet: 'hrTabTimesheet', setup: 'roTabSetup', dashboard: 'hrTabDashboard' };
+// Employees, departments and the attendance settings are the administrator's screens: their own chunk, nobody else downloads it.
+const HrAdmin = lazy(() => import('../admin/HrAdmin').then((m) => ({ default: m.HrAdmin })));
 
-/** The tabs a person gets: employees check in and see their own days and requests; managers decide; administrators see today. */
-export function tabsFor(a: HrAccess): Tab[] {
-  return [...(a.isEmployee ? (['checkin', 'history', 'requests', 'schedule'] as const) : []), ...(a.isManager || a.isAdmin ? (['team', 'roster'] as const) : []), ...(a.isAdmin ? (['timesheet', 'setup', 'dashboard'] as const) : [])];
+export type HrSection = 'checkin' | 'history' | 'requests' | 'schedule' | 'today' | 'team' | 'timesheet' | 'roster' | 'people' | 'departments' | 'settings' | 'shifts';
+const ITEM: Record<HrSection, { label: Key; icon: IconComponent }> = {
+  checkin: { label: 'hrTabCheckin', icon: IconCamera },
+  history: { label: 'hrTabHistory', icon: IconClock },
+  requests: { label: 'hrTabRequests', icon: IconSend },
+  schedule: { label: 'roTabSchedule', icon: IconCalendar },
+  today: { label: 'hrTabDashboard', icon: IconActivity },
+  team: { label: 'hrTabTeam', icon: IconCheckCircle },
+  timesheet: { label: 'hrTabTimesheet', icon: IconLayoutGrid },
+  roster: { label: 'roTabRoster', icon: IconCalendar },
+  people: { label: 'admUsers', icon: IconUsers },
+  departments: { label: 'admDepartments', icon: IconLayoutRing },
+  settings: { label: 'hrTabSettings', icon: IconSettings },
+  shifts: { label: 'roTabSetup', icon: IconRefresh },
+};
+interface Group {
+  label: Key;
+  items: HrSection[];
+}
+
+/**
+ * The side panel a person gets in HR: employees check in and see their own days and requests; managers see today, decide on
+ * requests and plan shifts; administrators also have the timesheet, the employees and the settings.
+ */
+export function groupsFor(a: HrAccess): Group[] {
+  const lead = a.isManager || a.isAdmin;
+  const groups: Group[] = [
+    { label: 'hrGroupMine', items: a.isEmployee ? ['checkin', 'history', 'requests', 'schedule'] : [] },
+    { label: 'hrGroupTeam', items: [...(lead ? (['today', 'team'] as const) : []), ...(a.isAdmin ? (['timesheet'] as const) : []), ...(lead ? (['roster'] as const) : [])] },
+    { label: 'hrGroupStaff', items: a.isAdmin ? ['people', 'departments'] : [] },
+    { label: 'hrGroupSetup', items: a.isAdmin ? ['settings', 'shifts'] : [] },
+  ];
+  return groups.filter((g) => g.items.length > 0);
 }
 
 /** Unclosed-day reminders: shown until the person dismisses them. */
@@ -43,36 +78,121 @@ function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
   );
 }
 
-/** The HR (attendance) tab of the app: /app/attendance. `access` comes from the API (the database's role), never from the token. */
-export function HrPage({ lang, access, hr, checkin }: { lang: Lang; access: HrAccess | null; hr: HrClient; checkin: CheckinClient }) {
-  const tabs = access ? tabsFor(access) : [];
-  const [tab, setTab] = useState<Tab | null>(null);
-  const current = tab && tabs.includes(tab) ? tab : tabs[0];
-  const panel = (id: Tab) =>
-    id === 'checkin' ? <CheckInPanel client={checkin} lang={lang} /> : id === 'history' ? <HistoryView client={hr} lang={lang} /> : id === 'requests' ? <RequestsView client={hr} lang={lang} /> : id === 'schedule' ? (
-      <div className="adm-stack">
-        <MyRoster client={hr} lang={lang} />
-        <SwapsView client={hr} lang={lang} />
-      </div>
-    ) : id === 'timesheet' ? <TimesheetView client={hr} lang={lang} /> : id === 'roster' ? <RosterView client={hr} lang={lang} isAdmin={access?.isAdmin === true} /> : id === 'setup' ? <RosterSetup client={hr} lang={lang} /> : id === 'team' ? (
-      <div className="adm-stack">
-        <ApprovalsView client={hr} lang={lang} />
-        <SwapApprovals client={hr} lang={lang} />
-        <TeamBalancesView client={hr} lang={lang} />
-        {access?.isManager && <TodayOverview client={hr} lang={lang} />}
-      </div>
-    ) : <TodayOverview client={hr} lang={lang} />;
+/** The list of HR sections: in the shell's side panel (wide screens), else above the content. */
+function HrNav({ lang, groups, current, pick }: { lang: Lang; groups: Group[]; current: HrSection; pick: (s: HrSection) => void }) {
   return (
-    <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="attendance-page">
-      <h1 className="sec-title">{t(lang, 'hrTitle')}</h1>
+    <nav aria-label={t(lang, 'hrSections')} className="adm-nav">
+      {groups.map((g) => (
+        <div className="adm-nav__group" key={g.label}>
+          <p className="adm-nav__title" id={`hr-g-${g.label}`}>
+            {t(lang, g.label)}
+          </p>
+          <ul aria-labelledby={`hr-g-${g.label}`}>
+            {g.items.map((id) => {
+              const { icon: Icon, label } = ITEM[id];
+              return (
+                <li key={id}>
+                  <Button type="button" variant="ghost" aria-current={current === id ? 'page' : undefined} data-active={current === id ? '' : undefined} data-testid={`hr-nav-${id}`} onClick={() => pick(id)}>
+                    <Icon size={18} />
+                    <span>{t(lang, label)}</span>
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * HR: /hr and /hr/<section>, a part of the site with its own side panel (owner decision 2026-12-23): attendance, the timesheet
+ * and the employees. `access` comes from the API (the database's role), never from the token.
+ */
+export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { lang: Lang; access: HrAccess | null; hr: HrClient; checkin: CheckinClient; me?: string; adminClient?: AdminClient; start?: { section: string; tab: string } }) {
+  const shell = useShellSlot();
+  const loc = useLocationPath();
+  const groups = access ? groupsFor(access) : [];
+  const all = groups.flatMap((g) => g.items);
+  // The address names the section; outside the app's own address (labs, tests) the choice is kept here.
+  const route = parseAppRoute(loc.path);
+  const [local, setLocal] = useState(start ?? { section: '', tab: '' });
+  const wanted = route.kind === 'hr' ? route : local;
+  const current = all.find((s) => s === wanted.section) ?? all[0];
+  const go = (section: HrSection, tab = '', replace = false) => {
+    if (route.kind === 'hr') navigate(hrPath(section, tab), { replace });
+    else setLocal({ section, tab });
+  };
+  const panel = (id: HrSection) => {
+    switch (id) {
+      case 'checkin':
+        return <CheckInPanel client={checkin} lang={lang} />;
+      case 'history':
+        return <HistoryView client={hr} lang={lang} />;
+      case 'requests':
+        return <RequestsView client={hr} lang={lang} />;
+      case 'schedule':
+        return (
+          <div className="adm-stack">
+            <MyRoster client={hr} lang={lang} />
+            <SwapsView client={hr} lang={lang} />
+          </div>
+        );
+      case 'today':
+        return <TodayOverview client={hr} lang={lang} />;
+      case 'team':
+        return (
+          <div className="adm-stack">
+            <ApprovalsView client={hr} lang={lang} />
+            <SwapApprovals client={hr} lang={lang} />
+            <TeamBalancesView client={hr} lang={lang} />
+          </div>
+        );
+      case 'timesheet':
+        return <TimesheetView client={hr} lang={lang} />;
+      case 'roster':
+        return <RosterView client={hr} lang={lang} isAdmin={access?.isAdmin === true} />;
+      case 'shifts':
+        return <RosterSetup client={hr} lang={lang} />;
+      default:
+        return (
+          <Suspense fallback={<LoadingState label={t(lang, 'hrLoading')} />}>
+            <HrAdmin lang={lang} section={id} tab={wanted.tab} onTab={(tab) => go('settings', tab, true)} me={me} client={adminClient} />
+          </Suspense>
+        );
+    }
+  };
+  const nav = current ? <HrNav lang={lang} groups={groups} current={current} pick={(s) => go(s)} /> : null;
+  return (
+    <main id="hm-main" className="home hm-main hr-page" tabIndex={-1} data-testid="attendance-page">
       {access === null ? (
         <LoadingState label={t(lang, 'hrLoading')} />
       ) : !current ? (
-        <p className="muted">{t(lang, 'hrNoAccess')}</p>
+        <>
+          <h1 className="sec-title">{t(lang, 'shHr')}</h1>
+          <p className="muted">{t(lang, 'hrNoAccess')}</p>
+        </>
       ) : (
         <>
+          {shell.inShell ? (shell.adminNav ? createPortal(nav, shell.adminNav) : null) : nav}
+          <div className="adm-picker" data-testid="hr-section-picker">
+            <Select label={t(lang, 'hrSections')} value={current} onChange={(e) => go(e.target.value as HrSection)}>
+              {groups.map((g) => (
+                <optgroup key={g.label} label={t(lang, g.label)}>
+                  {g.items.map((s) => (
+                    <option key={s} value={s}>
+                      {t(lang, ITEM[s].label)}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </Select>
+          </div>
+          {/* The administrator's screens bring their own heading and buttons. */}
+          <h1 className={current === 'people' || current === 'departments' || current === 'settings' ? 'dx-sr-only' : 'sec-title hr-page__title'}>{t(lang, ITEM[current].label)}</h1>
           {access.isEmployee && <Notices client={hr} lang={lang} />}
-          <Tabs label={t(lang, 'hrSections')} value={current} onChange={(id) => setTab(id as Tab)} tabs={tabs.map((id) => ({ id, label: t(lang, LABEL[id]), panel: current === id ? panel(id) : null }))} />
+          <div key={current}>{panel(current)}</div>
         </>
       )}
     </main>

@@ -72,7 +72,7 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
   const days = h.data?.days.slice().reverse() ?? [];
   return (
     <section aria-labelledby="hr-hist" className="adm-stack hr-view">
-      <h3 id="hr-hist">{t(lang, 'hrTabHistory')}</h3>
+      <h3 id="hr-hist" className="dx-sr-only">{t(lang, 'hrTabHistory')}</h3>
       <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
       <Loading lang={lang} failed={h.failed} ready={h.data !== null} />
       {days.length > 0 && <MonthSummary days={days} lang={lang} />}
@@ -303,27 +303,50 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
 
 const COUNTS: Array<[keyof Counts, Key]> = [['expected', 'hrExpected'], ['present', 'hrPresent'], ['late', 'hrLate'], ['absent', 'hrAbsent'], ['onAbsence', 'hrOnAbsence'], ['remote', 'hrRemote'], ['unclosed', 'hrUnclosed']];
 
+/** How many of today's expected people have checked in: a ring with the share, and the numbers as text. */
+function ArrivedRing({ arrived, expected, lang }: { arrived: number; expected: number; lang: Lang }) {
+  // People without a schedule may check in too, so the share is capped.
+  const share = expected > 0 ? Math.min(100, Math.round((arrived / expected) * 100)) : 0;
+  return (
+    <div className="hr-ring" data-testid="hr-ring">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle className="hr-ring__track" cx="60" cy="60" r="50" />
+        {share > 0 ? <circle className="hr-ring__value" cx="60" cy="60" r="50" pathLength="100" strokeDasharray={`${share} 100`} transform="rotate(-90 60 60)" /> : null}
+      </svg>
+      <p className="hr-ring__text">
+        <strong>{share}%</strong>
+        <span>{t(lang, 'hrArrived')}</span>
+        <span className="muted">{fill(t(lang, 'hrArrivedOf'), { n: arrived, m: expected })}</span>
+      </p>
+    </div>
+  );
+}
+
 /** Today's counts and lists for the departments the person may see. */
 export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }) {
   const today = useLoad(() => client.today(), [client]);
   const v = today.data;
   return (
     <section aria-labelledby="hr-today" className="adm-stack hr-view">
-      <h3 id="hr-today">{t(lang, 'hrToday')}{v ? `, ${day(v.date, lang)}` : ''}</h3>
-      <ActionBar context="header" align="start">
-        <Button variant="secondary" onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
-      </ActionBar>
+      <div className="hr-head">
+        <h2 id="hr-today">{t(lang, 'hrToday')}{v ? `, ${day(v.date, lang)}` : ''}</h2>
+        <Button variant="secondary" size="sm" onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
+      </div>
       <Loading lang={lang} failed={today.failed} ready={v !== null} />
       {v && (
         <>
-          <dl className="hr-stats" data-testid="hr-totals">
-            {COUNTS.map(([k, label]) => (
-              <div key={k}>
-                <dt>{t(lang, label)}</dt>
-                <dd>{v.totals[k]}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="hr-today">
+            <ArrivedRing arrived={v.totals.present} expected={v.totals.expected} lang={lang} />
+            <dl className="hr-stats" data-testid="hr-totals">
+              {/* The number expected stands in the ring already. */}
+              {COUNTS.filter(([k]) => k !== 'expected').map(([k, label]) => (
+                <div key={k}>
+                  <dt>{t(lang, label)}</dt>
+                  <dd>{v.totals[k]}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
           <TodayPeople v={v} lang={lang} />
           <h4>{t(lang, 'hrByDepartment')}</h4>
           <ul className="hr-list">

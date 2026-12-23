@@ -8,7 +8,7 @@ export const privacyEn: Record<keyof typeof privacyUz, string> = {
   privBackHome: 'SamMeet home',
   admPrivacy: 'Privacy',
   admPrivIntro:
-    'Download a person’s data as a file, or erase their account for good. The same actions are in Users.',
+    'Download a person’s data as a file, or erase their account for good. The same actions are in HR → Employees.',
   admPrivExport: 'Export data',
   admPrivErase: 'Erase',
   admPrivErased: 'Erased',

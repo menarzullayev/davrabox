@@ -2,6 +2,7 @@ import { ApiError } from '../api';
 import type { Key } from '../i18n';
 import type { AuditFilters, Page } from './client';
 import { dateText } from '../ui/dates';
+import { canonicalPath, parseAppRoute } from '../routes';
 
 /** Replaces `{name}`-style placeholders; unknown placeholders stay untouched. */
 export function fmt(template: string, values: Record<string, string | number>): string {
@@ -165,18 +166,19 @@ export function createFlowReducer(state: CreateFlow, action: CreateFlowAction): 
 const RETURN_KEY = 'postLoginPath';
 
 export function isAdminPath(pathname: string): boolean {
-  return pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/app/admin' || pathname.startsWith('/app/admin/');
+  return parseAppRoute(pathname).kind === 'admin';
 }
 
 /** The pages a sign-in may come back to (a fixed list, so the stored value can never send anyone elsewhere). */
-const RETURN_PATHS = ['/admin', '/app/meetings', '/app/recordings', '/app/whiteboards', '/app/settings', '/app/devices', '/app/profile', '/app/appearance'];
+const RETURN_PATHS = ['/admin', '/hr', '/platform', '/meetings', '/recordings', '/whiteboards', '/settings', '/devices', '/profile', '/appearance'];
 
 /**
  * Remembers where the person was headed across the Keycloak redirect (which always returns to /app): the admin console or
- * one of the application's sections, so a shared link such as /app/settings opens that page after signing in.
+ * one of the application's sections, so a shared link such as /settings opens that page after signing in.
  */
 export function rememberReturnPath(pathname: string, store: Pick<Storage, 'setItem'> = sessionStorage): void {
-  const p = isAdminPath(pathname) ? '/admin' : pathname.replace(/\/+$/, '');
+  const kind = parseAppRoute(pathname).kind;
+  const p = kind === 'admin' ? '/admin' : kind === 'hr' ? '/hr' : canonicalPath(pathname);
   if (!RETURN_PATHS.includes(p)) return;
   try {
     store.setItem(RETURN_KEY, p);

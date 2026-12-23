@@ -45,6 +45,7 @@
   .sh-nav { display: grid; gap: var(--space-2); }
   .sh-new.dx-btn { justify-content: flex-start; width: 100%; min-height: 2.5rem; padding-inline: var(--space-3); }
   .sh-list--foot { padding-top: var(--space-2); border-top: var(--border-w) solid var(--border); }
+  .sh-group { margin: var(--space-2) var(--space-3) 0; padding-top: var(--space-3); border-top: var(--border-w) solid var(--border); color: var(--text-subtle); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-semibold); }
   .sh-link {
     display: flex;
     align-items: center;
@@ -71,13 +72,21 @@
   /* The admin console's section list sits under "Admin" (its own .adm-nav, rendered here through a portal). */
   /* In the console the panel is its section list: a back link, a small title, then the sections as plain rows
      (no card of their own inside the panel, one line each). */
-  .sh[data-section='admin'] { --sh-panel-w: 15rem; }
+  .sh[data-console] { --sh-panel-w: 15rem; }
   .sh-back { min-height: 2.5rem; }
   @media (pointer: coarse) { .sh-back { min-height: var(--target-coarse); } }
   .sh-panel__title { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 var(--space-2); padding: var(--space-3) var(--space-3) 0; border-top: var(--border-w) solid var(--border); color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); font-weight: var(--weight-semibold); }
-  .sh-admin-slot .adm-nav { position: static; inset: auto; width: auto; padding: 0; border: 0; background: none; box-shadow: none; }
-  .sh-admin-slot .adm-nav ul { position: static; display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .sh-admin-slot .adm-nav .dx-btn { justify-content: flex-start; width: 100%; min-height: 2.5rem; padding-inline: var(--space-3); border-radius: var(--radius-lg); font-size: var(--text-sm); white-space: nowrap; }
+  /* The section list of HR and of the admin console (rendered by them, styled here: everybody who opens HR needs it). */
+  .adm-nav ul { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
+  .adm-nav__group + .adm-nav__group { margin-top: var(--space-3); }
+  .adm-nav__title { margin: 0 var(--space-3) var(--space-1); color: var(--text-subtle); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-semibold); }
+  .sh-admin-slot .adm-nav .dx-btn { justify-content: flex-start; width: 100%; min-height: 2.25rem; padding-inline: var(--space-3); border-radius: var(--radius-lg); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; }
+  .sh-admin-slot .adm-nav .dx-btn[data-active] { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
+  @media (pointer: coarse) { .sh-admin-slot .adm-nav .dx-btn { min-height: var(--target-coarse); } }
+  .sh[data-console] .sh-panel { scrollbar-width: thin; }
+  /* Phones: the sections are one "Section" picker (a bottom sheet) instead of the panel. */
+  .adm-picker { display: none; }
+  @media (max-width: 639px) { .adm-picker { display: block; margin-bottom: var(--space-4); } }
   .sh-admin-slot .adm-nav .dx-btn__label { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   .sh-admin-slot .adm-nav .dx-btn__label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .sh .adm--embedded { min-height: 0; padding: var(--space-8) 0 var(--space-10); }
@@ -85,12 +94,13 @@
 
   /* Mid widths: an icon rail, the names become tooltips (title) and stay for screen readers. */
   @media (max-width: 1279px) {
-    .sh:not([data-section='admin']) { --sh-panel-w: 4.25rem; }
-    .sh:not([data-section='admin']) .sh-body { gap: var(--space-5); }
+    .sh:not([data-console]) { --sh-panel-w: 4.25rem; }
+    .sh:not([data-console]) .sh-body { gap: var(--space-5); }
+    .sh:not([data-console]) .sh-group { padding: 0; margin: 0; height: 0; overflow: hidden; }
     /* Only the side panel becomes a rail: the phone "More" sheet keeps its names (they were hidden there too). */
-    .sh:not([data-section='admin']) .sh-panel .sh-link { justify-content: center; padding: 0; }
-    .sh:not([data-section='admin']) .sh-panel .sh-new.dx-btn { justify-content: center; padding: 0; }
-    .sh:not([data-section='admin']) .sh-panel .sh-link__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .sh:not([data-console]) .sh-panel .sh-link { justify-content: center; padding: 0; }
+    .sh:not([data-console]) .sh-panel .sh-new.dx-btn { justify-content: center; padding: 0; }
+    .sh:not([data-console]) .sh-panel .sh-link__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
 
   /* Phones: no panel (the tab bar takes over; the admin console picks its section from .adm-picker). */

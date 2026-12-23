@@ -39,7 +39,7 @@ function fakeApi(over: Partial<HomeApi> = {}): HomeApi {
 const wrap = (ui: React.ReactNode) => render(<ToastProvider dismissLabel="Dismiss" regionLabel="Notifications">{ui}</ToastProvider>);
 
 describe('navigation paths', () => {
-  it('maps every section to /app paths and back; unknown paths are home', () => {
+  it('maps every section to its path and back; unknown paths are home', () => {
     for (const s of SECTIONS) expect(sectionFromPath(pathFor(s))).toBe(s);
     expect(sectionFromPath('/app/')).toBe('home');
     expect(sectionFromPath('/app/nope')).toBe('home');
@@ -47,11 +47,11 @@ describe('navigation paths', () => {
   });
   it('a plain click navigates in place; a modified click keeps the browser behaviour', () => {
     const prevent = vi.fn();
-    onLinkClick({ button: 0, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: prevent }, '/app/meetings');
+    onLinkClick({ button: 0, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: prevent }, '/meetings');
     expect(prevent).not.toHaveBeenCalled();
-    onLinkClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: prevent }, '/app/meetings');
+    onLinkClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: prevent }, '/meetings');
     expect(prevent).toHaveBeenCalled();
-    expect(location.pathname).toBe('/app/meetings');
+    expect(location.pathname).toBe('/meetings');
   });
 });
 
@@ -94,7 +94,7 @@ describe('left panel', () => {
     rerender(<HomeScreen {...homeProps({ section: 'settings' })} />);
     expect(await screen.findByTestId('settings-page')).toBeTruthy();
     // Settings is one page with four link tabs; the panel keeps "Settings" lit on each of them.
-    expect(['profile', 'settings', 'devices', 'appearance'].map((id) => screen.getByTestId(`st-tab-${id}`).getAttribute('href'))).toEqual(['/app/profile', '/app/settings', '/app/devices', '/app/appearance']);
+    expect(['profile', 'settings', 'devices', 'appearance'].map((id) => screen.getByTestId(`st-tab-${id}`).getAttribute('href'))).toEqual(['/profile', '/settings', '/devices', '/appearance']);
     expect(screen.getByTestId('st-tab-settings').getAttribute('aria-current')).toBe('page');
     rerender(<HomeScreen {...homeProps({ section: 'appearance' })} />);
     expect(await screen.findByTestId('appearance-page')).toBeTruthy();
@@ -365,14 +365,14 @@ describe('phone tab bar and page titles', () => {
     render(<HomeScreen {...homeProps({ section: 'profile' })} />);
     const tab = (id: string) => screen.getByTestId(`tab-${id}`);
     expect(['home', 'meetings', 'settings'].map((id) => [tab(id).tagName, tab(id).getAttribute('href'), tab(id).textContent])).toEqual([
-      ['A', '/app', 'Home'],
-      ['A', '/app/meetings', 'Meetings'],
-      ['A', '/app/settings', 'Settings'],
+      ['A', '/', 'Home'],
+      ['A', '/meetings', 'Meetings'],
+      ['A', '/settings', 'Settings'],
     ]);
     expect(tab('settings').getAttribute('aria-current')).toBe('page');
     expect(tab('new').getAttribute('aria-label')).toBe('New meeting');
     fireEvent.click(tab('more'));
-    expect(screen.getByTestId('more-profile').getAttribute('href')).toBe('/app/profile');
+    expect(screen.getByTestId('more-profile').getAttribute('href')).toBe('/profile');
   });
   it('each section names the browser tab', () => {
     expect(sectionTitle('en', 'meetings')).toBe('Meetings - SamMeet');

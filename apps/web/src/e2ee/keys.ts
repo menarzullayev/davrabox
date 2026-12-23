@@ -141,7 +141,7 @@ export function takeKeyFromLocation(
 ): string | null {
   const key = parseKeyFromHash(loc.hash);
   if (!key) return null;
-  const q = new URLSearchParams(loc.search).get('join') ?? /^\/app\/m\/(\d+)(?:\/|$)/.exec(loc.pathname)?.[1] ?? null;
+  const q = new URLSearchParams(loc.search).get('join') ?? /^(?:\/app)?\/m\/(\d+)(?:\/|$)/.exec(loc.pathname)?.[1] ?? null;
   const code = q !== null && CODE.test(q) ? q : null;
   if (code) storeKey(code, key);
   hist.replaceState({}, '', loc.pathname + loc.search);

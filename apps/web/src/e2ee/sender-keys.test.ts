@@ -145,6 +145,7 @@ describe('sender keys between three participants', () => {
     await b.keys.start(['alice']);
     a.keys.setPresent(['bob']);
     await settle();
+    await until(() => !!a.last('alice') && b.last('alice')?.key === a.last('alice')?.key && a.last('bob')?.key === b.last('bob')?.key);
     expect(b.last('alice')?.key).toBe(a.last('alice')!.key);
     expect(a.last('bob')?.key).toBe(b.last('bob')!.key);
   });

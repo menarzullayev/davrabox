@@ -35,9 +35,9 @@ async function login(username, password, path = '/app') {
 }
 
 async function setGuestPolicy(admin, value) {
-  await admin.page.goto(BASE + '/app/admin');
+  await admin.page.goto(BASE + '/admin');
   await admin.page.waitForSelector('.adm-nav', { timeout: 20000 });
-  await admin.page.evaluate(() => { history.pushState({}, '', '/app/admin/settings/security'); window.dispatchEvent(new PopStateEvent('popstate')); }); // the policies live in Settings > Security
+  await admin.page.evaluate(() => { history.pushState({}, '', '/admin/settings/security'); window.dispatchEvent(new PopStateEvent('popstate')); }); // the policies live in Settings > Security
   await admin.page.waitForSelector('[data-testid=guest-policy]', { timeout: 15000 });
   await pickOption(admin.page, '[data-testid=guest-policy]', value);
   await admin.page.getByTestId('pol-save').click();
@@ -49,7 +49,7 @@ let admin;
 let host;
 let guestCtx;
 try {
-  admin = await login('admin.demo', PASSWORD, '/app/admin');
+  admin = await login('admin.demo', PASSWORD, '/admin');
   await setGuestPolicy(admin, 'open');
   check('the admin sets the organization guest policy to "open"', true);
 

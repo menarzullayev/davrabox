@@ -18,7 +18,7 @@ administrator, not a self-serve trial.
 - **Meetings are open to everyone in a personal account.** Anyone with the link or the code joins (through the waiting room by
   default, or directly). "Only my organisation" is not offered there.
 - **Organisations are opened only by the platform administrator**, the account listed in `PLATFORM_OWNER_SUBS`. The console at
-  `/app/platform` (API `/v1/platform/orgs`, migration 050) lists organisations with member counts, opens one together with its
+  `/platform` (API `/v1/platform/orgs`, migration 050) lists organisations with member counts, opens one together with its
   first administrator (name, login = email address for now, a temporary password that must be changed at the first sign-in),
   renames and suspends it. Every change is audited in the organisation's own log. Self-serve organisation creation is gone:
   `POST /v1/onboarding/organization` answers 410 and the application role may no longer call `create_trial_org`.

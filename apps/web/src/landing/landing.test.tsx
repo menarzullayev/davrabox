@@ -60,7 +60,7 @@ describe('landing page', () => {
     renderLanding('en');
     const links = screen.getAllByRole('link', { name: 'Start free' });
     expect(links.length).toBeGreaterThanOrEqual(2); // header, hero and the trial plan
-    for (const a of links) expect(a.getAttribute('href')).toBe('/app/signup');
+    for (const a of links) expect(a.getAttribute('href')).toBe('/signup');
   });
 
   it('the Sign in link leads to the application', () => {
@@ -151,7 +151,7 @@ describe('landing page', () => {
     expect(container.querySelectorAll('.ln-module__art > .ln-vg[aria-hidden="true"]').length).toBe(2);
     const closing = container.querySelector('.ln-closing')!;
     expect(closing.querySelector('h2')?.textContent).toBe('Try video meetings and employee attendance in one system');
-    expect(closing.querySelector('a[href="/app/signup"]')).not.toBeNull();
+    expect(closing.querySelector('a[href="/signup"]')).not.toBeNull();
   });
 
   it('switching the language updates the page text and the document language', () => {
@@ -180,8 +180,8 @@ describe('public header for a signed-in tab (decision 41)', () => {
     sessionStorage.setItem('oidc.user:https://h/auth/realms/r:c', JSON.stringify({ access_token: 'x', expires_at: Date.now() / 1000 + 600 }));
     const { default: Landing } = await import('./Landing');
     render(<Landing navigate={() => undefined} />);
-    expect(screen.getByTestId('open-app').getAttribute('href')).toBe('/app');
-    expect(document.querySelector('.ln-header a[href="/app/signup"]')).toBeNull();
+    expect(screen.getByTestId('open-app').getAttribute('href')).toBe('/');
+    expect(document.querySelector('.ln-header a[href="/signup"]')).toBeNull();
     sessionStorage.clear();
   });
 });

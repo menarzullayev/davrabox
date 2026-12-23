@@ -13,7 +13,7 @@ export const landingUz = {
   lnSkip: 'Asosiy qismga o‘tish',
   lnSignIn: 'Kirish',
   lnStartFree: 'Bepul boshlash',
-  lnOpenApp: 'Ilovani ochish',
+  lnOpenApp: 'Asosiy qismga o‘tish',
 
   lnHeroKicker: 'Tashkilotlar uchun elektron tizim',
   lnHeroTitle: 'Video uchrashuvlar va xodimlar davomati tizimi',

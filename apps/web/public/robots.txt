@@ -7,3 +7,13 @@ Disallow: /api/
 Disallow: /auth/
 Disallow: /lab/
 Disallow: /styleguide
+Disallow: /meetings
+Disallow: /recordings
+Disallow: /whiteboards
+Disallow: /settings
+Disallow: /devices
+Disallow: /profile
+Disallow: /appearance
+Disallow: /hr
+Disallow: /platform
+Disallow: /m/

@@ -3,6 +3,7 @@ import { detectLang, type Lang } from './i18n';
 import { setRenewer } from './http';
 import { LOCK_NAME, browserLock, createRenewer, isNewer } from './renewLock';
 import { isCapacitorShell } from './platform/capacitor';
+import { SSO_HINT } from './landing/session';
 
 /**
  * Where the signed-in user (tokens) is kept. A browser tab keeps it for the tab's life only. The Android app keeps it in
@@ -18,7 +19,7 @@ export function userStorage(win: (Window & { Capacitor?: unknown }) | undefined 
 export const manager = new UserManager({
   authority: `${location.origin}/auth/realms/davrabox`,
   client_id: 'davrabox-web',
-  redirect_uri: `${location.origin}/app`, // the application lives at /app; "/" is the landing page
+  redirect_uri: `${location.origin}/app`, // the entry the realm allows; signed in, the address becomes "/"
   post_logout_redirect_uri: `${location.origin}/app`,
   response_type: 'code', // authorization code + PKCE (S256 is the library default)
   scope: 'openid profile email',
@@ -89,7 +90,7 @@ export function takeReturnTo(): string | null {
   try {
     const v = sessionStorage.getItem(RETURN_KEY);
     sessionStorage.removeItem(RETURN_KEY);
-    return v && /^\/app(\/[a-z-]+)?$/.test(v) ? v : null;
+    return v && /^(\/[a-z-]+){1,3}$/.test(v) ? v : null;
   } catch {
     return null;
   }
@@ -109,7 +110,7 @@ export async function freshToken(): Promise<string> {
  * a new tab or a reopened browser has none; with this flag the app asks the identity provider once, without any page
  * (prompt=none), and the person is back in at once while the identity provider's session lasts. Cleared on sign-out.
  */
-export const SSO_HINT = 'davra.signedIn';
+export { SSO_HINT } from './landing/session';
 /** Set in the tab for the one silent attempt, so a refused or failed attempt never loops. */
 export const SSO_TRIED = 'davra.ssoTried';
 

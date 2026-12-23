@@ -7,7 +7,7 @@ import { PageHead } from './PageHead';
 
 /**
  * The shared head of the Library (owner request: recordings and whiteboards are one place, two tabs). The tabs are links,
- * so /app/recordings and /app/whiteboards stay real addresses; the page's main action sits on the right.
+ * so /recordings and /whiteboards stay real addresses; the page's main action sits on the right.
  */
 export function LibraryHead({ lang, tab, action }: { lang: Lang; tab: 'recordings' | 'whiteboards'; action?: ReactNode }) {
   return (

@@ -80,7 +80,7 @@ yomonroq bo‘ladi.
 
 ## Administrator nimani sozlay oladi
 
-Admin konsol → «Davomat» → sozlamalar:
+HR → «Davomat sozlamalari» → «Sozlamalar»:
 
 | Sozlama | Nima qiladi |
 |---|---|

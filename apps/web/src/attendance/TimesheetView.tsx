@@ -42,7 +42,7 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
 
   return (
     <section aria-labelledby="ts-h" className="adm-stack hr-view" data-testid="hr-timesheet">
-      <h3 id="ts-h">{t(lang, 'hrTabTimesheet')}</h3>
+      <h3 id="ts-h" className="dx-sr-only">{t(lang, 'hrTabTimesheet')}</h3>
       <ActionBar align="start" context="form">
         <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="ts-month" />
         <Select label={t(lang, 'tsDepartment')} value={dept} onChange={(e) => setDept(e.target.value)} data-testid="ts-dept">

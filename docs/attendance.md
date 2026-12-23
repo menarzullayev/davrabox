@@ -85,7 +85,7 @@ A day without a check-out stays open as "unclosed". The employee is reminded. Th
 
 ## Roster screen, Excel, swaps and notices (phase 3, wave 2)
 
-- **Screens** (HR tab, `/app/attendance`): managers and administrators get **Shift roster** (month x employee grid of resolved plans,
+- **Screens** (HR, `/hr`): managers and administrators get **Shift roster** (month x employee grid of resolved plans,
   department filter, edit a cell, assign a pattern from a date, Publish/Unpublish per department, Excel in and out) and swap approvals
   under **Team**; administrators also get **Shift setup** (night and check-in windows, shift types, patterns, holiday calendar).
   Employees get **My schedule** (own published month from `my-plan`) and their swaps.
