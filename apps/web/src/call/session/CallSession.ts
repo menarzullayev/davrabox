@@ -10,7 +10,7 @@ import { chime } from '../chime';
 import { leaveNotice } from '../disconnect';
 import { relayFor } from '../../e2ee/relay-client';
 import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored, type HistoryAccess, type Sealer } from '../history';
-import { patientReconnect, publishDefaults } from '../media-options';
+import { patientReconnect, pixelDensity, publishDefaults } from '../media-options';
 import { OPEN_POLICY, parseLivePerms, parseRoomLocked, parseRoomPolicy, startMedia, type LivePerms, type RoomPolicy } from '../policy';
 import type { ChatLineView, Quality, Role } from '../types';
 import { receive, type Inbound } from './inbound';
@@ -235,13 +235,13 @@ export class CallSession {
     try {
       e2ee = cfgE2ee?.mod && cfgE2ee.key ? cfgE2ee.mod.createE2eeRoomOptions(cfgE2ee.key) : null;
       room = new Room({
-        adaptiveStream: true,
+        adaptiveStream: { pixelDensity: pixelDensity() },
         dynacast: true,
         reconnectPolicy: patientReconnect(),
         // Browser audio DSP is on by default; the toggle in the More panel restarts the microphone with the chosen setting.
         audioCaptureDefaults: { noiseSuppression: true, echoCancellation: true, autoGainControl: true },
         // A sharper camera (owner request 2026-12-09): Full HD where the camera offers it (720p on phones, which run hot),
-        // sent at up to 2.5 Mbit/s; the 360p and 720p layers keep small tiles and weak links smooth.
+        // sent at up to 3 Mbit/s; the 360p and 720p layers keep small tiles and weak links smooth.
         videoCaptureDefaults: { resolution: (hd ? VideoPresets.h1080 : VideoPresets.h720).resolution },
         // Shared screens get a higher bitrate for sharp text; microphone and camera tuning is explained in call/media-options.
         publishDefaults: { ...publishDefaults(hd), videoSimulcastLayers: hd ? [VideoPresets.h360, VideoPresets.h720] : [VideoPresets.h180, VideoPresets.h360] },

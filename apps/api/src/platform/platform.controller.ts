@@ -1,4 +1,4 @@
-import { Body, CanActivate, Controller, ExecutionContext, ForbiddenException, Get, Header, HttpCode, HttpException, Inject, Injectable, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, CanActivate, Controller, ExecutionContext, ForbiddenException, Get, Header, HttpCode, HttpException, Inject, Injectable, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { IdentityGuard } from '../auth/auth.guard.js';
 import type { Identity } from '../auth/jwt.js';
@@ -46,6 +46,9 @@ export const updateOrgSchema = z
   .strict()
   .refine((v) => v.name !== undefined || v.suspended !== undefined);
 
+const planSchema = z.object({ plan: z.enum(['standard', 'max']) }).strict();
+const accountsQuery = z.object({ q: z.string().trim().max(100).default(''), offset: z.coerce.number().int().min(0).max(100_000).default(0) });
+
 function fail(e: unknown): never {
   if (e instanceof PlatformError) throw new HttpException({ statusCode: e.status, code: e.code, message: e.message }, e.status);
   throw e;
@@ -86,6 +89,25 @@ export class PlatformController {
   @Header('Cache-Control', 'no-store')
   async detail(@Param('id') id: string) {
     return this.svc.detail(id).catch(fail);
+  }
+
+  @Get('accounts')
+  @UseGuards(PlatformGuard)
+  @Header('Cache-Control', 'no-store')
+  accounts(@Query() query: unknown) {
+    const parsed = accountsQuery.safeParse(query);
+    if (!parsed.success) invalid();
+    return this.svc.accounts(parsed.data!.q, parsed.data!.offset);
+  }
+
+  /** The plan of an organisation or a personal account. */
+  @Put('orgs/:id/plan')
+  @UseGuards(PlatformGuard)
+  @Header('Cache-Control', 'no-store')
+  async plan(@Req() req: Req, @Param('id') id: string, @Body() body: unknown) {
+    const parsed = planSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    return this.svc.setPlan(req.user!.sub, id, parsed.data!.plan).catch(fail);
   }
 
   @Post('orgs')

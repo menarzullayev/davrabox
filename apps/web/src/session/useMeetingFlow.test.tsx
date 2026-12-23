@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, type JoinedResult } from '../api';
+import { loadActiveCall, patchActiveCall } from './activeCall';
 import { useMeetingFlow } from './useMeetingFlow';
 
 const CODE = '12345678901';
@@ -117,3 +118,52 @@ function navigateAway() {
   history.pushState({}, '', '/app');
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
+
+describe('a call that lost its connection', () => {
+  const media = { mic: true, cam: true };
+  const inCall = async () => {
+    const { result } = setup();
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    act(() => result.current.setJoined({ result: joinedResult, code: CODE, media }));
+    await waitFor(() => expect(location.pathname).toBe(`/m/${CODE}/call`));
+    return result;
+  };
+  afterEach(() => void vi.useRealTimers());
+
+  it('comes back by itself with the microphone as it was, trying on through a dead network', async () => {
+    const result = await inCall();
+    patchActiveCall({ mic: false, cam: true });
+    vi.useFakeTimers();
+    const join = vi.spyOn(api, 'join').mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new ApiError(409, 'x', 'host_absent')).mockResolvedValue({ ...joinedResult, token: 'new' } as JoinedResult);
+    act(() => expect(result.current.rejoin('callLost')).toBe(true));
+    expect(result.current.restoring).toBe(true);
+    expect(loadActiveCall()).not.toBeNull(); // a reload now comes back too
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(join).toHaveBeenCalledTimes(3);
+    expect(result.current.joined).toMatchObject({ code: CODE, result: { token: 'new' }, media: { mic: false, cam: true } });
+    expect(location.pathname).toBe(`/m/${CODE}/call`);
+  });
+
+  it('stops at a refusal and says why; leaving, being removed or an ended meeting never comes back', async () => {
+    const result = await inCall();
+    for (const why of [null, undefined, 'callRemoved', 'meetingEndedByHost'] as const) expect(result.current.rejoin(why)).toBe(false);
+    const join = vi.spyOn(api, 'join').mockRejectedValue(new ApiError(403, 'meeting is locked'));
+    act(() => void result.current.rejoin('callLost'));
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(result.current.ended).not.toBeNull();
+    await waitFor(() => expect(location.pathname).toBe('/'));
+  });
+
+  it('can be cancelled while trying', async () => {
+    const result = await inCall();
+    vi.useFakeTimers();
+    vi.spyOn(api, 'join').mockRejectedValue(new TypeError('Failed to fetch'));
+    act(() => void result.current.rejoin('callLost'));
+    act(() => result.current.cancelRejoin());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(200_000)));
+    expect(api.join).toHaveBeenCalledTimes(0);
+    expect(result.current.joined).toBeNull();
+    expect(location.pathname).toBe('/');
+  });
+});

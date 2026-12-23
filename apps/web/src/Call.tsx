@@ -27,6 +27,7 @@ import { ShareDialog, type ShareChoice } from './call/ShareDialog';
 import type { PanelId } from './call/types';
 import { useCallViews } from './call/useCallViews';
 import { useCameraFx } from './call/useCameraFx';
+import { keepScreenOn } from './call/wake-lock';
 import { useE2eeKey } from './call/useE2eeKey';
 import { useRecorderNotice } from './call/useRecorderNotice';
 import { E2eeGate } from './e2ee/E2eeGate';
@@ -127,6 +128,7 @@ export function Call({
   useEffect(() => {
     patchActiveCall({ mic: st.mic, cam: st.cam, panel, pin: pinnedId }); // what a reload of this tab brings back
   }, [st.mic, st.cam, panel, pinnedId]);
+  useEffect(() => keepScreenOn(), []); // a phone whose screen goes dark stops the page, and with it the call
   useEffect(() => holdUpdates(), []); // a new deploy never reloads the page during a call
   useEffect(() => {
     if (e2ee.mismatch) session.say(session.tr('e2eeMismatchHint')); // the badge stays red for the whole call
@@ -323,7 +325,7 @@ export function Call({
         recording={recordingView(localRec, { lang, mayRecord, guest, onAsk: () => setRecAsk(true), onLocked: () => session.say(t(lang, 'lrAskHost')) })}
       />
       <AudioSink participants={st.participants} />
-      <ShareDialog lang={lang} open={shareAsk !== null} initial={shareAsk ?? 'browser'} onClose={() => setShareAsk(null)} onStart={(c) => { setShareAsk(null); void actions.startShare(c); }} />
+      <ShareDialog lang={lang} open={shareAsk !== null} initial={shareAsk ?? 'browser'} onClose={() => setShareAsk(null)} onStart={(c, motion) => { setShareAsk(null); void actions.startShare(c, motion); }} />
       <BackgroundPicker lang={lang} open={fxs.bgOpen} onClose={fxs.closeBackground} value={fxs.fx.bg} onChange={fxs.chooseBg} customs={fxs.customs} onUpload={() => void fxs.uploadBg()} onRemoveCustom={(id) => void fxs.dropCustom(id)} supported={fxs.support.background} camOn={st.cam} />
       {pip.pipWin ? (
         <PipWindow

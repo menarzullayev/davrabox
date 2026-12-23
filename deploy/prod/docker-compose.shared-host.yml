@@ -41,6 +41,7 @@ services:
         room:
           auto_create: false
           empty_timeout: 300
+          departure_timeout: 300 # the last person dropping out for a moment must not end the meeting
           max_participants: 300
         logging:
           level: info
@@ -51,7 +52,7 @@ services:
           tls_port: 443
           udp_port: 0
           relay_range_start: 52000
-          relay_range_end: 52019
+          relay_range_end: 52999 # one port per relayed connection; 20 were enough for about ten people behind strict firewalls
           # Issued and renewed by Caddy (turn.caddy). LiveKit reads the files at start: restart it monthly (README).
           cert_file: /caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${TURN_HOST}/${TURN_HOST}.crt
           key_file: /caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${TURN_HOST}/${TURN_HOST}.key

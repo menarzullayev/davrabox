@@ -219,6 +219,25 @@ describe('room time limit (watchdog)', () => {
     const audit = await owner.query(`SELECT action, target FROM audit_log WHERE org_id = $1 AND action = 'meeting.time_limit'`, [tAdmin.orgId]);
     expect(audit.rows).toEqual([{ action: 'meeting.time_limit', target: old.code }]);
   });
+  it('never closes a meeting of the max plan, also when the plan is given while it runs', async () => {
+    const m = await svc.create(tAdmin, { title: 'Long talk', waitingRoom: false });
+    const deleted: string[] = [];
+    const rooms = {
+      listRooms: async () => [{ name: m.id, creationTime: BigInt(Math.floor(Date.now() / 1000) - 600 * 60) }],
+      deleteRoom: async (name: string) => void deleted.push(name),
+    };
+    await pool.query("SELECT * FROM platform_set_plan($1, 'max')", [tAdmin.orgId]);
+    try {
+      expect(await new TrialRoomSweeper(pool, rooms as never).sweepOnce()).toEqual([]);
+      expect(await trial.status(tAdmin.orgId)).toMatchObject({ trial: false, expired: false, maxMinutes: null });
+      expect(await trial.effectiveLimits(tAdmin.orgId)).toMatchObject({ trial: false, maxParticipants: 300, maxMinutes: null });
+      expect(joined(await svc.join(tAdmin, m.code)).endsAt).toBeUndefined();
+    } finally {
+      await owner.query("UPDATE org_licenses SET plan = 'standard' WHERE org_id = $1", [tAdmin.orgId]);
+    }
+    expect(await new TrialRoomSweeper(pool, rooms as never).sweepOnce()).toEqual([m.id]); // the same meeting on the standard plan
+    expect(deleted).toEqual([m.id]);
+  });
   it('survives a media-server failure without throwing', async () => {
     const sweeper = new TrialRoomSweeper(pool, { listRooms: async () => { throw new Error('down'); }, deleteRoom: async () => undefined } as never);
     expect(await sweeper.sweepOnce()).toEqual([]);

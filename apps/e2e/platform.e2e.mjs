@@ -78,6 +78,16 @@ try {
   const opened = await row.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
   check('the platform administrator opens an organisation and sees it as active', opened && /Active/.test(await text(row)), opened ? await text(row) : await owner.locator('dialog[open] [role=alert]').allInnerTexts().then((x) => x.join(' | ')));
 
+  await row.locator('.sa__open button').last().click();
+  await owner.locator('dialog[open]').getByRole('radio', { name: 'Maximum' }).click();
+  await owner.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
+  const max = await row.getByTestId('sa-org-max').waitFor({ timeout: 15000 }).then(() => true, () => false);
+  check('the platform administrator gives it the Maximum plan (meetings without a time limit)', max);
+  await owner.getByRole('tab', { name: 'Personal accounts' }).click();
+  const accounts = await owner.getByTestId('sa-accounts').or(owner.getByText('No personal accounts found.')).first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+  check('and sees the personal accounts apart from the organisations', accounts);
+  await owner.getByRole('tab', { name: 'Organisations' }).click();
+
   // ---------- 3. the organisation's own administrator ----------
   const admin = await submitSignIn(boss.email, boss.given);
   await admin.waitForSelector('#password-new', { timeout: 30000 });

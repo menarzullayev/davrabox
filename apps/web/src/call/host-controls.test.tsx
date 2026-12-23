@@ -184,10 +184,10 @@ describe('screen sharing', () => {
     const onStart = vi.fn();
     render(<ShareDialog lang="en" open onClose={() => {}} onStart={onStart} />);
     fireEvent.click(screen.getByTestId('share-start'));
-    expect(onStart).toHaveBeenCalledWith('browser');
+    expect(onStart).toHaveBeenCalledWith('browser', false);
     fireEvent.click(screen.getByTestId('share-choice-monitor').querySelector('input')!);
     fireEvent.click(screen.getByTestId('share-start'));
-    expect(onStart).toHaveBeenLastCalledWith('monitor');
+    expect(onStart).toHaveBeenLastCalledWith('monitor', false);
   });
 });
 

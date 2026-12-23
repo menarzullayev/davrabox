@@ -14,7 +14,7 @@ import { loadPolicies } from '../admin/policies.js';
 import { TrialLimits } from '../signup/trial.guard.js';
 import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, mayRecordLocally, parseLivePerms, publishSources, roomPolicy, type LivePerms, type MeetingPolicyHooks, type RoomPolicy } from './meeting-policy.js';
-import { mergeRoomMetadata, parseLocalRecorders, readRoomMetadata } from './room-metadata.js';
+import { mergeRoomMetadata, parseLocalRecorders, readRoomMetadata, ROOM_WAITS } from './room-metadata.js';
 import { trackLivekit } from '../monitoring/signals.js';
 import type { Effective } from '../settings/catalog.js';
 import { openPasscode, passcodeKeyFrom, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
@@ -1099,7 +1099,7 @@ export class MeetingsService {
     // never outlives the limit.
     const limits = await this.trial.effectiveLimits(user.orgId);
     if (limits.trial) await this.assertRoomNotFull(meeting.id, user.userId, limits.maxParticipants);
-    const room = await trackLivekit('create_room', this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants }));
+    const room = await trackLivekit('create_room', this.rooms.createRoom({ name: meeting.id, ...ROOM_WAITS, maxParticipants: limits.maxParticipants }));
     // The room's own creation time is what the trial watchdog counts from, so the screen shows the same clock (decision 56).
     const created = Number((room as { creationTime?: bigint | number } | undefined)?.creationTime ?? 0) * 1000;
     const startedAt = created > 0 ? new Date(created).toISOString() : undefined;

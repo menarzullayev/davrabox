@@ -3,7 +3,7 @@
 // signs up as a personal account; the API refuses this console to them, the app only hides the link.
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type NewPlatformOrg, type PlatformOrg } from '../api';
+import { api, type NewPlatformOrg, type Plan, type PlatformOrg } from '../api';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { fmt } from '../admin/helpers';
@@ -11,10 +11,11 @@ import { dateText } from '../ui/dates';
 import { setManagedOrg } from '../platform/manage';
 import { hrPath } from '../routes';
 import { TodayNumbers } from '../attendance/HrViews';
+import { Accounts, useSetPlan } from './Accounts';
 import { AllPeople } from './AllToday';
 import { OrgsTable, sumCounts } from './OrgsTable';
 import './platform.css';
-import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Stack, Tabs, TextField, useToast, IconPlus, IconRefresh } from '../ui';
+import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Segmented, Stack, Tabs, TextField, useToast, IconPlus, IconRefresh } from '../ui';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORGS_KEY = ['platform', 'orgs'] as const;
@@ -112,7 +113,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: async () => (await api.platformOrgs(await getToken())).items, retry: false });
   const today = useQuery({ queryKey: ['platform', 'today'], queryFn: async () => api.platformToday(await getToken()), retry: false, enabled: orgs.isSuccess && orgs.data.length > 0 });
-  const [tab, setTab] = useState(() => (location.hash === '#today' ? 'today' : 'orgs'));
+  const [tab, setTab] = useState(() => (['today', 'accounts'].find((x) => location.hash === `#${x}`) ?? 'orgs'));
   const manage = (o: { slug: string; name: string }) => {
     setManagedOrg(o);
     location.assign(hrPath()); // a fresh page, so nothing of another organisation stays in a cache
@@ -170,11 +171,12 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
         value={tab}
         onChange={(id) => {
           setTab(id);
-          history.replaceState(history.state, '', id === 'today' ? '#today' : location.pathname);
+          history.replaceState(history.state, '', id === 'orgs' ? location.pathname : `#${id}`);
         }}
         tabs={[
           { id: 'orgs', label: t(lang, 'saTabOrgs'), panel: tab === 'orgs' ? list() : null },
           { id: 'today', label: t(lang, 'saTabToday'), panel: tab === 'today' ? people() : null },
+          { id: 'accounts', label: t(lang, 'saTabAccounts'), panel: tab === 'accounts' ? <Accounts lang={lang} getToken={getToken} /> : null },
         ]}
       />
 
@@ -259,7 +261,9 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
       void qc.invalidateQueries({ queryKey: ['platform'] });
     },
   });
+  const setPlan = useSetPlan(lang, getToken);
   const o = detail.data;
+  const plan = setPlan.isPending ? setPlan.variables.plan : o?.plan ?? 'standard';
 
   return (
     <Dialog open onClose={onClose} title={o?.name ?? t(lang, 'saLoading')} closeLabel={t(lang, 'uiClose')}>
@@ -292,6 +296,16 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
               {t(lang, 'saRename')}
             </Button>
           </form>
+          <div className="sa__plan">
+            <h3 className="sa__sub">{t(lang, 'saPlan')}</h3>
+            <Segmented
+              label={t(lang, 'saPlan')}
+              value={plan}
+              onChange={(v) => v !== plan && !setPlan.isPending && setPlan.mutate({ id, name: o.name, plan: v })}
+              options={[{ id: 'standard' as Plan, label: t(lang, 'saPlanStd') }, { id: 'max' as Plan, label: t(lang, 'saPlanMax') }]}
+            />
+            <p className="muted">{t(lang, plan === 'max' ? 'saPlanMaxNote' : 'saPlanStdNote')}</p>
+          </div>
           <div className="sa__admins-head">
             <h3 className="sa__sub">{t(lang, 'saDetailAdmins')}</h3>
             {adding ? null : <Button size="sm" variant="secondary" icon={<IconPlus size={16} />} onClick={() => setAdding(true)} data-testid="sa-admin-add">{t(lang, 'saAddAdmin')}</Button>}

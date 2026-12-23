@@ -12,6 +12,7 @@ redis:
 room:
   auto_create: false
   empty_timeout: 300
+  departure_timeout: 300 # the last person dropping out for a moment must not end the meeting
   max_participants: 300
 logging:
   level: info

@@ -344,7 +344,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   }, [autoSignIn, lang, pendingPwd]);
 
   if (loading || autoSignIn) return <LoadingScreen lang={lang} />;
-  if (flow.restoring) return <ReconnectingScreen lang={lang} />;
+  if (flow.restoring) return <ReconnectingScreen lang={lang} onCancel={flow.cancelRejoin} />;
 
   if (flow.hostWait && !joined && !guestJoined) return <HostWait lang={lang} title={flow.hostWait.title} onRetry={flow.hostWait.retry} onCancel={flow.cancelPending} />;
   const noticeDialog = (
@@ -367,7 +367,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
     return (
       <>
         <Suspense fallback={<LoadingScreen lang={lang} />}>
-          <Call join={guestJoined.result} code={guestJoined.code} guest initialMedia={guestJoined.media} getToken={guestGetToken} lang={lang} onLeave={(info) => { setGuestJoined(null); setEnded(info?.notice ?? null); }} />
+          <Call join={guestJoined.result} code={guestJoined.code} guest initialMedia={guestJoined.media} getToken={guestGetToken} lang={lang} onLeave={(info) => { if (flow.rejoin(info?.notice)) return; setGuestJoined(null); setEnded(info?.notice ?? null); }} />
         </Suspense>
         {prompt}
       </>
@@ -565,6 +565,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           lang={lang}
           guestMax={guestMax}
           onLeave={(info) => {
+            if (flow.rejoin(info?.notice)) return;
             setJoined(null);
             setEnded(info?.notice ?? null);
             void qc.invalidateQueries({ queryKey: keys.meetings(scope) });

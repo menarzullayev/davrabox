@@ -17,6 +17,8 @@ const calls = vi.hoisted(() => ({
   platformCreateOrg: vi.fn(),
   platformUpdateOrg: vi.fn(),
   platformToday: vi.fn(),
+  platformAccounts: vi.fn(),
+  platformSetPlan: vi.fn(),
 }));
 vi.mock('../api', async (orig) => {
   const real = await orig<typeof import('../api')>();
@@ -35,6 +37,7 @@ const org = {
   suspendedAt: null,
   members: 7,
   admins: 1,
+  plan: 'standard',
 };
 
 function wrap(children: ReactNode) {
@@ -50,6 +53,7 @@ function wrap(children: ReactNode) {
 const token = async () => 'tok';
 
 beforeEach(() => {
+  history.replaceState(null, '', '/platform');
   for (const f of Object.values(calls)) f.mockReset();
   calls.platformToday.mockResolvedValue({ date: '2026-12-23', items: [] });
 });
@@ -207,5 +211,29 @@ describe('platform console', () => {
     for (const k of Object.keys(dictionaries.uz).filter((k) => k.startsWith('sa'))) {
       expect(typeof (en as Record<string, string>)[k]).toBe('string');
     }
+  });
+
+  it('gives an organisation the Maximum plan from its details', async () => {
+    calls.platformOrgs.mockResolvedValue({ items: [org] });
+    calls.platformOrg.mockResolvedValue({ ...org, adminList: [] });
+    calls.platformSetPlan.mockResolvedValue({ id: org.id, plan: 'max' });
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    fireEvent.click(await screen.findByRole('button', { name: `${en.saOpen}: ${org.name}` }));
+    fireEvent.click(await screen.findByRole('radio', { name: en.saPlanMax }));
+    await waitFor(() => expect(calls.platformSetPlan).toHaveBeenCalledWith('tok', org.id, 'max'));
+    expect(await screen.findByText(en.saPlanMaxGiven.replace('{name}', org.name))).toBeTruthy();
+  });
+
+  it('lists personal accounts, searches them and gives one the Maximum plan', async () => {
+    calls.platformOrgs.mockResolvedValue({ items: [org] });
+    calls.platformAccounts.mockResolvedValue({ items: [{ id: 'p1', name: 'Dilnoza', email: 'd@example.test', createdAt: org.createdAt, plan: 'standard' }], total: 1 });
+    calls.platformSetPlan.mockResolvedValue({ id: 'p1', plan: 'max' });
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    fireEvent.click(await screen.findByRole('tab', { name: en.saTabAccounts }));
+    expect((await screen.findByTestId('sa-account')).textContent).toContain('d@example.test');
+    await pickOption(screen.getByTestId('sa-account-plan'), 'max');
+    await waitFor(() => expect(calls.platformSetPlan).toHaveBeenCalledWith('tok', 'p1', 'max'));
+    fireEvent.change(screen.getByRole('searchbox', { name: en.saAccountSearch }), { target: { value: ' dil ' } });
+    await waitFor(() => expect(calls.platformAccounts).toHaveBeenLastCalledWith('tok', 'dil', 0));
   });
 });

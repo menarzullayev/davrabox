@@ -1,6 +1,12 @@
 import type { RoomServiceClient } from 'livekit-server-sdk';
 
 /**
+ * How long a room waits for people, in seconds. `departureTimeout` counts from the moment the last person drops out: the media
+ * server's default of 20 seconds ended a meeting whose people all lost the network for a moment (one office, one router).
+ */
+export const ROOM_WAITS = { emptyTimeout: 300, departureTimeout: 300 } as const;
+
+/**
  * Read-modify-write of a LiveKit room's metadata JSON: other keys (the recording flag, the spotlight) are kept; a null
  * value removes the key. Used by the member and the guest join paths, so the host's rules (the "policy" key) are in the
  * room whoever opens it first.

@@ -20,15 +20,16 @@ export interface EffectiveLimits {
 
 /**
  * Trial rules of an organization, read from org_licenses (trial_ends_at, max_participants, max_meeting_minutes).
- * An organization without trial fields (a paid or hand-made one) is never limited by anything in here.
+ * An organization without trial fields (a paid or hand-made one) or on the "max" plan is never limited by anything in here.
  */
 export class TrialLimits {
   constructor(private readonly pool: Pool) {}
 
   private license(orgId: string) {
     return withTenant(this.pool, orgId, async (c) => {
-      const r = await c.query('SELECT trial_ends_at, max_participants, max_meeting_minutes FROM org_licenses');
-      return r.rows[0] as { trial_ends_at: Date | null; max_participants: number | null; max_meeting_minutes: number | null } | undefined;
+      const r = await c.query('SELECT plan, trial_ends_at, max_participants, max_meeting_minutes FROM org_licenses');
+      const row = r.rows[0] as { plan: string; trial_ends_at: Date | null; max_participants: number | null; max_meeting_minutes: number | null } | undefined;
+      return row?.plan === 'max' ? undefined : row; // the "max" plan has no licence limits of any kind (migration 058)
     });
   }
 

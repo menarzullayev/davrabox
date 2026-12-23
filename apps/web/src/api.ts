@@ -56,6 +56,8 @@ export interface JoinedResult {
   requestId?: string;
 }
 /** One organisation of the signed-in account (multi-organisation accounts): `active` is the one this request worked in. */
+/** "max": meetings without a time limit, given by the platform administrator. */
+export type Plan = 'standard' | 'max';
 /** An organisation as the platform console lists it (owner decision 2026-12-22: only the super admin creates them). */
 export interface PlatformOrg {
   id: string;
@@ -66,6 +68,15 @@ export interface PlatformOrg {
   suspendedAt: string | null;
   members: number;
   admins: number;
+  plan: Plan;
+}
+/** A personal account in the platform console. */
+export interface PlatformAccount {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  plan: Plan;
 }
 /** Today's attendance of every active organisation. */
 export interface PlatformToday {
@@ -352,6 +363,8 @@ export const api = {
   platformOrgs: (token: string) => call<{ items: PlatformOrg[] }>(token, '/v1/platform/orgs'),
   platformToday: (token: string) => call<PlatformToday>(token, '/v1/platform/attendance/today'),
   platformOrg: (token: string, id: string) => call<PlatformOrgDetail>(token, `/v1/platform/orgs/${enc(id)}`),
+  platformAccounts: (token: string, q: string, offset: number) => call<{ items: PlatformAccount[]; total: number }>(token, `/v1/platform/accounts?q=${enc(q)}&offset=${offset}`),
+  platformSetPlan: (token: string, id: string, plan: Plan) => call<{ id: string; plan: Plan }>(token, `/v1/platform/orgs/${enc(id)}/plan`, { method: 'PUT', body: { plan } }),
   platformCreateOrg: (token: string, body: NewPlatformOrg) => call<PlatformOrg>(token, '/v1/platform/orgs', { method: 'POST', body }),
   platformAddAdmin: (token: string, id: string, body: Omit<NewPlatformOrg, 'name'>) => call<PlatformOrgDetail>(token, `/v1/platform/orgs/${enc(id)}/admins`, { method: 'POST', body }),
   platformUpdateOrg: (token: string, id: string, patch: { name?: string; suspended?: boolean }) => call<PlatformOrg>(token, `/v1/platform/orgs/${enc(id)}`, { method: 'PATCH', body: patch }),
