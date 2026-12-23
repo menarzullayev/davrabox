@@ -90,7 +90,7 @@ export class PlatformService {
       // No person of the organisation asks: an administrator's scope with a user id nobody has.
       const v = await hr.today({ orgId: o.id, orgSlug: o.slug, userId: NOBODY, role: 'org_admin', sub: '', email: '', name: '', platform: true }, {});
       date = v.date;
-      items.push({ slug: o.slug, name: o.name, totals: v.totals, lists: v.lists });
+      items.push({ slug: o.slug, name: o.name, totals: v.totals, departments: v.departments, lists: v.lists });
     }
     return { date, items };
   }

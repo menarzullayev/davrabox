@@ -332,8 +332,8 @@ export class HrService {
       const total = empty();
       const per = new Map<string, Counts & { departmentId: string | null; name: string | null }>();
       // The counted lists, plus the people expected today and not in yet (notArrived).
-      type ListKey = 'present' | 'late' | 'absent' | 'remote' | 'notArrived';
-      const lists: Record<ListKey, Person[]> = { present: [], late: [], absent: [], remote: [], notArrived: [] };
+      type ListKey = 'present' | 'late' | 'absent' | 'remote' | 'notArrived' | 'onAbsence';
+      const lists: Record<ListKey, Person[]> = { present: [], late: [], absent: [], remote: [], notArrived: [], onAbsence: [] };
       const add = (list: ListKey, p: Person) => void (lists[list].length < LIST_CAP && lists[list].push(p));
       for (const e of emps) {
         const d = data.get(e.id)!;
@@ -368,7 +368,7 @@ export class HrService {
           hit('present', 'present');
           if (sum.lateMinutes > 0) hit('late', 'late');
           if (d.events.some((x) => x.outside && localTime(x.at).date === date)) hit('remote', 'remote');
-        } else if (away) hit('onAbsence');
+        } else if (away) hit('onAbsence', 'onAbsence');
         else if (working) {
           add('notArrived', person); // expected today and not in yet, before or after the start
           if (now.getTime() > plan.start!.getTime() + grace) hit('absent', 'absent'); // scheduled, past start + grace, nobody has checked in

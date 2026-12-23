@@ -200,14 +200,14 @@ try {
   const totals = admin.page.getByTestId('hr-totals');
   await totals.waitFor({ timeout: 15000 });
   const presentAfter = await presentNow();
-  const presentShown = await totals.locator('div', { has: admin.page.locator('dt', { hasText: 'Arrived' }) }).first().locator('dd').innerText();
+  const presentShown = await totals.locator('div', { has: admin.page.locator('dt', { hasText: 'Arrived' }) }).first().locator('dd').first().innerText();
   check("the check-in counts in the admin's Today overview", presentAfter === presentBefore + 1 && Number(presentShown) === presentAfter, `before=${presentBefore} after=${presentAfter} shown=${presentShown}`);
   // The overview lists who is at work, not just how many: the employee's row names them and the kiosk they used.
-  const atWork = admin.page.getByTestId('hr-group-present');
+  const atWork = admin.page.getByTestId('hr-people');
   const workRow = atWork.getByTestId('hr-person').filter({ hasText: empName });
   const rowShown = await workRow.first().waitFor({ timeout: 15000 }).then(() => true, () => false);
   const rowText = rowShown ? await workRow.first().innerText() : '';
-  check("the employee's name shows in the Today overview's list of who came, with the kiosk as the source", rowShown && rowText.includes(`Kiosk: ${kioskName}`) && /In: \d\d:\d\d/.test(rowText), rowText.replace(/\s+/g, ' ').slice(0, 120));
+  check("the employee's name shows in the Today overview's list of who came, with the kiosk as the source", rowShown && rowText.includes(`Kiosk: ${kioskName}`) && /\d\d:\d\d/.test(rowText), rowText.replace(/\s+/g, ' ').slice(0, 120));
 
   // 5. Not sure: the person picks their own name, the server verifies exactly that person.
   await faceMode('confirm');

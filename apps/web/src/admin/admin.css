@@ -273,6 +273,7 @@
 .adm .pol-actions { align-items: center; gap: var(--space-2); }
 /* Policies: one column on a phone, two short ones on a wide screen (who gets in | how meetings look). */
 .adm .pol-form { max-width: 60rem; }
+.adm .dept-create { max-width: 40rem; }
 .adm .pol-col { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
 @media (min-width: 960px) {
   .adm .pol-form { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); align-items: start; }

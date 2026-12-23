@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Person, TodayView } from './hrApi';
-import { matches, SEARCH_FROM, TodayPeople } from './TodayPeople';
+import { matches, PAGE, rowsOf, TodayPeople } from './TodayPeople';
 
 afterEach(cleanup);
 
@@ -18,57 +18,69 @@ const view = (lists: Partial<TodayView['lists']> = {}): TodayView => ({
   departments: [],
   lists: { present: [aziza, bobur, dilnoza], late: [aziza], absent: [anvar], remote: [dilnoza], notArrived: [anvar], ...lists },
 });
-const group = (id: string) => screen.getByTestId(`hr-group-${id}`);
+const show = (v = view(), lang: 'en' | 'uz' | 'ru' = 'en') => render(<TodayPeople rows={rowsOf(v.lists)} lang={lang} />);
+const rows = () => screen.queryAllByTestId('hr-person');
+const names = () => rows().map((r) => r.querySelector('th')?.textContent);
+const filter = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const search = () => screen.getByRole('searchbox', { name: 'Search by name or department' });
 
 describe('TodayPeople', () => {
-  it('opens "Arrived" with name, department, check-in time (Tashkent), source and a late badge', () => {
-    render(<TodayPeople v={view()} lang="en" />);
-    const came = group('present');
-    expect(came.hasAttribute('open')).toBe(true);
-    expect(within(came).getByText('Arrived')).toBeTruthy();
-    expect(within(came).getByText('3')).toBeTruthy(); // the count beside the title
-    const rows = within(came).getAllByTestId('hr-person');
-    expect(rows.map((r) => r.querySelector('.hr-person__name')?.textContent)).toEqual(['Aziza Karimova', 'Bobur', 'Dilnoza']);
-    expect(rows[0]!.textContent).toContain('Sotuv bo‘limi');
-    expect(rows[0]!.textContent).toContain('In: 09:05');
-    expect(rows[0]!.textContent).toContain('Kiosk: Lobby');
-    expect(within(rows[0]!).getByText('Late: 5 min')).toBeTruthy();
-    expect(rows[1]!.textContent).toContain('Zone: Head office');
-    expect(rows[1]!.textContent).toContain('No department');
+  it('lists everybody once with department, time (Tashkent), place and state', () => {
+    show();
+    expect(names()).toEqual(['Anvar', 'Aziza Karimova', 'Bobur', 'Dilnoza']);
+    const [a, z, b] = rows().map((r) => r.textContent ?? '');
+    expect(a).toContain('09:00'); // the planned start
+    expect(a).toContain('absent');
+    for (const x of ['Sotuv bo‘limi', '09:05', '5 min', 'Kiosk: Lobby', 'late']) expect(z).toContain(x);
+    expect(b).toContain('Zone: Head office');
+    expect(b).toContain('No department');
   });
 
-  it('the other groups start closed; "Not arrived yet" shows the start and the absent badge; nobody is shown as gone', () => {
-    render(<TodayPeople v={view()} lang="en" />);
-    for (const id of ['late', 'notArrived', 'remote']) expect(group(id).hasAttribute('open')).toBe(false);
-    expect(screen.queryByTestId('hr-group-left')).toBeNull();
-    const notArrived = within(group('notArrived')).getByTestId('hr-person');
-    expect(notArrived.textContent).toContain('Starts: 09:00');
-    expect(within(notArrived).getByText('Absent')).toBeTruthy();
-    expect(within(group('remote')).getByTestId('hr-person').textContent).toContain('In: 08:50');
+  it('a filter shows its people and their number; nobody says so', () => {
+    show(view({ onAbsence: [p({ employeeId: 'e5', name: 'Eldor' })] }));
+    expect(screen.getByRole('button', { name: 'All 5' })).toBeTruthy();
+    filter(/^Late 1$/);
+    expect(names()).toEqual(['Aziza Karimova']);
+    filter(/^Not arrived yet 1$/);
+    expect(names()).toEqual(['Anvar']);
+    filter(/^Outside the office 1$/);
+    expect(names()).toEqual(['Dilnoza']);
     cleanup();
-    render(<TodayPeople v={view({ remote: [] })} lang="en" />);
-    expect(within(group('remote')).getByText('Nobody.')).toBeTruthy();
+    show(view({ remote: [] }));
+    filter(/^Outside the office 0$/);
+    expect(screen.getByText('Nobody.')).toBeTruthy();
   });
 
-  it('a long list gets a search by name or department; apostrophes do not matter; no match says so', () => {
-    const many = Array.from({ length: SEARCH_FROM + 2 }, (_, i) => p({ employeeId: `m${i}`, name: `Person ${i}`, department: i === 3 ? 'Bo‘lim A' : 'Ombor', firstIn: '2026-12-22T04:00:00Z' }));
-    render(<TodayPeople v={view({ present: many })} lang="en" />);
-    expect(within(group('late')).queryByRole('searchbox')).toBeNull(); // short list: no search
-    const box = within(group('present')).getByRole('searchbox', { name: 'Search by name or department' });
-    fireEvent.change(box, { target: { value: "bo'lim" } });
-    expect(within(group('present')).getAllByTestId('hr-person').map((r) => r.querySelector('.hr-person__name')?.textContent)).toEqual(['Person 3']);
-    fireEvent.change(box, { target: { value: 'nobody here' } });
-    expect(within(group('present')).getByText('No one found.')).toBeTruthy();
+  it('expected later is not absent', () => {
+    show(view({ absent: [] }));
+    expect(rows()[0]!.textContent).toContain('Expected later');
+  });
+
+  it('searches by name or department; apostrophes do not matter; no match says so', () => {
+    show();
+    fireEvent.change(search(), { target: { value: "bo'lim" } });
+    expect(names()).toEqual(['Aziza Karimova']);
+    fireEvent.change(search(), { target: { value: 'nobody here' } });
+    expect(screen.getByText('No one found.')).toBeTruthy();
+  });
+
+  it('a long list is shown in parts; a picked department narrows it', () => {
+    const many = Array.from({ length: PAGE + 2 }, (_, i) => p({ employeeId: `m${i}`, name: `Person ${i}`, departmentId: i === 3 ? 'd3' : null, firstIn: '2026-12-22T04:00:00Z' }));
+    show(view({ present: many, late: [], absent: [], remote: [], notArrived: [] }));
+    expect(rows()).toHaveLength(PAGE);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(rows()).toHaveLength(PAGE + 2);
+    cleanup();
+    render(<TodayPeople rows={rowsOf(view({ present: many }).lists)} lang="en" department={{ id: 'd3', name: 'Store' }} />);
+    expect(names()).toEqual(['Person 3']);
   });
 
   it('speaks Uzbek and Russian', () => {
-    render(<TodayPeople v={view()} lang="uz" />);
-    expect(within(group('present')).getByText('Kelgan')).toBeTruthy();
-    expect(within(group('present')).getAllByTestId('hr-person')[0]!.textContent).toContain('Keldi: 09:05');
+    show(view(), 'uz');
+    expect(screen.getByRole('button', { name: 'Kelgan 3' })).toBeTruthy();
     cleanup();
-    render(<TodayPeople v={view()} lang="ru" />);
-    expect(within(group('present')).getByText('Пришли')).toBeTruthy();
-    expect(within(group('present')).getAllByTestId('hr-person')[0]!.textContent).toContain('Киоск: Lobby');
+    show(view(), 'ru');
+    expect(rows()[1]!.textContent).toContain('Киоск: Lobby');
   });
 
   it('matches by name or department, case and apostrophe free', () => {

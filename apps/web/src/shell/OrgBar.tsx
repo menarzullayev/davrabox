@@ -6,7 +6,7 @@ import { freshToken } from '../auth';
 import { FRESH } from '../data/freshness';
 import { t, type Lang } from '../i18n';
 import { managedOrg, setManagedOrg } from '../platform/manage';
-import { Select } from '../ui';
+import { ButtonLink, IconChevronLeft, Select } from '../ui';
 import { PLATFORM_PATH, PlatformOwner } from './platform-owner';
 
 const useOwnOrgs = () => useQuery({ queryKey: ['orgs'], queryFn: async () => (await api.orgs(await freshToken())).items, ...FRESH.quiet, retry: false });
@@ -34,13 +34,16 @@ function Picker({ lang }: { lang: Lang }) {
   const current = managedOrg()?.slug ?? (isActiveOrgAdmin(own) ? home : '');
   return (
     <div className="sh-orgbar" data-testid="org-bar">
+      <ButtonLink variant="secondary" href={PLATFORM_PATH} icon={<IconChevronLeft size={18} />}>
+        {t(lang, 'saTitle')}
+      </ButtonLink>
       <Select
         label={t(lang, 'shOrg')}
         value={current}
         data-testid="org-bar-select"
         onChange={(e) => {
           const slug = e.target.value;
-          if (slug === '*') return location.assign(`${PLATFORM_PATH}#today`);
+          if (slug === '*') return location.assign(PLATFORM_PATH);
           const o = orgs.find((x) => x.slug === slug);
           if (!o || slug === current) return;
           // Their own organisation, where they are an administrator, needs no special access.

@@ -76,6 +76,8 @@ const SCREENS = [
   { name: 'gate', path: '/lab/hr?view=gate' },
   { name: 'checkin-done', path: '/lab/hr?view=hr&role=employee&section=checkin&came=1' },
   { name: 'platform', path: '/lab/hr?view=platform' },
+  { name: 'platform-open', path: '/lab/hr?view=platform', click: ['[data-testid=sa-expand] >> nth=1'] },
+  { name: 'hr-records-empty', path: '/lab/hr?view=hr&role=admin&section=records&empty=1' },
   { name: 'platform-today', path: '/lab/hr?view=platform', click: ['role=tab >> nth=1'] },
   { name: 'hr-owner', path: '/lab/hr?view=hr&role=admin&section=today&owner=1' },
   { name: 'kiosk', path: '/lab/hr?view=kiosk' },

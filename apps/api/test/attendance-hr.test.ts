@@ -287,6 +287,7 @@ describe('GET /attendance/today', () => {
     const ids = (k: string) => r.body.lists[k].map((p: any) => p.employeeId).sort();
     expect(ids('present')).toEqual([onTime.empId, late.empId, remote.empId].sort());
     expect(ids('notArrived')).toEqual([absent.empId]);
+    expect(ids('onAbsence')).toHaveLength(1);
     const lateOne = r.body.lists.present.find((p: any) => p.employeeId === late.empId);
     expect(lateOne).toMatchObject({ department: expect.stringMatching(/^D-/), lateMinutes: 35, source: { kind: 'kiosk', name: null } });
     expect(lateOne.firstIn).toBe(local('2026-12-16T09:45').toISOString());

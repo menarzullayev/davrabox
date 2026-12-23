@@ -510,6 +510,8 @@ describe('check-in log (GET /attendance/records) and its photos', () => {
     const seen = (await list(adminA.token, `&employeeId=${e.empId}`)).body;
     expect(seen.items).toHaveLength(1);
     expect(seen.items[0]).toMatchObject({ id, employeeId: e.empId, zone: 'HQ', kiosk: null, outsideZone: false, hasPhoto: true });
+    expect(seen.summary).toMatchObject({ total: 1, outside: 0 });
+    expect((await list(other.actor.token)).body.summary.total).toBe(0);
     expect(seen.employees.map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining([e.empId, other.empId]));
 
     expect((await list(e.actor.token)).body.items.map((x: { id: string }) => x.id)).toEqual([id]);

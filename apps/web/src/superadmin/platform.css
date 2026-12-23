@@ -1,6 +1,6 @@
 /* The platform console (/app/platform). Tokens only (design-lint): no literal sizes. */
 @layer dx {
-  .sa { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: var(--space-6); max-width: 72rem; }
+  .sa { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: var(--space-8) 0 var(--space-6); }
   .sa__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
   .sa__head > div { flex: 1 1 24rem; min-inline-size: 0; }
   .sa__head > .dx-btn { flex: none; }
@@ -19,21 +19,28 @@
   .sa-orgs .sa__name { font-weight: var(--weight-medium); min-inline-size: 14rem; }
   .sa-orgs .sa__open { text-align: end; white-space: nowrap; }
   .sa-orgs .sa__open > .dx-btn + .dx-btn { margin-inline-start: var(--space-2); }
+  .sa-orgs__name { display: inline-flex; align-items: center; gap: var(--space-1); min-inline-size: 0; }
+  .sa-orgs__name > .dx-btn--icon { flex: none; }
+  .sa-orgs__in > td { padding: 0 var(--space-4) var(--space-3); background: var(--surface-2); }
+  /* The departments fit the organisations' table; they never widen it. */
+  .sa-orgs__in .hr-scroll { contain: inline-size; }
   .sa-today { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .sa-today__bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); }
-  .sa-today__bar > .dx-field { flex: 0 1 20rem; min-inline-size: min(100%, 14rem); }
-  .sa-today__bar > p { flex: 1 1 auto; margin: 0; padding-block: var(--space-2); }
-  /* Phones and tablets: one card per organisation (name on top, the facts as label and value), no sideways scrolling. */
-  @media (max-width: 960px) {
-    .sa .table-wrap:has(.sa-orgs) { overflow: visible; background: none; border: 0; }
-    .sa-orgs, .sa-orgs tbody { display: grid; gap: var(--space-3); min-inline-size: 0; }
-    .sa-orgs thead { display: block; position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); }
-    .sa-orgs tr { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
-    .sa-orgs td { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: 0; border: 0; min-inline-size: 0; }
-    .sa-orgs td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-size: var(--text-sm); }
-    .sa-orgs .sa__name { min-inline-size: 0; font-size: var(--text-base); }
-    .sa-orgs .sa__open { justify-content: flex-end; padding-block-start: var(--space-1); }
+  .sa-today > .dx-field { max-inline-size: 22rem; }
+  /* Laptops: the name opens the organisation too, so its button gives way to the numbers. */
+  @container board (min-width: 52.01rem) and (max-width: 75rem) {
+    .sa-orgs .sa__open > .sa__manage { display: none; }
+    .sa-orgs :is(td, th) { padding-inline: var(--space-2); }
+    .sa-orgs .board-table__n { inline-size: 2rem; }
+    .sa-orgs .board-share progress { inline-size: 3rem; }
+    .sa-orgs__in .board-table { min-inline-size: 0; }
   }
-  .sa-sr { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 40rem) { .sa { padding: var(--space-4); } }
+  @container board (max-width: 52rem) {
+    .sa-orgs .sa-orgs__in { padding: 0; border: 0; }
+    .sa-orgs .sa-orgs__in > td { display: block; padding: 0; }
+    .sa-orgs .sa-orgs__in .board-table { padding: 0 0 0 var(--space-3); }
+    .sa-orgs .sa-orgs__in .board-table > tbody > tr { column-gap: var(--space-3); }
+    .sa-orgs .sa__open > .dx-btn { flex: 1 1 0; }
+    .sa-orgs .sa__open > .dx-btn + .dx-btn { margin-inline-start: 0; }
+  }
+  @media (max-width: 40rem) { .sa { padding: var(--space-4) var(--hm-gutter); } }
 }

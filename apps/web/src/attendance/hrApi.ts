@@ -38,6 +38,8 @@ export interface CheckinRecord {
   hasPhoto: boolean;
 }
 export interface RecordsPage {
+  /** The month's numbers for the chosen filter; with the first page only. */
+  summary?: { total: number; onTime: number; late: number; outside: number } | null;
   items: CheckinRecord[];
   more: boolean;
   /** On the first page only. */
@@ -129,7 +131,7 @@ export interface TodayView {
   date: string;
   totals: Counts;
   departments: Array<Counts & { departmentId: string | null; name: string | null }>;
-  lists: Record<TodayListKey, Person[]>;
+  lists: Record<TodayListKey, Person[]> & { onAbsence?: Person[] };
 }
 export interface Notice {
   id: string;

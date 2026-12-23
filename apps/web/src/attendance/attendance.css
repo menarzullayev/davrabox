@@ -27,10 +27,13 @@
   .hr-ring__text { display: grid; gap: var(--space-1); margin: 0; font-size: var(--text-sm); }
   .hr-ring__text strong { font-size: var(--text-3xl); line-height: 1; font-variant-numeric: tabular-nums; }
   @media (forced-colors: active) { .hr-ring__value { stroke: Highlight; } }
-  /* Five numbers: three and two, both rows full. */
-  .hr-today .hr-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .hr-today .hr-stats > div { grid-column: span 2; }
-  .hr-today .hr-stats > div:nth-child(n + 4) { grid-column: span 3; }
+  .hr-ring__value[data-tone='success'] { stroke: var(--success); }
+  .hr-ring__value[data-tone='warning'] { stroke: var(--warning); }
+  .hr-ring__value[data-tone='danger'] { stroke: var(--danger); }
+  /* Six numbers: two rows of three, one row on wide screens, pairs on phones. */
+  .hr-today .hr-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (min-width: 1920px) { .hr-today .hr-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @media (max-width: 639px) { .hr-stats--cards, .hr-today .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .hr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
   .hr-head > h2 { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
   .hr-page > .adm-nav { margin-bottom: var(--space-4); }
@@ -106,21 +109,71 @@
   .ts-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--text-muted); }
   .ts-legend b { display: inline-block; min-inline-size: 1.75rem; padding: 0 var(--space-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-weight: var(--weight-medium); text-align: center; }
 
-  /* Today overview: one disclosure per group (arrived, late, not arrived yet...), the count beside its title. */
-  .hr-groups { display: grid; gap: var(--space-2); min-width: 0; }
-  .hr-group { border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); min-width: 0; }
-  .hr-group > summary { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--target-touch); padding: var(--space-2) var(--space-4); cursor: pointer; font-weight: var(--weight-semibold); }
-  .hr-group__n { margin-inline-start: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .hr-group__body { display: grid; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); min-width: 0; }
-  .hr-group__body > p { margin: 0; }
-  .hr-group__body .dx-field { max-inline-size: 24rem; }
-  /* One compact row per person: name, then department, times and source on one wrapping line, badges last. */
-  .hr-people { display: grid; margin: 0; padding: 0; list-style: none; }
-  .hr-person { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-top: var(--border-w) solid var(--border); min-width: 0; }
-  .hr-person:first-child { border-top: 0; }
-  .hr-person__name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
-  .hr-person__meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-  .hr-person__badges { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  /* Number cards: the label, a large number in the colour of its meaning, its share below. */
+  .hr-stats--cards > div { display: grid; align-content: center; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-xl); min-width: 0; }
+  .hr-stats--cards dd { margin: 0; font-size: var(--text-2xl); line-height: 1.1; font-weight: var(--weight-bold); }
+  .hr-stats--cards dd.hr-stats__sub { color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-regular); }
+  .hr-stats--cards [data-tone='accent'] dd:not(.hr-stats__sub) { color: var(--accent); }
+  .hr-stats--cards [data-tone='success'] dd:not(.hr-stats__sub), .board-table td[data-tone='success'] { color: var(--success); }
+  .hr-stats--cards [data-tone='warning'] dd:not(.hr-stats__sub), .board-table td[data-tone='warning'] { color: var(--warning); }
+  .hr-stats--cards [data-tone='danger'] dd:not(.hr-stats__sub), .board-table td[data-tone='danger'] { color: var(--danger-fg); }
+
+  /* A titled panel holding a table: the heading with its icon on the left, search or buttons on the right. */
+  .board { min-width: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); overflow: hidden; }
+  .board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--border); background: linear-gradient(90deg, var(--accent-soft), transparent); }
+  .board__icon { display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem; border-radius: var(--radius-lg); background: var(--surface-1); color: var(--accent); }
+  .board .board__title { flex: 1 1 auto; margin: 0; font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--weight-semibold); }
+  .board__tools { flex: 0 1 22rem; min-inline-size: min(100%, 14rem); }
+  .board__tools .dx-field__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .board__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4) 0; }
+  /* The filters stay one line; on phones the line scrolls sideways. */
+  .board__bar > .board-filter { display: flex; flex-wrap: nowrap; max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; }
+  .board__bar > .board-filter > * { flex: none; }
+  .board__more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+  /* Positioned, so what is hidden for screen readers inside a wide table does not widen the page. */
+  .board .hr-scroll { position: relative; }
+  .board > .hr-scroll:has(> table.data), .board .sa-orgs__in .hr-scroll:has(> table.data) { border: 0; border-radius: 0; background: none; }
+  .board { container: board / inline-size; }
+  .hr-anchor { scroll-margin-top: 5rem; }
+
+  .board-table { inline-size: 100%; }
+  .board-table .num { min-inline-size: 0; text-align: center; font-variant-numeric: tabular-nums; }
+  .board-table td.num { font-weight: var(--weight-semibold); }
+  .board-table .board-table__n { inline-size: 3rem; text-align: center; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .board-table tbody th { font-weight: var(--weight-semibold); text-align: start; min-inline-size: 11rem; overflow-wrap: break-word; border-bottom: var(--border-w) solid var(--border); }
+  .board-table > tbody > tr:last-child > th, .board-table > :last-child > tr:last-child > :is(td, th) { border-bottom: 0; }
+  .board-table .dx-badge { white-space: nowrap; }
+  .board-table > tbody > tr:not(.sa-orgs__in):hover > :is(td, th) { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .board-table tfoot :is(td, th) { border-bottom: 0; background: var(--surface-2); text-align: start; font-weight: var(--weight-semibold); }
+  .board-table tfoot td.num { text-align: center; }
+  /* A name that opens something: a text link inside the cell, not a round button. */
+  .board-table .board-link.dx-btn { justify-content: flex-start; min-block-size: 0; block-size: auto; padding: var(--space-1) 0; border: 0; border-radius: var(--radius-sm); background: none; box-shadow: none; color: var(--accent); font-size: inherit; font-weight: inherit; line-height: inherit; text-align: start; white-space: normal; }
+  .board-table .board-link.dx-btn:hover { background: none; text-decoration: underline; }
+  @media (pointer: coarse) { .board-table .board-link.dx-btn { min-block-size: var(--target-coarse); } }
+  .board-share { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); }
+  .board-share progress { appearance: none; inline-size: clamp(3rem, 5vw, 7rem); block-size: 0.5rem; border: 0; border-radius: var(--radius-full); background: var(--surface-3); overflow: hidden; }
+  .board-share progress::-webkit-progress-bar { background: var(--surface-3); }
+  .board-share progress::-webkit-progress-value { border-radius: var(--radius-full); background: var(--success); }
+  .board-share progress::-moz-progress-bar { background: var(--success); }
+
+  /* A narrow panel (phones, tablets): one card per row, the name on top, the facts as label and value. */
+  @container board (max-width: 52rem) {
+    .board-table, .board-table :is(tbody, tfoot) { display: grid; gap: var(--space-3); min-inline-size: 0; }
+    .board-table { padding: var(--space-3); }
+    .board-table > thead { position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); }
+    .board-table > :is(tbody, tfoot) > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-5); padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
+    .board-table > :is(tbody, tfoot) > tr > :is(td, th) { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: 0; border: 0; background: none; min-inline-size: 0; text-align: end; white-space: normal; }
+    .board-table > tbody > tr:not(.sa-orgs__in):hover > :is(td, th) { background: none; }
+    .board-table > :is(tbody, tfoot) > tr > :is(td, th):not(.num) { grid-column: 1 / -1; }
+    .board-table > :is(tbody, tfoot) > tr > th { justify-content: flex-start; font-size: var(--text-base); text-align: start; }
+    .board-table > :is(tbody, tfoot) > tr > td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-regular); text-align: start; flex: none; }
+    .board-table > :is(tbody, tfoot) > tr > :is(.board-table__n, td:empty) { display: none; }
+  }
+
+  /* Approvals: each kind of request in a panel of its own. */
+  @media (min-width: 1280px) { .hr-boards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .hr-boards > :last-child { grid-column: 1 / -1; } }
+  .hr-boards > section { align-content: start; padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); }
+  .hr-boards > section > h3 { margin: 0; font-size: var(--text-md); }
 }
 
 @layer dx {

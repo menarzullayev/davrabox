@@ -51,6 +51,7 @@ const token = async () => 'tok';
 
 beforeEach(() => {
   for (const f of Object.values(calls)) f.mockReset();
+  calls.platformToday.mockResolvedValue({ date: '2026-12-23', items: [] });
 });
 afterEach(cleanup);
 
@@ -161,18 +162,42 @@ describe('platform console', () => {
     await waitFor(() => expect(calls.platformUpdateOrg).toHaveBeenCalledWith('tok', org.id, { suspended: true }));
   });
 
-  it("shows today's attendance of all organisations together, or of the chosen one", async () => {
-    calls.platformOrgs.mockResolvedValue({ items: [org] });
-    const p = (name: string, department: string | null) => ({ employeeId: name, name, departmentId: null, department, firstIn: '2026-12-23T04:00:00Z', lateMinutes: 0 });
-    const one = (slug: string, name: string, people: ReturnType<typeof p>[]) => ({ slug, name, totals: { expected: 5, present: people.length, late: 0, absent: 1, onAbsence: 0, remote: 0 }, lists: { present: people, late: [], absent: [], remote: [], notArrived: [] } });
-    calls.platformToday.mockResolvedValue({ date: '2026-12-23', items: [one('acme', 'Acme LLC', [p('Ali', 'Sales'), p('Vali', null)]), one('beta', 'Beta', [p('Gani', null)])] });
+  const p = (name: string, departmentId: string | null) => ({ employeeId: name, name, departmentId, department: departmentId ? 'Sales' : null, firstIn: '2026-12-23T04:00:00Z', lateMinutes: 0 });
+  const one = (slug: string, name: string, people: ReturnType<typeof p>[]) => {
+    const totals = { expected: 5, present: people.length, late: 0, absent: 1, onAbsence: 0, remote: 0 };
+    return { slug, name, totals, departments: [{ ...totals, departmentId: 'd1', name: 'Sales' }], lists: { present: people, late: [], absent: [], remote: [], notArrived: [] } };
+  };
+  const two = () => {
+    calls.platformOrgs.mockResolvedValue({ items: [org, { ...org, id: 'b', slug: 'beta', name: 'Beta', suspended: true }] });
+    calls.platformToday.mockResolvedValue({ date: '2026-12-23', items: [one('acme', 'Acme LLC', [p('Ali', 'd1'), p('Vali', null)]), one('beta', 'Beta', [p('Gani', null)])] });
     render(wrap(<PlatformConsole lang="en" getToken={token} />));
+  };
+
+  it("the table has each organisation's attendance today, the total, a search and a filter; the arrow shows the departments", async () => {
+    two();
+    const totals = await screen.findByTestId('sa-totals');
+    expect(totals.textContent).toContain('Arrived3');
+    const rows = () => screen.queryAllByTestId('sa-org-row').map((r) => r.textContent ?? '');
+    expect(rows()[0]).toContain('40%');
+    expect(screen.queryByTestId('hr-departments')).toBeNull();
+    fireEvent.click(screen.getAllByTestId('sa-expand')[0]!);
+    expect(screen.getByTestId('hr-departments').textContent).toContain('Sales');
+    fireEvent.click(screen.getByRole('button', { name: 'Suspended 1' }));
+    expect(rows()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'All 2' }));
+    fireEvent.change(screen.getByTestId('sa-search'), { target: { value: 'acme' } });
+    expect(rows()).toHaveLength(1);
+    fireEvent.change(screen.getByTestId('sa-search'), { target: { value: 'zzz' } });
+    expect(screen.getByText(en.saNoMatch)).toBeTruthy();
+  });
+
+  it('lists the people of all organisations, or of the chosen one', async () => {
+    two();
+    await screen.findByTestId('sa-totals');
     fireEvent.click(screen.getByRole('tab', { name: en.saTabToday }));
     const names = () => screen.queryAllByTestId('hr-person').map((x) => x.textContent ?? '');
-    await screen.findByTestId('sa-today');
     expect(names()).toHaveLength(3);
-    expect(names()[0]).toContain('Acme LLC, Sales');
-    expect(names()[2]).toContain('Beta');
+    expect(names()[0]).toContain('Acme LLC');
     pickOption('sa-today-org', 'beta');
     await waitFor(() => expect(names()).toHaveLength(1));
     expect(names()[0]).toContain('Gani');

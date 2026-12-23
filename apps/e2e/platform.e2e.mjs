@@ -120,7 +120,7 @@ try {
   check('the employee has no administration', refused && (await worker.locator('.adm-nav').count()) === 0);
 
   // ---------- 4. the platform administrator sees every organisation, an organisation's administrator only their own ----------
-  await row.getByTestId('sa-manage').click();
+  await row.getByTestId('sa-org-name').click();
   await owner.waitForURL(/\/hr/, { timeout: 20000 });
   const bar = owner.getByTestId('org-bar');
   await bar.waitFor({ timeout: 20000 });
@@ -128,9 +128,9 @@ try {
   await owner.goto(BASE + '/hr/people');
   const seen = await owner.locator(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${emp.last}")`).waitFor({ timeout: 20000 }).then(() => true, () => false);
   check('and sees its employee', seen);
-  await owner.goto(BASE + '/platform#today');
-  await owner.getByTestId('sa-today').waitFor({ timeout: 20000 });
-  check("today's attendance lists the organisation", (await owner.getByTestId('sa-today-orgs').innerText()).includes(org));
+  await owner.goto(BASE + '/platform');
+  await owner.getByTestId('sa-totals').waitFor({ timeout: 20000 });
+  check("the organisations table has the organisation's attendance today", /\d+%/.test(await text(row)), await text(row));
   const [mine] = await Promise.all([admin.waitForRequest((r) => r.url().includes('/api/v1/admin/users'), { timeout: 20000 }), admin.goto(BASE + '/hr/people')]);
   const cross = await admin.request.get(`${BASE}/api/v1/admin/users`, { headers: { Authorization: mine.headers()['authorization'], 'X-Manage-Org': 'demo' } });
   const crossOrg = await admin.request.get(`${BASE}/api/v1/admin/users`, { headers: { Authorization: mine.headers()['authorization'], 'X-Org': 'demo' } });
