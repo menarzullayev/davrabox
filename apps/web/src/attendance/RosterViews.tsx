@@ -364,7 +364,7 @@ export function MyRoster({ client, lang }: { client: HrClient; lang: Lang }) {
       <Loading lang={lang} failed={plan.failed} ready={plan.data !== null} />
       {plan.data && (
         <div className="ro-wrap">
-          <table className="data">
+          <table className="data hr-plan">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'hrColDate')}</th>

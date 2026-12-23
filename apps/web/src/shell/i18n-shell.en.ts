@@ -63,7 +63,8 @@ export const shellEn: Record<ShellKey, string> = {
   prCopyPass: 'Copy with passcode',
   prCopyPassTitle: 'Link with the passcode',
   prCopyPassBody: 'The passcode is added to the link, so whoever opens it is not asked for it. The server does not keep the passcode, so type it once.',
-  hGuestsOffAdmin: '“Everyone” meetings are off in your organisation: only members can join. Turn them on: Admin → Settings → Security.',
+  hGuestsOffAdmin: '“Everyone” meetings are off in your organisation: only members can join.',
+  hGuestsAllow: 'Allow them',
   hGuestsOffMember: 'Your organisation allows internal meetings only: only its members can join this meeting. Admins decide that.',
   orgPersonal: 'Personal account',
 

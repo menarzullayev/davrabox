@@ -114,3 +114,28 @@
   .hr-person__meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
   .hr-person__badges { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 }
+
+@layer dx {
+  /* A lone month or type picker keeps a field's width instead of the page's. */
+  :is(.hr-page, .hr-view) .adm-stack > .dx-field, .adm-stack.hr-view > .dx-field { max-inline-size: 22rem; }
+  /* Rows of fields and a button: everything stands on the fields' bottom line, and the stack alone makes the gaps. */
+  .hr-page .toolbar:has(> .dx-field) { align-items: flex-end; }
+  .hr-page .adm-stack > :is(.toolbar, p, ul, .table-wrap) { margin-block: 0; }
+  .hr-page .att-absence__head { justify-self: stretch; }
+  .hr-page .hr-list .toolbar { margin: 0; }
+  .att-depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-4); }
+  .att-manager { display: grid; gap: var(--space-3); }
+  .att-manager > * { margin: 0; }
+
+  table.hr-plan { min-inline-size: 0; }
+  /* Phones: a day of the history is two lines (date and state, then the times), not a table cut at the edge. */
+  @media (max-width: 639px) {
+    table.hr-days, table.hr-days tbody { display: block; min-inline-size: 0; }
+    table.hr-days thead { position: absolute; display: block; inline-size: 0.0625rem; block-size: 0.0625rem; overflow: hidden; clip-path: inset(50%); }
+    table.hr-days tr { display: grid; grid-template-columns: 3rem 3rem minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-1) var(--space-2); padding-block: var(--space-3); border-block-end: var(--border-w) solid var(--border); }
+    table.hr-days :is(th, td) { min-inline-size: 0; padding: 0; border: 0; }
+    table.hr-days tbody th { grid-column: span 3; }
+    table.hr-days tbody th + td { grid-column: auto; text-align: end; }
+    table.hr-days td[data-label]::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: var(--text-xs); }
+  }
+}

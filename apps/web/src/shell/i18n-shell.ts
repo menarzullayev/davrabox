@@ -63,7 +63,8 @@ export const shellUz = {
   prCopyPass: 'Parol bilan nusxalash',
   prCopyPassTitle: 'Parolli havola',
   prCopyPassBody: 'Havolaga parol qo‘shiladi: bosgan odamdan parol so‘ralmaydi. Parol serverda saqlanmaydi, shuning uchun uni bir marta kiriting.',
-  hGuestsOffAdmin: 'Tashkilotingizda «Hamma uchun» uchrashuvlar o‘chiq: faqat a’zolar qo‘shila oladi. Yoqish: Admin → Sozlamalar → Xavfsizlik.',
+  hGuestsOffAdmin: 'Tashkilotingizda «Hamma uchun» uchrashuvlar o‘chiq: faqat a’zolar qo‘shila oladi.',
+  hGuestsAllow: 'Ruxsat berish',
   hGuestsOffMember: 'Tashkilotingizda faqat ichki uchrashuvlar ochiladi: bu uchrashuvga faqat tashkilot a’zolari qo‘shila oladi. Buni adminlar hal qiladi.',
   orgPersonal: 'Shaxsiy hisob',
 

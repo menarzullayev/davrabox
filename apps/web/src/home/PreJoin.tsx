@@ -178,7 +178,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
   };
 
   return (
-    <main className="hm-center pj" data-testid="prejoin" data-mode={mode}>
+    <main className="hm-center pj" data-testid="prejoin" data-mode={mode} data-picture={opening || (cam && hasCam) ? '' : undefined}>
       <h1 className="pj__title">{tx(lang, test ? 'obDeviceTestTitle' : 'hPreTitle')}</h1>
       <p className="pj__meeting">{title}</p>
       <div className="pj__preview">

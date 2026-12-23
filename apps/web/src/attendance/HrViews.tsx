@@ -79,7 +79,7 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
       {h.data && days.length === 0 && <p className="muted">{t(lang, 'hrNoDays')}</p>}
       {days.length > 0 && (
         <div className="hr-scroll">
-          <table className="data">
+          <table className="data hr-days">
             <thead>
               <tr>
                 {(['hrColDate', 'hrColStatus', 'hrColIn', 'hrColOut', 'hrColWorked', 'hrColLate'] as const).map((k) => (
@@ -139,10 +139,10 @@ function DayRow({ d, lang }: { d: HistoryDay; lang: Lang }) {
           </Badge>
         ))}
       </td>
-      <td>{time(d.firstIn, lang)}</td>
-      <td>{time(d.lastOut, lang)}</td>
-      <td>{d.workedMinutes ? minutes(d.workedMinutes, lang) : '–'}</td>
-      <td>{d.lateMinutes ? minutes(d.lateMinutes, lang) : '–'}</td>
+      <td data-label={t(lang, 'hrColIn')}>{time(d.firstIn, lang)}</td>
+      <td data-label={t(lang, 'hrColOut')}>{time(d.lastOut, lang)}</td>
+      <td data-label={t(lang, 'hrColWorked')}>{d.workedMinutes ? minutes(d.workedMinutes, lang) : '–'}</td>
+      <td data-label={t(lang, 'hrColLate')}>{d.lateMinutes ? minutes(d.lateMinutes, lang) : '–'}</td>
     </tr>
   );
 }
@@ -199,7 +199,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
     <section aria-labelledby="hr-req" className="adm-stack hr-view">
       <MyBalancesPanel client={client} lang={lang} version={sentCount} />
       <h3 id="hr-req">{t(lang, 'hrNewRequest')}</h3>
-      <form onSubmit={(e) => void submit(e)} className="form" data-testid="hr-request-form">
+      <form onSubmit={(e) => void submit(e)} className="form narrow" data-testid="hr-request-form">
         <Select label={t(lang, 'hrReqType')} value={type} onChange={(e) => setType(e.target.value as typeof type)} data-testid="hr-req-type">
           <option value="correction">{t(lang, 'hrTypeCorrection')}</option>
           <option value="absence">{t(lang, 'hrTypeAbsence')}</option>
