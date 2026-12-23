@@ -36,7 +36,7 @@ export const landingUz = {
   lnModMeet5: 'Yozuv faqat yozayotgan kishining kompyuterida saqlanadi',
   lnModAttT: 'Xodimlar davomati',
   lnModAttD: 'Kim qachon ishga kelgani va ketganini avtomatik hisobga oladi.',
-  lnModAtt1: 'Telefon yoki kompyuterdan kelib-ketishni belgilash: joylashuv va yuz tekshiruvi bilan',
+  lnModAtt1: 'Telefondagi SamMeet ilovasida davomatdan o‘tish: joylashuv va yuz tekshiruvi bilan',
   lnModAtt2: 'Ofisdagi kiosk xodimni yuzidan taniydi',
   lnModAtt3: 'Smenalar, ish jadvali va bayram kunlari',
   lnModAtt4: 'Ta’til va sababli kelmaslik so‘rovlari, rahbar tasdig‘i bilan',

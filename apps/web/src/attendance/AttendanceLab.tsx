@@ -12,6 +12,8 @@ import KioskPage from '../kiosk/KioskPage';
 import type { KioskClient } from '../kiosk/api';
 import type { CheckinClient, CheckinMe } from './api';
 import { CheckinFirst } from './CheckinGate';
+import { realDeps } from './CheckInPanel';
+import type { CheckinDevice } from './location';
 import { fakeClient } from '../admin/AdminLab';
 import { HrPage } from './HrPage';
 import type { HrAccess, HrClient, HistoryDay, PlanDay, RosterGrid, TimesheetGrid, TodayView } from './hrApi';
@@ -149,6 +151,12 @@ function fakeHr(empty: boolean, fail: boolean): HrClient {
     shiftSettings: async () => ({ nightStart: '22:00', nightEnd: '06:00', checkinBeforeMin: 60, checkinAfterMin: 120 }),
     timesheet: async (m: string) => (empty ? { ...timesheet(m), rows: [] } : timesheet(m)),
     swaps: async () => list([{ id: 'w1', requester: { id: 'e1', name: NAMES[1] }, partner: { id: 'e2', name: NAMES[2] }, requesterDay: '2026-12-24', partnerDay: '2026-12-27', reason: 'Toʻy', state: 'pending_manager', note: null, createdAt: iso(20, 10), mine: false, incoming: false, canDecide: true }]),
+    records: async () => ({
+      more: !empty,
+      employees: NAMES.map((name, i) => ({ id: `e${i}`, name })),
+      items: empty ? [] : Array.from({ length: 24 }, (_, i) => ({ id: `k${i}`, employeeId: `e${i % 10}`, name: NAMES[i % 10]!, kind: i % 2 ? ('in' as const) : ('out' as const), at: iso(22 - Math.floor(i / 6), i % 2 ? 8 : 18, i * 2), scheduleStatus: ['on_time', 'late', 'early', 'unscheduled'][i % 4]!, outsideZone: i % 7 === 3, zone: 'Bosh ofis', kiosk: i % 5 === 4 ? 'Qabulxona kioski' : null, distanceM: 12, hasPhoto: i % 6 !== 5 })),
+    }),
+    recordPhoto: async () => new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#8aa"/><circle cx="160" cy="100" r="50" fill="#fdd"/><rect x="90" y="160" width="140" height="80" rx="40" fill="#456"/></svg>'], { type: 'image/svg+xml' }),
     swapColleagues: async () => list(NAMES.slice(1, 5).map((n, i) => ({ id: `e${i + 1}`, name: n }))),
   };
   return new Proxy({} as HrClient, {
@@ -160,7 +168,7 @@ function fakeCheckin(prompt: 'in' | 'out'): CheckinClient {
   const me: CheckinMe = {
     isEmployee: true,
     employee: { id: 'e0', displayName: NAMES[1]!, remoteAllowed: false },
-    settings: { faceRequired: true, computerAllowed: true },
+    settings: { faceRequired: true },
     today: { date: '2026-12-22', events: prompt === 'out' ? [{ id: 'c1', kind: 'in', at: iso(22, 8, 52), scheduleStatus: 'on_time', outsideZone: false }] : [], workday: { startMin: 540, endMin: 1080 }, plan: { start: iso(22, 9), end: iso(22, 18), off: false } },
     next: prompt,
     prompt,
@@ -226,6 +234,8 @@ export default function AttendanceLab() {
   const kiosk = useMemo(() => (view === 'kiosk' ? fakeKiosk(q.get('mode') ?? 'ready') : null), [view, q]);
   useMemo(() => view === 'platform' && patchPlatformApi(empty, fail), [view, empty, fail]);
   const [queries] = useState(createQueryClient);
+  // ?device=computer|android|iphone|update: what a device that cannot check in is told; the default is the Android app.
+  const deps = useMemo(() => ({ ...realDeps, device: () => (q.get('device') ?? 'ready') as CheckinDevice }), [q]);
   const gateLayout = q.get('layout') === 'card' ? 'card' : q.get('layout') === 'screen' ? 'screen' : undefined;
   return (
     <QueryClientProvider client={queries}>
@@ -239,7 +249,7 @@ export default function AttendanceLab() {
               <PlatformConsole lang={lang} getToken={async () => 'lab'} />
             ) : view === 'gate' ? (
               <main className="home hm-main">
-                <CheckinFirst client={checkin} lang={lang} layout={gateLayout} />
+                <CheckinFirst client={checkin} lang={lang} layout={gateLayout} deps={deps} />
               </main>
             ) : (
               <HrPage lang={lang} access={ROLES[q.get('role') ?? 'all'] ?? ROLES.all!} hr={hr} checkin={checkin} adminClient={admin} start={{ section: q.get('section') ?? '', tab: q.get('tab') ?? '' }} />

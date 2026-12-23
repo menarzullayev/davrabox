@@ -33,7 +33,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnModMeet5: 'Recordings stay on the recorder’s own computer',
   lnModAttT: 'Employee attendance',
   lnModAttD: 'Records automatically who arrived at work and left, and when.',
-  lnModAtt1: 'Check in and out from a phone or computer, with location and face checks',
+  lnModAtt1: 'Check in and out in the SamMeet phone app, with location and face checks',
   lnModAtt2: 'An office kiosk recognises employees by face',
   lnModAtt3: 'Shifts, work schedules and public holidays',
   lnModAtt4: 'Leave and absence requests, approved by the manager',

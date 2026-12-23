@@ -10,6 +10,7 @@ import type { FaceIdentifier, FaceVerifier, IdentifyResult } from './face-client
 import { hashSecret, normalizeCode, type KioskPrincipal } from './kiosk-auth.js';
 import { statusForPlan } from './shifts.js';
 import { arrivalOutsideWindow, planAround } from './shifts.store.js';
+import { keptPhoto } from './face-client.js';
 import type { AttendanceStore } from './store.js';
 import { recordCheckin, refusalCodeOf } from '../monitoring/signals.js';
 
@@ -141,7 +142,7 @@ export class KioskService {
     const spoof = res.antiSpoof?.live === false || !res.liveness.active;
 
     if (res.decision === 'accept' && res.match && people.has(res.match.id) && !spoof) {
-      return this.record(k, res.match.id, i.kind, bytes[Math.max(0, gate.items.indexOf('front'))]!, res.match.score, true, meta.ip, now, store, keys);
+      return this.record(k, res.match.id, i.kind, keptPhoto(res.photo, bytes[Math.max(0, gate.items.indexOf('front'))]!), res.match.score, true, meta.ip, now, store, keys);
     }
     if (res.decision === 'confirm' && !spoof) {
       const ids = [res.match?.id, res.second?.id].filter((x): x is string => Boolean(x) && people.has(x!)).slice(0, 2);
@@ -217,7 +218,7 @@ export class KioskService {
     if (res.decision !== 'accept' || res.antiSpoof?.live === false || !res.liveness.active) {
       throw refuse(422, res.reasons.some((r) => /:(no_face|many_faces|low_quality)$/.test(r)) || res.reasons.includes('invalid_input') ? 'face_quality' : !res.match ? 'face_mismatch' : 'liveness_failed');
     }
-    return this.record(k, i.employeeId, gate.kind, bytes[Math.max(0, gate.items.indexOf('front'))]!, res.score, res.liveness.active, meta.ip, now, store, keys);
+    return this.record(k, i.employeeId, gate.kind, keptPhoto(res.photo, bytes[Math.max(0, gate.items.indexOf('front'))]!), res.score, res.liveness.active, meta.ip, now, store, keys);
   }
 
   /** The check-in itself: the zone's centre as the position, the front frame sealed like a reference photo (decision 157). */

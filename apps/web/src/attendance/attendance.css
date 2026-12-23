@@ -139,3 +139,28 @@
     table.hr-days td[data-label]::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: var(--text-xs); }
   }
 }
+
+@layer dx {
+  /* Check-in log: month and employee side by side where they fit; the photo opens in a dialog. */
+  .hr-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); max-inline-size: 44rem; }
+  .hr-recs__time { font-variant-numeric: tabular-nums; }
+  @media (min-width: 640px) { .hr-recs__kind { white-space: nowrap; } }
+  .hr-recs__kind .dx-badge { margin-inline-start: var(--space-2); }
+  .hr-photo { display: grid; gap: var(--space-3); justify-items: center; margin: 0; }
+  .hr-photo img { display: block; max-inline-size: 100%; max-block-size: 60vh; border-radius: var(--radius-lg); }
+  .hr-photo figcaption { display: grid; gap: var(--space-1); justify-self: stretch; overflow-wrap: anywhere; }
+  /* Phones: one record is a small card: name and photo button on top, then the kind, the date and time, the place. */
+  @media (max-width: 639px) {
+    table.hr-recs, table.hr-recs tbody { display: block; min-inline-size: 0; }
+    table.hr-recs thead { position: absolute; display: block; inline-size: 0.0625rem; block-size: 0.0625rem; overflow: hidden; clip-path: inset(50%); }
+    table.hr-recs tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'name name photo' 'kind kind photo' 'date time place'; gap: var(--space-1) var(--space-2); align-items: center; padding-block: var(--space-3); border-block-end: var(--border-w) solid var(--border); }
+    table.hr-recs :is(th, td) { min-inline-size: 0; padding: 0; border: 0; }
+    table.hr-recs th[scope='row'] { grid-area: name; overflow-wrap: anywhere; }
+    table.hr-recs :is(.hr-recs__date, .hr-recs__time, .hr-recs__place) { color: var(--text-muted); font-size: var(--text-sm); }
+    .hr-recs__date { grid-area: date; }
+    .hr-recs__time { grid-area: time; }
+    .hr-recs__kind { grid-area: kind; }
+    .hr-recs__place { grid-area: place; text-align: end; }
+    .hr-recs__photo { grid-area: photo; text-align: end; }
+  }
+}

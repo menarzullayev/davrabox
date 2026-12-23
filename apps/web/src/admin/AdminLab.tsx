@@ -109,7 +109,7 @@ function fakeAttendance(): AdminClient['attendance'] {
     listKiosks: async () => ({ items: KIOSKS }),
     listAbsenceTypes: async () => ({ items: [{ id: 'a1', name: 'Kasallik', paid: true }, { id: 'a2', name: 'Mehnat taʼtili', paid: true, tracksBalance: true, quotaDays: 21, unit: 'calendar', accrual: 'monthly', carryOverCap: 5 }] }),
     listManagers: async () => ({ items: [{ departmentId: 'd1', userId: 'u1', name: NAMES[1]! }] }),
-    getSettings: async () => ({ faceRequired: true, photoRetentionDays: 90, computerCheckin: true, officeCidrs: ['203.0.113.0/24'] }),
+    getSettings: async () => ({ faceRequired: true, photoRetentionDays: 90 }),
     balancesTeam: async () => ({ year: 2026, types: [{ typeId: 'a2', name: 'Mehnat taʼtili', unit: 'calendar', accrual: 'monthly', quotaDays: 21, carryOverCap: 5 }], items: ATT_EMPLOYEES.map((e, i) => ({ employeeId: e.id, name: e.displayName, departmentId: e.departmentId, hiredOn: null, balances: [{ typeId: 'a2', balance: 12 - i * 2.5, carriedIn: 2, accrued: 17.5, adjusted: 0, used: 7.5 + i * 2.5, pending: i % 2 }] })) }),
   };
   return new Proxy({} as AdminClient['attendance'], {

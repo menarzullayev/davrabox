@@ -12,13 +12,14 @@ import { CheckInPanel } from './CheckInPanel';
 import type { HrAccess, HrClient, Notice } from './hrApi';
 import { TeamBalancesView } from './BalancesViews';
 import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrViews';
+import { RecordsView } from './RecordsView';
 import { TimesheetView } from './TimesheetView';
 import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 
 // Employees, departments and the attendance settings are the administrator's screens: their own chunk, nobody else downloads it.
 const HrAdmin = lazy(() => import('../admin/HrAdmin').then((m) => ({ default: m.HrAdmin })));
 
-export type HrSection = 'checkin' | 'history' | 'requests' | 'schedule' | 'today' | 'team' | 'timesheet' | 'roster' | 'people' | 'departments' | 'settings' | 'shifts';
+export type HrSection = 'checkin' | 'history' | 'requests' | 'schedule' | 'today' | 'team' | 'records' | 'timesheet' | 'roster' | 'people' | 'departments' | 'settings' | 'shifts';
 const ITEM: Record<HrSection, { label: Key; icon: IconComponent }> = {
   checkin: { label: 'hrTabCheckin', icon: IconCamera },
   history: { label: 'hrTabHistory', icon: IconClock },
@@ -26,6 +27,7 @@ const ITEM: Record<HrSection, { label: Key; icon: IconComponent }> = {
   schedule: { label: 'roTabSchedule', icon: IconCalendar },
   today: { label: 'hrTabDashboard', icon: IconActivity },
   team: { label: 'hrTabTeam', icon: IconCheckCircle },
+  records: { label: 'hrTabRecords', icon: IconClock },
   timesheet: { label: 'hrTabTimesheet', icon: IconLayoutGrid },
   roster: { label: 'roTabRoster', icon: IconCalendar },
   people: { label: 'admUsers', icon: IconUsers },
@@ -46,7 +48,7 @@ export function groupsFor(a: HrAccess): Group[] {
   const lead = a.isManager || a.isAdmin;
   const groups: Group[] = [
     { label: 'hrGroupMine', items: a.isEmployee ? ['checkin', 'history', 'requests', 'schedule'] : [] },
-    { label: 'hrGroupTeam', items: [...(lead ? (['today', 'team'] as const) : []), ...(a.isAdmin ? (['timesheet'] as const) : []), ...(lead ? (['roster'] as const) : [])] },
+    { label: 'hrGroupTeam', items: [...(lead ? (['today', 'team', 'records'] as const) : []), ...(a.isAdmin ? (['timesheet'] as const) : []), ...(lead ? (['roster'] as const) : [])] },
     { label: 'hrGroupStaff', items: a.isAdmin ? ['people', 'departments'] : [] },
     { label: 'hrGroupSetup', items: a.isAdmin ? ['settings', 'shifts'] : [] },
   ];
@@ -149,6 +151,8 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
             <TeamBalancesView client={hr} lang={lang} />
           </div>
         );
+      case 'records':
+        return <RecordsView client={hr} lang={lang} />;
       case 'timesheet':
         return <TimesheetView client={hr} lang={lang} />;
       case 'roster':

@@ -112,6 +112,8 @@
   .dx-btn[aria-busy='true'] { filter: none; }
   .dx-btn[aria-busy='true'] { cursor: progress; opacity: 1; }
   .dx-btn__label { display: inline-flex; align-items: center; gap: var(--space-2); }
+  /* Phones: a long name takes a second line instead of running out of the button. */
+  @media (max-width: 639px) { .dx-btn:not(.dx-btn--icon, .dv-ctl) { white-space: normal; } }
   .dx-btn[aria-busy='true'] .dx-btn__label { opacity: 0; }
   .dx-btn__spinner { position: absolute; inset: 0; display: grid; place-items: center; }
 

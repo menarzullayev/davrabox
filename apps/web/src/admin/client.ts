@@ -388,11 +388,8 @@ export interface AttAbsenceType extends Partial<AttAbsenceRule> {
 }
 export interface AttSettings {
   faceRequired: boolean;
-  /** null = keep check-in photos until they are deleted. */
-  photoRetentionDays: number | null;
-  computerCheckin: boolean;
-  /** Office networks (CIDR) from which a computer check-in is accepted. */
-  officeCidrs: string[];
+  /** Check-in photos older than this are deleted automatically; the attendance record itself stays. */
+  photoRetentionDays: number;
 }
 export interface AttKiosk {
   id: string;

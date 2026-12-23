@@ -37,6 +37,15 @@ def decode_image(b64: Any, s: Settings) -> np.ndarray:
     return img
 
 
+def small_photo(img: np.ndarray, side: int = 320) -> str:
+    """The picture kept with a check-in: the frame at most `side` pixels long, about 15 kB. The API encrypts and stores it."""
+    k = side / max(img.shape[:2])
+    if k < 1:
+        img = cv2.resize(img, (max(1, round(img.shape[1] * k)), max(1, round(img.shape[0] * k))), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 75])
+    return base64.b64encode(buf.tobytes()).decode() if ok else ""
+
+
 def _vec(v: Any) -> np.ndarray:
     if not isinstance(v, list) or len(v) != 512 or not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
         raise Bad("each reference must be 512 numbers")
@@ -159,6 +168,8 @@ def create_app(engine, s: Settings) -> Starlette:
                 label = logic.pose_label(yaw, pitch, s)
                 results.append(logic.FrameResult(True, logic.best_score(face.embedding, refs), yaw, pitch, label, face.quality))
         out = logic.decide(results, challenge, logic.near_duplicates(thumbs, s.dup_mad), s, front_spoof(items, challenge))
+        if out["decision"] == "accept":
+            out["photo"] = small_photo(items[challenge.index("front")][0])
         log.info("verify decision=%s frames=%d", out["decision"], len(frames))  # no identifiers, no image data
         return out
 
@@ -218,6 +229,8 @@ def create_app(engine, s: Settings) -> Starlette:
         out["match"] = {"id": ids[best[0]], "score": round(best[1], 4)} if hit else None
         out["second"] = {"id": ids[second[0]], "score": round(second[1], 4)} if second else None
         out.pop("score")
+        if out["decision"] == "accept":
+            out["photo"] = small_photo(items[fi][0])
         log.info("identify decision=%s frames=%d gallery=%d", out["decision"], len(frames), len(ids))  # no ids, no image data
         return out
 

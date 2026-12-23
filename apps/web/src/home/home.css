@@ -240,11 +240,14 @@
   @media (pointer: coarse) { .hm-row__slot { width: var(--target-coarse); } }
   .hm-row__actions .dx-btn:not(.dx-btn--icon) { min-width: 7.5rem; }
 
+  /* Up to a phone on its side: the buttons go under the text, beside it they ran into the passcode. */
+  @media (max-width: 767px) {
+    .hm-row__card { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: var(--space-3); }
+    .hm-row__actions { justify-content: flex-end; }
+  }
   @media (max-width: 559px) {
     .hm-row { grid-template-columns: 44px 20px minmax(0, 1fr); column-gap: 6px; }
     .hm-row__time { font-size: var(--text-xs); }
-    .hm-row__card { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: var(--space-3); }
-    .hm-row__actions { justify-content: flex-end; }
   }
   @media (max-width: 479px) { .hm-main { padding-top: var(--space-6); } }
 

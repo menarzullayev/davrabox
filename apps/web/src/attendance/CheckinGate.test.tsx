@@ -9,6 +9,7 @@ import type { CheckinClient, CheckinMe, CheckinResult } from './api';
 import type { CheckinDeps } from './CheckInPanel';
 import { CheckinFirst, type GatePerms } from './CheckinGate';
 import type { PermStatus } from './device-permissions';
+import type { CheckinDevice } from './location';
 import type { HrAccess, HrClient } from './hrApi';
 
 afterEach(() => {
@@ -20,7 +21,7 @@ afterEach(() => {
 const emp = (over: Partial<Extract<CheckinMe, { isEmployee: true }>> = {}): CheckinMe => ({
   isEmployee: true,
   employee: { id: 'e1', displayName: 'A', remoteAllowed: false },
-  settings: { faceRequired: true, computerAllowed: false },
+  settings: { faceRequired: true },
   today: { date: '2026-12-22', events: [], workday: { startMin: 540, endMin: 1080 }, plan: { start: '2026-12-22T04:00:00Z', end: '2026-12-22T13:00:00Z', off: false } },
   next: 'in',
   prompt: 'in',
@@ -30,7 +31,7 @@ const emp = (over: Partial<Extract<CheckinMe, { isEmployee: true }>> = {}): Chec
 const result: CheckinResult = { id: 'c1', kind: 'in', at: '2026-12-22T04:05:00Z', scheduleStatus: 'late', outsideZone: false, zone: null, distanceM: 3 };
 const granted: PermStatus = { camera: 'granted', location: 'granted' };
 
-function setup(o: { me?: CheckinMe; checkin?: () => Promise<CheckinResult>; perms?: Partial<GatePerms>; layout?: 'screen' | 'card' } = {}) {
+function setup(o: { me?: CheckinMe; checkin?: () => Promise<CheckinResult>; perms?: Partial<GatePerms>; layout?: 'screen' | 'card'; device?: CheckinDevice } = {}) {
   const client = {
     me: vi.fn(async () => o.me ?? emp()),
     challenge: vi.fn(async () => ({ id: 'ch1', items: ['front', 'left', 'front'], expiresAt: '2099-01-01T00:00:00Z' })),
@@ -38,6 +39,7 @@ function setup(o: { me?: CheckinMe; checkin?: () => Promise<CheckinResult>; perm
   };
   const cam = { assess: vi.fn(async () => null), grab: vi.fn(async () => 'QUJD'), stop: vi.fn() };
   const deps: CheckinDeps = {
+    device: () => o.device ?? 'ready',
     locate: vi.fn(async () => ({ lat: 41.3, lng: 69.2, accuracy_m: 10, mock: false, source: 'android' as const })),
     openCamera: vi.fn(async () => cam),
     sleep: async () => undefined,
@@ -82,6 +84,17 @@ describe('check-in first screen', () => {
     await press(/Go to meetings/);
     expect(screen.queryByTestId('checkin-gate')).toBeNull();
     expect(document.body.style.overflow).toBe('');
+  });
+
+  it('a device that cannot check in gets a card with the reason, never a screen over the meetings', async () => {
+    setup({ device: 'computer', layout: 'screen' });
+    const gate = await screen.findByTestId('checkin-gate');
+    expect(gate.className).toContain('chk-gate--card');
+    expect(document.body.style.overflow).toBe('');
+    expect(screen.queryByTestId('chk-gate-go')).toBeNull();
+    expect(screen.getByTestId('chk-app-only').textContent).toMatch(/Android phone/);
+    await press(/Later/);
+    expect(screen.queryByTestId('checkin-gate')).toBeNull();
   });
 
   it('first time on the device: explains camera and location, asks the system, then starts', async () => {

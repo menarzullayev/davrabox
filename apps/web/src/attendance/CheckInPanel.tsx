@@ -9,8 +9,8 @@ import { openCamera, type CameraSession } from './camera';
 import { captureSequence, CaptureError } from './capture';
 import type { FrameIssue } from './face-guide';
 import { canOpenSettings, openSettings } from './device-permissions';
-import { getFix, LocationError, type Fix } from './location';
-
+import { AppOnlyNotice } from './AppOnlyNotice';
+import { checkinDevice, getFix, LocationError, type CheckinDevice, type Fix } from './location';
 
 /** Today's state for the panel; `reload` after a check-in. */
 export function useCheckinMe(client: CheckinClient) {
@@ -32,11 +32,13 @@ export function useCheckinMe(client: CheckinClient) {
 
 /** What the panel needs from the device; replaced in tests. */
 export interface CheckinDeps {
+  /** Whether check-in works here at all ('ready': the Android app). */
+  device(): CheckinDevice;
   locate(): Promise<Fix>;
   openCamera(video: HTMLVideoElement): Promise<CameraSession>;
   sleep(ms: number): Promise<void>;
 }
-export const realDeps: CheckinDeps = { locate: () => getFix(), openCamera, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
+export const realDeps: CheckinDeps = { device: () => checkinDevice(), locate: () => getFix(), openCamera, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 
 const PROMPT: Record<string, Key> = { front: 'chkPromptFront', left: 'chkPromptLeft', right: 'chkPromptRight', up: 'chkPromptUp' };
 const HINT: Record<FrameIssue, Key> = { no_face: 'chkHintNoFace', many_faces: 'chkHintMany', too_small: 'chkHintSmall', too_dark: 'chkHintDark', too_bright: 'chkHintBright', look_straight: 'chkHintStraight', turn_more: 'chkHintTurnMore', hold_still: 'chkHintStill' };
@@ -45,8 +47,7 @@ const API_ERR: Record<string, Key> = {
   mock_location: 'chkErrMock',
   low_accuracy: 'chkErrAccuracy',
   outside_zone: 'chkErrOutside',
-  computer_not_allowed: 'chkErrComputer',
-  ip_not_allowed: 'chkErrNetwork',
+  android_app_only: 'chkErrAppOnly',
   challenge_invalid: 'chkErrChallenge',
   challenge_expired: 'chkErrChallenge',
   challenge_used: 'chkErrChallenge',
@@ -227,6 +228,7 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
   const { me, error: loadFailed, reload } = useCheckinMe(client);
   const flow = useCheckinFlow(client, lang, deps, () => void reload());
   const { busy, problem } = flow;
+  const device = deps.device();
   return (
     <section aria-labelledby="chk-title" className="adm-stack">
       <h2 id="chk-title" className="dx-sr-only">{t(lang, 'chkTitle')}</h2>
@@ -237,12 +239,18 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
         <>
           <h3>{t(lang, 'chkToday')}</h3>
           <TodayEvents me={me} lang={lang} />
-          <CheckinLive flow={flow} lang={lang} />
-          <ActionBar align="start">
-            <Button variant="primary" loading={busy} disabled={busy} onClick={() => void flow.start(me.next)}>
-              {problem ? t(lang, 'chkRetry') : t(lang, me.next === 'in' ? 'chkIn' : 'chkOut')}
-            </Button>
-          </ActionBar>
+          {device !== 'ready' ? (
+            <AppOnlyNotice device={device} lang={lang} />
+          ) : (
+            <>
+              <CheckinLive flow={flow} lang={lang} />
+              <ActionBar align="start">
+                <Button variant="primary" loading={busy} disabled={busy} onClick={() => void flow.start(me.next)}>
+                  {problem ? t(lang, 'chkRetry') : t(lang, me.next === 'in' ? 'chkIn' : 'chkOut')}
+                </Button>
+              </ActionBar>
+            </>
+          )}
         </>
       )}
     </section>

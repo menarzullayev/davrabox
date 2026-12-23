@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { withTenant } from '../db/tenant.js';
+import { DEFAULT_PHOTO_RETENTION_DAYS } from './schemas.js';
 import type { AttendanceStore } from './store.js';
 
 /** Advisory-lock key: one API instance applies the check-in photo retention at a time. */
@@ -25,7 +26,7 @@ export interface CropRetentionReport {
 }
 
 /**
- * Makes "check-in photos are kept N days" true (attendance_settings.photo_retention_days; NULL = keep until deleted): every check-in
+ * Makes "check-in photos are kept N days" true (attendance_settings.photo_retention_days; NULL = the default, one year): every check-in
  * older than N days loses its encrypted face crop. Object first, row second: the crop key fields are cleared only after the object
  * is gone, so a failed delete is simply retried next pass. The check-in row (time, place, score) stays: it is the attendance record.
  */
@@ -63,8 +64,7 @@ export class CropRetentionJob {
 
   private async sweep(orgId: string, t: number, rep: CropRetentionReport): Promise<void> {
     const s = await withTenant(this.pool, orgId, (c) => c.query<{ days: number | null }>('SELECT photo_retention_days AS days FROM attendance_settings'));
-    const days = s.rows[0]?.days ?? null;
-    if (days === null || !Number.isInteger(days) || days < 1) return; // keep until deleted
+    const days = s.rows[0]?.days ?? DEFAULT_PHOTO_RETENTION_DAYS;
     const cut = new Date(t - days * DAY_MS).toISOString();
     let purged = 0;
     for (let round = 0; round < MAX_ROUNDS; round++) {

@@ -91,6 +91,8 @@ export interface VerifyInput {
 }
 
 export interface VerifyResult {
+  /** The front frame made small by the face service (base64 JPEG): what is kept with the check-in. Absent from an older service. */
+  photo?: string;
   decision: 'accept' | 'reject';
   match: boolean;
   /** Best similarity of the first front frame. */
@@ -120,6 +122,8 @@ export interface Candidate {
 }
 
 export interface IdentifyResult {
+  /** As in VerifyResult. */
+  photo?: string;
   /** 'confirm': the service is not sure; the person picks themselves from the best two. */
   decision: 'accept' | 'reject' | 'confirm';
   match: Candidate | null;
@@ -167,7 +171,17 @@ export async function verifyWith(url: string | undefined, token: string | undefi
     throw new FaceUnavailableError('face service answered with an invalid body');
   }
   const spoof = antiSpoofOf(j.antiSpoof);
-  return { decision: j.decision, match: j.match, score: j.score, liveness: { active: j.liveness.active, reasons: strings(j.liveness.reasons) ? j.liveness.reasons : [] }, ...(spoof ? { antiSpoof: spoof } : {}), reasons: j.reasons };
+  return { decision: j.decision, match: j.match, score: j.score, liveness: { active: j.liveness.active, reasons: strings(j.liveness.reasons) ? j.liveness.reasons : [] }, ...(spoof ? { antiSpoof: spoof } : {}), ...photoOf(j.photo), reasons: j.reasons };
+}
+
+const MAX_KEPT_BYTES = 64 * 1024;
+const photoOf = (v: unknown): { photo?: string } => (typeof v === 'string' && v.length > 0 ? { photo: v } : {});
+
+/** The picture stored with a check-in: the small copy (about 15 kB) when it is a sound JPEG, else the frame as it was sent. */
+export function keptPhoto(small: string | undefined, frame: Buffer): Buffer {
+  if (!small || small.length > (MAX_KEPT_BYTES * 4) / 3 + 4) return frame;
+  const b = Buffer.from(small, 'base64');
+  return b.length > 100 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff && b.length < frame.length ? b : frame;
 }
 
 function antiSpoofOf(v: unknown): AntiSpoof | null {
@@ -212,6 +226,7 @@ export async function identifyWith(url: string | undefined, token: string | unde
     second,
     liveness: { active: j['liveness'].active, reasons: strings(j['liveness'].reasons) ? j['liveness'].reasons : [] },
     antiSpoof: antiSpoofOf(j['antiSpoof']),
+    ...photoOf(j['photo']),
     reasons: j['reasons'],
   };
 }

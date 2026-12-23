@@ -5,13 +5,14 @@ import { ApiError } from '../http';
 import type { CheckinClient, CheckinMe, CheckinResult } from './api';
 import { CheckInPanel, fixFor, refusalText, type CheckinDeps } from './CheckInPanel';
 import { LocationError } from './location';
+import { REPO_URL } from '../landing/menu';
 
 afterEach(cleanup);
 
 const emp = (over: Partial<Extract<CheckinMe, { isEmployee: true }>> = {}): CheckinMe => ({
   isEmployee: true,
   employee: { id: 'e1', displayName: 'A', remoteAllowed: false },
-  settings: { faceRequired: true, computerAllowed: false },
+  settings: { faceRequired: true },
   today: { date: '2026-12-21', events: [], workday: null },
   next: 'in',
   ...over,
@@ -29,6 +30,7 @@ function setup(o: { me?: CheckinMe | Error; checkin?: () => Promise<CheckinResul
   };
   const cam = { assess: vi.fn(async () => null), grab: vi.fn(async () => 'QUJD'), stop: vi.fn() };
   const deps: CheckinDeps = {
+    device: () => 'ready',
     locate: vi.fn(async () => ({ lat: 41.3, lng: 69.2, accuracy_m: 10, mock: false, source: 'android' as const })),
     openCamera: vi.fn(async () => cam),
     sleep: async () => undefined,
@@ -49,6 +51,24 @@ describe('CheckInPanel', () => {
     setup({ me: emp({ today: { date: 'd', events: [{ id: '1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: true }], workday: null }, next: 'out' }) });
     expect(await screen.findByText(/Arrived.*late.*outside the office/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /I am leaving/ })).toBeTruthy();
+  });
+  it.each([
+    ['computer', /not on a computer/],
+    ['iphone', /no iPhone app yet/],
+    ['update', /out of date/],
+  ] as const)('on %s there is no check-in button, only what to do instead; today is still shown', async (device, text) => {
+    setup({ deps: { device: () => device } });
+    expect((await screen.findByTestId('chk-app-only')).textContent).toMatch(text);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Today')).toBeTruthy();
+  });
+  it('an Android browser gets the app itself', async () => {
+    const sha = 'a'.repeat(64);
+    const item = { platform: 'android', url: '/downloads/app.apk', file: 'app.apk', size: 1000, sha256: sha, version: '0.1.0', commit: 'abcdef1', runUrl: `${REPO_URL}/actions/runs/1`, builtAt: '2026-12-23T00:00:00Z' };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: [item] }))));
+    setup({ deps: { device: () => 'android' } });
+    expect((await screen.findByTestId('chk-get-app')).getAttribute('href')).toBe('/downloads/app.apk');
+    vi.unstubAllGlobals();
   });
   it('a failed load shows an error', async () => {
     setup({ me: new Error('x') });
@@ -85,7 +105,7 @@ describe('CheckInPanel', () => {
     ['face_mismatch', 422, /did not match/],
     ['face_unavailable', 503, /not available right now/],
     ['challenge_expired', 410, /expired/],
-    ['computer_not_allowed', 403, /not allowed/],
+    ['android_app_only', 403, /only in the SamMeet Android app/],
   ])('server refusal %s is shown precisely', async (code, status, text) => {
     setup({ checkin: async () => Promise.reject(new ApiError(status, code, code, { code })) });
     await press(/I have arrived/);
