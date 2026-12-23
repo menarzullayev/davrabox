@@ -8,7 +8,7 @@ import type { Key } from '../i18n';
 import { setActiveOrg } from '../platform/org';
 import { meetingPath, parseAppRoute } from '../routes';
 import { navigate, useLocationPath } from '../shell/nav';
-import { ACTIVE_CALL_BEAT_MS, clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './activeCall';
+import { ACTIVE_CALL_BEAT_MS, clearActiveCall, loadActiveCall, patchActiveCall, saveActiveCall, type ActiveCall } from './activeCall';
 
 export interface Joined {
   result: JoinedResult;
