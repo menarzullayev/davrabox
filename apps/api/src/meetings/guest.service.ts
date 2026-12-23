@@ -21,7 +21,8 @@ export { effectiveGuestMode, GUEST_IDENTITY_PREFIX, type GuestMode } from './gue
 const CODE_RE = /^[0-9]{11,12}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_PENDING_PER_MEETING = 50;
-const GUEST_SESSION_SECONDS = 2 * 60 * 60;
+/** A day: a guest who drops out late in a long meeting comes back with this token. Every use still checks admission, bans and the end of the meeting. */
+const GUEST_SESSION_SECONDS = 24 * 60 * 60;
 
 export interface GuestJoinInput {
   code: string;

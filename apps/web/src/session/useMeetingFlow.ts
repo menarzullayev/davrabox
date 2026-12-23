@@ -8,7 +8,7 @@ import type { Key } from '../i18n';
 import { setActiveOrg } from '../platform/org';
 import { meetingPath, parseAppRoute } from '../routes';
 import { navigate, useLocationPath } from '../shell/nav';
-import { clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './activeCall';
+import { ACTIVE_CALL_BEAT_MS, clearActiveCall, loadActiveCall, saveActiveCall, type ActiveCall } from './activeCall';
 
 export interface Joined {
   result: JoinedResult;
@@ -274,6 +274,11 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
   // ---- The address follows the state, and the state follows the address --------------------------------------------------
   const here = joined ?? waiting ?? guestJoined ?? guestWaiting;
   const inCall = Boolean(joined?.media ?? guestJoined?.media);
+  useEffect(() => {
+    if (!inCall) return;
+    const id = setInterval(() => patchActiveCall({}), ACTIVE_CALL_BEAT_MS);
+    return () => clearInterval(id);
+  }, [inCall]);
   const wanted = here
     ? meetingPath(here.code, joined?.media || guestJoined?.media ? 'call' : joined || guestJoined ? 'prejoin' : 'wait')
     : null;
@@ -373,7 +378,8 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
         } catch (e) {
           if (run !== rejoinRun.current) return;
           // A clear refusal (ended, removed, locked) is final. No network, a busy server or a host who is coming back too: try on.
-          const refused = e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429 && e.code !== 'host_absent';
+          // A member's 401 too: http.ts signs the person out itself when the session is really over.
+          const refused = e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429 && e.code !== 'host_absent' && !(e.status === 401 && m.role === 'member');
           if (refused) {
             said = e.code === 'ended' ? 'meetingEndedByHost' : errorKey(e);
             break;

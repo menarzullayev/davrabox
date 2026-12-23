@@ -6,6 +6,8 @@
 const KEY = 'davra.active';
 /** A marker older than this is ignored (a tab left alone overnight must not jump into a meeting). */
 export const ACTIVE_CALL_TTL_MS = 6 * 60 * 60 * 1000;
+/** How often a running call says it is still there, so that a call longer than the limit above can still be returned to. */
+export const ACTIVE_CALL_BEAT_MS = 5 * 60 * 1000;
 
 export type CallStage = 'prejoin' | 'waiting' | 'call';
 export type PanelName = 'chat' | 'people' | 'polls' | 'qa' | 'board';

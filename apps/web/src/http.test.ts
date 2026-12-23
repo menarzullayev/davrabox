@@ -70,6 +70,14 @@ describe('http client', () => {
     expect(lost).toHaveBeenCalledWith('old');
   });
 
+  it('signs nobody out when the identity provider could not be asked', async () => {
+    setRenewer(async () => Promise.reject(new TypeError('Failed to fetch')));
+    const lost = vi.fn();
+    onSessionLost(lost);
+    await expect(request('/v1/me/profile', { token: 'old', fetchFn: async () => status(401) })).rejects.toMatchObject({ status: 401 });
+    expect(lost).not.toHaveBeenCalled();
+  });
+
   it('leaves a 401 alone for guest calls', async () => {
     const renew = vi.fn(async () => 'x');
     setRenewer(renew);

@@ -17,7 +17,7 @@ Status: approved decisions of 2026-11-24, implementation in progress. Source of 
 ## Identity and token
 - A guest has no `users` row. Each join creates a `guest_sessions` row (id, org, meeting, display name, created_at) and a LiveKit identity `guest:<uuid>`; the participant metadata is `{"guest":true}` so every client can label the person.
 - The LiveKit grant: join, subscribe, publish, publish data; **not** `roomAdmin`, and no recorder rights. The token lives at most as long as a member token (`MEETING_TOKEN_TTL_SECONDS`) and never longer than the trial limit.
-- A signed guest session token (HMAC-SHA256, 12 h at most, bound to meeting and session) authorises only the guest polling endpoint; it is not a member token and the member endpoints reject it (`AuthGuard` needs the Keycloak JWT).
+- A signed guest session token (HMAC-SHA256, 24 h at most, bound to meeting and session) authorises only the guest polling endpoint; it is not a member token and the member endpoints reject it (`AuthGuard` needs the Keycloak JWT).
 
 ## Threats and controls
 | Threat | Control |
