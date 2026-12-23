@@ -73,7 +73,7 @@
 .adm .sec-title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); letter-spacing: -0.01em; color: var(--text); margin: 0 0 var(--space-3); }
 /* A heading and what acts on the whole section (export, "Create") share one line; on a phone the actions wrap below. */
 .adm .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
-.hr-page .adm-stack :is(.sec-title, .sec-title + p) { margin: 0; }
+.adm.hr-admin .adm-stack :is(.sec-title, .sec-title + p) { margin: 0; }
 .adm .sec-head > :is(.sec-title, .sub-title) { margin: 0; }
 .adm .sec-head > .toolbar { margin: 0; }
 /* The one short line under a heading. */
