@@ -111,7 +111,7 @@ try {
   const found = await admin.api('GET', `/v1/admin/users?search=${encodeURIComponent(person.username)}&limit=10`);
   const userId = found.json?.items?.find((u) => String(u.email).startsWith(person.username))?.id;
   if (!userId) throw new Error(`member not listed by the admin API: ${found.status} ${JSON.stringify(found.json)?.slice(0, 300)}`);
-  await choose(admin.page, admin.page.locator('.toolbar:has([data-testid=att-add-member]) .dx-select__control'), userId);
+  await choose(admin.page, admin.page.locator('.board__tools:has([data-testid=att-add-member]) .dx-select__control'), userId);
   await admin.page.getByTestId('att-add-member').click();
   const row = admin.page.locator(`[data-testid=att-employee]:has-text("${empName}")`);
   await row.waitFor({ timeout: 10000 });
