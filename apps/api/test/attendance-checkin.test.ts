@@ -502,7 +502,9 @@ describe('check-in log (GET /attendance/records) and its photos', () => {
     expect((await list(other.actor.token)).body.items).toEqual([]);
     expect((await list(other.actor.token)).body.employees).toEqual([{ id: other.empId, name: expect.any(String) }]);
     expect((await list(other.actor.token, `&employeeId=${e.empId}`)).body.items).toEqual([]);
-    expect((await list(adminB.token)).body.items).toEqual([]);
+    // Org B has check-ins of its own from other tests; nothing of org A may be among them.
+    expect((await list(adminB.token)).body.items.map((x: { id: string }) => x.id)).not.toContain(id);
+    expect((await list(adminB.token, `&employeeId=${e.empId}`)).body.items).toEqual([]);
 
     const own = await photo(e.actor.token, id);
     expect(own).toMatchObject({ status: 200, type: 'image/jpeg', cache: 'private, no-store' });

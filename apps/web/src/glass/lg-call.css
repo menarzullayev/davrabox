@@ -22,6 +22,7 @@
 /* ---- top bar: separate floating capsules --------------------------------------------------------------------- */
 :root[data-style='liquid-glass'] .dv-call > .dv-topbar {
   z-index: 40;
+  min-width: 0; /* a long name is shortened; the head count stays on the screen */
   align-self: start;
   min-height: 0;
   padding: calc(env(safe-area-inset-top, 0rem) + var(--space-2)) var(--space-3) 0;
@@ -76,7 +77,10 @@
 :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { border-radius: var(--radius-lg); }
 /* Small tablets (icons only): at 3.25rem the eleven controls ran past a 640 px screen; a little narrower keeps all on screen. */
 @media (min-width: 640px) and (max-width: 959px) {
-  :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { min-width: 3rem; }
+  /* Larger system text makes rem grow but not the screen: the width caps the controls, so both ends of the row stay visible. */
+  :root[data-style='liquid-glass'] .dv-controls .dv-toolbar { --ctl: min(3rem, calc((100vw - 6rem) / 11.4)); }
+  :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { width: var(--ctl); min-width: var(--ctl); }
+  :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='danger'] { width: calc(var(--ctl) * 1.33); min-width: calc(var(--ctl) * 1.33); }
 }
 
 /* ---- chat and people ---------------------------------------------------------------------------------------- */
@@ -150,9 +154,13 @@
   :root[data-style='liquid-glass'] .dv-call > .dv-controls { padding-inline: var(--space-2); }
   :root[data-style='liquid-glass'] .dv-controls .dv-toolbar { width: 100%; justify-content: space-between; gap: 0; padding: var(--space-1) var(--space-2); }
   /* Seven controls must fit even a 320 px phone with Leave fully visible (owner decision 47): they keep 2.75rem when there is room and shrink evenly when there is not. */
-  :root[data-style='liquid-glass'] .dv-controls .dv-toolbar { --ctl: clamp(2.25rem, calc((100vw - 3rem) / 7.4), 2.75rem); }
+  :root[data-style='liquid-glass'] .dv-controls .dv-toolbar { --ctl: min(calc((100vw - 3rem) / 7.4), 2.75rem); }
   :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl { flex: none; width: var(--ctl); min-width: var(--ctl); min-height: 2.75rem; }
   :root[data-style='liquid-glass'] .dv-toolbar .dv-ctl[data-variant='danger'] { width: calc(var(--ctl) * 1.2); min-width: calc(var(--ctl) * 1.2); }
+}
+/* A phone on its side has all eleven controls in the row. */
+@media (min-width: 480px) and (max-width: 639px) {
+  :root[data-style='liquid-glass'] .dv-controls .dv-toolbar { --ctl: min(calc((100vw - 3.5rem) / 11.4), 2.75rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-style='liquid-glass'] .dv-drawer { transition: none; }
