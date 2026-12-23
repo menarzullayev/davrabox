@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, type JoinedResult, type OrgMembership } from '../api';
 import { appErrorKey as errorKey } from '../errors';
 import { readMediaChoice, readSkipPreJoin, type MediaChoice } from '../home/PreJoin';
+import { withPasscode } from '../home/link-passcode';
 import type { Key } from '../i18n';
 import { setActiveOrg } from '../platform/org';
 import { meetingPath, parseAppRoute } from '../routes';
@@ -34,8 +35,6 @@ function titleOf(e: ApiError): string | undefined {
   return typeof v === 'string' && v ? v : undefined;
 }
 
-/** The passcode typed before the switch to the meeting's organisation, for the one join after the reload (this tab only). */
-const CARRIED_PASS = 'pendingJoinPass';
 /** This account cannot work in that organisation: look further. */
 const ORG_CLOSED = ['not a member of this organization', 'account is disabled'];
 
@@ -115,14 +114,9 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
             // The meeting is there, but asks for something first (passcode, notice, its host): that is answered in that organisation.
           }
           setActiveOrg(o.slug);
-          try {
-            sessionStorage.setItem('pendingJoin', clean);
-            sessionStorage.setItem('autoJoin', '1');
-            if (p) sessionStorage.setItem(CARRIED_PASS, p);
-          } catch {
-            /* the code is asked for again */
-          }
-          location.assign('/app'); // a clean start in that organisation; the join then runs by itself
+          // A clean start in that organisation, through the meeting's own join link: the join then runs by itself. The passcode
+          // is in the fragment, which reaches no server and is dropped from the address as the page loads.
+          location.assign(withPasscode(`/app?join=${clean}`, p || null));
           return;
         }
         // A meeting of another organisation or of someone's personal account (owner decision 2026-12-22, "like Zoom"): a
@@ -248,10 +242,7 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
   useEffect(() => {
     if (loading || restoring || !token || autoJoined.current || !pendingCode) return;
     let want = false;
-    let carried = '';
     try {
-      carried = sessionStorage.getItem(CARRIED_PASS) ?? '';
-      sessionStorage.removeItem(CARRIED_PASS);
       want = sessionStorage.getItem('autoJoin') === '1';
       sessionStorage.removeItem('autoJoin');
     } catch {
@@ -259,7 +250,7 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
     }
     if (!want) return;
     autoJoined.current = true;
-    void doJoin(pendingCode, carried || pendingPwd);
+    void doJoin(pendingCode, pendingPwd);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, restoring, token, pendingCode]);
 

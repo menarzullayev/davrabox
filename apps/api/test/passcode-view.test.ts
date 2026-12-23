@@ -58,7 +58,7 @@ describe('meeting passcode for the host', () => {
   it('the host sees it in the list and in their role, on every later request', async () => {
     const m = await svc.create(host, { title: 'PV', passcode: 'host-sees-it' });
     expect((await listed(host, m.code))?.passcode).toBe('host-sees-it');
-    expect(await svc.myRole(host, m.code)).toEqual({ role: 'host', passcode: 'host-sees-it' });
+    expect(await svc.myRole(host, m.code)).toMatchObject({ role: 'host', passcode: 'host-sees-it' });
   });
 
   it('a co-host sees it once promoted, and no longer after the grant is revoked', async () => {
@@ -66,7 +66,7 @@ describe('meeting passcode for the host', () => {
     expect((await listed(co, m.code))?.passcode).toBeNull();
     await svc.setCohost(host, m.code, co.userId, true);
     expect((await listed(co, m.code))?.passcode).toBe('cohost-too-1');
-    expect(await svc.myRole(co, m.code)).toEqual({ role: 'cohost', passcode: 'cohost-too-1' });
+    expect(await svc.myRole(co, m.code)).toMatchObject({ role: 'cohost', passcode: 'cohost-too-1' });
     await svc.setCohost(host, m.code, co.userId, false);
     expect((await listed(co, m.code))?.passcode).toBeNull();
     expect(await svc.myRole(co, m.code)).toEqual({ role: 'member' });

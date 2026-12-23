@@ -94,8 +94,7 @@ describe('a code of another organisation of the same account', () => {
     await act(() => result.current.doJoin(CODE, 'secret'));
     expect(join).toHaveBeenLastCalledWith('tok', CODE, 'secret', false, 'acme');
     expect(localStorage.getItem('davra.org')).toBe('acme');
-    expect([sessionStorage.getItem('pendingJoin'), sessionStorage.getItem('autoJoin'), sessionStorage.getItem('pendingJoinPass')]).toEqual([CODE, '1', 'secret']);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload.mock.calls).toEqual([[`/app?join=${CODE}#pwd=secret`]]);
     expect(guest).not.toHaveBeenCalled();
   });
 

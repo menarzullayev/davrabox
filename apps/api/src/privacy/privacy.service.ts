@@ -217,9 +217,6 @@ export class PrivacyService {
       if (!t) throw new PrivacyError(404, 'user not found'); // RLS hides other organizations
       if (t.erased_at) return t;
       if (!this.deps.idp) throw new PrivacyError(503, 'identity provider admin access is not configured');
-      if (t.role === 'org_admin' && targetId !== actor.userId && !(await c.query('SELECT 1 FROM organizations WHERE owner_user_id = $1', [actor.userId])).rowCount) {
-        throw new PrivacyError(403, 'only the organization owner can erase another administrator');
-      }
       // The typed confirmation is the account's e-mail address, or its login for a person without one (migration 048).
       const expected = (t.email.trim() || t.login || '').toLowerCase();
       if (!expected || confirm.trim().toLowerCase() !== expected) {
@@ -231,6 +228,9 @@ export class PrivacyService {
         const own = await c.query('SELECT 1 FROM organizations WHERE owner_user_id = $1', [targetId]);
         if (own.rowCount) {
           throw new PrivacyError(409, 'the organization owner cannot be erased: the owner must hand the organization over to another admin first');
+        }
+        if (t.role === 'org_admin' && targetId !== actor.userId && !(await c.query('SELECT 1 FROM organizations WHERE owner_user_id = $1', [actor.userId])).rowCount) {
+          throw new PrivacyError(403, 'only the organization owner can erase another administrator');
         }
         if (t.role === 'org_admin' && !t.disabled) {
           const others = await c.query(
