@@ -91,7 +91,7 @@ vi.mock('./session/useMeetingFlow', async () => {
         joined, setJoined, waiting, setWaiting, guestJoined, setGuestJoined, guestWaiting, setGuestWaiting, ended, setEnded, err, setErr,
         // A signed-in person joining another account's meeting goes through the guest path (useMeetingFlow.doJoin).
         notice, setNotice, hostWait: null, restoring: false, inCall: false, doJoin: async (code: string) => (ctl.memberAsGuest ? setGuestWaiting({ code, requestId: 'r', guestToken: 'g' }) : undefined), doGuestJoin,
-        leaveFlow: () => undefined, cancelPending: () => undefined,
+        leaveFlow: () => undefined, cancelPending: () => undefined, rejoin: () => false, cancelRejoin: () => undefined,
       };
     },
   };

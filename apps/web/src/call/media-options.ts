@@ -1,4 +1,4 @@
-import type { ReconnectPolicy, TrackPublishDefaults, TrackPublishOptions, VideoEncoding } from 'livekit-client';
+import type { AudioCaptureOptions, ReconnectPolicy, TrackPublishDefaults, TrackPublishOptions, VideoEncoding } from 'livekit-client';
 
 // Publish settings of a call that differ from the SDK's defaults, kept apart from Call.tsx so they can be tested.
 // Plain numbers are used instead of the SDK's preset objects so that nothing here depends on the SDK at run time.
@@ -27,9 +27,32 @@ export const SCREEN_AUDIO_PUBLISH: Pick<TrackPublishOptions, 'audioPreset' | 'dt
   red: false,
 };
 
+/**
+ * A video or an animation on the shared screen: smooth motion matters more than the finest text, so 30 frames a second with a
+ * little more bandwidth, and on a weak link the picture gets softer instead of choppy.
+ */
+export const SCREEN_MOTION_PUBLISH: Pick<TrackPublishOptions, 'screenShareEncoding' | 'degradationPreference'> = {
+  screenShareEncoding: { maxBitrate: 4_000_000, maxFramerate: 30 },
+  degradationPreference: 'maintain-framerate',
+};
+
+/**
+ * How many real pixels to ask for per CSS pixel of a tile. The SDK asks for one unless the screen has more than two, so a
+ * laptop at 125-200 % or a phone with exactly two showed a stretched, soft picture. Two is the ceiling: more is not visible
+ * at arm's length and only costs data and battery.
+ */
+export function pixelDensity(ratio: number = globalThis.devicePixelRatio): number {
+  return Number.isFinite(ratio) ? Math.min(2, Math.max(1, ratio)) : 1;
+}
+
+/** The microphone's settings with noise suppression on or off. The chosen microphone is named, or the browser would go back to its default one. */
+export function micOptions(noiseSuppression: boolean, deviceId: string | undefined): AudioCaptureOptions {
+  return { noiseSuppression, echoCancellation: true, autoGainControl: true, ...(deviceId ? { deviceId: { ideal: deviceId } } : {}) };
+}
+
 /** The camera's publish defaults: `hd` is true on desktops (Full HD camera) and false on phones (720p, they run hot). */
 export function cameraEncoding(hd: boolean): VideoEncoding {
-  return hd ? { maxBitrate: 2_500_000, maxFramerate: 30 } : { maxBitrate: 1_700_000, maxFramerate: 30 };
+  return hd ? { maxBitrate: 3_000_000, maxFramerate: 30 } : { maxBitrate: 1_700_000, maxFramerate: 30 };
 }
 
 /** Everything of the room's publish defaults except the camera's simulcast layers (those need the SDK's presets). */

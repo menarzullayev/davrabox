@@ -4,7 +4,7 @@ import { MAX_FILE_BYTES, cleanChatText, type Reaction, type Signal } from '../..
 import { mediaErrorText } from '../../platform/capacitor';
 import { fmt } from '../announcer';
 import { fileErrorKey } from '../fileErrors';
-import { SCREEN_AUDIO_PUBLISH } from '../media-options';
+import { micOptions, SCREEN_AUDIO_PUBLISH, SCREEN_MOTION_PUBLISH } from '../media-options';
 import { maySend } from '../policy';
 import { displayMediaOptions, type ShareChoice } from '../ShareDialog';
 import { t } from '../../i18n';
@@ -79,19 +79,20 @@ export function createActions(s: CallSession) {
   };
 
   /** Opens the browser's picker for the chosen kind and publishes the result (replacing a running share). */
-  const startShare = async (choice: ShareChoice): Promise<void> => {
+  const startShare = async (choice: ShareChoice, motion = false): Promise<void> => {
     const room = s.room;
     if (!room || s.inflight.has('share')) return;
     s.inflight.add('share');
     let stream: MediaStream | null = null;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(choice));
+      stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(choice, motion));
       const video = stream.getVideoTracks()[0];
       const audio = stream.getAudioTracks()[0];
       if (!video) throw new Error('no video');
-      if (choice !== 'monitor') video.contentHint = 'detail';
+      if (motion) video.contentHint = 'motion';
+      else if (choice !== 'monitor') video.contentHint = 'detail';
       if (room.localParticipant.getTrackPublication(Track.Source.ScreenShare)) await room.localParticipant.setScreenShareEnabled(false);
-      await room.localParticipant.publishTrack(video, { source: Track.Source.ScreenShare, name: 'screen' });
+      await room.localParticipant.publishTrack(video, { source: Track.Source.ScreenShare, name: 'screen', ...(motion ? SCREEN_MOTION_PUBLISH : {}) });
       if (audio) {
         // The picture is already published: a refused sound must not take the share down with it (a stopped but still
         // published picture would freeze for everyone while this screen says nothing is shared).
@@ -120,8 +121,8 @@ export function createActions(s: CallSession) {
     const track = s.room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
     if (!track) return;
     try {
-      const next = !(track.mediaStreamTrack.getSettings().noiseSuppression ?? true);
-      await track.restartTrack({ noiseSuppression: next, echoCancellation: true, autoGainControl: true });
+      const now = track.mediaStreamTrack.getSettings();
+      await track.restartTrack(micOptions(!(now.noiseSuppression ?? true), now.deviceId));
       readNoise();
     } catch {
       s.fail(mediaErrorText(s.inputs.lang));

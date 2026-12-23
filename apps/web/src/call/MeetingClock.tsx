@@ -15,6 +15,9 @@ export interface MeetingClockProps {
 const LIMIT_KEY = { ok: '', warn: 'clTimeWarn', urgent: 'clTimeUrgent', over: 'clTimeOver' } as const;
 
 /** The meeting timer; for a trial organization also the time left, which turns amber at 5 minutes and red at 1 (decision 56). */
+/** The server closes a limited meeting within half a minute of its end. */
+const LIFTED_MS = 90_000;
+
 export function MeetingClock({ lang, startedAt, endsAt }: MeetingClockProps) {
   const [now, setNow] = useState(() => Date.now());
   const [opened] = useState(() => Date.now());
@@ -24,7 +27,8 @@ export function MeetingClock({ lang, startedAt, endsAt }: MeetingClockProps) {
   }, []);
   const start = startedAt ? Date.parse(startedAt) : opened;
   const end = endsAt ? Date.parse(endsAt) : NaN;
-  const left = Number.isFinite(end) ? end - now : null;
+  // Still in the meeting well past its limit: the limit was lifted meanwhile (the "max" plan), so it is no longer shown.
+  const left = Number.isFinite(end) && now - end < LIFTED_MS ? end - now : null;
   const state = left === null ? 'ok' : limitState(left);
   return (
     <>

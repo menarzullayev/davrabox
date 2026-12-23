@@ -182,7 +182,7 @@ const ORGS: PlatformOrg[] = ['Namuna MChJ', 'Toshkent shahar Chilonzor tumani 14
   suspended: i === 3,
   suspendedAt: i === 3 ? iso(20, 10) : null,
   members: 12 + i * 40,
-  admins: 1 + (i % 2),
+  plan: i === 0 ? 'max' : 'standard', admins: 1 + (i % 2),
 }));
 function patchPlatformApi(empty: boolean, fail: boolean) {
   const a = api as unknown as Record<string, unknown>;
@@ -190,6 +190,11 @@ function patchPlatformApi(empty: boolean, fail: boolean) {
   a.platformOrgs = fail ? no : async () => ({ items: empty ? [] : ORGS });
   a.platformToday = fail ? no : async () => ({ date: today.date, items: empty ? [] : ORGS.filter((o) => !o.suspended).map((o, i) => ({ slug: o.slug, name: o.name, totals: { ...counts, present: 31 - i * 9 }, departments: today.departments, lists: { ...today.lists, present: today.lists.present.slice(i * 3, i * 3 + 4), late: [], remote: [], absent: [], notArrived: [], onAbsence: [] } })) });
   a.platformOrg = fail ? no : async (_t: string, id: string): Promise<PlatformOrgDetail> => ({ ...ORGS.find((o) => o.id === id)!, adminList: [{ name: NAMES[0]!, email: 'alisher@namuna.uz', owner: true, disabled: false }, { name: NAMES[2]!, email: 'konstantin.belousov-kravchenko@example.test', owner: false, disabled: true }] });
+  a.platformAccounts = fail ? no : async (_t: string, q: string) => {
+    const items = (empty ? [] : NAMES).map((name, i) => ({ id: `p${i}`, name, email: `account${i + 1}@example.test`, createdAt: new Date(Date.UTC(2026, 11, 22 - i)).toISOString(), plan: i === 1 ? 'max' as const : 'standard' as const })).filter((x) => x.name.toLowerCase().includes(q.toLowerCase()));
+    return { items, total: items.length };
+  };
+  a.platformSetPlan = async (_t: string, id: string, plan: 'standard' | 'max') => ({ id, plan });
   a.platformCreateOrg = async () => ORGS[0];
   a.platformUpdateOrg = async (_t: string, id: string) => ORGS.find((o) => o.id === id);
 }

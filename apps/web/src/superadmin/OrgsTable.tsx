@@ -67,6 +67,7 @@ export function OrgsTable({ lang, orgs, today, onManage, onDetail }: { lang: Lan
                         <span className="sa-orgs__name">
                           <IconButton tooltip={false} size="sm" variant="ghost" label={`${t(lang, 'saDepartments')}: ${o.name}`} aria-expanded={isOpen} disabled={!now} icon={isOpen ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />} onClick={() => toggle(o.id)} data-testid="sa-expand" />
                           <Button variant="ghost" className="board-link" onClick={() => onManage(o)} data-testid="sa-org-name">{o.name}</Button>
+                          {o.plan === 'max' ? <Badge tone="gold" data-testid="sa-org-max">{t(lang, 'saPlanMax')}</Badge> : null}
                         </span>
                       </th>
                       <td className="num" data-label={t(lang, 'saColMembers')}>{o.members}</td>

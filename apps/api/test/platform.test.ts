@@ -91,6 +91,8 @@ describe('platform console: who may use it', () => {
       ['POST', '/v1/platform/orgs', { name: 'Nope Org', adminName: 'X', adminEmail: 'x@acme.example', adminPassword: PASSWORD }],
       ['GET', '/v1/platform/orgs/00000000-0000-4000-8000-000000000000', undefined],
       ['PATCH', '/v1/platform/orgs/00000000-0000-4000-8000-000000000000', { suspended: true }],
+      ['PUT', '/v1/platform/orgs/00000000-0000-4000-8000-000000000000/plan', { plan: 'max' }],
+      ['GET', '/v1/platform/accounts', undefined],
     ] as const) {
       expect((await call(m, p, b, `admin-of-some-org-${sfx}`)).status, `${m} ${p}`).toBe(403);
     }
@@ -221,6 +223,35 @@ describe('platform console: organisations', () => {
       await c.query('ROLLBACK');
       c.release();
     }
+  });
+
+  it('gives an organisation the max plan: listed, audited, its trial over for good, its seats free', async () => {
+    const made = await newOrg();
+    const id = made.body.id as string;
+    expect(made.body.plan).toBe('standard');
+    await owner.query("INSERT INTO org_licenses (org_id, seats_limit, trial_ends_at, max_participants, max_meeting_minutes) VALUES ($1, 10, now() - interval '90 days', 10, 30)", [id]);
+    expect((await call('PUT', `/v1/platform/orgs/${id}/plan`, { plan: 'max' })).body).toEqual({ id, plan: 'max' });
+    expect((await call('GET', `/v1/platform/orgs/${id}`)).body.plan).toBe('max');
+    expect((await call('GET', '/v1/platform/orgs')).body.items.find((o: { id: string }) => o.id === id).plan).toBe('max');
+    expect((await owner.query('SELECT trial_ends_at, seats_limit FROM org_licenses WHERE org_id = $1', [id])).rows[0]).toEqual({ trial_ends_at: null, seats_limit: null });
+    expect((await owner.query("SELECT target FROM audit_log WHERE org_id = $1 AND action = 'platform.org.update'", [id])).rows[0].target).toContain('plan=max');
+    expect((await call('PUT', `/v1/platform/orgs/${id}/plan`, { plan: 'gold' })).status).toBe(400);
+    expect((await call('PUT', '/v1/platform/orgs/00000000-0000-4000-8000-000000000000/plan', { plan: 'max' })).status).toBe(404);
+  });
+
+  it('finds a personal account by name or email and gives it the max plan; it keeps its single seat', async () => {
+    const slug = `solo-${sfx}`;
+    slugs.push(slug);
+    const w = (await owner.query('SELECT org_id FROM create_personal_workspace($1, $2, $3, $4, 100, 30)', [slug, 'Solo', `acc-${sfx}`, 'ip'])).rows[0].org_id as string;
+    await owner.query("INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'org_admin')", [w, `solo-${sfx}`, `solo-${sfx}@t.local`, `Yakka ${sfx}`]);
+    for (const q of [`yakka ${sfx}`, `SOLO-${sfx}@`]) {
+      const r = await call('GET', `/v1/platform/accounts?q=${encodeURIComponent(q)}`);
+      expect(r.body.total).toBe(1);
+      expect(r.body.items[0]).toMatchObject({ id: w, name: `Yakka ${sfx}`, plan: 'standard' });
+    }
+    expect((await call('GET', '/v1/platform/accounts?q=%25')).body.items.some((x: { id: string }) => x.id === w)).toBe(false); // no wildcards
+    expect((await call('PUT', `/v1/platform/orgs/${w}/plan`, { plan: 'max' })).status).toBe(200);
+    expect((await owner.query('SELECT plan, seats_limit FROM org_licenses WHERE org_id = $1', [w])).rows[0]).toEqual({ plan: 'max', seats_limit: 1 });
   });
 
   it('renames; a personal workspace cannot be changed from here', async () => {

@@ -17,6 +17,9 @@ export class PlatformError extends Error {
   }
 }
 
+export type Plan = 'standard' | 'max';
+export const ACCOUNTS_PAGE = 50;
+
 export interface PlatformOrg {
   id: string;
   slug: string;
@@ -26,6 +29,17 @@ export interface PlatformOrg {
   suspendedAt: string | null;
   members: number;
   admins: number;
+  /** "max": its meetings have no time limit (given by the platform administrator). */
+  plan: Plan;
+}
+
+/** A personal account: one person who hosts meetings without an organisation. */
+export interface PlatformAccount {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  plan: Plan;
 }
 
 export interface PlatformOrgDetail extends PlatformOrg {
@@ -45,7 +59,9 @@ export interface NewOrgInput {
 /** An administrator for an organisation that already exists. */
 export type NewAdminInput = Omit<NewOrgInput, 'name'>;
 
-type Row = { id: string; slug: string; name: string; created_at: Date; suspended_at: Date | null; members: string | number; admins: string | number };
+type Row = { id: string; slug: string; name: string; created_at: Date; suspended_at: Date | null; members: string | number; admins: string | number; plan: Plan | null };
+// The plan is kept with the licence; an organisation without a licence row is on the standard one.
+const ORGS = 'SELECT o.id, o.slug, o.name, o.created_at, o.suspended_at, o.members, o.admins, p.plan FROM platform_orgs() o LEFT JOIN platform_plans() p ON p.org_id = o.id';
 const view = (r: Row): PlatformOrg => ({
   id: r.id,
   slug: r.slug,
@@ -55,6 +71,7 @@ const view = (r: Row): PlatformOrg => ({
   suspendedAt: r.suspended_at ? r.suspended_at.toISOString() : null,
   members: Number(r.members),
   admins: Number(r.admins),
+  plan: r.plan ?? 'standard',
 });
 
 const NOBODY = '00000000-0000-0000-0000-000000000000';
@@ -77,7 +94,7 @@ export class PlatformService {
   }
 
   async list(): Promise<PlatformOrg[]> {
-    const r = await this.pool.query('SELECT id, slug, name, created_at, suspended_at, members, admins FROM platform_orgs()');
+    const r = await this.pool.query(`${ORGS} ORDER BY o.created_at DESC, o.slug`);
     return (r.rows as Row[]).map(view);
   }
 
@@ -100,7 +117,7 @@ export class PlatformService {
 
   async detail(id: string): Promise<PlatformOrgDetail> {
     if (!UUID_RE.test(id)) throw new PlatformError(404, 'not_found', 'no such organisation');
-    const r = await this.pool.query('SELECT id, slug, name, created_at, suspended_at, members, admins FROM platform_orgs() WHERE id = $1', [id]);
+    const r = await this.pool.query(`${ORGS} WHERE o.id = $1`, [id]);
     if (!r.rows[0]) throw new PlatformError(404, 'not_found', 'no such organisation');
     const a = await this.pool.query('SELECT display_name, email, is_owner, disabled FROM platform_org_admins($1)', [id]);
     return {
@@ -153,7 +170,7 @@ export class PlatformService {
     } finally {
       client.release();
     }
-    const r = await this.pool.query('SELECT id, slug, name, created_at, suspended_at, members, admins FROM platform_orgs() WHERE slug = $1', [slug]);
+    const r = await this.pool.query(`${ORGS} WHERE o.slug = $1`, [slug]);
     return view(r.rows[0] as Row);
   }
 
@@ -203,8 +220,25 @@ export class PlatformService {
     await withTenant(this.pool, id, (c) =>
       c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, NULL, $2, $3)', [id, 'platform.org.update', `${what}:by:${actorSub}`.slice(0, 200)]),
     );
-    const out = await this.pool.query('SELECT id, slug, name, created_at, suspended_at, members, admins FROM platform_orgs() WHERE id = $1', [id]);
+    const out = await this.pool.query(`${ORGS} WHERE o.id = $1`, [id]);
     return view(out.rows[0] as Row);
+  }
+
+  /** Personal accounts, newest first; `q` looks in the name and the email. */
+  async accounts(q: string, offset: number): Promise<{ items: PlatformAccount[]; total: number }> {
+    const r = await this.pool.query('SELECT id, name, email, created_at, plan, total FROM platform_accounts($1, $2, $3)', [q, ACCOUNTS_PAGE, offset]);
+    const rows = r.rows as Array<{ id: string; name: string; email: string; created_at: Date; plan: Plan; total: string }>;
+    return { items: rows.map((x) => ({ id: x.id, name: x.name, email: x.email, createdAt: x.created_at.toISOString(), plan: x.plan })), total: Number(rows[0]?.total ?? 0) };
+  }
+
+  /** Gives an organisation or a personal account a plan; it counts at once, also in a running meeting. Audited there. */
+  async setPlan(actorSub: string, id: string, plan: Plan): Promise<{ id: string; plan: Plan }> {
+    const r = UUID_RE.test(id) ? await this.pool.query('SELECT kind FROM platform_set_plan($1, $2)', [id, plan]) : { rowCount: 0 };
+    if (!r.rowCount) throw new PlatformError(404, 'not_found', 'no such organisation or account');
+    await withTenant(this.pool, id, (c) =>
+      c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, NULL, $2, $3)', [id, 'platform.org.update', `plan=${plan}:by:${actorSub}`.slice(0, 200)]),
+    );
+    return { id, plan };
   }
 
   /** Inside the creating transaction, in the new tenant: the administrator's user row, ownership, the audit row. */

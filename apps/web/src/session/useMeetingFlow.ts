@@ -35,6 +35,11 @@ function titleOf(e: ApiError): string | undefined {
   return typeof v === 'string' && v ? v : undefined;
 }
 
+/** Pauses between the tries of a lost call to come back, about two minutes in all (the media client itself tried for five). */
+const REJOIN_PAUSES_MS = [0, 1500, 3000, 6000, 10_000, 15_000, 20_000, 30_000, 30_000];
+/** A call that drops again this soon after coming back did not really come back; three in a row end the tries. */
+const REJOIN_SETTLED_MS = 30_000;
+
 /** This account cannot work in that organisation: look further. */
 const ORG_CLOSED = ['not a member of this organization', 'account is disabled'];
 
@@ -256,7 +261,7 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
 
   // Keep the marker in step with the screen: written at every entry, removed when the person leaves or is removed.
   useEffect(() => {
-    if (!synced.current) return;
+    if (!synced.current || restoring) return; // while coming back the marker stays: a reload then comes back too
     const pass = lastPass.current ? { pass: lastPass.current } : {};
     if (joined) saveActiveCall({ role: 'member', stage: joined.media ? 'call' : 'prejoin', code: joined.code, ...pass, ...(joined.media ?? {}) });
     else if (waiting) saveActiveCall({ role: 'member', stage: 'waiting', code: waiting.code, requestId: waiting.requestId, ...pass });
@@ -318,6 +323,73 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loc.path, token, loading, restoring]);
 
+  const live = useRef(token);
+  live.current = token;
+  const rejoinRun = useRef(0);
+  const lastBack = useRef({ at: 0, quick: 0 });
+  useEffect(() => () => void rejoinRun.current++, []);
+  /** Home first: the meeting's address would otherwise start joining it once more. */
+  const giveUp = () => {
+    clearActiveCall();
+    if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/', { replace: true });
+    setRestoring(false);
+  };
+  /**
+   * The call was lost without anybody ending it (a long network gap, a media server restart): enter the meeting again with the
+   * same switches instead of sending the person home. The server checks everything again, as after a reload. Returns false when
+   * there is nothing to come back to, and the caller shows the ordinary "connection lost".
+   */
+  const rejoin = (why: Key | null | undefined): boolean => {
+    const m = loadActiveCall();
+    if (why !== 'callLost' || !m || m.stage !== 'call') return false;
+    const quick = Date.now() - lastBack.current.at < REJOIN_SETTLED_MS ? lastBack.current.quick + 1 : 0;
+    lastBack.current.quick = quick;
+    if (quick >= 3) return false;
+    const run = ++rejoinRun.current;
+    const media = { mic: m.mic ?? true, cam: m.cam ?? true };
+    setRestoring(true);
+    setJoined(null);
+    setGuestJoined(null);
+    void (async () => {
+      let said: Key = 'callLost';
+      for (const ms of REJOIN_PAUSES_MS) {
+        await new Promise((r) => setTimeout(r, ms));
+        if (run !== rejoinRun.current) return;
+        try {
+          if (m.role === 'guest') {
+            const r = await api.guestStatus(m.guestToken!, m.requestId!);
+            if (run !== rejoinRun.current) return;
+            if (r.status === 'joined') setGuestJoined({ result: r, code: m.code, media });
+            else setGuestWaiting({ code: m.code, requestId: m.requestId!, guestToken: m.guestToken! });
+          } else {
+            const r = await api.join(live.current, m.code, m.pass, true);
+            if (run !== rejoinRun.current) return;
+            if (r.status === 'joined') setJoined({ result: r, code: m.code, media });
+            else setWaiting({ code: m.code, requestId: r.requestId, ...(r.title ? { title: r.title } : {}) });
+          }
+          lastBack.current.at = Date.now();
+          setRestoring(false);
+          return;
+        } catch (e) {
+          if (run !== rejoinRun.current) return;
+          // A clear refusal (ended, removed, locked) is final. No network, a busy server or a host who is coming back too: try on.
+          const refused = e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429 && e.code !== 'host_absent';
+          if (refused) {
+            said = e.code === 'ended' ? 'meetingEndedByHost' : errorKey(e);
+            break;
+          }
+        }
+      }
+      giveUp();
+      setEnded(said);
+    })();
+    return true;
+  };
+  const cancelRejoin = () => {
+    rejoinRun.current++;
+    giveUp();
+  };
+
   /** Closes the waiting-for-the-host and notice dialogs; an address of a meeting we are not in goes home. */
   const cancelPending = useCallback(() => {
     setHostWait(null);
@@ -327,6 +399,6 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
 
   return {
     err, setErr, notice, setNotice, hostWait, joined, setJoined, waiting, setWaiting, guestJoined, setGuestJoined, guestWaiting, setGuestWaiting,
-    ended, setEnded, doJoin, doGuestJoin, restoring, inCall, leaveFlow, cancelPending,
+    ended, setEnded, doJoin, doGuestJoin, restoring, rejoin, cancelRejoin, inCall, leaveFlow, cancelPending,
   };
 }

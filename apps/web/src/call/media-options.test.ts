@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { cameraEncoding, patientReconnect, publishDefaults, RECONNECT_TRIES, SCREEN_AUDIO_PUBLISH, SCREEN_SHARE_ENCODING } from './media-options';
+import { cameraEncoding, micOptions, patientReconnect, pixelDensity, publishDefaults, RECONNECT_TRIES, SCREEN_AUDIO_PUBLISH, SCREEN_MOTION_PUBLISH, SCREEN_SHARE_ENCODING } from './media-options';
 
 describe('media options', () => {
-  it('sends the camera at 2.5 Mbit/s on desktops and 1.7 Mbit/s on phones, both at 30 frames a second', () => {
-    expect(cameraEncoding(true)).toEqual({ maxBitrate: 2_500_000, maxFramerate: 30 });
+  it('sends the camera at 3 Mbit/s on desktops and 1.7 Mbit/s on phones, both at 30 frames a second', () => {
+    expect(cameraEncoding(true)).toEqual({ maxBitrate: 3_000_000, maxFramerate: 30 });
     expect(cameraEncoding(false)).toEqual({ maxBitrate: 1_700_000, maxFramerate: 30 });
   });
 
@@ -33,5 +33,18 @@ describe('media options', () => {
     expect(total).toBeGreaterThan(4.5 * 60_000);
     expect(total).toBeLessThan(6 * 60_000);
     expect(at(RECONNECT_TRIES)).toBeNull();
+  });
+
+  it('asks for a sharp picture on dense screens, never more than two pixels per point', () => {
+    expect([1, 1.5, 2, 3, NaN].map((r) => pixelDensity(r))).toEqual([1, 1.5, 2, 2, 1]);
+  });
+
+  it('switching noise suppression stays on the chosen microphone', () => {
+    expect(micOptions(false, 'usb-mic')).toMatchObject({ noiseSuppression: false, echoCancellation: true, deviceId: { ideal: 'usb-mic' } });
+    expect(micOptions(true, undefined)).not.toHaveProperty('deviceId');
+  });
+
+  it('a shared video keeps its motion', () => {
+    expect(SCREEN_MOTION_PUBLISH).toMatchObject({ screenShareEncoding: { maxFramerate: 30 }, degradationPreference: 'maintain-framerate' });
   });
 });

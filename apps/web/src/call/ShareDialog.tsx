@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { t, type Lang } from '../i18n';
-import { Button, Dialog, IconGlobe, IconMonitor, IconWarning } from '../ui';
+import { Button, Dialog, IconGlobe, IconMonitor, IconWarning, Switch } from '../ui';
 
 export type ShareChoice = 'browser' | 'window' | 'monitor';
 
@@ -8,11 +8,14 @@ export type ShareChoice = 'browser' | 'window' | 'monitor';
  * Asked before the browser's own picker: a tab or one window is the safe default (incoming Telegram and other
  * notifications are never in the picture); the entire screen is still possible, with the warning said up front.
  */
-export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' }: { lang: Lang; open: boolean; onClose(): void; onStart(c: ShareChoice): void; initial?: ShareChoice }) {
+export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' }: { lang: Lang; open: boolean; onClose(): void; onStart(c: ShareChoice, motion: boolean): void; initial?: ShareChoice }) {
   const [choice, setChoice] = useState<ShareChoice>(initial);
+  const [motion, setMotion] = useState(false);
   const name = useId();
   useEffect(() => {
-    if (open) setChoice(initial);
+    if (!open) return;
+    setChoice(initial);
+    setMotion(false);
   }, [open, initial]);
   const opts: Array<{ id: ShareChoice; title: string; note: string; icon: React.ReactNode; warn?: boolean }> = [
     { id: 'browser', title: t(lang, 'shTab'), note: t(lang, 'shTabNote'), icon: <IconGlobe size={22} /> },
@@ -28,7 +31,7 @@ export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' 
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button variant="primary" onClick={() => onStart(choice)} data-testid="share-start">{t(lang, 'shStart')}</Button>
+          <Button variant="primary" onClick={() => onStart(choice, motion)} data-testid="share-start">{t(lang, 'shStart')}</Button>
         </>
       }
     >
@@ -45,6 +48,7 @@ export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' 
           </label>
         ))}
       </div>
+      <Switch label={t(lang, 'shMotion')} hint={t(lang, 'shMotionNote')} checked={motion} onChange={(e) => setMotion(e.target.checked)} data-testid="share-motion" />
     </Dialog>
   );
 }
@@ -53,9 +57,9 @@ export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' 
  * getDisplayMedia options for a choice. For a tab or a window the "Entire screen" option is left out of Chrome's picker
  * (monitorTypeSurfaces), and this tab itself is not offered (it would show the call inside the call).
  */
-export function displayMediaOptions(choice: ShareChoice): DisplayMediaStreamOptions & Record<string, unknown> {
+export function displayMediaOptions(choice: ShareChoice, motion = false): DisplayMediaStreamOptions & Record<string, unknown> {
   return {
-    video: { displaySurface: choice, frameRate: { ideal: 15, max: 30 } },
+    video: { displaySurface: choice, frameRate: { ideal: motion ? 30 : 15, max: 30 } },
     audio: choice === 'browser',
     selfBrowserSurface: 'exclude',
     surfaceSwitching: 'include',

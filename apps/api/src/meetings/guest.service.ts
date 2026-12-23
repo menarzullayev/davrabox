@@ -13,7 +13,7 @@ import { TrialLimits } from '../signup/trial.guard.js';
 import { MeetingError } from './meetings.service.js';
 import { effectiveGuestMode, GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, parseLivePerms, publishSources, roomPolicy, type MeetingPolicyHooks } from './meeting-policy.js';
-import { mergeRoomMetadata, readRoomMetadata } from './room-metadata.js';
+import { mergeRoomMetadata, readRoomMetadata, ROOM_WAITS } from './room-metadata.js';
 import argon2 from 'argon2';
 import { trackLivekit } from '../monitoring/signals.js';
 
@@ -271,7 +271,7 @@ export class GuestService {
       }
       if (present.length >= limits.maxParticipants && !present.some((p) => p.identity === identity)) throw new MeetingError(403, 'meeting is full');
     }
-    await trackLivekit('create_room', this.rooms.createRoom({ name: meeting.id, emptyTimeout: 300, maxParticipants: limits.maxParticipants }));
+    await trackLivekit('create_room', this.rooms.createRoom({ name: meeting.id, ...ROOM_WAITS, maxParticipants: limits.maxParticipants }));
     // The host's settings decide what a guest may publish (screen share) like for members.
     const hs = this.hooks ? await this.hooks.hostSettings(orgId, meeting.host_user_id) : null;
     const policy = hs ? roomPolicy(hs) : null;

@@ -131,6 +131,8 @@ export const featUz = {
   shWindowNote: 'Faqat tanlangan ilova oynasi ko‘rinadi.',
   shScreen: 'Butun ekran',
   shScreenNote: 'Hamma narsa ko‘rinadi, bildirishnomalar ham. Avval «Bezovta qilmang» rejimini yoqing.',
+  shMotion: 'Video ko‘rsataman',
+  shMotionNote: 'Tasvir silliqroq ketadi. Hujjat va jadval uchun yoqmang.',
   shStart: 'Davom etish',
   shMonitorWarn: 'Butun ekran ulashilmoqda: kelgan xabarlar (Telegram va boshqalar) hammaga ko‘rinadi. «Bezovta qilmang» rejimini yoqing yoki faqat oynani ulashing.',
   shSwitch: 'Faqat oynani ulashish',

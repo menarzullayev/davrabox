@@ -15,6 +15,7 @@ data:
     room:
       auto_create: false
       empty_timeout: 300
+      departure_timeout: 300
       max_participants: 300
     logging: { level: info }
     {{- if .Values.livekit.turn.enabled }}
