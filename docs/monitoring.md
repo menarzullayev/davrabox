@@ -128,7 +128,7 @@ Hammasiga faqat ochiq manzil beriladi; foydalanuvchi ma’lumoti ketmaydi.
 1. **Telegram bot tokeni**: Telegramda `@BotFather` → `/newbot` → nom va `...bot` bilan tugaydigan username. Javobdagi token parolga teng.
 2. **Chat id**: guruh yarating (masalan "SamMeet ogohlantirishlar"), botni qo‘shing va guruhga bitta xabar yozing. Id ni koordinator topadi
    (pastdagi `getUpdates` buyrug‘i) yoki `scripts/set-telegram-alert.ps1` yordam beradi.
-3. Tokenni hech qayerga (chat, issue, commit) **yozmang**: koordinatorga xavfsiz usulda bering yoki o‘zingiz serverdagi faylga qo‘ying.
+3. Tokenni hech qayerga (chat, issue, commit) **yozmang**: uni faqat `setup-telegram.sh` so‘raganda kiriting (6-bo‘lim). Yozib qo‘ygan bo‘lsangiz, @BotFather da `/revoke` qiling.
 4. Qarorlar:
    - xatolarni kuzatish: yoqmaslik / Sentry (faqat API) / GlitchTip;
    - tashqi uptime xizmati kerakmi (UptimeRobot yoki healthchecks.io heartbeat) yoki GitHub Actions yetarlimi;
@@ -138,25 +138,15 @@ Hammasiga faqat ochiq manzil beriladi; foydalanuvchi ma’lumoti ketmaydi.
 
 Hammasi `/opt/davrabox/repo` da, PR `main`ga qo‘shilgandan va yangi API image deploy qilingandan keyin.
 
+Telegramni yoqish: **egasi** serverda bitta skriptni ishga tushiradi. U tokenni yashirin so‘raydi, chatni topadi va tasdiqlash kodi bilan tekshiradi,
+watchdogni o‘rnatadi, qiymatlarni watchdog va API sozlamalariga yozadi, backup xatosi xabarini ulaydi, sinov xabari yuboradi va API ni qayta ishga tushiradi.
+Token ekranga ham, buyruqlar tarixiga ham chiqmaydi. Qayta ishga tushirish xavfsiz (masalan token almashganda).
 ```
-# 0) chat id ni topish (token faqat shu buyruqda; tarixga yozilmasligi uchun oldidan bo‘sh joy)
- read -rs TG && curl -s "https://api.telegram.org/bot$TG/getUpdates" | grep -o '"chat":{"id":-\?[0-9]*' | sort -u; unset TG
-
-# 1) server watchdog
-sudo bash deploy/prod/monitoring/install.sh
-sudo nano /etc/sammeet-monitor.env           # TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
-sudo sammeet-watchdog test                   # Telegramga "Sinov xabari" kelishi kerak
+sudo bash /opt/davrabox/repo/deploy/prod/monitoring/setup-telegram.sh
 sudo systemctl start sammeet-watchdog.service && journalctl -u sammeet-watchdog -n 20
-
-# 2) backup xatosi darhol kelsin (backup PR #332 dagi /etc/davrabox/backup.env)
-echo 'ALERT_COMMAND=/usr/local/sbin/sammeet-watchdog backup-failed' | sudo tee -a /etc/davrabox/backup.env
-
-# 3) API ogohlantirishlari va sintetik tekshiruv: deploy/prod/.env ga qo‘shish
-#    TELEGRAM_BOT_TOKEN=...  TELEGRAM_CHAT_ID=...  SYNTHETIC_PROBE_TOKEN=$(openssl rand -hex 24)
-cd deploy/prod && sudo nano .env && docker compose --env-file .env up -d api
-docker compose --env-file .env logs --since 2m api | grep -i alert_telegram_config_invalid   # bo‘sh bo‘lishi kerak
-curl -s -H "Authorization: Bearer <SYNTHETIC_PROBE_TOKEN>" https://sammeet.uz/api/health/checkin   # {"status":"ok",...}
 ```
+
+Sintetik davomat tekshiruvi (ixtiyoriy): `deploy/prod/.env` ga `SYNTHETIC_PROBE_TOKEN=$(openssl rand -hex 24)` qo‘shib, API ni qayta ishga tushiring.
 
 GitHub secrets (istalgan kompyuterdan, `gh` bilan; qiymat so‘raladi, ekranda ko‘rinmaydi):
 ```
