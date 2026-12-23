@@ -318,7 +318,7 @@ describe('one arrival a day', () => {
     expect(await checkin(e)).toMatchObject({ status: 409, body: { code: 'already_checked_in', at } });
     expect((await checkin(e, { kind: 'out' })).status).toBe(400);
     expect(await rows(e.empId)).toHaveLength(1);
-    expect([...store.objects.keys()].filter((k) => k.includes(e.empId))).toHaveLength(1); // no photo without a record
+    expect([...store.objects.keys()].filter((k) => k.includes(`${e.empId}/checkins/`))).toHaveLength(1); // no photo without a record
     // yesterday's arrival does not count for today
     await owner.query("UPDATE attendance_checkins SET at = at - interval '1 day' WHERE employee_id = $1", [e.empId]);
     expect((await checkin(e)).status).toBe(200);

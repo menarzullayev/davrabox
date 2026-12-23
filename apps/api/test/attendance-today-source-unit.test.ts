@@ -1,3 +1,4 @@
+import { detailsOf } from '../src/observability/exception.filter.js';
 import { describe, expect, it } from 'vitest';
 import { checkinSource, type DayData } from '../src/attendance/hr.service.js';
 
@@ -27,5 +28,11 @@ describe('checkinSource', () => {
   it('nothing without a check-in; a deleted kiosk keeps its kind without a name', () => {
     expect(checkinSource([ev()], null, names)).toBeNull();
     expect(checkinSource([ev({ device: 'kiosk:gone' })], at, names)).toEqual({ kind: 'kiosk', name: null });
+  });
+});
+
+describe('the refusal of a second check-in', () => {
+  it('reaches the app with the time of the first and, at the kiosk, the name', () => {
+    expect(detailsOf({ statusCode: 409, message: 'already_checked_in', code: 'already_checked_in', at: '2026-12-23T04:00:00.000Z', name: 'Aziza Karimova', employeeId: 'x' })).toEqual({ at: '2026-12-23T04:00:00.000Z', name: 'Aziza Karimova' });
   });
 });

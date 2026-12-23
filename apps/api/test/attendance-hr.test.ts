@@ -120,7 +120,7 @@ describe('GET /attendance/history', () => {
     await ev(e, 'in', '2026-12-03T09:00');
     await ev(e, 'out', '2026-12-03T16:00');
     await ev(e, 'in', '2026-12-04T09:00');
-    await ev(e, 'out', '2026-12-08T18:00'); // a departure alone is no day at work
+    await ev(e, 'out', '2026-12-09T18:00'); // a departure alone is no day at work
     await ev(e, 'in', '2026-12-16T09:00'); // today
     await owner.query("INSERT INTO attendance_requests (org_id, employee_id, type, absence_type_id, from_at, to_at, state) VALUES ($1,$2,'absence',$3,$4,$5,'approved')", [e.actor.orgId, e.empId, absenceTypeId, local('2026-12-07T00:00'), local('2026-12-07T23:59')]);
     const r = await call('GET', '/attendance/history?month=2026-12', e.actor.token);
@@ -131,7 +131,7 @@ describe('GET /attendance/history', () => {
     expect(by['2026-12-01'].lastOut).toBeUndefined();
     expect(by['2026-12-03'].state).toBe('present');
     expect(by['2026-12-04'].state).toBe('present');
-    expect(by['2026-12-08'].state).toBe('absent');
+    expect(by['2026-12-09'].state).toBe('absent');
     expect(by['2026-12-05'].state).toBe('absent'); // Saturday has a working day in this fixture
     expect(by['2026-12-07']).toMatchObject({ state: 'absent', absence: { typeName: 'Sick', paid: true } });
     expect(by['2026-12-16'].state).toBe('present');
