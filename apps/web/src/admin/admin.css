@@ -319,7 +319,7 @@
 
 
 /* "Xodim qo'shish" form (EmployeeDialog.tsx): two columns of fields on wide screens, photo thumbnails, webcam preview. */
-.adm .emp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3); }
+.adm .emp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--space-3); align-items: start; }
 /* The "(optional)" mark stays on the label's line (the generic .form label grid would put it on a row of its own and push the
    field below its neighbour in the two-column grid). */
 .adm .form .dx-field__label { display: block; }

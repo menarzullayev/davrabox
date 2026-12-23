@@ -339,7 +339,7 @@ function Schedules() {
   const assigned = new Map(d?.departments.map((x) => [x.departmentId, x.scheduleId]));
   return (
     <div className="adm-stack">
-      <div className="row toolbar">
+      <div className="hr-head">
         <h3 className="sec-title">{t(lang, 'attSchedules')}</h3>
         <Button variant="primary" onClick={() => setEditing('new')} data-testid="att-sched-add">{t(lang, 'attScheduleAdd')}</Button>
       </div>
@@ -374,12 +374,14 @@ function Schedules() {
         <div className="adm-stack">
           <h3 className="sec-title">{t(lang, 'attDeptSchedules')}</h3>
           <p className="muted">{t(lang, 'attDeptSchedulesHint')}</p>
+          <div className="att-depts">
           {d.allDepartments.map((p) => (
             <Select key={p.id} label={p.name} value={assigned.get(p.id) ?? NONE} onChange={(e) => void act(() => a.assignDepartment(p.id, e.target.value || null))}>
               <option value={NONE}>{t(lang, 'attNone')}</option>
               {d.items.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
           ))}
+          </div>
         </div>
       )}
       {editing && <ScheduleDialog schedule={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void data.load(); }} />}
@@ -416,12 +418,12 @@ function Managers() {
         const mine = d.managers.filter((m) => m.departmentId === dep.id);
         const chosen = pick[dep.id] ?? NONE;
         return (
-          <section key={dep.id} aria-label={dep.name} data-testid="att-manager-dept">
+          <section key={dep.id} className="hr-bal att-manager" aria-label={dep.name} data-testid="att-manager-dept">
             <h3>{dep.name}</h3>
             {mine.length === 0 && <p className="muted">{t(lang, 'attNoManagers')}</p>}
-            <ul style={{ listStyle: 'none', padding: 0 }}>
+            <ul className="hr-people">
               {mine.map((m) => (
-                <li className="row toolbar" key={m.userId}>
+                <li className="hr-head" key={m.userId}>
                   <span>{m.name}</span>
                   <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.removeManager(dep.id, m.userId))} aria-label={`${t(lang, 'attDelete')}: ${m.name}`}>{t(lang, 'attDelete')}</Button>
                 </li>
@@ -580,11 +582,11 @@ function Absence() {
       <ErrorBox text={types.err} />
       {types.data?.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {types.data && types.data.length > 0 && (
-        <ul className="adm-stack" style={{ listStyle: 'none', padding: 0 }}>
+        <ul className="hr-list">
           {types.data.map((x) => (
-            <li className="adm-stack" key={x.id} data-testid="att-absence">
-              <div className="row toolbar">
-                <span>{x.name}</span>
+            <li key={x.id} data-testid="att-absence">
+              <div className="hr-head att-absence__head">
+                <strong>{x.name}</strong>
                 <Checkbox label={t(lang, 'attPaid')} checked={x.paid} onChange={(e) => void act(() => a.updateAbsenceType(x.id, x.name, e.target.checked))} />
                 <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.deleteAbsenceType(x.id))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
               </div>
@@ -707,20 +709,20 @@ function Balances() {
             ))}
           </Select>
           <TableWrap label={t(lang, 'admTableScroll')}>
-            <table className="adm-table">
+            <table className="data data--cards">
               <thead>
-                <tr><th>{t(lang, 'balEmployee')}</th><th>{t(lang, 'balAvailable')}</th><th>{t(lang, 'balUsed')}</th><th>{t(lang, 'balPending')}</th><th /></tr>
+                <tr><th scope="col">{t(lang, 'balEmployee')}</th><th scope="col">{t(lang, 'balAvailable')}</th><th scope="col">{t(lang, 'balUsed')}</th><th scope="col">{t(lang, 'balPending')}</th><th scope="col">{t(lang, 'admActions')}</th></tr>
               </thead>
               <tbody>
                 {team.data.items.map((e) => {
                   const l = e.balances.find((b) => b.typeId === current!.typeId);
                   return (
                     <tr key={e.employeeId} data-testid="att-bal-row">
-                      <td>{e.name}</td>
-                      <td>{dayText(l?.balance ?? 0, lang)}</td>
-                      <td>{dayText(l?.used ?? 0, lang)}</td>
-                      <td>{dayText(l?.pending ?? 0, lang)}</td>
-                      <td><Button size="sm" variant="secondary" onClick={() => void openLedger({ id: e.employeeId, name: e.name, hiredOn: e.hiredOn })} data-testid="att-bal-open">{t(lang, 'balHistory')}</Button></td>
+                      <td data-label={t(lang, 'balEmployee')}>{e.name}</td>
+                      <td data-label={t(lang, 'balAvailable')}>{dayText(l?.balance ?? 0, lang)}</td>
+                      <td data-label={t(lang, 'balUsed')}>{dayText(l?.used ?? 0, lang)}</td>
+                      <td data-label={t(lang, 'balPending')}>{dayText(l?.pending ?? 0, lang)}</td>
+                      <td className="actions"><Button size="sm" variant="secondary" onClick={() => void openLedger({ id: e.employeeId, name: e.name, hiredOn: e.hiredOn })} data-testid="att-bal-open">{t(lang, 'balHistory')}</Button></td>
                     </tr>
                   );
                 })}
