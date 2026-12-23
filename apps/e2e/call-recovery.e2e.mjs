@@ -14,7 +14,6 @@ const check = (name, ok, d = '') => {
   results.push(ok);
   console.log(`${ok ? 'PASSED' : 'FAILED'}  ${name}${d ? ' :: ' + d : ''}`);
 };
-const yes = (p) => p.then(() => true, () => false);
 const docker = (...a) => execFileSync('docker', a, { stdio: ['ignore', 'pipe', 'inherit'], timeout: 60_000 });
 
 const browser = await launchBrowser();
@@ -30,14 +29,23 @@ async function login(username, password) {
   await page.waitForSelector('.home', { timeout: 30000 });
   return page;
 }
-/** Two tiles whose pictures move on: a frozen last frame does not count. */
-const seesBoth = (page, timeout) =>
-  yes(page.waitForFunction(async () => {
+/** How many tiles show a picture that moved on within a second: a frozen last frame does not count. */
+const moving = (page) =>
+  page.evaluate(async () => {
     const live = () => [...document.querySelectorAll('.grid .tile video')].filter((v) => v.videoWidth > 0 && !v.paused);
     const before = new Map(live().map((v) => [v, v.getVideoPlaybackQuality().totalVideoFrames]));
     await new Promise((r) => setTimeout(r, 1000));
-    return live().filter((v) => before.has(v) && v.getVideoPlaybackQuality().totalVideoFrames > before.get(v)).length >= 2;
-  }, null, { timeout, polling: 500 }));
+    return live().filter((v) => before.has(v) && v.getVideoPlaybackQuality().totalVideoFrames > before.get(v)).length;
+  });
+/** Seconds until both pictures move, or null. (Not waitForFunction: it takes the promise of an async predicate for a yes.) */
+async function seesBoth(page, timeout) {
+  const from = Date.now();
+  while (Date.now() - from < timeout) {
+    if ((await moving(page).catch(() => 0)) >= 2) return Math.round((Date.now() - from) / 1000);
+    await page.waitForTimeout(500);
+  }
+  return null;
+}
 const micOff = (page) => page.evaluate(() => document.querySelector('[data-testid=mic]')?.getAttribute('data-off') !== null);
 
 let second;
@@ -68,7 +76,7 @@ try {
   await host.locator('[data-testid=join-request] button[data-variant="primary"]').click();
   await member.waitForSelector('.call', { timeout: 30000 });
   const both = await Promise.all([seesBoth(host, 40000), seesBoth(member, 40000)]);
-  check('both are in the call and see each other', both.every(Boolean), both.join());
+  check('both are in the call and see each other', both.every((x) => x !== null), both.join());
   if (!(await micOff(member))) await member.getByTestId('mic').click();
   await member.waitForFunction(() => document.querySelector('[data-testid=mic]')?.getAttribute('data-off') !== null, null, { timeout: 10000 });
   const hostMic = await micOff(host);
@@ -78,11 +86,12 @@ try {
   await host.waitForTimeout(DOWN_MS);
   const where = await Promise.all([host, member].map((p) => p.evaluate(() => location.pathname)));
   check('while the media server is away nobody is sent home', where.every((p) => p.includes(code)), where.join());
+  const frozen = await Promise.all([moving(host), moving(member)]);
+  check('and the other picture really stands still (the server is gone)', frozen.every((n) => n < 2), frozen.join());
   docker('start', MEDIA_SERVER);
   stopped = false;
-  const from = Date.now();
   const back = await Promise.all([seesBoth(host, 90000), seesBoth(member, 90000)]);
-  check('both come back by themselves and see each other again', back.every(Boolean), `${back.join()} after ${Math.round((Date.now() - from) / 1000)} s`);
+  check('both come back by themselves and see each other again', back.every((x) => x !== null), `seconds: ${back.map((x) => x ?? 'never').join()}`);
   check('the microphones are as they were', (await micOff(member)) && (await micOff(host)) === hostMic);
 } catch (e) {
   // The whole call log and the place: the first line alone does not say which click it was, or what lay over the button.
