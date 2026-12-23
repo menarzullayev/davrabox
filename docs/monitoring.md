@@ -11,7 +11,7 @@ yuborilmaydi.
 
 | Qatlam | Qayerda ishlaydi | Nimani ko‘radi | Serverdagi RAM |
 |---|---|---|---|
-| **A. Tashqi tekshiruv** | GitHub Actions, har 10 daqiqada (`.github/workflows/synthetic.yml`) | sayt, `/app`, API `healthz` va `readyz`, Keycloak OIDC, **sintetik davomat tekshiruvi** (baza + yuz xizmati). Server, tunnel yoki DNS butunlay o‘chsa ham xabar beradi | 0 |
+| **A. Tashqi tekshiruv** | GitHub Actions, jadvalda har 10 daqiqa, amalda ancha kam (4-bo‘lim) (`.github/workflows/synthetic.yml`) | sayt, `/app`, API `healthz` va `readyz`, Keycloak OIDC, **sintetik davomat tekshiruvi** (baza + yuz xizmati). Server, tunnel yoki DNS butunlay o‘chsa ham xabar beradi | 0 |
 | **B. Server watchdog** | serverning o‘zida, systemd timer, har daqiqada (`deploy/prod/monitoring/watchdog.sh`) | konteyner to‘xtagan / unhealthy / qayta-qayta ishga tushyapti, Cloudflare tunnel xizmati, disk > 80 %, RAM > 90 %, CPU yuklamasi, HTTPS sertifikati muddati, zaxira nusxa (backup) xatosi yoki eskirgani | 0 (doimiy jarayon yo‘q; bir martalik ishga tushish < 1 s) |
 | **C. API ichidagi mahsulot ogohlantirishlari** | API jarayonining ichida, har daqiqada (`apps/api/src/monitoring/`) | davomatdan o‘tishda rad etish sabablari bo‘yicha keskin o‘sish, bosh holati xatosi, yuz xizmati xatolari va sekinligi, 5xx ulushi, LiveKit xona ochish xatolari | < 1 MB (API xotirasida) |
 
@@ -112,7 +112,8 @@ Tavsiya: hozir yoqmaslik; kerak bo‘lsa avval Sentry faqat API uchun.
 
 ## 4. Tashqi uptime xizmati (ixtiyoriy, A qatlamiga qo‘shimcha)
 
-GitHub Actions jadvali bepul (repo ochiq), lekin GitHub ishga tushirishni bir necha daqiqa kechiktirishi mumkin va repo 60 kun faoliyatsiz qolsa jadvalni
+GitHub Actions jadvali bepul (repo ochiq), lekin **unga tayanib bo‘lmaydi**: jadvalda har 10 daqiqa yozilgan bo‘lsa ham, 2026-12-22/23 da GitHub uni ~4 soatda
+bir marta ishga tushirdi. Sayt o‘chganini tez bilish uchun B qatlami (`HEARTBEAT_URL` bilan) yoki quyidagi xizmatlardan biri kerak. Repo 60 kun faoliyatsiz qolsa, GitHub jadvalni
 o‘chiradi. Ikkinchi, mustaqil tekshiruvchi kerak bo‘lsa (2026-yil holati, tariflar o‘zgarishi mumkin):
 
 | Xizmat | Bepul tarif (taxminan) | Telegram | Nima uchun |
