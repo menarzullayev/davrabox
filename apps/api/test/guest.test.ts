@@ -218,6 +218,9 @@ describe('guests admitted', () => {
     expect(claims.video?.canUpdateOwnMetadata ?? false).toBe(false);
     // BUG-001: a guest who came straight in may use the call history like one admitted from the waiting room.
     expect(await guests.sessionFor(r.guestToken)).toMatchObject({ sid: r.requestId, mid: m.id });
+    // Long meetings: the guest can still come back many hours later (the token outlives the meeting, its checks do not).
+    const { iat, exp } = JSON.parse(Buffer.from(r.guestToken.split('.')[1]!, 'base64url').toString()) as { iat: number; exp: number };
+    expect(exp - iat).toBe(24 * 60 * 60);
   });
 
   it('a guest who opens the room before the host writes the host rules into it (chat, screen share)', async () => {

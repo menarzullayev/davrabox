@@ -155,6 +155,19 @@ describe('a call that lost its connection', () => {
     await waitFor(() => expect(location.pathname).toBe('/'));
   });
 
+  it('still comes back after ten hours in which nobody touched a switch, and when the sign-in could not be renewed at once', async () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    act(() => result.current.setJoined({ result: joinedResult, code: CODE, media }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10 * 60 * 60 * 1000)));
+    const join = vi.spyOn(api, 'join').mockRejectedValueOnce(new ApiError(401, 'x')).mockResolvedValue(joinedResult);
+    act(() => expect(result.current.rejoin('callLost')).toBe(true));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(join).toHaveBeenCalledTimes(2);
+    expect(result.current.joined?.code).toBe(CODE);
+  });
+
   it('can be cancelled while trying', async () => {
     const result = await inCall();
     vi.useFakeTimers();

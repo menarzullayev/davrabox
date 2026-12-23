@@ -62,6 +62,8 @@ describe('renewOnce / renewAfterRefusal', () => {
     expect((await renewAfterRefusal(stale, 'old'))?.access_token).toBe('n2');
     const dead = { getUser: stale.getUser, signinSilent: vi.fn().mockRejectedValue(new Error('invalid_grant')) };
     expect(await renewAfterRefusal(dead, 'old')).toBeNull();
+    const offline = { getUser: stale.getUser, signinSilent: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) };
+    await expect(renewAfterRefusal(offline, 'old')).rejects.toThrow('Failed to fetch');
   });
   it('tells a refused session from a transient failure', () => {
     expect(isSessionRefused({ error: 'invalid_grant' })).toBe(true);

@@ -277,15 +277,17 @@ manager.events.addAccessTokenExpiring(() => void renewOnce(manager).catch(() => 
 
 /**
  * Called when the API refused our token (401). Tries one renewal first: the token may only have expired a moment before the
- * library renewed it. Returns the renewed user, or null when the session is really over (then the caller signs out).
+ * library renewed it. Returns the renewed user, or null when the session is really over (then the caller signs out). Throws when
+ * the identity provider could not be asked.
  */
 export async function renewAfterRefusal(mgr: Pick<UserManager, 'getUser' | 'signinSilent'>, sentToken: string): Promise<User | null> {
   const current = await mgr.getUser();
   if (current && !current.expired && current.access_token !== sentToken) return current; // already renewed: just retry
   try {
     return await renewOnce(mgr);
-  } catch {
-    return null;
+  } catch (e) {
+    if (isSessionRefused(e)) return null;
+    throw e; // the identity provider did not answer: nobody is signed out for that
   }
 }
 

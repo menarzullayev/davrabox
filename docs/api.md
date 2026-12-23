@@ -155,7 +155,7 @@ GET  /v1/guest/requests/:id          Authorization: Bearer <guestToken>         
 - No sign-in. `name` is 1-60 characters, no control characters. Unknown fields are `400`.
 - An unknown code and a meeting that takes no guests give the same `404`.
 - Limits per client address (counted before the work): 60 attempts and 10 unknown-code misses per 15 minutes, 5 wrong passcodes per address and code, 50 waiting guests per meeting (`429`).
-- The result carries a LiveKit token with identity `guest:<id>` and metadata `{"guest":true}`, **without** room admin rights, and a `guestToken` (HMAC-signed, 2 hours) that only the polling endpoint accepts; every member endpoint refuses it (`401`).
+- The result carries a LiveKit token with identity `guest:<id>` and metadata `{"guest":true}`, **without** room admin rights, and a `guestToken` (HMAC-signed, 24 hours, so a guest can come back late in a long meeting) that only the polling endpoint accepts; every member endpoint refuses it (`401`).
 - Guests can use video, audio, chat, raised hand and reactions. They cannot share files, control recording or manage participants. Participant webhooks ignore guests (they are not users of the organisation).
 - The host side lists waiting guests in `GET /v1/meetings/:code/requests` (`guest: true`, `user_id: null`) and admits or denies them with the same endpoints. Muting or removing a guest uses the identity `guest:<id>`; removal ends the session and bans a keyed hash of the guest's address for that meeting only. Honest limit: a guest who changes address gets in again if the policy allows, so lock the meeting when that matters.
 - Audit: `guest.join`, `guest.admit`, `guest.deny`, `guest.remove` (no actor id for the join).

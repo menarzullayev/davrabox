@@ -26,7 +26,7 @@ export function onSessionLost(fn: ((token: string) => void) | null): void {
 }
 
 let renewToken: ((sent: string) => Promise<string | null>) | null = null;
-/** auth.ts registers how to renew after a 401: resolves the new access token, or null when the session is really over. */
+/** auth.ts registers how to renew after a 401: resolves the new access token, null when the session is really over, or throws when that could not be found out. */
 export function setRenewer(fn: ((sent: string) => Promise<string | null>) | null): void {
   renewToken = fn;
 }
@@ -101,12 +101,18 @@ export async function send(path: string, o: HttpOptions = {}): Promise<Response>
   const sent = token;
   if (res.status === 401 && token && policy === 'session') {
     // The token may only have expired a moment ago: renew once (all tabs and callers share one renewal) and retry once.
-    const renewed = renewToken ? await renewToken(token).catch(() => null) : null;
+    let unsure = false;
+    const renewed = renewToken
+      ? await renewToken(token).catch(() => {
+          unsure = true; // a network break or a restarting identity provider says nothing about the session
+          return null;
+        })
+      : null;
     if (renewed && renewed !== token) {
       token = typeof o.token === 'function' ? await resolve(o.token).catch(() => renewed) : renewed;
       res = await once(path, o, token);
     }
-    if (res.status === 401) sessionLost?.(sent ?? ''); // the token the app knows, not the retried one
+    if (res.status === 401 && !unsure) sessionLost?.(sent ?? ''); // the token the app knows, not the retried one
   }
   return res;
 }
