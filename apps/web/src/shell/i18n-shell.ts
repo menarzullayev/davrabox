@@ -8,9 +8,7 @@ export const shellUz = {
   shGroupOrg: 'Tashkilot',
   shAccount: 'Hisob menyusi',
   shOrg: 'Tashkilot',
-  shOrgPick: 'Tashkilotni tanlang',
   shOrgAll: 'Barcha tashkilotlar',
-  shOrgNote: 'Siz platforma administratorisiz: tanlangan tashkilotning davomati, xodimlari va sozlamalarini ko‘rasiz va o‘zgartira olasiz.',
   shMeetings: 'Uchrashuvlar',
   shLibrary: 'Kutubxona',
   lbTabs: 'Kutubxona bo‘limlari',
@@ -166,6 +164,7 @@ export const shellUz = {
   stTabMeeting: 'Uchrashuv',
   stTabDevices: 'Qurilmalar',
   stTabLook: 'Ko‘rinish',
+  shPath: 'Joriy joy',
 } as const;
 
 export type ShellKey = keyof typeof shellUz;

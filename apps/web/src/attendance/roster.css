@@ -4,14 +4,16 @@
  * Lives in the `dx` layer; only design tokens are used.
  */
 @layer dx {
-  .ro-scroll, .ro-wrap { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
+  .ro-scroll { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
   .ro-scroll { background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
   .ro-scroll:focus-visible { outline: var(--space-1) solid var(--accent); outline-offset: var(--space-1); }
   table.ro-grid { min-inline-size: 0; inline-size: max-content; border-collapse: collapse; font-size: var(--text-sm); }
   table.ro-grid th, table.ro-grid td { min-inline-size: 0; padding: var(--space-1) var(--space-2); text-align: center; white-space: nowrap; }
   table.ro-grid th[scope="row"] { position: sticky; inset-inline-start: 0; z-index: 1; text-align: start; background: var(--surface-2); }
   .ro-cell { min-inline-size: 3.5rem; }
-  .ro-off { color: var(--text-muted); }
+  .ro-grid .ro-cell.ro-off { color: var(--text-subtle); font-weight: var(--weight-regular); }
+  .ro-grid .ro-cell.ro-shift { background: var(--accent-soft); }
+  .ro-grid .ro-cell.ro-night { background: var(--surface-3); }
   .ro-holiday { background: color-mix(in srgb, var(--accent) 12%, transparent); }
   /* The top-left header stays with the employee column; weekend columns are shaded in the header. */
   table.ro-grid thead th { background: var(--surface-2); font-size: var(--text-xs); }
@@ -20,16 +22,15 @@
   table.ro-grid th[scope="row"] { max-inline-size: 16rem; white-space: normal; }
   @media (max-width: 479px) { table.ro-grid th[scope="row"] { max-inline-size: 8.5rem; } }
 
-  /* Excel in and out: the hint first, then the file field and the download in one row (wrapping on phones). */
-  .ro-excel { display: grid; gap: var(--space-2); }
-  .ro-excel > p { margin: 0; }
-  /* The download button stands level with the "choose a file" button, which has a label above and the file's name below. */
-  .ro-excel .dx-actions { align-items: center; }
   /* The state of the month stands level with the fields beside it. */
   .dx-actions > .dx-badge { align-self: end; margin-block-end: var(--space-2); }
 
-  /* Setup forms: fields side by side where there is room; headings, buttons and messages take the whole row. */
-  .ro-form { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); align-items: end; }
-  .ro-form > .dx-actions { justify-content: flex-start; }
-  .ro-form > :is(h4, .dx-actions, [role='status'], p) { grid-column: 1 / -1; margin: 0; }
+  .ro-pair { display: grid; gap: var(--space-4); }
+  .ro-pair .board-form > .dx-field { flex: 1 1 7.5rem; min-inline-size: 0; }
+  @media (min-width: 1280px) { .ro-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ro-days { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+  /* The dialog of a shift type, a pattern or a holiday: the name on its own line, the rest in pairs. */
+  .ro-dialog { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .ro-dialog > :is(:first-child, .dx-alert, .ro-dialog__row) { grid-column: 1 / -1; }
+  .ro-dialog__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 }

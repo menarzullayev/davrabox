@@ -10,8 +10,9 @@
   .pg-item__meta.pf-visibility { display: block; max-width: 60ch; font-size: var(--text-xs); line-height: var(--leading-xs); }
   .pf-head__email { margin: 0; color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
   /* Two fields a row where there is room: six full-width rows made the card long. */
-  .pf-form { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-5); max-width: 48rem; }
+  .pf-form { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-5); }
   @container st (min-width: 30rem) { .pf-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container st (min-width: 56rem) { .pf-form { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .pf-form > .pg-actions { grid-column: 1 / -1; }
   .pf-sub { margin: var(--space-4) 0 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
   .pf-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; }
@@ -31,6 +32,7 @@
   /* Title and search share one line; the search keeps its label for readers and shows it as a placeholder. */
   .ms-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
   .ms-head > .dx-field { flex: 0 1 18rem; }
+  @media (max-width: 639px) { .ms-head > .dx-field { flex: 1 1 100%; } }
   .ms-head .dx-field__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ms-group { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
   /* A legend is not a grid item, so the group's gap does not reach it: the space under the heading is set here. */
@@ -47,6 +49,10 @@
   @media (min-width: 960px) { .ms-item--admin { grid-template-columns: minmax(0, 1fr) auto; align-items: start; } }
   /* Two columns on wide screens: a switch and its lock stay within sight of each other. */
   @media (min-width: 1280px) { .ms--admin .ms-group { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .ms--admin .ms-group > :not(.ms-item) { grid-column: 1 / -1; } }
+  /* Each group is one card with flat rows, instead of a box of its own height per setting. */
+  .ms--admin .ms-group { gap: 0 var(--space-6); padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); }
+  .ms--admin .ms-group > legend { float: inline-start; inline-size: 100%; margin: 0; padding-block-end: var(--space-2); }
+  .ms--admin .ms-item { padding: var(--space-3) 0; border-block-start: var(--border-w) solid var(--border); border-radius: 0; background: none; box-shadow: none; }
   .ms-badge { justify-self: start; }
   .ms-lock { display: flex; align-items: center; gap: var(--space-1); margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 }

@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { TeamBalancesView } from './BalancesViews';
 import type { HrClient } from './hrApi';
 import { RequestsView } from './HrViews';
-import { RosterSetup } from './RosterViews';
 
 afterEach(cleanup);
 
@@ -22,18 +20,12 @@ const data: Record<string, unknown> = {
 };
 const client = new Proxy({}, { get: (_t, k: string) => async () => data[k] ?? { items: [] } }) as unknown as HrClient;
 
-/** The first text of a card is its title row: no text node of a list card may start with punctuation like ": ". */
-const stray = () => [...document.querySelectorAll('.hr-list > li')].flatMap((li) => [...li.childNodes].filter((n) => n.nodeType === 3 && /^\s*[:,;]/.test(n.textContent ?? '')).map((n) => n.textContent));
-
-describe('list cards', () => {
-  it.each([
-    ['my requests', <RequestsView client={client} lang="en" />, 'hr-request'],
-    ['team balances', <TeamBalancesView client={client} lang="en" />, 'bal-team-row'],
-    ['shift patterns', <RosterSetup client={client} lang="en" />, 'shift-pattern'],
-  ])('%s: a line does not start with a stray colon', async (_n, ui, testId) => {
-    render(ui);
-    await waitFor(() => expect(screen.getAllByTestId(testId).length).toBeGreaterThan(0));
-    expect(document.querySelectorAll('.hr-list > li').length).toBeGreaterThan(0);
-    expect(stray()).toEqual([]);
+describe('my requests', () => {
+  it('are a table: what was asked, its state, and no name of the person themselves', async () => {
+    render(<RequestsView client={client} lang="en" />);
+    const row = (await screen.findAllByTestId('hr-request'))[0]!;
+    expect(row.tagName).toBe('TR');
+    expect(within(row).getByRole('rowheader').textContent).toMatch(/^Annual, /);
+    expect(row.textContent).not.toContain('Dilnoza');
   });
 });

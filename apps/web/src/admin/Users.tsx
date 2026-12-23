@@ -319,6 +319,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           }}
         >
           <input
+            className="dx-input"
             type="search"
             aria-label={t(lang, 'admSearch')}
             placeholder={t(lang, 'admSearchPh')}
@@ -406,7 +407,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                     <Checkbox label={<span className="as-sr">{tf(lang, 'admPickOne', { name: u.email })}</span>} checked={picked.has(u.id)} onChange={() => togglePick(u.id)} />
                   )}
                 </td>
-                <td data-label={t(lang, 'admPerson')}>
+                <td className="who" data-label={t(lang, 'admPerson')}>
                   {/* Name and e-mail in one cell: the table fits a laptop screen without sideways scrolling. */}
                   <span className="who-cell">
                     <Avatar name={name(u)} id={u.id} size={32} decorative />

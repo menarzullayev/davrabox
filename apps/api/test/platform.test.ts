@@ -178,6 +178,51 @@ describe('platform console: organisations', () => {
     expect((await call('GET', '/v1/platform/orgs/not-a-uuid')).status).toBe(404);
   });
 
+  it('attaches another administrator to an existing organisation; not to a personal account, not with a taken login', async () => {
+    const made = await newOrg();
+    const body = { adminName: 'Nodira Aliyeva', adminEmail: `second-${sfx}@acme.example`, adminPassword: PASSWORD };
+    const r = await call('POST', `/v1/platform/orgs/${made.body.id}/admins`, body);
+    expect(r.status).toBe(201);
+    expect(r.body.adminList.map((a: { name: string; owner: boolean }) => [a.name, a.owner])).toEqual([['Dilnoza Karimova', true], ['Nodira Aliyeva', false]]);
+    expect(idp.created.at(-1)).toMatchObject({ orgSlug: made.body.slug, role: 'org_admin', temporary: true });
+    expect((await call('POST', `/v1/platform/orgs/${made.body.id}/admins`, body, 'someone')).status).toBe(403);
+    expect((await call('POST', `/v1/platform/orgs/${made.body.id}/admins`, { ...body, name: 'x' })).status).toBe(400);
+    idp.fail = new IdentityAdminError(409, 'exists');
+    const taken = await call('POST', `/v1/platform/orgs/${made.body.id}/admins`, body);
+    idp.fail = null;
+    expect([taken.status, taken.body.code]).toEqual([409, 'email_taken']);
+    const personal = (await owner.query("SELECT id FROM organizations WHERE kind = 'personal' AND slug = ANY($1)", [slugs])).rows[0];
+    if (personal) expect((await call('POST', `/v1/platform/orgs/${personal.id}/admins`, body)).status).toBe(404);
+  });
+
+  it('an old self-opened trial nobody used as an organisation is a personal account (migration 057)', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const sql = await readFile(new URL('../migrations/057_self_opened_accounts.sql', import.meta.url), 'utf8');
+    const c = await owner.connect();
+    try {
+      await c.query('BEGIN');
+      const make = async (k: string, self: boolean) => {
+        const id = (await c.query('INSERT INTO organizations (slug, name) VALUES ($1, $1) RETURNING id', [`${k}-${sfx}`])).rows[0].id as string;
+        await c.query("INSERT INTO org_licenses (org_id, seats_limit, trial_ends_at) VALUES ($1, 10, now() + interval '7 days')", [id]);
+        if (self) await c.query('INSERT INTO trial_signups (org_id, email_hash, ip_hash) VALUES ($1, $2, $3)', [id, `h-${k}-${sfx}`, 'ip']);
+        return id;
+      };
+      const solo = await make('solo57', true);
+      const used = await make('used57', true);
+      const opened = await make('opened57', false);
+      await c.query("SELECT set_config('app.current_org', $1, true)", [used]);
+      await c.query("INSERT INTO departments (org_id, name) VALUES ($1, 'Savdo')", [used]);
+      await c.query(sql);
+      const kind = async (id: string) => (await c.query('SELECT o.kind, l.trial_ends_at FROM organizations o JOIN org_licenses l ON l.org_id = o.id WHERE o.id = $1', [id])).rows[0];
+      expect(await kind(solo)).toEqual({ kind: 'personal', trial_ends_at: null });
+      expect((await kind(used)).kind).toBe('organization');
+      expect((await kind(opened)).kind).toBe('organization');
+    } finally {
+      await c.query('ROLLBACK');
+      c.release();
+    }
+  });
+
   it('renames; a personal workspace cannot be changed from here', async () => {
     const made = await newOrg();
     const r = await call('PATCH', `/v1/platform/orgs/${made.body.id}`, { name: `Renamed ${sfx}` });

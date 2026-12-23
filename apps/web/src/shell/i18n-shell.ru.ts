@@ -8,9 +8,7 @@ export const shellRu: Record<ShellKey, string> = {
   shGroupOrg: 'Организация',
   shAccount: 'Меню аккаунта',
   shOrg: 'Организация',
-  shOrgPick: 'Выберите организацию',
   shOrgAll: 'Все организации',
-  shOrgNote: 'Вы администратор платформы: вам доступны посещаемость, сотрудники и настройки выбранной организации.',
   shMeetings: 'Встречи',
   shLibrary: 'Библиотека',
   lbTabs: 'Разделы библиотеки',
@@ -166,4 +164,5 @@ export const shellRu: Record<ShellKey, string> = {
   stTabMeeting: 'Встречи',
   stTabDevices: 'Устройства',
   stTabLook: 'Внешний вид',
+  shPath: 'Где вы находитесь',
 };

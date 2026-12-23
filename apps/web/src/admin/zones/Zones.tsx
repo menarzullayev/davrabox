@@ -2,7 +2,8 @@
 // The map itself (Leaflet + OpenStreetMap tiles) is a lazy chunk: see ZoneMap.tsx.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
-import { EmptyState, ActionBar, Button, TextField } from '../../ui';
+import { EmptyState, ActionBar, Button, IconPlus, TextField } from '../../ui';
+import { Panel } from '../../attendance/Board';
 import type { AttZone } from '../client';
 import { ErrorBox, Modal, TableWrap, useAdmin, useAskDelete } from '../ui';
 import { clampRadius, coordText, locate, RADIUS_MAX, RADIUS_MIN, radiusToSlider, readPoint, searchGate, searchPlaces, sliderToRadius, SLIDER_STEPS, type LocateResult, type Place, type Point } from './geo';
@@ -208,11 +209,8 @@ export function Zones() {
   };
   return (
     <div className="adm-stack">
-      <ActionBar context="header" align="between">
-        <h3 className="sec-title">{t(lang, 'attZones')}</h3>
-        <Button variant="primary" onClick={() => setEditing('new')} data-testid="att-zone-add">{t(lang, 'attZoneAdd')}</Button>
-      </ActionBar>
       <ErrorBox text={err} />
+      <Panel title={t(lang, 'attZones')} count={data?.length} tools={<Button size="sm" variant="primary" icon={<IconPlus size={16} />} onClick={() => setEditing('new')} data-testid="att-zone-add">{t(lang, 'attZoneAdd')}</Button>}>
       {data?.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {data && data.length > 0 && (
         <>
@@ -225,24 +223,22 @@ export function Zones() {
             </div>
           )}
           <TableWrap label={t(lang, 'admTableScroll')}>
-            <table className="data data--cards">
+            <table className="data board-table">
               <thead>
                 <tr>
                   <th scope="col">{t(lang, 'attZoneName')}</th>
-                  <th scope="col">{t(lang, 'attLat')}</th>
-                  <th scope="col">{t(lang, 'attLng')}</th>
+                  <th scope="col">{t(lang, 'attCoords')}</th>
                   <th scope="col">{t(lang, 'attRadius')}</th>
-                  <th scope="col">{t(lang, 'admActions')}</th>
+                  <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.map((z) => (
                   <tr key={z.id} data-testid="att-zone">
-                    <td data-label={t(lang, 'attZoneName')}>{z.name}</td>
-                    <td data-label={t(lang, 'attLat')}>{z.lat}</td>
-                    <td data-label={t(lang, 'attLng')}>{z.lng}</td>
+                    <th scope="row">{z.name}</th>
+                    <td data-label={t(lang, 'attCoords')}>{z.lat}, {z.lng}</td>
                     <td data-label={t(lang, 'attRadius')}>{z.radiusM}</td>
-                    <td className="actions">
+                    <td className="board-acts">
                       <Button size="sm" onClick={() => setEditing(z)}>{t(lang, 'attEdit')}</Button>
                       <Button size="sm" variant="danger-ghost" onClick={() => ask(z.name, () => del(z))} aria-label={`${t(lang, 'attDelete')}: ${z.name}`}>{t(lang, 'attDelete')}</Button>
                     </td>
@@ -253,6 +249,7 @@ export function Zones() {
           </TableWrap>
         </>
       )}
+      </Panel>
       {editing && <ZoneDialog zone={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
       {askDialog}
     </div>

@@ -4,7 +4,6 @@ import type { saUz } from './i18n-superadmin';
 export const saEn: Record<keyof typeof saUz, string> = {
   saNav: 'Platform',
   saTitle: 'Organisations',
-  saLead: 'Only you open organisations. Each gets a first administrator, who adds employees and runs attendance.',
   saNew: 'New organisation',
   saEmpty: 'No organisations yet.',
   saLoading: 'Loading…',
@@ -45,10 +44,12 @@ export const saEn: Record<keyof typeof saUz, string> = {
   saDetailAdmins: 'Administrators',
   saDetailOwner: 'owner',
   saDetailDisabled: 'disabled',
-  saDetailSlug: 'Internal name',
   saRename: 'Save name',
   saSuspend: 'Suspend',
   saResume: 'Resume',
   saSuspendAsk: 'Suspend “{name}”? Its members cannot sign in and its meeting links stop working. The data is kept.',
   saNotAllowed: 'This page is for the platform administrator only.',
+  saAddAdmin: 'Add administrator',
+  saAdminAdded: 'Administrator added. Send them the login and password in a safe way.',
+  saNoAdmins: 'No administrator yet.',
 };

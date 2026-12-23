@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, EmptyState, IconLayoutGrid, IconRefresh, Select, TextField, type Tone } from '../ui';
+import { LoadingState, Alert, Badge, Button, DateTimePicker, EmptyState, IconCheckCircle, IconLayoutGrid, IconPlus, IconRefresh, IconSend, Select, TextField, type Tone } from '../ui';
 import { dateText, timeText } from '../ui/dates';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState } from './hrApi';
@@ -71,10 +71,12 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
   return (
     <section aria-labelledby="hr-hist" className="adm-stack hr-view">
       <h3 id="hr-hist" className="dx-sr-only">{t(lang, 'hrTabHistory')}</h3>
-      <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
+      <div className="hr-filters">
+        <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
+      </div>
       <Loading lang={lang} failed={h.failed} ready={h.data !== null} />
       {days.length > 0 && <MonthSummary days={days} lang={lang} />}
-      {h.data && days.length === 0 && <p className="muted">{t(lang, 'hrNoDays')}</p>}
+      {h.data && days.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'hrNoDays')} /></div>}
       {days.length > 0 && (
         <div className="hr-scroll">
           <table className="data hr-days">
@@ -112,12 +114,14 @@ function MonthSummary({ days, lang }: { days: HistoryDay[]; lang: Lang }) {
   return (
     <section aria-labelledby="hr-sum" data-testid="hr-month-summary">
       <h4 id="hr-sum" className="dx-sr-only">{t(lang, 'hrSumTitle')}</h4>
-      <dl className="hr-stats">
-        <div><dt>{t(lang, 'hrSumPresent')}</dt><dd>{s.present}</dd></div>
-        <div><dt>{t(lang, 'hrSumLate')}</dt><dd>{s.late}</dd></div>
-        <div><dt>{t(lang, 'hrSumAbsent')}</dt><dd>{s.absent}</dd></div>
-        <div><dt>{t(lang, 'hrSumLateTime')}</dt><dd>{s.lateMinutes ? minutes(s.lateMinutes, lang) : '–'}</dd></div>
-      </dl>
+      <StatCards
+        items={[
+          { label: t(lang, 'hrSumPresent'), value: s.present, tone: 'success' },
+          { label: t(lang, 'hrSumLate'), value: s.late, tone: 'warning' },
+          { label: t(lang, 'hrSumAbsent'), value: s.absent, tone: 'danger' },
+          { label: t(lang, 'hrSumLateTime'), value: s.lateMinutes ? minutes(s.lateMinutes, lang) : 0, tone: 'neutral' },
+        ]}
+      />
     </section>
   );
 }
@@ -143,19 +147,8 @@ function DayRow({ d, lang }: { d: HistoryDay; lang: Lang }) {
   );
 }
 
-function RequestLine({ r, lang, children }: { r: HrRequest; lang: Lang; children?: React.ReactNode }) {
-  const what = r.type === 'correction' ? fill(t(lang, 'hrCorrectionOf'), { at: dateTime(r.from, lang) }) : `${r.absenceName ?? ''}, ${day(r.from, lang)} – ${day(r.to, lang)}`;
-  return (
-    <li data-testid="hr-request">
-      <strong>{r.employee.name}</strong><span className="dx-sr-only">: </span>
-      <span>{what} <Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge></span>
-      {r.reason && <p className="muted">{r.reason}</p>}
-      {r.note && <p className="muted">{r.note}</p>}
-      {r.type === 'absence' && <RequestBalanceNote r={r} lang={lang} />}
-      {children}
-    </li>
-  );
-}
+/** What is asked for: the corrected time, or the kind of leave and its days. */
+const requestText = (r: HrRequest, lang: Lang) => (r.type === 'correction' ? fill(t(lang, 'hrCorrectionOf'), { at: dateTime(r.from, lang) }) : `${r.absenceName ?? ''}, ${day(r.from, lang)} – ${day(r.to, lang)}`);
 
 export function RequestsView({ client, lang }: { client: HrClient; lang: Lang }) {
   const list = useLoad(() => client.requests(), [client]);
@@ -193,8 +186,10 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
   return (
     <section aria-labelledby="hr-req" className="adm-stack hr-view">
       <MyBalancesPanel client={client} lang={lang} version={sentCount} />
-      <h3 id="hr-req">{t(lang, 'hrNewRequest')}</h3>
-      <form onSubmit={(e) => void submit(e)} className="form narrow" data-testid="hr-request-form">
+      <h3 id="hr-req" className="dx-sr-only">{t(lang, 'hrTabRequests')}</h3>
+      <Panel title={t(lang, 'hrNewRequest')} icon={<IconPlus size={20} />}>
+      <div className="board__body">
+      <form onSubmit={(e) => void submit(e)} className="board-form" data-testid="hr-request-form">
         <Select label={t(lang, 'hrReqType')} value={type} onChange={(e) => setType(e.target.value as typeof type)} data-testid="hr-req-type">
           <option value="correction">{t(lang, 'hrTypeCorrection')}</option>
           <option value="absence">{t(lang, 'hrTypeAbsence')}</option>
@@ -209,31 +204,49 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
                 <option key={x.id} value={x.id}>{x.name}</option>
               ))}
             </Select>
-            {types.data?.items.length === 0 && <p className="muted">{t(lang, 'hrNoAbsenceTypes')}</p>}
             <DateTimePicker label={t(lang, 'hrReqFrom')} mode="date" lang={lang} required value={from} onChange={(e) => setFrom(e.target.value)} data-testid="hr-from" />
             <DateTimePicker label={t(lang, 'hrReqTo')} mode="date" lang={lang} required value={to} onChange={(e) => setTo(e.target.value)} data-testid="hr-to" />
-            {picked?.tracksBalance && from && to && to >= from && <RequestBalanceHint client={client} lang={lang} absenceTypeId={picked.id} from={from} to={to} version={sentCount} />}
           </>
         )}
         <TextField label={t(lang, 'hrReqReason')} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="hr-reason" />
-        <ActionBar>
-          <Button type="submit" variant="primary" loading={busy} disabled={busy || !ready} data-testid="hr-send">{t(lang, 'hrReqSend')}</Button>
-        </ActionBar>
+        <Button type="submit" variant="primary" loading={busy} disabled={busy || !ready} data-testid="hr-send">{t(lang, 'hrReqSend')}</Button>
       </form>
+      {type === 'absence' && types.data?.items.length === 0 && <p className="muted">{t(lang, 'hrNoAbsenceTypes')}</p>}
+      {type === 'absence' && picked?.tracksBalance && from && to && to >= from && <RequestBalanceHint client={client} lang={lang} absenceTypeId={picked.id} from={from} to={to} version={sentCount} />}
       <div role="status">
         {result === 'sent' && <Alert tone="success">{t(lang, 'hrReqSent')}</Alert>}
         {result === 'failed' && <Alert tone="danger">{t(lang, 'hrReqFailed')}</Alert>}
       </div>
-      <h3>{t(lang, 'hrMyRequests')}</h3>
-      <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
-      {list.data && mine.length === 0 && <EmptyState compact as="h4" title={t(lang, 'hrNoRequests')} />}
-      {mine.length > 0 && (
-        <ul className="hr-list">
-          {mine.map((r) => (
-            <RequestLine key={r.id} r={r} lang={lang} />
-          ))}
-        </ul>
-      )}
+      </div>
+      </Panel>
+      <Panel title={t(lang, 'hrMyRequests')} icon={<IconSend size={20} />} count={mine.length}>
+        {(list.data === null || list.failed) && <div className="board__body"><Loading lang={lang} failed={list.failed} ready={list.data !== null} /></div>}
+        {list.data && mine.length === 0 && <EmptyState compact as="h3" title={t(lang, 'hrNoRequests')} />}
+        {mine.length > 0 && (
+          <div className="hr-scroll">
+            <table className="data board-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t(lang, 'hrColRequest')}</th>
+                  <th scope="col">{t(lang, 'hrColStatus')}</th>
+                  <th scope="col">{t(lang, 'roSwapReason')}</th>
+                  <th scope="col">{t(lang, 'hrNote')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mine.map((r) => (
+                  <tr key={r.id} data-testid="hr-request">
+                    <th scope="row">{requestText(r, lang)}</th>
+                    <td data-label={t(lang, 'hrColStatus')}><Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge></td>
+                    <td data-label={r.reason ? t(lang, 'roSwapReason') : undefined}>{r.reason}</td>
+                    <td data-label={r.note ? t(lang, 'hrNote') : undefined}>{r.note}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
     </section>
   );
 }
@@ -265,28 +278,43 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   };
   const items = list.data?.items.filter((r) => r.canDecide) ?? [];
   return (
-    <section aria-labelledby="hr-appr" className="adm-stack hr-view">
-      <h3 id="hr-appr">{t(lang, 'hrApprovals')}</h3>
-      <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
-      <div role="status">
+    <Panel title={t(lang, 'hrApprovals')} icon={<IconCheckCircle size={20} />} count={items.length}>
+      {(list.data === null || list.failed) && <div className="board__body"><Loading lang={lang} failed={list.failed} ready={list.data !== null} /></div>}
+      <div role="status" className={msg ? 'board__body' : undefined}>
         {msg === 'ok' && <Alert tone="success">{t(lang, 'hrDecided')}</Alert>}
         {msg === 'failed' && <Alert tone="danger">{t(lang, 'hrDecideFailed')}</Alert>}
       </div>
-      {list.data && items.length === 0 && <EmptyState compact as="h4" title={t(lang, 'hrNoApprovals')} />}
+      {list.data && items.length === 0 && <EmptyState compact as="h3" title={t(lang, 'hrNoApprovals')} />}
       {items.length > 0 && (
-        <ul className="hr-list">
-          {items.map((r) => (
-            <RequestLine key={r.id} r={r} lang={lang}>
-              <TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
-              <ActionBar align="start">
-                <Button variant="secondary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
-                <Button variant="primary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
-              </ActionBar>
-            </RequestLine>
-          ))}
-        </ul>
+        <div className="hr-scroll">
+          <table className="data board-table">
+            <thead>
+              <tr>
+                <th scope="col">{t(lang, 'hrRecEmployee')}</th>
+                <th scope="col">{t(lang, 'hrColRequest')}</th>
+                <th scope="col">{t(lang, 'roSwapReason')}</th>
+                <th scope="col">{t(lang, 'hrNote')}</th>
+                <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r) => (
+                <tr key={r.id} data-testid="hr-request">
+                  <th scope="row">{r.employee.name}</th>
+                  <td className="board-wide"><span>{requestText(r, lang)}</span>{r.type === 'absence' && <RequestBalanceNote r={r} lang={lang} />}</td>
+                  <td data-label={r.reason ? t(lang, 'roSwapReason') : undefined}>{r.reason}</td>
+                  <td className="board-note"><TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} /></td>
+                  <td className="board-acts">
+                    <Button size="sm" variant="danger-ghost" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
+                    <Button size="sm" variant="primary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -351,10 +379,10 @@ export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient;
         <Button variant="secondary" size="sm" icon={<IconRefresh size={16} />} loading={refreshing} onClick={() => void refresh()}>{t(lang, 'hrRefresh')}</Button>
       </div>
       <Loading lang={lang} failed={today.failed} ready={v !== null} />
-      {v && <TodayNumbers c={v.totals} lang={lang} testId="hr-totals" />}
+      {v && !nobody && <TodayNumbers c={v.totals} lang={lang} testId="hr-totals" />}
       {nobody && (
         <div className="board">
-          <EmptyState title={t(lang, 'hrNoPeople')} description={onAddPeople ? t(lang, 'hrNoPeopleHint') : undefined} action={onAddPeople ? <Button variant="primary" onClick={onAddPeople}>{t(lang, 'hrAddPeople')}</Button> : undefined} />
+          <EmptyState compact title={t(lang, 'hrNoPeople')} description={onAddPeople ? t(lang, 'hrNoPeopleHint') : undefined} action={onAddPeople ? <Button variant="primary" onClick={onAddPeople}>{t(lang, 'hrAddPeople')}</Button> : undefined} />
         </div>
       )}
       {v && !nobody && (

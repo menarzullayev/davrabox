@@ -67,7 +67,7 @@ describe('leave balance rule editor', () => {
   it('turns tracking on with the rule fields and saves them; the other fields stay out of an untracked save', async () => {
     const a = setup({ listAbsenceTypes: vi.fn(async () => ({ items: [annual] })), updateAbsenceType: vi.fn(async () => annual) }) as unknown as Record<'updateAbsenceType', ReturnType<typeof vi.fn>>;
     fireEvent.click(await screen.findByRole('tab', { name: 'Absence types' }));
-    await screen.findByTestId('att-absence');
+    fireEvent.click(await screen.findByTestId('att-absence-edit'));
     expect(screen.queryByTestId('att-rule-quota')).toBeNull();
     fireEvent.click(screen.getByTestId('att-rule-tracks'));
     fireEvent.change(screen.getByTestId('att-rule-quota'), { target: { value: '25' } });
@@ -78,7 +78,7 @@ describe('leave balance rule editor', () => {
   it('refuses a quota outside 0..366 or with more than two decimals before the server', async () => {
     const a = setup({ listAbsenceTypes: vi.fn(async () => ({ items: [annual] })), updateAbsenceType: vi.fn() }) as unknown as Record<'updateAbsenceType', ReturnType<typeof vi.fn>>;
     fireEvent.click(await screen.findByRole('tab', { name: 'Absence types' }));
-    await screen.findByTestId('att-absence');
+    fireEvent.click(await screen.findByTestId('att-absence-edit'));
     fireEvent.click(screen.getByTestId('att-rule-tracks'));
     for (const bad of ['367', '-1', '1.234', '']) {
       fireEvent.change(screen.getByTestId('att-rule-quota'), { target: { value: bad } });
@@ -191,10 +191,9 @@ describe('kiosks tab', () => {
     expect(screen.getByText('waiting to be paired')).toBeTruthy();
     expect(screen.getByText('revoked')).toBeTruthy();
     expect(screen.getAllByTestId('att-kiosk-revoke')).toHaveLength(2); // a revoked kiosk has nothing left to revoke
-    expect((screen.getByTestId('att-kiosk-create') as HTMLButtonElement).disabled).toBe(true); // no zone chosen yet
+    fireEvent.click(screen.getByTestId('att-kiosk-add'));
     fireEvent.change(screen.getByTestId('att-kiosk-name'), { target: { value: ' Front door ' } });
-    fireEvent.click(screen.getByRole('combobox', { name: /Zone/ }));
-    fireEvent.click(await screen.findByRole('option', { name: 'HQ' }));
+    expect(screen.getByRole('combobox', { name: /Zone/ }).textContent).toContain('HQ'); // the only zone is already chosen
     fireEvent.submit(screen.getByTestId('att-kiosk-create').closest('form')!);
     await waitFor(() => expect(a.createKiosk).toHaveBeenCalledWith('Front door', 'z1'));
     expect((await screen.findByTestId('att-kiosk-code')).textContent).toBe('ABCD-2345');
@@ -215,7 +214,7 @@ describe('kiosks tab', () => {
     setup({ listKiosks: vi.fn(async () => ({ items: [] })), listZones: vi.fn(async () => ({ items: [] })) });
     fireEvent.click(await screen.findByRole('tab', { name: 'Kiosks' }));
     expect(await screen.findByText(/Add a zone in the Zones tab first/)).toBeTruthy();
-    expect(screen.queryByTestId('att-kiosk-create')).toBeNull();
+    expect(screen.queryByTestId('att-kiosk-add')).toBeNull();
   });
 });
 

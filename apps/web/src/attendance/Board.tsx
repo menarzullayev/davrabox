@@ -10,7 +10,7 @@ import './attendance.css';
 export type StatTone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
 export interface Stat {
   label: string;
-  value: number;
+  value: number | string;
   /** A short line under the number: the share, or what it is a part of. */
   sub?: string;
   tone?: StatTone;
@@ -22,7 +22,7 @@ export function StatCards({ items, testId }: { items: Stat[]; testId?: string })
   return (
     <dl className="hr-stats hr-stats--cards" data-testid={testId}>
       {items.map((s) => (
-        <div key={s.label} data-tone={s.tone && s.value > 0 ? s.tone : undefined}>
+        <div key={s.label} data-tone={s.tone && s.value !== 0 ? s.tone : undefined}>
           <dt>{s.label}</dt>
           <dd>{s.value}</dd>
           {s.sub ? <dd className="hr-stats__sub">{s.sub}</dd> : null}
@@ -45,12 +45,12 @@ export function todayStats(c: Counts, lang: Lang): Stat[] {
   ];
 }
 
-export function Panel({ title, icon, tools, children, testId }: { title: string; icon?: ReactNode; tools?: ReactNode; children: ReactNode; testId?: string }) {
+export function Panel({ title, icon, count, tools, children, testId }: { title: string; icon?: ReactNode; /** How many rows the table has. */ count?: number; tools?: ReactNode; children: ReactNode; testId?: string }) {
   return (
     <section className="board" aria-label={title} data-testid={testId}>
       <header className="board__head">
         {icon ? <span className="board__icon">{icon}</span> : null}
-        <h2 className="board__title">{title}</h2>
+        <h2 className="board__title">{title}{count ? <span className="board__count">{count}</span> : null}</h2>
         {tools ? <div className="board__tools">{tools}</div> : null}
       </header>
       {children}

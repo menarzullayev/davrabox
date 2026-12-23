@@ -228,7 +228,14 @@ export default function AttendanceLab() {
   const fail = q.get('fail') === '1';
   const hr = useMemo(() => fakeHr(empty, fail), [empty, fail]);
   const checkin = useMemo(() => fakeCheckin(q.get('came') === '1'), [q]);
-  const admin = useMemo(fakeClient, []);
+  const admin = useMemo(() => {
+    const c = fakeClient();
+    if (!empty) return c;
+    // A brand-new organisation: only its working hours are set.
+    const none = async () => ({ items: [] });
+    const over = <T extends object>(base: T, o: Record<string, unknown>) => new Proxy(base, { get: (x, k: string) => o[k] ?? (x as Record<string, unknown>)[k] });
+    return over(c, { listDepartments: async () => [], attendance: over(c.attendance, { listZones: none, listEmployees: none, listKiosks: none, listAbsenceTypes: none }) });
+  }, [empty]);
   const kiosk = useMemo(() => (view === 'kiosk' ? fakeKiosk(q.get('mode') ?? 'ready') : null), [view, q]);
   // ?owner=1: as the platform administrator sees it.
   const owner = q.get('owner') === '1';

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { t, type Key, type Lang } from '../i18n';
-import { EmptyState, ActionBar, Alert, Badge, Button, Select } from '../ui';
+import { EmptyState, Alert, Badge, Button, Dialog, IconCalendar, Select } from '../ui';
 import { dateText } from '../ui/dates';
-import type { BalanceLine, BalanceType, HrClient, HrRequest, LedgerEntry, MyBalances, TeamBalances } from './hrApi';
+import { Panel } from './Board';
+import type { BalanceType, HrClient, HrRequest, LedgerEntry, MyBalances, TeamBalances } from './hrApi';
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
 const TZ = 'Asia/Tashkent';
@@ -27,42 +28,41 @@ function useLoaded<T>(fn: () => Promise<T>, key: unknown[]) {
   return { data, failed };
 }
 
-function LineFacts({ l, lang }: { l: BalanceLine; lang: Lang }) {
-  const facts: Array<[Key, number]> = [['balCarried', l.carriedIn], ['balAccrued', l.accrued], ['balUsed', l.used], ['balAdjusted', l.adjusted], ['balPending', l.pending]];
-  return (
-    <dl className="hr-facts">
-      {facts.map(([k, v]) => (
-        <div key={k}>
-          <dt>{t(lang, k)}</dt>
-          <dd>{days(v, lang)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
+const FACTS: Array<[Key, 'carriedIn' | 'accrued' | 'used' | 'adjusted' | 'pending']> = [['balCarried', 'carriedIn'], ['balAccrued', 'accrued'], ['balUsed', 'used'], ['balAdjusted', 'adjusted'], ['balPending', 'pending']];
 
 /** The employee's own balances: available, used, accrued and pending days per tracked leave type. */
 export function MyBalancesPanel({ client, lang, version = 0 }: { client: HrClient; lang: Lang; version?: number }) {
   const r = useLoaded<MyBalances>(() => client.balances(), [client, version]);
   return (
-    <section aria-labelledby="bal-mine" className="adm-stack" data-testid="bal-mine">
-      <h3 id="bal-mine">{t(lang, 'balTitle')}{r.data ? `, ${r.data.year}` : ''}</h3>
-      {r.failed && <Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert>}
-      {r.data && r.data.types.length === 0 && <p className="muted">{t(lang, 'balNone')}</p>}
+    <Panel title={`${t(lang, 'balTitle')}${r.data ? `, ${r.data.year}` : ''}`} icon={<IconCalendar size={20} />} testId="bal-mine">
+      {r.failed && <div className="board__body"><Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert></div>}
+      {r.data && r.data.types.length === 0 && <EmptyState compact as="h3" title={t(lang, 'balNone')} />}
       {r.data && r.data.types.length > 0 && (
-        <div className="hr-bal-grid">
-          {r.data.types.map((ty) => {
-            const l = r.data!.balances.find((b) => b.typeId === ty.typeId);
-            return (
-              <div key={ty.typeId} className="hr-bal" data-testid="bal-type">
-                <strong>{ty.name}</strong>: {t(lang, 'balAvailable')} <Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge>
-                {l && <LineFacts l={l} lang={lang} />}
-              </div>
-            );
-          })}
+        <div className="hr-scroll">
+          <table className="data board-table">
+            <thead>
+              <tr>
+                <th scope="col">{t(lang, 'balType')}</th>
+                <th scope="col">{t(lang, 'balAvailable')}</th>
+                {FACTS.map(([k]) => <th key={k} scope="col">{t(lang, k)}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {r.data.types.map((ty) => {
+                const l = r.data!.balances.find((b) => b.typeId === ty.typeId);
+                return (
+                  <tr key={ty.typeId} data-testid="bal-type">
+                    <th scope="row">{ty.name}</th>
+                    <td data-label={t(lang, 'balAvailable')}><Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge></td>
+                    {FACTS.map(([k, f]) => <td key={k} data-label={t(lang, k)}>{days(l?.[f] ?? 0, lang)}</td>)}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -121,37 +121,48 @@ export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lan
   const current = types.find((x) => x.typeId === typeId) ?? types[0];
   const ledger = useLoaded(() => (open && current ? client.ledger(current.typeId, open.id) : Promise.resolve(null)), [client, open?.id, current?.typeId]);
   return (
-    <section aria-labelledby="bal-team" className="adm-stack" data-testid="bal-team">
-      <h3 id="bal-team">{t(lang, 'balTeam')}</h3>
+    <Panel
+      title={t(lang, 'balTeam')}
+      count={r.data?.items.length}
+      tools={current ? <TypePicker types={types} lang={lang} value={current.typeId} onChange={setTypeId} /> : undefined}
+      testId="bal-team"
+    >
       {r.failed && <Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert>}
-      {r.data && types.length === 0 && <EmptyState compact as="h4" title={t(lang, 'balNone')} />}
-      {r.data && types.length > 0 && current && (
-        <>
-          <TypePicker types={types} lang={lang} value={current.typeId} onChange={setTypeId} />
-          {r.data.items.length === 0 && <EmptyState compact as="h4" title={t(lang, 'balNoTeam')} />}
-          <ul className="hr-list hr-list--grid">
-            {r.data.items.map((e) => {
-              const l = e.balances.find((b) => b.typeId === current.typeId);
-              return (
-                <li key={e.employeeId} data-testid="bal-team-row">
-                  <strong>{e.name}</strong><span className="dx-sr-only">: </span>
-                  <span>{t(lang, 'balAvailable')} <Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge>, {t(lang, 'balUsed')} {days(l?.used ?? 0, lang)}, {t(lang, 'balPending')} {days(l?.pending ?? 0, lang)}</span>
-                  <ActionBar context="row" align="start">
-                    <Button size="sm" variant="secondary" onClick={() => setOpen({ id: e.employeeId, name: e.name })} data-testid="bal-open">{t(lang, 'balHistory')}</Button>
-                  </ActionBar>
-                </li>
-              );
-            })}
-          </ul>
-          {open && (
-            <div>
-              <h4>{fill(t(lang, 'balHistoryOf'), { name: open.name })}</h4>
-              {ledger.failed && <Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert>}
-              {ledger.data && <LedgerList items={ledger.data.items} lang={lang} />}
-            </div>
-          )}
-        </>
+      {r.data && !current && <EmptyState compact as="h3" title={t(lang, 'balNone')} />}
+      {r.data && current && r.data.items.length === 0 && <EmptyState compact as="h3" title={t(lang, 'balNoTeam')} />}
+      {r.data && current && r.data.items.length > 0 && (
+        <div className="hr-scroll">
+          <table className="data board-table">
+            <thead>
+              <tr>
+                <th scope="col">{t(lang, 'balEmployee')}</th>
+                <th scope="col">{t(lang, 'balAvailable')}</th>
+                <th scope="col">{t(lang, 'balUsed')}</th>
+                <th scope="col">{t(lang, 'balPending')}</th>
+                <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.data.items.map((e) => {
+                const l = e.balances.find((b) => b.typeId === current.typeId);
+                return (
+                  <tr key={e.employeeId} data-testid="bal-team-row">
+                    <th scope="row">{e.name}</th>
+                    <td data-label={t(lang, 'balAvailable')}><Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge></td>
+                    <td data-label={t(lang, 'balUsed')}>{days(l?.used ?? 0, lang)}</td>
+                    <td data-label={t(lang, 'balPending')}>{days(l?.pending ?? 0, lang)}</td>
+                    <td className="board-acts"><Button size="sm" variant="secondary" onClick={() => setOpen({ id: e.employeeId, name: e.name })} data-testid="bal-open">{t(lang, 'balHistory')}</Button></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
-    </section>
+      <Dialog open={open !== null} onClose={() => setOpen(null)} title={open ? fill(t(lang, 'balHistoryOf'), { name: open.name }) : ''} closeLabel={t(lang, 'uiClose')}>
+        {ledger.failed && <Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert>}
+        {open && ledger.data && <LedgerList items={ledger.data.items} lang={lang} />}
+      </Dialog>
+    </Panel>
   );
 }

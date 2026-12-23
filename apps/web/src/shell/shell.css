@@ -28,13 +28,16 @@
   /* Room under the last card for the floating help button (48px + its 16px offset), so it never sits on the end of a page. */
   .sh-content { min-width: 0; }
   /* Whose HR and administration this is: the platform administrator's picker above the page; the name under the panel's title. */
-  .sh-orgbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-4); margin-top: var(--space-8); padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
-  .sh-orgbar > .dx-field { flex: 0 1 20rem; min-inline-size: min(100%, 14rem); }
-  .sh-orgbar > p { flex: 1 1 16rem; margin: 0; padding-block: var(--space-2); font-size: var(--text-sm); }
+  /* Where the platform administrator is: the table of organisations, then the one that is open. */
+  .sh-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-6) 0 calc(-1 * var(--space-4)); color: var(--text-muted); font-size: var(--text-sm); }
+  .sh-path > a { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 1.75rem; color: var(--accent); text-decoration: none; }
+  .sh-path > a:hover { text-decoration: underline; }
+  .sh-path > .sh-orgname { margin: 0; color: var(--text); font-weight: var(--weight-semibold); }
+  @media (pointer: coarse) { .sh-path > a { min-block-size: var(--target-coarse); } }
   .sh-orgname { display: block; margin: calc(-1 * var(--space-1)) var(--space-3) var(--space-3); color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
   .sh-orgline { display: none; margin: 0; }
   @media (max-width: 639px) {
-    .sh-orgbar { margin: var(--space-4) var(--hm-gutter) 0; }
+    .sh-path { margin: var(--space-2) var(--hm-gutter) calc(-1 * var(--space-3)); }
     .sh-orgline { display: block; margin: var(--space-4) var(--hm-gutter) 0; }
     .sh-orgline .sh-orgname { margin: 0; }
   }
@@ -275,7 +278,7 @@
   /* Settings page */
   /* A size container: the profile and settings grids pick their columns from the card's width, never widen it. */
   .st-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); container: st / inline-size; }
-  .st-fields { display: grid; gap: var(--space-4); max-width: 32rem; }
+  .st-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: var(--space-4) var(--space-5); }
 
   /* Personal whiteboard */
   .pb-board { display: grid; gap: var(--space-3); }

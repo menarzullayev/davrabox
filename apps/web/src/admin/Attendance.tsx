@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, EmptyState, LoadingState, Button, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField } from '../ui';
+import { Alert, Badge, EmptyState, LoadingState, Button, IconButton, IconPlus, IconX, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField } from '../ui';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin, useAskDelete } from './ui';
 import { dateText, weekdayShort } from '../ui/dates';
+import { Panel } from '../attendance/Board';
 import { Zones } from './zones/Zones';
 
 const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'balances', 'managers', 'settings'] as const;
@@ -38,7 +39,6 @@ export function Attendance({ tab: named, onTab }: { tab?: string; onTab?: (tab: 
   return (
     <section aria-labelledby="sec-att" data-testid="admin-attendance">
       <h2 id="sec-att" className="sec-title">{t(lang, 'hrTabSettings')}</h2>
-      <p className="muted sec-lead">{t(lang, 'attLead')}</p>
       <Tabs label={t(lang, 'hrTabSettings')} value={tab} onChange={(id) => setTab(id as Tab)} tabs={TABS.map((id) => ({ id, label: t(lang, TAB_LABEL[id]), panel: tab === id ? panelOf(id) : null }))} />
     </section>
   );
@@ -99,22 +99,21 @@ function Employees() {
 
   return (
     <div className="adm-stack">
-      <div className="row toolbar">
+      <Status text={notice} />
+      <ErrorBox text={emps.err} />
+      <Panel title={t(lang, 'attTabEmployees')} count={d?.employees.length} tools={<>
         <Select label={t(lang, 'attPickMember')} value={member} onChange={(e) => setMember(e.target.value)}>
-          <option value={NONE}>{t(lang, 'attChoose')}</option>
+          <option value={NONE}>{t(lang, 'attPickMember')}</option>
           {d?.users.filter((u) => !taken.has(u.id) && !u.disabled).map((u) => (
             <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
           ))}
         </Select>
-        <Button variant="primary" disabled={!member || busy} data-testid="att-add-member" onClick={() => void run(async () => { const e = await a.addMember(member); setMember(NONE); setNotice(tf(lang, 'attAdded', { name: e.displayName })); })}>{t(lang, 'attAddMember')}</Button>
-      </div>
-      <Status text={notice} />
-      <ErrorBox text={emps.err} />
+        <Button variant="primary" disabled={!member || busy} data-testid="att-add-member" onClick={() => void run(async () => { const e = await a.addMember(member); setMember(NONE); setNotice(tf(lang, 'attAdded', { name: e.displayName })); })}>{t(lang, 'attAddMember')}</Button></>}>
       {d === null && !emps.err && <LoadingState label={t(lang, 'admLoading')} />}
       {d && d.employees.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {d && d.employees.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
-          <table className="data data--cards att-emp">
+          <table className="data board-table att-emp">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'attName')}</th>
@@ -122,13 +121,13 @@ function Employees() {
                 <th scope="col">{t(lang, 'attSchedule')}</th>
                 <th scope="col">{t(lang, 'attRemote')}</th>
                 <th scope="col">{t(lang, 'attActive')}</th>
-                <th scope="col">{t(lang, 'admActions')}</th>
+                <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
               </tr>
             </thead>
             <tbody>
               {d.employees.map((e) => (
                 <tr key={e.id} data-testid="att-employee">
-                  <td data-label={t(lang, 'attName')}>{e.displayName}{e.userId ? '' : ` (${t(lang, 'attAccountless')})`}</td>
+                  <th scope="row">{e.displayName}{e.userId ? '' : ` (${t(lang, 'attAccountless')})`}</th>
                   <td data-label={t(lang, 'attDepartment')}>
                     <Select aria-label={`${t(lang, 'attDepartment')}: ${e.displayName}`} value={e.departmentId ?? NONE} onChange={(x) => patch(e, { departmentId: x.target.value || null })}>
                       <option value={NONE}>{t(lang, 'attNone')}</option>
@@ -143,7 +142,7 @@ function Employees() {
                   </td>
                   <td data-label={t(lang, 'attRemote')}><Checkbox label={t(lang, 'attRemote')} checked={e.remoteAllowed} onChange={(x) => patch(e, { remoteAllowed: x.target.checked })} /></td>
                   <td data-label={t(lang, 'attActive')}><Checkbox label={t(lang, 'attActive')} checked={e.active} onChange={(x) => patch(e, { active: x.target.checked })} /></td>
-                  <td className="actions">
+                  <td className="board-acts">
                     <Button size="sm" onClick={() => setPhotosOf(e)} data-testid="att-photos-open">{t(lang, 'attPhotos')} ({e.photoCount})</Button>
                     <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attRemoveEmployee')}: ${e.displayName}`} onClick={() => setRemoving(e)}>{t(lang, 'attDelete')}</Button>
                   </td>
@@ -153,6 +152,7 @@ function Employees() {
           </table>
         </TableWrap>
       )}
+      </Panel>
       {photosOf && <Photos employee={photosOf} onClose={() => { setPhotosOf(null); void emps.load(); }} />}
       {removing && (
         <ConfirmDialog
@@ -358,42 +358,43 @@ function Schedules() {
   const assigned = new Map(d?.departments.map((x) => [x.departmentId, x.scheduleId]));
   return (
     <div className="adm-stack">
-      <div className="hr-head">
-        <h3 className="sec-title">{t(lang, 'attSchedules')}</h3>
-        {d && d.items.length > 0 && <Button onClick={() => setEditing('new')} data-testid="att-sched-add">{t(lang, 'attScheduleAdd')}</Button>}
-      </div>
       <ErrorBox text={data.err} />
+      <Panel
+        title={t(lang, 'attSchedules')}
+        count={d?.items.length}
+        tools={d && d.items.length > 0 ? <Button size="sm" variant="primary" icon={<IconPlus size={16} />} onClick={() => setEditing('new')} data-testid="att-sched-add">{t(lang, 'attScheduleAdd')}</Button> : undefined}
+      >
+      {d === null && !data.err && <LoadingState label={t(lang, 'admLoading')} />}
       {d?.items.length === 0 && (
         <EmptyState compact title={t(lang, 'attHoursEmpty')} description={t(lang, 'attHoursEmptyHint')} action={<Button variant="primary" onClick={() => setEditing('new')} data-testid="att-sched-add">{t(lang, 'attHoursSet')}</Button>} />
       )}
       {d && d.items.length > 0 && (
-        <div className="hr-bal att-org">
+        <div className="board__body att-org">
           <Select label={t(lang, 'attOrgHours')} value={d.defaultScheduleId ?? NONE} onChange={(e) => void act(() => a.setDefaultSchedule(e.target.value || null))} data-testid="att-org-hours">
             <option value={NONE}>{t(lang, 'attNone')}</option>
             {d.items.map((s) => <option key={s.id} value={s.id}>{`${s.name}: ${hoursOf(s.weekly, lang)}`}</option>)}
           </Select>
-          <p className="muted">{t(lang, 'attOrgHoursHint')}</p>
           {!d.defaultScheduleId && <Alert tone="warning">{t(lang, 'attOrgHoursNone')}</Alert>}
         </div>
       )}
       {d && d.items.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
-          <table className="data data--cards">
+          <table className="data board-table">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'attScheduleName')}</th>
                 <th scope="col">{t(lang, 'attHoursCol')}</th>
                 <th scope="col">{t(lang, 'attGrace')}</th>
-                <th scope="col">{t(lang, 'admActions')}</th>
+                <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
               </tr>
             </thead>
             <tbody>
               {d.items.map((s) => (
                 <tr key={s.id} data-testid="att-schedule">
-                  <td data-label={t(lang, 'attScheduleName')}>{s.name} {s.id === d.defaultScheduleId && <Badge tone="accent">{t(lang, 'attHoursDefault')}</Badge>}</td>
+                  <th scope="row">{s.name} {s.id === d.defaultScheduleId && <Badge tone="accent">{t(lang, 'attHoursDefault')}</Badge>}</th>
                   <td data-label={t(lang, 'attHoursCol')}>{hoursOf(s.weekly, lang)}</td>
                   <td data-label={t(lang, 'attGrace')}>{s.graceMinutes}</td>
-                  <td className="actions">
+                  <td className="board-acts">
                     <Button size="sm" onClick={() => setEditing(s)}>{t(lang, 'attEdit')}</Button>
                     <Button size="sm" variant="danger-ghost" onClick={() => ask(s.name, () => act(() => a.deleteSchedule(s.id)))} aria-label={`${t(lang, 'attDelete')}: ${s.name}`}>{t(lang, 'attDelete')}</Button>
                   </td>
@@ -403,19 +404,33 @@ function Schedules() {
           </table>
         </TableWrap>
       )}
+      </Panel>
       {d && d.allDepartments.length > 0 && d.items.length > 0 && (
-        <div className="adm-stack">
-          <h3 className="sec-title">{t(lang, 'attDeptSchedules')}</h3>
-          <p className="muted">{t(lang, 'attDeptSchedulesHint')}</p>
-          <div className="att-depts">
-          {d.allDepartments.map((p) => (
-            <Select key={p.id} label={p.name} value={assigned.get(p.id) ?? NONE} onChange={(e) => void act(() => a.assignDepartment(p.id, e.target.value || null))}>
-              <option value={NONE}>{t(lang, 'attFollowOrg')}</option>
-              {d.items.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
-          ))}
-          </div>
-        </div>
+        <Panel title={t(lang, 'attDeptSchedules')}>
+          <TableWrap label={t(lang, 'admTableScroll')}>
+            <table className="data board-table att-two">
+              <thead>
+                <tr>
+                  <th scope="col">{t(lang, 'attDepartment')}</th>
+                  <th scope="col">{t(lang, 'attSchedule')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.allDepartments.map((p) => (
+                  <tr key={p.id}>
+                    <th scope="row">{p.name}</th>
+                    <td data-label={t(lang, 'attSchedule')}>
+                      <Select aria-label={`${t(lang, 'attSchedule')}: ${p.name}`} value={assigned.get(p.id) ?? NONE} onChange={(e) => void act(() => a.assignDepartment(p.id, e.target.value || null))}>
+                        <option value={NONE}>{t(lang, 'attFollowOrg')}</option>
+                        {d.items.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </Select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </Panel>
       )}
       {editing && <ScheduleDialog schedule={editing === 'new' ? null : editing} first={d?.items.length === 0} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void data.load(); }} />}
       {askDialog}
@@ -446,36 +461,62 @@ function Managers() {
   const d = data.data;
   return (
     <div className="adm-stack">
-      <p className="muted">{t(lang, 'attManagersLead')}</p>
       <ErrorBox text={data.err} />
-      {d?.departments.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
-      {d?.departments.map((dep) => {
-        const mine = d.managers.filter((m) => m.departmentId === dep.id);
-        const chosen = pick[dep.id] ?? NONE;
-        return (
-          <section key={dep.id} className="hr-bal att-manager" aria-label={dep.name} data-testid="att-manager-dept">
-            <h3>{dep.name}</h3>
-            {mine.length === 0 && <p className="muted">{t(lang, 'attNoManagers')}</p>}
-            <ul className="hr-people">
-              {mine.map((m) => (
-                <li className="hr-head" key={m.userId}>
-                  <span>{m.name}</span>
-                  <Button size="sm" variant="danger-ghost" onClick={() => ask(m.name, () => act(() => a.removeManager(dep.id, m.userId)), tf(lang, 'attManagerAsk', { name: m.name, dept: dep.name }))} aria-label={`${t(lang, 'attDelete')}: ${m.name}`}>{t(lang, 'attDelete')}</Button>
-                </li>
-              ))}
-            </ul>
-            <div className="row toolbar">
-              <Select label={t(lang, 'attPickManager')} value={chosen} onChange={(e) => setPick({ ...pick, [dep.id]: e.target.value })}>
-                <option value={NONE}>{t(lang, 'attChoose')}</option>
-                {d.users.filter((u) => !u.disabled && !mine.some((m) => m.userId === u.id)).map((u) => (
-                  <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
-                ))}
-              </Select>
-              <Button variant="primary" disabled={!chosen} data-testid="att-manager-add" onClick={() => void act(async () => { await a.addManager(dep.id, chosen); setPick({ ...pick, [dep.id]: NONE }); })}>{t(lang, 'attAddManager')}</Button>
-            </div>
-          </section>
-        );
-      })}
+      <Panel title={t(lang, 'attTabManagers')}>
+        {d === null && !data.err && <LoadingState label={t(lang, 'admLoading')} />}
+        {d?.departments.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
+        {d && d.departments.length > 0 && (
+          <>
+          <p className="muted board__note">{t(lang, 'attManagersLead')}</p>
+          <TableWrap label={t(lang, 'admTableScroll')}>
+            <table className="data board-table att-two">
+              <thead>
+                <tr>
+                  <th scope="col">{t(lang, 'attDepartment')}</th>
+                  <th scope="col">{t(lang, 'attTabManagers')}</th>
+                  <th scope="col">{t(lang, 'attAddManager')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.departments.map((dep) => {
+                  const mine = d.managers.filter((m) => m.departmentId === dep.id);
+                  const chosen = pick[dep.id] ?? NONE;
+                  return (
+                    <tr key={dep.id} data-testid="att-manager-dept">
+                      <th scope="row">{dep.name}</th>
+                      <td data-label={t(lang, 'attTabManagers')}>
+                        {mine.length === 0 && <span className="muted">{t(lang, 'attNoManagers')}</span>}
+                        {mine.length > 0 && (
+                          <ul className="att-chips">
+                            {mine.map((m) => (
+                              <li key={m.userId}>
+                                <span>{m.name}</span>
+                                <IconButton size="sm" variant="ghost" label={`${t(lang, 'attDelete')}: ${m.name}, ${dep.name}`} icon={<IconX size={14} />} onClick={() => ask(m.name, () => act(() => a.removeManager(dep.id, m.userId)), tf(lang, 'attManagerAsk', { name: m.name, dept: dep.name }))} />
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
+                      <td data-label={t(lang, 'attAddManager')}>
+                        <span className="att-inline">
+                          <Select aria-label={`${t(lang, 'attPickManager')}: ${dep.name}`} value={chosen} onChange={(e) => setPick({ ...pick, [dep.id]: e.target.value })}>
+                            <option value={NONE}>{t(lang, 'attChoose')}</option>
+                            {d.users.filter((u) => !u.disabled && !mine.some((m) => m.userId === u.id)).map((u) => (
+                              <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
+                            ))}
+                          </Select>
+                          <Button size="sm" variant="secondary" disabled={!chosen} data-testid="att-manager-add" onClick={() => void act(async () => { await a.addManager(dep.id, chosen); setPick({ ...pick, [dep.id]: NONE }); })}>{t(lang, 'attAdd')}</Button>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableWrap>
+          </>
+        )}
+      </Panel>
       {askDialog}
     </div>
   );
@@ -494,6 +535,7 @@ function Kiosks() {
   });
   const [name, setName] = useState('');
   const [zone, setZone] = useState(NONE);
+  const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<AttKioskCreated | null>(null);
   const [revoking, setRevoking] = useState<AttKiosk | null>(null);
   const [busy, setBusy] = useState(false);
@@ -512,49 +554,34 @@ function Kiosks() {
   const when = (iso: string | null) => (iso ? dateText(lang, new Date(iso), { time: true }) : t(lang, 'attKioskNever'));
   return (
     <div className="adm-stack">
-      <p className="muted">{t(lang, 'attKiosksLead')}</p>
-      {d && d.zones.length === 0 ? (
-        <p className="muted">{t(lang, 'attKioskNeedZone')}</p>
-      ) : (
-        <form
-          className="row toolbar"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const n = name.trim();
-            if (n && zone) void act(async () => { setCreated(await a.createKiosk(n, zone)); setName(''); });
-          }}
-        >
-          <TextField label={t(lang, 'attKioskName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-kiosk-name" />
-          <Select label={t(lang, 'attKioskZone')} value={zone} onChange={(e) => setZone(e.target.value)} data-testid="att-kiosk-zone">
-            <option value={NONE}>{t(lang, 'attChoose')}</option>
-            {d?.zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-          </Select>
-          <Button type="submit" variant="primary" disabled={busy || !zone} data-testid="att-kiosk-create">{t(lang, 'attKioskCreate')}</Button>
-        </form>
-      )}
       <ErrorBox text={list.err} />
+      <Panel
+        title={t(lang, 'attTabKiosks')}
+        count={d?.kiosks.length}
+        tools={d && d.zones.length > 0 ? <Button size="sm" variant="primary" icon={<IconPlus size={16} />} onClick={() => { setName(''); setZone(d.zones.length === 1 ? d.zones[0]!.id : NONE); setAdding(true); }} data-testid="att-kiosk-add">{t(lang, 'attKioskCreate')}</Button> : undefined}
+      >
       {d === null && !list.err && <LoadingState label={t(lang, 'admLoading')} />}
-      {d?.kiosks.length === 0 && <p className="muted">{t(lang, 'attNoKiosks')}</p>}
+      {d?.kiosks.length === 0 && <EmptyState compact title={t(lang, 'attNoKiosks')} description={t(lang, d.zones.length === 0 ? 'attKioskNeedZone' : 'attKiosksLead')} />}
       {d && d.kiosks.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
-          <table className="data data--cards">
+          <table className="data board-table">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'attName')}</th>
                 <th scope="col">{t(lang, 'attKioskZone')}</th>
                 <th scope="col">{t(lang, 'admStatus')}</th>
                 <th scope="col">{t(lang, 'attKioskLastSeen')}</th>
-                <th scope="col">{t(lang, 'admActions')}</th>
+                <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
               </tr>
             </thead>
             <tbody>
               {d.kiosks.map((k) => (
                 <tr key={k.id} data-testid="att-kiosk">
-                  <td data-label={t(lang, 'attName')}>{k.name}</td>
+                  <th scope="row">{k.name}</th>
                   <td data-label={t(lang, 'attKioskZone')}>{k.zoneName}</td>
-                  <td data-label={t(lang, 'admStatus')}>{t(lang, KIOSK_STATE[k.state])}</td>
+                  <td data-label={t(lang, 'admStatus')}><Badge tone={k.state === 'paired' ? 'success' : k.state === 'waiting' ? 'warning' : 'neutral'} dot>{t(lang, KIOSK_STATE[k.state])}</Badge></td>
                   <td data-label={t(lang, 'attKioskLastSeen')}>{when(k.lastSeenAt)}</td>
-                  <td className="actions">
+                  <td className="board-acts">
                     {k.state !== 'revoked' && <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskRevoke')}: ${k.name}`} data-testid="att-kiosk-revoke" onClick={() => setRevoking(k)}>{t(lang, 'attKioskRevoke')}</Button>}
                     <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskDelete')}: ${k.name}`} data-testid="att-kiosk-delete" onClick={() => void act(() => a.deleteKiosk(k.id))}>{t(lang, 'attDelete')}</Button>
                   </td>
@@ -563,6 +590,30 @@ function Kiosks() {
             </tbody>
           </table>
         </TableWrap>
+      )}
+      </Panel>
+      {adding && (
+        <Modal title={t(lang, 'attKioskCreate')} onClose={() => setAdding(false)}>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = name.trim();
+              if (n && zone) void act(async () => { setCreated(await a.createKiosk(n, zone)); setAdding(false); });
+            }}
+          >
+            <TextField label={t(lang, 'attKioskName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-kiosk-name" />
+            <Select label={t(lang, 'attKioskZone')} value={zone} onChange={(e) => setZone(e.target.value)} data-testid="att-kiosk-zone">
+              <option value={NONE}>{t(lang, 'attChoose')}</option>
+              {d?.zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+            </Select>
+            <ErrorBox text={list.err} />
+            <div className="modal-actions">
+              <Button type="button" onClick={() => setAdding(false)} disabled={busy}>{t(lang, 'cancel')}</Button>
+              <Button type="submit" variant="primary" loading={busy} disabled={!zone} data-testid="att-kiosk-create">{t(lang, 'attAdd')}</Button>
+            </div>
+          </form>
+        </Modal>
       )}
       {created && (
         <Modal title={t(lang, 'attKioskCodeTitle')} onClose={() => setCreated(null)}>
@@ -592,8 +643,7 @@ function Absence() {
   const [ask, askDialog] = useAskDelete();
   const a = client.attendance;
   const types = useLoad(async () => (await a.listAbsenceTypes()).items as AttAbsenceType[]);
-  const [name, setName] = useState('');
-  const [paid, setPaid] = useState(true);
+  const [editing, setEditing] = useState<AttAbsenceType | 'new' | null>(null);
   const act = async (fn: () => Promise<unknown>) => {
     try {
       await fn();
@@ -602,38 +652,52 @@ function Absence() {
       types.setErr(t(lang, report(e, { conflict: 'admErrConflict' })));
     }
   };
+  const yes = (v: boolean | undefined) => <Badge tone={v ? 'success' : 'neutral'}>{t(lang, v ? 'attYes' : 'attNo')}</Badge>;
   return (
     <div className="adm-stack">
-      <form
-        className="row toolbar"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const n = name.trim();
-          if (n) void act(async () => { await a.createAbsenceType(n, paid); setName(''); });
-        }}
-      >
-        <TextField label={t(lang, 'attAbsenceName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-absence-name" />
-        <Checkbox label={t(lang, 'attPaid')} checked={paid} onChange={(e) => setPaid(e.target.checked)} />
-        <Button type="submit" variant="primary" data-testid="att-absence-add">{t(lang, 'attAbsenceAdd')}</Button>
-      </form>
       <ErrorBox text={types.err} />
-      {types.data?.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
-      {types.data && types.data.length > 0 && (
-        <ul className="hr-list">
-          {types.data.map((x) => (
-            <li key={x.id} data-testid="att-absence">
-              <div className="hr-head att-absence__head">
-                <strong>{x.name}</strong>
-                <span className="att-absence__acts">
-                  <Checkbox label={t(lang, 'attPaid')} checked={x.paid} onChange={(e) => void act(() => a.updateAbsenceType(x.id, x.name, e.target.checked))} />
-                  <Button size="sm" variant="danger-ghost" onClick={() => ask(x.name, () => act(() => a.deleteAbsenceType(x.id)))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
-                </span>
-              </div>
-              <RuleEditor type={x} save={(rule) => act(() => a.updateAbsenceType(x.id, x.name, x.paid, rule))} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <Panel
+        title={t(lang, 'attTabAbsence')}
+        count={types.data?.length}
+        tools={<Button size="sm" variant="primary" icon={<IconPlus size={16} />} onClick={() => setEditing('new')} data-testid="att-absence-new">{t(lang, 'attAbsenceAdd')}</Button>}
+      >
+        {types.data === null && !types.err && <LoadingState label={t(lang, 'admLoading')} />}
+        {types.data?.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
+        {types.data && types.data.length > 0 && (
+          <TableWrap label={t(lang, 'admTableScroll')}>
+            <table className="data board-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t(lang, 'attAbsenceName')}</th>
+                  <th scope="col">{t(lang, 'attPaid')}</th>
+                  <th scope="col">{t(lang, 'balQuota')}</th>
+                  <th scope="col">{t(lang, 'balUnit')}</th>
+                  <th scope="col">{t(lang, 'balAccrual')}</th>
+                  <th scope="col">{t(lang, 'balCap')}</th>
+                  <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {types.data.map((x) => (
+                  <tr key={x.id} data-testid="att-absence">
+                    <th scope="row">{x.name}</th>
+                    <td data-label={t(lang, 'attPaid')}>{yes(x.paid)}</td>
+                    <td data-label={t(lang, 'balQuota')}>{x.tracksBalance ? x.quotaDays : '–'}</td>
+                    <td data-label={t(lang, 'balUnit')}>{x.tracksBalance ? t(lang, x.unit === 'working' ? 'balUnitWorking' : 'balUnitCalendar') : '–'}</td>
+                    <td data-label={t(lang, 'balAccrual')}>{x.tracksBalance ? t(lang, x.accrual === 'upfront' ? 'balAccrualUpfront' : 'balAccrualMonthly') : '–'}</td>
+                    <td data-label={t(lang, 'balCap')}>{x.tracksBalance ? (x.carryOverCap ?? t(lang, 'attNoLimit')) : '–'}</td>
+                    <td className="board-acts">
+                      <Button size="sm" onClick={() => setEditing(x)} aria-label={`${t(lang, 'attEdit')}: ${x.name}`} data-testid="att-absence-edit">{t(lang, 'attEdit')}</Button>
+                      <Button size="sm" variant="danger-ghost" onClick={() => ask(x.name, () => act(() => a.deleteAbsenceType(x.id)))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+      </Panel>
+      {editing && <AbsenceDialog type={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void types.load(); }} />}
       {askDialog}
     </div>
   );
@@ -645,43 +709,69 @@ export function dayCountOk(v: string): boolean {
   return v.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 366 && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 }
 
-/** The leave-balance rule of one absence type: whether it keeps a balance, the yearly quota, the unit, the accrual and the carry-over cap. */
-function RuleEditor({ type, save }: { type: AttAbsenceType; save: (rule: Partial<AttAbsenceRule>) => Promise<void> }) {
-  const { lang } = useAdmin();
-  const [tracks, setTracks] = useState(type.tracksBalance ?? false);
-  const [quota, setQuota] = useState(String(type.quotaDays ?? 21));
-  const [unit, setUnit] = useState<AttAbsenceRule['unit']>(type.unit ?? 'calendar');
-  const [accrual, setAccrual] = useState<AttAbsenceRule['accrual']>(type.accrual ?? 'monthly');
-  const [unlimited, setUnlimited] = useState(type.carryOverCap === null);
-  const [cap, setCap] = useState(String(type.carryOverCap ?? 0));
-  const [bad, setBad] = useState(false);
-  const submit = (e: React.FormEvent) => {
+/** One absence type: its name, whether it is paid, and its leave-balance rule (yearly quota, unit, accrual, carry-over cap). */
+function AbsenceDialog({ type, onClose, onSaved }: { type: AttAbsenceType | null; onClose: () => void; onSaved: () => void }) {
+  const { client, lang, report } = useAdmin();
+  const a = client.attendance;
+  const [name, setName] = useState(type?.name ?? '');
+  const [paid, setPaid] = useState(type?.paid ?? true);
+  const [tracks, setTracks] = useState(type?.tracksBalance ?? false);
+  const [quota, setQuota] = useState(String(type?.quotaDays ?? 21));
+  const [unit, setUnit] = useState<AttAbsenceRule['unit']>(type?.unit ?? 'calendar');
+  const [accrual, setAccrual] = useState<AttAbsenceRule['accrual']>(type?.accrual ?? 'monthly');
+  const [unlimited, setUnlimited] = useState(type?.carryOverCap === null);
+  const [cap, setCap] = useState(String(type?.carryOverCap ?? 0));
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const made = useRef<string | null>(null); // the type was created but its rule was refused: the next try changes it, not a second one
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (tracks && !(dayCountOk(quota) && (unlimited || dayCountOk(cap)))) return setBad(true);
-    setBad(false);
-    void save(tracks ? { tracksBalance: true, quotaDays: Number(quota), unit, accrual, carryOverCap: unlimited ? null : Number(cap) } : { tracksBalance: false });
+    const n = name.trim();
+    if (!n || busy) return;
+    if (tracks && !(dayCountOk(quota) && (unlimited || dayCountOk(cap)))) return setErr(t(lang, 'balRuleBad'));
+    const rule = tracks ? { tracksBalance: true, quotaDays: Number(quota), unit, accrual, carryOverCap: unlimited ? null : Number(cap) } : { tracksBalance: false };
+    setBusy(true);
+    setErr(null);
+    try {
+      let id = type?.id ?? made.current;
+      if (!id) id = made.current = (await a.createAbsenceType(n, paid)).id;
+      if (type || tracks) await a.updateAbsenceType(id, n, paid, rule);
+      onSaved();
+    } catch (x) {
+      setErr(t(lang, report(x, { conflict: 'admErrConflict' })));
+      setBusy(false);
+    }
   };
   return (
-    <form className="att-rule" onSubmit={submit} noValidate data-testid="att-rule">
-      <Checkbox label={t(lang, 'balTracks')} checked={tracks} onChange={(e) => setTracks(e.target.checked)} data-testid="att-rule-tracks" />
-      {tracks && (
-        <div className="att-rule__fields">
-          <TextField label={t(lang, 'balQuota')} type="number" min={0} max={366} step="0.01" value={quota} onChange={(e) => setQuota(e.target.value)} data-testid="att-rule-quota" />
-          <Select label={t(lang, 'balUnit')} value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)} data-testid="att-rule-unit">
-            <option value="calendar">{t(lang, 'balUnitCalendar')}</option>
-            <option value="working">{t(lang, 'balUnitWorking')}</option>
-          </Select>
-          <Select label={t(lang, 'balAccrual')} value={accrual} onChange={(e) => setAccrual(e.target.value as typeof accrual)} data-testid="att-rule-accrual">
-            <option value="monthly">{t(lang, 'balAccrualMonthly')}</option>
-            <option value="upfront">{t(lang, 'balAccrualUpfront')}</option>
-          </Select>
-          {!unlimited && <TextField label={t(lang, 'balCap')} type="number" min={0} max={366} step="0.01" value={cap} onChange={(e) => setCap(e.target.value)} data-testid="att-rule-cap" />}
-          <Checkbox label={t(lang, 'balCapUnlimited')} checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} data-testid="att-rule-unlimited" />
+    <Modal title={type ? `${t(lang, 'attEdit')}: ${type.name}` : t(lang, 'attAbsenceAdd')} onClose={onClose} escape={!busy}>
+      <form className="form" onSubmit={(e) => void submit(e)} noValidate data-testid="att-rule">
+        <TextField label={t(lang, 'attAbsenceName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-absence-name" />
+        <Checkbox label={t(lang, 'attPaid')} checked={paid} onChange={(e) => setPaid(e.target.checked)} />
+        <Checkbox label={t(lang, 'balTracks')} checked={tracks} onChange={(e) => setTracks(e.target.checked)} data-testid="att-rule-tracks" />
+        {tracks && (
+          <>
+            <div className="att-pair">
+              <TextField label={t(lang, 'balQuota')} type="number" min={0} max={366} step="0.01" value={quota} onChange={(e) => setQuota(e.target.value)} data-testid="att-rule-quota" />
+              <Select label={t(lang, 'balUnit')} value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)} data-testid="att-rule-unit">
+                <option value="calendar">{t(lang, 'balUnitCalendar')}</option>
+                <option value="working">{t(lang, 'balUnitWorking')}</option>
+              </Select>
+              <Select label={t(lang, 'balAccrual')} value={accrual} onChange={(e) => setAccrual(e.target.value as typeof accrual)} data-testid="att-rule-accrual">
+                <option value="monthly">{t(lang, 'balAccrualMonthly')}</option>
+                <option value="upfront">{t(lang, 'balAccrualUpfront')}</option>
+              </Select>
+              <TextField label={t(lang, 'balCap')} type="number" min={0} max={366} step="0.01" disabled={unlimited} value={unlimited ? '' : cap} onChange={(e) => setCap(e.target.value)} data-testid="att-rule-cap" />
+            </div>
+            <Checkbox label={t(lang, 'balCapUnlimited')} checked={unlimited} onChange={(e) => setUnlimited(e.target.checked)} data-testid="att-rule-unlimited" />
+          </>
+        )}
+        <ErrorBox text={err} />
+        <div className="modal-actions">
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
+          <Button type="submit" variant="primary" loading={busy} disabled={!name.trim()} data-testid="att-rule-save">{t(lang, 'attSave')}</Button>
         </div>
-      )}
-      <Button type="submit" variant="secondary" data-testid="att-rule-save">{t(lang, 'balRuleSave')}</Button>
-      {bad && <span role="alert" className="muted">{t(lang, 'balRuleBad')}</span>}
-    </form>
+      </form>
+    </Modal>
   );
 }
 
@@ -740,40 +830,47 @@ function Balances() {
   return (
     <div className="adm-stack" data-testid="att-balances">
       {types.length === 0 ? (
-        <p className="muted">{t(lang, 'balNone')}</p>
+        <div className="board"><EmptyState compact title={t(lang, 'balNone')} /></div>
       ) : (
         <>
-          <Select label={t(lang, 'balType')} value={current!.typeId} onChange={(e) => { setTypeId(e.target.value); setOpen(null); }} data-testid="att-bal-type">
-            {types.map((x) => (
-              <option key={x.typeId} value={x.typeId}>{x.name}</option>
-            ))}
-          </Select>
+          <Panel
+            title={t(lang, 'balTabBalances')}
+            count={team.data.items.length}
+            tools={
+              <Select label={t(lang, 'balType')} value={current!.typeId} onChange={(e) => { setTypeId(e.target.value); setOpen(null); }} data-testid="att-bal-type">
+                {types.map((x) => (
+                  <option key={x.typeId} value={x.typeId}>{x.name}</option>
+                ))}
+              </Select>
+            }
+          >
           <TableWrap label={t(lang, 'admTableScroll')}>
-            <table className="data data--cards">
+            <table className="data board-table">
               <thead>
-                <tr><th scope="col">{t(lang, 'balEmployee')}</th><th scope="col">{t(lang, 'balAvailable')}</th><th scope="col">{t(lang, 'balUsed')}</th><th scope="col">{t(lang, 'balPending')}</th><th scope="col">{t(lang, 'admActions')}</th></tr>
+                <tr><th scope="col">{t(lang, 'balEmployee')}</th><th scope="col">{t(lang, 'balAvailable')}</th><th scope="col">{t(lang, 'balUsed')}</th><th scope="col">{t(lang, 'balPending')}</th><th scope="col" className="board-acts">{t(lang, 'admActions')}</th></tr>
               </thead>
               <tbody>
                 {team.data.items.map((e) => {
                   const l = e.balances.find((b) => b.typeId === current!.typeId);
                   return (
                     <tr key={e.employeeId} data-testid="att-bal-row">
-                      <td data-label={t(lang, 'balEmployee')}>{e.name}</td>
+                      <th scope="row">{e.name}</th>
                       <td data-label={t(lang, 'balAvailable')}>{dayText(l?.balance ?? 0, lang)}</td>
                       <td data-label={t(lang, 'balUsed')}>{dayText(l?.used ?? 0, lang)}</td>
                       <td data-label={t(lang, 'balPending')}>{dayText(l?.pending ?? 0, lang)}</td>
-                      <td className="actions"><Button size="sm" variant="secondary" onClick={() => void openLedger({ id: e.employeeId, name: e.name, hiredOn: e.hiredOn })} data-testid="att-bal-open">{t(lang, 'balHistory')}</Button></td>
+                      <td className="board-acts"><Button size="sm" variant="secondary" onClick={() => void openLedger({ id: e.employeeId, name: e.name, hiredOn: e.hiredOn })} data-testid="att-bal-open">{t(lang, 'balHistory')}</Button></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </TableWrap>
+          </Panel>
         </>
       )}
       {open && current && (
-        <div className="adm-stack">
-          <h4>{t(lang, 'balHistoryOf').replace('{name}', open.name)}</h4>
+        <Modal title={t(lang, 'balHistoryOf').replace('{name}', open.name)} onClose={() => setOpen(null)}>
+          <div className="adm-stack">
           <Status text={notice} />
           <ErrorBox text={err} />
           <form className="row toolbar" onSubmit={(ev) => void adjust(ev)} noValidate>
@@ -786,7 +883,8 @@ function Balances() {
             <Button variant="secondary" onClick={() => void saveHired()} data-testid="att-hired-save">{t(lang, 'balHiredOnSave')}</Button>
           </div>
           {ledger && <LedgerList items={ledger} lang={lang} />}
-        </div>
+          </div>
+        </Modal>
       )}
     </div>
   );
@@ -822,12 +920,17 @@ function Settings() {
     }
   };
   return (
-    <form className="form narrow hr-bal" onSubmit={(e) => void save(e)} noValidate>
-      <Checkbox label={t(lang, 'attFaceRequired')} checked={draft.faceRequired} onChange={(e) => setDraft({ ...draft, faceRequired: e.target.checked })} />
-      <TextField label={t(lang, 'attRetentionDays')} hint={t(lang, 'attRetentionHint')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} data-testid="att-days" />
-      <Status text={notice} />
-      <ErrorBox text={err} />
-      <div><Button type="submit" variant="primary" data-testid="att-settings-save">{t(lang, 'attSave')}</Button></div>
-    </form>
+    <Panel title={t(lang, 'attTabSettings')}>
+      <form className="board__body" onSubmit={(e) => void save(e)} noValidate>
+        <Checkbox label={t(lang, 'attFaceRequired')} checked={draft.faceRequired} onChange={(e) => setDraft({ ...draft, faceRequired: e.target.checked })} />
+        <div className="board-form">
+          <TextField label={t(lang, 'attRetentionDays')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} data-testid="att-days" />
+          <Button type="submit" variant="primary" data-testid="att-settings-save">{t(lang, 'attSave')}</Button>
+        </div>
+        <p className="muted">{t(lang, 'attRetentionHint')}</p>
+        <Status text={notice} />
+        <ErrorBox text={err} />
+      </form>
+    </Panel>
   );
 }

@@ -4,7 +4,6 @@ import type { saUz } from './i18n-superadmin';
 export const saRu: Record<keyof typeof saUz, string> = {
   saNav: 'Платформа',
   saTitle: 'Организации',
-  saLead: 'Организации открываете только вы. Каждой назначается первый администратор: он добавляет сотрудников и ведёт учёт посещаемости.',
   saNew: 'Новая организация',
   saEmpty: 'Организаций пока нет.',
   saLoading: 'Загрузка…',
@@ -45,10 +44,12 @@ export const saRu: Record<keyof typeof saUz, string> = {
   saDetailAdmins: 'Администраторы',
   saDetailOwner: 'владелец',
   saDetailDisabled: 'заблокирован',
-  saDetailSlug: 'Внутреннее имя',
   saRename: 'Сохранить название',
   saSuspend: 'Приостановить',
   saResume: 'Возобновить',
   saSuspendAsk: 'Приостановить «{name}»? Участники не смогут войти, ссылки на встречи перестанут работать. Данные сохранятся.',
   saNotAllowed: 'Эта страница только для администратора платформы.',
+  saAddAdmin: 'Добавить администратора',
+  saAdminAdded: 'Администратор добавлен. Передайте ему логин и пароль безопасным способом.',
+  saNoAdmins: 'Администратор не назначен.',
 };

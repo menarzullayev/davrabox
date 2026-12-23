@@ -2,7 +2,6 @@
 import type { attUz } from './i18n-attendance';
 
 export const attRu: Record<keyof typeof attUz, string> = {
-  attLead: 'Посещаемость сотрудников: кто учитывается, зоны офиса, графики работы и настройки проверки лица.',
   attTabEmployees: 'Сотрудники',
   attTabZones: 'Зоны',
   attTabSchedules: 'Рабочее время',
@@ -60,7 +59,6 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attSave: 'Сохранить',
   attSchedules: 'Графики работы',
   attOrgHours: 'Рабочее время организации',
-  attOrgHoursHint: 'Для всех, у кого нет своего графика или графика отдела. От него считается опоздание.',
   attOrgHoursNone: 'Рабочее время не выбрано: опоздания и неявки не считаются.',
   attHoursEmpty: 'Рабочее время ещё не задано',
   attHoursEmptyHint: 'Укажите рабочие дни и часы, например 08:00–17:00. От них считается опоздание.',
@@ -78,7 +76,6 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attGrace: 'Допустимое опоздание, минуты',
   attScheduleBad: 'Отметьте хотя бы один рабочий день; в каждом дне начало должно быть раньше конца',
   attDeptSchedules: 'Графики отделов',
-  attDeptSchedulesHint: 'Собственный график сотрудника важнее графика отдела.',
   attDay1: 'Понедельник',
   attDay2: 'Вторник',
   attDay3: 'Среда',
@@ -128,4 +125,9 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attMapSearchFail: 'Поиск не сработал. Попробуйте чуть позже.',
   attRadiusSlider: 'Радиус',
   attRadiusRange: 'От 20 до 5000 метров',
+  attAdd: 'Добавить',
+  attYes: 'Да',
+  attNo: 'Нет',
+  attNoLimit: 'Без ограничений',
+  attCoords: 'Координаты',
 };
