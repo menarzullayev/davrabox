@@ -278,7 +278,7 @@
   /* Settings page */
   /* A size container: the profile and settings grids pick their columns from the card's width, never widen it. */
   .st-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); container: st / inline-size; }
-  .st-fields { display: grid; gap: var(--space-4); max-width: 32rem; }
+  .st-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; gap: var(--space-4) var(--space-5); }
 
   /* Personal whiteboard */
   .pb-board { display: grid; gap: var(--space-3); }

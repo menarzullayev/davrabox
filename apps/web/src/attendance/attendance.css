@@ -6,12 +6,6 @@
   /* A table stands on a card on every screen, like the administrator's tables: never on the bare page background. */
   .hr-scroll:has(> table.data) { border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
   @media (max-width: 639px) { .hr-scroll:has(> :is(.hr-days, .hr-recs)) { padding-inline: var(--space-3); } }
-  /* Request, swap, shift and balance lines: one card per line, the line's own actions below the text. */
-  .hr-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-  .hr-list > li { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
-  .hr-list > li > :is(p, label, .dx-field) { margin: 0; }
-  /* A note field in a card is as wide as the card allows (not the width of its empty value). */
-  .hr-list > li > .dx-field { justify-self: stretch; max-inline-size: 28rem; }
   /* An empty live region takes no gap in a stacked layout; it is still in the tree, so a later message is announced. */
   :is(.adm-stack, .form) > [role='status']:empty { display: contents; }
   /* The "(optional)" mark stays on the label's line in HR forms (the generic .form label is a grid). */
@@ -45,17 +39,6 @@
   .hr-stats > div { padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
   .hr-stats dt { color: var(--text-muted); font-size: var(--text-sm); }
   .hr-stats dd { margin: var(--space-1) 0 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
-  /* A line of a list card: its name is the title row, the details follow on the next row without punctuation. */
-  .hr-list > li > strong { font-weight: var(--weight-semibold); }
-  /* Label left, value right; stays readable down to 320px (no default dl indent). */
-  .hr-facts { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; max-inline-size: 24rem; }
-  .hr-facts > div { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-1); border-bottom: var(--border-w) solid var(--border); }
-  .hr-facts dt { color: var(--text-muted); font-size: var(--text-sm); }
-  .hr-facts dd { margin: 0; font-variant-numeric: tabular-nums; text-align: end; }
-  /* Own leave balances: one card per leave type, side by side where there is room. */
-  .hr-bal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); }
-  .hr-bal { padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
-  .hr-bal .hr-facts { max-inline-size: none; }
 }
 
 @layer dx {
@@ -91,10 +74,14 @@
   .ts-scroll:focus-visible { outline: var(--space-1) solid var(--accent); outline-offset: var(--space-1); }
   .ts-grid { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
   .ts-grid :is(th, td) { padding: var(--space-1) var(--space-2); border-block-end: var(--border-w) solid var(--border); border-inline-end: var(--border-w) solid var(--border); text-align: center; white-space: nowrap; }
+  /* Every day has the same narrow column, so a whole month fits a laptop screen. */
+  .ts-grid .ts-day { inline-size: 1.75rem; min-inline-size: 1.75rem; max-inline-size: 1.75rem; padding-inline: 0; overflow: hidden; }
+  .ts-grid td.ts-leave { font-size: 0.625rem; }
+  .ts-grid thead th:not(.ts-day) { white-space: normal; overflow-wrap: normal; min-inline-size: 2.75rem; padding-inline: var(--space-1); line-height: 1.2; }
   .ts-grid thead th { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface-2); font-size: var(--text-xs); }
   .ts-grid thead th.ts-we { color: var(--text-muted); background: var(--surface-3); }
   .ts-grid :is(th[scope='row'], thead th:first-child) { position: sticky; inset-inline-start: 0; text-align: start; }
-  .ts-grid th[scope='row'] { z-index: 1; background: var(--surface-1); min-inline-size: 14rem; max-inline-size: 18rem; white-space: normal; font-weight: var(--weight-semibold); }
+  .ts-grid th[scope='row'] { z-index: 1; background: var(--surface-1); min-inline-size: 11rem; max-inline-size: 16rem; white-space: normal; font-weight: var(--weight-semibold); }
   .ts-grid thead th:first-child { z-index: 3; }
   .ts-grid tbody tr:hover > td { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--text) 4%, transparent); }
   .ts-name { display: block; }
@@ -121,10 +108,12 @@
   .board { min-width: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); overflow: hidden; }
   .board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--border); background: linear-gradient(90deg, var(--accent-soft), transparent); }
   .board__icon { display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem; border-radius: var(--radius-lg); background: var(--surface-1); color: var(--accent); }
-  .board .board__title { flex: 1 1 auto; margin: 0; font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--weight-semibold); }
+  .board .board__title { flex: 1 1 5rem; min-inline-size: 0; margin: 0; font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--weight-semibold); }
   .board__count { margin-inline-start: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
   .board__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
   .board__tools > .dx-field { flex: 0 1 auto; inline-size: 18rem; max-inline-size: 100%; }
+  /* Narrow panels: search and pickers take the whole line under the title. */
+  @container board (max-width: 40rem) { .board__tools:has(> .dx-field) { flex: 1 1 100%; } .board__tools > .dx-field { flex: 1 1 10rem; inline-size: auto; } }
   .board__body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
   .board__body > * { margin: 0; }
   .board__body > [role='status']:empty { display: none; }
@@ -206,7 +195,6 @@
   .hr-page .adm-stack > :is(.toolbar, p, ul, .table-wrap) { margin-block: 0; }
   /* A checkbox beside a field stands level with the field's box. */
   .hr-page .toolbar:has(> .dx-field) > .dx-check { min-block-size: 2.5rem; align-items: center; }
-  .hr-page .hr-list .toolbar { margin: 0; }
   /* A picker in a row keeps room for a name, not only for "Choose…". */
   .hr-page .toolbar > .dx-field:has(.dx-select) { min-inline-size: min(100%, 16rem); }
   /* The organisation's working hours: one card above the list of schedules. */
@@ -229,6 +217,8 @@
   .att-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 
   table.hr-plan { min-inline-size: 0; }
+  table.hr-plan :is(th, td:last-child) { white-space: nowrap; }
+  @media (max-width: 639px) { table.hr-plan :is(th, td) { padding-inline: var(--space-2); } }
   /* Phones: a day of the history is two lines (date and state, then the times), not a table cut at the edge. */
   @media (max-width: 639px) {
     table.hr-days, table.hr-days tbody { display: block; min-inline-size: 0; }

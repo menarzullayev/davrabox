@@ -638,6 +638,8 @@
     border: 1px solid var(--accent);
     color: var(--accent);
   }
+  /* With a count beside it the layout mark steps down to the left, so the three dots stay readable. */
+  .dv-ctl__icon:has(> .dv-ctl__badge) > .dv-ctl__mode { inset-inline: -0.75rem auto; inset-block: auto -0.75rem; }
   .dv-ctl[data-testid='people-toggle'] .dv-ctl__badge { background: var(--gold); color: var(--text-on-gold); }
   /* Tablet widths show the short labels too: a narrower text column keeps every button on one row. */
   @media (max-width: 1279px) { .dv-ctl__text { max-width: 6.5em; } }

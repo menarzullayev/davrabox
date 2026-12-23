@@ -136,7 +136,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
       <header className="sa__head">
         <div>
           <h1 className="sa__title">{t(lang, 'saTitle')}</h1>
-          <p className="muted">{t(lang, 'saLead')}</p>
+          <p className="muted">{today.data ? `${t(lang, 'saTodayAll')}, ${dateText(lang, new Date(`${today.data.date}T00:00:00Z`), { timeZone: 'UTC' })}` : ' '}</p>
         </div>
         <ActionBar context="header">
           <Button
@@ -162,10 +162,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
         </Alert>
       ) : null}
       {today.data && orgs.data ? (
-        <>
-          <h2 className="sa__sub">{`${t(lang, 'saTodayAll')}, ${dateText(lang, new Date(`${today.data.date}T00:00:00Z`), { timeZone: 'UTC' })}`}</h2>
-          <TodayNumbers c={sumCounts(today.data.items.map((o) => o.totals))} lang={lang} testId="sa-totals" />
-        </>
+        <TodayNumbers c={sumCounts(today.data.items.map((o) => o.totals))} lang={lang} testId="sa-totals" />
       ) : null}
 
       <Tabs

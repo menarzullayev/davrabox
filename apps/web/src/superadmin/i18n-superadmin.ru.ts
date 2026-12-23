@@ -4,7 +4,6 @@ import type { saUz } from './i18n-superadmin';
 export const saRu: Record<keyof typeof saUz, string> = {
   saNav: 'Платформа',
   saTitle: 'Организации',
-  saLead: 'Откройте организацию и назначьте администратора. Нажмите на название, чтобы войти в неё.',
   saNew: 'Новая организация',
   saEmpty: 'Организаций пока нет.',
   saLoading: 'Загрузка…',

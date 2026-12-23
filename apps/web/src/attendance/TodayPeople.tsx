@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import { Badge, Button, EmptyState, IconUsers, IconX, Segmented, TextField, type Tone } from '../ui';
 import { timeText } from '../ui/dates';
@@ -73,7 +73,7 @@ function sourceText(p: Person, lang: Lang): string {
 }
 
 /** The people behind the numbers: one table with a filter by state, a search, and the department picked above. */
-export function TodayPeople({ rows, lang, department, onClearDepartment, orgs }: { rows: Row[]; lang: Lang; department?: { id: string | null; name: string } | null; onClearDepartment?: () => void; orgs?: boolean }) {
+export function TodayPeople({ rows, lang, department, onClearDepartment, orgs, tools }: { rows: Row[]; lang: Lang; department?: { id: string | null; name: string } | null; onClearDepartment?: () => void; orgs?: boolean; tools?: ReactNode }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [max, setMax] = useState(PAGE);
@@ -84,7 +84,7 @@ export function TodayPeople({ rows, lang, department, onClearDepartment, orgs }:
       title={t(lang, 'hrPeople')}
       icon={<IconUsers size={20} />}
       testId="hr-people"
-      tools={<TextField type="search" label={t(lang, 'hrSearchPeople')} placeholder={t(lang, 'hrSearchPeople')} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />}
+      tools={<>{tools}<TextField type="search" label={t(lang, 'hrSearchPeople')} placeholder={t(lang, 'hrSearchPeople')} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></>}
     >
       <div className="board__bar">
         <Segmented

@@ -204,8 +204,10 @@ describe('leave balances', () => {
     const row = await within(panel).findByTestId('bal-type');
     expect(row.textContent).toContain('Annual');
     expect(row.textContent).toContain('10.5 days');
-    expect(within(row).getByText('Pending').nextSibling?.textContent).toBe('2 days');
-    expect(within(row).getByText('Used').nextSibling?.textContent).toBe('10.5 days');
+    const heads = within(panel).getAllByRole('columnheader').map((h) => h.textContent);
+    const cells = [...row.children].map((c) => c.textContent);
+    expect(cells[heads.indexOf('Pending')]).toBe('2 days');
+    expect(cells[heads.indexOf('Used')]).toBe('10.5 days');
   });
   it('the form warns "N days over" before sending, and sending is still allowed', async () => {
     const hr = hrClient({ previewBalance: vi.fn(async () => ({ tracked: true as const, unit: 'calendar' as const, days: 5, balance: 1.75, pending: 0, over: 3.25 })) });

@@ -135,15 +135,15 @@ export function Audit() {
       </div>
       {/* The common questions first (a period, a person); the exact dates, action and object wait under "More filters". */}
       <form onSubmit={apply} className="filters audit-filters" role="search">
-        <div className="row audit-presets" role="group" aria-label={t(lang, 'admPresetsLabel')}>
-          {AUDIT_PRESETS.map((p) => (
-            <Button key={p.id} type="button" size="sm" variant="secondary" onClick={() => preset(p.hours)} data-testid={`audit-${p.id}`}>{t(lang, p.id)}</Button>
-          ))}
-        </div>
         <TextField label={t(lang, 'admActor')} maxLength={254} value={form.actor} onChange={set('actor')} autoComplete="off" />
         <div className="row filter-actions">
           <Button type="submit" variant="primary">{t(lang, 'admApply')}</Button>
           <Button type="button" onClick={reset}>{t(lang, 'admReset')}</Button>
+        </div>
+        <div className="row audit-presets" role="group" aria-label={t(lang, 'admPresetsLabel')}>
+          {AUDIT_PRESETS.map((p) => (
+            <Button key={p.id} type="button" size="sm" variant="secondary" onClick={() => preset(p.hours)} data-testid={`audit-${p.id}`}>{t(lang, p.id)}</Button>
+          ))}
         </div>
         <details className="adm-more audit-more" open={Boolean(form.from || form.to || form.action || form.target) || undefined}>
           <summary>{t(lang, 'admMoreFilters')}</summary>

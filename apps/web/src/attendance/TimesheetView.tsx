@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Lang } from '../i18n';
-import { ActionBar, Alert, Button, DateTimePicker, IconDownload, Select } from '../ui';
+import { ActionBar, Alert, Button, DateTimePicker, EmptyState, IconDownload, Select } from '../ui';
 import type { HrClient, TimesheetFile, TimesheetRow } from './hrApi';
 import { fill, Loading, thisMonth, useLoad } from './HrViews';
 import './attendance.css';
@@ -64,7 +64,7 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
       </ActionBar>
       {err && <Alert tone="danger">{t(lang, 'hrError')}</Alert>}
       <Loading lang={lang} failed={g.failed} ready={sheet !== null} />
-      {sheet && sheet.rows.length === 0 && <p className="muted">{t(lang, 'tsEmpty')}</p>}
+      {sheet && sheet.rows.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'tsEmpty')} /></div>}
       {sheet && sheet.rows.length > 0 && (
         <>
           <ul className="ts-legend" aria-label={t(lang, 'tsLegendTitle')}>
@@ -81,7 +81,7 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
                 <tr>
                   <th scope="col">{t(lang, 'tsEmployee')}</th>
                   {sheet.days.map((d) => (
-                    <th key={d} scope="col" className={isWeekend(sheet.month, d) ? 'ts-we' : undefined}>{d}</th>
+                    <th key={d} scope="col" className={isWeekend(sheet.month, d) ? 'ts-day ts-we' : 'ts-day'}>{d}</th>
                   ))}
                   <th scope="col">{t(lang, 'tsColDays')}</th>
                   <th scope="col">{t(lang, 'tsColLate')}</th>
@@ -111,7 +111,7 @@ function GridRow({ r }: { r: TimesheetRow }) {
         {r.department ? <span className="ts-dept"><span className="dx-sr-only">, </span>{r.department}</span> : null}
       </th>
       {r.cells.map((c, i) => (
-        <td key={i} className={codeClass(c)}>{c}</td>
+        <td key={i} className={`ts-day ${codeClass(c) ?? ''}`}>{c}</td>
       ))}
       <td>{r.workedDays}</td>
       <td>{r.lateMinutes}</td>

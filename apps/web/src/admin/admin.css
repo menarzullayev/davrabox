@@ -172,15 +172,19 @@
   .adm table.data--cards, .adm table.data--cards tbody { display: block; min-width: 0; }
   /* display: block, else a table header group ignores overflow and its (hidden) header row still widens the page (130% text, 320px). */
   .adm table.data--cards thead { position: absolute; display: block; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); }
-  .adm table.data--cards tr { display: block; margin-bottom: var(--space-3); background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
+  .adm table.data--cards tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
   /* flex-wrap: a long ru label and its value (130% text, 320px) share a line when they fit and stack when they do not. */
-  .adm table.data--cards td { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
-  .adm table.data--cards td[data-label]::before { content: attr(data-label); flex: 0 1 auto; min-width: 0; color: var(--text-muted); font-size: var(--text-xs); font-weight: var(--weight-semibold); text-transform: uppercase; letter-spacing: 0.04em; text-align: left; }
+  .adm table.data--cards td { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; grid-column: 1 / -1; gap: var(--space-1) var(--space-3); min-width: 0; padding: 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  .adm table.data--cards td[data-label]::before { content: attr(data-label); flex: 0 1 auto; min-width: 0; color: var(--text-muted); font-size: var(--text-sm); text-align: left; }
   .adm table.data--cards td.actions { justify-content: flex-end; }
   .adm table.data--cards .who-cell { min-width: 0; text-align: left; }
   .adm table.data--cards td.actions { flex-wrap: wrap; white-space: normal; gap: var(--space-2); }
   .adm table.data--cards td.actions button + button { margin-left: 0; }
-  .adm table.data--cards td.pick { justify-content: flex-start; }
+  /* The tick and the person are the card's title row. */
+  .adm table.data--cards td.pick { grid-column: 1; justify-content: flex-start; inline-size: auto; }
+  .adm table.data--cards td.who { grid-column: 2; justify-content: flex-start; }
+  .adm table.data--cards td.who:first-child, .adm table.data--cards td.pick:empty + td.who { grid-column: 1 / -1; }
+  .adm table.data--cards td.who::before { display: none; }
   .adm table.data--cards td:empty { display: none; } /* an empty field is not a line in a card */
 }
 @container adm-content (min-width: 32rem) and (max-width: 46rem) {
@@ -294,12 +298,14 @@
   .adm table.data:not(.data--cards) td.actions { position: sticky; right: 0; background: var(--surface-1); box-shadow: -0.5rem 0 0.5rem -0.5rem color-mix(in srgb, var(--text) 25%, transparent); }
   .adm table.data:not(.data--cards):has(td.actions) th:last-child { background: var(--surface-2); }
 }
-.adm .audit-presets { grid-column: 1 / -1; flex-wrap: wrap; gap: var(--space-2); }
-.adm .audit-filters { grid-template-columns: minmax(12rem, 22rem) auto; justify-content: start; }
-.adm .audit-more { grid-column: 1 / -1; margin: 0; }
+.adm .audit-presets { flex-wrap: wrap; gap: var(--space-2); }
+.adm .audit-filters { display: flex; flex-wrap: wrap; align-items: flex-end; }
+.adm .audit-filters > .dx-field { flex: 0 1 18rem; min-inline-size: 0; }
+.adm .audit-more { flex: 0 1 auto; margin: 0; }
+.adm .audit-more[open] { flex: 1 0 100%; }
 .adm .audit-more__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); align-items: start; }
 /* One column below laptop width: with larger text (130%) the field and the two buttons did not fit a tablet beside the menu. */
-@media (max-width: 959px) { .adm .audit-filters { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 639px) { .adm .audit-filters > .dx-field { flex: 1 1 100%; } }
 .adm .audit-filters .filter-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* ---- console redesign (owner request 2026-12-17: "like Zoom", clear and calm) ---------------------------------------- */

@@ -4,7 +4,6 @@
 export const saUz = {
   saNav: 'Platforma',
   saTitle: 'Tashkilotlar',
-  saLead: 'Tashkilotni oching, administrator biriktiring. Nomini bossangiz, ichiga kirasiz.',
   saNew: 'Yangi tashkilot',
   saEmpty: 'Hali tashkilot yo‘q.',
   saLoading: 'Yuklanmoqda…',

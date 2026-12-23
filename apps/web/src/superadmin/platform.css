@@ -26,8 +26,6 @@
   .sa-orgs__in > td { padding: 0 var(--space-4) var(--space-3); background: var(--surface-2); }
   /* The departments fit the organisations' table; they never widen it. */
   .sa-orgs__in .hr-scroll { contain: inline-size; }
-  .sa-today { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .sa-today > .dx-field { max-inline-size: 22rem; }
   /* Laptops: the name opens the organisation too, so its button gives way to the numbers. */
   @container board (min-width: 52.01rem) and (max-width: 75rem) {
     .sa-orgs .sa__open > .sa__manage { display: none; }

@@ -48,6 +48,7 @@ export const rosterUz = {
   roErrUnknownShift: 'bunday smena turi yo‘q',
   roMyPlan: 'Mening smenalarim',
   roColPlan: 'Reja',
+  roColHours: 'Soat',
   roNightBadge: 'tungi',
   roSwaps: 'Smena almashtirish',
   roNewSwap: 'Almashtirishni so‘rash',

@@ -50,6 +50,7 @@ export const rosterEn: Record<RosterKey, string> = {
   roErrUnknownShift: 'no such shift type',
   roMyPlan: 'My shifts',
   roColPlan: 'Plan',
+  roColHours: 'Hours',
   roNightBadge: 'night',
   roSwaps: 'Shift swaps',
   roNewSwap: 'Ask for a swap',

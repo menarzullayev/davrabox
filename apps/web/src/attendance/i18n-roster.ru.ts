@@ -50,6 +50,7 @@ export const rosterRu: Record<RosterKey, string> = {
   roErrUnknownShift: 'нет такого типа смены',
   roMyPlan: 'Мои смены',
   roColPlan: 'План',
+  roColHours: 'Часы',
   roNightBadge: 'ночная',
   roSwaps: 'Обмен сменами',
   roNewSwap: 'Попросить обмен',

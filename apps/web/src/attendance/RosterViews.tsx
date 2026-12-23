@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
-import { EmptyState, ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, FileField, IconDownload, IconRefresh, IconUsers, Select, TextField, type Tone } from '../ui';
+import { EmptyState, ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, FileField, IconCalendar, IconDownload, IconRefresh, IconUsers, Select, TextField, type Tone } from '../ui';
 import type { HrClient, ImportResult, PlanDay, RosterEmployee, ShiftAssignment, ShiftPattern, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import { Panel } from './Board';
@@ -150,7 +150,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
       </ActionBar>
       {pubFailed && <Alert tone="danger">{t(lang, 'roPublishFailed')}</Alert>}
       <Loading lang={lang} failed={grid.failed} ready={g !== null} />
-      {g && emps.length === 0 && <p className="muted">{t(lang, 'roEmpty')}</p>}
+      {g && emps.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'roEmpty')} /></div>}
       {emps.length > 0 && <RosterGrid lang={lang} dates={dates} emps={emps} onOpen={open} />}
       <Dialog
         open={edit !== null}
@@ -181,13 +181,9 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
       </Dialog>
       <div className="ro-pair">
         <AssignPattern client={client} lang={lang} emps={emps} patterns={patterns.data?.items ?? []} onDone={() => void grid.load()} />
-        <Panel title="Excel" icon={<IconDownload size={20} />}>
+        <Panel title="Excel" icon={<IconDownload size={20} />} tools={<Button size="sm" variant="secondary" icon={<IconDownload size={16} />} disabled={!dept || busy} onClick={() => void exportXlsx()} data-testid="roster-export">{t(lang, 'roExport')}</Button>}>
           <div className="board__body">
-        <ActionBar context="form" align="start">
-          <FileField label={`${t(lang, 'roImport')} (.xlsx)`} accept=".xlsx" disabled={!dept || busy} data-testid="roster-import" clearAfterPick onFile={(f) => void importXlsx(f)} />
-          <Button variant="secondary" icon={<IconDownload size={18} />} disabled={!dept || busy} onClick={() => void exportXlsx()} data-testid="roster-export">{t(lang, 'roExport')}</Button>
-        </ActionBar>
-        {!dept && <p className="muted">{t(lang, 'roImportNeedDept')}</p>}
+            {dept ? <FileField label={`${t(lang, 'roImport')} (.xlsx)`} accept=".xlsx" disabled={busy} data-testid="roster-import" clearAfterPick onFile={(f) => void importXlsx(f)} /> : <p className="muted">{t(lang, 'roImportNeedDept')}</p>}
       <div role="status">
         {imp === 'failed' && <Alert tone="danger">{t(lang, 'roImportFailed')}</Alert>}
         {imp && imp !== 'failed' && imp.applied && <Alert tone="success">{fill(t(lang, 'roImported'), { changed: imp.changed, unchanged: imp.unchanged })}</Alert>}
@@ -231,7 +227,7 @@ const RosterGrid = memo(function RosterGrid({ lang, dates, emps, onOpen }: { lan
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={`ro-cell${p.off ? ' ro-off' : ''}${p.holidayKind === 'holiday' ? ' ro-holiday' : ''}`}
+                    className={`ro-cell${p.off ? ' ro-off' : p.isNight ? ' ro-night' : p.shiftName ? ' ro-shift' : ''}${p.holidayKind === 'holiday' ? ' ro-holiday' : ''}`}
                     aria-label={fill(t(lang, 'roCellTitle'), { name: e.name, date: p.date, plan: `${planText(p, lang)}${p.source === 'override' ? `, ${t(lang, 'roOverrideMark')}` : ''}${p.holidayKind ? `, ${t(lang, HOLIDAY[p.holidayKind])}` : ''}` })}
                     onClick={() => onOpen(e, p)}
                     data-testid="roster-cell"
@@ -346,17 +342,22 @@ export function MyRoster({ client, lang }: { client: HrClient; lang: Lang }) {
     return client.myPlan(d[0]!, d[d.length - 1]!);
   }, [client, month]);
   return (
-    <section aria-labelledby="ro-my" className="adm-stack" data-testid="my-roster">
-      <h3 id="ro-my">{t(lang, 'roMyPlan')}</h3>
-      <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="my-roster-month" />
-      <Loading lang={lang} failed={plan.failed} ready={plan.data !== null} />
-      {plan.data && (
-        <div className="ro-wrap">
+    <Panel
+      title={t(lang, 'roMyPlan')}
+      icon={<IconCalendar size={20} />}
+      tools={<DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="my-roster-month" />}
+      testId="my-roster"
+    >
+      {(plan.data === null || plan.failed) && <div className="board__body"><Loading lang={lang} failed={plan.failed} ready={plan.data !== null} /></div>}
+      {plan.data && plan.data.days.length === 0 && <EmptyState compact as="h3" title={t(lang, 'roNoPlan')} />}
+      {plan.data && plan.data.days.length > 0 && (
+        <div className="hr-scroll">
           <table className="data hr-plan">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'hrColDate')}</th>
                 <th scope="col">{t(lang, 'roColPlan')}</th>
+                <th scope="col">{t(lang, 'roColHours')}</th>
               </tr>
             </thead>
             <tbody>
@@ -365,17 +366,17 @@ export function MyRoster({ client, lang }: { client: HrClient; lang: Lang }) {
                   <th scope="row">{day(p.date, lang)}</th>
                   <td>
                     {p.source === 'override' || p.source === 'pattern' || p.source === 'weekly' ? planText(p, lang) : t(lang, 'roNoPlan')}
-                    {p.shiftName && p.start && p.end ? `, ${time(p.start, lang)}–${time(p.end, lang)}` : ''}
-                    {p.isNight && <Badge>{t(lang, 'roNightBadge')}</Badge>}
-                    {p.holidayKind && <Badge tone="accent">{t(lang, HOLIDAY[p.holidayKind])}</Badge>}
+                    {p.isNight && !p.shiftName?.toLowerCase().includes(t(lang, 'roNightBadge').toLowerCase()) && <> <Badge>{t(lang, 'roNightBadge')}</Badge></>}
+                    {p.holidayKind && <> <Badge tone="accent">{t(lang, HOLIDAY[p.holidayKind])}</Badge></>}
                   </td>
+                  <td>{p.shiftName && !p.off && p.start && p.end ? `${time(p.start, lang)}–${time(p.end, lang)}` : '–'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -391,15 +392,35 @@ const SWAP: Record<SwapState, { key: Key; tone: Tone }> = {
   expired: { key: 'roStExpired', tone: 'neutral' },
 };
 
-function SwapLine({ s, lang, children }: { s: Swap; lang: Lang; children?: React.ReactNode }) {
+/** A table of swaps: whose day for whose, the state, and the row's own buttons. */
+function SwapTable({ items, lang, actions }: { items: Swap[]; lang: Lang; actions: (s: Swap) => React.ReactNode }) {
   return (
-    <li data-testid="swap-line">
-      {fill(t(lang, 'roSwapLine'), { a: s.requester.name, ad: day(s.requesterDay, lang), b: s.partner.name, bd: day(s.partnerDay, lang) })}{' '}
-      <Badge tone={SWAP[s.state].tone}>{t(lang, SWAP[s.state].key)}</Badge>
-      {s.reason && <p className="muted">{s.reason}</p>}
-      {s.note && <p className="muted">{s.note}</p>}
-      {children}
-    </li>
+    <div className="hr-scroll">
+      <table className="data board-table">
+        <thead>
+          <tr>
+            <th scope="col">{t(lang, 'hrRecEmployee')}</th>
+            <th scope="col">{t(lang, 'roColleague')}</th>
+            <th scope="col">{t(lang, 'hrColStatus')}</th>
+            <th scope="col">{t(lang, 'roSwapReason')}</th>
+            <th scope="col">{t(lang, 'hrNote')}</th>
+            <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((s) => (
+            <tr key={s.id} data-testid="swap-line">
+              <th scope="row">{s.requester.name}, {day(s.requesterDay, lang)}</th>
+              <td data-label={t(lang, 'roColleague')}>{s.partner.name}, {day(s.partnerDay, lang)}</td>
+              <td data-label={t(lang, 'hrColStatus')}><Badge tone={SWAP[s.state].tone}>{t(lang, SWAP[s.state].key)}</Badge></td>
+              <td data-label={s.reason ? t(lang, 'roSwapReason') : undefined}>{s.reason}</td>
+              <td data-label={s.note ? t(lang, 'hrNote') : undefined}>{s.note}</td>
+              <td className="board-acts">{actions(s)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -436,49 +457,55 @@ export function SwapsView({ client, lang }: { client: HrClient; lang: Lang }) {
   const incoming = items.filter((s) => s.incoming);
   const own = items.filter((s) => s.mine);
   return (
-    <section aria-labelledby="ro-swaps" className="adm-stack" data-testid="swaps-view">
-      <h3 id="ro-swaps">{t(lang, 'roSwaps')}</h3>
-      <form onSubmit={(e) => void submit(e)} className="form ro-form" aria-label={t(lang, 'roNewSwap')} data-testid="swap-form">
-        <Select label={t(lang, 'roColleague')} required value={partner} onChange={(e) => setPartner(e.target.value)} data-testid="swap-partner">
-          <option value="">–</option>
-          {colleagues.data?.items.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </Select>
-        <DateTimePicker label={t(lang, 'roMyDay')} mode="date" lang={lang} required value={mine} onChange={(e) => setMine(e.target.value)} data-testid="swap-mine" />
-        <DateTimePicker label={t(lang, 'roTheirDay')} mode="date" lang={lang} required value={theirs} onChange={(e) => setTheirs(e.target.value)} data-testid="swap-theirs" />
-        <TextField label={t(lang, 'roSwapReason')} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-        <ActionBar>
-          <Button type="submit" variant="primary" disabled={!partner || !mine || !theirs} data-testid="swap-send">{t(lang, 'roSwapSend')}</Button>
-        </ActionBar>
-      </form>
-      <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roSwapSent" failKey="roSwapFailed" />
-      <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
-      <h4>{t(lang, 'roIncomingSwaps')}</h4>
-      {list.data && incoming.length === 0 && <p className="muted">{t(lang, 'roNoSwaps')}</p>}
-      <ul className="hr-list">
-        {incoming.map((s) => (
-          <SwapLine key={s.id} s={s} lang={lang}>
-            <ActionBar align="start">
-              <Button variant="secondary" onClick={() => void act(() => client.answerSwap(s.id, 'decline'))} data-testid="swap-decline">{t(lang, 'roDecline')}</Button>
-              <Button variant="primary" onClick={() => void act(() => client.answerSwap(s.id, 'accept'))} data-testid="swap-accept">{t(lang, 'roAccept')}</Button>
-            </ActionBar>
-          </SwapLine>
-        ))}
-      </ul>
-      <h4>{t(lang, 'roMySwaps')}</h4>
-      {list.data && own.length === 0 && <p className="muted">{t(lang, 'roNoSwaps')}</p>}
-      <ul className="hr-list">
-        {own.map((s) => (
-          <SwapLine key={s.id} s={s} lang={lang}>
-            {(s.state === 'pending_partner' || s.state === 'pending_manager') && (
-              <ActionBar align="start">
-                <Button variant="secondary" onClick={() => void act(() => client.cancelSwap(s.id))} data-testid="swap-cancel">{t(lang, 'roCancelSwap')}</Button>
-              </ActionBar>
+    <section aria-label={t(lang, 'roSwaps')} className="adm-stack" data-testid="swaps-view">
+      <Panel title={t(lang, 'roSwaps')} icon={<IconRefresh size={20} />}>
+        <div className="board__body">
+          <form onSubmit={(e) => void submit(e)} className="board-form" aria-label={t(lang, 'roNewSwap')} data-testid="swap-form">
+            <Select label={t(lang, 'roColleague')} required value={partner} onChange={(e) => setPartner(e.target.value)} data-testid="swap-partner">
+              <option value="">–</option>
+              {colleagues.data?.items.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </Select>
+            <DateTimePicker label={t(lang, 'roMyDay')} mode="date" lang={lang} required value={mine} onChange={(e) => setMine(e.target.value)} data-testid="swap-mine" />
+            <DateTimePicker label={t(lang, 'roTheirDay')} mode="date" lang={lang} required value={theirs} onChange={(e) => setTheirs(e.target.value)} data-testid="swap-theirs" />
+            <TextField label={t(lang, 'roSwapReason')} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Button type="submit" variant="primary" disabled={!partner || !mine || !theirs} data-testid="swap-send">{t(lang, 'roSwapSend')}</Button>
+          </form>
+          <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roSwapSent" failKey="roSwapFailed" />
+          <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
+        </div>
+      </Panel>
+      {incoming.length > 0 && (
+        <Panel title={t(lang, 'roIncomingSwaps')} count={incoming.length}>
+          <SwapTable
+            items={incoming}
+            lang={lang}
+            actions={(s) => (
+              <>
+                <Button size="sm" variant="danger-ghost" onClick={() => void act(() => client.answerSwap(s.id, 'decline'))} data-testid="swap-decline">{t(lang, 'roDecline')}</Button>
+                <Button size="sm" variant="primary" onClick={() => void act(() => client.answerSwap(s.id, 'accept'))} data-testid="swap-accept">{t(lang, 'roAccept')}</Button>
+              </>
             )}
-          </SwapLine>
-        ))}
-      </ul>
+          />
+        </Panel>
+      )}
+      {list.data && (
+        <Panel title={t(lang, 'roMySwaps')} count={own.length}>
+          {own.length === 0 && <EmptyState compact as="h3" title={t(lang, 'roNoSwaps')} />}
+          {own.length > 0 && (
+            <SwapTable
+              items={own}
+              lang={lang}
+              actions={(s) =>
+                s.state === 'pending_partner' || s.state === 'pending_manager' ? (
+                  <Button size="sm" variant="secondary" onClick={() => void act(() => client.cancelSwap(s.id))} data-testid="swap-cancel">{t(lang, 'roCancelSwap')}</Button>
+                ) : null
+              }
+            />
+          )}
+        </Panel>
+      )}
     </section>
   );
 }

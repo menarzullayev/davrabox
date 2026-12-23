@@ -40,8 +40,8 @@ describe('TimesheetView (HR month grid)', () => {
     expect(rows).toHaveLength(2);
     const cells = within(rows[0]!).getAllByRole('cell').map((x) => x.textContent);
     expect(cells).toEqual(['P', 'L', 'A', 'SIC', '2', '20', '1', '1', '16']);
-    expect(within(rows[0]!).getAllByRole('cell')[2]!.className).toBe('ts-A');
-    expect(within(rows[0]!).getAllByRole('cell')[3]!.className).toBe('ts-leave');
+    expect(within(rows[0]!).getAllByRole('cell')[2]!.className).toBe('ts-day ts-A');
+    expect(within(rows[0]!).getAllByRole('cell')[3]!.className).toBe('ts-day ts-leave');
     expect(within(screen.getByRole('list')).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['P present', 'L late', 'A absent', 'ABC approved absence', '- day off']);
     expect(c.timesheet).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), undefined);
   });

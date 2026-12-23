@@ -10,7 +10,7 @@ import './attendance.css';
 export type StatTone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
 export interface Stat {
   label: string;
-  value: number;
+  value: number | string;
   /** A short line under the number: the share, or what it is a part of. */
   sub?: string;
   tone?: StatTone;
@@ -22,7 +22,7 @@ export function StatCards({ items, testId }: { items: Stat[]; testId?: string })
   return (
     <dl className="hr-stats hr-stats--cards" data-testid={testId}>
       {items.map((s) => (
-        <div key={s.label} data-tone={s.tone && s.value > 0 ? s.tone : undefined}>
+        <div key={s.label} data-tone={s.tone && s.value !== 0 ? s.tone : undefined}>
           <dt>{s.label}</dt>
           <dd>{s.value}</dd>
           {s.sub ? <dd className="hr-stats__sub">{s.sub}</dd> : null}
