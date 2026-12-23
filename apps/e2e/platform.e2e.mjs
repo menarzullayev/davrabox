@@ -4,7 +4,9 @@
 //   2. The platform administrator opens an organisation with its first administrator.
 //   3. That administrator signs in with the given password, has to choose a new one, and lands in their own organisation:
 //      nobody of another organisation is listed. They add an employee, who signs in with the login they were given.
-//   4. The platform administrator suspends the organisation: its people are told so instead of seeing a home where nothing
+//   4. The platform administrator opens that organisation's HR, sees its employee and all organisations' attendance; the
+//      organisation's administrator cannot open another organisation, whatever they send.
+//   5. The platform administrator suspends the organisation: its people are told so instead of seeing a home where nothing
 //      works. Resumed, "Try again" brings them back in.
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -117,8 +119,29 @@ try {
   const refused = await worker.getByTestId('admin-no-access').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
   check('the employee has no administration', refused && (await worker.locator('.adm-nav').count()) === 0);
 
-  // ---------- 4. suspended and resumed ----------
-  await row.getByRole('button').click();
+  // ---------- 4. the platform administrator sees every organisation, an organisation's administrator only their own ----------
+  await row.getByTestId('sa-manage').click();
+  await owner.waitForURL(/\/hr/, { timeout: 20000 });
+  const bar = owner.getByTestId('org-bar');
+  await bar.waitFor({ timeout: 20000 });
+  check('the platform administrator opens the HR of that organisation, named on the page', (await owner.getByTestId('org-name').first().innerText()) === org);
+  await owner.goto(BASE + '/hr/people');
+  const seen = await owner.locator(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${emp.last}")`).waitFor({ timeout: 20000 }).then(() => true, () => false);
+  check('and sees its employee', seen);
+  await owner.goto(BASE + '/platform#today');
+  await owner.getByTestId('sa-today').waitFor({ timeout: 20000 });
+  check("today's attendance lists the organisation", (await owner.getByTestId('sa-today-orgs').innerText()).includes(org));
+  const [mine] = await Promise.all([admin.waitForRequest((r) => r.url().includes('/api/v1/admin/users'), { timeout: 20000 }), admin.goto(BASE + '/hr/people')]);
+  const cross = await admin.request.get(`${BASE}/api/v1/admin/users`, { headers: { Authorization: mine.headers()['authorization'], 'X-Manage-Org': 'demo' } });
+  const crossOrg = await admin.request.get(`${BASE}/api/v1/admin/users`, { headers: { Authorization: mine.headers()['authorization'], 'X-Org': 'demo' } });
+  const today = await admin.request.get(`${BASE}/api/v1/platform/attendance/today`, { headers: { Authorization: mine.headers()['authorization'] } });
+  check("an organisation's administrator cannot open another organisation", cross.status() === 403 && crossOrg.status() === 403 && today.status() === 403, `manage=${cross.status()} org=${crossOrg.status()} today=${today.status()}`);
+  check('and is not offered a choice of organisations', (await admin.getByTestId('org-bar').count()) === 0);
+  await owner.goto(BASE + '/platform');
+  await row.waitFor({ timeout: 20000 });
+
+  // ---------- 5. suspended and resumed ----------
+  await row.getByRole('button', { name: /^Details/ }).click();
   await owner.getByTestId('sa-suspend').click();
   await owner.getByTestId('sa-suspend-confirm').click();
   await owner.getByTestId('sa-resume').waitFor({ timeout: 15000 });

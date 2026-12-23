@@ -8,6 +8,7 @@ import { dictionaries } from '../i18n';
 import { parseAppRoute } from '../routes';
 import { sectionTitle } from '../shell/AppShell';
 import { ToastProvider } from '../ui';
+import { pickOption } from '../ui/testing';
 
 // The platform console (owner decision 2026-12-22): only the super admin opens organisations with their first administrator.
 const calls = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const calls = vi.hoisted(() => ({
   platformOrg: vi.fn(),
   platformCreateOrg: vi.fn(),
   platformUpdateOrg: vi.fn(),
+  platformToday: vi.fn(),
 }));
 vi.mock('../api', async (orig) => {
   const real = await orig<typeof import('../api')>();
@@ -157,6 +159,23 @@ describe('platform console', () => {
     expect(calls.platformUpdateOrg).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('sa-suspend-confirm'));
     await waitFor(() => expect(calls.platformUpdateOrg).toHaveBeenCalledWith('tok', org.id, { suspended: true }));
+  });
+
+  it("shows today's attendance of all organisations together, or of the chosen one", async () => {
+    calls.platformOrgs.mockResolvedValue({ items: [org] });
+    const p = (name: string, department: string | null) => ({ employeeId: name, name, departmentId: null, department, firstIn: '2026-12-23T04:00:00Z', lateMinutes: 0 });
+    const one = (slug: string, name: string, people: ReturnType<typeof p>[]) => ({ slug, name, totals: { expected: 5, present: people.length, late: 0, absent: 1, onAbsence: 0, remote: 0 }, lists: { present: people, late: [], absent: [], remote: [], notArrived: [] } });
+    calls.platformToday.mockResolvedValue({ date: '2026-12-23', items: [one('acme', 'Acme LLC', [p('Ali', 'Sales'), p('Vali', null)]), one('beta', 'Beta', [p('Gani', null)])] });
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    fireEvent.click(screen.getByRole('tab', { name: en.saTabToday }));
+    const names = () => screen.queryAllByTestId('hr-person').map((x) => x.textContent ?? '');
+    await screen.findByTestId('sa-today');
+    expect(names()).toHaveLength(3);
+    expect(names()[0]).toContain('Acme LLC, Sales');
+    expect(names()[2]).toContain('Beta');
+    pickOption('sa-today-org', 'beta');
+    await waitFor(() => expect(names()).toHaveLength(1));
+    expect(names()[0]).toContain('Gani');
   });
 
   it('has every string in all three languages', () => {

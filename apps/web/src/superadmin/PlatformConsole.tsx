@@ -8,8 +8,11 @@ import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { fmt } from '../admin/helpers';
 import { dateText } from '../ui/dates';
+import { setManagedOrg } from '../platform/manage';
+import { hrPath } from '../routes';
+import { AllToday } from './AllToday';
 import './platform.css';
-import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Stack, TextField, useToast } from '../ui';
+import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Stack, Tabs, TextField, useToast } from '../ui';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORGS_KEY = ['platform', 'orgs'] as const;
@@ -49,7 +52,61 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: async () => (await api.platformOrgs(await getToken())).items, retry: false });
+  const [tab, setTab] = useState(() => (location.hash === '#today' ? 'today' : 'orgs'));
+  const manage = (o: { slug: string; name: string }) => {
+    setManagedOrg(o);
+    location.assign(hrPath()); // a fresh page, so nothing of another organisation stays in a cache
+  };
   const date = (iso: string) => dateText(lang, new Date(iso));
+
+  const list = () =>
+    orgs.isPending ? (
+      <LoadingState label={t(lang, 'saLoading')} />
+    ) : orgs.isError ? (
+      <Alert tone="danger" title={t(lang, orgs.error instanceof ApiError && orgs.error.status === 403 ? 'saNotAllowed' : 'saLoadFailed')}>
+        <Button onClick={() => void orgs.refetch()}>{t(lang, 'saRetry')}</Button>
+      </Alert>
+    ) : orgs.data.length === 0 ? (
+      <EmptyState title={t(lang, 'saEmpty')} />
+    ) : (
+      <div className="table-wrap">
+        <table className="data sa-orgs" data-testid="sa-orgs">
+          <thead>
+            <tr>
+              <th scope="col">{t(lang, 'saColName')}</th>
+              <th scope="col">{t(lang, 'saColMembers')}</th>
+              <th scope="col">{t(lang, 'saColCreated')}</th>
+              <th scope="col">{t(lang, 'saColStatus')}</th>
+              <th scope="col">
+                <span className="sa-sr">{t(lang, 'saOpen')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {orgs.data.map((o) => (
+              <tr key={o.id} data-testid="sa-org-row">
+                <td className="sa__name">{o.name}</td>
+                <td data-label={t(lang, 'saColMembers')}>{o.members}</td>
+                <td data-label={t(lang, 'saColCreated')}>{date(o.createdAt)}</td>
+                <td data-label={t(lang, 'saColStatus')}>
+                  <Badge tone={o.suspended ? 'warning' : 'success'} dot>
+                    {t(lang, o.suspended ? 'saSuspended' : 'saActive')}
+                  </Badge>
+                </td>
+                <td className="sa__open">
+                  <Button size="sm" variant="primary" onClick={() => manage(o)} aria-label={`${t(lang, 'saManage')}: ${o.name}`} data-testid="sa-manage">
+                    {t(lang, 'saManage')}
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => setOpenId(o.id)} aria-label={`${t(lang, 'saOpen')}: ${o.name}`}>
+                    {t(lang, 'saOpen')}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
 
   return (
     <main className="sa" id="main" tabIndex={-1} data-testid="platform-console">
@@ -63,50 +120,18 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
         </Button>
       </header>
 
-      {orgs.isPending ? (
-        <LoadingState label={t(lang, 'saLoading')} />
-      ) : orgs.isError ? (
-        <Alert tone="danger" title={t(lang, orgs.error instanceof ApiError && orgs.error.status === 403 ? 'saNotAllowed' : 'saLoadFailed')}>
-          <Button onClick={() => void orgs.refetch()}>{t(lang, 'saRetry')}</Button>
-        </Alert>
-      ) : orgs.data.length === 0 ? (
-        <EmptyState title={t(lang, 'saEmpty')} />
-      ) : (
-        <div className="table-wrap">
-          <table className="data sa-orgs" data-testid="sa-orgs">
-            <thead>
-              <tr>
-                <th scope="col">{t(lang, 'saColName')}</th>
-                <th scope="col">{t(lang, 'saColMembers')}</th>
-                <th scope="col">{t(lang, 'saColCreated')}</th>
-                <th scope="col">{t(lang, 'saColStatus')}</th>
-                <th scope="col">
-                  <span className="sa-sr">{t(lang, 'saOpen')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {orgs.data.map((o) => (
-                <tr key={o.id} data-testid="sa-org-row">
-                  <td className="sa__name">{o.name}</td>
-                  <td data-label={t(lang, 'saColMembers')}>{o.members}</td>
-                  <td data-label={t(lang, 'saColCreated')}>{date(o.createdAt)}</td>
-                  <td data-label={t(lang, 'saColStatus')}>
-                    <Badge tone={o.suspended ? 'warning' : 'success'} dot>
-                      {t(lang, o.suspended ? 'saSuspended' : 'saActive')}
-                    </Badge>
-                  </td>
-                  <td className="sa__open">
-                    <Button size="sm" variant="secondary" onClick={() => setOpenId(o.id)} aria-label={`${t(lang, 'saOpen')}: ${o.name}`}>
-                      {t(lang, 'saOpen')}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Tabs
+        label={t(lang, 'saNav')}
+        value={tab}
+        onChange={(id) => {
+          setTab(id);
+          history.replaceState(history.state, '', id === 'today' ? '#today' : location.pathname);
+        }}
+        tabs={[
+          { id: 'orgs', label: t(lang, 'saTabOrgs'), panel: tab === 'orgs' ? list() : null },
+          { id: 'today', label: t(lang, 'saTabToday'), panel: tab === 'today' ? <AllToday lang={lang} getToken={getToken} onManage={manage} /> : null },
+        ]}
+      />
 
       <NewOrgDialog lang={lang} open={creating} onClose={() => setCreating(false)} getToken={getToken} />
       {openId ? <OrgDetailDialog lang={lang} id={openId} onClose={() => setOpenId(null)} getToken={getToken} /> : null}

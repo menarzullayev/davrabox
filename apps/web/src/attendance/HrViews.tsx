@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, Select, TextField, type Tone } from '../ui';
+import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, EmptyState, Select, TextField, type Tone } from '../ui';
 import { dateText, timeText } from '../ui/dates';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
@@ -289,10 +289,10 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   );
 }
 
-const COUNTS: Array<[keyof Counts, Key]> = [['expected', 'hrExpected'], ['present', 'hrPresent'], ['late', 'hrLate'], ['absent', 'hrAbsent'], ['onAbsence', 'hrOnAbsence'], ['remote', 'hrRemote']];
+export const COUNTS: Array<[keyof Counts, Key]> = [['expected', 'hrExpected'], ['present', 'hrPresent'], ['late', 'hrLate'], ['absent', 'hrAbsent'], ['onAbsence', 'hrOnAbsence'], ['remote', 'hrRemote']];
 
 /** How many of today's expected people have checked in: a ring with the share, and the numbers as text. */
-function ArrivedRing({ arrived, expected, lang }: { arrived: number; expected: number; lang: Lang }) {
+export function ArrivedRing({ arrived, expected, lang }: { arrived: number; expected: number; lang: Lang }) {
   // People without a schedule may check in too, so the share is capped.
   const share = expected > 0 ? Math.min(100, Math.round((arrived / expected) * 100)) : 0;
   return (
@@ -311,9 +311,11 @@ function ArrivedRing({ arrived, expected, lang }: { arrived: number; expected: n
 }
 
 /** Today's counts and lists for the departments the person may see. */
-export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }) {
+export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient; lang: Lang; onAddPeople?: () => void }) {
   const today = useLoad(() => client.today(), [client]);
   const v = today.data;
+  // Nobody to expect or count: say what to do instead of a page of zeros.
+  const nobody = v !== null && v.departments.length === 0;
   return (
     <section aria-labelledby="hr-today" className="adm-stack hr-view">
       <div className="hr-head">
@@ -321,7 +323,8 @@ export function TodayOverview({ client, lang }: { client: HrClient; lang: Lang }
         <Button variant="secondary" size="sm" onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
       </div>
       <Loading lang={lang} failed={today.failed} ready={v !== null} />
-      {v && (
+      {nobody && <EmptyState title={t(lang, 'hrNoPeople')} description={onAddPeople ? t(lang, 'hrNoPeopleHint') : undefined} action={onAddPeople ? <Button variant="primary" onClick={onAddPeople}>{t(lang, 'hrAddPeople')}</Button> : undefined} />}
+      {v && !nobody && (
         <>
           <div className="hr-today">
             <ArrivedRing arrived={v.totals.present} expected={v.totals.expected} lang={lang} />

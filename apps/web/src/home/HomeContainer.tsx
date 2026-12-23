@@ -35,6 +35,8 @@ export function HomeContainer(p: {
   guestMax: GuestMode;
   /** The active workspace is the account's personal one. */
   personal?: boolean;
+  /** The organisation the platform administrator has opened (its HR), else undefined. */
+  managed?: string;
   section: AppSection;
   /** The address (a section's path): the picture and display choices are re-read when it changes. */
   path: string;
@@ -53,7 +55,7 @@ export function HomeContainer(p: {
   const profileApi = useMemo(() => profileApiFor(freshToken), []);
   const hr = useMemo(() => ({ client: createHrClient(freshToken), checkin: createCheckinClient(freshToken) }), []);
   // Which HR tab parts the person gets comes from the API (the role in the database), never from the token. When the call fails an administrator still gets the employees and settings.
-  const hrQ = useQuery({ queryKey: ['hr-access', scope], queryFn: () => hr.client.access(), enabled: Boolean(token), ...FRESH.quiet, retry: 2, refetchInterval: (q) => (q.state.status === 'error' ? 30_000 : false) });
+  const hrQ = useQuery({ queryKey: ['hr-access', scope, p.managed ?? ''], queryFn: () => hr.client.access(), enabled: Boolean(token), ...FRESH.quiet, retry: 2, refetchInterval: (q) => (q.state.status === 'error' ? 30_000 : false) });
   const settingsApi = useMemo(() => ({ load: async () => api.mySettings(await freshToken()), save: async (v: Record<string, unknown>) => api.saveMySettings(await freshToken(), v) }), []);
   // The profile's picture and display choices (time zone, formats) apply on every screen.
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);

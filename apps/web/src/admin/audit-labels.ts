@@ -9,17 +9,17 @@ const DOMAIN: Record<Lang, Dict> = {
   uz: {
     auth: 'Kirish', user: 'Foydalanuvchi', department: 'Bo‘lim', policy: 'Siyosat', meeting: 'Uchrashuv', audit: 'Audit jurnali',
     invitation: 'Taklif', api_key: 'API kalit', webhook: 'Webhook', kms: 'Shifrlash kaliti', privacy: 'Maxfiylik', recording: 'Yozuv',
-    file: 'Fayl', settings: 'Sozlamalar', signup: 'Ro‘yxatdan o‘tish', org: 'Tashkilot', sso: 'SSO',
+    file: 'Fayl', settings: 'Sozlamalar', signup: 'Ro‘yxatdan o‘tish', org: 'Tashkilot', platform: 'Platforma', sso: 'SSO',
   },
   en: {
     auth: 'Sign-in', user: 'User', department: 'Department', policy: 'Policy', meeting: 'Meeting', audit: 'Audit log',
     invitation: 'Invitation', api_key: 'API key', webhook: 'Webhook', kms: 'Encryption key', privacy: 'Privacy', recording: 'Recording',
-    file: 'File', settings: 'Settings', signup: 'Sign-up', org: 'Organisation', sso: 'SSO',
+    file: 'File', settings: 'Settings', signup: 'Sign-up', org: 'Organisation', platform: 'Platform', sso: 'SSO',
   },
   ru: {
     auth: 'Вход', user: 'Пользователь', department: 'Отдел', policy: 'Политика', meeting: 'Встреча', audit: 'Журнал аудита',
     invitation: 'Приглашение', api_key: 'API-ключ', webhook: 'Вебхук', kms: 'Ключ шифрования', privacy: 'Конфиденциальность', recording: 'Запись',
-    file: 'Файл', settings: 'Настройки', signup: 'Регистрация', org: 'Организация', sso: 'SSO',
+    file: 'Файл', settings: 'Настройки', signup: 'Регистрация', org: 'Организация', platform: 'Платформа', sso: 'SSO',
   },
 };
 
@@ -34,7 +34,7 @@ const WORD: Record<Lang, Dict> = {
     participant: 'ishtirokchi', cohost: 'yordamchi tashkilotchi', grant: 'berildi', guests: 'mehmonlar', change: 'o‘zgardi', personal: 'shaxsiy xona',
     time_limit: 'vaqt chegarasi', trial: 'sinov', email: 'email', verify_sent: 'tasdiqlash xati yuborildi', erasure: 'o‘chirish',
     requested: 'so‘raldi', completed: 'bajarildi', encrypt: 'shifrlash', unavailable: 'mavjud emas',
-    denied: 'rad etildi', failed: 'muvaffaqiyatsiz', refused: 'rad etildi', login: 'kirdi', logout: 'chiqdi',
+    denied: 'rad etildi', failed: 'muvaffaqiyatsiz', refused: 'rad etildi', org: 'tashkilot', open: 'ochildi', login: 'kirdi', logout: 'chiqdi',
   },
   en: {
     create: 'created', created: 'created', update: 'changed', delete: 'deleted', remove: 'removed', revoke: 'revoked',
@@ -46,7 +46,7 @@ const WORD: Record<Lang, Dict> = {
     participant: 'participant', cohost: 'co-host', grant: 'granted', guests: 'guests', change: 'changed', personal: 'personal room',
     time_limit: 'time limit', trial: 'trial', email: 'email', verify_sent: 'verification sent', erasure: 'erasure',
     requested: 'requested', completed: 'completed', encrypt: 'encryption', unavailable: 'unavailable',
-    denied: 'denied', failed: 'failed', refused: 'refused', login: 'signed in', logout: 'signed out',
+    denied: 'denied', failed: 'failed', refused: 'refused', org: 'organisation', open: 'opened', login: 'signed in', logout: 'signed out',
   },
   ru: {
     create: 'создан', created: 'создан', update: 'изменён', delete: 'удалён', remove: 'удалён', revoke: 'отозван',
@@ -58,7 +58,7 @@ const WORD: Record<Lang, Dict> = {
     participant: 'участник', cohost: 'соорганизатор', grant: 'назначен', guests: 'гости', change: 'изменено', personal: 'личная комната',
     time_limit: 'лимит времени', trial: 'пробный период', email: 'email', verify_sent: 'письмо подтверждения отправлено', erasure: 'удаление',
     requested: 'запрошено', completed: 'выполнено', encrypt: 'шифрование', unavailable: 'недоступно',
-    denied: 'отказано', failed: 'ошибка', refused: 'отклонено', login: 'вход', logout: 'выход',
+    denied: 'отказано', failed: 'ошибка', refused: 'отклонено', org: 'организация', open: 'открыта', login: 'вход', logout: 'выход',
   },
 };
 

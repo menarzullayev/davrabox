@@ -117,6 +117,7 @@ export const adminEn: Record<AdminKey, string> = {
   admAction: 'Action',
   admActionHint: 'Matched by prefix, for example: user. or auth.',
   admActor: 'Actor',
+  admActorPlatform: 'Platform administrator',
   admTarget: 'Target',
   admApply: 'Apply filters',
   admReset: 'Reset',

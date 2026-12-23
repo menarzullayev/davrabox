@@ -1,3 +1,4 @@
+import { platformOwners } from '../platform/owners.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { Pool, PoolClient } from 'pg';
@@ -115,6 +116,9 @@ interface Row {
 const COLUMNS = `a.id, to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ts, a.actor_id, u.email, a.action, a.target`;
 const FROM = 'FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id';
 
+/** Who the log names for something the platform administrator did: their account is not one of the organisation's. */
+export const PLATFORM_ACTOR = 'platform administrator';
+
 function toItem(r: Row): AuditItem {
   return { id: r.id, at: r.ts, actorId: r.actor_id, actorEmail: r.email, action: r.action, target: r.target };
 }
@@ -165,6 +169,12 @@ export class AuditService {
     }
     params.push(limit);
     const r = await c.query<Row>(`SELECT ${COLUMNS} ${FROM} WHERE ${w} ORDER BY a.created_at DESC, a.id DESC LIMIT $${params.length}`, params);
+    const strangers = [...new Set(r.rows.filter((x) => x.actor_id && !x.email).map((x) => x.actor_id!))];
+    const subs = [...platformOwners(process.env)];
+    if (strangers.length && subs.length) {
+      const who = new Set((await c.query('SELECT user_id FROM platform_actors($1, $2)', [subs, strangers])).rows.map((x) => x.user_id as string));
+      for (const x of r.rows) if (x.actor_id && !x.email && who.has(x.actor_id)) x.email = PLATFORM_ACTOR;
+    }
     return r.rows;
   }
 

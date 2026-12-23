@@ -1,4 +1,5 @@
 import { assertNoMeetingKey } from './e2ee/guard';
+import { isManagedCall, managedOrg, setManagedOrg } from './platform/manage';
 import { activeOrg, needsOrgHeader, setActiveOrg } from './platform/org';
 
 // The one place that talks to /api: bearer token, X-Org, one 401 policy and one error type for every client.
@@ -70,8 +71,10 @@ async function once(path: string, o: HttpOptions, token: string | null): Promise
   if (token) headers['Authorization'] = `Bearer ${token}`;
   if (o.raw !== undefined) headers['Content-Type'] = 'application/octet-stream';
   else if (o.form === undefined && o.body !== undefined) headers['Content-Type'] = 'application/json';
+  const managed = token && isManagedCall(url) ? managedOrg() : null;
+  if (managed) headers['X-Manage-Org'] = managed.slug;
   const org = activeOrg();
-  if (org && needsOrgHeader(url, Boolean(token)) && !headers['X-Org']) headers['X-Org'] = org;
+  if (!managed && org && needsOrgHeader(url, Boolean(token)) && !headers['X-Org']) headers['X-Org'] = org;
   const body = o.raw !== undefined ? o.raw : o.form !== undefined ? o.form : o.body !== undefined ? JSON.stringify(o.body) : undefined;
   assertNoMeetingKey({ url, headers, body: typeof body === 'string' ? body : undefined }); // an E2EE meeting key never leaves the browser
   let signal = o.signal;
@@ -116,6 +119,7 @@ export function errorDetail(body: unknown): string {
   return typeof m === 'string' ? m : '';
 }
 
+const MANAGE_LOST = ['platform administrator only', 'no such organization'];
 /** Refusals that mean "this account cannot work in the chosen organisation". */
 const ORG_LOST = ['not a member of this organization', 'account is disabled'];
 
@@ -135,6 +139,11 @@ export async function toError(res: Response, o: HttpOptions = {}): Promise<ApiEr
   // forget it and start again from the home organisation. A call that named its organisation itself only gets the refusal.
   if (res.status === 403 && ORG_LOST.includes(detail) && activeOrg() && !o.headers?.['X-Org']) {
     setActiveOrg(null);
+    location.reload();
+  }
+  // The opened organisation is gone, or somebody else is signed in now in this tab: back to the person's own.
+  if (res.status === 403 && MANAGE_LOST.includes(detail) && managedOrg()) {
+    setManagedOrg(null);
     location.reload();
   }
   return new ApiError(res.status, detail, code, extra, parseRetryAfter(res));

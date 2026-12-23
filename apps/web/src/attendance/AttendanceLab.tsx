@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { isLang, isTheme, setPref, usePrefs } from '../prefs';
 import { ToastProvider } from '../ui';
 import { AppShell } from '../shell/AppShell';
+import { PlatformOwner } from '../shell/platform-owner';
 import { PlatformConsole } from '../superadmin/PlatformConsole';
 import KioskPage from '../kiosk/KioskPage';
 import type { KioskClient } from '../kiosk/api';
@@ -185,6 +186,7 @@ function patchPlatformApi(empty: boolean, fail: boolean) {
   const a = api as unknown as Record<string, unknown>;
   const no = async () => Promise.reject(new Error('lab: offline'));
   a.platformOrgs = fail ? no : async () => ({ items: empty ? [] : ORGS });
+  a.platformToday = fail ? no : async () => ({ date: today.date, items: empty ? [] : ORGS.filter((o) => !o.suspended).map((o, i) => ({ slug: o.slug, name: o.name, totals: { ...counts, present: 31 - i * 9 }, lists: { ...today.lists, present: today.lists.present.slice(i * 3, i * 3 + 4) } })) });
   a.platformOrg = fail ? no : async (_t: string, id: string): Promise<PlatformOrgDetail> => ({ ...ORGS.find((o) => o.id === id)!, adminList: [{ name: NAMES[0]!, email: 'alisher@namuna.uz', owner: true, disabled: false }, { name: NAMES[2]!, email: 'konstantin.belousov-kravchenko@example.test', owner: false, disabled: true }] });
   a.platformCreateOrg = async () => ORGS[0];
   a.platformUpdateOrg = async (_t: string, id: string) => ORGS.find((o) => o.id === id);
@@ -226,12 +228,21 @@ export default function AttendanceLab() {
   const checkin = useMemo(() => fakeCheckin(q.get('came') === '1'), [q]);
   const admin = useMemo(fakeClient, []);
   const kiosk = useMemo(() => (view === 'kiosk' ? fakeKiosk(q.get('mode') ?? 'ready') : null), [view, q]);
-  useMemo(() => view === 'platform' && patchPlatformApi(empty, fail), [view, empty, fail]);
-  const [queries] = useState(createQueryClient);
+  // ?owner=1: as the platform administrator sees it.
+  const owner = q.get('owner') === '1';
+  useMemo(() => (view === 'platform' || owner) && patchPlatformApi(empty, fail), [view, owner, empty, fail]);
+  const [queries] = useState(() => {
+    const c = createQueryClient();
+    // There is no session here to load these with.
+    c.setQueryData(['orgs'], [{ orgId: 'o0', slug: ORGS[0]!.slug, name: ORGS[0]!.name, role: 'org_admin', disabled: false, active: true }]);
+    if (owner) c.setQueryData(['platform', 'orgs'], ORGS);
+    return c;
+  });
   // ?device=computer|android|iphone|update: what a device that cannot check in is told; the default is the Android app.
   const deps = useMemo(() => ({ ...realDeps, device: () => (q.get('device') ?? 'ready') as CheckinDevice }), [q]);
   const gateLayout = q.get('layout') === 'card' ? 'card' : q.get('layout') === 'screen' ? 'screen' : undefined;
   return (
+    <PlatformOwner.Provider value={owner}>
     <QueryClientProvider client={queries}>
       <ToastProvider dismissLabel={t(lang, 'uiDismiss')} regionLabel={t(lang, 'hToasts')}>
         {view === 'kiosk' && kiosk ? (
@@ -252,5 +263,6 @@ export default function AttendanceLab() {
         )}
       </ToastProvider>
     </QueryClientProvider>
+    </PlatformOwner.Provider>
   );
 }

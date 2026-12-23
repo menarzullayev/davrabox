@@ -169,7 +169,7 @@ export class AdminService {
       return {
         org: { name: org.rows[0].name as string, slug: org.rows[0].slug as string },
         ownerId,
-        youAreOwner: ownerId !== null && ownerId === actor.userId,
+        youAreOwner: actor.platform === true || (ownerId !== null && ownerId === actor.userId),
         users: users.rows[0].n as number,
         seatsLimit: (lim.rows[0]?.seats_limit ?? null) as number | null,
         meetingsLast30d: meetings.rows[0].n as number,
@@ -225,7 +225,7 @@ export class AdminService {
         items: page.map(toItem),
         next: rows.length > input.limit && last ? encodeCursor(last.cursor_ts, last.id) : null,
         ownerId,
-        youAreOwner: ownerId !== null && ownerId === actor.userId,
+        youAreOwner: actor.platform === true || (ownerId !== null && ownerId === actor.userId),
       };
     });
   }
@@ -374,7 +374,7 @@ export class AdminService {
   }
 
   /**
-   * Hands the organization over to another active admin (Zoom's "transfer ownership"). Only the owner may do it; an
+   * Hands the organization over to another active admin (Zoom's "transfer ownership"). Only the owner (or the platform administrator) may do it; an
    * organization without an owner (created before migration 037 found an admin, or whose owner's account was deleted) lets
    * any admin name one. The previous owner stays an admin.
    */
@@ -382,7 +382,7 @@ export class AdminService {
     this.assertUuid(userId, 'user');
     return withTenant(this.pool, actor.orgId, async (c) => {
       const current = await this.ownerId(c, true);
-      if (current !== null && current !== actor.userId) throw new AdminError(403, 'only the organization owner can hand the organization over');
+      if (current !== null && current !== actor.userId && !actor.platform) throw new AdminError(403, 'only the organization owner can hand the organization over');
       const t = await c.query(
         'SELECT id, role, disabled, erased_at, erasure_requested_at FROM users WHERE id = $1 FOR UPDATE',
         [userId],
@@ -396,7 +396,7 @@ export class AdminService {
         await c.query('UPDATE organizations SET owner_user_id = $1', [userId]);
         await this.audit(c, actor, 'admin.owner.transfer', `${current ?? 'none'}->${userId}`);
       }
-      return { ownerId: userId, youAreOwner: userId === actor.userId };
+      return { ownerId: userId, youAreOwner: actor.platform === true || userId === actor.userId };
     });
   }
 

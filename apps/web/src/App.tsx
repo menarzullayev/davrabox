@@ -14,6 +14,7 @@ import { markSessionEnded, recoverSession, takeSessionEnded } from './session-re
 import { t, type Key } from './i18n';
 import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
 import { FRESH, keys } from './data/freshness';
+import { managedOrg, onOrgScreens, setManagedOrg } from './platform/manage';
 import { activeOrg, bindOrgToUser, setActiveOrg } from './platform/org';
 import { bindBoardsToUser } from './pages/boards-store';
 import { loadActiveCall } from './session/activeCall';
@@ -189,8 +190,14 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   // Blocked in this organisation: the others of the account are asked for, so the person is not stuck on that screen.
   const blocked = blockedKey(orgsQ.error);
   const usableQ = useQuery({ queryKey: ['orgs', 'usable'], queryFn: async () => (await api.usableOrgs(await freshToken())).items, enabled: Boolean(token) && blocked !== null, ...FRESH.quiet, retry: false });
-  const isAdmin = isActiveOrgAdmin(orgsQ.data);
-  const personal = isActivePersonal(orgsQ.data);
+  // The platform administrator inside another organisation (its HR and administration only); leaving those screens ends it.
+  const managed = managedOrg();
+  const orgScreens = onOrgScreens(loc.path);
+  useEffect(() => {
+    if (!orgScreens) setManagedOrg(null);
+  }, [orgScreens]);
+  const isAdmin = managed !== null || isActiveOrgAdmin(orgsQ.data);
+  const personal = managed === null && isActivePersonal(orgsQ.data);
   // Asked of every signed-in account; the API answers {owner:false} for all but PLATFORM_OWNER_SUBS (the console itself is guarded there).
   const platformQ = useQuery({ queryKey: ['platform', 'me'], queryFn: async () => api.platformMe(await freshToken()), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const platformOwner = platformQ.data?.owner === true;
@@ -457,7 +464,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
 
   // The API refuses every call of a suspended organisation or a blocked account: say so instead of a home where nothing works.
   // The platform administrator keeps the console, which is how a suspension is lifted.
-  if (blocked && !joined && !waiting && !(platformOwner && route.kind === 'platform')) {
+  if (blocked && !joined && !waiting && !(platformOwner && (route.kind === 'platform' || managed))) {
     return (
       <AccountBlockedScreen
         lang={lang}
@@ -603,6 +610,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
       token={token}
       isAdmin={isAdmin}
       personal={personal}
+      managed={managed?.slug}
       guestMax={guestMax}
       section={section}
       path={loc.path}

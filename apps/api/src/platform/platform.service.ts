@@ -2,6 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import { IdentityAdminError, type SignupIdentity } from '../admin/identity-admin.js';
 import { withTenant } from '../db/tenant.js';
 import { slugify } from '../signup/slug.js';
+import { HrService } from '../attendance/hr.service.js';
+
+export { platformOwners } from './owners.js';
 
 /** A refusal with a stable machine-readable `code` (the console maps it to a message in the user's language). */
 export class PlatformError extends Error {
@@ -51,12 +54,8 @@ const view = (r: Row): PlatformOrg => ({
   admins: Number(r.admins),
 });
 
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Platform owners: the Keycloak subject ids in PLATFORM_OWNER_SUBS (comma separated). Empty = nobody. */
-export function platformOwners(env: NodeJS.ProcessEnv): ReadonlySet<string> {
-  return new Set((env['PLATFORM_OWNER_SUBS'] ?? '').split(',').map((s) => s.trim()).filter(Boolean));
-}
 
 /**
  * The platform console (owner decision 2026-12-22): organisations are opened only here, by the platform administrator, with
@@ -77,6 +76,23 @@ export class PlatformService {
   async list(): Promise<PlatformOrg[]> {
     const r = await this.pool.query('SELECT id, slug, name, created_at, suspended_at, members, admins FROM platform_orgs()');
     return (r.rows as Row[]).map(view);
+  }
+
+  /**
+   * Today's attendance of every active organisation (owner decision 2026-12-23): the same overview an organisation's
+   * administrator sees, one per organisation. Each is read inside its own tenant context.
+   */
+  async today() {
+    const hr = new HrService(this.pool);
+    const items = [];
+    let date = '';
+    for (const o of (await this.list()).filter((x) => !x.suspended)) {
+      // No person of the organisation asks: an administrator's scope with a user id nobody has.
+      const v = await hr.today({ orgId: o.id, orgSlug: o.slug, userId: NOBODY, role: 'org_admin', sub: '', email: '', name: '', platform: true }, {});
+      date = v.date;
+      items.push({ slug: o.slug, name: o.name, totals: v.totals, lists: v.lists });
+    }
+    return { date, items };
   }
 
   async detail(id: string): Promise<PlatformOrgDetail> {

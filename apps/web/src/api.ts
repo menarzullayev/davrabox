@@ -1,3 +1,4 @@
+import type { TodayView } from './attendance/hrApi';
 import { json, request, send, ApiError, onSessionLost } from './http';
 
 export type GuestMode = 'off' | 'waiting_room' | 'open';
@@ -65,6 +66,11 @@ export interface PlatformOrg {
   suspendedAt: string | null;
   members: number;
   admins: number;
+}
+/** Today's attendance of every active organisation. */
+export interface PlatformToday {
+  date: string;
+  items: Array<{ slug: string; name: string } & Pick<TodayView, 'totals' | 'lists'>>;
 }
 export interface PlatformOrgDetail extends PlatformOrg {
   adminList: Array<{ name: string; email: string; owner: boolean; disabled: boolean }>;
@@ -344,6 +350,7 @@ export const api = {
   // The platform console (super admin only; the API answers 403 to everybody else).
   platformMe: (token: string) => call<{ owner: boolean }>(token, '/v1/platform/me'),
   platformOrgs: (token: string) => call<{ items: PlatformOrg[] }>(token, '/v1/platform/orgs'),
+  platformToday: (token: string) => call<PlatformToday>(token, '/v1/platform/attendance/today'),
   platformOrg: (token: string, id: string) => call<PlatformOrgDetail>(token, `/v1/platform/orgs/${enc(id)}`),
   platformCreateOrg: (token: string, body: NewPlatformOrg) => call<PlatformOrg>(token, '/v1/platform/orgs', { method: 'POST', body }),
   platformUpdateOrg: (token: string, id: string, patch: { name?: string; suspended?: boolean }) => call<PlatformOrg>(token, `/v1/platform/orgs/${enc(id)}`, { method: 'PATCH', body: patch }),

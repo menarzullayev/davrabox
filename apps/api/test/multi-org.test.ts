@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { loadConfig } from '../src/config.js';
 import { AuthGuard, IDENTITY_VERIFIER, POOL, VERIFIER, type AuthedUser } from '../src/auth/auth.guard.js';
 import { OrgsController, UsableOrgsController } from '../src/auth/orgs.controller.js';
+import { AuditService, PLATFORM_ACTOR } from '../src/audit/audit.service.js';
 import { MeetingsService } from '../src/meetings/meetings.service.js';
 
 // Integration: multi-organisation accounts (decisions 88-92) against real Postgres. The token names the home organisation;
@@ -19,10 +20,12 @@ const slugA = `mo-a-${sfx}`;
 const slugB = `mo-b-${sfx}`;
 const slugC = `mo-c-${sfx}`;
 const sub = `mo-ann-${sfx}`;
+const bossSub = `mo-boss-${sfx}`; // the platform administrator: a plain member of C, not in A or B
 
 let base = '';
 let close = async () => undefined as unknown;
-let orgA = '', orgB = '', userA = '', userB = '';
+let orgA = '', orgB = '', userA = '', userB = '', userBoss = '';
+const ownersBefore = process.env.PLATFORM_OWNER_SUBS;
 
 @Controller('t')
 @UseGuards(AuthGuard)
@@ -30,6 +33,15 @@ class WhoController {
   @Get('who')
   who(@Req() req: { user: AuthedUser }) {
     return { orgId: req.user.orgId, userId: req.user.userId, role: req.user.role, slug: req.user.orgSlug };
+  }
+}
+
+@Controller('v1')
+@UseGuards(AuthGuard)
+class OrgScreensController {
+  @Get(['admin/who', 'attendance/who', 'meetings/who', 'me/who'])
+  who(@Req() req: { user: AuthedUser }) {
+    return { orgId: req.user.orgId, userId: req.user.userId, role: req.user.role, slug: req.user.orgSlug, platform: req.user.platform ?? false };
   }
 }
 
@@ -47,11 +59,16 @@ beforeAll(async () => {
   userB = (await owner.query("INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1,$2,$3,'Ann','member') RETURNING id", [orgB, sub, `${sub}@t.local`])).rows[0].id;
   // C exists but Ann is not in it.
   await provision(slugC, `mo-cy-${sfx}`, 'org_admin');
-  const verifier = async () => ({ sub, email: `${sub}@t.local`, name: 'Ann', orgSlug: slugA, role: 'org_admin' as const });
+  userBoss = (await provision(slugC, bossSub, 'member')).user;
+  process.env.PLATFORM_OWNER_SUBS = bossSub;
+  const verifier = async (t = 'x') =>
+    t === 'boss'
+      ? { sub: bossSub, email: `${bossSub}@t.local`, name: 'Boss', orgSlug: slugC, role: 'member' as const }
+      : { sub, email: `${sub}@t.local`, name: 'Ann', orgSlug: slugA, role: 'org_admin' as const };
   // As in production: the identity verifier (used whenever X-Org is sent) carries only a placeholder role.
-  const identityVerifier = async () => ({ ...(await verifier()), role: 'member' as const });
+  const identityVerifier = async (t = 'x') => ({ ...(await verifier(t)), role: 'member' as const });
   @Module({
-    controllers: [WhoController, OrgsController, UsableOrgsController],
+    controllers: [WhoController, OrgScreensController, OrgsController, UsableOrgsController],
     providers: [{ provide: POOL, useValue: pool }, { provide: VERIFIER, useValue: verifier }, { provide: IDENTITY_VERIFIER, useValue: identityVerifier }],
   })
   class M {}
@@ -61,6 +78,8 @@ beforeAll(async () => {
   close = () => app.close();
 });
 afterAll(async () => {
+  if (ownersBefore === undefined) delete process.env.PLATFORM_OWNER_SUBS;
+  else process.env.PLATFORM_OWNER_SUBS = ownersBefore;
   await close();
   await owner.query('DELETE FROM organizations WHERE slug IN ($1,$2,$3)', [slugA, slugB, slugC]);
   await pool.end();
@@ -134,5 +153,61 @@ describe('GET /v1/me/orgs', () => {
     const home = await list();
     expect(home.map((x) => [x.slug, x.role, x.active])).toEqual([[slugA, 'org_admin', true], [slugB, 'member', false]]);
     expect((await list(slugB)).map((x) => [x.slug, x.active])).toEqual([[slugA, false], [slugB, true]]);
+  });
+});
+
+describe('X-Manage-Org: the platform administrator in any organisation', () => {
+  const at = (path: string, slug: string, token: string, extra: Record<string, string> = {}) => fetch(`${base}/v1/${path}/who`, { headers: { Authorization: `Bearer ${token}`, 'X-Manage-Org': slug, ...extra } });
+
+  it("opens every organisation's administration and attendance with its administrator's rights, without becoming a member", async () => {
+    const people = async (org: string) => (await owner.query('SELECT count(*)::int AS n FROM users WHERE org_id = $1', [org])).rows[0].n as number;
+    const before = await people(orgB);
+    for (const path of ['admin', 'attendance']) {
+      expect(await (await at(path, slugB, 'boss')).json()).toEqual({ orgId: orgB, userId: userBoss, role: 'org_admin', slug: slugB, platform: true });
+      expect(await (await at(path, slugA, 'boss')).json()).toMatchObject({ orgId: orgA, role: 'org_admin' });
+    }
+    expect(await people(orgB)).toBe(before);
+    // A plain member of C at home, its administrator while managing it.
+    expect(await (await at('admin', slugC, 'boss')).json()).toMatchObject({ role: 'org_admin', slug: slugC });
+    // A suspended organisation can still be looked into.
+    await owner.query('UPDATE organizations SET suspended_at = now() WHERE id = $1', [orgB]);
+    try {
+      expect((await at('admin', slugB, 'boss')).status).toBe(200);
+    } finally {
+      await owner.query('UPDATE organizations SET suspended_at = NULL WHERE id = $1', [orgB]);
+    }
+  });
+
+  it("never the organisation's meetings or anybody's own settings", async () => {
+    for (const path of ['meetings', 'me']) expect((await at(path, slugB, 'boss')).status).toBe(403);
+  });
+
+  it('refuses everybody else, an administrator of another organisation and of the same one included', async () => {
+    for (const slug of [slugA, slugB, slugC]) {
+      const r = await at('admin', slug, 'x');
+      expect(r.status).toBe(403);
+      expect(await r.json()).toMatchObject({ message: 'platform administrator only' });
+    }
+    // Beside a header that would be allowed, too.
+    expect((await at('admin', slugC, 'x', { 'X-Org': slugA })).status).toBe(403);
+    expect((await fetch(`${base}/v1/admin/who`, { headers: { 'X-Manage-Org': slugB } })).status).toBe(401);
+  });
+
+  it('refuses an unknown or malformed organisation and a personal workspace', async () => {
+    for (const slug of [`nope-${sfx}`, '../x', '']) expect((await at('admin', slug, 'boss')).status).toBe(403);
+    await owner.query("UPDATE organizations SET kind = 'personal' WHERE id = $1", [orgB]);
+    try {
+      expect((await at('admin', slugB, 'boss')).status).toBe(403);
+    } finally {
+      await owner.query("UPDATE organizations SET kind = 'organization' WHERE id = $1", [orgB]);
+    }
+  });
+
+  it("is written once an hour to the organisation's own audit log, under a name its administrators understand", async () => {
+    const rows = (await owner.query("SELECT actor_id, target FROM audit_log WHERE org_id = $1 AND action = 'platform.org.open'", [orgB])).rows;
+    expect(rows).toEqual([{ actor_id: userBoss, target: slugB }]);
+    const bob = { orgId: orgB, orgSlug: slugB, userId: userB, sub, email: '', name: '', role: 'org_admin' as const };
+    const list = await new AuditService(pool, 'test-secret').list(bob, {});
+    expect(list.items.find((x) => x.action === 'platform.org.open')).toMatchObject({ actorEmail: PLATFORM_ACTOR });
   });
 });

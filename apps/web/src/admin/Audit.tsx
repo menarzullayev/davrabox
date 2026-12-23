@@ -177,7 +177,7 @@ export function Audit() {
             {state.items.map((r) => (
               <tr key={r.id}>
                 <td data-label={t(lang, 'admTime')}><time dateTime={r.at}>{formatTimestamp(r.at, lang)}</time></td>
-                <td data-label={t(lang, 'admActor')}>{r.actorEmail ?? (r.actorId ? <span className="code">{r.actorId}</span> : <span className="muted">{t(lang, 'admSystem')}</span>)}</td>
+                <td data-label={t(lang, 'admActor')}>{(r.actorEmail === 'platform administrator' ? t(lang, 'admActorPlatform') : r.actorEmail) ?? (r.actorId ? <span className="code">{r.actorId}</span> : <span className="muted">{t(lang, 'admSystem')}</span>)}</td>
                 <td data-label={t(lang, 'admAction')}>
                   {/* The plain-language name; the technical code stays in the tooltip and the export. */}
                   <span className={auditIsProblem(r.action) ? 'bad' : undefined} title={r.action}>{auditActionLabel(r.action, lang)}</span>

@@ -154,7 +154,7 @@ export class InvitationService {
       await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [actor.orgId, actor.userId, 'admin.invitation.create', row.id]);
       const org = await c.query('SELECT name FROM organizations');
       const me = await c.query('SELECT display_name FROM users WHERE id = $1', [actor.userId]);
-      return { item: toItem(row), orgName: (org.rows[0]?.name as string | undefined) ?? '', inviter: (me.rows[0]?.display_name as string | undefined) ?? '' };
+      return { item: toItem(row), orgName: (org.rows[0]?.name as string | undefined) ?? '', inviter: (me.rows[0]?.display_name as string | undefined) ?? (actor.platform ? actor.name : '') };
     });
 
     const link = `${this.linkBase(appUrl)}/join-org#${token}`;

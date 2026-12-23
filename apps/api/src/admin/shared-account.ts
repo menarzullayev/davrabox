@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { platformOwners } from '../platform/platform.service.js';
+import { platformOwners } from '../platform/owners.js';
 
 /**
  * The sign-in account is one for all organisations of a person. An administrator of one organisation must not get at the

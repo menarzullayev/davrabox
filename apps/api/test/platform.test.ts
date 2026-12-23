@@ -221,3 +221,25 @@ describe('platform console: organisations', () => {
     expect(audit).toEqual([`suspended:by:${OWNER_SUB}`, `resumed:by:${OWNER_SUB}`]);
   });
 });
+
+describe("platform console: every organisation's attendance today", () => {
+  it('one overview per active organisation, its own people only; nobody but the platform administrator', async () => {
+    const a = (await newOrg()).body;
+    const b = (await newOrg()).body;
+    const c = (await newOrg()).body;
+    for (const o of [a, b]) {
+      const u = (await owner.query("INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'member') RETURNING id", [o.id, `emp-${o.slug}`, `emp@${o.slug}.example`, `Worker ${o.slug}`])).rows[0].id;
+      const e = (await owner.query('INSERT INTO attendance_employees (org_id, user_id) VALUES ($1, $2) RETURNING id', [o.id, u])).rows[0].id;
+      if (o === a) await owner.query("INSERT INTO attendance_checkins (org_id, employee_id, kind, at, status) VALUES ($1, $2, 'in', now(), 'accepted')", [o.id, e]);
+    }
+    await call('PATCH', `/v1/platform/orgs/${c.id}`, { suspended: true });
+    const r = await call('GET', '/v1/platform/attendance/today');
+    expect(r.status).toBe(200);
+    const of = (o: Record<string, any>) => r.body.items.find((x: { slug: string }) => x.slug === o.slug);
+    expect(of(a)).toMatchObject({ name: a.name, totals: { present: 1 } });
+    expect(of(a).lists.present.map((p: { name: string }) => p.name)).toEqual([`Worker ${a.slug}`]);
+    expect(of(b)).toMatchObject({ totals: { present: 0 }, lists: { present: [] } });
+    expect(of(c)).toBeUndefined();
+    expect((await call('GET', '/v1/platform/attendance/today', undefined, 'someone')).status).toBe(403);
+  });
+});
