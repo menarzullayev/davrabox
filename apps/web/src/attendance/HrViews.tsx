@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, EmptyState, IconLayoutGrid, IconRefresh, Select, TextField, type Tone } from '../ui';
+import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, EmptyState, IconCheckCircle, IconLayoutGrid, IconRefresh, Select, TextField, type Tone } from '../ui';
 import { dateText, timeText } from '../ui/dates';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState } from './hrApi';
@@ -143,12 +143,14 @@ function DayRow({ d, lang }: { d: HistoryDay; lang: Lang }) {
   );
 }
 
+/** What is asked for: the corrected time, or the kind of leave and its days. */
+const requestText = (r: HrRequest, lang: Lang) => (r.type === 'correction' ? fill(t(lang, 'hrCorrectionOf'), { at: dateTime(r.from, lang) }) : `${r.absenceName ?? ''}, ${day(r.from, lang)} – ${day(r.to, lang)}`);
+
 function RequestLine({ r, lang, children }: { r: HrRequest; lang: Lang; children?: React.ReactNode }) {
-  const what = r.type === 'correction' ? fill(t(lang, 'hrCorrectionOf'), { at: dateTime(r.from, lang) }) : `${r.absenceName ?? ''}, ${day(r.from, lang)} – ${day(r.to, lang)}`;
   return (
     <li data-testid="hr-request">
       <strong>{r.employee.name}</strong><span className="dx-sr-only">: </span>
-      <span>{what} <Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge></span>
+      <span>{requestText(r, lang)} <Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge></span>
       {r.reason && <p className="muted">{r.reason}</p>}
       {r.note && <p className="muted">{r.note}</p>}
       {r.type === 'absence' && <RequestBalanceNote r={r} lang={lang} />}
@@ -265,28 +267,43 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   };
   const items = list.data?.items.filter((r) => r.canDecide) ?? [];
   return (
-    <section aria-labelledby="hr-appr" className="adm-stack hr-view">
-      <h3 id="hr-appr">{t(lang, 'hrApprovals')}</h3>
-      <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
-      <div role="status">
+    <Panel title={t(lang, 'hrApprovals')} icon={<IconCheckCircle size={20} />} count={items.length}>
+      {(list.data === null || list.failed) && <div className="board__body"><Loading lang={lang} failed={list.failed} ready={list.data !== null} /></div>}
+      <div role="status" className={msg ? 'board__body' : undefined}>
         {msg === 'ok' && <Alert tone="success">{t(lang, 'hrDecided')}</Alert>}
         {msg === 'failed' && <Alert tone="danger">{t(lang, 'hrDecideFailed')}</Alert>}
       </div>
-      {list.data && items.length === 0 && <EmptyState compact as="h4" title={t(lang, 'hrNoApprovals')} />}
+      {list.data && items.length === 0 && <EmptyState compact as="h3" title={t(lang, 'hrNoApprovals')} />}
       {items.length > 0 && (
-        <ul className="hr-list">
-          {items.map((r) => (
-            <RequestLine key={r.id} r={r} lang={lang}>
-              <TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
-              <ActionBar align="start">
-                <Button variant="secondary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
-                <Button variant="primary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
-              </ActionBar>
-            </RequestLine>
-          ))}
-        </ul>
+        <div className="hr-scroll">
+          <table className="data board-table">
+            <thead>
+              <tr>
+                <th scope="col">{t(lang, 'hrRecEmployee')}</th>
+                <th scope="col">{t(lang, 'hrColRequest')}</th>
+                <th scope="col">{t(lang, 'roSwapReason')}</th>
+                <th scope="col">{t(lang, 'hrNote')}</th>
+                <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r) => (
+                <tr key={r.id} data-testid="hr-request">
+                  <th scope="row">{r.employee.name}</th>
+                  <td className="board-wide"><span>{requestText(r, lang)}</span>{r.type === 'absence' && <RequestBalanceNote r={r} lang={lang} />}</td>
+                  <td data-label={r.reason ? t(lang, 'roSwapReason') : undefined}>{r.reason}</td>
+                  <td className="board-note"><TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} /></td>
+                  <td className="board-acts">
+                    <Button size="sm" variant="danger-ghost" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
+                    <Button size="sm" variant="primary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -351,10 +368,10 @@ export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient;
         <Button variant="secondary" size="sm" icon={<IconRefresh size={16} />} loading={refreshing} onClick={() => void refresh()}>{t(lang, 'hrRefresh')}</Button>
       </div>
       <Loading lang={lang} failed={today.failed} ready={v !== null} />
-      {v && <TodayNumbers c={v.totals} lang={lang} testId="hr-totals" />}
+      {v && !nobody && <TodayNumbers c={v.totals} lang={lang} testId="hr-totals" />}
       {nobody && (
         <div className="board">
-          <EmptyState title={t(lang, 'hrNoPeople')} description={onAddPeople ? t(lang, 'hrNoPeopleHint') : undefined} action={onAddPeople ? <Button variant="primary" onClick={onAddPeople}>{t(lang, 'hrAddPeople')}</Button> : undefined} />
+          <EmptyState compact title={t(lang, 'hrNoPeople')} description={onAddPeople ? t(lang, 'hrNoPeopleHint') : undefined} action={onAddPeople ? <Button variant="primary" onClick={onAddPeople}>{t(lang, 'hrAddPeople')}</Button> : undefined} />
         </div>
       )}
       {v && !nobody && (

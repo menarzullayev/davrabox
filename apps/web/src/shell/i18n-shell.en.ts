@@ -8,9 +8,7 @@ export const shellEn: Record<ShellKey, string> = {
   shGroupOrg: 'Organisation',
   shAccount: 'Account menu',
   shOrg: 'Organisation',
-  shOrgPick: 'Choose an organisation',
   shOrgAll: 'All organisations',
-  shOrgNote: 'You are the platform administrator: you can see and change the attendance, people and settings of the chosen organisation.',
   shMeetings: 'Meetings',
   shLibrary: 'Library',
   lbTabs: 'Library sections',
@@ -166,4 +164,5 @@ export const shellEn: Record<ShellKey, string> = {
   stTabMeeting: 'Meetings',
   stTabDevices: 'Devices',
   stTabLook: 'Appearance',
+  shPath: 'Where you are',
 };

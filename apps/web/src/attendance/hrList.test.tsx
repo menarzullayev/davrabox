@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { TeamBalancesView } from './BalancesViews';
 import type { HrClient } from './hrApi';
 import { RequestsView } from './HrViews';
-import { RosterSetup } from './RosterViews';
 
 afterEach(cleanup);
 
@@ -28,8 +26,6 @@ const stray = () => [...document.querySelectorAll('.hr-list > li')].flatMap((li)
 describe('list cards', () => {
   it.each([
     ['my requests', <RequestsView client={client} lang="en" />, 'hr-request'],
-    ['team balances', <TeamBalancesView client={client} lang="en" />, 'bal-team-row'],
-    ['shift patterns', <RosterSetup client={client} lang="en" />, 'shift-pattern'],
   ])('%s: a line does not start with a stray colon', async (_n, ui, testId) => {
     render(ui);
     await waitFor(() => expect(screen.getAllByTestId(testId).length).toBeGreaterThan(0));

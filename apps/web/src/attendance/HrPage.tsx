@@ -14,10 +14,12 @@ import { TeamBalancesView } from './BalancesViews';
 import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrViews';
 import { RecordsView } from './RecordsView';
 import { TimesheetView } from './TimesheetView';
-import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView } from './RosterViews';
+import { RosterSetup } from './ShiftSetup';
+import { MyRoster, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 
 // Employees, departments and the attendance settings are the administrator's screens: their own chunk, nobody else downloads it.
 const HrAdmin = lazy(() => import('../admin/HrAdmin').then((m) => ({ default: m.HrAdmin })));
+const SetupGuide = lazy(() => import('./SetupGuide').then((m) => ({ default: m.SetupGuide })));
 
 export type HrSection = 'checkin' | 'history' | 'requests' | 'schedule' | 'today' | 'team' | 'records' | 'timesheet' | 'roster' | 'people' | 'departments' | 'settings' | 'shifts';
 const ITEM: Record<HrSection, { label: Key; icon: IconComponent }> = {
@@ -147,10 +149,19 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
           </div>
         );
       case 'today':
-        return <TodayOverview client={hr} lang={lang} onAddPeople={access?.isAdmin ? () => go('people') : undefined} />;
+        return (
+          <div className="adm-stack">
+            {access?.isAdmin && (
+              <Suspense fallback={null}>
+                <SetupGuide lang={lang} client={adminClient} />
+              </Suspense>
+            )}
+            <TodayOverview client={hr} lang={lang} onAddPeople={access?.isAdmin ? () => go('people') : undefined} />
+          </div>
+        );
       case 'team':
         return (
-          <div className="adm-stack hr-boards">
+          <div className="adm-stack">
             <ApprovalsView client={hr} lang={lang} />
             <SwapApprovals client={hr} lang={lang} />
             <TeamBalancesView client={hr} lang={lang} />
@@ -199,7 +210,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
             </Select>
           </div>
           {/* The administrator's screens bring their own heading and buttons. */}
-          <h1 className={current === 'people' || current === 'departments' || current === 'settings' ? 'dx-sr-only' : 'sec-title hr-page__title'}>{t(lang, ITEM[current].label)}</h1>
+          <h1 className={current === 'people' || current === 'settings' ? 'dx-sr-only' : 'sec-title hr-page__title'}>{t(lang, ITEM[current].label)}</h1>
           {access.isEmployee && <Notices client={hr} lang={lang} />}
           <div key={current}>{panel(current)}</div>
         </>

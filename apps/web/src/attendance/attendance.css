@@ -9,7 +9,6 @@
   /* Request, swap, shift and balance lines: one card per line, the line's own actions below the text. */
   .hr-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
   .hr-list > li { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
-  .hr-list--grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
   .hr-list > li > :is(p, label, .dx-field) { margin: 0; }
   /* A note field in a card is as wide as the card allows (not the width of its empty value). */
   .hr-list > li > .dx-field { justify-self: stretch; max-inline-size: 28rem; }
@@ -123,7 +122,28 @@
   .board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--border); background: linear-gradient(90deg, var(--accent-soft), transparent); }
   .board__icon { display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem; border-radius: var(--radius-lg); background: var(--surface-1); color: var(--accent); }
   .board .board__title { flex: 1 1 auto; margin: 0; font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--weight-semibold); }
-  .board__tools { flex: 0 1 22rem; min-inline-size: min(100%, 14rem); }
+  .board__count { margin-inline-start: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+  .board__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+  .board__tools > .dx-field { flex: 0 1 auto; inline-size: 18rem; max-inline-size: 100%; }
+  .board__body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
+  .board__body > * { margin: 0; }
+  .board__body > [role='status']:empty { display: none; }
+  .board > .board__note { margin: 0; padding: var(--space-3) var(--space-4); font-size: var(--text-sm); }
+  /* A short form of a panel: the fields and their button on one line, everything on the fields' bottom line. */
+  .board-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+  .board-form > .dx-field { flex: 0 1 15rem; min-inline-size: min(100%, 9rem); }
+  @container board (max-width: 30rem) { .board-form > .dx-field { flex: 1 1 8rem; min-inline-size: 0; } }
+  .board-year { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+  /* A row's own buttons stand at its end, under the last heading. */
+  .board :is(td, th):is(.board-acts, .actions), .hr-page table.data:has(td.actions) thead th:last-child { text-align: end; }
+  .board td.board-acts { white-space: nowrap; }
+  .board td.board-acts > .dx-btn + .dx-btn { margin-inline-start: var(--space-2); }
+  .hr-page table.data td.actions { text-align: end; }
+  .hr-page table.data td.actions > * { vertical-align: middle; }
+  .board__body > .muted { margin: 0; font-size: var(--text-sm); }
+  .board-note .dx-field__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The administrator's tables inside a panel: the panel is their frame. */
+  .board > .table-wrap { margin: 0; border: 0; border-radius: 0; background: none; }
   .board__tools .dx-field__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .board__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4) 0; }
   /* The filters stay one line; on phones the line scrolls sideways. */
@@ -132,6 +152,7 @@
   .board__more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
   /* Positioned, so what is hidden for screen readers inside a wide table does not widen the page. */
   .board .hr-scroll { position: relative; }
+  .board > .table-wrap { position: relative; }
   .board > .hr-scroll:has(> table.data), .board .sa-orgs__in .hr-scroll:has(> table.data) { border: 0; border-radius: 0; background: none; }
   .board { container: board / inline-size; }
   .hr-anchor { scroll-margin-top: 5rem; }
@@ -158,6 +179,11 @@
 
   /* A narrow panel (phones, tablets): one card per row, the name on top, the facts as label and value. */
   @container board (max-width: 52rem) {
+    .board-table > tbody > tr > td.board-acts { justify-content: flex-end; }
+    .board-table > tbody > tr > td.board-acts > .dx-btn + .dx-btn { margin-inline-start: 0; }
+    .board-table > tbody > tr > .board-note > .dx-field { inline-size: 100%; }
+    .board-table > tbody > tr > td.board-wide { display: grid; justify-items: start; gap: var(--space-2); text-align: start; }
+    .board-table td:not(.board-note) > .dx-field { min-inline-size: 0; max-inline-size: 14rem; }
     .board-table, .board-table :is(tbody, tfoot) { display: grid; gap: var(--space-3); min-inline-size: 0; }
     .board-table { padding: var(--space-3); }
     .board-table > thead { position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); }
@@ -170,10 +196,6 @@
     .board-table > :is(tbody, tfoot) > tr > :is(.board-table__n, td:empty) { display: none; }
   }
 
-  /* Approvals: each kind of request in a panel of its own. */
-  @media (min-width: 1280px) { .hr-boards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .hr-boards > :last-child { grid-column: 1 / -1; } }
-  .hr-boards > section { align-content: start; padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); }
-  .hr-boards > section > h3 { margin: 0; font-size: var(--text-md); }
 }
 
 @layer dx {
@@ -182,18 +204,11 @@
   /* Rows of fields and a button: everything stands on the fields' bottom line, and the stack alone makes the gaps. */
   .hr-page .toolbar:has(> .dx-field) { align-items: flex-end; }
   .hr-page .adm-stack > :is(.toolbar, p, ul, .table-wrap) { margin-block: 0; }
-  .hr-page .att-absence__head { justify-self: stretch; }
-  .att-absence__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-  /* The leave rule of an absence type: the switch, its fields in even columns on one line, then the button. */
-  .att-rule { display: grid; gap: var(--space-3); justify-items: start; justify-self: stretch; }
-  .att-rule__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); align-items: end; justify-self: stretch; }
-  .att-rule__fields > .dx-check { min-block-size: 2.5rem; align-items: center; }
   /* A checkbox beside a field stands level with the field's box. */
   .hr-page .toolbar:has(> .dx-field) > .dx-check { min-block-size: 2.5rem; align-items: center; }
   .hr-page .hr-list .toolbar { margin: 0; }
   /* A picker in a row keeps room for a name, not only for "Choose…". */
   .hr-page .toolbar > .dx-field:has(.dx-select) { min-inline-size: min(100%, 16rem); }
-  .att-depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-4); }
   /* The organisation's working hours: one card above the list of schedules. */
   .att-org { display: grid; gap: var(--space-2); }
   .att-org > * { margin: 0; }
@@ -204,10 +219,14 @@
   /* On a wide screen the first day carries the column names; the others keep theirs for screen readers. */
   @media (min-width: 640px) { .att-day ~ .att-day .dx-field__label { position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
   @media (max-width: 639px) { .att-day { grid-template-columns: repeat(2, minmax(0, 1fr)); } .att-day > .dx-check { grid-column: 1 / -1; min-block-size: 0; } }
+  .att-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .att-chips > li { display: inline-flex; align-items: center; gap: var(--space-1); padding-inline-start: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-full); background: var(--surface-2); font-size: var(--text-sm); }
+  .att-inline { display: inline-flex; align-items: center; gap: var(--space-2); max-inline-size: 100%; }
+  .att-inline > .dx-field { inline-size: 14rem; min-inline-size: 0; }
+  .att-two td > .dx-field { max-inline-size: 22rem; }
+  .att-two thead th:first-child { inline-size: 30%; }
   .att-same { justify-self: start; }
   .att-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-  .att-manager { display: grid; gap: var(--space-3); }
-  .att-manager > * { margin: 0; }
 
   table.hr-plan { min-inline-size: 0; }
   /* Phones: a day of the history is two lines (date and state, then the times), not a table cut at the edge. */
@@ -224,7 +243,9 @@
 
 @layer dx {
   /* Check-in log: month and employee side by side where they fit; the photo opens in a dialog. */
-  .hr-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); max-inline-size: 44rem; }
+  .hr-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+  .hr-filters > .dx-field { flex: 0 1 15rem; min-inline-size: min(100%, 11rem); }
+  @media (max-width: 639px) { .hr-filters > .dx-field { flex: 1 1 8rem; min-inline-size: 0; } }
   .hr-recs__time { font-variant-numeric: tabular-nums; }
   @media (min-width: 640px) { .hr-recs__kind { white-space: nowrap; } }
   .hr-photo { display: grid; gap: var(--space-3); justify-items: center; margin: 0; }
@@ -239,7 +260,7 @@
     table.hr-recs th[scope='row'] { grid-area: name; overflow-wrap: anywhere; }
     table.hr-recs :is(.hr-recs__date, .hr-recs__time, .hr-recs__place) { color: var(--text-muted); font-size: var(--text-sm); }
     .hr-recs__date { grid-area: date; }
-    .hr-recs__time { grid-area: time; }
+    .hr-recs__time { grid-area: time; white-space: nowrap; }
     .hr-recs__kind { grid-area: kind; }
     .hr-recs__place { grid-area: place; text-align: end; }
     .hr-recs__photo { grid-area: photo; text-align: end; }

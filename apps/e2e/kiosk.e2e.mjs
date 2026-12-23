@@ -148,6 +148,7 @@ try {
   // 2. Kiosk and pairing.
   const kioskName = `E2E kiosk ${tag}`;
   await tab(admin.page, 'Kiosks');
+  await admin.page.getByTestId('att-kiosk-add').click();
   await admin.page.getByTestId('att-kiosk-name').fill(kioskName);
   await choose(admin.page, admin.page.getByTestId('att-kiosk-zone'), zoneId);
   await admin.page.getByTestId('att-kiosk-create').click();

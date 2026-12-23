@@ -4,7 +4,7 @@
 export const saUz = {
   saNav: 'Platforma',
   saTitle: 'Tashkilotlar',
-  saLead: 'Tashkilotlarni faqat siz ochasiz. Har biriga birinchi administrator beriladi; u xodimlarni qo‘shadi va davomatni yuritadi.',
+  saLead: 'Tashkilotni oching, administrator biriktiring. Nomini bossangiz, ichiga kirasiz.',
   saNew: 'Yangi tashkilot',
   saEmpty: 'Hali tashkilot yo‘q.',
   saLoading: 'Yuklanmoqda…',
@@ -45,10 +45,12 @@ export const saUz = {
   saDetailAdmins: 'Administratorlar',
   saDetailOwner: 'egasi',
   saDetailDisabled: 'bloklangan',
-  saDetailSlug: 'Ichki nomi',
   saRename: 'Nomni saqlash',
   saSuspend: 'To‘xtatish',
   saResume: 'Qayta yoqish',
   saSuspendAsk: '«{name}» to‘xtatilsinmi? A’zolar tizimga kira olmaydi, uchrashuv havolalari ishlamaydi. Ma’lumotlar saqlanadi.',
   saNotAllowed: 'Bu sahifa faqat platforma administratori uchun.',
+  saAddAdmin: 'Administrator qo‘shish',
+  saAdminAdded: 'Administrator qo‘shildi. Login va parolni unga xavfsiz yo‘l bilan yuboring.',
+  saNoAdmins: 'Administrator biriktirilmagan.',
 } as const;

@@ -42,6 +42,9 @@ export interface NewOrgInput {
   lang?: 'uz' | 'ru' | 'en';
 }
 
+/** An administrator for an organisation that already exists. */
+export type NewAdminInput = Omit<NewOrgInput, 'name'>;
+
 type Row = { id: string; slug: string; name: string; created_at: Date; suspended_at: Date | null; members: string | number; admins: string | number };
 const view = (r: Row): PlatformOrg => ({
   id: r.id,
@@ -152,6 +155,37 @@ export class PlatformService {
     }
     const r = await this.pool.query('SELECT id, slug, name, created_at, suspended_at, members, admins FROM platform_orgs() WHERE slug = $1', [slug]);
     return view(r.rows[0] as Row);
+  }
+
+  /** Attaches one more administrator to an organisation: a new account with a password they replace at first sign-in. */
+  async addAdmin(actorSub: string, id: string, input: NewAdminInput): Promise<PlatformOrgDetail> {
+    if (!this.identity) throw new PlatformError(503, 'identity_unavailable', 'the sign-in service is not configured');
+    const org = await this.detail(id);
+    const email = input.adminEmail.trim().toLowerCase();
+    const name = input.adminName.trim();
+    let kcId: string;
+    try {
+      kcId = (
+        await this.identity.createOrgAdmin({ email, name, orgSlug: org.slug, password: input.adminPassword, role: 'org_admin', temporary: true, ...(input.lang ? { locale: input.lang } : {}) })
+      ).id;
+    } catch (e) {
+      if (e instanceof IdentityAdminError && e.status === 409) throw new PlatformError(409, 'email_taken', 'an account with this email already exists');
+      if (e instanceof IdentityAdminError && e.status === 400) throw new PlatformError(422, 'identity_rejected', 'the email or password was rejected');
+      await this.identity.deleteOrgAdminByEmail(email, org.slug).catch(() => undefined);
+      throw new PlatformError(503, 'identity_unavailable', 'the sign-in service is not reachable, please try again');
+    }
+    try {
+      await withTenant(this.pool, id, async (c) => {
+        const u = await c.query(`INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'org_admin') RETURNING id`, [id, kcId, email, name]);
+        // An organisation without an owner gets its first administrator as the owner.
+        await c.query('UPDATE organizations SET owner_user_id = $1 WHERE id = $2 AND owner_user_id IS NULL', [u.rows[0].id, id]);
+        await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, NULL, $2, $3)', [id, 'platform.org.admin', `${email}:by:${actorSub}`.slice(0, 200)]);
+      });
+    } catch {
+      await this.identity.deleteUser(kcId).catch(() => undefined);
+      throw new PlatformError(503, 'create_failed', 'the administrator could not be added, please try again');
+    }
+    return this.detail(id);
   }
 
   /** Renames and/or suspends or resumes an organisation; the change is written to the organisation's own audit log. */

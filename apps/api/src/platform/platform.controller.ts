@@ -26,16 +26,20 @@ export class PlatformGuard implements CanActivate {
 
 const noControl = (s: string) => !/[\u0000-\u001f\u007f]/.test(s);
 
+const adminFields = {
+  adminName: z.string().trim().min(1).max(80).refine(noControl),
+  adminEmail: z.string().trim().max(254).pipe(z.email()),
+  adminPassword: z.string().min(12).max(128),
+  lang: z.enum(['uz', 'ru', 'en']).optional(),
+};
+const notTheLogin = (v: { adminPassword: string; adminEmail: string }) => v.adminPassword.toLowerCase() !== v.adminEmail.toLowerCase();
+
 export const createOrgSchema = z
-  .object({
-    name: z.string().trim().min(2).max(120).refine(noControl),
-    adminName: z.string().trim().min(1).max(80).refine(noControl),
-    adminEmail: z.string().trim().max(254).pipe(z.email()),
-    adminPassword: z.string().min(12).max(128),
-    lang: z.enum(['uz', 'ru', 'en']).optional(),
-  })
+  .object({ name: z.string().trim().min(2).max(120).refine(noControl), ...adminFields })
   .strict()
-  .refine((v) => v.adminPassword.toLowerCase() !== v.adminEmail.toLowerCase(), { path: ['adminPassword'] });
+  .refine(notTheLogin, { path: ['adminPassword'] });
+
+export const addAdminSchema = z.object(adminFields).strict().refine(notTheLogin, { path: ['adminPassword'] });
 
 export const updateOrgSchema = z
   .object({ name: z.string().trim().min(2).max(120).refine(noControl).optional(), suspended: z.boolean().optional() })
@@ -93,6 +97,17 @@ export class PlatformController {
     if (!parsed.success) invalid();
     if (weakPassword(parsed.data!.adminPassword)) invalid('weak_password', 'the password is too simple');
     return this.svc.create(req.user!.sub, parsed.data!).catch(fail);
+  }
+
+  @Post('orgs/:id/admins')
+  @UseGuards(PlatformGuard)
+  @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
+  async addAdmin(@Req() req: Req, @Param('id') id: string, @Body() body: unknown) {
+    const parsed = addAdminSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    if (weakPassword(parsed.data!.adminPassword)) invalid('weak_password', 'the password is too simple');
+    return this.svc.addAdmin(req.user!.sub, id, parsed.data!).catch(fail);
   }
 
   @Patch('orgs/:id')

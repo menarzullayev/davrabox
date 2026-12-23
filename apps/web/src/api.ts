@@ -353,6 +353,7 @@ export const api = {
   platformToday: (token: string) => call<PlatformToday>(token, '/v1/platform/attendance/today'),
   platformOrg: (token: string, id: string) => call<PlatformOrgDetail>(token, `/v1/platform/orgs/${enc(id)}`),
   platformCreateOrg: (token: string, body: NewPlatformOrg) => call<PlatformOrg>(token, '/v1/platform/orgs', { method: 'POST', body }),
+  platformAddAdmin: (token: string, id: string, body: Omit<NewPlatformOrg, 'name'>) => call<PlatformOrgDetail>(token, `/v1/platform/orgs/${enc(id)}/admins`, { method: 'POST', body }),
   platformUpdateOrg: (token: string, id: string, patch: { name?: string; suspended?: boolean }) => call<PlatformOrg>(token, `/v1/platform/orgs/${enc(id)}`, { method: 'PATCH', body: patch }),
   historyAdd: (token: string, code: string, body: HistoryInput) => call<{ id: string }>(token, `/v1/meetings/${enc(code)}/history`, { method: 'POST', body }),
   historyList: (token: string, code: string) => call<{ items: HistoryItem[] }>(token, `/v1/meetings/${enc(code)}/history`),

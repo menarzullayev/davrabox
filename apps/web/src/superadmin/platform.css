@@ -12,7 +12,9 @@
   .sa__facts dd { margin: 0; }
   .sa__rename { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
   .sa__rename > :first-child { flex: 1 1 16rem; }
-  .sa__admins { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
+  .sa__admins-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .sa__admins-head > .sa__sub { margin: 0; }
+  .sa__admins { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
   .sa__confirm { margin-block-start: var(--space-3); }
   .sa__admins li { overflow-wrap: anywhere; }
   .sa__admin-name { font-weight: var(--weight-medium); }

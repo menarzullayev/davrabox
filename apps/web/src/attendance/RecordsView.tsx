@@ -62,7 +62,7 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
           ))}
         </Select>
       </div>
-      {summary && (
+      {summary && summary.total > 0 && (
         <StatCards
           testId="hr-rec-summary"
           items={[
@@ -76,7 +76,7 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
       <Loading lang={lang} failed={failed} ready={page !== null} />
       {page && page.items.length === 0 && (
         <div className="board">
-          <EmptyState title={t(lang, 'hrRecEmpty')} description={t(lang, 'hrRecEmptyHint')} />
+          <EmptyState compact title={t(lang, 'hrRecEmpty')} description={t(lang, 'hrRecEmptyHint')} />
         </div>
       )}
       {page && page.items.length > 0 && (

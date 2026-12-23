@@ -37,7 +37,9 @@ export function platformErrorKey(e: unknown): Key {
   return 'saErrGeneric';
 }
 
-type Draft = { name: string; adminName: string; adminEmail: string; adminPassword: string };
+type AdminDraft = { adminName: string; adminEmail: string; adminPassword: string };
+type Draft = AdminDraft & { name: string };
+const NO_ADMIN: AdminDraft = { adminName: '', adminEmail: '', adminPassword: '' };
 type DraftErrors = Partial<Record<keyof Draft, Key>>;
 
 /** Checks the form the way the API does, so most mistakes are shown before anything is sent. */
@@ -48,6 +50,61 @@ export function validateDraft(d: Draft): DraftErrors {
   if (!EMAIL_RE.test(d.adminEmail.trim())) e.adminEmail = 'saErrEmail';
   if (d.adminPassword.length < 12 || d.adminPassword.toLowerCase() === d.adminEmail.trim().toLowerCase()) e.adminPassword = 'saErrPassword';
   return e;
+}
+
+/** Who an administrator is and how they sign in for the first time: the same fields for a new organisation and an existing one. */
+function AdminFields({ lang, value, errors, onChange }: { lang: Lang; value: AdminDraft; errors: DraftErrors; onChange: (p: Partial<AdminDraft>) => void }) {
+  const field = (k: keyof AdminDraft) => ({
+    value: value[k],
+    onChange: (e: { target: { value: string } }) => onChange({ [k]: e.target.value }),
+    error: errors[k] ? t(lang, errors[k]!) : undefined,
+  });
+  return (
+    <>
+      <TextField label={t(lang, 'saFormAdminName')} autoComplete="off" maxLength={80} data-testid="sa-admin-name" {...field('adminName')} />
+      <TextField label={t(lang, 'saFormLogin')} type="email" autoComplete="off" maxLength={254} data-testid="sa-admin-email" {...field('adminEmail')} />
+      <TextField
+        label={t(lang, 'saFormPassword')}
+        type="password"
+        autoComplete="new-password"
+        maxLength={128}
+        hint={t(lang, 'saFormPasswordHint')}
+        data-testid="sa-admin-password"
+        {...field('adminPassword')}
+      />
+    </>
+  );
+}
+
+/** One more administrator for an organisation that already exists. */
+function AddAdmin({ lang, id, getToken, onDone, onCancel }: { lang: Lang; id: string; getToken: () => Promise<string>; onDone: () => void; onCancel: () => void }) {
+  const [d, setD] = useState<AdminDraft>(NO_ADMIN);
+  const [errors, setErrors] = useState<DraftErrors>({});
+  const add = useMutation({
+    mutationFn: async () => api.platformAddAdmin(await getToken(), id, { adminName: d.adminName.trim(), adminEmail: d.adminEmail.trim(), adminPassword: d.adminPassword, lang }),
+    onSuccess: onDone,
+  });
+  return (
+    <form
+      noValidate
+      data-testid="sa-admin-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const { name: _name, ...found } = validateDraft({ ...d, name: '' });
+        setErrors(found);
+        if (!Object.keys(found).length) add.mutate();
+      }}
+    >
+      <Stack>
+        {add.isError ? <Alert tone="danger">{t(lang, platformErrorKey(add.error))}</Alert> : null}
+        <AdminFields lang={lang} value={d} errors={errors} onChange={(p) => setD({ ...d, ...p })} />
+        <ActionBar>
+          <Button variant="secondary" onClick={onCancel} disabled={add.isPending}>{t(lang, 'saCancel')}</Button>
+          <Button variant="primary" type="submit" loading={add.isPending} data-testid="sa-admin-save">{t(lang, 'saAddAdmin')}</Button>
+        </ActionBar>
+      </Stack>
+    </form>
+  );
 }
 
 export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
@@ -131,7 +188,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
 }
 
 function NewOrgDialog({ lang, open, onClose, getToken }: { lang: Lang; open: boolean; onClose: () => void; getToken: () => Promise<string> }) {
-  const empty: Draft = { name: '', adminName: '', adminEmail: '', adminPassword: '' };
+  const empty: Draft = { name: '', ...NO_ADMIN };
   const [d, setD] = useState<Draft>(empty);
   const [errors, setErrors] = useState<DraftErrors>({});
   const qc = useQueryClient();
@@ -158,12 +215,6 @@ function NewOrgDialog({ lang, open, onClose, getToken }: { lang: Lang; open: boo
     if (Object.keys(found).length) return;
     create.mutate({ name: d.name.trim(), adminName: d.adminName.trim(), adminEmail: d.adminEmail.trim(), adminPassword: d.adminPassword, lang });
   };
-  const field = (k: keyof Draft) => ({
-    value: d[k],
-    onChange: (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value }),
-    error: errors[k] ? t(lang, errors[k]!) : undefined,
-  });
-
   return (
     <Dialog
       open={open}
@@ -185,19 +236,9 @@ function NewOrgDialog({ lang, open, onClose, getToken }: { lang: Lang; open: boo
       <form id="sa-new-form" onSubmit={submit} noValidate>
         <Stack>
           {create.isError ? <Alert tone="danger">{t(lang, platformErrorKey(create.error))}</Alert> : null}
-          <TextField label={t(lang, 'saFormName')} autoComplete="organization" maxLength={120} data-testid="sa-name" {...field('name')} />
+          <TextField label={t(lang, 'saFormName')} autoComplete="organization" maxLength={120} data-testid="sa-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} error={errors.name ? t(lang, errors.name) : undefined} />
           <h3 className="sa__sub">{t(lang, 'saFormAdmin')}</h3>
-          <TextField label={t(lang, 'saFormAdminName')} autoComplete="off" maxLength={120} data-testid="sa-admin-name" {...field('adminName')} />
-          <TextField label={t(lang, 'saFormLogin')} type="email" autoComplete="off" maxLength={254} data-testid="sa-admin-email" {...field('adminEmail')} />
-          <TextField
-            label={t(lang, 'saFormPassword')}
-            type="password"
-            autoComplete="new-password"
-            maxLength={128}
-            hint={t(lang, 'saFormPasswordHint')}
-            data-testid="sa-admin-password"
-            {...field('adminPassword')}
-          />
+          <AdminFields lang={lang} value={d} errors={errors} onChange={(p) => setD({ ...d, ...p })} />
         </Stack>
       </form>
     </Dialog>
@@ -209,6 +250,8 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
   const detail = useQuery({ queryKey: ['platform', 'org', id], queryFn: async () => api.platformOrg(await getToken(), id), retry: false });
   const [name, setName] = useState('');
   const [asking, setAsking] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const toast = useToast();
   useEffect(() => {
     if (detail.data) setName(detail.data.name);
   }, [detail.data]);
@@ -231,10 +274,6 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
         <Stack data-testid="sa-detail">
           {update.isError ? <Alert tone="danger">{t(lang, platformErrorKey(update.error))}</Alert> : null}
           <dl className="sa__facts">
-            <dt>{t(lang, 'saDetailSlug')}</dt>
-            <dd>
-              <code>{o.slug}</code>
-            </dd>
             <dt>{t(lang, 'saColMembers')}</dt>
             <dd>{o.members}</dd>
             <dt>{t(lang, 'saColStatus')}</dt>
@@ -256,16 +295,35 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
               {t(lang, 'saRename')}
             </Button>
           </form>
-          <h3 className="sa__sub">{t(lang, 'saDetailAdmins')}</h3>
-          <ul className="sa__admins">
-            {o.adminList.map((a) => (
-              <li key={a.email}>
-                <span className="sa__admin-name">{a.name}</span> <span className="muted">{a.email}</span> {a.owner ? <Badge>{t(lang, 'saDetailOwner')}</Badge> : null}{' '}
-                {a.disabled ? <Badge tone="warning">{t(lang, 'saDetailDisabled')}</Badge> : null}
-              </li>
-            ))}
-          </ul>
-          {o.suspended ? (
+          <div className="sa__admins-head">
+            <h3 className="sa__sub">{t(lang, 'saDetailAdmins')}</h3>
+            {adding ? null : <Button size="sm" variant="secondary" icon={<IconPlus size={16} />} onClick={() => setAdding(true)} data-testid="sa-admin-add">{t(lang, 'saAddAdmin')}</Button>}
+          </div>
+          {o.adminList.length === 0 && !adding ? <p className="muted">{t(lang, 'saNoAdmins')}</p> : null}
+          {o.adminList.length > 0 ? (
+            <ul className="sa__admins">
+              {o.adminList.map((a) => (
+                <li key={a.email} data-testid="sa-admin">
+                  <span className="sa__admin-name">{a.name}</span> <span className="muted">{a.email}</span> {a.owner ? <Badge>{t(lang, 'saDetailOwner')}</Badge> : null}{' '}
+                  {a.disabled ? <Badge tone="warning">{t(lang, 'saDetailDisabled')}</Badge> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {adding ? (
+            <AddAdmin
+              lang={lang}
+              id={id}
+              getToken={getToken}
+              onCancel={() => setAdding(false)}
+              onDone={() => {
+                setAdding(false);
+                toast({ tone: 'success', title: t(lang, 'saAdminAdded') });
+                void qc.invalidateQueries({ queryKey: ['platform'] });
+              }}
+            />
+          ) : null}
+          {adding ? null : o.suspended ? (
             <ActionBar align="start">
               <Button variant="primary" onClick={() => update.mutate({ suspended: false })} loading={update.isPending} data-testid="sa-resume">
                 {t(lang, 'saResume')}

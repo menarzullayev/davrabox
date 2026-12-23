@@ -21,10 +21,7 @@
   @media (max-width: 479px) { table.ro-grid th[scope="row"] { max-inline-size: 8.5rem; } }
 
   /* Excel in and out: the hint first, then the file field and the download in one row (wrapping on phones). */
-  .ro-excel { display: grid; gap: var(--space-2); }
-  .ro-excel > p { margin: 0; }
   /* The download button stands level with the "choose a file" button, which has a label above and the file's name below. */
-  .ro-excel .dx-actions { align-items: center; }
   /* The state of the month stands level with the fields beside it. */
   .dx-actions > .dx-badge { align-self: end; margin-block-end: var(--space-2); }
 
@@ -32,4 +29,11 @@
   .ro-form { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); align-items: end; }
   .ro-form > .dx-actions { justify-content: flex-start; }
   .ro-form > :is(h4, .dx-actions, [role='status'], p) { grid-column: 1 / -1; margin: 0; }
+  .ro-pair { display: grid; gap: var(--space-4); }
+  @media (min-width: 1280px) { .ro-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ro-days { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+  /* The dialog of a shift type, a pattern or a holiday: the name on its own line, the rest in pairs. */
+  .ro-dialog { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .ro-dialog > :is(:first-child, .dx-alert, .ro-dialog__row) { grid-column: 1 / -1; }
+  .ro-dialog__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 }

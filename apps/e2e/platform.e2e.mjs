@@ -128,7 +128,8 @@ try {
   await owner.goto(BASE + '/hr/people');
   const seen = await owner.locator(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${emp.last}")`).waitFor({ timeout: 20000 }).then(() => true, () => false);
   check('and sees its employee', seen);
-  await owner.goto(BASE + '/platform');
+  await owner.getByTestId('org-bar-back').click();
+  await owner.waitForURL(/\/platform/, { timeout: 20000 });
   await owner.getByTestId('sa-totals').waitFor({ timeout: 20000 });
   check("the organisations table has the organisation's attendance today", /\d+%/.test(await text(row)), await text(row));
   const [mine] = await Promise.all([admin.waitForRequest((r) => r.url().includes('/api/v1/admin/users'), { timeout: 20000 }), admin.goto(BASE + '/hr/people')]);

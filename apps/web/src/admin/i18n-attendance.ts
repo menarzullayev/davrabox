@@ -1,7 +1,6 @@
 // Admin console "Attendance" section (employee attendance, HR). Spread into the main dictionaries at the end of ../i18n.ts;
 // key parity with English and Russian is enforced by the Record types and by i18n.test.ts.
 export const attUz = {
-  attLead: 'Xodimlar davomati: kim hisobga olinadi, ofis hududlari, ish jadvallari va yuz tekshiruvi sozlamalari.',
   attTabEmployees: 'Xodimlar',
   attTabZones: 'Hududlar',
   attTabSchedules: 'Ish vaqti',
@@ -59,7 +58,6 @@ export const attUz = {
   attSave: 'Saqlash',
   attSchedules: 'Ish jadvallari',
   attOrgHours: 'Tashkilotning ish vaqti',
-  attOrgHoursHint: 'O‘z jadvali yoki bo‘lim jadvali bo‘lmagan hamma xodimlar shu vaqt bo‘yicha ishlaydi. Kechikish shundan hisoblanadi.',
   attOrgHoursNone: 'Ish vaqti tanlanmagan: kechikish va kelmaganlar hisoblanmaydi.',
   attHoursEmpty: 'Ish vaqti hali belgilanmagan',
   attHoursEmptyHint: 'Ish kunlari va soatini kiriting, masalan 08:00–17:00. Kechikish shundan hisoblanadi.',
@@ -77,7 +75,6 @@ export const attUz = {
   attGrace: 'Kechikish ruxsati, daqiqa',
   attScheduleBad: 'Kamida bitta ish kunini belgilang; har kunda boshlanish tugashdan oldin bo‘lsin',
   attDeptSchedules: 'Bo‘limlarga jadval berish',
-  attDeptSchedulesHint: 'Xodimning o‘z jadvali bo‘lsa, u bo‘lim jadvalidan ustun turadi.',
   attDay1: 'Dushanba',
   attDay2: 'Seshanba',
   attDay3: 'Chorshanba',
@@ -127,4 +124,9 @@ export const attUz = {
   attMapSearchFail: 'Qidiruv ishlamadi. Birozdan keyin qayta urinib ko‘ring.',
   attRadiusSlider: 'Radius',
   attRadiusRange: '20 dan 5000 metrgacha',
+  attAdd: 'Qo‘shish',
+  attYes: 'Ha',
+  attNo: 'Yo‘q',
+  attNoLimit: 'Cheksiz',
+  attCoords: 'Koordinatalar',
 } as const;

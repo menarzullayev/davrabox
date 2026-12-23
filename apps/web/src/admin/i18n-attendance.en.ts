@@ -2,7 +2,6 @@
 import type { attUz } from './i18n-attendance';
 
 export const attEn: Record<keyof typeof attUz, string> = {
-  attLead: 'Employee attendance: who is tracked, office zones, work schedules and face check settings.',
   attTabEmployees: 'Employees',
   attTabZones: 'Zones',
   attTabSchedules: 'Working hours',
@@ -60,7 +59,6 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attSave: 'Save',
   attSchedules: 'Work schedules',
   attOrgHours: 'Working hours of the organisation',
-  attOrgHoursHint: 'Used for everyone without a schedule of their own or of their department. Lateness is counted from it.',
   attOrgHoursNone: 'No working hours chosen: lateness and absence are not counted.',
   attHoursEmpty: 'Working hours are not set yet',
   attHoursEmptyHint: 'Enter the working days and hours, for example 08:00–17:00. Lateness is counted from them.',
@@ -78,7 +76,6 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attGrace: 'Grace period, minutes',
   attScheduleBad: 'Tick at least one working day; on each day the start must be before the end',
   attDeptSchedules: 'Schedules of departments',
-  attDeptSchedulesHint: 'An employee’s own schedule overrides the department schedule.',
   attDay1: 'Monday',
   attDay2: 'Tuesday',
   attDay3: 'Wednesday',
@@ -128,4 +125,9 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attMapSearchFail: 'Search did not work. Try again in a moment.',
   attRadiusSlider: 'Radius',
   attRadiusRange: 'From 20 to 5000 metres',
+  attAdd: 'Add',
+  attYes: 'Yes',
+  attNo: 'No',
+  attNoLimit: 'No limit',
+  attCoords: 'Coordinates',
 };

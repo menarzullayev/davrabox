@@ -44,4 +44,7 @@ administrator, not a self-serve trial.
   "Platform" link; the API checks it on every console request.
 - A personal account cannot invite colleagues (one seat). A team that needs shared administration asks the platform
   administrator for an organisation.
+- Trial "organisations" people opened for themselves before migration 050, and never used as one (no employees, zones or
+  departments), became personal accounts in migration 057, so the platform console lists only real organisations.
+- The platform administrator attaches further administrators to an organisation with `POST /v1/platform/orgs/:id/admins`.
 - The trial machinery (`trial_ends_at`, the trial sweeper limits) stays for organisations that still have a trial licence.

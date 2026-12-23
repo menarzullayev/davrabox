@@ -4,7 +4,8 @@ import { setPicker } from '../ui/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HrClient, PlanDay, RosterGrid, Swap } from './hrApi';
 import { thisMonth } from './HrViews';
-import { MyRoster, RosterSetup, RosterView, SwapApprovals, SwapsView, weekendDate } from './RosterViews';
+import { MyRoster, RosterView, SwapApprovals, SwapsView, weekendDate } from './RosterViews';
+import { RosterSetup } from './ShiftSetup';
 
 afterEach(cleanup);
 
@@ -287,15 +288,17 @@ describe('setup', () => {
   it('saves the windows, lists and adds shift types and holidays', async () => {
     const c = client();
     mount(<RosterSetup client={c} lang="en" />);
-    fireEvent.change(await screen.findByLabelText('Check-in before the shift (min)'), { target: { value: '90' } });
+    fireEvent.change(await screen.findByLabelText('Before the shift (min)'), { target: { value: '90' } });
     await act(async () => fireEvent.click(screen.getByTestId('shift-settings-save')));
     await waitFor(() => expect(c.putShiftSettings).toHaveBeenCalledWith({ nightStart: '22:00', nightEnd: '06:00', checkinBeforeMin: 90, checkinAfterMin: 240 }));
     expect((await screen.findAllByTestId('shift-type'))[0]!.textContent).toContain('Day 8-20');
+    fireEvent.click(screen.getByTestId('shift-type-add'));
     fireEvent.change(screen.getByTestId('shift-type-name'), { target: { value: 'Night' } });
     await act(async () => fireEvent.click(screen.getByTestId('shift-type-save')));
     await waitFor(() => expect(c.createShiftType).toHaveBeenCalledWith({ name: 'Night', start: '08:00', end: '17:00', breakMinutes: 60, graceMinutes: 10 }));
-    expect((await screen.findAllByTestId('shift-pattern'))[0]!.textContent).toContain('2/2: Day 8-20, Day 8-20, Off, Off');
+    expect((await screen.findAllByTestId('shift-pattern'))[0]!.textContent).toContain('2/2Day 8-20Day 8-20OffOff');
     expect((await screen.findByTestId('holiday')).textContent).toContain('Independence Day');
+    fireEvent.click(screen.getByTestId('holiday-add'));
     setPicker(screen.getByTestId('holiday-date'), '2026-03-20');
     fireEvent.change(screen.getByTestId('holiday-name'), { target: { value: 'Hayit' } });
     await act(async () => fireEvent.click(screen.getByTestId('holiday-save')));
@@ -306,7 +309,7 @@ describe('setup', () => {
     const c = client({ deleteShiftType: vi.fn(async () => { throw new Error('409'); }) });
     mount(<RosterSetup client={c} lang="en" />);
     const li = (await screen.findAllByTestId('shift-type'))[0]!;
-    await act(async () => fireEvent.click(within(li).getByRole('button', { name: 'Delete' })));
+    await act(async () => fireEvent.click(within(li).getByRole('button', { name: /^Delete/ })));
     expect(c.deleteShiftType).not.toHaveBeenCalled(); // asked first
     await act(async () => fireEvent.click(await screen.findByTestId('confirm-delete')));
     expect(c.deleteShiftType).toHaveBeenCalledWith('t1');
@@ -317,57 +320,53 @@ describe('setup', () => {
     const c = client();
     mount(<RosterSetup client={c} lang="en" />);
     const pat = (await screen.findAllByTestId('shift-pattern'))[0]!;
-    fireEvent.click(within(pat).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(pat).getByRole('button', { name: /^Delete/ }));
     expect(await screen.findByText(/Delete “2\/2”\? This cannot be undone/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId('confirm-delete')).toBeNull();
     expect(c.deletePattern).not.toHaveBeenCalled();
-    fireEvent.click(within(await screen.findByTestId('holiday')).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(await screen.findByTestId('holiday')).getByRole('button', { name: /^Delete/ }));
     await act(async () => fireEvent.click(await screen.findByTestId('confirm-delete')));
     await waitFor(() => expect(c.deleteHoliday).toHaveBeenCalledWith('h1'));
   });
 
-  it('editing a shift type, pattern or holiday can be cancelled: the form goes back to adding a new one', async () => {
+  it('editing a shift type, pattern or holiday opens it in a dialog; Cancel changes nothing', async () => {
     const c = client();
     mount(<RosterSetup client={c} lang="en" />);
-    // No Cancel while adding.
     await screen.findAllByTestId('shift-type');
-    expect(screen.queryByTestId('shift-type-cancel')).toBeNull();
-    fireEvent.click(within((await screen.findAllByTestId('shift-type'))[0]!).getByRole('button', { name: 'Edit' }));
+    expect(screen.queryByTestId('shift-type-form')).toBeNull();
+    fireEvent.click(within((await screen.findAllByTestId('shift-type'))[0]!).getByRole('button', { name: /^Edit/ }));
     expect((screen.getByTestId('shift-type-name') as HTMLInputElement).value).toBe('Day 8-20');
     expect(screen.getByTestId('shift-type-save').textContent).toBe('Save');
     fireEvent.click(screen.getByTestId('shift-type-cancel'));
-    expect((screen.getByTestId('shift-type-name') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByTestId('shift-type-form')).toBeNull();
+    fireEvent.click(screen.getByTestId('shift-type-add'));
+    expect((screen.getByTestId('shift-type-name') as HTMLInputElement).value).toBe(''); // a new one starts empty
     expect(screen.getByTestId('shift-type-save').textContent).toBe('Add');
-    expect(screen.queryByTestId('shift-type-cancel')).toBeNull();
+    fireEvent.click(screen.getByTestId('shift-type-cancel'));
 
-    fireEvent.click(within((await screen.findAllByTestId('shift-pattern'))[0]!).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(within((await screen.findAllByTestId('shift-pattern'))[0]!).getByRole('button', { name: /^Edit/ }));
     expect((screen.getByTestId('shift-pattern-name') as HTMLInputElement).value).toBe('2/2');
     fireEvent.click(screen.getByTestId('shift-pattern-cancel'));
-    expect((screen.getByTestId('shift-pattern-name') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByTestId('shift-pattern-form')).toBeNull();
 
-    fireEvent.click(within(await screen.findByTestId('holiday')).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(within(await screen.findByTestId('holiday')).getByRole('button', { name: /^Edit/ }));
     expect((screen.getByTestId('holiday-name') as HTMLInputElement).value).toBe('Independence Day');
     fireEvent.click(screen.getByTestId('holiday-cancel'));
-    expect((screen.getByTestId('holiday-name') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByTestId('holiday-form')).toBeNull();
     expect(c.updateShiftType).not.toHaveBeenCalled();
     expect(c.updatePattern).not.toHaveBeenCalled();
     expect(c.updateHoliday).not.toHaveBeenCalled();
   });
 
-  it('the holiday year loads only once four digits are typed', async () => {
+  it('the holiday calendar goes a year back or forward', async () => {
     const c = client();
     mount(<RosterSetup client={c} lang="en" />);
     await screen.findByTestId('holiday');
-    const calls = (c.holidays as ReturnType<typeof vi.fn>).mock.calls.length;
-    const year = screen.getByTestId('holiday-year');
-    fireEvent.change(year, { target: { value: '2' } });
-    fireEvent.change(year, { target: { value: '20' } });
-    fireEvent.change(year, { target: { value: '202' } });
-    expect((c.holidays as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls);
-    fireEvent.change(year, { target: { value: '2027' } });
-    await waitFor(() => expect(c.holidays).toHaveBeenLastCalledWith(2027));
-    expect((c.holidays as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls + 1);
+    const year = Number(screen.getByTestId('holiday-year').textContent);
+    fireEvent.click(screen.getByTestId('holiday-next'));
+    await waitFor(() => expect(c.holidays).toHaveBeenLastCalledWith(year + 1));
+    expect(screen.getByTestId('holiday-year').textContent).toBe(String(year + 1));
   });
 });
 

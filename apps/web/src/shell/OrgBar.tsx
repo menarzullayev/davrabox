@@ -1,12 +1,13 @@
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 import { api } from '../api';
 import { isActiveOrgAdmin } from '../admin/helpers';
 import { freshToken } from '../auth';
 import { FRESH } from '../data/freshness';
 import { t, type Lang } from '../i18n';
-import { managedOrg, setManagedOrg } from '../platform/manage';
-import { ButtonLink, IconChevronLeft, Select } from '../ui';
+import { managedOrg } from '../platform/manage';
+import { IconChevronLeft } from '../ui';
+import { navigate, onLinkClick } from './nav';
 import { PLATFORM_PATH, PlatformOwner } from './platform-owner';
 
 const useOwnOrgs = () => useQuery({ queryKey: ['orgs'], queryFn: async () => (await api.orgs(await freshToken())).items, ...FRESH.quiet, retry: false });
@@ -17,50 +18,33 @@ function Name() {
   return name ? <span className="sh-orgname" data-testid="org-name">{name}</span> : null;
 }
 
-/** Whose HR and administration this is, under the panel's title. */
+/** Whose HR and administration this is, under the panel's title. The platform administrator reads it in the path above the page. */
 export function OrgName() {
-  return useContext(QueryClientContext) ? <Name /> : null;
+  const platform = useContext(PlatformOwner);
+  return useContext(QueryClientContext) && !platform ? <Name /> : null;
 }
 
 /**
- * The platform administrator chooses the organisation whose HR and administration are shown. Choosing reloads the page, so
- * nothing of the previous organisation stays on the screen or in a cache. "All organisations" is the platform's own overview.
+ * The platform administrator finds an organisation in the table of organisations and opens it there; inside it, the path says
+ * where they are and leads back (owner decision 2026-12-23: no picker on top). With no organisation open there is nothing to
+ * show here, so they are taken to the table.
  */
-function Picker({ lang }: { lang: Lang }) {
-  const own = useOwnOrgs().data;
-  const orgs = useQuery({ queryKey: ['platform', 'orgs'], queryFn: async () => (await api.platformOrgs(await freshToken())).items, retry: false }).data;
-  if (!orgs) return null;
-  const home = own?.find((o) => o.active && o.kind !== 'personal')?.slug ?? '';
-  const current = managedOrg()?.slug ?? (isActiveOrgAdmin(own) ? home : '');
+function Path({ lang }: { lang: Lang }) {
+  const own = useOwnOrgs();
+  const none = managedOrg() === null && !own.isPending && !isActiveOrgAdmin(own.data);
+  useEffect(() => {
+    if (none) navigate(PLATFORM_PATH, { replace: true });
+  }, [none]);
+  if (none) return null;
   return (
-    <div className="sh-orgbar" data-testid="org-bar">
-      <ButtonLink variant="secondary" href={PLATFORM_PATH} icon={<IconChevronLeft size={18} />}>
+    <nav className="sh-path" aria-label={t(lang, 'shPath')} data-testid="org-bar">
+      <a href={PLATFORM_PATH} onClick={(e) => onLinkClick(e, PLATFORM_PATH)} data-testid="org-bar-back">
+        <IconChevronLeft size={16} />
         {t(lang, 'saTitle')}
-      </ButtonLink>
-      <Select
-        label={t(lang, 'shOrg')}
-        value={current}
-        data-testid="org-bar-select"
-        onChange={(e) => {
-          const slug = e.target.value;
-          if (slug === '*') return location.assign(PLATFORM_PATH);
-          const o = orgs.find((x) => x.slug === slug);
-          if (!o || slug === current) return;
-          // Their own organisation, where they are an administrator, needs no special access.
-          setManagedOrg(slug === home && isActiveOrgAdmin(own) ? null : o);
-          location.reload();
-        }}
-      >
-        {current ? null : <option value="">{t(lang, 'shOrgPick')}</option>}
-        <option value="*">{t(lang, 'shOrgAll')}</option>
-        {orgs.map((o) => (
-          <option key={o.slug} value={o.slug}>
-            {o.name}
-          </option>
-        ))}
-      </Select>
-      <p className="muted">{t(lang, 'shOrgNote')}</p>
-    </div>
+      </a>
+      <span aria-hidden="true">/</span>
+      <Name />
+    </nav>
   );
 }
 
@@ -69,5 +53,5 @@ export function OrgBar({ lang }: { lang: Lang }) {
   const data = useContext(QueryClientContext);
   if (!data) return null;
   // Phones have no side panel, so the name stands above the page there.
-  return platform ? <Picker lang={lang} /> : <p className="sh-orgline"><Name /></p>;
+  return platform ? <Path lang={lang} /> : <p className="sh-orgline"><Name /></p>;
 }
