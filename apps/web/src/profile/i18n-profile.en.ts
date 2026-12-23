@@ -75,6 +75,7 @@ export const profileEn: Record<ProfileKey, string> = {
   pfLastSignIn: 'Set a password or a passkey first: this is your only way to sign in.',
   pfNoProviders: 'Sign-in with Google or Microsoft is not set up yet.',
   pfLoadFailed: 'Could not load this.',
+  pfAuthFailed: 'Could not reach the sign-in service. Please try again shortly.',
   pfSecurityOff: 'Security settings are not available on this server yet.',
   pfCalendar: 'Calendar',
   pfCalendarLead: 'Connect to add meetings to your own calendar. Calendar access is asked for only when you press this button.',

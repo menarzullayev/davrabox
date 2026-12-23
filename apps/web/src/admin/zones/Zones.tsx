@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '../../i18n';
 import { EmptyState, ActionBar, Button, TextField } from '../../ui';
 import type { AttZone } from '../client';
-import { ErrorBox, Modal, TableWrap, useAdmin } from '../ui';
+import { ErrorBox, Modal, TableWrap, useAdmin, useAskDelete } from '../ui';
 import { clampRadius, coordText, locate, RADIUS_MAX, RADIUS_MIN, radiusToSlider, readPoint, searchGate, searchPlaces, sliderToRadius, SLIDER_STEPS, type LocateResult, type Place, type Point } from './geo';
 import './zones.css';
 
@@ -197,6 +197,7 @@ export function Zones() {
   }, []);
   useEffect(() => void load(), [load]);
   const [editing, setEditing] = useState<AttZone | 'new' | null>(null);
+  const [ask, askDialog] = useAskDelete();
   const del = async (z: AttZone) => {
     try {
       await client.attendance.deleteZone(z.id);
@@ -243,7 +244,7 @@ export function Zones() {
                     <td data-label={t(lang, 'attRadius')}>{z.radiusM}</td>
                     <td className="actions">
                       <Button size="sm" onClick={() => setEditing(z)}>{t(lang, 'attEdit')}</Button>
-                      <Button size="sm" variant="danger-ghost" onClick={() => void del(z)} aria-label={`${t(lang, 'attDelete')}: ${z.name}`}>{t(lang, 'attDelete')}</Button>
+                      <Button size="sm" variant="danger-ghost" onClick={() => ask(z.name, () => del(z))} aria-label={`${t(lang, 'attDelete')}: ${z.name}`}>{t(lang, 'attDelete')}</Button>
                     </td>
                   </tr>
                 ))}
@@ -253,6 +254,7 @@ export function Zones() {
         </>
       )}
       {editing && <ZoneDialog zone={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
+      {askDialog}
     </div>
   );
 }

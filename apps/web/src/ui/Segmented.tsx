@@ -7,6 +7,8 @@ export interface SegmentedOption<T extends string> {
   ariaLabel?: string;
   title?: string;
   lang?: string;
+  /** How many the choice holds, shown after the label. */
+  count?: number;
 }
 
 /**
@@ -59,6 +61,8 @@ export function Segmented<T extends string>({
             onKeyDown={(e) => move(e, i)}
           >
             {o.label}
+            {o.count === undefined ? null : ' '}
+            {o.count === undefined ? null : <span className="dx-seg__n">{o.count}</span>}
           </button>
         );
       })}

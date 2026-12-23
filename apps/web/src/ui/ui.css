@@ -91,7 +91,7 @@
   .dx-btn[data-variant='danger']:is(:active, [data-demo='active']):not([aria-disabled='true']):not(:disabled) { background: var(--danger-hover); filter: brightness(0.92); }
 
   /* Starts a destructive action (row Delete, Revoke…): red text, no fill. The dialog it opens confirms with `danger`. */
-  .dx-btn[data-variant='danger-ghost'] { background: transparent; color: var(--danger-fg); border-color: color-mix(in srgb, var(--danger-fg) 45%, transparent); }
+  .dx-btn[data-variant='danger-ghost'] { background: transparent; color: var(--danger-fg); border-color: color-mix(in srgb, var(--danger-fg) 28%, transparent); }
   .dx-btn[data-variant='danger-ghost']:is(:hover, [data-demo='hover']):not([aria-disabled='true']):not(:disabled) { background: var(--danger-soft); border-color: var(--danger-fg); }
   .dx-btn[data-variant='danger-ghost']:is(:active, [data-demo='active']):not([aria-disabled='true']):not(:disabled) { background: var(--danger-soft); border-color: var(--danger-fg); filter: brightness(0.95); }
 
@@ -103,12 +103,12 @@
     box-shadow: inset 0 0 0 var(--border-w) var(--accent);
   }
 
-  /* Disabled: fainter AND flatter (no fill, dashed edge), so it never reads as enabled — opacity alone kept 4.9:1 text in dark. */
+  /* Disabled: fainter AND flatter (grey fill, no edge), so it never reads as enabled — opacity alone kept 4.9:1 text in dark. */
   .dx-btn:disabled,
   .dx-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; box-shadow: none; filter: saturate(0.4); }
-  .dx-btn:is([data-variant='secondary'], [data-variant='danger-ghost']):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { background: transparent; border-style: dashed; }
-  /* A filled button (primary, highlight, danger) that is disabled goes flat and dashed like the others: opacity .5 on its colour made the label almost invisible. */
-  .dx-btn:is([data-variant='primary'], [data-variant='highlight'], [data-variant='danger']):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { opacity: 1; filter: none; background: var(--surface-3); color: var(--text-muted); border: var(--border-w) dashed var(--border-strong); }
+  .dx-btn:is([data-variant='secondary'], [data-variant='danger-ghost']):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { background: color-mix(in srgb, var(--text) 8%, transparent); border-color: transparent; }
+  /* A filled button (primary, highlight, danger) that is disabled goes flat and grey like the others: opacity .5 on its colour made the label almost invisible. */
+  .dx-btn:is([data-variant='primary'], [data-variant='highlight'], [data-variant='danger']):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { opacity: 1; filter: none; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text-muted); border-color: transparent; }
   .dx-btn[aria-busy='true'] { filter: none; }
   .dx-btn[aria-busy='true'] { cursor: progress; opacity: 1; }
   .dx-btn__label { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -678,8 +678,10 @@
     /* Never below the touch target, never below the density's own control height (spacious is taller). */
     .dx-btn { --btn-h: max(var(--control-h), var(--target-coarse)); min-width: var(--target-coarse); }
     .dx-btn[data-size='lg'] { --btn-h: 52px; }
-    .dx-btn[data-size='sm'] { --btn-h: var(--target-coarse); }
-    .dx-btn--icon[data-size='sm'] { width: var(--target-coarse); }
+    /* A small button stays small to the eye; the area that takes the finger reaches 44px around it. */
+    .dx-btn[data-size='sm']:not(.dx-btn--icon) { --btn-h: 2.25rem; }
+    .dx-btn[data-size='sm']:not(.dx-btn--icon)::before { content: ''; position: absolute; inset: calc(var(--space-1) * -1.25) 0; }
+    .dx-btn--icon[data-size='sm'] { --btn-h: var(--target-coarse); width: var(--target-coarse); }
     .dx-input,
     .dx-select__control,
     .dx-tab { min-height: max(var(--control-h), var(--target-coarse)); }
@@ -744,10 +746,13 @@
   .dx-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-1); padding: var(--space-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: var(--surface-1); }
   .dx-seg[data-variant='pill'] { display: inline-flex; gap: calc(var(--space-1) / 2); padding: calc(var(--space-1) / 2); border-radius: var(--radius-pill); }
   .dx-seg__btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--target-coarse); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-semibold); cursor: pointer; }
-  .dx-seg[data-variant='pill'] .dx-seg__btn { min-width: var(--target-touch); min-height: var(--target-touch); padding: 0 var(--space-2); border-radius: var(--radius-pill); }
+  .dx-seg[data-variant='pill'] .dx-seg__btn { min-width: var(--control-h); min-height: calc(var(--control-h) - var(--space-1)); padding: 0 var(--space-3); border-radius: var(--radius-pill); }
+  @media (pointer: coarse) { .dx-seg[data-variant='pill'] .dx-seg__btn { min-width: var(--target-coarse); min-height: var(--target-coarse); } }
   .dx-seg__btn:hover { color: var(--text); }
   .dx-seg__btn[aria-checked='true'], .dx-seg__btn[aria-pressed='true'] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
-  .dx-seg[data-variant='pill'] .dx-seg__btn[aria-pressed='true'] { background: var(--accent); color: var(--text-on-accent); box-shadow: none; }
+  /* How many a filter or tab holds: a quiet number after its name. */
+  .dx-seg__n { min-width: 1.375rem; padding: 0 0.3125rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text-muted); font-size: var(--text-xs); line-height: 1.375rem; font-variant-numeric: tabular-nums; text-align: center; }
+  :is([aria-pressed='true'], [aria-checked='true']) > .dx-seg__n { background: var(--accent-soft); color: var(--accent); }
   .dx-seg__btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
   /* ---- Style hooks: variables a style may change (design tokens `look`), applied once here so no component knows about styles ---- */
@@ -769,7 +774,6 @@
     -webkit-backdrop-filter: blur(var(--blur));
     backdrop-filter: blur(var(--blur));
   }
-  .dx-btn[data-variant='primary'], .dx-btn[data-variant='secondary'] { background-image: var(--sheen); }
 }
 
 /* File chooser (ui/FileField.tsx): the native input is transparent over the house button, so focus and clicks stay native. */

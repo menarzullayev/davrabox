@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t, type Key, type Lang } from '../i18n';
-import { ActionBar, Alert, Badge, Button, Select } from '../ui';
+import { EmptyState, ActionBar, Alert, Badge, Button, Select } from '../ui';
 import { dateText } from '../ui/dates';
 import type { BalanceLine, BalanceType, HrClient, HrRequest, LedgerEntry, MyBalances, TeamBalances } from './hrApi';
 
@@ -124,11 +124,11 @@ export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lan
     <section aria-labelledby="bal-team" className="adm-stack" data-testid="bal-team">
       <h3 id="bal-team">{t(lang, 'balTeam')}</h3>
       {r.failed && <Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert>}
-      {r.data && types.length === 0 && <p className="muted">{t(lang, 'balNone')}</p>}
+      {r.data && types.length === 0 && <EmptyState compact as="h4" title={t(lang, 'balNone')} />}
       {r.data && types.length > 0 && current && (
         <>
           <TypePicker types={types} lang={lang} value={current.typeId} onChange={setTypeId} />
-          {r.data.items.length === 0 && <p className="muted">{t(lang, 'balNoTeam')}</p>}
+          {r.data.items.length === 0 && <EmptyState compact as="h4" title={t(lang, 'balNoTeam')} />}
           <ul className="hr-list hr-list--grid">
             {r.data.items.map((e) => {
               const l = e.balances.find((b) => b.typeId === current.typeId);

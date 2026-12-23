@@ -41,7 +41,19 @@ export class RecordsService {
         )
       ).rows as Row[];
       const employees = f.before ? [] : ((await c.query(`SELECT e.id, ${name} AS name FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id WHERE ${mine} ORDER BY lower(${name}), e.id`, scope)).rows as Row[]);
+      // The month's numbers for the same filter, once with the first page.
+      const sum = f.before
+        ? null
+        : ((
+            await c.query(
+              `SELECT count(*)::int AS total, count(*) FILTER (WHERE k.schedule_status = 'on_time')::int AS on_time, count(*) FILTER (WHERE k.schedule_status = 'late')::int AS late, count(*) FILTER (WHERE k.outside_zone)::int AS outside
+                 FROM attendance_checkins k JOIN attendance_employees e ON e.id = k.employee_id
+                WHERE ${mine} AND k.at >= $4 AND k.at < $5 AND k.kind = 'in' AND k.status <> 'rejected' AND ($6::uuid IS NULL OR k.employee_id = $6)`,
+              [...scope, from, to, f.employeeId ?? null],
+            )
+          ).rows[0] as Row);
       return {
+        summary: sum && { total: sum.total as number, onTime: sum.on_time as number, late: sum.late as number, outside: sum.outside as number },
         more: rows.length > RECORDS_PAGE,
         employees: employees.map((r) => ({ id: r.id as string, name: r.name as string })),
         items: rows.slice(0, RECORDS_PAGE).map((r) => ({

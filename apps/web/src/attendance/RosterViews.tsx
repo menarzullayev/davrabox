@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
-import { ActionBar, Alert, Badge, Button, ConfirmDialog, DateTimePicker, Dialog, FileField, IconDownload, Select, TextField, type Tone } from '../ui';
+import { EmptyState, ActionBar, Alert, Badge, Button, ConfirmDialog, DateTimePicker, Dialog, FileField, IconDownload, Select, TextField, type Tone } from '../ui';
 import type { HolidayKind, HrClient, ImportResult, PlanDay, RosterEmployee, ShiftAssignment, ShiftPattern, ShiftSettings, ShiftType, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import './roster.css';
@@ -450,7 +450,7 @@ export function SwapsView({ client, lang }: { client: HrClient; lang: Lang }) {
   return (
     <section aria-labelledby="ro-swaps" className="adm-stack" data-testid="swaps-view">
       <h3 id="ro-swaps">{t(lang, 'roSwaps')}</h3>
-      <form onSubmit={(e) => void submit(e)} className="form" aria-label={t(lang, 'roNewSwap')} data-testid="swap-form">
+      <form onSubmit={(e) => void submit(e)} className="form ro-form" aria-label={t(lang, 'roNewSwap')} data-testid="swap-form">
         <Select label={t(lang, 'roColleague')} required value={partner} onChange={(e) => setPartner(e.target.value)} data-testid="swap-partner">
           <option value="">–</option>
           {colleagues.data?.items.map((c) => (
@@ -515,7 +515,7 @@ export function SwapApprovals({ client, lang }: { client: HrClient; lang: Lang }
       <h3 id="ro-appr">{t(lang, 'roSwapApprovals')}</h3>
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
       <Msg lang={lang} ok={msg === 'ok'} failed={msg === 'failed'} okKey="hrDecided" failKey="hrDecideFailed" />
-      {list.data && items.length === 0 && <p className="muted">{t(lang, 'roNoSwapApprovals')}</p>}
+      {list.data && items.length === 0 && <EmptyState compact as="h4" title={t(lang, 'roNoSwapApprovals')} />}
       <ul className="hr-list">
         {items.map((s) => (
           <SwapLine key={s.id} s={s} lang={lang}>

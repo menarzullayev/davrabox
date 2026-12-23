@@ -83,6 +83,7 @@ const today: TodayView = {
     absent: [6, 7, 8].map((i) => person(i, -1)),
     remote: [person(9)],
     notArrived: [6, 7, 8].map((i) => person(i, -1)),
+    onAbsence: [person(14, -1)],
   },
 };
 const CODES = ['P', 'P', 'L', 'P', 'P', '-', '-', 'P', 'P', 'A', 'P', 'P', '-', '-', 'MEH', 'MEH', 'P', 'L', 'P', '-', '-'];
@@ -146,6 +147,7 @@ function fakeHr(empty: boolean, fail: boolean): HrClient {
     timesheet: async (m: string) => (empty ? { ...timesheet(m), rows: [] } : timesheet(m)),
     swaps: async () => list([{ id: 'w1', requester: { id: 'e1', name: NAMES[1] }, partner: { id: 'e2', name: NAMES[2] }, requesterDay: '2026-12-24', partnerDay: '2026-12-27', reason: 'Toʻy', state: 'pending_manager', note: null, createdAt: iso(20, 10), mine: false, incoming: false, canDecide: true }]),
     records: async () => ({
+      summary: empty ? { total: 0, onTime: 0, late: 0, outside: 0 } : { total: 412, onTime: 351, late: 61, outside: 18 },
       more: !empty,
       employees: NAMES.map((name, i) => ({ id: `e${i}`, name })),
       items: empty ? [] : Array.from({ length: 24 }, (_, i) => ({ id: `k${i}`, employeeId: `e${i % 10}`, name: NAMES[i % 10]!, at: iso(22 - Math.floor(i / 6), 8, 30 + i * 2), scheduleStatus: ['on_time', 'late', 'on_time', 'unscheduled'][i % 4]!, outsideZone: i % 7 === 3, zone: 'Bosh ofis', kiosk: i % 5 === 4 ? 'Qabulxona kioski' : null, distanceM: 12, hasPhoto: i % 6 !== 5 })),
@@ -186,7 +188,7 @@ function patchPlatformApi(empty: boolean, fail: boolean) {
   const a = api as unknown as Record<string, unknown>;
   const no = async () => Promise.reject(new Error('lab: offline'));
   a.platformOrgs = fail ? no : async () => ({ items: empty ? [] : ORGS });
-  a.platformToday = fail ? no : async () => ({ date: today.date, items: empty ? [] : ORGS.filter((o) => !o.suspended).map((o, i) => ({ slug: o.slug, name: o.name, totals: { ...counts, present: 31 - i * 9 }, lists: { ...today.lists, present: today.lists.present.slice(i * 3, i * 3 + 4) } })) });
+  a.platformToday = fail ? no : async () => ({ date: today.date, items: empty ? [] : ORGS.filter((o) => !o.suspended).map((o, i) => ({ slug: o.slug, name: o.name, totals: { ...counts, present: 31 - i * 9 }, departments: today.departments, lists: { ...today.lists, present: today.lists.present.slice(i * 3, i * 3 + 4), late: [], remote: [], absent: [], notArrived: [], onAbsence: [] } })) });
   a.platformOrg = fail ? no : async (_t: string, id: string): Promise<PlatformOrgDetail> => ({ ...ORGS.find((o) => o.id === id)!, adminList: [{ name: NAMES[0]!, email: 'alisher@namuna.uz', owner: true, disabled: false }, { name: NAMES[2]!, email: 'konstantin.belousov-kravchenko@example.test', owner: false, disabled: true }] });
   a.platformCreateOrg = async () => ORGS[0];
   a.platformUpdateOrg = async (_t: string, id: string) => ORGS.find((o) => o.id === id);

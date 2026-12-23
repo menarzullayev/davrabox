@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { createPortal } from 'react-dom';
 import { t, type Lang } from '../i18n';
 import { Button, IconButton } from './Button';
-import { IconCalendar, IconChevronLeft, IconChevronRight, IconError } from './icons';
+import { IconCalendar, IconChevronLeft, IconChevronRight, IconClock, IconError } from './icons';
 import { useBackLayer } from '../platform/back';
 import { Popover, useEscapeLayer } from './Popover';
 import { dateText, monthYearText, weekdayShort } from './dates';
@@ -374,7 +374,7 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
           </span>
         </button>
         <span className="dx-select__chevron">
-          <IconCalendar size={18} />
+          {mode === 'time' ? <IconClock size={18} /> : <IconCalendar size={18} />}
         </span>
       </span>
       {open && !narrow ? (

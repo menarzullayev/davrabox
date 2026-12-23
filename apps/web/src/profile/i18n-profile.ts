@@ -74,6 +74,7 @@ export const profileUz = {
   pfLastSignIn: 'Avval parol yoki passkey o‘rnating: bu kirishning yagona yo‘li.',
   pfNoProviders: 'Google yoki Microsoft orqali kirish hali sozlanmagan.',
   pfLoadFailed: 'Ma’lumotlarni yuklab bo‘lmadi.',
+  pfAuthFailed: 'Kirish xizmatiga ulanib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.',
   pfSecurityOff: 'Xavfsizlik sozlamalari bu serverda hozircha mavjud emas.',
   pfCalendar: 'Kalendar',
   pfCalendarLead: 'Uchrashuvlarni kalendaringizga qo‘shish uchun ulang. Kalendarga ruxsat faqat shu tugmani bosganingizda so‘raladi.',

@@ -5,7 +5,7 @@ import { Alert, Badge, EmptyState, LoadingState, Button, Checkbox, DateTimePicke
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
-import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
+import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin, useAskDelete } from './ui';
 import { dateText, weekdayShort } from '../ui/dates';
 import { Zones } from './zones/Zones';
 
@@ -195,6 +195,7 @@ function Thumb({ employeeId, photoId }: { employeeId: string; photoId: string })
 
 function Photos({ employee, onClose }: { employee: AttEmployee; onClose: () => void }) {
   const { client, lang, report } = useAdmin();
+  const [ask, askDialog] = useAskDelete();
   const a = client.attendance;
   const photos = useLoad(async () => (await a.listPhotos(employee.id)).items as AttPhoto[]);
   const [consent, setConsent] = useState(false);
@@ -236,7 +237,7 @@ function Photos({ employee, onClose }: { employee: AttEmployee; onClose: () => v
             <Thumb employeeId={employee.id} photoId={p.id} />
             <div className="muted">{tf(lang, 'attPhotoQuality', { q: p.quality.toFixed(2) })}</div>
             <div className="muted">{tf(lang, 'attPhotoConsent', { at: p.consentAt.slice(0, 10), version: p.consentVersion })}</div>
-            <Button size="sm" variant="danger-ghost" onClick={() => void remove(p)}>{t(lang, 'attPhotoDelete')}</Button>
+            <Button size="sm" variant="danger-ghost" onClick={() => ask(tf(lang, 'attPhotoOf', { name: employee.displayName }), () => remove(p))}>{t(lang, 'attPhotoDelete')}</Button>
           </li>
         ))}
       </ul>
@@ -249,6 +250,7 @@ function Photos({ employee, onClose }: { employee: AttEmployee; onClose: () => v
           <Button variant="primary" disabled={!consent} loading={busy} onClick={() => void upload()} data-testid="att-upload">{t(lang, 'attUpload')}</Button>
         </div>
       </div>
+      {askDialog}
     </Modal>
   );
 }
@@ -340,6 +342,7 @@ function ScheduleDialog({ schedule, first, onClose, onSaved }: { schedule: AttSc
 
 function Schedules() {
   const { client, lang, report } = useAdmin();
+  const [ask, askDialog] = useAskDelete();
   const a = client.attendance;
   const data = useLoad(async () => ({ ...(await a.listSchedules()), allDepartments: (await client.listDepartments()) as Department[] }));
   const [editing, setEditing] = useState<AttSchedule | 'new' | null>(null);
@@ -392,7 +395,7 @@ function Schedules() {
                   <td data-label={t(lang, 'attGrace')}>{s.graceMinutes}</td>
                   <td className="actions">
                     <Button size="sm" onClick={() => setEditing(s)}>{t(lang, 'attEdit')}</Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.deleteSchedule(s.id))} aria-label={`${t(lang, 'attDelete')}: ${s.name}`}>{t(lang, 'attDelete')}</Button>
+                    <Button size="sm" variant="danger-ghost" onClick={() => ask(s.name, () => act(() => a.deleteSchedule(s.id)))} aria-label={`${t(lang, 'attDelete')}: ${s.name}`}>{t(lang, 'attDelete')}</Button>
                   </td>
                 </tr>
               ))}
@@ -415,6 +418,7 @@ function Schedules() {
         </div>
       )}
       {editing && <ScheduleDialog schedule={editing === 'new' ? null : editing} first={d?.items.length === 0} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void data.load(); }} />}
+      {askDialog}
     </div>
   );
 }
@@ -424,6 +428,7 @@ function Schedules() {
 /** Who approves the requests of each department (the HR tab's manager role). */
 function Managers() {
   const { client, lang, report } = useAdmin();
+  const [ask, askDialog] = useAskDelete();
   const a = client.attendance;
   const data = useLoad(async () => {
     const [m, d, u] = await Promise.all([a.listManagers(), client.listDepartments(), client.listUsers({ limit: 100 })]);
@@ -455,7 +460,7 @@ function Managers() {
               {mine.map((m) => (
                 <li className="hr-head" key={m.userId}>
                   <span>{m.name}</span>
-                  <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.removeManager(dep.id, m.userId))} aria-label={`${t(lang, 'attDelete')}: ${m.name}`}>{t(lang, 'attDelete')}</Button>
+                  <Button size="sm" variant="danger-ghost" onClick={() => ask(m.name, () => act(() => a.removeManager(dep.id, m.userId)), tf(lang, 'attManagerAsk', { name: m.name, dept: dep.name }))} aria-label={`${t(lang, 'attDelete')}: ${m.name}`}>{t(lang, 'attDelete')}</Button>
                 </li>
               ))}
             </ul>
@@ -471,6 +476,7 @@ function Managers() {
           </section>
         );
       })}
+      {askDialog}
     </div>
   );
 }
@@ -583,6 +589,7 @@ function Kiosks() {
 
 function Absence() {
   const { client, lang, report } = useAdmin();
+  const [ask, askDialog] = useAskDelete();
   const a = client.attendance;
   const types = useLoad(async () => (await a.listAbsenceTypes()).items as AttAbsenceType[]);
   const [name, setName] = useState('');
@@ -619,7 +626,7 @@ function Absence() {
                 <strong>{x.name}</strong>
                 <span className="att-absence__acts">
                   <Checkbox label={t(lang, 'attPaid')} checked={x.paid} onChange={(e) => void act(() => a.updateAbsenceType(x.id, x.name, e.target.checked))} />
-                  <Button size="sm" variant="danger-ghost" onClick={() => void act(() => a.deleteAbsenceType(x.id))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
+                  <Button size="sm" variant="danger-ghost" onClick={() => ask(x.name, () => act(() => a.deleteAbsenceType(x.id)))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
                 </span>
               </div>
               <RuleEditor type={x} save={(rule) => act(() => a.updateAbsenceType(x.id, x.name, x.paid, rule))} />
@@ -627,6 +634,7 @@ function Absence() {
           ))}
         </ul>
       )}
+      {askDialog}
     </div>
   );
 }

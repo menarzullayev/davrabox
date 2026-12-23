@@ -532,7 +532,8 @@
   /* "To" on one short row; the attach buttons, the text and Send in one rounded field. */
   .dv-form__to .dx-field { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2); }
   .dv-form__to .dx-field__label { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
-  .dv-form__row { gap: var(--space-1); padding: var(--space-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-pill, 999rem); background: var(--surface-1); }
+  .dv-form__row { gap: var(--space-1); padding: var(--space-1); border: var(--border-w) solid var(--border); border-radius: 1rem; background: var(--surface-1); }
+  .dv-form__row > .dx-btn { flex: none; }
   .dv-form__row:focus-within { border-color: var(--focus-ring); }
   .dv-form .dv-form__row .dx-input,
   .dv-form .dv-form__row .dx-input:hover,

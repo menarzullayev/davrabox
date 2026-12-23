@@ -70,7 +70,7 @@ export interface PlatformOrg {
 /** Today's attendance of every active organisation. */
 export interface PlatformToday {
   date: string;
-  items: Array<{ slug: string; name: string } & Pick<TodayView, 'totals' | 'lists'>>;
+  items: Array<{ slug: string; name: string } & Pick<TodayView, 'totals' | 'departments' | 'lists'>>;
 }
 export interface PlatformOrgDetail extends PlatformOrg {
   adminList: Array<{ name: string; email: string; owner: boolean; disabled: boolean }>;

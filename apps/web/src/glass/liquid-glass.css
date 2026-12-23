@@ -73,34 +73,41 @@
 }
 
 /* ---- shapes: capsules, continuous corners --------------------------------------------------------------------- */
-:root[data-style='liquid-glass'] .dx-btn { border-radius: var(--radius-pill); }
+/* Buttons, fields, tabs and segments share one corner: a soft rectangle, not a capsule. Only what is round by nature stays
+   round: the account button, the launcher, the phone's tab bar and the call's controls. */
+:root[data-style='liquid-glass'] .dx-btn { border-radius: var(--lg-corner); --lg-corner: 0.75rem; }
+:root[data-style='liquid-glass'] .dx-btn[data-size='sm'] { --lg-corner: 0.5625rem; }
+:root[data-style='liquid-glass'] .dx-btn[data-size='lg'] { --lg-corner: 0.875rem; }
+:root[data-style='liquid-glass'] .dx-btn:is(.hm-account, .as-launch, .hm-tabbar__item) { border-radius: var(--radius-pill); }
 :root[data-style='liquid-glass'] .dx-btn[data-variant='secondary'] {
-  border-color: var(--border-strong); /* was transparent: 1.07:1 against the card in the light theme (device test 2026-12-02) */
-  background: var(--glass-sheen), var(--glass-clear);
-  box-shadow: var(--glass-rim);
+  border-color: color-mix(in srgb, var(--text) 22%, transparent);
+  background: var(--surface-1);
+  box-shadow: var(--lg-lift);
 }
+:root[data-style='liquid-glass'] { --lg-lift: 0 var(--border-w) calc(var(--border-w) * 2) color-mix(in srgb, var(--text) 10%, transparent); }
 /* A toggle that is on (the toolbar's .dv-ctl has its own look in lg-call.css). Same reading as ui.css: accent tint + ring. */
 :root[data-style='liquid-glass'] .dx-btn:is([data-variant='secondary'], [data-variant='ghost']):is([aria-pressed='true'], [data-active]):not(.dv-ctl) {
   border-color: var(--accent);
-  background: var(--glass-sheen), var(--accent-soft);
+  background: var(--accent-soft);
   color: var(--accent);
-  box-shadow: inset 0 0 0 var(--border-w) var(--accent), var(--glass-rim);
+  box-shadow: none;
 }
 /* Disabled reads flat here too: no glass fill or rim, dashed edge (ui.css does the same for the other styles). */
 :root[data-style='liquid-glass'] .dx-btn[data-variant='secondary']:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
-  background: transparent;
-  border-style: dashed;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border-color: transparent;
   box-shadow: none;
 }
 :root[data-style='liquid-glass'] .dx-btn[data-variant='primary'],
 :root[data-style='liquid-glass'] .dx-btn[data-variant='highlight'],
 :root[data-style='liquid-glass'] .dx-btn[data-variant='danger'] {
-  background-image: var(--glass-sheen);
-  box-shadow: var(--glass-rim), var(--shadow-1);
+  background-image: none; /* flat colour; the gloss and rim made it look like an old gel button */
+  box-shadow: var(--lg-lift);
 }
+:root[data-style='liquid-glass'] .dx-btn:is([data-variant='primary'], [data-variant='highlight'], [data-variant='danger']):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { box-shadow: none; }
 :root[data-style='liquid-glass'] :is(.dx-input, .dx-select__control) {
   border-color: transparent;
-  border-radius: var(--radius-pill); /* one shape with the capsule buttons next to it; text areas keep a corner below */
+  border-radius: 0.75rem; /* one shape with the buttons next to it */
   background: var(--surface-3);
   box-shadow: inset 0 0 0 var(--border-w) var(--border-strong);
 }
@@ -110,16 +117,15 @@
 /* The chat field sits inside a rounded row that shows the focus itself. */
 :root[data-style='liquid-glass'] .dv-form__row .dx-input,
 :root[data-style='liquid-glass'] .dv-form__row .dx-input:is(:hover, :focus-visible) { background: transparent; box-shadow: none; border-color: transparent; }
-:root[data-style='liquid-glass'] :is(.dx-seg, .dv-seg) { border-color: transparent; border-radius: var(--radius-pill); background: var(--surface-3); }
-:root[data-style='liquid-glass'] :is(.dx-seg__btn, .dv-seg__face) { border-radius: var(--radius-pill); }
+:root[data-style='liquid-glass'] :is(.dx-seg, .dv-seg) { border-color: transparent; border-radius: 0.875rem; background: var(--surface-3); }
+:root[data-style='liquid-glass'] :is(.dx-seg__btn, .dv-seg__face) { border-radius: 0.6875rem; }
 :root[data-style='liquid-glass'] .dx-seg__btn:is([aria-checked='true'], [aria-pressed='true']),
 :root[data-style='liquid-glass'] .dv-seg__input:checked + .dv-seg__face {
-  background: var(--glass-sheen), var(--surface-1);
+  background: var(--surface-1);
   color: var(--text);
   /* the ring makes the chosen segment readable without relying on fill: pill vs track was 1.21:1 (device test 2026-12-02) */
-  box-shadow: inset 0 0 0 var(--border-w) var(--border-strong), var(--glass-rim), var(--shadow-1);
+  box-shadow: inset 0 0 0 var(--border-w) color-mix(in srgb, var(--text) 30%, transparent), var(--lg-lift);
 }
-:root[data-style='liquid-glass'] .dx-seg[data-variant='pill'] .dx-seg__btn[aria-pressed='true'] { background: var(--accent); color: var(--text-on-accent); }
 :root[data-style='liquid-glass'] .dx-option,
 :root[data-style='liquid-glass'] .dx-menu__item { border-radius: var(--radius-sm); }
 :root[data-style='liquid-glass'] .dx-badge { box-shadow: var(--glass-rim); }
@@ -151,12 +157,13 @@
   gap: calc(var(--space-1) / 2);
   padding: calc(var(--space-1) / 2);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: 0.875rem;
   background: var(--surface-3);
 }
-:root[data-style='liquid-glass'] .dx-tab { border-radius: var(--radius-pill); }
+:root[data-style='liquid-glass'] .dx-tab { min-height: calc(var(--control-h) - var(--space-1)); border-radius: 0.75rem; }
+@media (pointer: coarse) { :root[data-style='liquid-glass'] .dx-tab { min-height: var(--target-coarse); } }
 :root[data-style='liquid-glass'] .dx-tab::after { display: none; }
-:root[data-style='liquid-glass'] .dx-tab[aria-selected='true'] { background: var(--glass-sheen), var(--surface-1); box-shadow: var(--glass-rim), var(--shadow-1); }
+:root[data-style='liquid-glass'] .dx-tab[aria-selected='true'] { background: var(--surface-1); box-shadow: inset 0 0 0 var(--border-w) color-mix(in srgb, var(--text) 12%, transparent), var(--lg-lift); }
 
 /* Large titles (iOS navigation style). */
 :root[data-style='liquid-glass'] :is(h1:not(.pg-title), .hm-greeting, .si__statement, .ln-hero__title, .dx-t-h1, .dx-t-display) { letter-spacing: -0.03em; font-weight: var(--weight-bold); }
@@ -204,7 +211,7 @@
 :root[data-style='liquid-glass'] .hm-row__dot { background: var(--surface-1); }
 :root[data-style='liquid-glass'] .hm-empty { border: 0; }
 :root[data-style='liquid-glass'] :is(.adm, .ln-page) { background: transparent; }
-:root[data-style='liquid-glass'] .adm-nav button { border-radius: var(--radius-pill); }
+:root[data-style='liquid-glass'] .adm-nav button { border-radius: 0.75rem; }
 :root[data-style='liquid-glass'] .adm-nav button[aria-current='page'],
 :root[data-style='liquid-glass'] .adm-nav button[aria-selected='true'],
 :root[data-style='liquid-glass'] .adm-nav .dx-btn[data-variant][data-active]:not(.dv-ctl) { background: var(--accent-soft); border-color: transparent; box-shadow: none; color: var(--accent); }
@@ -219,7 +226,7 @@
       color var(--dur-1) var(--ease-standard),
       box-shadow var(--dur-2) var(--ease-standard);
   }
-  :root[data-style='liquid-glass'] :is(.dx-btn, .dv-ctl):active:not(:disabled):not([aria-disabled='true']) { transform: scale(0.94); }
+  :root[data-style='liquid-glass'] :is(.dx-btn, .dv-ctl):active:not(:disabled):not([aria-disabled='true']) { transform: scale(0.97); }
   /* Menus and popovers grow out of the control that opened them (morph); dialogs and sheets spring in.
      Fill `backwards`, never `both`: a filled end state keeps an identity transform matrix (not `none`) on the box, which
      makes the dialog the reference box of the position:fixed dropdowns portaled into it. */

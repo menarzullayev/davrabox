@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '../i18n';
-import { ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, IconImage, LoadingState, Select } from '../ui';
+import { ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, EmptyState, IconImage, LoadingState, Select } from '../ui';
 import { STATUS } from './CheckInPanel';
 import type { CheckinRecord, HrClient, RecordsPage } from './hrApi';
-import { day, Loading, thisMonth, time } from './HrViews';
+import { day, fill, Loading, thisMonth, time } from './HrViews';
+import { share, StatCards } from './Board';
 import './attendance.css';
 
 /** The check-in log: every arrival of the people this person looks after, with the photo taken at that moment. */
@@ -12,6 +13,8 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
   const [employeeId, setEmployeeId] = useState('');
   const [page, setPage] = useState<RecordsPage | null>(null);
   const [people, setPeople] = useState<RecordsPage['employees']>([]);
+  const [summary, setSummary] = useState<RecordsPage['summary']>(null);
+  const part = (n: number) => fill(t(lang, 'hrPartOfAll'), { p: share(n, summary?.total ?? 0) });
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<CheckinRecord | null>(null);
@@ -25,7 +28,10 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
       try {
         const r = await client.records({ month, employeeId: employeeId || undefined, before });
         if (n !== seq.current) return;
-        if (!before) setPeople(r.employees);
+        if (!before) {
+          setPeople(r.employees);
+          setSummary(r.summary);
+        }
         setPage((p) => (before && p ? { ...r, items: [...p.items, ...r.items] } : r));
       } catch {
         if (n === seq.current) setFailed(true);
@@ -56,8 +62,23 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
           ))}
         </Select>
       </div>
+      {summary && (
+        <StatCards
+          testId="hr-rec-summary"
+          items={[
+            { label: t(lang, 'hrRecTotal'), value: summary.total, sub: t(lang, 'hrRecTotalSub'), tone: 'accent' },
+            { label: t(lang, 'hrRecOnTime'), value: summary.onTime, sub: part(summary.onTime), tone: 'success' },
+            { label: t(lang, 'hrLate'), value: summary.late, sub: part(summary.late), tone: 'warning' },
+            { label: t(lang, 'hrRemote'), value: summary.outside, sub: part(summary.outside), tone: 'neutral' },
+          ]}
+        />
+      )}
       <Loading lang={lang} failed={failed} ready={page !== null} />
-      {page && page.items.length === 0 && <p className="muted">{t(lang, 'hrRecEmpty')}</p>}
+      {page && page.items.length === 0 && (
+        <div className="board">
+          <EmptyState title={t(lang, 'hrRecEmpty')} description={t(lang, 'hrRecEmptyHint')} />
+        </div>
+      )}
       {page && page.items.length > 0 && (
         <div className="hr-scroll">
           <table className="data hr-recs">

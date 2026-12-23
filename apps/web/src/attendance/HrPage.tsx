@@ -150,7 +150,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
         return <TodayOverview client={hr} lang={lang} onAddPeople={access?.isAdmin ? () => go('people') : undefined} />;
       case 'team':
         return (
-          <div className="adm-stack">
+          <div className="adm-stack hr-boards">
             <ApprovalsView client={hr} lang={lang} />
             <SwapApprovals client={hr} lang={lang} />
             <TeamBalancesView client={hr} lang={lang} />

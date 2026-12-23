@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, EmptyState, Select, TextField, type Tone } from '../ui';
+import { LoadingState, ActionBar, Alert, Badge, Button, DateTimePicker, EmptyState, IconLayoutGrid, IconRefresh, Select, TextField, type Tone } from '../ui';
 import { dateText, timeText } from '../ui/dates';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
-import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState, TodayView } from './hrApi';
-import { TodayPeople } from './TodayPeople';
+import type { Counts, DayState, HistoryDay, HrClient, HrRequest, RequestState } from './hrApi';
+import { DepartmentTable, Panel, share, StatCards, todayStats } from './Board';
+import { rowsOf, TodayPeople } from './TodayPeople';
 import './attendance.css';
 
 // The attendance time zone of the server (one place there too: schedule.ts); days are grouped by it.
@@ -225,7 +226,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
       </div>
       <h3>{t(lang, 'hrMyRequests')}</h3>
       <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
-      {list.data && mine.length === 0 && <p className="muted">{t(lang, 'hrNoRequests')}</p>}
+      {list.data && mine.length === 0 && <EmptyState compact as="h4" title={t(lang, 'hrNoRequests')} />}
       {mine.length > 0 && (
         <ul className="hr-list">
           {mine.map((r) => (
@@ -271,7 +272,7 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
         {msg === 'ok' && <Alert tone="success">{t(lang, 'hrDecided')}</Alert>}
         {msg === 'failed' && <Alert tone="danger">{t(lang, 'hrDecideFailed')}</Alert>}
       </div>
-      {list.data && items.length === 0 && <p className="muted">{t(lang, 'hrNoApprovals')}</p>}
+      {list.data && items.length === 0 && <EmptyState compact as="h4" title={t(lang, 'hrNoApprovals')} />}
       {items.length > 0 && (
         <ul className="hr-list">
           {items.map((r) => (
@@ -289,65 +290,81 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   );
 }
 
-export const COUNTS: Array<[keyof Counts, Key]> = [['expected', 'hrExpected'], ['present', 'hrPresent'], ['late', 'hrLate'], ['absent', 'hrAbsent'], ['onAbsence', 'hrOnAbsence'], ['remote', 'hrRemote']];
-
-/** How many of today's expected people have checked in: a ring with the share, and the numbers as text. */
-export function ArrivedRing({ arrived, expected, lang }: { arrived: number; expected: number; lang: Lang }) {
-  // People without a schedule may check in too, so the share is capped.
-  const share = expected > 0 ? Math.min(100, Math.round((arrived / expected) * 100)) : 0;
+/** Today's arrivals as a ring: on time, late, and missing; the share and the numbers as text. */
+function ArrivedRing({ c, lang }: { c: Counts; lang: Lang }) {
+  // People without a schedule may check in too, so the parts are of whichever is larger.
+  const whole = Math.max(c.expected, c.present + c.absent, 1);
+  let at = 0;
+  const parts = ([['success', c.present - c.late], ['warning', c.late], ['danger', c.absent]] as const).map(([tone, n]) => {
+    const p = { tone, start: at, len: (n / whole) * 100 };
+    at += p.len;
+    return p;
+  });
   return (
     <div className="hr-ring" data-testid="hr-ring">
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle className="hr-ring__track" cx="60" cy="60" r="50" />
-        {share > 0 ? <circle className="hr-ring__value" cx="60" cy="60" r="50" pathLength="100" strokeDasharray={`${share} 100`} transform="rotate(-90 60 60)" /> : null}
+        {parts.map((p) => (p.len > 0 ? <circle key={p.tone} className="hr-ring__value" data-tone={p.tone} cx="60" cy="60" r="50" pathLength="100" strokeDasharray={`${p.len} 100`} strokeDashoffset={-p.start} transform="rotate(-90 60 60)" /> : null))}
       </svg>
       <p className="hr-ring__text">
-        <strong>{share}%</strong>
+        <strong>{share(c.present, c.expected)}%</strong>
         <span>{t(lang, 'hrArrived')}</span>
-        <span className="muted">{fill(t(lang, 'hrArrivedOf'), { n: arrived, m: expected })}</span>
+        <span className="muted">{fill(t(lang, 'hrArrivedOf'), { n: c.present, m: c.expected })}</span>
       </p>
     </div>
   );
 }
 
-/** Today's counts and lists for the departments the person may see. */
+/** The ring and the number cards of a day. */
+export function TodayNumbers({ c, lang, testId }: { c: Counts; lang: Lang; testId?: string }) {
+  return (
+    <div className="hr-today">
+      <ArrivedRing c={c} lang={lang} />
+      <StatCards items={todayStats(c, lang)} testId={testId} />
+    </div>
+  );
+}
+
+/** Today's counts, the departments and the people, for what the person may see. */
 export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient; lang: Lang; onAddPeople?: () => void }) {
   const today = useLoad(() => client.today(), [client]);
+  const [dep, setDep] = useState<{ id: string | null; name: string } | null>(null);
+  const people = useRef<HTMLDivElement>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await today.load();
+    setRefreshing(false);
+  };
   const v = today.data;
+  const rows = useMemo(() => (v ? rowsOf(v.lists) : []), [v]);
   // Nobody to expect or count: say what to do instead of a page of zeros.
   const nobody = v !== null && v.departments.length === 0;
+  const pick = (id: string | null) => {
+    setDep({ id, name: v?.departments.find((d) => d.departmentId === id)?.name ?? t(lang, 'hrNoDepartment') });
+    people.current?.scrollIntoView?.({ block: 'start' });
+  };
   return (
     <section aria-labelledby="hr-today" className="adm-stack hr-view">
       <div className="hr-head">
         <h2 id="hr-today">{t(lang, 'hrToday')}{v ? `, ${day(v.date, lang)}` : ''}</h2>
-        <Button variant="secondary" size="sm" onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
+        <Button variant="secondary" size="sm" icon={<IconRefresh size={16} />} loading={refreshing} onClick={() => void refresh()}>{t(lang, 'hrRefresh')}</Button>
       </div>
       <Loading lang={lang} failed={today.failed} ready={v !== null} />
-      {nobody && <EmptyState title={t(lang, 'hrNoPeople')} description={onAddPeople ? t(lang, 'hrNoPeopleHint') : undefined} action={onAddPeople ? <Button variant="primary" onClick={onAddPeople}>{t(lang, 'hrAddPeople')}</Button> : undefined} />}
+      {v && <TodayNumbers c={v.totals} lang={lang} testId="hr-totals" />}
+      {nobody && (
+        <div className="board">
+          <EmptyState title={t(lang, 'hrNoPeople')} description={onAddPeople ? t(lang, 'hrNoPeopleHint') : undefined} action={onAddPeople ? <Button variant="primary" onClick={onAddPeople}>{t(lang, 'hrAddPeople')}</Button> : undefined} />
+        </div>
+      )}
       {v && !nobody && (
         <>
-          <div className="hr-today">
-            <ArrivedRing arrived={v.totals.present} expected={v.totals.expected} lang={lang} />
-            <dl className="hr-stats" data-testid="hr-totals">
-              {/* The number expected stands in the ring already. */}
-              {COUNTS.filter(([k]) => k !== 'expected').map(([k, label]) => (
-                <div key={k}>
-                  <dt>{t(lang, label)}</dt>
-                  <dd>{v.totals[k]}</dd>
-                </div>
-              ))}
-            </dl>
+          <Panel title={t(lang, 'hrByDepartment')} icon={<IconLayoutGrid size={20} />}>
+            <DepartmentTable rows={v.departments} totals={v.totals} lang={lang} onPick={pick} />
+          </Panel>
+          <div ref={people} className="hr-anchor">
+            <TodayPeople rows={rows} lang={lang} department={dep} onClearDepartment={() => setDep(null)} />
           </div>
-          <TodayPeople v={v} lang={lang} />
-          <h4>{t(lang, 'hrByDepartment')}</h4>
-          <ul className="hr-list">
-            {v.departments.map((d) => (
-              <li key={d.departmentId ?? 'none'}>
-                <strong>{d.name ?? t(lang, 'hrNoDepartment')}</strong><span className="dx-sr-only">: </span>
-                <span>{COUNTS.map(([k, label]) => `${t(lang, label)} ${d[k]}`).join(', ')}</span>
-              </li>
-            ))}
-          </ul>
         </>
       )}
     </section>

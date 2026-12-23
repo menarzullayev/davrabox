@@ -10,9 +10,11 @@ import { fmt } from '../admin/helpers';
 import { dateText } from '../ui/dates';
 import { setManagedOrg } from '../platform/manage';
 import { hrPath } from '../routes';
-import { AllToday } from './AllToday';
+import { TodayNumbers } from '../attendance/HrViews';
+import { AllPeople } from './AllToday';
+import { OrgsTable, sumCounts } from './OrgsTable';
 import './platform.css';
-import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Stack, Tabs, TextField, useToast } from '../ui';
+import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Stack, Tabs, TextField, useToast, IconPlus, IconRefresh } from '../ui';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORGS_KEY = ['platform', 'orgs'] as const;
@@ -52,13 +54,12 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: async () => (await api.platformOrgs(await getToken())).items, retry: false });
+  const today = useQuery({ queryKey: ['platform', 'today'], queryFn: async () => api.platformToday(await getToken()), retry: false, enabled: orgs.isSuccess && orgs.data.length > 0 });
   const [tab, setTab] = useState(() => (location.hash === '#today' ? 'today' : 'orgs'));
   const manage = (o: { slug: string; name: string }) => {
     setManagedOrg(o);
     location.assign(hrPath()); // a fresh page, so nothing of another organisation stays in a cache
   };
-  const date = (iso: string) => dateText(lang, new Date(iso));
-
   const list = () =>
     orgs.isPending ? (
       <LoadingState label={t(lang, 'saLoading')} />
@@ -69,44 +70,9 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
     ) : orgs.data.length === 0 ? (
       <EmptyState title={t(lang, 'saEmpty')} />
     ) : (
-      <div className="table-wrap">
-        <table className="data sa-orgs" data-testid="sa-orgs">
-          <thead>
-            <tr>
-              <th scope="col">{t(lang, 'saColName')}</th>
-              <th scope="col">{t(lang, 'saColMembers')}</th>
-              <th scope="col">{t(lang, 'saColCreated')}</th>
-              <th scope="col">{t(lang, 'saColStatus')}</th>
-              <th scope="col">
-                <span className="sa-sr">{t(lang, 'saOpen')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {orgs.data.map((o) => (
-              <tr key={o.id} data-testid="sa-org-row">
-                <td className="sa__name">{o.name}</td>
-                <td data-label={t(lang, 'saColMembers')}>{o.members}</td>
-                <td data-label={t(lang, 'saColCreated')}>{date(o.createdAt)}</td>
-                <td data-label={t(lang, 'saColStatus')}>
-                  <Badge tone={o.suspended ? 'warning' : 'success'} dot>
-                    {t(lang, o.suspended ? 'saSuspended' : 'saActive')}
-                  </Badge>
-                </td>
-                <td className="sa__open">
-                  <Button size="sm" variant="primary" onClick={() => manage(o)} aria-label={`${t(lang, 'saManage')}: ${o.name}`} data-testid="sa-manage">
-                    {t(lang, 'saManage')}
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => setOpenId(o.id)} aria-label={`${t(lang, 'saOpen')}: ${o.name}`}>
-                    {t(lang, 'saOpen')}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <OrgsTable lang={lang} orgs={orgs.data} today={today.data?.items} onManage={manage} onDetail={setOpenId} />
     );
+  const people = () => (today.data ? <AllPeople lang={lang} items={today.data.items} /> : today.isError ? null : <LoadingState label={t(lang, 'saLoading')} />);
 
   return (
     <main className="sa" id="main" tabIndex={-1} data-testid="platform-console">
@@ -115,10 +81,35 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
           <h1 className="sa__title">{t(lang, 'saTitle')}</h1>
           <p className="muted">{t(lang, 'saLead')}</p>
         </div>
-        <Button variant="primary" onClick={() => setCreating(true)} data-testid="sa-new">
-          {t(lang, 'saNew')}
-        </Button>
+        <ActionBar context="header">
+          <Button
+            variant="secondary"
+            icon={<IconRefresh size={18} />}
+            loading={today.isFetching}
+            onClick={() => {
+              void orgs.refetch();
+              void today.refetch();
+            }}
+          >
+            {t(lang, 'hrRefresh')}
+          </Button>
+          <Button variant="primary" icon={<IconPlus size={18} />} onClick={() => setCreating(true)} data-testid="sa-new">
+            {t(lang, 'saNew')}
+          </Button>
+        </ActionBar>
       </header>
+
+      {today.isError ? (
+        <Alert tone="danger" title={t(lang, 'saTodayFailed')}>
+          <Button onClick={() => void today.refetch()}>{t(lang, 'saRetry')}</Button>
+        </Alert>
+      ) : null}
+      {today.data && orgs.data ? (
+        <>
+          <h2 className="sa__sub">{`${t(lang, 'saTodayAll')}, ${dateText(lang, new Date(`${today.data.date}T00:00:00Z`), { timeZone: 'UTC' })}`}</h2>
+          <TodayNumbers c={sumCounts(today.data.items.map((o) => o.totals))} lang={lang} testId="sa-totals" />
+        </>
+      ) : null}
 
       <Tabs
         label={t(lang, 'saNav')}
@@ -129,7 +120,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
         }}
         tabs={[
           { id: 'orgs', label: t(lang, 'saTabOrgs'), panel: tab === 'orgs' ? list() : null },
-          { id: 'today', label: t(lang, 'saTabToday'), panel: tab === 'today' ? <AllToday lang={lang} getToken={getToken} onManage={manage} /> : null },
+          { id: 'today', label: t(lang, 'saTabToday'), panel: tab === 'today' ? people() : null },
         ]}
       />
 

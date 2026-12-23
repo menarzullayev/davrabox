@@ -238,6 +238,7 @@ describe("platform console: every organisation's attendance today", () => {
     const of = (o: Record<string, any>) => r.body.items.find((x: { slug: string }) => x.slug === o.slug);
     expect(of(a)).toMatchObject({ name: a.name, totals: { present: 1 } });
     expect(of(a).lists.present.map((p: { name: string }) => p.name)).toEqual([`Worker ${a.slug}`]);
+    expect(of(a).departments).toHaveLength(1);
     expect(of(b)).toMatchObject({ totals: { present: 0 }, lists: { present: [] } });
     expect(of(c)).toBeUndefined();
     expect((await call('GET', '/v1/platform/attendance/today', undefined, 'someone')).status).toBe(403);
