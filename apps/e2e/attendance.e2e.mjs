@@ -236,7 +236,8 @@ try {
     if (await done.isVisible().catch(() => false)) await done.click();
   };
   await e.goto(BASE + '/hr');
-  await e.getByTestId('hr-nav-requests').click();
+  // On a phone the side panel is one section picker.
+  await pickOption(e, '[data-testid=hr-section-picker] [role=combobox]', 'requests');
   await e.waitForSelector('[data-testid=hr-request-form]', { timeout: 15000 });
   await pickOption(e, '[data-testid=hr-req-type]', 'absence');
   await pickOption(e, '[data-testid=hr-absence-type]', typeId);
@@ -257,8 +258,7 @@ try {
   await waiting.waitFor({ state: 'detached', timeout: 15000 });
   check('the approved request leaves the waiting list', await a.getByText('Decision saved.').isVisible());
 
-  await e.reload();
-  await e.getByTestId('hr-nav-requests').click();
+  await e.reload(); // the section is in the address, so the same list comes back
   await mine.waitFor({ timeout: 15000 });
   check('the employee sees the request as approved', /approved/i.test(await mine.innerText()), (await mine.innerText()).replace(/\s+/g, ' '));
   await a.getByTestId('hr-nav-timesheet').click();
