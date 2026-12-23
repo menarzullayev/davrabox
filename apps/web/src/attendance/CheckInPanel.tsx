@@ -4,7 +4,7 @@ import { t, type Key, type Lang } from '../i18n';
 import { mediaErrorText } from '../platform/capacitor';
 import { LoadingState, ActionBar, Alert, Button } from '../ui';
 import { timeText } from '../ui/dates';
-import type { CheckKind, CheckinClient, CheckinMe, CheckinResult } from './api';
+import type { CheckinClient, CheckinMe, CheckinResult } from './api';
 import { openCamera, type CameraSession } from './camera';
 import { captureSequence, CaptureError } from './capture';
 import type { FrameIssue } from './face-guide';
@@ -63,7 +63,7 @@ const API_ERR: Record<string, Key> = {
   bad_frame: 'chkErrFrames',
   frame_count: 'chkErrFrames',
 };
-export const STATUS: Record<string, Key> = { on_time: 'chkOnTime', late: 'chkLate', early: 'chkEarly', overtime: 'chkOvertime', unscheduled: 'chkUnscheduled' };
+export const STATUS: Record<string, Key> = { on_time: 'chkOnTime', late: 'chkLate', unscheduled: 'chkUnscheduled' };
 
 // The attendance time zone of the server (schedule.ts): times are shown as the office clock shows them, whatever the device's zone.
 export const ATTENDANCE_TZ = 'Asia/Tashkent';
@@ -80,6 +80,12 @@ function windowText(lang: Lang, extra: Record<string, unknown> | undefined): str
   return t(lang, 'chkErrWindow')
     .replace('{start}', attendanceTime(start - before * 60_000, lang))
     .replace('{end}', attendanceTime(end + after * 60_000, lang));
+}
+
+/** The time of today's arrival when the server refused a second one ('already_checked_in'), else null. */
+export function alreadyAt(e: unknown): string | null {
+  const at = e instanceof ApiError && e.code === 'already_checked_in' ? e.extra?.['at'] : null;
+  return typeof at === 'string' ? at : null;
 }
 
 /** The sentence that tells the person what went wrong and what to do. */
@@ -112,16 +118,16 @@ export function fixFor(e: unknown): FixTarget {
 
 type Phase = 'idle' | 'locating' | 'challenge' | 'camera' | 'capturing' | 'sending';
 const PHASE_TEXT: Partial<Record<Phase, Key>> = { locating: 'chkStepLocating', challenge: 'chkStepChallenge', camera: 'chkStepCamera', sending: 'chkStepSending' };
-const fmtTime = (iso: string, lang: Lang) => attendanceTime(iso, lang);
 
-/** One check-in or check-out from start to the server's answer: location, challenge, camera, head-pose frames, the POST. */
-export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinDeps, onDone?: (r: CheckinResult) => void) {
+/** One check-in from start to the server's answer: location, challenge, camera, head-pose frames, the POST. */
+export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinDeps, onDone?: () => void) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [prompt, setPrompt] = useState<{ item: string; n: number; of: number } | null>(null);
   const [hint, setHint] = useState<FrameIssue | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [fix, setFix] = useState<FixTarget>(null);
   const [done, setDone] = useState<CheckinResult | null>(null);
+  const [already, setAlready] = useState<string | null>(null); // came earlier today (another device, the kiosk)
   const video = useRef<HTMLVideoElement>(null);
   const session = useRef<CameraSession | null>(null);
   const alive = useRef(true);
@@ -133,7 +139,7 @@ export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinD
     };
   }, []);
 
-  async function start(kind: CheckKind) {
+  async function start() {
     setProblem(null);
     setFix(null);
     setDone(null);
@@ -160,7 +166,6 @@ export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinD
       session.current = null;
       setPhase('sending');
       const res = await client.checkin({
-        kind,
         challengeId: ch.id,
         frames,
         location: { lat: fix.lat, lng: fix.lng, accuracy_m: fix.accuracy_m, mock: fix.mock, source: fix.source },
@@ -168,9 +173,13 @@ export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinD
       });
       if (!alive.current) return;
       setDone(res);
-      onDone?.(res);
+      onDone?.();
     } catch (e) {
-      if (alive.current) {
+      const came = alreadyAt(e);
+      if (alive.current && came) {
+        setAlready(came);
+        onDone?.();
+      } else if (alive.current) {
         setProblem(refusalText(lang, e));
         setFix(fixFor(e));
       }
@@ -185,12 +194,12 @@ export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinD
     }
   }
 
-  return { phase, busy: phase !== 'idle', prompt, hint, problem, fix, done, video, start };
+  return { phase, busy: phase !== 'idle', prompt, hint, problem, fix, done, already, video, start };
 }
 
-/** The live part of a check-in: the mirrored preview, the head-pose prompt, the step, the refusal with its fix, the result. */
-export function CheckinLive({ flow, lang, showDone = true }: { flow: ReturnType<typeof useCheckinFlow>; lang: Lang; showDone?: boolean }) {
-  const { phase, prompt, hint, problem, fix, done } = flow;
+/** The live part of a check-in: the mirrored preview, the head-pose prompt, the step, the refusal with its fix. */
+export function CheckinLive({ flow, lang }: { flow: ReturnType<typeof useCheckinFlow>; lang: Lang }) {
+  const { phase, prompt, hint, problem, fix } = flow;
   return (
     <>
       {/* The preview is mirrored like a mirror; the frames sent are not. */}
@@ -214,21 +223,18 @@ export function CheckinLive({ flow, lang, showDone = true }: { flow: ReturnType<
           </span>
         </Alert>
       )}
-      {showDone && done && (
-        <Alert tone="success">
-          {t(lang, 'chkDone')}: {t(lang, done.kind === 'in' ? 'chkKindIn' : 'chkKindOut')} {fmtTime(done.at, lang)}, {t(lang, STATUS[done.scheduleStatus]!)}
-        </Alert>
-      )}
     </>
   );
 }
 
-/** Today's attendance of the signed-in employee and the one button that checks them in or out. Mounted by the HR tab. */
+/** Today's attendance of the signed-in employee and the one button that records the arrival. Mounted by the HR tab. */
 export function CheckInPanel({ client, lang, deps = realDeps }: { client: CheckinClient; lang: Lang; deps?: CheckinDeps }) {
   const { me, error: loadFailed, reload } = useCheckinMe(client);
   const flow = useCheckinFlow(client, lang, deps, () => void reload());
   const { busy, problem } = flow;
   const device = deps.device();
+  const arrived = me?.isEmployee ? (me.arrivedAt ?? flow.done?.at ?? flow.already) : null;
+  const hours = me?.isEmployee ? hoursText(me, lang) : null;
   return (
     <section aria-labelledby="chk-title" className="adm-stack">
       <h2 id="chk-title" className="dx-sr-only">{t(lang, 'chkTitle')}</h2>
@@ -236,35 +242,45 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
       {!me && !loadFailed && <LoadingState label={t(lang, 'chkLoading')} />}
       {me && !me.isEmployee && <p className="muted">{t(lang, 'chkNotEmployee')}</p>}
       {me?.isEmployee && (
-        <>
-          <h3>{t(lang, 'chkToday')}</h3>
+        <div className="chk-gate chk-gate--card">
+          <h3 className="chk-gate__title">{t(lang, 'chkToday')}</h3>
+          {hours && <p className="chk-gate__shift">{hours}</p>}
           <TodayEvents me={me} lang={lang} />
-          {device !== 'ready' ? (
+          {arrived ? (
+            <Alert tone="success">{t(lang, flow.done ? 'chkGateDoneIn' : 'chkAlready').replace('{time}', attendanceTime(arrived, lang))}</Alert>
+          ) : device !== 'ready' ? (
             <AppOnlyNotice device={device} lang={lang} />
           ) : (
             <>
               <CheckinLive flow={flow} lang={lang} />
               <ActionBar align="start">
-                <Button variant="primary" loading={busy} disabled={busy} onClick={() => void flow.start(me.next)}>
-                  {problem ? t(lang, 'chkRetry') : t(lang, me.next === 'in' ? 'chkIn' : 'chkOut')}
+                <Button variant="primary" size="lg" loading={busy} disabled={busy} data-testid="chk-go" onClick={() => void flow.start()}>
+                  {t(lang, problem ? 'chkRetry' : 'chkGateGo')}
                 </Button>
               </ActionBar>
             </>
           )}
-        </>
+        </div>
       )}
     </section>
   );
 }
 
-/** Today's arrivals and departures, one line each. */
-export function TodayEvents({ me, lang }: { me: Extract<CheckinMe, { isEmployee: true }>; lang: Lang }) {
+type Employee = Extract<CheckinMe, { isEmployee: true }>;
+/** "Working hours: 09:00–18:00" of today's plan, null without one. */
+export function hoursText(me: Employee, lang: Lang): string | null {
+  const plan = me.today.plan;
+  return plan?.start && plan.end ? t(lang, 'chkGateShift').replace('{start}', attendanceTime(plan.start, lang)).replace('{end}', attendanceTime(plan.end, lang)) : null;
+}
+
+/** Today's arrival: the time, how it compares with the schedule. */
+export function TodayEvents({ me, lang }: { me: Employee; lang: Lang }) {
   if (me.today.events.length === 0) return <p className="muted">{t(lang, 'chkNoEvents')}</p>;
   return (
-    <ul>
+    <ul className="chk-events">
       {me.today.events.map((e) => (
         <li key={e.id}>
-          {t(lang, e.kind === 'in' ? 'chkKindIn' : 'chkKindOut')} {fmtTime(e.at, lang)}
+          {t(lang, 'chkKindIn')} {attendanceTime(e.at, lang)}
           {e.scheduleStatus ? `, ${t(lang, STATUS[e.scheduleStatus]!)}` : ''}
           {e.outsideZone ? `, ${t(lang, 'chkRemoteTag')}` : ''}
         </li>

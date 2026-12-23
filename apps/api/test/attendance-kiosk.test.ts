@@ -376,7 +376,7 @@ describe('POST /v1/kiosk/checkins (identify)', () => {
     faces.identify = () => accept(e.empId, 0.87);
     const r = await scan(d, { kind: 'in' });
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ status: 'ok', kind: 'in', employee: { name: 'Aziza Karimova' } });
+    expect(r.body).toMatchObject({ status: 'ok', employee: { name: 'Aziza Karimova' } });
     expect(JSON.stringify(r.body)).not.toContain(e.empId); // the kiosk learns the name, not the id
     // The gallery: this organization's active people only, with their embeddings, never another organization's.
     const sent = faces.identifyCalls[0]!;
@@ -394,6 +394,14 @@ describe('POST /v1/kiosk/checkins (identify)', () => {
     expect((await auditOf(adminA.orgId, 'attendance.kiosk.checkin')).some((a) => a.target === `${d.id}:${e.empId}:in:${row.id}` && a.actor_id === null)).toBe(true);
     // The person also sees it in their own view of the day.
     expect((await http('GET', '/v1/attendance/me', e.actor.token)).body.today.events).toHaveLength(1);
+  });
+  it('a second scan the same day records nothing and says when the person came', async () => {
+    const d = await pairKiosk();
+    const e = await mkEmployee({ name: 'Aziza Karimova' });
+    faces.identify = () => accept(e.empId);
+    const at = (await scan(d)).body.at;
+    expect(await scan(d)).toMatchObject({ status: 409, body: { code: 'already_checked_in', at, name: 'Aziza Karimova' } });
+    expect(await checkinRows(e.empId)).toHaveLength(1);
   });
   it('leaves out inactive employees, disabled accounts and people without a photo', async () => {
     const d = await pairKiosk();
@@ -462,7 +470,7 @@ describe('POST /v1/kiosk/checkins (identify)', () => {
     expect(await scan(d, { frames: [fakeJpeg().toString('base64'), fakeJpeg().toString('base64')] }, c3)).toMatchObject({ status: 400, body: { code: 'frame_count' } });
     const c4 = await challenge(d);
     expect(await scan(d, { frames: c4.items.map(() => Buffer.alloc(300, 1).toString('base64')) }, c4)).toMatchObject({ status: 400, body: { code: 'bad_frame' } });
-    expect((await scan(d, { kind: 'sideways' })).status).toBe(400);
+    expect((await scan(d, { kind: 'out' })).status).toBe(400); // only arrivals
     expect((await scan(d, { extra: 1 })).status).toBe(400);
     expect(faces.identifyCalls.length).toBe(calls);
     // A challenge issued to an employee (phone flow) is not a kiosk's.
@@ -500,11 +508,11 @@ describe('POST /v1/kiosk/checkins (identify)', () => {
 });
 
 describe('confirm: "is this you?"', () => {
-  async function offer(d: Dev, a: Emp, b: Emp, kind: 'in' | 'out' = 'in') {
+  async function offer(d: Dev, a: Emp, b: Emp) {
     faces.identify = () => ({ decision: 'confirm', match: { id: a.empId, score: 0.55 }, second: { id: b.empId, score: 0.5 }, liveness: { active: true, reasons: [] }, antiSpoof: { live: true, score: 0.9 }, reasons: ['ambiguous'] });
     const ch = await challenge(d);
     const frames = framesOf(ch);
-    const r = await kiosk('POST', '/checkins', d.token, { kind, challengeId: ch.id, frames });
+    const r = await kiosk('POST', '/checkins', d.token, { challengeId: ch.id, frames });
     return { r, frames };
   }
   const pick = (d: Dev, confirmationId: string, employeeId: string, frames: string[]) => kiosk('POST', '/confirm', d.token, { confirmationId, employeeId, frames });
@@ -513,7 +521,7 @@ describe('confirm: "is this you?"', () => {
     const d = await pairKiosk();
     const a = await mkEmployee({ name: 'Anvar Aliyev' });
     const b = await mkEmployee({ name: 'Bahrom Bekov' });
-    const { r, frames } = await offer(d, a, b, 'out');
+    const { r, frames } = await offer(d, a, b);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ status: 'confirm', candidates: [{ id: a.empId, name: 'Anvar Aliyev' }, { id: b.empId, name: 'Bahrom Bekov' }] });
     expect(JSON.stringify(r.body)).not.toMatch(/embedding|score/);
@@ -523,12 +531,12 @@ describe('confirm: "is this you?"', () => {
     expect(new Date(r.body.expiresAt).getTime() - Date.now()).toBeLessThanOrEqual(60_000);
     const ok = await pick(d, r.body.confirmationId, b.empId, frames);
     expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject({ status: 'ok', kind: 'out', employee: { name: 'Bahrom Bekov' } });
+    expect(ok.body).toMatchObject({ status: 'ok', employee: { name: 'Bahrom Bekov' } });
     expect(faces.verifyCalls).toHaveLength(1);
     expect(faces.verifyCalls[0]!.references).toHaveLength(1); // the picked person's references only
     expect(faces.verifyCalls[0]!.challenge).toHaveLength(frames.length);
     const row = (await checkinRows(b.empId))[0];
-    expect(row).toMatchObject({ kind: 'out', device: `kiosk:${d.id}`, zone_id: zoneId });
+    expect(row).toMatchObject({ kind: 'in', device: `kiosk:${d.id}`, zone_id: zoneId });
     expect(row.crop_object_key).toBeTruthy();
     expect(await checkinRows(a.empId)).toHaveLength(0);
     expect(await pick(d, r.body.confirmationId, b.empId, frames)).toMatchObject({ status: 409, body: { code: 'confirmation_used' } });

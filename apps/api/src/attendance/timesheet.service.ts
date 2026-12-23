@@ -47,9 +47,9 @@ export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
     generatedAt: 'Tuzilgan vaqt',
     department: 'Bo‘lim',
     employee: 'Xodim',
-    totals: ['Ishlangan soat', 'Kechikish (daq.)', 'Kelmagan kunlar', 'Qo‘shimcha soat', 'Reja soat', 'Tungi soat', 'Bayram soat', 'Ta’til kunlari'],
+    totals: ['Kelgan kunlar', 'Kechikish (daq.)', 'Kelmagan kunlar', 'Sababli kunlar', 'Ish soati', 'Reja soat', 'Tungi soat', 'Bayram soat'],
     legend:
-      'Kodlar: P keldi, L kechikdi, E erta ketdi, A kelmadi, U kelgan, lekin ketgani belgilanmagan, - dam olish yoki jadvalsiz kun, 3 harfli kod = tasdiqlangan sababli kelmaslik turi. Ishlangan va qo‘shimcha soatlarga tushlik kirmaydi. Bayram soat: bayram, dam olish yoki bayramdagi ish kunida ishlangan.',
+      'Kodlar: P keldi, L kechikdi, A kelmadi, - dam olish yoki jadvalsiz kun, 3 harfli kod = tasdiqlangan sababli kelmaslik turi. Ish soati: xodim kelgan kunlarning jadvaldagi soatlari, tushliksiz. Bayram soat: bayram kuniga qo‘yilgan smena soatlari.',
     page: 'Sahifa {p} / {n}',
   },
   en: {
@@ -60,9 +60,9 @@ export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
     generatedAt: 'Generated at',
     department: 'Department',
     employee: 'Employee',
-    totals: ['Worked hours', 'Late minutes', 'Absent days', 'Overtime hours', 'Planned hours', 'Night hours', 'Holiday hours', 'Leave days'],
+    totals: ['Days at work', 'Late minutes', 'Absent days', 'Leave days', 'Work hours', 'Planned hours', 'Night hours', 'Holiday hours'],
     legend:
-      'Codes: P present, L late, E left early, A absent, U check-in without check-out, - day off or not scheduled, 3-letter code = approved absence type. Worked and overtime hours exclude the lunch break. Holiday hours: worked on a holiday, a day off or a day with holiday work.',
+      'Codes: P present, L late, A absent, - day off or not scheduled, 3-letter code = approved absence type. Work hours: the scheduled hours of the days the employee came, without the lunch break. Holiday hours: shifts scheduled on a holiday.',
     page: 'Page {p} of {n}',
   },
   ru: {
@@ -73,9 +73,9 @@ export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
     generatedAt: 'Сформирован',
     department: 'Отдел',
     employee: 'Сотрудник',
-    totals: ['Отработано, ч', 'Опоздания, мин', 'Неявки, дн', 'Сверхурочно, ч', 'По плану, ч', 'Ночные, ч', 'Праздничные, ч', 'Отпуск, дн'],
+    totals: ['Явки, дн', 'Опозд., мин', 'Неявки, дн', 'По причине, дн', 'Рабочие часы', 'По плану, ч', 'Ночные, ч', 'Празд. дни, ч'],
     legend:
-      'Коды: P явка, L опоздание, E ранний уход, A неявка, U приход без ухода, - выходной или вне графика, код из 3 букв = одобренный вид отсутствия. Отработанные и сверхурочные часы без обеда. Праздничные часы: работа в праздник, выходной или в день праздничной работы.',
+      'Коды: P явка, L опоздание, A неявка, - выходной или вне графика, код из 3 букв = одобренный вид отсутствия. Рабочие часы: часы по графику за дни, когда сотрудник пришёл, без обеда. Празд. дни: смены, назначенные на праздник.',
     page: 'Стр. {p} из {n}',
   },
 };
@@ -83,15 +83,16 @@ export const TIMESHEET_LABELS: Record<TimesheetLang, TimesheetLabels> = {
 export interface TimesheetRow {
   employee: string;
   department: string;
-  /** One code per day of the month: P, L, E, A, U, the absence type code, or "-" (day off or unscheduled). */
+  /** One code per day of the month: P, L, A, the absence type code, or "-" (day off or unscheduled). */
   cells: string[];
-  workedHours: number;
+  workedDays: number;
   lateMinutes: number;
   absentDays: number;
-  overtimeHours: number;
+  /** Scheduled hours of the days the employee came. */
+  workedHours: number;
   plannedHours: number;
   nightHours: number;
-  /** Worked hours on holidays, days off and days with holiday work. */
+  /** Hours of shifts scheduled on a holiday, on days the employee came. */
   holidayHours: number;
   /** Days covered by an approved absence request (leave). */
   leaveDays: number;
@@ -111,7 +112,7 @@ export interface Timesheet {
 }
 
 /** Cell code per day state. A day off and an unscheduled day both show "-". */
-const CODE: Record<DayState, string> = { present: 'P', late: 'L', left_early: 'E', absent: 'A', unclosed: 'U', day_off: '-', unscheduled: '-' };
+const CODE: Record<DayState, string> = { present: 'P', late: 'L', absent: 'A', day_off: '-', unscheduled: '-' };
 
 /**
  * One grid cell: an approved absence's type code on a day that would be absent, the state's code otherwise. A working day still
@@ -171,7 +172,7 @@ function headerRows(t: Timesheet, l: TimesheetLabels): Array<Array<string | numb
   ];
 }
 
-const totalValues = (r: TimesheetRow): Array<string | number> => [r.workedHours, r.lateMinutes, r.absentDays, r.overtimeHours, r.plannedHours, r.nightHours, r.holidayHours, r.leaveDays];
+const totalValues = (r: TimesheetRow): Array<string | number> => [r.workedDays, r.lateMinutes, r.absentDays, r.leaveDays, r.workedHours, r.plannedHours, r.nightHours, r.holidayHours];
 
 function tableRows(t: Timesheet, l: TimesheetLabels): Array<Array<string | number>> {
   return [
@@ -208,9 +209,9 @@ export async function toXlsx(t: Timesheet, lang: TimesheetLang = 'en'): Promise<
 const require = createRequire(import.meta.url);
 const PDF_FONT = join(dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf', 'DejaVuSans.ttf');
 const PDF_MARGIN = 14;
-const PDF_NAME_W = 115;
-const PDF_DEPT_W = 80;
-const PDF_TOTAL_W = 32;
+const PDF_NAME_W = 110;
+const PDF_DEPT_W = 62;
+const PDF_TOTAL_W = 33;
 const PDF_HEAD_H = 26;
 const PDF_ROW_H = 15;
 const PDF_FOOT_H = 24;
@@ -228,7 +229,7 @@ export function toPdf(t: Timesheet, lang: TimesheetLang = 'en'): Promise<Buffer>
 
     const width = doc.page.width;
     const height = doc.page.height;
-    const dayW = (width - 2 * PDF_MARGIN - PDF_NAME_W - PDF_DEPT_W - 4 * PDF_TOTAL_W) / t.days.length;
+    const dayW = (width - 2 * PDF_MARGIN - PDF_NAME_W - PDF_DEPT_W - l.totals.length * PDF_TOTAL_W) / t.days.length;
     // Column i: 0 employee, 1 department, then one per day, then the total columns.
     const widths = [PDF_NAME_W, PDF_DEPT_W, ...t.days.map(() => dayW), ...l.totals.map(() => PDF_TOTAL_W)];
     const xs = widths.reduce<number[]>((acc, w, i) => [...acc, i === 0 ? PDF_MARGIN : acc[i - 1]! + widths[i - 1]!], []);
@@ -240,11 +241,11 @@ export function toPdf(t: Timesheet, lang: TimesheetLang = 'en'): Promise<Buffer>
     const headerRow = (y: number) => {
       doc.rect(PDF_MARGIN, y, width - 2 * PDF_MARGIN, PDF_HEAD_H).fill('#e5e7eb').fillColor('#000');
       const labels = [l.employee, l.department, ...t.days.map(String), ...l.totals];
-      labels.forEach((label, i) => cell(label, i, y, PDF_HEAD_H, i < 2 ? 'left' : 'center', 6.5));
+      labels.forEach((label, i) => cell(label, i, y, PDF_HEAD_H, i < 2 ? 'left' : 'center', i < 2 + t.days.length ? 6.5 : 5.3));
     };
 
     const bodyRow = (values: string[], y: number) => {
-      values.forEach((v, i) => (i >= 2 && i < 2 + t.days.length ? cell(v, i, y, PDF_ROW_H, 'center', 6.5, 0.5) : cell(v, i, y, PDF_ROW_H, i < 2 ? 'left' : 'center', 7)));
+      values.forEach((v, i) => (i >= 2 && i < 2 + t.days.length ? cell(v, i, y, PDF_ROW_H, 'center', v.length > 1 ? 5 : 6.5, 0.2) : cell(v, i, y, PDF_ROW_H, i < 2 ? 'left' : 'center', 7)));
       doc.moveTo(PDF_MARGIN, y + PDF_ROW_H).lineTo(width - PDF_MARGIN, y + PDF_ROW_H).lineWidth(0.3).stroke('#9ca3af');
     };
 
@@ -318,17 +319,17 @@ export class TimesheetService {
     ).rows;
 
     const book = await loadPlans(c, emps.map((e) => ({ id: e.id, scheduleId: e.schedule_id, departmentId: e.department_id })), dates[0]!, dates[dates.length - 1]!);
-    const eventsTo = localDayRange(nextDate(dates[dates.length - 1]!)).from; // a night shift's departure falls on the next date
+    const eventsTo = localDayRange(nextDate(dates[dates.length - 1]!)).from; // a late arrival to a night shift can fall on the next date
     const events = new Map<string, DayEvent[]>();
     for (const r of (
       await c.query(
         // Approved corrections are separate records (originals stay untouched); they count like check-ins.
-        "SELECT employee_id, kind, at FROM attendance_checkins WHERE at >= $1 AND at < $2 AND status <> 'rejected' UNION ALL SELECT employee_id, kind, at FROM attendance_corrections WHERE at >= $1 AND at < $2 ORDER BY at",
+        "SELECT employee_id, at FROM attendance_checkins WHERE kind = 'in' AND at >= $1 AND at < $2 AND status <> 'rejected' UNION ALL SELECT employee_id, at FROM attendance_corrections WHERE kind = 'in' AND at >= $1 AND at < $2 ORDER BY at",
         [from, eventsTo],
       )
     ).rows) {
       const list = events.get(r.employee_id) ?? [];
-      list.push({ kind: r.kind, at: r.at });
+      list.push({ at: r.at });
       events.set(r.employee_id, list);
     }
 
@@ -349,13 +350,14 @@ export class TimesheetService {
     const today = localTime(new Date()).date;
     const rows: TimesheetRow[] = emps.map((e) => {
       const evs = events.get(e.id) ?? [];
-      const row: TimesheetRow = { employee: e.name, department: e.department ?? '', cells: [], workedHours: 0, lateMinutes: 0, absentDays: 0, overtimeHours: 0, plannedHours: 0, nightHours: 0, holidayHours: 0, leaveDays: 0 };
-      const sum = { planned: 0, worked: 0, night: 0, holiday: 0, overtime: 0 };
+      const row: TimesheetRow = { employee: e.name, department: e.department ?? '', cells: [], workedDays: 0, lateMinutes: 0, absentDays: 0, workedHours: 0, plannedHours: 0, nightHours: 0, holidayHours: 0, leaveDays: 0 };
+      const sum = { planned: 0, worked: 0, night: 0, holiday: 0 };
       for (const date of dates) {
         const s = planDayStatus(evs, book.ctx(e.id, date));
         const cell = dayCell(s.state, date, today, absences.get(`${e.id}|${date}`), e.hired_on ?? null);
         row.cells.push(cell.code);
         if (!cell.counted) continue; // before the hire date: nothing of this day counts
+        if (s.firstIn) row.workedDays += 1;
         if (cell.absent) row.absentDays += 1;
         if (cell.leave) row.leaveDays += 1;
         row.lateMinutes += s.lateMinutes;
@@ -364,7 +366,6 @@ export class TimesheetService {
       }
       const hours = (min: number) => Math.round((min / 60) * 100) / 100;
       row.workedHours = hours(sum.worked);
-      row.overtimeHours = hours(sum.overtime);
       row.plannedHours = hours(sum.planned);
       row.nightHours = hours(sum.night);
       row.holidayHours = hours(sum.holiday);

@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { usePrefs } from '../prefs';
-import { attendanceTime, refusalText } from '../attendance/CheckInPanel';
-import type { CheckKind } from '../attendance/api';
+import { alreadyAt, attendanceTime, refusalText } from '../attendance/CheckInPanel';
 import { openCamera, type CameraSession } from '../attendance/camera';
 import { captureSequence } from '../attendance/capture';
 import type { FrameIssue } from '../attendance/face-guide';
@@ -28,7 +27,7 @@ const MAX_TIMEOUT = 2 ** 31 - 1; // setTimeout fires at once past this
 
 const PROMPT: Record<string, Key> = { front: 'chkPromptFront', left: 'chkPromptLeft', right: 'chkPromptRight', up: 'chkPromptUp' };
 const HINT: Record<FrameIssue, Key> = { no_face: 'chkHintNoFace', many_faces: 'chkHintMany', too_small: 'chkHintSmall', too_dark: 'chkHintDark', too_bright: 'chkHintBright', look_straight: 'chkHintStraight', turn_more: 'chkHintTurnMore', hold_still: 'chkHintStill' };
-const STATUS: Record<string, Key> = { on_time: 'chkOnTime', late: 'chkLate', early: 'chkEarly', overtime: 'chkOvertime', unscheduled: 'chkUnscheduled' };
+const STATUS: Record<string, Key> = { on_time: 'chkOnTime', late: 'chkLate', unscheduled: 'chkUnscheduled' };
 const KIOSK_ERR: Record<string, Key> = {
   no_reference_photo: 'kioErrEmpty',
   confirmation_expired: 'kioErrExpired',
@@ -50,9 +49,10 @@ type Screen =
   | { k: 'boot' }
   | { k: 'pair' }
   | { k: 'ready' }
-  | { k: 'scan'; kind: CheckKind; step: 'challenge' | 'camera' | 'capturing' | 'sending' }
-  | { k: 'confirm'; kind: CheckKind; confirmationId: string; receivedAt: number; candidates: Candidate[] }
-  | { k: 'result'; result: Extract<KioskResult, { status: 'ok' }> };
+  | { k: 'scan'; step: 'challenge' | 'camera' | 'capturing' | 'sending' }
+  | { k: 'confirm'; confirmationId: string; receivedAt: number; candidates: Candidate[] }
+  /** `status` null: the person had come earlier today, nothing new was recorded. */
+  | { k: 'result'; name: string; at: string; status: string | null };
 
 /**
  * The office kiosk (/kiosk, no user sign-in). A device pairs once with the administrator's code and keeps a kiosk token that can only
@@ -143,32 +143,34 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
     if (e instanceof ApiError && e.status === 401) return lost();
     const c = codeOf(e);
     frames.current = [];
+    const came = alreadyAt(e);
+    if (came) return setScreen({ k: 'result', name: String((e as ApiError).extra?.['name'] ?? ''), at: came, status: null });
     setProblem(isNetworkError(e) ? t(lang, 'kioOffline') : KIOSK_ERR[c] ? t(lang, KIOSK_ERR[c]!) : refusalText(lang, e));
     setScreen({ k: 'ready' });
   };
 
-  const done = (r: KioskResult, kind: CheckKind) => {
+  const done = (r: KioskResult) => {
     if (!alive.current) return;
     if (r.status === 'ok') {
       frames.current = [];
-      setScreen({ k: 'result', result: r });
+      setScreen({ k: 'result', name: r.employee.name, at: r.at, status: r.scheduleStatus });
     } else {
-      setScreen({ k: 'confirm', kind, confirmationId: r.confirmationId, receivedAt: Date.now(), candidates: r.candidates });
+      setScreen({ k: 'confirm', confirmationId: r.confirmationId, receivedAt: Date.now(), candidates: r.candidates });
     }
   };
 
-  async function scan(kind: CheckKind) {
+  async function scan() {
     const tk = token.current;
     if (!tk) return;
     setProblem(null);
-    setScreen({ k: 'scan', kind, step: 'challenge' });
+    setScreen({ k: 'scan', step: 'challenge' });
     try {
       const ch = await client.challenge(tk);
       if (!alive.current) return; // the page went while the challenge was on its way: do not open the camera
-      setScreen({ k: 'scan', kind, step: 'camera' });
+      setScreen({ k: 'scan', step: 'camera' });
       const cam = await deps.openCamera(video.current!);
       session.current = cam;
-      setScreen({ k: 'scan', kind, step: 'capturing' });
+      setScreen({ k: 'scan', step: 'capturing' });
       const taken = await captureSequence(ch.items, {
         onPrompt: (item, i) => setPrompt({ item, n: i + 1, of: ch.items.length }),
         onHint: setHint,
@@ -180,8 +182,8 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
       cam.stop();
       session.current = null;
       frames.current = taken;
-      setScreen({ k: 'scan', kind, step: 'sending' });
-      done(await client.checkin(tk, { kind, challengeId: ch.id, frames: taken }), kind);
+      setScreen({ k: 'scan', step: 'sending' });
+      done(await client.checkin(tk, { challengeId: ch.id, frames: taken }));
     } catch (e) {
       fail(e);
     } finally {
@@ -197,9 +199,9 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
   async function pick(c: Confirm, employeeId: string) {
     const tk = token.current;
     if (!tk) return;
-    setScreen({ k: 'scan', kind: c.kind, step: 'sending' });
+    setScreen({ k: 'scan', step: 'sending' });
     try {
-      done(await client.confirm(tk, { confirmationId: c.confirmationId, employeeId, frames: frames.current }), c.kind);
+      done(await client.confirm(tk, { confirmationId: c.confirmationId, employeeId, frames: frames.current }));
     } catch (e) {
       fail(e);
     }
@@ -240,13 +242,12 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
           <section className="ks-choice" aria-labelledby="ks-choose">
             <h2 id="ks-choose" className="ks-lead">{t(lang, 'kioChoose')}</h2>
             <div className="ks-actions">
-              <Button variant="primary" size="lg" onClick={() => void scan('in')} data-testid="kiosk-in">{t(lang, 'kioIn')}</Button>
-              <Button size="lg" onClick={() => void scan('out')} data-testid="kiosk-out">{t(lang, 'kioOut')}</Button>
+              <Button variant="primary" size="lg" onClick={() => void scan()} data-testid="kiosk-in">{t(lang, 'kioIn')}</Button>
             </div>
           </section>
         )}
         {screen.k === 'scan' && (
-          <section className="ks-scan" aria-label={t(lang, screen.kind === 'in' ? 'kioIn' : 'kioOut')}>
+          <section className="ks-scan" aria-label={t(lang, 'kioIn')}>
             {/* The preview is mirrored like a mirror; the frames sent are not. */}
             <video ref={video} className="ks-video" playsInline muted hidden={screen.step !== 'capturing'} aria-hidden={screen.step !== 'capturing'} />
             {screen.step === 'capturing' && prompt && (
@@ -272,9 +273,10 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
         )}
         {screen.k === 'result' && (
           <section className="ks-result" role="status" aria-live="assertive" data-testid="kiosk-result">
-            <p className="ks-name">{fill(t(lang, screen.result.kind === 'in' ? 'kioWelcomeIn' : 'kioWelcomeOut'), { name: screen.result.employee.name })}</p>
+            <p className="ks-name">{fill(t(lang, screen.status ? 'kioWelcomeIn' : 'kioAlready'), { name: screen.name })}</p>
             <p className="ks-lead">
-              {t(lang, 'kioRecorded')}: {fmtTime(screen.result.at, lang)}, {t(lang, STATUS[screen.result.scheduleStatus] ?? 'chkUnscheduled')}
+              {t(lang, screen.status ? 'kioRecorded' : 'chkKindIn')}: {fmtTime(screen.at, lang)}
+              {screen.status ? `, ${t(lang, STATUS[screen.status] ?? 'chkUnscheduled')}` : ''}
             </p>
           </section>
         )}

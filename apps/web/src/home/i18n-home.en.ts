@@ -31,7 +31,7 @@ export const homeEn: Record<HomeKey, string> = {
   hTabNew: 'New',
   hSiKicker: 'An electronic system for organisations',
   hSiTitle: 'Video meetings and employee attendance system',
-  hSiLead: 'Meetings and arrival and departure records in one system, with one account.',
+  hSiLead: 'Meetings and employee attendance in one system, with one account.',
   hSiMeetT: 'Video meetings',
   hSiMeetD: 'Meetings, waiting room, screen sharing and chat',
   hSiAttT: 'Employee attendance',

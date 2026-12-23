@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CheckinRecord, HrClient } from './hrApi';
 import { RecordsView } from './RecordsView';
 
-const rec = (id: string, over: Partial<CheckinRecord> = {}): CheckinRecord => ({ id, employeeId: 'e1', name: 'Ali', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: false, zone: 'Main office', kiosk: null, distanceM: 4, hasPhoto: true, ...over });
+const rec = (id: string, over: Partial<CheckinRecord> = {}): CheckinRecord => ({ id, employeeId: 'e1', name: 'Ali', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: false, zone: 'Main office', kiosk: null, distanceM: 4, hasPhoto: true, ...over });
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:x');
   URL.revokeObjectURL = vi.fn();
@@ -24,7 +24,7 @@ describe('check-in log', () => {
   it('lists the time, verdict and place of each check-in and opens a photo only when asked', async () => {
     const c = show();
     const rows = await screen.findAllByTestId('hr-rec');
-    expect(rows[0]!.textContent).toMatch(/09:05.*Ali.*Arrived.*late.*Main office/);
+    expect(rows[0]!.textContent).toMatch(/09:05.*Ali.*late.*Main office/);
     expect(rows[1]!.textContent).toMatch(/on the office tablet/);
     expect(screen.getAllByTestId('hr-rec-photo')).toHaveLength(1); // the record without a photo has no button
     expect(c.recordPhoto).not.toHaveBeenCalled();

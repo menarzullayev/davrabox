@@ -34,7 +34,7 @@ export const balUz = {
   balAccrualMonthly: 'Oyma-oy teng',
   balAccrualUpfront: 'Yil boshida to‘liq',
   balCap: 'Keyingi yilga o‘tish chegarasi (kun)',
-  balCapUnlimited: 'Cheksiz',
+  balCapUnlimited: 'Keyingi yilga cheksiz o‘tadi',
   balRuleSave: 'Qoidani saqlash',
   balRuleBad: 'Kvota va chegara 0 dan 366 gacha, ikki xonagacha kasr.',
   balAdjustDays: 'Kunlar (+ yoki −)',

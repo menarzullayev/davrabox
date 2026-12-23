@@ -35,7 +35,7 @@ export const livekitApiErrors = new Counter({
 /** Refusal codes of the check-in and kiosk services (refuse(..., code)); anything else is counted as "other". */
 export const CHECKIN_CODES = new Set([
   'rate_limited', 'storage_unavailable', 'not_an_employee', 'computer_not_allowed', 'ip_not_allowed', 'outside_checkin_window', 'mock_location',
-  'low_accuracy', 'outside_zone', 'challenge_used', 'challenge_expired', 'challenge_invalid', 'frame_count', 'bad_frame', 'no_reference_photo',
+  'already_checked_in', 'low_accuracy', 'outside_zone', 'challenge_used', 'challenge_expired', 'challenge_invalid', 'frame_count', 'bad_frame', 'no_reference_photo',
   'face_unavailable', 'liveness_failed', 'face_quality', 'face_mismatch', 'key_unavailable', 'reference_unreadable', 'gallery_too_large',
   'pairing_code_invalid', 'confirmation_invalid', 'confirmation_used', 'confirmation_expired', 'not_offered', 'frames_changed', 'zone_missing', 'error',
 ]);

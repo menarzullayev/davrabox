@@ -18,7 +18,7 @@ const historyQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$
 const listQuery = z.object({ state: z.enum(['pending', 'approved', 'rejected']).optional() }).strict();
 const todayQuery = z.object({ departmentId: uuid.optional(), zoneId: uuid.optional() }).strict();
 const requestBody = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('correction'), kind: z.enum(['in', 'out']), at: z.string().datetime({ offset: true }).transform((s) => new Date(s)), reason }).strict(),
+  z.object({ type: z.literal('correction'), kind: z.literal('in').optional(), at: z.string().datetime({ offset: true }).transform((s) => new Date(s)), reason }).strict(),
   z.object({ type: z.literal('absence'), absenceTypeId: uuid, from: date, to: date, reason }).strict(),
 ]);
 const decisionBody = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(500).refine(noControl).default('') }).strict();

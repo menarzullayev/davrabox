@@ -87,6 +87,7 @@ export const rosterRu: Record<RosterKey, string> = {
   roEnd: 'Конец',
   roBreak: 'Перерыв (мин)',
   roGrace: 'Допуск опоздания (мин)',
+  roTypeNote: 'перерыв {b} мин, допуск опоздания {g} мин',
   roAdd: 'Добавить',
   roEdit: 'Изменить',
   roDelete: 'Удалить',

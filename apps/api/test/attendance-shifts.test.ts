@@ -11,7 +11,6 @@ import { ShiftsService } from '../src/attendance/shifts.service.js';
 import { arrivalOutsideWindow, planAround } from '../src/attendance/shifts.store.js';
 import { HrService } from '../src/attendance/hr.service.js';
 import { TimesheetService } from '../src/attendance/timesheet.service.js';
-import { UnclosedDaysJob } from '../src/attendance/unclosed.job.js';
 import { withTenant } from '../src/db/tenant.js';
 
 // Integration: shifts over real HTTP against real Postgres (RLS), and their effect on the HR views, the unclosed-day job, the
@@ -276,8 +275,8 @@ describe('publication per department', () => {
   });
 });
 
-describe('effect on status, unclosed days, timesheet and the check-in window', () => {
-  it('a night shift is one present day (not unclosed, not absent next morning); a holiday is never absent; office staff are unchanged', async () => {
+describe('effect on status, timesheet and the check-in window', () => {
+  it('a night shift is one present day (not absent next morning); a holiday is never absent; office staff are unchanged', async () => {
     const night = await mkEmp(deptX);
     const late = await mkEmp(deptX);
     const office = await mkEmp(deptX, { schedule: true });
@@ -285,15 +284,15 @@ describe('effect on status, unclosed days, timesheet and the check-in window', (
     await call('POST', `/roster/${MONTH}/publish?departmentId=all`, adminA.token);
     await ev(night, 'in', '2026-09-07T20:00');
     await ev(night, 'out', '2026-09-08T08:00');
-    await ev(night, 'in', '2026-09-09T20:00'); // second night: no departure
-    await ev(late, 'in', '2026-09-07T20:00'); // no departure at all
+    await ev(night, 'in', '2026-09-09T20:00');
+    await ev(late, 'in', '2026-09-08T01:00'); // five hours late, after midnight
     await ev(office, 'in', '2026-09-02T08:55');
     await ev(office, 'out', '2026-09-02T18:00');
 
     const by = Object.fromEntries((await hr.history(night.actor.user, MONTH)).days.map((d) => [d.date, d]));
-    expect(by['2026-09-07']!).toMatchObject({ state: 'present', workedMinutes: 660 });
-    expect(by['2026-09-08']!.state).toBe('day_off'); // the pattern's day off; the 08:00 departure belongs to the 7th
-    expect(by['2026-09-09']).toMatchObject({ state: 'unclosed', lastOut: null });
+    expect(by['2026-09-07']!).toMatchObject({ state: 'present', lateMinutes: 0 });
+    expect(by['2026-09-08']!.state).toBe('day_off'); // the pattern's day off
+    expect(by['2026-09-09']).toMatchObject({ state: 'present' });
     expect(by['2026-09-01']!.state).toBe('unscheduled'); // no schedule, no shift: the holiday changes nothing
     const oh = Object.fromEntries((await hr.history(office.actor.user, MONTH)).days.map((d) => [d.date, d]));
     expect(oh['2026-09-01']!.state).toBe('day_off'); // a holiday is never absent
@@ -301,16 +300,9 @@ describe('effect on status, unclosed days, timesheet and the check-in window', (
     expect(oh['2026-09-03']!.state).toBe('absent'); // an ordinary weekday, as before
     expect(oh['2026-09-05']!.state).toBe('day_off');
 
-    // the unclosed-day job: a shift that has just ended is not reported yet; once its window has passed, the missing departure is
-    const job = (at: string) => new UnclosedDaysJob(pool, { now: () => new Date(at), onlyOrgs: [adminA.orgId] });
-    const notices = (e: Emp) => owner.query('SELECT day::text AS day FROM attendance_notices WHERE employee_id = $1', [e.empId]).then((r) => r.rows);
-    expect((await job('2026-09-07T20:30:00Z').runOnce()).notified).toBe(0); // 01:30 on the 8th: the shift of the 7th ended at 08:00... still running
-    expect(await notices(late)).toEqual([]);
-    expect((await job('2026-09-08T10:00:00Z').runOnce()).notified).toBe(1); // 15:00 on the 8th: window closed, the 7th has no departure
-    expect(await notices(late)).toEqual([{ day: '2026-09-07' }]);
-    expect(await notices(night)).toEqual([]); // the departure after midnight closed the shift
-    expect(await notices(office)).toEqual([]);
-    expect((await job('2026-09-08T10:00:00Z').runOnce()).notified).toBe(0); // idempotent
+    const lateDays = Object.fromEntries((await hr.history(late.actor.user, MONTH)).days.map((d) => [d.date, d]));
+    expect(lateDays['2026-09-07']!.state).toBe('late');
+    expect(lateDays['2026-09-08']!.state).toBe('day_off'); // the arrival after midnight belongs to the 7th
 
     // the timesheet: holiday not absent, night shift present with its hours
     const sheet = await sheets.export(adminA.user, { month: MONTH, format: 'csv', departmentId: null, lang: 'en' });
@@ -322,25 +314,24 @@ describe('effect on status, unclosed days, timesheet and the check-in window', (
     expect(nrow.cells[0]).toBe('-'); // before the assignment
     expect(nrow.cells[6]).toBe('P'); // the 7th
     expect(nrow.cells[7]).toBe('-'); // the 8th: day off by the pattern
-    expect(nrow.cells[8]).toBe('U'); // the 9th: no departure
+    expect(nrow.cells[8]).toBe('P'); // the 9th
     expect(nrow.cells[10]).toBe('A'); // the 11th: a night shift with no arrival
-    expect(nrow.workedHours).toBe(11);
+    expect(nrow.workedHours).toBe(22); // two nights of 11 h by the schedule
   });
 
-  it('the check-in window applies to shifts only: refused before start - 2 h, allowed inside; departures and office staff unaffected', async () => {
+  it('the check-in window applies to shifts only: refused before start - 2 h, allowed inside; office staff unaffected', async () => {
     const night = await mkEmp(deptX);
     const office = await mkEmp(deptX, { schedule: true });
     await call('POST', '/assignments', adminA.token, { employeeId: night.empId, patternId: nightPattern, startDate: '2026-09-07' });
     await call('POST', `/roster/${MONTH}/publish?departmentId=all`, adminA.token);
     const around = (e: Emp, at: string) => withTenant(pool, adminA.orgId, (c) => planAround(c, { id: e.empId, scheduleId: e.empId === office.empId ? scheduleId : null, departmentId: deptX }, new Date(at)));
-    const blocked = async (e: Emp, kind: 'in' | 'out', at: string) => arrivalOutsideWindow(kind, new Date(at), await around(e, at));
-    expect(await blocked(night, 'in', '2026-09-07T12:59:00Z')).toBe(true); // 17:59, the shift starts at 20:00
-    expect(await blocked(night, 'in', '2026-09-07T13:00:00Z')).toBe(false); // 18:00
-    expect(await blocked(night, 'in', '2026-09-08T03:00:00Z')).toBe(false); // 08:00 next morning, still inside
-    expect(await blocked(night, 'out', '2026-09-07T12:00:00Z')).toBe(false); // departures are never refused
-    expect(await blocked(night, 'in', '2026-09-08T08:00:00Z')).toBe(false); // the 8th is a day off and the 7th's window has closed: unscheduled
-    expect(await blocked(night, 'in', '2026-09-09T05:00:00Z')).toBe(true); // 10:00 on the 9th: a shift day, 10 h before it starts
-    expect(await blocked(office, 'in', '2026-09-02T22:00:00Z')).toBe(false); // weekly schedule: no window
+    const blocked = async (e: Emp, at: string) => arrivalOutsideWindow(new Date(at), await around(e, at));
+    expect(await blocked(night, '2026-09-07T12:59:00Z')).toBe(true); // 17:59, the shift starts at 20:00
+    expect(await blocked(night, '2026-09-07T13:00:00Z')).toBe(false); // 18:00
+    expect(await blocked(night, '2026-09-08T03:00:00Z')).toBe(false); // 08:00 next morning, still inside
+    expect(await blocked(night, '2026-09-08T08:00:00Z')).toBe(false); // the 8th is a day off and the 7th's window has closed: unscheduled
+    expect(await blocked(night, '2026-09-09T05:00:00Z')).toBe(true); // 10:00 on the 9th: a shift day, 10 h before it starts
+    expect(await blocked(office, '2026-09-02T22:00:00Z')).toBe(false); // weekly schedule: no window
     expect((await around(night, '2026-09-08T01:00:00Z')).plan?.date).toBe('2026-09-07'); // the night shift that began yesterday owns the early morning
   });
 });

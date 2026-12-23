@@ -5,7 +5,7 @@ import { lnMoreEn } from './i18n-landing-more.en';
 export const landingEn: Record<LandingKey, string> = {
   ...lnMoreEn,
   lnPageTitle: 'SamMeet: video meetings and employee attendance system',
-  lnPageDesc: 'SamMeet is an electronic system for organisations: internal video meetings and tracking when employees arrive and leave. In the browser, in Uzbek, Russian and English.',
+  lnPageDesc: 'SamMeet is an electronic system for organisations: internal video meetings and employee attendance. In the browser, in Uzbek, Russian and English.',
 
   lnSkip: 'Skip to main content',
   lnSignIn: 'Sign in',
@@ -14,7 +14,7 @@ export const landingEn: Record<LandingKey, string> = {
 
   lnHeroKicker: 'An electronic system for organisations',
   lnHeroTitle: 'Video meetings and employee attendance system',
-  lnHeroText: 'SamMeet brings an organisation’s internal meetings and the tracking of employee arrivals and departures together in one system. Everything runs in the browser, in Uzbek, Russian and English.',
+  lnHeroText: 'SamMeet brings an organisation’s internal meetings and employee attendance together in one system. Everything runs in the browser, in Uzbek, Russian and English.',
   lnHeroNote: 'A personal account is free: start a meeting and send the link. Organisation accounts and staff attendance are set up by the platform administrator.',
   lnHeroShotAlt: 'A SamMeet meeting window with the participants arranged in one circle',
   lnJoinLabel: 'Have a meeting code?',
@@ -32,8 +32,8 @@ export const landingEn: Record<LandingKey, string> = {
   lnModMeet4: 'Optional end-to-end encryption',
   lnModMeet5: 'Recordings stay on the recorder’s own computer',
   lnModAttT: 'Employee attendance',
-  lnModAttD: 'Records automatically who arrived at work and left, and when.',
-  lnModAtt1: 'Check in and out in the SamMeet phone app, with location and face checks',
+  lnModAttD: 'Records automatically who came to work, when, and who was late.',
+  lnModAtt1: 'Check in with the SamMeet phone app, with location and face checks',
   lnModAtt2: 'An office kiosk recognises employees by face',
   lnModAtt3: 'Shifts, work schedules and public holidays',
   lnModAtt4: 'Leave and absence requests, approved by the manager',

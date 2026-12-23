@@ -3,8 +3,8 @@
 //   1. The organization admin creates an office zone in the map dialog and adds an employee with the one-form flow (login,
 //      password, a photo file, consent, the start date that defaults to today); the employee is then in the people list.
 //   2. The employee signs in with that login on a phone-sized screen and gets the check-in-first screen. Outside the zone the
-//      check-in is refused with the distance; inside it, with the fake camera, the arrival is recorded. Near the end of the
-//      (test) working day the same screen asks for the check-out.
+//      check-in is refused with the distance; inside it, with the fake camera, the arrival is recorded. After that
+//      nothing more is asked that day (only arrivals are recorded).
 //   3. The admin, as HR, opens the timesheet grid: the employee's day is "P" (present), the days before the start date are blank,
 //      and the CSV export downloads.
 //   4. The employee asks for a day off next week; the admin approves it; the employee sees the answer and the timesheet shows the
@@ -131,7 +131,7 @@ try {
   check('the photo went through the face service once', afterEnroll.enroll >= 1, JSON.stringify(afterEnroll));
 
   // Test setup through the API (not the flow under test): a weekly schedule whose day today runs from 10 minutes ago to 10
-  // minutes from now, so the arrival is on time, the check-out prompt is due at once, and the day ends as "present".
+  // minutes from now, so the arrival is on time and the day counts as "present".
   let t = tashkentNow();
   if (t.minutes > 1425 || t.minutes < 2) {
     await new Promise((r) => setTimeout(r, ((1440 - t.minutes + 3) % 1440) * 60_000)); // never straddle midnight in Tashkent
@@ -161,13 +161,23 @@ try {
   check('the employee signs in with the login and password the admin chose', true);
   const gate = e.getByTestId('checkin-gate');
   await gate.waitFor({ timeout: 20000 });
-  check('the check-in-first screen comes before the meetings home', (await gate.getAttribute('data-kind')) === 'in' && (await gate.getAttribute('class')).includes('chk-gate--screen'));
+  check('the check-in-first screen comes before the meetings home', (await gate.getAttribute('class')).includes('chk-gate--screen'));
 
   const startCheckin = async () => {
     await e.getByTestId('chk-gate-go').click();
     const allow = e.getByTestId('chk-gate-allow');
     if (await allow.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await allow.click();
   };
+  // The same person in a browser on a computer: told to use the app, with nothing to press.
+  const lctx = await newEnglishContext(browser, { timezoneId: TZ, viewport: { width: 1366, height: 900 }, geolocation: { latitude: OFFICE.lat, longitude: OFFICE.lng, accuracy: 15 }, permissions: ['geolocation', 'camera'] });
+  const l = await signIn(lctx, emp.login, emp.password);
+  await l.goto(BASE + '/hr/checkin');
+  const panel = l.locator('section[aria-labelledby="chk-title"]'); // the panel only: the side menu has a "Check in" section button
+  const told = await panel.locator('[data-testid=chk-app-only][data-device=computer]').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+  const toPress = await panel.getByRole('button').allInnerTexts();
+  check('on a computer there is no check-in, only the way to the Android app', told && toPress.length === 0, `told=${told} buttons=${toPress.join('|')}`);
+  await lctx.close();
+
   const beforeOutside = await faceStats();
   await startCheckin();
   const refusal = e.locator('[data-testid=checkin-gate] .chk-problem');
@@ -191,30 +201,20 @@ try {
   await gate.waitFor({ state: 'detached', timeout: 5000 });
   check('Continue leaves the check-in screen for the home', await e.locator('.home').isVisible());
 
-  // The working day ends in about 10 minutes: home asks for the check-out now.
-  await e.reload();
+  // Only the arrival is recorded: near the end of the working day home asks for nothing more, and the HR tab says when they came.
+  await e.goto(BASE + '/hr/checkin');
+  const came = await e.getByText(/You have already checked in today, at \d\d:\d\d/).waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+  check('after the arrival there is nothing more to press, only the time it was recorded', came && (await e.getByTestId('chk-go').count()) === 0);
+  await e.goto(BASE + '/app');
   await e.waitForSelector('.home', { timeout: 30000 });
-  await gate.waitFor({ timeout: 20000 });
-  check('near the end of the working day the screen asks for the check-out', (await gate.getAttribute('data-kind')) === 'out');
-  await startCheckin();
-  const outOk = await e.locator('[data-testid=checkin-gate] [data-testid=chk-gate-continue]').waitFor({ timeout: 40000 }).then(() => true).catch(() => false);
-  check('the check-out is recorded', outOk, outOk ? '' : await refusal.innerText().catch(() => ''));
-
-  // The same person in a browser on a computer: told to use the app, with nothing to press.
-  const lctx = await newEnglishContext(browser, { timezoneId: TZ, viewport: { width: 1366, height: 900 }, geolocation: { latitude: OFFICE.lat, longitude: OFFICE.lng, accuracy: 15 }, permissions: ['geolocation', 'camera'] });
-  const l = await signIn(lctx, emp.login, emp.password);
-  await l.goto(BASE + '/hr/checkin');
-  const panel = l.locator('section[aria-labelledby="chk-title"]'); // the panel only: the side menu has a "Check in" section button
-  const told = await panel.locator('[data-testid=chk-app-only][data-device=computer]').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
-  const toPress = await panel.getByRole('button').allInnerTexts();
-  check('on a computer there is no check-in, only the way to the Android app', told && toPress.length === 0, `told=${told} buttons=${toPress.join('|')}`);
-  await lctx.close();
+  await e.waitForTimeout(1500);
+  check('the check-in screen does not come back the same day', (await gate.count()) === 0);
 
   // ---------- 3. HR (the organization admin) ----------
   await a.goto(BASE + '/hr/records');
   const recs = a.locator(`[data-testid=hr-rec]:has-text("${emp.last}")`);
   await recs.first().waitFor({ timeout: 20000 });
-  check('the check-in log lists the arrival and the departure', (await recs.count()) === 2, `${await recs.count()}`);
+  check('the check-in log lists one arrival', (await recs.count()) === 1, `${await recs.count()}`);
   await recs.first().getByTestId('hr-rec-photo').click();
   const pic = a.getByTestId('hr-photo-img');
   await pic.waitFor({ timeout: 15000 });

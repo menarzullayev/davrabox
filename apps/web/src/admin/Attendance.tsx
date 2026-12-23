@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
-import { t, type Key } from '../i18n';
-import { EmptyState, LoadingState, Button, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField } from '../ui';
+import { t, type Key, type Lang } from '../i18n';
+import { Alert, Badge, EmptyState, LoadingState, Button, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField } from '../ui';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
-import { dateText } from '../ui/dates';
+import { dateText, weekdayShort } from '../ui/dates';
 import { Zones } from './zones/Zones';
 
 const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'balances', 'managers', 'settings'] as const;
@@ -137,7 +137,7 @@ function Employees() {
                   </td>
                   <td data-label={t(lang, 'attSchedule')}>
                     <Select aria-label={`${t(lang, 'attSchedule')}: ${e.displayName}`} value={e.scheduleId ?? NONE} onChange={(x) => patch(e, { scheduleId: x.target.value || null })}>
-                      <option value={NONE}>{t(lang, 'attNone')}</option>
+                      <option value={NONE}>{t(lang, 'attFollowOrg')}</option>
                       {d.schedules.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </Select>
                   </td>
@@ -257,9 +257,25 @@ function Photos({ employee, onClose }: { employee: AttEmployee; onClose: () => v
 
 const DAYS = ['1', '2', '3', '4', '5', '6', '7'] as const;
 
-function ScheduleDialog({ schedule, onClose, onSaved }: { schedule: AttSchedule | null; onClose: () => void; onSaved: () => void }) {
+/** "Du–Ju 09:00–18:00, Sh 09:00–14:00": the days in a row that share their hours, together. */
+export function hoursOf(weekly: AttSchedule['weekly'], lang: Lang): string {
+  const name = (d: string) => weekdayShort(lang, new Date(2024, 0, Number(d))); // 1 January 2024 was a Monday
+  const runs: Array<{ from: string; to: string; hours: string }> = [];
+  for (const d of DAYS) {
+    const w = weekly[d];
+    if (!w) continue;
+    const hours = `${w.start}–${w.end}`;
+    const last = runs[runs.length - 1];
+    if (last && last.hours === hours && Number(last.to) === Number(d) - 1) last.to = d;
+    else runs.push({ from: d, to: d, hours });
+  }
+  return runs.map((r) => `${r.from === r.to ? name(r.from) : `${name(r.from)}–${name(r.to)}`} ${r.hours}`).join(', ');
+}
+
+/** `first`: the organisation has no working hours yet, so this schedule becomes them. */
+function ScheduleDialog({ schedule, first, onClose, onSaved }: { schedule: AttSchedule | null; first: boolean; onClose: () => void; onSaved: () => void }) {
   const { client, lang, report } = useAdmin();
-  const [name, setName] = useState(schedule?.name ?? '');
+  const [name, setName] = useState(schedule?.name ?? (first ? t(lang, 'attHoursFirstName') : ''));
   const [days, setDays] = useState<Record<string, { on: boolean; start: string; end: string }>>(() =>
     Object.fromEntries(DAYS.map((d) => [d, { on: Boolean(schedule?.weekly[d] ?? (!schedule && Number(d) <= 5)), start: schedule?.weekly[d]?.start ?? '09:00', end: schedule?.weekly[d]?.end ?? '18:00' }])),
   );
@@ -270,6 +286,10 @@ function ScheduleDialog({ schedule, onClose, onSaved }: { schedule: AttSchedule 
   const [busy, setBusy] = useState(false);
   const setDay = (d: string, p: Partial<{ on: boolean; start: string; end: string }>) => setDays((s) => ({ ...s, [d]: { ...s[d]!, ...p } }));
 
+  const copyHours = () => {
+    const from = DAYS.find((d) => days[d]!.on);
+    if (from) setDays((s) => Object.fromEntries(DAYS.map((d) => [d, { ...s[d]!, start: s[from]!.start, end: s[from]!.end }])));
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const weekly = Object.fromEntries(DAYS.filter((d) => days[d]!.on).map((d) => [d, { start: days[d]!.start, end: days[d]!.end }]));
@@ -279,7 +299,12 @@ function ScheduleDialog({ schedule, onClose, onSaved }: { schedule: AttSchedule 
     setBusy(true);
     const body = { name: name.trim(), weekly, lunchStart: lunchStart || null, lunchEnd: lunchEnd || null, graceMinutes: g };
     try {
-      await (schedule ? client.attendance.updateSchedule(schedule.id, body) : client.attendance.createSchedule(body));
+      if (schedule) await client.attendance.updateSchedule(schedule.id, body);
+      else {
+        const made = await client.attendance.createSchedule(body);
+        // Saved already: if only this step fails, the list shows "not chosen" and the choice is one click there.
+        if (first) await client.attendance.setDefaultSchedule(made.id).catch(() => undefined);
+      }
       onSaved();
     } catch (x) {
       setErr(t(lang, report(x, { conflict: 'admErrConflict' })));
@@ -287,17 +312,18 @@ function ScheduleDialog({ schedule, onClose, onSaved }: { schedule: AttSchedule 
     }
   };
   return (
-    <Modal title={t(lang, schedule ? 'attEdit' : 'attScheduleAdd')} onClose={onClose} wide escape={!busy}>
+    <Modal title={t(lang, schedule ? 'attEdit' : first ? 'attHoursSet' : 'attScheduleAdd')} onClose={onClose} wide escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form" noValidate>
         <TextField label={t(lang, 'attScheduleName')} required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="att-sched-name" />
+        <Button type="button" size="sm" className="att-same" onClick={copyHours} data-testid="att-sched-same">{t(lang, 'attHoursAll')}</Button>
         {DAYS.map((d) => (
-          <div className="row toolbar" key={d}>
+          <div className="att-day" key={d}>
             <Checkbox label={t(lang, `attDay${d}` as Key)} checked={days[d]!.on} onChange={(e) => setDay(d, { on: e.target.checked })} />
             <DateTimePicker mode="time" lang={lang} label={t(lang, 'attDayStart')} value={days[d]!.start} disabled={!days[d]!.on} onChange={(e) => setDay(d, { start: e.target.value })} />
             <DateTimePicker mode="time" lang={lang} label={t(lang, 'attDayEnd')} value={days[d]!.end} disabled={!days[d]!.on} onChange={(e) => setDay(d, { end: e.target.value })} />
           </div>
         ))}
-        <div className="row toolbar">
+        <div className="att-pair">
           <DateTimePicker mode="time" lang={lang} label={t(lang, 'attLunchFrom')} value={lunchStart} onChange={(e) => setLunchStart(e.target.value)} />
           <DateTimePicker mode="time" lang={lang} label={t(lang, 'attLunchTo')} value={lunchEnd} onChange={(e) => setLunchEnd(e.target.value)} />
         </div>
@@ -331,16 +357,29 @@ function Schedules() {
     <div className="adm-stack">
       <div className="hr-head">
         <h3 className="sec-title">{t(lang, 'attSchedules')}</h3>
-        <Button variant="primary" onClick={() => setEditing('new')} data-testid="att-sched-add">{t(lang, 'attScheduleAdd')}</Button>
+        {d && d.items.length > 0 && <Button onClick={() => setEditing('new')} data-testid="att-sched-add">{t(lang, 'attScheduleAdd')}</Button>}
       </div>
       <ErrorBox text={data.err} />
-      {d?.items.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
+      {d?.items.length === 0 && (
+        <EmptyState compact title={t(lang, 'attHoursEmpty')} description={t(lang, 'attHoursEmptyHint')} action={<Button variant="primary" onClick={() => setEditing('new')} data-testid="att-sched-add">{t(lang, 'attHoursSet')}</Button>} />
+      )}
+      {d && d.items.length > 0 && (
+        <div className="hr-bal att-org">
+          <Select label={t(lang, 'attOrgHours')} value={d.defaultScheduleId ?? NONE} onChange={(e) => void act(() => a.setDefaultSchedule(e.target.value || null))} data-testid="att-org-hours">
+            <option value={NONE}>{t(lang, 'attNone')}</option>
+            {d.items.map((s) => <option key={s.id} value={s.id}>{`${s.name}: ${hoursOf(s.weekly, lang)}`}</option>)}
+          </Select>
+          <p className="muted">{t(lang, 'attOrgHoursHint')}</p>
+          {!d.defaultScheduleId && <Alert tone="warning">{t(lang, 'attOrgHoursNone')}</Alert>}
+        </div>
+      )}
       {d && d.items.length > 0 && (
         <TableWrap label={t(lang, 'admTableScroll')}>
           <table className="data data--cards">
             <thead>
               <tr>
                 <th scope="col">{t(lang, 'attScheduleName')}</th>
+                <th scope="col">{t(lang, 'attHoursCol')}</th>
                 <th scope="col">{t(lang, 'attGrace')}</th>
                 <th scope="col">{t(lang, 'admActions')}</th>
               </tr>
@@ -348,7 +387,8 @@ function Schedules() {
             <tbody>
               {d.items.map((s) => (
                 <tr key={s.id} data-testid="att-schedule">
-                  <td data-label={t(lang, 'attScheduleName')}>{s.name}</td>
+                  <td data-label={t(lang, 'attScheduleName')}>{s.name} {s.id === d.defaultScheduleId && <Badge tone="accent">{t(lang, 'attHoursDefault')}</Badge>}</td>
+                  <td data-label={t(lang, 'attHoursCol')}>{hoursOf(s.weekly, lang)}</td>
                   <td data-label={t(lang, 'attGrace')}>{s.graceMinutes}</td>
                   <td className="actions">
                     <Button size="sm" onClick={() => setEditing(s)}>{t(lang, 'attEdit')}</Button>
@@ -367,14 +407,14 @@ function Schedules() {
           <div className="att-depts">
           {d.allDepartments.map((p) => (
             <Select key={p.id} label={p.name} value={assigned.get(p.id) ?? NONE} onChange={(e) => void act(() => a.assignDepartment(p.id, e.target.value || null))}>
-              <option value={NONE}>{t(lang, 'attNone')}</option>
+              <option value={NONE}>{t(lang, 'attFollowOrg')}</option>
               {d.items.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
           ))}
           </div>
         </div>
       )}
-      {editing && <ScheduleDialog schedule={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void data.load(); }} />}
+      {editing && <ScheduleDialog schedule={editing === 'new' ? null : editing} first={d?.items.length === 0} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void data.load(); }} />}
     </div>
   );
 }

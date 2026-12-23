@@ -1,5 +1,8 @@
 # 0007. Employee attendance module (HR)
 
+Amended 2026-12-23 (owner): only arrivals are recorded; check-out, unclosed days, left-early and overtime below no longer exist, and each
+organisation sets its own working hours. See [attendance.md](../attendance.md).
+
 Status: Accepted, 2026-12-20
 
 ## Context

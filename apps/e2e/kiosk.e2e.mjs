@@ -3,8 +3,9 @@
 //  2. The admin creates a kiosk for a zone; the pairing code is shown once and pairs a fresh browser at /kiosk.
 //  3. An unknown face is refused with the "did not match" text and the kiosk is ready again.
 //  4. A known face checks in: the kiosk greets the employee by name, and the admin's "Today overview" counts one more present.
-//     The overview also lists them under "At work now" with the kiosk as the source.
-//  5. A face the service is not sure about: the kiosk asks "who are you", the person picks their name, and the check-out is recorded.
+//     The overview also lists them under "Arrived" with the kiosk as the source.
+//  5. A face the service is not sure about: the kiosk asks "who are you", the person picks their name; having come already, they are
+//     told when, and nothing new is recorded.
 //  6. The API is briefly unreachable: a start that failed retries by itself, and a check-in that failed works once the API is back.
 //  7. A revoked kiosk goes back to the pairing screen and says why.
 // The face service is the e2e stub (apps/e2e/face-stub.mjs, started by ci-stack.sh): the fake camera plays a real face turning
@@ -199,23 +200,24 @@ try {
   const totals = admin.page.getByTestId('hr-totals');
   await totals.waitFor({ timeout: 15000 });
   const presentAfter = await presentNow();
-  const presentShown = await totals.locator('div', { has: admin.page.locator('dt', { hasText: 'At work' }) }).first().locator('dd').innerText();
+  const presentShown = await totals.locator('div', { has: admin.page.locator('dt', { hasText: 'Arrived' }) }).first().locator('dd').innerText();
   check("the check-in counts in the admin's Today overview", presentAfter === presentBefore + 1 && Number(presentShown) === presentAfter, `before=${presentBefore} after=${presentAfter} shown=${presentShown}`);
   // The overview lists who is at work, not just how many: the employee's row names them and the kiosk they used.
-  const atWork = admin.page.getByTestId('hr-group-atWork');
+  const atWork = admin.page.getByTestId('hr-group-present');
   const workRow = atWork.getByTestId('hr-person').filter({ hasText: empName });
   const rowShown = await workRow.first().waitFor({ timeout: 15000 }).then(() => true, () => false);
   const rowText = rowShown ? await workRow.first().innerText() : '';
-  check("the employee's name shows in the Today overview's at-work list, with the kiosk as the source", rowShown && rowText.includes(`Kiosk: ${kioskName}`) && /In: \d\d:\d\d/.test(rowText), rowText.replace(/\s+/g, ' ').slice(0, 120));
+  check("the employee's name shows in the Today overview's list of who came, with the kiosk as the source", rowShown && rowText.includes(`Kiosk: ${kioskName}`) && /In: \d\d:\d\d/.test(rowText), rowText.replace(/\s+/g, ' ').slice(0, 120));
 
   // 5. Not sure: the person picks their own name, the server verifies exactly that person.
   await faceMode('confirm');
-  await kiosk.getByTestId('kiosk-out').click();
+  await kiosk.getByTestId('kiosk-in').click();
   await kiosk.getByTestId('kiosk-candidate').first().waitFor({ timeout: 30000 });
   check('when the service is not sure the kiosk asks who it is, and offers a "none of these" way out', (await kiosk.locator(`[data-testid=kiosk-candidate]:has-text("${empName}")`).count()) === 1 && (await kiosk.getByTestId('kiosk-none').count()) === 1);
   await kiosk.locator(`[data-testid=kiosk-candidate]:has-text("${empName}")`).click();
   await result.waitFor({ timeout: 30000 });
-  check('picking the name records the check-out', (await result.innerText()).includes(`Goodbye, ${empName}`));
+  const again = await result.innerText();
+  check('picking the name finds that the person came already: said politely, counted once', again.includes(`${empName}, you have already checked in today`) && (await presentNow()) === presentAfter, again.slice(0, 80));
   await kiosk.getByTestId('kiosk-in').waitFor({ timeout: 15000 });
 
   // 6a. The API is unreachable while the kiosk starts: it says so, then retries by itself once the API is back.
@@ -237,7 +239,7 @@ try {
   await kiosk.unroute('**/api/v1/kiosk/checkins');
   await kiosk.getByTestId('kiosk-in').click();
   await result.waitFor({ timeout: 30000 });
-  check('with the API back, the same person checks in', (await result.innerText()).includes(empName));
+  check('with the API back, the same person is recognised', (await result.innerText()).includes(empName));
   await kiosk.getByTestId('kiosk-in').waitFor({ timeout: 15000 });
 
   // 7. Revoked.

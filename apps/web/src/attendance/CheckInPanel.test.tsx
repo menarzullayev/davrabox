@@ -14,10 +14,10 @@ const emp = (over: Partial<Extract<CheckinMe, { isEmployee: true }>> = {}): Chec
   employee: { id: 'e1', displayName: 'A', remoteAllowed: false },
   settings: { faceRequired: true },
   today: { date: '2026-12-21', events: [], workday: null },
-  next: 'in',
+  arrivedAt: null,
   ...over,
 });
-const result: CheckinResult = { id: 'c1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: false, zone: null, distanceM: 3 };
+const result: CheckinResult = { id: 'c1', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: false, zone: null, distanceM: 3 };
 
 function setup(o: { me?: CheckinMe | Error; checkin?: () => Promise<CheckinResult>; deps?: Partial<CheckinDeps> } = {}) {
   const client = {
@@ -47,10 +47,11 @@ describe('CheckInPanel', () => {
     expect(await screen.findByText(/not part of attendance tracking/i)).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
-  it('shows today\'s events with their verdict and offers the next action', async () => {
-    setup({ me: emp({ today: { date: 'd', events: [{ id: '1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: true }], workday: null }, next: 'out' }) });
+  it('shows today\'s arrival with its verdict, when it was, and no button', async () => {
+    setup({ me: emp({ today: { date: 'd', events: [{ id: '1', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', outsideZone: true }], workday: null }, arrivedAt: '2026-12-21T04:05:00Z' }) });
     expect(await screen.findByText(/Arrived.*late.*outside the office/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /I am leaving/ })).toBeTruthy();
+    expect(screen.getByText('You have already checked in today, at 09:05.')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
   it.each([
     ['computer', /not on a computer/],
@@ -74,28 +75,27 @@ describe('CheckInPanel', () => {
     setup({ me: new Error('x') });
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
-  it('success: location, challenge, one frame per item, then the check-in with the kind and the location source', async () => {
+  it('success: location, challenge, one frame per item, then the check-in with the location source', async () => {
     const { client, deps, cam } = setup();
-    await press(/I have arrived/);
-    await screen.findByText(/Recorded/);
+    await press(/Check in/);
+    await screen.findByText('Welcome! Your arrival was recorded at 09:05.');
     expect(deps.locate).toHaveBeenCalledTimes(1);
     expect(client.challenge).toHaveBeenCalledTimes(1);
     expect(cam.grab).toHaveBeenCalledTimes(3);
     expect(cam.stop).toHaveBeenCalled();
-    expect(client.checkin).toHaveBeenCalledWith(expect.objectContaining({ kind: 'in', challengeId: 'ch1', frames: ['QUJD', 'QUJD', 'QUJD'], location: { lat: 41.3, lng: 69.2, accuracy_m: 10, mock: false, source: 'android' } }));
-    expect(screen.getByText(/late/)).toBeTruthy();
+    expect(client.checkin).toHaveBeenCalledWith(expect.objectContaining({ challengeId: 'ch1', frames: ['QUJD', 'QUJD', 'QUJD'], location: { lat: 41.3, lng: 69.2, accuracy_m: 10, mock: false, source: 'android' } }));
     await waitFor(() => expect(client.me).toHaveBeenCalledTimes(2)); // reloaded after the check-in
   });
   it('location failure stops before any challenge and says what to do', async () => {
     const { client } = setup({ deps: { locate: async () => Promise.reject(new LocationError('permission_denied')) } });
-    await press(/I have arrived/);
+    await press(/Check in/);
     expect((await screen.findByRole('alert')).textContent).toMatch(/Turn location on/);
     expect(client.challenge).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
   });
   it('camera refusal is reported with the camera help text and the camera is not left open', async () => {
     const { client } = setup({ deps: { openCamera: async () => Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })) } });
-    await press(/I have arrived/);
+    await press(/Check in/);
     expect((await screen.findByRole('alert')).textContent).toMatch(/camera|microphone|access/i);
     expect(client.checkin).not.toHaveBeenCalled();
   });
@@ -108,23 +108,23 @@ describe('CheckInPanel', () => {
     ['android_app_only', 403, /only in the SamMeet Android app/],
   ])('server refusal %s is shown precisely', async (code, status, text) => {
     setup({ checkin: async () => Promise.reject(new ApiError(status, code, code, { code })) });
-    await press(/I have arrived/);
+    await press(/Check in/);
     expect((await screen.findByRole('alert')).textContent).toMatch(text);
   });
   it('outside the zone tells how far', async () => {
     setup({ checkin: async () => Promise.reject(new ApiError(403, 'outside_zone', 'outside_zone', { code: 'outside_zone', distanceM: 420 })) });
-    await press(/I have arrived/);
+    await press(/Check in/);
     expect((await screen.findByRole('alert')).textContent).toMatch(/about 420 m/);
   });
   it('outside the check-in window says when it opens, in office time', async () => {
     // Shift 09:00–18:00 Tashkent (04:00–13:00 UTC), 30 minutes allowed either side.
     setup({ checkin: async () => Promise.reject(new ApiError(403, '', 'outside_checkin_window', { code: 'outside_checkin_window', start: '2026-12-21T04:00:00Z', end: '2026-12-21T13:00:00Z', beforeMin: 30, afterMin: 30 })) });
-    await press(/I have arrived/);
+    await press(/Check in/);
     expect((await screen.findByRole('alert')).textContent).toBe('Check-in is open from 08:30 to 18:30. Try again then.');
     expect(refusalText('uz', new ApiError(403, '', 'outside_checkin_window', { code: 'outside_checkin_window' }))).toMatch(/belgilash vaqti emas/);
   });
   it('event times are shown in the office time zone', async () => {
-    setup({ me: emp({ today: { date: 'd', events: [{ id: '1', kind: 'in', at: '2026-12-21T04:05:00Z', scheduleStatus: 'on_time', outsideZone: false }], workday: null }, next: 'out' }) });
+    setup({ me: emp({ today: { date: 'd', events: [{ id: '1', at: '2026-12-21T04:05:00Z', scheduleStatus: 'on_time', outsideZone: false }], workday: null }, arrivedAt: '2026-12-21T04:05:00Z' }) });
     expect(await screen.findByText(/Arrived 09:05/)).toBeTruthy();
   });
   it('an unknown refusal and a rate limit still say something useful', () => {

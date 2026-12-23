@@ -55,6 +55,7 @@ export interface PlanInput {
   override?: ShiftTypeDef | null;
   /** undefined = no published assignment covers the day; null = the pattern says day off on this cycle day. */
   pattern?: ShiftTypeDef | null;
+  /** department = the department's schedule, or the organisation's working hours when the department has none. */
   weekly: { own: ScheduleDef | null; department: ScheduleDef | null };
   holiday: HolidayKind | null;
 }
@@ -132,13 +133,10 @@ export function resolveDayPlan(date: string, i: PlanInput, tz: string = ATTENDAN
   return { date, source: 'weekly', off: false, shiftTypeId: null, shiftName: null, start: new Date(start), end: new Date(end), plannedMinutes: Math.max(0, (end - start) / MIN - lunchMin), isNight: false, holidayKind: i.holiday, holidayWork: false, graceMinutes: w.graceMinutes, lunch, breakMinutes: 0 };
 }
 
-/** Arrival late after start + grace; departure early before end - grace, overtime after end + grace. Off or missing plan = unscheduled. */
-export function statusForPlan(kind: 'in' | 'out', at: Date, plan: DayPlan | null): EventStatus {
+/** An arrival is late after start + grace. Off or missing plan = unscheduled. */
+export function statusForPlan(at: Date, plan: DayPlan | null): EventStatus {
   if (!plan || plan.off || !plan.start || !plan.end) return 'unscheduled';
-  const g = plan.graceMinutes * MIN;
-  if (kind === 'in') return at.getTime() > plan.start.getTime() + g ? 'late' : 'on_time';
-  if (at.getTime() < plan.end.getTime() - g) return 'early';
-  return at.getTime() > plan.end.getTime() + g ? 'overtime' : 'on_time';
+  return at.getTime() > plan.start.getTime() + plan.graceMinutes * MIN ? 'late' : 'on_time';
 }
 
 /** Of the given plans (yesterday's night shift, today's), the working one nearest to the instant; null when none works. */
@@ -172,8 +170,8 @@ export interface PlanCtx {
 }
 
 /**
- * Plan-aware counterpart of dayStatus: the same states and minutes, but times are compared as instants, so a night shift (arrival
- * on its date, departure after midnight) is one day, and a day off by calendar (holiday) is never "absent".
+ * What one local date adds up to, judged by the first arrival that belongs to it. Times are compared as instants, so an arrival after
+ * midnight still belongs to a night shift that began the evening before, and a day off by calendar (holiday) is never "absent".
  */
 export function planDayStatus(events: DayEvent[], ctx: PlanCtx, tz: string = ATTENDANCE_TIME_ZONE): DaySummary & { plan: DayPlan } {
   const { plan, prev } = ctx;
@@ -187,27 +185,12 @@ export function planDayStatus(events: DayEvent[], ctx: PlanCtx, tz: string = ATT
   }
   if (plan.isNight && plan.end) to = Math.max(to, plan.end.getTime() + ctx.afterMin * MIN);
   const todays = events.filter((e) => e.at.getTime() >= from && e.at.getTime() < to).sort((a, b) => a.at.getTime() - b.at.getTime());
-  const firstIn = todays.find((e) => e.kind === 'in')?.at ?? null;
-  const lastOut = [...todays].reverse().find((e) => e.kind === 'out' && (!firstIn || e.at > firstIn))?.at ?? null;
-  const empty = { firstIn, lastOut, lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, workedMinutes: 0, plan };
-  const res = (state: DayState, o: Partial<DaySummary> = {}) => ({ ...empty, ...o, state });
+  const firstIn = todays[0]?.at ?? null;
+  const res = (state: DayState, lateMinutes = 0) => ({ state, firstIn, lateMinutes, plan });
   if (!firstIn) return res(!plan.off ? 'absent' : plan.source === 'none' ? 'unscheduled' : 'day_off');
-
-  let worked = lastOut ? (lastOut.getTime() - firstIn.getTime()) / MIN : 0;
-  if (lastOut) {
-    if (plan.lunch) worked -= Math.max(0, Math.min(lastOut.getTime(), plan.lunch.to.getTime()) - Math.max(firstIn.getTime(), plan.lunch.from.getTime())) / MIN;
-    else if (plan.breakMinutes) worked -= plan.breakMinutes;
-  }
-  const workedMinutes = Math.max(0, Math.round(worked));
-  if (plan.off || !plan.start || !plan.end) return res(lastOut ? 'unscheduled' : 'unclosed', { workedMinutes });
-
-  const g = plan.graceMinutes;
-  const lateMinutes = Math.max(0, Math.round((firstIn.getTime() - plan.start.getTime()) / MIN - g));
-  const earlyMinutes = lastOut ? Math.max(0, Math.round((plan.end.getTime() - lastOut.getTime()) / MIN - g)) : 0;
-  const overtimeMinutes = lastOut ? Math.max(0, Math.round((lastOut.getTime() - plan.end.getTime()) / MIN - g)) : 0;
-  const o = { workedMinutes, lateMinutes, earlyMinutes, overtimeMinutes };
-  if (!lastOut) return res('unclosed', o);
-  return res(lateMinutes > 0 ? 'late' : earlyMinutes > 0 ? 'left_early' : 'present', o);
+  if (plan.off || !plan.start || !plan.end) return res('present'); // came on a day without a plan: it still counts as a day at work
+  const lateMinutes = Math.max(0, Math.round((firstIn.getTime() - plan.start.getTime()) / MIN - plan.graceMinutes));
+  return res(lateMinutes > 0 ? 'late' : 'present', lateMinutes);
 }
 
 /**

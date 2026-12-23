@@ -73,6 +73,7 @@
 .adm .sec-title { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); letter-spacing: -0.01em; color: var(--text); margin: 0 0 var(--space-3); }
 /* A heading and what acts on the whole section (export, "Create") share one line; on a phone the actions wrap below. */
 .adm .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
+.hr-page .adm-stack :is(.sec-title, .sec-title + p) { margin: 0; }
 .adm .sec-head > :is(.sec-title, .sub-title) { margin: 0; }
 .adm .sec-head > .toolbar { margin: 0; }
 /* The one short line under a heading. */
@@ -189,7 +190,7 @@
 
 /* Attendance employees: the inline pickers keep a readable width (the table scrolls instead of squeezing them), and the
    checkboxes need no text of their own beside the column header (the label stays for screen readers and in cards). */
-.adm table.att-emp td:has(.dx-select) { min-inline-size: 10rem; }
+.adm table.att-emp td:has(.dx-select) { min-inline-size: 12rem; }
 .adm table.att-emp td:first-child { min-inline-size: 10rem; }
 .adm table.att-emp .dx-check__label { position: absolute; inline-size: 0.0625rem; block-size: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @container adm-content (max-width: 46rem) {

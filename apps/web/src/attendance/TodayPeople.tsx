@@ -9,14 +9,12 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 const hhmm = (iso: string, lang: Lang) => timeText(lang, new Date(iso), { timeZone: TZ });
 const minutes = (n: number, lang: Lang) => (n >= 60 ? fill(t(lang, 'hrHM'), { h: Math.floor(n / 60), m: n % 60 }) : fill(t(lang, 'hrMin'), { n }));
 
-/** The groups of the overview, in the order an administrator reads them. "At work now" is open; the others start closed. */
+/** The groups of the overview, in the order an administrator reads them. "Arrived" is open; the others start closed. */
 export const GROUPS: Array<{ key: TodayListKey; label: Key }> = [
-  { key: 'atWork', label: 'hrListAtWork' },
+  { key: 'present', label: 'hrPresent' },
   { key: 'late', label: 'hrLate' },
   { key: 'notArrived', label: 'hrListNotArrived' },
-  { key: 'left', label: 'hrListLeft' },
   { key: 'remote', label: 'hrRemote' },
-  { key: 'unclosed', label: 'hrUnclosed' },
 ];
 /** A search field appears once a list is longer than this. */
 export const SEARCH_FROM = 8;
@@ -37,7 +35,7 @@ function sourceText(p: Person, lang: Lang): string | null {
   return t(lang, 'hrViaCorrection');
 }
 
-function Row({ p, lang, group, absent }: { p: Person; lang: Lang; group: TodayListKey; absent: boolean }) {
+function Row({ p, lang, absent }: { p: Person; lang: Lang; absent: boolean }) {
   const src = sourceText(p, lang);
   return (
     <li className="hr-person" data-testid="hr-person">
@@ -48,7 +46,6 @@ function Row({ p, lang, group, absent }: { p: Person; lang: Lang; group: TodayLi
           {p.department ?? t(lang, 'hrNoDepartment')}
         </span>
         {p.firstIn ? <span>{fill(t(lang, 'hrCameAt'), { t: hhmm(p.firstIn, lang) })}</span> : null}
-        {p.lastOut && group !== 'atWork' ? <span>{fill(t(lang, 'hrLeftAt'), { t: hhmm(p.lastOut, lang) })}</span> : null}
         {!p.firstIn && p.expectedAt ? <span>{fill(t(lang, 'hrStartsAt'), { t: hhmm(p.expectedAt, lang) })}</span> : null}
         {src ? <span>{src}</span> : null}
       </span>
@@ -85,7 +82,7 @@ function Group({ label, people, total, lang, group, open, absentIds }: { label: 
               <p className="muted" role="status">{t(lang, 'hrNoMatch')}</p>
             ) : (
               <ul className="hr-people" aria-label={label}>
-                {shown.map((p) => <Row key={p.employeeId} p={p} lang={lang} group={group} absent={group === 'notArrived' && absentIds.has(p.employeeId)} />)}
+                {shown.map((p) => <Row key={p.employeeId} p={p} lang={lang} absent={group === 'notArrived' && absentIds.has(p.employeeId)} />)}
               </ul>
             )}
           </>
@@ -97,19 +94,18 @@ function Group({ label, people, total, lang, group, open, absentIds }: { label: 
 
 /** How many people a group has, even when the list was capped by the server: the totals for the counted ones, the list otherwise. */
 function totalOf(v: TodayView, key: TodayListKey, list: Person[]): number {
-  const counted: Partial<Record<TodayListKey, number>> = { late: v.totals.late, remote: v.totals.remote, unclosed: v.totals.unclosed };
+  const counted: Partial<Record<TodayListKey, number>> = { present: v.totals.present, late: v.totals.late, remote: v.totals.remote };
   return Math.max(list.length, counted[key] ?? 0);
 }
 
-/** The people behind the overview's numbers: who is at work now, who was late, who has not arrived yet, who has left. */
+/** The people behind the overview's numbers: who came, who was late, who has not arrived yet. */
 export function TodayPeople({ v, lang }: { v: TodayView; lang: Lang }) {
   const absentIds = useMemo(() => new Set(v.lists.absent.map((p) => p.employeeId)), [v]);
   return (
     <div className="hr-groups">
       {GROUPS.map(({ key, label }) => {
-        // An older API sends only the counted lists: fall back to them so nothing disappears.
-        const list = v.lists[key] ?? (key === 'notArrived' ? v.lists.absent : key === 'atWork' ? v.lists.present : []);
-        return <Group key={key} label={t(lang, label)} people={list} total={totalOf(v, key, list)} lang={lang} group={key} open={key === 'atWork'} absentIds={absentIds} />;
+        const list = v.lists[key];
+        return <Group key={key} label={t(lang, label)} people={list} total={totalOf(v, key, list)} lang={lang} group={key} open={key === 'present'} absentIds={absentIds} />;
       })}
     </div>
   );

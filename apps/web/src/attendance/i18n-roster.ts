@@ -85,6 +85,7 @@ export const rosterUz = {
   roEnd: 'Tugashi',
   roBreak: 'Tanaffus (daq)',
   roGrace: 'Kechikish imkoni (daq)',
+  roTypeNote: 'tanaffus {b} daq, kechikish imkoni {g} daq',
   roAdd: 'Qo‘shish',
   roEdit: 'Tahrirlash',
   roDelete: 'O‘chirish',

@@ -377,6 +377,8 @@ export class AttendanceService {
     return withTenant(this.pool, a.orgId, async (c) => ({
       items: (await c.query('SELECT * FROM attendance_schedules ORDER BY lower(name)')).rows.map(toSchedule),
       departments: (await c.query('SELECT department_id, schedule_id FROM attendance_department_schedules')).rows.map((r) => ({ departmentId: r.department_id as string, scheduleId: r.schedule_id as string })),
+      /** The organisation's working hours: for everyone with no schedule of their own or their department's. */
+      defaultScheduleId: ((await c.query('SELECT default_schedule_id FROM attendance_settings')).rows[0]?.default_schedule_id ?? null) as string | null,
     }));
   }
   createSchedule(a: AuthedUser, s: { name: string; weekly: object; lunchStart?: string | null; lunchEnd?: string | null; graceMinutes: number }) {
@@ -395,6 +397,14 @@ export class AttendanceService {
   }
   deleteSchedule(a: AuthedUser, id: string) {
     return this.remove(a, 'attendance_schedules', 'schedule', 'attendance.schedule.delete', id);
+  }
+  /** The organisation's working hours (null = none): used where neither the employee nor the department has a schedule. */
+  setDefaultSchedule(a: AuthedUser, scheduleId: string | null) {
+    return this.write(a, 'attendance.schedule.default', async (c) => {
+      await this.exists(c, 'attendance_schedules', scheduleId, 'schedule');
+      await c.query('INSERT INTO attendance_settings (org_id, default_schedule_id, photo_retention_days) VALUES ($1, $2, $3) ON CONFLICT (org_id) DO UPDATE SET default_schedule_id = $2, updated_at = now()', [a.orgId, scheduleId, DEFAULT_PHOTO_RETENTION_DAYS]);
+      return [{ defaultScheduleId: scheduleId }, scheduleId ?? 'none'];
+    });
   }
   /** Assigns a schedule to a department (null clears it). An employee's own schedule overrides this one. */
   assignDepartmentSchedule(a: AuthedUser, departmentId: string, scheduleId: string | null) {

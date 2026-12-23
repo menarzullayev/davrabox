@@ -44,18 +44,15 @@ const daysIn = 31;
 const iso = (d: number, h: number, m = 0) => new Date(Date.UTC(2026, 11, d, h - 5, m)).toISOString();
 const pad = (n: number) => String(n).padStart(2, '0');
 
-const STATES: HistoryDay['state'][] = ['present', 'late', 'present', 'absent', 'present', 'day_off', 'day_off', 'unclosed', 'left_early', 'present'];
+const STATES: HistoryDay['state'][] = ['present', 'late', 'present', 'absent', 'present', 'day_off', 'day_off', 'present', 'late', 'present'];
 const history = (month: string): { month: string; days: HistoryDay[] } => ({
   month,
   days: Array.from({ length: 22 }, (_, i) => {
     const state = STATES[i % STATES.length]!;
-    const worked = state === 'present' ? 9 * 60 : state === 'late' ? 8 * 60 + 25 : state === 'left_early' ? 6 * 60 : 0;
     return {
       date: `${month}-${pad(i + 1)}`,
       state,
-      firstIn: ['present', 'late', 'unclosed', 'left_early'].includes(state) ? iso(i + 1, state === 'late' ? 9 : 8, state === 'late' ? 35 : 55) : null,
-      lastOut: ['present', 'late', 'left_early'].includes(state) ? iso(i + 1, state === 'left_early' ? 15 : 18) : null,
-      workedMinutes: worked,
+      firstIn: ['present', 'late'].includes(state) ? iso(i + 1, state === 'late' ? 9 : 8, state === 'late' ? 35 : 55) : null,
       lateMinutes: state === 'late' ? 35 : 0,
       corrected: i === 1,
       absence: state === 'absent' && i === 3 ? { typeName: 'Mehnat taʼtili', paid: true } : null,
@@ -64,34 +61,30 @@ const history = (month: string): { month: string; days: HistoryDay[] } => ({
   }),
 });
 const SOURCES = [{ kind: 'kiosk' as const, name: 'Qabulxona kioski' }, { kind: 'zone' as const, name: 'Bosh ofis' }, { kind: 'remote' as const, name: null }];
-const person = (i: number, late = 0, out = false) => ({
+const person = (i: number, late = 0) => ({
   employeeId: `e${i}`,
   name: NAMES[i % NAMES.length]!,
   departmentId: DEPTS[i % 3]!.id,
   department: DEPTS[i % 3]!.name,
   firstIn: late >= 0 ? iso(22, 9, late) : null,
-  lastOut: out ? iso(22, 17, 40) : null,
   lateMinutes: Math.max(0, late),
   expectedAt: iso(22, 9),
   source: late >= 0 ? SOURCES[i % 3]! : null,
 });
-const counts = { expected: 42, present: 31, late: 5, absent: 3, onAbsence: 2, remote: 1, unclosed: 0 };
+const counts = { expected: 42, present: 31, late: 5, absent: 3, onAbsence: 2, remote: 1 };
 const today: TodayView = {
   date: '2026-12-22',
   totals: counts,
   departments: DEPTS.map((d, i) => ({ ...counts, expected: 14, present: 10 + i, departmentId: d.id, name: d.name })),
   lists: {
-    present: [0, 3, 4, 5].map((i) => person(i)),
+    present: [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13].map((i) => person(i, i === 1 || i === 2 ? 25 + i * 10 : 0)),
     late: [1, 2].map((i) => person(i, 25 + i * 10)),
     absent: [6, 7, 8].map((i) => person(i, -1)),
     remote: [person(9)],
-    unclosed: [],
-    atWork: [0, 1, 2, 3, 4, 9, 10, 11, 12, 13].map((i) => person(i, i === 1 || i === 2 ? 25 + i * 10 : 0)),
-    left: [person(5, 0, true)],
     notArrived: [6, 7, 8].map((i) => person(i, -1)),
   },
 };
-const CODES = ['P', 'P', 'L', 'P', 'P', '-', '-', 'P', 'E', 'A', 'P', 'P', '-', '-', 'MEH', 'MEH', 'P', 'U', 'P', '-', '-'];
+const CODES = ['P', 'P', 'L', 'P', 'P', '-', '-', 'P', 'P', 'A', 'P', 'P', '-', '-', 'MEH', 'MEH', 'P', 'L', 'P', '-', '-'];
 const timesheet = (month: string): TimesheetGrid => ({
   organization: 'Namuna MChJ',
   departmentName: null,
@@ -103,10 +96,10 @@ const timesheet = (month: string): TimesheetGrid => ({
     employee: n,
     department: DEPTS[r % 3]!.name,
     cells: Array.from({ length: daysIn }, (_, i) => CODES[(i + r) % CODES.length]!),
-    workedHours: 152 + r,
+    workedDays: 19 + (r % 3),
+    workedHours: 152 + (r % 3) * 8,
     lateMinutes: r * 7,
     absentDays: r % 3,
-    overtimeHours: r % 4,
     plannedHours: 168,
     nightHours: 0,
     holidayHours: 0,
@@ -126,7 +119,7 @@ const roster = (month: string): RosterGrid => ({
   holidays: [{ day: `${MONTH}-31`, name: 'Yangi yil arafasi', kind: 'holiday' }],
   employees: NAMES.slice(0, 6).map((n, r) => ({ id: `e${r}`, name: n, departmentId: 'd1', published: false, days: dates.map((d, i) => plan(d, i + r)) })),
 });
-const req = (i: number, o: object = {}) => ({ id: `r${i}`, type: 'absence' as const, correctionKind: null, absenceName: 'Mehnat taʼtili', from: iso(23 + i, 0), to: iso(26 + i, 0), reason: 'Oilaviy sabablarga koʻra boshqa shaharga borishim kerak', state: 'pending' as const, note: null, employee: { id: `e${i}`, name: NAMES[i]! }, mine: false, canDecide: true, balance: { typeId: 'a2', unit: 'calendar' as const, days: 4, balance: 2, over: 2 }, ...o });
+const req = (i: number, o: object = {}) => ({ id: `r${i}`, type: 'absence' as const, absenceName: 'Mehnat taʼtili', from: iso(23 + i, 0), to: iso(26 + i, 0), reason: 'Oilaviy sabablarga koʻra boshqa shaharga borishim kerak', state: 'pending' as const, note: null, employee: { id: `e${i}`, name: NAMES[i]! }, mine: false, canDecide: true, balance: { typeId: 'a2', unit: 'calendar' as const, days: 4, balance: 2, over: 2 }, ...o });
 const annual = { typeId: 'a2', name: 'Mehnat taʼtili', unit: 'calendar' as const, accrual: 'monthly' as const, quotaDays: 21, carryOverCap: 5 };
 const sick = { typeId: 'a1', name: 'Kasallik', unit: 'working' as const, accrual: 'upfront' as const, quotaDays: 10, carryOverCap: 0 };
 const line = (typeId: string, balance: number) => ({ typeId, balance, carriedIn: 2, accrued: 17.5, adjusted: 0, used: 17.5 - balance + 2, pending: 1 });
@@ -136,13 +129,13 @@ function fakeHr(empty: boolean, fail: boolean): HrClient {
   const known: Record<string, (...a: never[]) => Promise<unknown>> = {
     history: async (m: string) => (empty ? { month: m, days: [] } : history(m)),
     absenceTypes: async () => ({ items: [{ id: 'a1', name: 'Kasallik', paid: true }, { id: 'a2', name: 'Mehnat taʼtili', paid: true, tracksBalance: true, unit: 'calendar' }] }),
-    requests: async () => list([req(1), req(2, { type: 'correction', correctionKind: 'out', absenceName: null, balance: null }), req(0, { mine: true, canDecide: false, state: 'approved', note: 'Tasdiqlandi' })]),
-    today: async () => (empty ? { ...today, totals: { ...counts, expected: 0, present: 0, late: 0, absent: 0, onAbsence: 0, remote: 0 }, departments: [], lists: { present: [], late: [], absent: [], remote: [], unclosed: [] } } : today),
+    requests: async () => list([req(1), req(2, { type: 'correction', absenceName: null, balance: null }), req(0, { mine: true, canDecide: false, state: 'approved', note: 'Tasdiqlandi' })]),
+    today: async () => (empty ? { ...today, totals: { ...counts, expected: 0, present: 0, late: 0, absent: 0, onAbsence: 0, remote: 0 }, departments: [], lists: { present: [], late: [], absent: [], remote: [], notArrived: [] } } : today),
     balances: async () => ({ year: 2026, types: [annual, sick], balances: [line('a2', 10.5), line('a1', 10)] }),
     previewBalance: async () => ({ tracked: true, unit: 'calendar', days: 4, balance: 10.5, pending: 0, over: 0 }),
     teamBalances: async () => ({ year: 2026, types: [annual, sick], items: empty ? [] : NAMES.map((n, i) => ({ employeeId: `e${i}`, name: n, departmentId: DEPTS[i % 3]!.id, hiredOn: null, balances: [line('a2', 12 - i * 1.5), line('a1', 10 - i)] })) }),
     ledger: async () => list([{ id: 'l1', kind: 'deduction', days: -4, year: 2026, period: null, requestId: 'r1', note: null, by: NAMES[0], createdAt: iso(10, 10) }]),
-    notices: async () => list([{ id: 'n1', kind: 'unclosed', day: '2026-12-08' }]),
+    notices: async () => list([{ id: 'n1', kind: 'roster_change', day: '2026-12-25' }]),
     roster: async (m: string) => (empty ? { ...roster(m), employees: [] } : roster(m)),
     myPlan: async () => ({ from: dates[0], to: dates[30], days: empty ? [] : dates.slice(21).map((d, i) => plan(d, i + 21)) }),
     shiftTypes: async () => list([{ id: 's1', name: 'Kunduzgi', start: '09:00', end: '18:00', breakMinutes: 60, graceMinutes: 10 }, { id: 's2', name: 'Tungi smena (qoʻriqlash)', start: '20:00', end: '08:00', breakMinutes: 30, graceMinutes: 5 }]),
@@ -154,7 +147,7 @@ function fakeHr(empty: boolean, fail: boolean): HrClient {
     records: async () => ({
       more: !empty,
       employees: NAMES.map((name, i) => ({ id: `e${i}`, name })),
-      items: empty ? [] : Array.from({ length: 24 }, (_, i) => ({ id: `k${i}`, employeeId: `e${i % 10}`, name: NAMES[i % 10]!, kind: i % 2 ? ('in' as const) : ('out' as const), at: iso(22 - Math.floor(i / 6), i % 2 ? 8 : 18, i * 2), scheduleStatus: ['on_time', 'late', 'early', 'unscheduled'][i % 4]!, outsideZone: i % 7 === 3, zone: 'Bosh ofis', kiosk: i % 5 === 4 ? 'Qabulxona kioski' : null, distanceM: 12, hasPhoto: i % 6 !== 5 })),
+      items: empty ? [] : Array.from({ length: 24 }, (_, i) => ({ id: `k${i}`, employeeId: `e${i % 10}`, name: NAMES[i % 10]!, at: iso(22 - Math.floor(i / 6), 8, 30 + i * 2), scheduleStatus: ['on_time', 'late', 'on_time', 'unscheduled'][i % 4]!, outsideZone: i % 7 === 3, zone: 'Bosh ofis', kiosk: i % 5 === 4 ? 'Qabulxona kioski' : null, distanceM: 12, hasPhoto: i % 6 !== 5 })),
     }),
     recordPhoto: async () => new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#8aa"/><circle cx="160" cy="100" r="50" fill="#fdd"/><rect x="90" y="160" width="140" height="80" rx="40" fill="#456"/></svg>'], { type: 'image/svg+xml' }),
     swapColleagues: async () => list(NAMES.slice(1, 5).map((n, i) => ({ id: `e${i + 1}`, name: n }))),
@@ -164,14 +157,15 @@ function fakeHr(empty: boolean, fail: boolean): HrClient {
   });
 }
 
-function fakeCheckin(prompt: 'in' | 'out'): CheckinClient {
+/** `came`: the person has checked in already. */
+function fakeCheckin(came: boolean): CheckinClient {
   const me: CheckinMe = {
     isEmployee: true,
     employee: { id: 'e0', displayName: NAMES[1]!, remoteAllowed: false },
     settings: { faceRequired: true },
-    today: { date: '2026-12-22', events: prompt === 'out' ? [{ id: 'c1', kind: 'in', at: iso(22, 8, 52), scheduleStatus: 'on_time', outsideZone: false }] : [], workday: { startMin: 540, endMin: 1080 }, plan: { start: iso(22, 9), end: iso(22, 18), off: false } },
-    next: prompt,
-    prompt,
+    today: { date: '2026-12-22', events: came ? [{ id: 'c1', at: iso(22, 8, 52), scheduleStatus: 'on_time', outsideZone: false }] : [], workday: { startMin: 540, endMin: 1080 }, plan: { start: iso(22, 9), end: iso(22, 18), off: false } },
+    arrivedAt: came ? iso(22, 8, 52) : null,
+    prompt: came ? null : 'in',
     canSkip: true,
   };
   return { me: async () => me, challenge: async () => Promise.reject(new Error('lab')), checkin: async () => Promise.reject(new Error('lab')) } as unknown as CheckinClient;
@@ -205,7 +199,7 @@ function fakeKiosk(mode: string): KioskClient {
     me: async () => (mode === 'offline' ? Promise.reject(new TypeError('Failed to fetch')) : { kiosk }),
     challenge: async () => ({ id: 'c', items: ['front'], expiresAt: new Date(Date.now() + 60_000).toISOString() }),
     checkin: async () => ({ status: 'confirm', confirmationId: 'x', expiresAt: new Date(Date.now() + 60_000).toISOString(), candidates: [{ id: 'e1', name: NAMES[1]! }, { id: 'e2', name: NAMES[2]! }] }),
-    confirm: async () => ({ status: 'ok', id: 'c1', kind: 'in', at: new Date().toISOString(), scheduleStatus: 'on_time', employee: { name: NAMES[1]! } }),
+    confirm: async () => ({ status: 'ok', id: 'c1', at: new Date().toISOString(), scheduleStatus: 'on_time', employee: { name: NAMES[1]! } }),
   } as unknown as KioskClient;
 }
 
@@ -229,7 +223,7 @@ export default function AttendanceLab() {
   const empty = q.get('empty') === '1';
   const fail = q.get('fail') === '1';
   const hr = useMemo(() => fakeHr(empty, fail), [empty, fail]);
-  const checkin = useMemo(() => fakeCheckin(q.get('prompt') === 'out' ? 'out' : 'in'), [q]);
+  const checkin = useMemo(() => fakeCheckin(q.get('came') === '1'), [q]);
   const admin = useMemo(fakeClient, []);
   const kiosk = useMemo(() => (view === 'kiosk' ? fakeKiosk(q.get('mode') ?? 'ready') : null), [view, q]);
   useMemo(() => view === 'platform' && patchPlatformApi(empty, fail), [view, empty, fail]);

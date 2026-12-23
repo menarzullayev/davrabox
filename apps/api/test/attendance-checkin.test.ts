@@ -186,18 +186,16 @@ describe('GET /me', () => {
     await owner.query('UPDATE attendance_employees SET active = false WHERE id = $1', [e.empId]);
     expect((await call('GET', '/me', e.actor.token)).body).toEqual({ isEmployee: false });
   });
-  it('shows settings, today\'s events and the next action (in, then out, then in)', async () => {
+  it("shows settings, today's arrival and when it was", async () => {
     const e = await mkEmployee({ schedule: { start: '23:59', end: '23:59' } });
     let me = (await call('GET', '/me', e.actor.token)).body;
-    expect(me).toMatchObject({ isEmployee: true, employee: { id: e.empId, remoteAllowed: false }, settings: { faceRequired: true }, next: 'in' });
+    expect(me).toMatchObject({ isEmployee: true, employee: { id: e.empId, remoteAllowed: false }, settings: { faceRequired: true }, arrivedAt: null });
     expect(me.today.events).toEqual([]);
-    expect((await checkin(e)).status).toBe(200);
+    const at = (await checkin(e)).body.at;
     me = (await call('GET', '/me', e.actor.token)).body;
-    expect(me.next).toBe('out');
+    expect(me.arrivedAt).toBe(at);
     expect(me.today.events).toHaveLength(1);
     expect(me.today.workday).toEqual({ startMin: 1439, endMin: 1439 });
-    expect((await checkin(e, { kind: 'out' })).status).toBe(200);
-    expect((await call('GET', '/me', e.actor.token)).body.next).toBe('in');
   });
 });
 
@@ -220,14 +218,12 @@ describe('GET /me prompt (the check-in-first screen)', () => {
     expect((await call('GET', '/me', e.actor.token)).body.prompt).toBe('in');
   });
 
-  it('after the working day: no arrival prompt, but a check-out prompt for someone still checked in, then nothing', async () => {
+  it('after the working day nothing is asked, whether the person came or not', async () => {
     clock = daytime;
     try {
       const e = await mkEmployee({ schedule: { start: '00:01', end: '00:30' } });
       expect((await call('GET', '/me', e.actor.token)).body.prompt).toBeNull();
       expect((await checkin(e)).status).toBe(200);
-      expect((await call('GET', '/me', e.actor.token)).body.prompt).toBe('out');
-      expect((await checkin(e, { kind: 'out' })).status).toBe(200);
       expect((await call('GET', '/me', e.actor.token)).body.prompt).toBeNull();
     } finally {
       clock = null;
@@ -278,7 +274,7 @@ describe('POST /checkins success', () => {
     const frames = ch.items.map(() => fakeJpeg());
     const r = await call('POST', '/checkins', e.actor.token, body(ch, { frames: frames.map((f) => f.toString('base64')) }));
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ kind: 'in', scheduleStatus: 'on_time', outsideZone: false, zone: { id: zoneId, name: 'HQ' } });
+    expect(r.body).toMatchObject({ scheduleStatus: 'on_time', outsideZone: false, zone: { id: zoneId, name: 'HQ' } });
     const [row] = await rows(e.empId);
     expect(row).toMatchObject({ kind: 'in', status: 'accepted', schedule_status: 'on_time', outside_zone: false, zone_id: zoneId, face_score: 0.77, liveness_ok: true, device: 'test-device', client_ip: '203.0.113.9' });
     expect(row.distance_m).toBeLessThan(1);
@@ -295,14 +291,10 @@ describe('POST /checkins success', () => {
     expect(plain.equals(frames[0]!)).toBe(true);
     expect(await auditOf(e.actor.orgId, 'attendance.checkin')).toContain(`${e.empId}:in:${row.id}`);
   });
-  it('late and early are recorded from the schedule; no schedule is "unscheduled"', async () => {
+  it('late is recorded from the schedule; no schedule is "unscheduled"', async () => {
     clock = daytime;
     const late = await mkEmployee({ schedule: { start: '00:00', end: '00:01' } });
     expect((await checkin(late)).body.scheduleStatus).toBe('late');
-    const early = await mkEmployee({ schedule: { start: '23:59', end: '23:59', grace: 0 } });
-    const over = await mkEmployee({ schedule: { start: '00:00', end: '00:00', grace: 0 } });
-    expect((await checkin(over, { kind: 'out' })).body.scheduleStatus).toBe('overtime');
-    expect((await checkin(early, { kind: 'out' })).body.scheduleStatus).toBe('early');
     const none = await mkEmployee();
     expect((await checkin(none)).body.scheduleStatus).toBe('unscheduled');
     expect((await rows(none.empId))[0].schedule_status).toBe('unscheduled');
@@ -316,6 +308,27 @@ describe('POST /checkins success', () => {
     const [row] = await rows(e.empId);
     expect(row.face_score).toBeNull();
     expect(row.crop_object_key).toBeTruthy();
+  });
+});
+
+describe('one arrival a day', () => {
+  it('a second check-in the same day is refused with the time of the first; a departure is refused too', async () => {
+    const e = await mkEmployee();
+    const at = (await checkin(e)).body.at;
+    expect(await checkin(e)).toMatchObject({ status: 409, body: { code: 'already_checked_in', at } });
+    expect((await checkin(e, { kind: 'out' })).status).toBe(400);
+    expect(await rows(e.empId)).toHaveLength(1);
+    expect([...store.objects.keys()].filter((k) => k.includes(e.empId))).toHaveLength(1); // no photo without a record
+    // yesterday's arrival does not count for today
+    await owner.query("UPDATE attendance_checkins SET at = at - interval '1 day' WHERE employee_id = $1", [e.empId]);
+    expect((await checkin(e)).status).toBe(200);
+  });
+  it('two check-ins at the same moment record one arrival', async () => {
+    const e = await mkEmployee();
+    const [a, b] = [await newChallenge(e), await newChallenge(e)];
+    const r = await Promise.all([checkin(e, {}, a), checkin(e, {}, b)]);
+    expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
+    expect(await rows(e.empId)).toHaveLength(1);
   });
 });
 
@@ -365,6 +378,7 @@ describe('POST /checkins refusals (nothing is stored)', () => {
     const e = await mkEmployee();
     const ch = await newChallenge(e);
     expect((await checkin(e, {}, ch)).status).toBe(200);
+    await owner.query('DELETE FROM attendance_checkins WHERE employee_id = $1', [e.empId]); // else "already checked in" comes first
     expect(await checkin(e, {}, ch)).toMatchObject({ status: 409, body: { code: 'challenge_used' } });
     expect(await checkin(e, {}, { id: '11111111-1111-4111-8111-111111111111', items: ch.items })).toMatchObject({ status: 400, body: { code: 'challenge_invalid' } });
     const old = await newChallenge(e);
@@ -443,14 +457,14 @@ describe('POST /checkins refusals (nothing is stored)', () => {
     const a = { orgId: e.actor.orgId, userId: e.actor.userId } as AuthedUser;
     await limited.challenge(a);
     await expect(limited.challenge(a)).rejects.toMatchObject({ status: 429 });
-    const input = { kind: 'in' as const, challengeId: '11111111-1111-4111-8111-111111111111', frames: [], location: ok };
+    const input = { challengeId: '11111111-1111-4111-8111-111111111111', frames: [], location: ok };
     for (let n = 0; n < 2; n++) await expect(limited.checkin(a, input, { ip: '1.1.1.1' })).rejects.toMatchObject({ status: 400 });
     await expect(limited.checkin(a, input, { ip: '1.1.1.1' })).rejects.toMatchObject({ status: 429 });
   });
   it('storage not configured is 503', async () => {
     const bare = new CheckinService(pool, { faces, storage: null, limiter: mkLimiter('z', 100), challengeLimiter: mkLimiter('w', 100) });
     const e = await mkEmployee({ photo: false });
-    await expect(bare.checkin({ orgId: e.actor.orgId, userId: e.actor.userId } as AuthedUser, { kind: 'in', challengeId: '11111111-1111-4111-8111-111111111111', frames: ['a', 'b'], location: ok }, { ip: '1.1.1.1' })).rejects.toMatchObject({ status: 503 });
+    await expect(bare.checkin({ orgId: e.actor.orgId, userId: e.actor.userId } as AuthedUser, { challengeId: '11111111-1111-4111-8111-111111111111', frames: ['a', 'b'], location: ok }, { ip: '1.1.1.1' })).rejects.toMatchObject({ status: 503 });
   });
 });
 
@@ -495,7 +509,7 @@ describe('check-in log (GET /attendance/records) and its photos', () => {
 
     const seen = (await list(adminA.token, `&employeeId=${e.empId}`)).body;
     expect(seen.items).toHaveLength(1);
-    expect(seen.items[0]).toMatchObject({ id, employeeId: e.empId, kind: 'in', zone: 'HQ', kiosk: null, outsideZone: false, hasPhoto: true });
+    expect(seen.items[0]).toMatchObject({ id, employeeId: e.empId, zone: 'HQ', kiosk: null, outsideZone: false, hasPhoto: true });
     expect(seen.employees.map((x: { id: string }) => x.id)).toEqual(expect.arrayContaining([e.empId, other.empId]));
 
     expect((await list(e.actor.token)).body.items.map((x: { id: string }) => x.id)).toEqual([id]);

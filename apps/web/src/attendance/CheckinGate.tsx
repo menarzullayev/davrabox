@@ -1,15 +1,15 @@
-// Check-in first (owner request 2026-12-22): after sign-in an attendance employee who has not checked in today, or whose working
-// day is ending, gets the check-in before the meetings home. In the Android app and on a narrow screen it is a full screen; on a
+// Check-in first (owner request 2026-12-22): after sign-in an attendance employee who has not checked in today
+// gets the check-in before the meetings home. In the Android app and on a narrow screen it is a full screen; on a
 // wide screen a card at the top of home. Members who are not attendance employees never mount it (HomeScreen checks the HR
-// access), and the server's `prompt` decides whether there is anything to ask (null on a day off, after check-out, outside the
+// access), and the server's `prompt` decides whether there is anything to ask (null on a day off, after the arrival, outside the
 // check-in window).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t, type Lang } from '../i18n';
 import { isCapacitorShell } from '../platform/capacitor';
 import { ActionBar, Alert, Button, IconCamera, IconPin } from '../ui';
-import type { CheckKind, CheckinClient, CheckinMe } from './api';
-import { attendanceTime, CheckinLive, realDeps, STATUS, TodayEvents, useCheckinFlow, useCheckinMe, type CheckinDeps } from './CheckInPanel';
+import type { CheckinClient, CheckinMe } from './api';
+import { attendanceTime, CheckinLive, hoursText, realDeps, STATUS, useCheckinFlow, useCheckinMe, type CheckinDeps } from './CheckInPanel';
 import { canOpenSettings, checkPermissions, markExplained, openSettings, requestPermissions, wasExplained, type PermStatus } from './device-permissions';
 import { AppOnlyNotice } from './AppOnlyNotice';
 import './attendance.css';
@@ -25,17 +25,17 @@ export interface GatePerms {
 const realPerms: GatePerms = { check: () => checkPermissions(), request: () => requestPermissions(), explained: wasExplained, markExplained, native: isCapacitorShell() };
 
 const SKIP_KEY = 'davra.checkin.later';
-/** "Later" lasts for this app session and this date and kind: the check-out prompt still comes after a skipped check-in. */
-function skipped(date: string, kind: CheckKind): boolean {
+/** "Later" lasts for this app session and this date. */
+function skipped(date: string): boolean {
   try {
-    return sessionStorage.getItem(SKIP_KEY) === `${date}:${kind}`;
+    return sessionStorage.getItem(SKIP_KEY) === date;
   } catch {
     return false;
   }
 }
-function rememberSkip(date: string, kind: CheckKind): void {
+function rememberSkip(date: string): void {
   try {
-    sessionStorage.setItem(SKIP_KEY, `${date}:${kind}`);
+    sessionStorage.setItem(SKIP_KEY, date);
   } catch {
     /* storage unavailable: the screen comes back on the next visit to home */
   }
@@ -66,18 +66,17 @@ export function CheckinFirst({ client, lang, deps = realDeps, perms, layout: for
   const layout = deps.device() === 'ready' ? (forced ?? auto) : 'card';
   const { me, reload } = useCheckinMe(client);
   const [closed, setClosed] = useState(false);
-  // The kind the screen opened with stays until Continue or Later: after a check-out the server asks for nothing more (prompt
-  // null) and after an arrival it may already ask for the check-out, but the confirmation of what was just done must stay.
-  const [held, setHeld] = useState<CheckKind | null>(null);
-  const live = me?.isEmployee && me.prompt && !skipped(me.today.date, me.prompt) ? me.prompt : null;
-  if (live && !held) setHeld(live);
-  const kind = held ?? live;
-  if (closed || !me || !me.isEmployee || !kind) return null;
-  const gate = <CheckinGate me={me} kind={kind} client={client} lang={lang} layout={layout} deps={deps} perms={perms ?? realPerms} onReload={reload} onClose={() => setClosed(true)} />;
+  // Once open the screen stays until Continue or Later: after the arrival the server asks for nothing more (prompt null), but
+  // the confirmation must stay.
+  const [held, setHeld] = useState(false);
+  const live = Boolean(me?.isEmployee && me.prompt === 'in' && !skipped(me.today.date));
+  if (live && !held) setHeld(true);
+  if (closed || !me || !me.isEmployee || !(held || live)) return null;
+  const gate = <CheckinGate me={me} client={client} lang={lang} layout={layout} deps={deps} perms={perms ?? realPerms} onReload={reload} onClose={() => setClosed(true)} />;
   return layout === 'screen' && typeof document !== 'undefined' ? createPortal(gate, document.body) : gate;
 }
 
-function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, onClose }: { me: Employee; kind: CheckKind; client: CheckinClient; lang: Lang; layout: 'screen' | 'card'; deps: CheckinDeps; perms: GatePerms; onReload: () => Promise<void>; onClose: () => void }) {
+function CheckinGate({ me, client, lang, layout, deps, perms, onReload, onClose }: { me: Employee; client: CheckinClient; lang: Lang; layout: 'screen' | 'card'; deps: CheckinDeps; perms: GatePerms; onReload: () => Promise<void>; onClose: () => void }) {
   const flow = useCheckinFlow(client, lang, deps, () => void onReload());
   const [step, setStep] = useState<Step>('status');
   const [asking, setAsking] = useState(false);
@@ -102,7 +101,7 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
     const missing = p.camera !== 'granted' || p.location !== 'granted';
     if (!perms.explained() || (perms.native && missing)) return setStep('explain');
     setStep('status');
-    void flow.start(kind);
+    void flow.start();
   }
 
   async function allowAndStart() {
@@ -115,25 +114,25 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
       setAsking(false);
     }
     setStep('status');
-    void flow.start(kind);
+    void flow.start();
   }
 
   const later = () => {
-    rememberSkip(me.today.date, kind);
+    rememberSkip(me.today.date);
     onClose();
   };
-  const plan = me.today.plan;
-  const shift = plan?.start && plan.end ? t(lang, 'chkGateShift').replace('{start}', attendanceTime(plan.start, lang)).replace('{end}', attendanceTime(plan.end, lang)) : null;
+  const shift = hoursText(me, lang);
   const done = flow.done;
+  const came = done?.at ?? flow.already;
   const busy = flow.busy || asking;
   const device = deps.device();
 
-  const body = done ? (
+  const body = came ? (
     <>
       <h2 id="chk-gate-h" ref={heading} tabIndex={-1} className="chk-gate__title">
-        {t(lang, done.kind === 'in' ? 'chkGateDoneIn' : 'chkGateDoneOut').replace('{time}', attendanceTime(done.at, lang))}
+        {t(lang, done ? 'chkGateDoneIn' : 'chkAlready').replace('{time}', attendanceTime(came, lang))}
       </h2>
-      <Alert tone="success">{t(lang, STATUS[done.scheduleStatus]!)}</Alert>
+      {done && <Alert tone={done.scheduleStatus === 'late' ? 'warning' : 'success'}>{t(lang, STATUS[done.scheduleStatus] ?? 'chkUnscheduled')}</Alert>}
       <ActionBar align="start">
         <Button variant="primary" size="lg" fullWidth={screen} data-testid="chk-gate-continue" onClick={onClose}>
           {t(lang, 'chkGateContinue')}
@@ -143,7 +142,7 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
   ) : device !== 'ready' ? (
     <>
       <h2 id="chk-gate-h" ref={heading} tabIndex={-1} className="chk-gate__title">
-        {t(lang, kind === 'in' ? 'chkGateTitleIn' : 'chkGateTitleOut')}
+        {t(lang, 'chkGateTitleIn')}
       </h2>
       {shift && <p className="chk-gate__shift">{shift}</p>}
       <AppOnlyNotice device={device} lang={lang} />
@@ -156,11 +155,10 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
   ) : (
     <>
       <h2 id="chk-gate-h" ref={heading} tabIndex={-1} className="chk-gate__title">
-        {t(lang, kind === 'in' ? 'chkGateTitleIn' : 'chkGateTitleOut')}
+        {t(lang, 'chkGateTitleIn')}
       </h2>
-      <p className="muted">{t(lang, kind === 'in' ? 'chkGateLeadIn' : 'chkGateLeadOut')}</p>
+      <p className="muted">{t(lang, 'chkGateLeadIn')}</p>
       {shift && <p className="chk-gate__shift">{shift}</p>}
-      {me.today.events.length > 0 && <TodayEvents me={me} lang={lang} />}
       {step === 'explain' && (
         <div className="chk-gate__explain" data-testid="chk-gate-explain">
           <h3>{t(lang, 'chkPermTitle')}</h3>
@@ -189,7 +187,7 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
           </span>
         </Alert>
       )}
-      <CheckinLive flow={flow} lang={lang} showDone={false} />
+      <CheckinLive flow={flow} lang={lang} />
       <ActionBar align="start" stack={screen ? 'phone' : 'wrap'}>
         {step === 'explain' ? (
           <Button variant="primary" size="lg" fullWidth={screen} loading={busy} disabled={busy} data-testid="chk-gate-allow" onClick={() => void allowAndStart()}>
@@ -197,7 +195,7 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
           </Button>
         ) : (
           <Button variant="primary" size="lg" fullWidth={screen} loading={busy} disabled={busy} data-testid="chk-gate-go" onClick={() => void go()}>
-            {flow.problem || step === 'denied' ? t(lang, 'chkRetry') : t(lang, kind === 'in' ? 'chkGateGo' : 'chkGateGoOut')}
+            {flow.problem || step === 'denied' ? t(lang, 'chkRetry') : t(lang, 'chkGateGo')}
           </Button>
         )}
         {me.canSkip !== false && (
@@ -210,11 +208,11 @@ function CheckinGate({ me, kind, client, lang, layout, deps, perms, onReload, on
   );
 
   return screen ? (
-    <section className="chk-gate chk-gate--screen" aria-labelledby="chk-gate-h" data-testid="checkin-gate" data-kind={kind}>
+    <section className="chk-gate chk-gate--screen" aria-labelledby="chk-gate-h" data-testid="checkin-gate">
       <div className="chk-gate__body">{body}</div>
     </section>
   ) : (
-    <section className="chk-gate chk-gate--card" aria-labelledby="chk-gate-h" data-testid="checkin-gate" data-kind={kind}>
+    <section className="chk-gate chk-gate--card" aria-labelledby="chk-gate-h" data-testid="checkin-gate">
       {body}
     </section>
   );

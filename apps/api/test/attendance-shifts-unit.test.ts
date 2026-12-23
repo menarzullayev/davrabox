@@ -86,14 +86,12 @@ describe('patternIndex and workingDayTemplate', () => {
 describe('statusForPlan, window and nearest plan', () => {
   const p = resolveDayPlan(MON, { weekly: none, pattern: night, holiday: null }); // 20:00 .. 08:00, grace 5
   const at = (s: string) => new Date(s);
-  it('late, early and overtime are judged against absolute instants (also after midnight)', () => {
-    expect(statusForPlan('in', at('2026-12-21T15:04:00Z'), p)).toBe('on_time');
-    expect(statusForPlan('in', at('2026-12-21T15:10:00Z'), p)).toBe('late');
-    expect(statusForPlan('out', at('2026-12-22T02:00:00Z'), p)).toBe('early');
-    expect(statusForPlan('out', at('2026-12-22T03:03:00Z'), p)).toBe('on_time');
-    expect(statusForPlan('out', at('2026-12-22T03:30:00Z'), p)).toBe('overtime');
-    expect(statusForPlan('in', at('2026-12-21T15:00:00Z'), null)).toBe('unscheduled');
-    expect(statusForPlan('in', at('2026-12-21T15:00:00Z'), resolveDayPlan(MON, { weekly: none, holiday: 'holiday' }))).toBe('unscheduled');
+  it('lateness is judged against absolute instants; no plan or a day off is unscheduled', () => {
+    expect(statusForPlan(at('2026-12-21T15:04:00Z'), p)).toBe('on_time');
+    expect(statusForPlan(at('2026-12-21T15:10:00Z'), p)).toBe('late');
+    expect(statusForPlan(at('2026-12-21T20:00:00Z'), p)).toBe('late'); // 01:00 the next morning
+    expect(statusForPlan(at('2026-12-21T15:00:00Z'), null)).toBe('unscheduled');
+    expect(statusForPlan(at('2026-12-21T15:00:00Z'), resolveDayPlan(MON, { weekly: none, holiday: 'holiday' }))).toBe('unscheduled');
   });
   it('the check-in window is 2 h before the start to 4 h after the end by default', () => {
     expect(inCheckinWindow(p, at('2026-12-21T13:00:00Z'), 120, 240)).toBe(true); // 18:00 local
@@ -116,38 +114,38 @@ describe('planDayStatus', () => {
     beforeMin: 120,
     afterMin: 240,
   });
-  const ev = (kind: 'in' | 'out', iso: string) => ({ kind, at: new Date(iso) });
+  const ev = (iso: string) => ({ at: new Date(iso) });
 
-  it('a night shift is one day: arrival in the evening, departure the next morning; not unclosed, break taken off', () => {
-    const events = [ev('in', '2026-12-21T15:00:00Z'), ev('out', '2026-12-22T03:00:00Z')];
-    expect(planDayStatus(events, ctxOf('2026-12-21', night, undefined)).state).toBe('present');
-    // 12 h on site minus the 60 minute break
-    expect(planDayStatus(events, ctxOf('2026-12-21', night, undefined)).workedMinutes).toBe(660);
-  });
-  it("the morning departure does not appear on the next day's own summary", () => {
-    const events = [ev('in', '2026-12-21T15:00:00Z'), ev('out', '2026-12-22T03:00:00Z')];
-    const next = planDayStatus(events, ctxOf('2026-12-22', null, night)); // day off after the night
-    expect(next).toMatchObject({ state: 'day_off', firstIn: null });
-  });
-  it('arrival without departure on a night shift is unclosed; none at all is absent', () => {
-    expect(planDayStatus([ev('in', '2026-12-21T15:00:00Z')], ctxOf('2026-12-21', night, undefined)).state).toBe('unclosed');
+  it('a night shift is one day: the evening arrival belongs to it, and so does a late one after midnight', () => {
+    expect(planDayStatus([ev('2026-12-21T15:00:00Z')], ctxOf('2026-12-21', night, undefined))).toMatchObject({ state: 'present', lateMinutes: 0 });
+    const afterMidnight = [ev('2026-12-21T20:00:00Z')]; // 01:00 on the 22nd
+    expect(planDayStatus(afterMidnight, ctxOf('2026-12-21', night, undefined))).toMatchObject({ state: 'late', lateMinutes: 295 });
+    expect(planDayStatus(afterMidnight, ctxOf('2026-12-22', null, night))).toMatchObject({ state: 'day_off', firstIn: null });
     expect(planDayStatus([], ctxOf('2026-12-21', night, undefined)).state).toBe('absent');
   });
-  it('late and overtime against the shift', () => {
-    const r = planDayStatus([ev('in', '2026-12-21T15:30:00Z'), ev('out', '2026-12-22T04:00:00Z')], ctxOf('2026-12-21', night, undefined));
-    expect(r).toMatchObject({ state: 'late', lateMinutes: 25, overtimeMinutes: 55 });
+  it('the first arrival counts, a later one changes nothing', () => {
+    const first = ev('2026-12-21T04:00:00Z');
+    expect(planDayStatus([ev('2026-12-21T09:00:00Z'), first], ctxOf(MON, undefined, undefined, weekly))).toMatchObject({ state: 'present', firstIn: first.at });
   });
-  it('a holiday is never absent; work on it still counts as worked', () => {
+  it('a holiday is never absent; coming to work on it, or without any schedule, is a day at work', () => {
     const h = ctxOf('2026-12-21', undefined, undefined, weekly, 'holiday');
     expect(planDayStatus([], h).state).toBe('day_off');
-    expect(planDayStatus([ev('in', '2026-12-21T04:00:00Z'), ev('out', '2026-12-21T09:00:00Z')], h)).toMatchObject({ state: 'unscheduled', workedMinutes: 300 });
+    expect(planDayStatus([ev('2026-12-21T06:00:00Z')], h)).toMatchObject({ state: 'present', lateMinutes: 0 });
+    expect(planDayStatus([ev('2026-12-21T06:00:00Z')], ctxOf(MON, undefined, undefined, null)).state).toBe('present');
   });
-  it('reproduces the weekly behaviour: lunch off the worked time, late after grace, unscheduled without any schedule', () => {
+  it('weekly schedule: late after grace, absent, day off, unscheduled without any schedule', () => {
     const w = ctxOf(MON, undefined, undefined, weekly);
-    expect(planDayStatus([ev('in', '2026-12-21T04:00:00Z'), ev('out', '2026-12-21T13:00:00Z')], w)).toMatchObject({ state: 'present', workedMinutes: 480 });
-    expect(planDayStatus([ev('in', '2026-12-21T04:40:00Z'), ev('out', '2026-12-21T13:00:00Z')], w)).toMatchObject({ state: 'late', lateMinutes: 30 });
+    expect(planDayStatus([ev('2026-12-21T04:00:00Z')], w).state).toBe('present');
+    expect(planDayStatus([ev('2026-12-21T04:40:00Z')], w)).toMatchObject({ state: 'late', lateMinutes: 30 });
+    expect(planDayStatus([], w).state).toBe('absent');
     expect(planDayStatus([], ctxOf(MON, undefined, undefined, null)).state).toBe('unscheduled');
     expect(planDayStatus([], ctxOf(SAT, undefined, undefined, weekly)).state).toBe('day_off');
+  });
+  it('the same arrival is on time at a 09:00 organisation and late at an 08:00 one', () => {
+    const early: ScheduleDef = { ...weekly, weekly: Object.fromEntries(Object.entries(weekly.weekly).map(([k, v]) => [k, { ...v, start: '08:00' }])) };
+    const came = [ev('2026-12-21T03:55:00Z')]; // 08:55
+    expect(planDayStatus(came, ctxOf(MON, undefined, undefined, weekly)).state).toBe('present');
+    expect(planDayStatus(came, ctxOf(MON, undefined, undefined, early)).state).toBe('late');
   });
 });
 

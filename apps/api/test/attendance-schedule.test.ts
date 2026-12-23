@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayStatus, eventStatus, isoWeekday, localDayRange, localTime, resolveScheduleForDay, type ScheduleDef } from '../src/attendance/schedule.js';
+import { isoWeekday, localDayRange, localTime, resolveScheduleForDay, type ScheduleDef } from '../src/attendance/schedule.js';
 
 // Tashkent is UTC+5 all year: 09:00 local = 04:00Z.
 const at = (iso: string) => new Date(iso);
@@ -47,70 +47,5 @@ describe('resolveScheduleForDay', () => {
   });
   it('returns minutes after midnight and the lunch window', () => {
     expect(day).toEqual({ startMin: 540, endMin: 1080, lunch: [780, 840], graceMinutes: 10 });
-  });
-});
-
-describe('eventStatus', () => {
-  it.each([
-    ['in', '2026-12-21T04:00:00Z', 'on_time'],
-    ['in', '2026-12-21T04:10:59Z', 'on_time'], // 09:10:59: still within the 10 min grace (minute 550.98)
-    ['in', '2026-12-21T04:11:30Z', 'late'],
-    ['in', '2026-12-21T03:00:00Z', 'on_time'], // early arrival
-    ['out', '2026-12-21T12:49:00Z', 'early'], // 17:49 < 18:00 - 10
-    ['out', '2026-12-21T12:50:00Z', 'on_time'],
-    ['out', '2026-12-21T13:10:00Z', 'on_time'],
-    ['out', '2026-12-21T13:11:00Z', 'overtime'],
-  ] as const)('%s at %s is %s', (kind, iso, want) => {
-    expect(eventStatus(kind, at(iso), day)).toBe(want);
-  });
-  it('is unscheduled without a working day', () => {
-    expect(eventStatus('in', at('2026-12-21T04:00:00Z'), null)).toBe('unscheduled');
-  });
-});
-
-describe('dayStatus', () => {
-  const ev = (kind: 'in' | 'out', iso: string) => ({ kind, at: at(iso) });
-  const s = { own: sched() };
-  it('present: on time in and out, lunch is not worked time', () => {
-    const r = dayStatus([ev('in', '2026-12-21T04:00:00Z'), ev('out', '2026-12-21T13:00:00Z')], s, MON);
-    expect(r).toMatchObject({ state: 'present', lateMinutes: 0, earlyMinutes: 0, overtimeMinutes: 0, workedMinutes: 480 });
-  });
-  it('late: minutes counted past the grace', () => {
-    const r = dayStatus([ev('in', '2026-12-21T04:30:00Z'), ev('out', '2026-12-21T13:00:00Z')], s, MON);
-    expect(r).toMatchObject({ state: 'late', lateMinutes: 20 });
-  });
-  it('left early', () => {
-    const r = dayStatus([ev('in', '2026-12-21T04:00:00Z'), ev('out', '2026-12-21T11:00:00Z')], s, MON);
-    expect(r).toMatchObject({ state: 'left_early', earlyMinutes: 110 });
-  });
-  it('overtime minutes beyond end + grace', () => {
-    const r = dayStatus([ev('in', '2026-12-21T04:00:00Z'), ev('out', '2026-12-21T14:00:00Z')], s, MON);
-    expect(r).toMatchObject({ state: 'present', overtimeMinutes: 50 });
-  });
-  it('unclosed: an arrival without a departure', () => {
-    expect(dayStatus([ev('in', '2026-12-21T04:00:00Z')], s, MON)).toMatchObject({ state: 'unclosed', workedMinutes: 0 });
-  });
-  it('absent on a working day without events; day off on a weekend; unscheduled without a schedule', () => {
-    expect(dayStatus([], s, MON).state).toBe('absent');
-    expect(dayStatus([], s, SAT).state).toBe('day_off');
-    expect(dayStatus([], {}, MON).state).toBe('unscheduled');
-    expect(dayStatus([ev('in', '2026-12-21T04:00:00Z'), ev('out', '2026-12-21T13:00:00Z')], {}, MON).state).toBe('unscheduled');
-  });
-  it('uses the department schedule when the employee has none', () => {
-    expect(dayStatus([], { department: sched() }, MON).state).toBe('absent');
-  });
-  it('midnight edge: 23:30 local belongs to its own date, and events of other dates are ignored', () => {
-    const lateNight = ev('in', '2026-12-21T18:30:00Z'); // 23:30 local on Monday
-    expect(dayStatus([lateNight], s, MON).firstIn).toEqual(lateNight.at);
-    expect(dayStatus([lateNight], s, '2026-12-22').state).toBe('absent');
-    const justAfter = ev('in', '2026-12-21T19:00:00Z'); // 00:00 local Tuesday
-    expect(dayStatus([justAfter], s, MON).state).toBe('absent');
-    expect(dayStatus([justAfter], s, '2026-12-22').firstIn).toEqual(justAfter.at);
-  });
-  it('an out before the first in does not close the day; the last out wins', () => {
-    const r = dayStatus([ev('out', '2026-12-21T03:00:00Z'), ev('in', '2026-12-21T04:00:00Z'), ev('out', '2026-12-21T09:00:00Z'), ev('out', '2026-12-21T13:00:00Z')], s, MON);
-    expect(r.lastOut).toEqual(at('2026-12-21T13:00:00Z'));
-    expect(r.state).toBe('present');
-    expect(dayStatus([ev('out', '2026-12-21T03:00:00Z'), ev('in', '2026-12-21T04:00:00Z')], s, MON).state).toBe('unclosed');
   });
 });

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { setPicker } from '../ui/testing';
+import { pickOption, setPicker } from '../ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
 import type { AdminClient, AttEmployee, AttKiosk } from './client';
-import { Attendance, CONSENT_VERSION, dayCountOk, zoneInputError } from './Attendance';
+import { Attendance, CONSENT_VERSION, dayCountOk, hoursOf, zoneInputError } from './Attendance';
 import { AdminCtx } from './ui';
 
 
@@ -26,7 +26,9 @@ const kiosk = (o: Partial<AttKiosk> = {}): AttKiosk => ({ id: 'k1', name: 'Lobby
 function setup(over: Record<string, unknown> = {}) {
   const attendance = {
     listEmployees: vi.fn(async () => ({ items: [emp()] })),
-    listSchedules: vi.fn(async () => ({ items: [], departments: [] })),
+    listSchedules: vi.fn(async () => ({ items: [], departments: [], defaultScheduleId: null })),
+    createSchedule: vi.fn(async (x: object) => ({ id: 's1', ...x })),
+    setDefaultSchedule: vi.fn(async (id: string | null) => ({ defaultScheduleId: id })),
     listPhotos: vi.fn(async () => ({ items: [] })),
     photoBlob: vi.fn(async () => new Blob(['x'])),
     uploadPhoto: vi.fn(async () => ({ id: 'p1', quality: 0.9, consentAt: '2026-12-20T00:00:00Z', consentBy: 'u', consentVersion: 'v1', createdAt: '2026-12-20T00:00:00Z' })),
@@ -167,7 +169,7 @@ describe('Attendance admin section', () => {
 
   it('settings: the photo storage period is always a number of days, checked before it is saved', async () => {
     const a = setup();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Face check' }));
     const days = (await screen.findByTestId('att-days')) as HTMLInputElement;
     expect(days.value).toBe('365');
     fireEvent.change(days, { target: { value: '' } });
@@ -236,9 +238,38 @@ describe('department managers tab', () => {
     fireEvent.click(screen.getByRole('button', { name: /Delete: Ali/ }));
     await waitFor(() => expect(attendance.removeManager).toHaveBeenCalledWith('d1', 'u1'));
     expect((screen.getByTestId('att-manager-add') as HTMLButtonElement).disabled).toBe(true); // nobody chosen yet
-    fireEvent.click(screen.getByRole('combobox', { name: /Choose a manager/ }));
+    fireEvent.click(screen.getByRole('combobox', { name: /^Manager/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Vali' }));
     fireEvent.click(screen.getByTestId('att-manager-add'));
     await waitFor(() => expect(attendance.addManager).toHaveBeenCalledWith('d1', 'u2'));
+  });
+});
+
+describe('working hours of the organisation', () => {
+  const day = (start: string, end: string) => ({ start, end });
+  const office = { id: 's1', name: 'Office', weekly: { 1: day('08:00', '17:00'), 2: day('08:00', '17:00'), 3: day('08:00', '17:00'), 4: day('08:00', '17:00'), 5: day('08:00', '17:00'), 6: day('09:00', '13:00') }, lunchStart: null, lunchEnd: null, graceMinutes: 10 };
+
+  it('says the days in a row with the same hours together', () => {
+    expect(hoursOf(office.weekly, 'uz')).toBe('Du–Ju 08:00–17:00, Sh 09:00–13:00');
+    expect(hoursOf({ 1: day('09:00', '18:00'), 3: day('09:00', '18:00') }, 'en')).toBe('Mon 09:00–18:00, Wed 09:00–18:00');
+  });
+
+  it('the first schedule becomes the hours of the whole organisation', async () => {
+    const a = setup();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Working hours' }));
+    expect(await screen.findByText('Working hours are not set yet')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('att-sched-add'));
+    fireEvent.click(await screen.findByTestId('att-sched-save'));
+    await waitFor(() => expect(a.setDefaultSchedule).toHaveBeenCalledWith('s1'));
+    expect(a.createSchedule).toHaveBeenCalledWith(expect.objectContaining({ name: 'Main working hours', weekly: expect.objectContaining({ 1: day('09:00', '18:00'), 5: day('09:00', '18:00') }) }));
+  });
+
+  it('shows the hours, warns while none is chosen, and saves the choice', async () => {
+    const a = setup({ listSchedules: vi.fn(async () => ({ items: [office], departments: [], defaultScheduleId: null })) });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Working hours' }));
+    expect((await screen.findByTestId('att-schedule')).textContent).toContain('Mon–Fri 08:00–17:00, Sat 09:00–13:00');
+    expect(screen.getByText(/No working hours chosen/)).toBeTruthy();
+    pickOption('att-org-hours', 's1');
+    await waitFor(() => expect(a.setDefaultSchedule).toHaveBeenCalledWith('s1'));
   });
 });

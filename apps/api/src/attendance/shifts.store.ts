@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { localTime, type ScheduleDef } from './schedule.js';
+import { localDayRange, localTime, type ScheduleDef } from './schedule.js';
 import { addDays, FIXED_HOLIDAYS, inCheckinWindow, patternIndex, planForInstant, resolveDayPlan, type DayPlan, type HolidayKind, type PlanCtx, type ShiftTypeDef } from './shifts.js';
 
 type Row = Record<string, any>;
@@ -62,7 +62,7 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
   const ids = emps.map((e) => e.id);
   const y0 = Number(lo.slice(0, 4));
   await ensureHolidays(c, Array.from({ length: Number(toDate.slice(0, 4)) - y0 + 1 }, (_, k) => y0 + k));
-  const [st, pat, asg, ovr, hol, mon, sch, dsch, settings] = await Promise.all([
+  const [st, pat, asg, ovr, hol, mon, sch, dsch, settings, org] = await Promise.all([
     c.query('SELECT * FROM attendance_shift_types'),
     c.query('SELECT p.id, p.cycle_days, d.day_index, d.shift_type_id FROM attendance_shift_patterns p LEFT JOIN attendance_shift_pattern_days d ON d.pattern_id = p.id'),
     c.query('SELECT employee_id, pattern_id, start_date::text AS start_date, end_date::text AS end_date FROM attendance_shift_assignments WHERE employee_id = ANY($1::uuid[]) AND start_date <= $3 AND (end_date IS NULL OR end_date >= $2) ORDER BY start_date', [ids, lo, toDate]),
@@ -72,6 +72,7 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
     c.query('SELECT * FROM attendance_schedules'),
     c.query('SELECT department_id, schedule_id FROM attendance_department_schedules'),
     getShiftSettings(c),
+    c.query('SELECT default_schedule_id FROM attendance_settings'),
   ]);
   const types = new Map<string, ShiftTypeDef>(st.rows.map((r: Row) => [r.id as string, toShiftDef(r)]));
   const patterns = new Map<string, { cycle: number; days: Array<ShiftTypeDef | null> }>();
@@ -83,6 +84,7 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
   const months = new Set<string>(mon.rows.map((r: Row) => `${r.month}|${r.department_id ?? ''}`));
   const defs = new Map<string, ScheduleDef>(sch.rows.map((r: Row) => [r.id as string, toSchedule(r)]));
   const deptSched = new Map<string, string>(dsch.rows.map((r: Row) => [r.department_id as string, r.schedule_id as string]));
+  const orgDefault = (org.rows[0]?.default_schedule_id ?? '') as string;
   const holidays = new Map<string, HolidayKind>(hol.rows.map((r: Row) => [r.day as string, r.kind as HolidayKind]));
   const assignments = new Map<string, Array<{ patternId: string; start: string; end: string | null }>>();
   for (const r of asg.rows as Row[]) assignments.set(r.employee_id, [...(assignments.get(r.employee_id) ?? []), { patternId: r.pattern_id, start: r.start_date, end: r.end_date }]);
@@ -107,7 +109,8 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
       if (a && p) pattern = p.days[patternIndex(a.start, date, p.cycle)] ?? null;
     }
     const own = e?.scheduleId ? (defs.get(e.scheduleId) ?? null) : null;
-    const department = e?.departmentId && deptSched.has(e.departmentId) ? (defs.get(deptSched.get(e.departmentId)!) ?? null) : null;
+    // The department's schedule, else the working hours the administrator set for the whole organisation.
+    const department = defs.get((e?.departmentId && deptSched.get(e.departmentId)) || orgDefault) ?? null;
     const r = resolveDayPlan(date, { override, pattern, weekly: { own, department }, holiday: holidays.get(date) ?? null });
     cache.set(key, r);
     return r;
@@ -140,6 +143,20 @@ export async function planAround(c: PoolClient, emp: PlanEmp, at: Date): Promise
 }
 
 /** True when an arrival outside the check-in window of its shift must be refused. Only shifts (override or pattern) have a window. */
-export function arrivalOutsideWindow(kind: 'in' | 'out', at: Date, a: PlanAround): boolean {
-  return kind === 'in' && a.plan !== null && (a.plan.source === 'override' || a.plan.source === 'pattern') && !inCheckinWindow(a.plan, at, a.settings.checkinBeforeMin, a.settings.checkinAfterMin);
+export function arrivalOutsideWindow(at: Date, a: PlanAround): boolean {
+  return a.plan !== null && (a.plan.source === 'override' || a.plan.source === 'pattern') && !inCheckinWindow(a.plan, at, a.settings.checkinBeforeMin, a.settings.checkinAfterMin);
 }
+
+/**
+ * The arrival already recorded for the working day `at` belongs to, or null: a day has one arrival, a second check-in is refused.
+ * A shift's day begins when its check-in window opens (a night shift runs over midnight), any other day at local midnight.
+ */
+export async function recordedArrival(c: PoolClient, employeeId: string, at: Date, a: PlanAround): Promise<Date | null> {
+  const shift = a.plan?.start && (a.plan.source === 'override' || a.plan.source === 'pattern');
+  const from = shift ? new Date(a.plan!.start!.getTime() - a.settings.checkinBeforeMin * 60_000) : localDayRange(localTime(at).date).from;
+  const r = await c.query("SELECT min(at) AS at FROM attendance_checkins WHERE employee_id = $1 AND kind = 'in' AND status <> 'rejected' AND at >= $2", [employeeId, from]);
+  return (r.rows[0]?.at ?? null) as Date | null;
+}
+
+/** Serialises the check-ins of one employee until the transaction ends, so two at the same moment cannot both be the first. */
+export const lockArrival = (c: PoolClient, employeeId: string) => c.query("SELECT pg_advisory_xact_lock(hashtextextended('attendance.arrival:' || $1, 0))", [employeeId]);

@@ -11,10 +11,12 @@ Meeting attendance (who joined which call) is not part of this module.
   legacy employee without an account (phase 1 only: such rows are inactive, kept for history; every employee now has an account).
 - **Office zone:** a geofence made of one or more points and a radius. An organisation can have several branches, each with
   one or more zones.
-- **Schedule template:** weekday working hours, lunch break and grace minutes. Assigned to an employee or a department.
-- **Check-in event:** one check-in or check-out, with time, location, device, verification result and an optional face crop.
-- **Day status:** computed from events and the schedule: on time, late, left early, absent, overtime, or unclosed (no
-  check-out).
+- **Schedule template:** weekday working hours, lunch break and grace minutes. Assigned to an employee or a department;
+  the organisation's own working hours (`attendance_settings.default_schedule_id`, `PUT /v1/admin/attendance/default-schedule`) apply to everyone
+  else. Each organisation admin sets them in HR > Attendance settings > Working hours; the first schedule created there becomes the default.
+- **Check-in event:** one arrival, at most one a working day (a second is refused with `already_checked_in` and the time of the first).
+  Departures are not recorded (owner decision 2026-12-23); rows of `kind = 'out'` from before stay in the table and are never read. With time, location, device, verification result and an optional face crop.
+- **Day status:** computed from the arrival and the schedule: present, late, absent, day off, or unscheduled.
 - **Request:** an employee's correction or absence request. It is approved or rejected by the department manager (or the
   administrator). Absence types are defined by the administrator.
 - **Reference photos:** photos uploaded by the administrator for face verification, stored with recorded consent.
@@ -23,7 +25,7 @@ Meeting attendance (who joined which call) is not part of this module.
 
 | Role | Can do |
 |---|---|
-| Employee | See own history; check in and out; file requests |
+| Employee | See own history; check in on arrival; file requests |
 | Department manager | See own department; approve corrections and absences |
 | Administrator | Everything in the module: employees, reference photos, zones, schedules, settings, retention, reports |
 
@@ -39,7 +41,7 @@ Every correction is written to the audit log. The original event is kept and the
 5. Set the retention period for check-in face crops and the remote-work exceptions.
 
 **Check-in (Android app)**
-1. The user taps "Keldim" or "Ketdim".
+1. The user taps "Ishga keldim".
 2. The device reads its location. Low accuracy: the user is asked to retry. Mock location (Android): refused.
 3. The server checks the location against the employee's zones. Outside all zones: refused, unless remote work is allowed for
    that employee.
@@ -48,11 +50,12 @@ Every correction is written to the audit log. The original event is kept and the
 6. On success, the event is stored with the location, device and face crop.
 
 **Request and approval**
-1. The employee files a correction (for example a missed check-out) or an absence request.
+1. The employee files a correction (a missed check-in: the time they arrived) or an absence request.
 2. The department manager approves or rejects it. Both the decision and the original data are kept.
 
-**Unclosed days**
-A day without a check-out stays open as "unclosed". The employee is reminded. The system does not close it automatically.
+**Hours in the timesheet**
+Without departures the schedule is the measure: a day the person came counts the planned hours of that day (`timesheet.hours.ts`); a day
+without a plan counts as a day at work with no hours. Codes: P present, L late, A absent, an absence type's three letters, `-` day off.
 
 **Reports**
 - Today dashboard: who is in, late, absent.
@@ -70,15 +73,15 @@ A day without a check-out stays open as "unclosed". The employee is reminded. Th
   per department (`attendance_roster_months`, department NULL = employees without a department; a manager publishes only
   their own departments, the no-department group and `departmentId=all` are admin-only). Editing a month published for the employee's department applies at once and is logged in `attendance_roster_changes` (wave 2
   turns these into employee notices; shift-type and pattern edits write one row per month published for any department, employee NULL). Weekly schedules and holidays are not drafts.
-- **Day plan (one resolver, `shifts.ts` `resolveDayPlan`):** published override > published pattern > employee or department weekly
+- **Day plan (one resolver, `shifts.ts` `resolveDayPlan`):** published override > published pattern > employee, department or organisation weekly
   schedule > none. A holiday or transferred day off is a day off unless an override schedules a shift (then `holidayWork`). A
   `working_day` row makes a weekly day off a working day with the weekly template's Monday hours (else its most common hours). Pattern days on a holiday are off.
 - **Holidays:** `attendance_holidays` per organization. The fixed Uzbek public holidays are added once per year on first read
   (a deleted row stays deleted); the admin adds Hayit dates, transferred days off and working Saturdays.
 - **Wired in:** check-in status and the check-in window (shifts only: from `checkin_before_min` = 120 before the start to
-  `checkin_after_min` = 240 after the end, admin-editable), the unclosed-day job (a shift is judged after its window), the HR history
+  `checkin_after_min` = 240 after the end, admin-editable), the HR history
   and today views, and the timesheet (a holiday is never absent). Without shifts and holidays behaviour is unchanged.
-- **Night hours:** `attendance_shift_settings` night window (default 22:00-06:00); `nightMinutes()` splits a worked interval.
+- **Night hours:** `attendance_shift_settings` night window (default 22:00-06:00); `nightMinutes()` splits a planned interval.
 - **API** (`/v1/attendance/shifts/...`): settings, types, patterns, holidays: admin writes, staff read (holidays: any employee);
   assignments, overrides, publish/unpublish (`?departmentId=<id>|all`), roster, changes: admin or the manager of the employee's department (others 403);
   `my-plan?from=&to=`: the employee's own published plan.

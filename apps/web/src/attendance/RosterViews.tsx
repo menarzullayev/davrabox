@@ -609,7 +609,7 @@ function TypesEditor({ client, lang }: { client: HrClient; lang: Lang }) {
         {list.data?.items.map((x) => (
           <li key={x.id} data-testid="shift-type">
             <strong>{x.name}</strong>
-            <span>{x.start}–{x.end}, {x.breakMinutes}/{x.graceMinutes}</span>
+            <span>{x.start}–{x.end}, {fill(t(lang, 'roTypeNote'), { b: x.breakMinutes, g: x.graceMinutes })}</span>
             <ActionBar context="row" align="start">
               <Button variant="secondary" size="sm" onClick={() => setForm({ id: x.id, name: x.name, start: x.start, end: x.end, breakMinutes: x.breakMinutes, graceMinutes: x.graceMinutes })}>{t(lang, 'roEdit')}</Button>
               <Button variant="danger-ghost" size="sm" onClick={() => setDoomed({ id: x.id, name: x.name })}>{t(lang, 'roDelete')}</Button>

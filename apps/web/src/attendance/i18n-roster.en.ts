@@ -87,6 +87,7 @@ export const rosterEn: Record<RosterKey, string> = {
   roEnd: 'End',
   roBreak: 'Break (min)',
   roGrace: 'Grace (min)',
+  roTypeNote: 'break {b} min, grace {g} min',
   roAdd: 'Add',
   roEdit: 'Edit',
   roDelete: 'Delete',

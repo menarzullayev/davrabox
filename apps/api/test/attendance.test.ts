@@ -11,6 +11,8 @@ import { AdminGuard } from '../src/admin/admin.controller.js';
 import { ATTENDANCE, AttendanceController } from '../src/attendance/attendance.controller.js';
 import { AttendanceService, MAX_PHOTO_BYTES } from '../src/attendance/attendance.service.js';
 import { FaceClient, FaceRefusedError, type FaceEnroller } from '../src/attendance/face-client.js';
+import { withTenant } from '../src/db/tenant.js';
+import { loadPlans } from '../src/attendance/shifts.store.js';
 import type { AttendanceStore } from '../src/attendance/store.js';
 import { KeyResolver } from '../src/byok/key-resolver.js';
 import { masterKeyFrom } from '../src/files/crypto.js';
@@ -302,7 +304,19 @@ describe('zones, schedules, absence types, settings', () => {
     expect((await api('PUT', `/employees/${emp.id}`, adminB.token, { scheduleId: s.body.id })).status).toBe(404);
     expect((await api('PUT', `/department-schedules/${dept}`, adminA.token, { scheduleId: null })).status).toBe(200);
     expect((await api('GET', '/schedules', adminA.token)).body.departments).toEqual([]);
+    // the organisation's own working hours: for everyone without a schedule of their own or their department's
+    expect((await api('GET', '/schedules', adminA.token)).body.defaultScheduleId).toBeNull();
+    expect((await api('PUT', '/default-schedule', person.token, { scheduleId: s.body.id })).status).toBe(403);
+    expect((await api('PUT', '/default-schedule', adminB.token, { scheduleId: s.body.id })).status).toBe(404);
+    expect((await api('PUT', '/default-schedule', adminA.token, { scheduleId: s.body.id })).body).toEqual({ defaultScheduleId: s.body.id });
+    const other = await mkUser(slugA, `sched2-${sfx}`, 'member');
+    const free = (await api('POST', '/employees', adminA.token, { userId: other.userId })).body;
+    const planOf = () => withTenant(pool, adminA.orgId, async (c) => (await loadPlans(c, [{ id: free.id, scheduleId: null, departmentId: null }], '2026-12-21', '2026-12-21')).plan(free.id, '2026-12-21'));
+    expect((await planOf()).source).toBe('weekly');
+    expect((await api('GET', '/settings', adminA.token)).body.photoRetentionDays).toBeGreaterThan(0); // choosing it does not disturb the other settings
     expect((await api('DELETE', `/schedules/${s.body.id}`, adminA.token)).status).toBe(200);
+    expect((await api('GET', '/schedules', adminA.token)).body.defaultScheduleId).toBeNull();
+    expect((await planOf()).source).toBe('none');
     expect((await api('GET', '/employees', adminA.token)).body.items.find((e: any) => e.id === emp.id).scheduleId).toBeNull();
     expect((await actions(adminA.orgId)).map((a) => a.action)).toEqual(expect.arrayContaining(['attendance.schedule.create', 'attendance.schedule.assign', 'attendance.schedule.delete']));
   });
