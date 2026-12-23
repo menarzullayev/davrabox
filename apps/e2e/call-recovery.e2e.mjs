@@ -85,7 +85,12 @@ try {
   check('both come back by themselves and see each other again', back.every(Boolean), `${back.join()} after ${Math.round((Date.now() - from) / 1000)} s`);
   check('the microphones are as they were', (await micOff(member)) && (await micOff(host)) === hostMic);
 } catch (e) {
-  check('unexpected error', false, String(e).split('\n')[0]);
+  // The whole call log and the place: the first line alone does not say which click it was, or what lay over the button.
+  check('unexpected error', false, `${String(e?.stack ?? e).slice(0, 1800)}`);
+  for (const [i, p] of browser.contexts().flatMap((c) => c.pages()).entries()) {
+    await p.screenshot({ path: `${process.env.E2E_STACK_DIR ?? '.'}/call-recovery-${i}.png` }).catch(() => undefined);
+    console.log(`page ${i}: ${new URL(p.url()).pathname} :: ${(await p.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 500)}`);
+  }
 } finally {
   if (stopped) docker('start', MEDIA_SERVER);
   await second?.cleanup().catch(() => undefined);
