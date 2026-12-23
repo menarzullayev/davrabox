@@ -115,8 +115,7 @@ describe('glossary (docs/glossary.md)', () => {
   });
 
   it('never shows the old brand name', () => {
-    // The contact mailbox hello@davrabox.uz is still the live address until the owner moves it (docs/glossary.md, open questions).
-    expect(entries.filter((e) => /davra ?box(?!\.uz\b)/i.test(e.text)).map((e) => e.where)).toEqual([]);
+    expect(entries.filter((e) => /davra ?box/i.test(e.text)).map((e) => e.where)).toEqual([]);
   });
 
   it('writes Uzbek with one apostrophe style: o‘ g‘ (U+2018) and the tutuq ’ (U+2019)', () => {

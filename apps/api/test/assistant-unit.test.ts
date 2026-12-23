@@ -24,8 +24,9 @@ describe('maskPersonalData', () => {
     expect(maskPersonalData(input)).toBe(expected);
   });
 
-  it('keeps our own public mailboxes, short numbers and words', () => {
-    expect(maskPersonalData('write to hello@davrabox.uz')).toBe('write to hello@davrabox.uz');
+  it('keeps our own public mailbox, short numbers and words', () => {
+    expect(maskPersonalData('write to sammeeet.uz@gmail.com')).toBe('write to sammeeet.uz@gmail.com');
+    expect(maskPersonalData('write to someone.else@gmail.com')).toBe('write to [email]');
     expect(maskPersonalData('files up to 25 MB, 7 days, 2026')).toBe('files up to 25 MB, 7 days, 2026');
   });
 

@@ -75,7 +75,7 @@ describe('legal texts', () => {
     expect(JSON.stringify(PRIVACY_TEXT.en)).toMatch(/outside Uzbekistan/);
   });
   it('shows the real contact address, without the old "to be confirmed" note', () => {
-    expect(PRIVACY_CONTACT).toBe('kepdotuz@gmail.com');
+    expect(PRIVACY_CONTACT).toBe('sammeeet.uz@gmail.com');
     for (const l of LANGS) {
       const body = JSON.stringify([PRIVACY_TEXT[l], TERMS_TEXT[l]]);
       expect(body, l).toContain(PRIVACY_CONTACT);

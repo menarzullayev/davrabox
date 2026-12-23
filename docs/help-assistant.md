@@ -40,7 +40,7 @@ production and the CLI only for the owner's own tests. The `pro` account is neve
 
 - Stored: the masked question and answer, answer source, language, page, time and a keyed hash of the address.
   E-mail addresses, phone-like and card-like numbers become `[email]`, `[phone]`, `[card]` before storing and before
-  anything is sent to the model (our own `@davrabox.uz` mailboxes are kept).
+  anything is sent to the model (our own mailbox `sammeeet.uz@gmail.com` is kept).
 - Kept 30 days after the last message (`ASSISTANT_RETENTION_DAYS`, 30 at most), deleted hourly by `assistant_purge`.
 - Read only by the platform owner: admin console section "Assistant conversations", shown when the signed-in
   `org_admin`'s Keycloak subject id is listed in `PLATFORM_OWNER_SUBS`. Organisation administrators never see it; the

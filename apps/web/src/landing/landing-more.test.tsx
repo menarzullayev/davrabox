@@ -84,7 +84,7 @@ describe('pricing', () => {
     expect(within(trial).getByRole('link', { name: 'Start free' }).getAttribute('href')).toBe('/app/signup');
     for (const p of plans.slice(1)) {
       const a = within(p).getByRole('link', { name: 'Contact us' });
-      expect(a.getAttribute('href')).toMatch(/^mailto:hello@davrabox\.uz\?subject=/);
+      expect(a.getAttribute('href')).toMatch(/^mailto:sammeeet\.uz@gmail\.com\?subject=/);
       expect(p.textContent).toMatch(/Price on agreement/);
       expect(p.textContent).not.toMatch(/\$|сум|so‘m|\d+\s?(participants|accounts)/);
     }

@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL } from '../brand/contact';
 import type { Lang } from '../i18n';
 
 export interface LegalSection {
@@ -16,5 +17,5 @@ export interface LegalDoc {
 
 export type LegalTexts = Record<Lang, LegalDoc>;
 
-/** Contact address of the privacy and terms pages: the owner's mailbox (decided 2026-11-28). */
-export const PRIVACY_CONTACT = 'kepdotuz@gmail.com';
+/** Contact address of the privacy and terms pages: the same mailbox as everywhere else (decided 2026-12-23). */
+export const PRIVACY_CONTACT = CONTACT_EMAIL;
