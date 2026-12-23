@@ -2,7 +2,7 @@
 // again (what the monthly restart or a crash looks like, only longer). Both must come back by themselves, with the microphone
 // as each left it, and see each other again. Needs the throw-away stack: it stops the container davra-e2e-livekit.
 import { execFileSync } from 'node:child_process';
-import { createUser, launchBrowser, BASE } from './kc.mjs';
+import { BASE, createUser, launchBrowser, newEnglishContext } from './kc.mjs';
 
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
@@ -19,7 +19,7 @@ const docker = (...a) => execFileSync('docker', a, { stdio: ['ignore', 'pipe', '
 
 const browser = await launchBrowser();
 async function login(username, password) {
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US', permissions: ['camera', 'microphone'] });
+  const ctx = await newEnglishContext(browser, { permissions: ['camera', 'microphone'] });
   await ctx.addInitScript(() => localStorage.setItem('skipPreJoin', '1'));
   const page = await ctx.newPage();
   await page.goto(BASE + '/app');
