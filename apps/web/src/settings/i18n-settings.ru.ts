@@ -119,6 +119,7 @@ export const settingsRu: Record<SettingsKey, string> = {
   tlCancelDone: 'Встреча отменена',
   clRename: 'Изменить имя',
   clRenameLabel: 'Новое имя',
+  clFilesOff: 'В этой встрече отправка файлов отключена',
   clChatOff: 'В этой встрече чат выключен',
   clChatHostOnly: 'В этой встрече можно писать только организатору',
   clPrivateOff: 'В этой встрече личные сообщения выключены',

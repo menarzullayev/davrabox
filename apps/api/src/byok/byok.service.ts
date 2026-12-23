@@ -36,8 +36,16 @@ export interface KmsView {
   createdAt?: Date;
   rotatedAt?: Date | null;
   /** How many stored objects are wrapped by the customer key. */
-  wrapped?: { files: number; recordings: number };
+  wrapped?: WrappedCounts;
 }
+
+/** `photos`: attendance reference photos (with their face templates) and check-in photos. */
+export interface WrappedCounts {
+  files: number;
+  recordings: number;
+  photos: number;
+}
+const total = (n: WrappedCounts): number => n.files + n.recordings + n.photos;
 
 export interface RewrapResult {
   processed: number;
@@ -49,8 +57,17 @@ export interface RewrapResult {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CURSOR_RE = /^([fr]):([0-9a-f-]{36})$/i;
+const CURSOR_RE = /^([frpc]):([0-9a-f-]{36})$/i;
 const MAX_REWRAP_BATCH = 500;
+
+type Phase = 'f' | 'r' | 'p' | 'c';
+/** Where wrapped data keys live, in the order the re-wrap walks. `second`: another key of the same row, bound to `<id>:emb`. */
+const PLACES: ReadonlyArray<{ phase: Phase; table: string; key: string; kek: string; where: string; second?: string }> = [
+  { phase: 'f', table: 'meeting_files', key: 'wrapped_key', kek: 'kek_id', where: 'true' },
+  { phase: 'r', table: 'recordings', key: 'wrapped_key', kek: 'kek_id', where: "status = 'ready' AND wrapped_key IS NOT NULL" },
+  { phase: 'p', table: 'attendance_photos', key: 'wrapped_key', kek: 'kek_id', where: 'true', second: 'embedding_wrapped_key' },
+  { phase: 'c', table: 'attendance_checkins', key: 'crop_wrapped_key', kek: 'crop_kek_id', where: 'crop_object_key IS NOT NULL AND crop_wrapped_key IS NOT NULL' },
+];
 
 /**
  * Customer-held keys for an organization: configuration (org admins only), connection test, re-wrap and removal. Every
@@ -89,11 +106,14 @@ export class ByokService {
     throw new ByokError(403, 'organization admin role required');
   }
 
-  private async wrappedCounts(orgId: string): Promise<{ files: number; recordings: number }> {
+  private async wrappedCounts(orgId: string): Promise<WrappedCounts> {
     return withTenant(this.pool, orgId, async (c) => {
       const f = await c.query('SELECT count(*)::int AS n FROM meeting_files WHERE kek_id IS NOT NULL');
       const r = await c.query('SELECT count(*)::int AS n FROM recordings WHERE kek_id IS NOT NULL');
-      return { files: f.rows[0].n as number, recordings: r.rows[0].n as number };
+      const p = await c.query(
+        'SELECT (SELECT count(*) FROM attendance_photos WHERE kek_id IS NOT NULL)::int + (SELECT count(*) FROM attendance_checkins WHERE crop_kek_id IS NOT NULL AND crop_object_key IS NOT NULL)::int AS n',
+      );
+      return { files: f.rows[0].n as number, recordings: r.rows[0].n as number, photos: p.rows[0].n as number };
     });
   }
 
@@ -158,7 +178,7 @@ export class ByokService {
     const existing = await this.loadOrFail(keys, user.orgId);
     if (existing && existing.kekId !== kekId) {
       const n = await this.wrappedCounts(user.orgId);
-      if (n.files + n.recordings > 0) {
+      if (total(n) > 0) {
         await this.audit(user, 'kms.configure.failed', 'objects_wrapped');
         throw new ByokError(409, 'objects are wrapped by the current key: move them to the platform key (re-wrap) before switching to another key');
       }
@@ -196,8 +216,8 @@ export class ByokService {
     const kms = await this.loadOrFail(keys, user.orgId);
     if (!kms) throw new ByokError(404, 'no customer key is configured');
     const n = await this.wrappedCounts(user.orgId);
-    if (n.files + n.recordings > 0) {
-      await this.audit(user, 'kms.remove.refused', `objects_wrapped:${n.files + n.recordings}`);
+    if (total(n) > 0) {
+      await this.audit(user, 'kms.remove.refused', `objects_wrapped:${total(n)}`);
       throw new ByokError(409, 'objects are still wrapped by the customer key: re-wrap them to the platform key first, or they would become unreadable');
     }
     await withTenant(this.pool, user.orgId, async (c) => {
@@ -236,20 +256,18 @@ export class ByokService {
     let next: string | null = null;
     const srcCache = new Map<string | null, KeyWrapper>();
     const cur = input.after ? CURSOR_RE.exec(input.after)! : null;
-    const phases: Array<'f' | 'r'> = cur && cur[1]!.toLowerCase() === 'r' ? ['r'] : ['f', 'r'];
+    const places = PLACES.slice(cur ? PLACES.findIndex((p) => p.phase === cur[1]!.toLowerCase()) : 0);
     let after: string | null = cur ? cur[2]! : null;
 
     try {
-      for (const phase of phases) {
-        const table = phase === 'f' ? 'meeting_files' : 'recordings';
-        const extra = phase === 'r' ? "AND status = 'ready' AND wrapped_key IS NOT NULL" : '';
+      for (const { phase, table, key, kek, where, second } of places) {
         const rows = await withTenant(this.pool, user.orgId, async (c) =>
           (
             await c.query(
-              `SELECT id, wrapped_key, kek_id FROM ${table} WHERE kek_id IS DISTINCT FROM $1::text ${extra} AND ($2::uuid IS NULL OR id > $2::uuid) ORDER BY id LIMIT $3`,
+              `SELECT id, ${key} AS wrapped_key, ${kek} AS kek_id${second ? `, ${second} AS second_key` : ''} FROM ${table} WHERE ${kek} IS DISTINCT FROM $1::text AND ${where} AND ($2::uuid IS NULL OR id > $2::uuid) ORDER BY id LIMIT $3`,
               [targetKek, after, budget],
             )
-          ).rows as Array<{ id: string; wrapped_key: string; kek_id: string | null }>,
+          ).rows as Array<{ id: string; wrapped_key: string; kek_id: string | null; second_key?: string }>,
         );
         for (const row of rows) {
           if (!UUID_RE.test(row.id)) continue;
@@ -259,16 +277,20 @@ export class ByokService {
               src = await keys.wrapperForRead(user.orgId, row.kek_id);
               srcCache.set(row.kek_id, src);
             }
-            const dataKey = await unwrapDataKeyWith(src, row.id, row.wrapped_key);
-            let rewrapped: string;
-            try {
-              rewrapped = (await dst.wrap(dataKey, Buffer.from(row.id, 'utf8'))).toString('base64');
-            } finally {
-              dataKey.fill(0);
-            }
+            const from = src;
+            const move = async (bound: string, wrapped: string): Promise<string> => {
+              const dataKey = await unwrapDataKeyWith(from, bound, wrapped);
+              try {
+                return (await dst.wrap(dataKey, Buffer.from(bound, 'utf8'))).toString('base64');
+              } finally {
+                dataKey.fill(0);
+              }
+            };
+            const rewrapped = await move(row.id, row.wrapped_key);
+            const moved2 = second && row.second_key ? await move(`${row.id}:emb`, row.second_key) : null;
             // Only if the row still has the key we read: a concurrent change wins and is picked up by the next call.
             await withTenant(this.pool, user.orgId, (c) =>
-              c.query(`UPDATE ${table} SET wrapped_key = $2, kek_id = $3 WHERE id = $1 AND wrapped_key = $4`, [row.id, rewrapped, targetKek, row.wrapped_key]),
+              c.query(`UPDATE ${table} SET ${key} = $2, ${kek} = $3${moved2 ? `, ${second} = $5` : ''} WHERE id = $1 AND ${key} = $4`, [row.id, rewrapped, targetKek, row.wrapped_key, ...(moved2 ? [moved2] : [])]),
             );
             processed++;
           } catch (e) {
@@ -294,9 +316,9 @@ export class ByokService {
     }
 
     const remaining = await withTenant(this.pool, user.orgId, async (c) => {
-      const f = await c.query('SELECT count(*)::int AS n FROM meeting_files WHERE kek_id IS DISTINCT FROM $1::text', [targetKek]);
-      const r = await c.query("SELECT count(*)::int AS n FROM recordings WHERE kek_id IS DISTINCT FROM $1::text AND status = 'ready' AND wrapped_key IS NOT NULL", [targetKek]);
-      return (f.rows[0].n as number) + (r.rows[0].n as number);
+      let n = 0;
+      for (const p of PLACES) n += (await c.query(`SELECT count(*)::int AS n FROM ${p.table} WHERE ${p.kek} IS DISTINCT FROM $1::text AND ${p.where}`, [targetKek])).rows[0].n as number;
+      return n;
     });
     await this.audit(user, 'kms.rewrap', `${target}:moved=${processed}:failed=${failed}:remaining=${remaining}`);
     return { processed, failed, remaining, next };

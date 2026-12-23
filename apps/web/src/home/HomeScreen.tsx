@@ -151,9 +151,14 @@ function HomeBody(props: HomeScreenProps) {
   const section = props.section ?? 'home';
   // "My settings" that shape this screen: new-meeting defaults, the passcode requirement, instant meetings in the personal room.
   const [my, setMy] = useState<Record<string, unknown>>({});
+  // A new meeting waits for them: made a moment too early it would miss the person's own passcode or waiting room choice.
+  const [myReady, setMyReady] = useState(!props.settingsApi);
   useEffect(() => {
     if (!props.settingsApi) return;
-    props.settingsApi.load().then((v) => setMy(Object.fromEntries(v.items.map((i) => [i.key, i.value]))), () => undefined);
+    props.settingsApi
+      .load()
+      .then((v) => setMy(Object.fromEntries(v.items.map((i) => [i.key, i.value]))), () => undefined)
+      .finally(() => setMyReady(true));
   }, [props.settingsApi, dialog]);
   const [cancelFor, setCancelFor] = useState<TimelineMeeting | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -193,6 +198,10 @@ function HomeBody(props: HomeScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [my, newBusy, onCreate, onJoin, props.onStart, props.guestMax, props.profile, lang]);
   const newMeeting = useCallback(async () => {
+    if (!myReady) {
+      setStartPending(true);
+      return;
+    }
     if (my['personalRoomInstant'] === true && props.homeApi) {
       if (newBusy) return;
       setNewBusy(true);
@@ -209,12 +218,12 @@ function HomeBody(props: HomeScreenProps) {
       }
     }
     await startNow();
-  }, [my, props.homeApi, onJoin, newBusy, startNow]);
+  }, [my, myReady, props.homeApi, onJoin, newBusy, startNow]);
   useEffect(() => {
-    if (!startPending) return;
+    if (!startPending || !myReady) return;
     setStartPending(false);
     void newMeeting();
-  }, [startPending, newMeeting]);
+  }, [startPending, myReady, newMeeting]);
   const ob = props.onboarding;
   // The card shows until it is closed or every step is done; the email reminder takes over when the card is gone.
   const showCard = Boolean(ob && !ob.dismissed && ob.steps.some((s) => !s.done));
@@ -240,8 +249,9 @@ function HomeBody(props: HomeScreenProps) {
   });
   const joinRow = useCallback(
     async (m: TimelineMeeting) => {
-      // A protected meeting needs the passcode first: hand over to the join form instead of failing on the server.
-      if (m.has_passcode && !m.is_host) {
+      // A protected meeting needs the passcode first: hand over to the join form instead of failing on the server. Its host and
+      // the organisation's administrators are let in without it.
+      if (m.has_passcode && !m.is_host && !props.isAdmin) {
         if (joinCard.current) askPasscode(m.code);
         else {
           // The join form lives on the home screen: go there and ask once it is shown.
@@ -257,7 +267,7 @@ function HomeBody(props: HomeScreenProps) {
         setJoiningCode(null);
       }
     },
-    [onJoin],
+    [onJoin, props.isAdmin],
   );
 
   const copyRow = useCallback(

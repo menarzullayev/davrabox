@@ -30,7 +30,7 @@ export const byokUz = {
   admEncStatusUnreachable: 'Vault’ga ulanib bo‘lmadi',
   admEncStatusUnknown: 'Hali tekshirilmagan',
   admEncChecked: 'Oxirgi tekshiruv',
-  admEncWrapped: 'Mijoz kaliti bilan o‘ralgan: {files} fayl, {recordings} yozuv',
+  admEncWrapped: 'Mijoz kaliti bilan o‘ralgan: {files} fayl, {recordings} yozuv, {photos} davomat rasmi',
   admEncTest: 'Ulanishni tekshirish',
   admEncTestOk: 'Ulanish ishlayapti',
   admEncTestFailed: 'Tekshiruv muvaffaqiyatsiz: {status}',

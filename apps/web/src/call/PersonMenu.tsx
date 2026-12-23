@@ -36,7 +36,7 @@ export function personMenuItems(lang: Lang, p: ParticipantView, manage: ManageAc
   if (manage?.onSpotlight) stage.push({ id: 'spot', label: p.spotlit ? t(lang, 'spotOff') : t(lang, 'spotOn'), icon: <IconSpotlight size={16} />, testId: 'pm-spotlight', onSelect: () => manage.onSpotlight?.(p.spotlit ? null : p.id) });
   if (stage.length && items.length) stage[0]!.separatorBefore = true;
   items.push(...stage);
-  if (manage?.isHost && !p.guest) {
+  if (manage?.isHost && !p.guest && !p.owner) {
     items.push({
       id: 'cohost',
       label: p.isCohost ? t(lang, 'hcRevokeCohost') : t(lang, 'hcMakeCohost'),
@@ -46,7 +46,8 @@ export function personMenuItems(lang: Lang, p: ParticipantView, manage: ManageAc
       onSelect: () => manage.onToggleCohost(p.id),
     });
   }
-  if (manage) items.push({ id: 'remove', label: t(lang, 'hcRemove'), icon: <IconX size={16} />, tone: 'danger', testId: 'pm-remove', separatorBefore: items.length > 0, onSelect: () => manage.onRemove(p.id) });
+  // As the server decides: never the meeting's host, and a co-host only by the host.
+  if (manage && !p.owner && (manage.isHost || !p.isCohost)) items.push({ id: 'remove', label: t(lang, 'hcRemove'), icon: <IconX size={16} />, tone: 'danger', testId: 'pm-remove', separatorBefore: items.length > 0, onSelect: () => manage.onRemove(p.id) });
   return items;
 }
 

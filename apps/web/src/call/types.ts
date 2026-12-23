@@ -13,6 +13,8 @@ export interface ParticipantView {
   handUp: boolean;
   reaction: Reaction | null;
   isCohost: boolean;
+  /** The meeting's own host: nobody can remove them or change their role. */
+  owner?: boolean;
   /** Pinned by this person (local choice, featured on their own stage only). */
   pinned?: boolean;
   /** Featured for everyone by the host (server-set room metadata). */

@@ -14,7 +14,7 @@ import { markSessionEnded, recoverSession, takeSessionEnded } from './session-re
 import { t, type Key } from './i18n';
 import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
 import { FRESH, keys } from './data/freshness';
-import { activeOrg, bindOrgToUser } from './platform/org';
+import { activeOrg, bindOrgToUser, setActiveOrg } from './platform/org';
 import { bindBoardsToUser } from './pages/boards-store';
 import { loadActiveCall } from './session/activeCall';
 import { admittedMedia, useMeetingFlow } from './session/useMeetingFlow';
@@ -186,6 +186,9 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   const scope = user?.profile.sub ?? '';
   // Admin-ness comes from the role the API reads from the database, not from the token (docs/adr/0004). Same key as the switcher.
   const orgsQ = useQuery({ queryKey: ['orgs'], queryFn: async () => (await api.orgs(await freshToken())).items, enabled: Boolean(token), ...FRESH.quiet, retry: false });
+  // Blocked in this organisation: the others of the account are asked for, so the person is not stuck on that screen.
+  const blocked = blockedKey(orgsQ.error);
+  const usableQ = useQuery({ queryKey: ['orgs', 'usable'], queryFn: async () => (await api.usableOrgs(await freshToken())).items, enabled: Boolean(token) && blocked !== null, ...FRESH.quiet, retry: false });
   const isAdmin = isActiveOrgAdmin(orgsQ.data);
   const personal = isActivePersonal(orgsQ.data);
   // Asked of every signed-in account; the API answers {owner:false} for all but PLATFORM_OWNER_SUBS (the console itself is guarded there).
@@ -207,10 +210,26 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
     if (inMemberCall && onboarding && onboarding.steps.some((s) => s.id === 'meeting' && !s.done)) markOnboarding({ meetingJoined: true });
   }, [inMemberCall, onboarding, markOnboarding]);
 
-  // The identity provider lost the session (API answers 401 to our own token): back to the sign-in screen.
+  // The identity provider lost the session (API answers 401 to our own token): back to the sign-in screen. Never during a call:
+  // the call has its own connection and goes on; the sign-in screen comes once it is over.
+  const inCall = useRef(false);
+  inCall.current = Boolean(joined?.media ?? guestJoined?.media);
+  const lostInCall = useRef<string | null>(null);
+  const endSession = useRef<(sent: string) => void>(() => undefined);
+  const callOver = !inCall.current;
   useEffect(() => {
-    onSessionLost((sent) => {
+    const sent = lostInCall.current;
+    if (!callOver || sent === null) return;
+    lostInCall.current = null;
+    endSession.current(sent);
+  }, [callOver]);
+  useEffect(() => {
+    endSession.current = (sent) => {
       if (!sent || sent !== token) return;
+      if (inCall.current) {
+        lostInCall.current = sent;
+        return;
+      }
       // http.ts already renewed once and retried: this token is dead, the identity provider refused.
       const started = recoverSession({
         now: Date.now,
@@ -228,7 +247,8 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           setAuthNotice('authSessionEnded');
         });
       }
-    });
+    };
+    onSessionLost((sent) => endSession.current(sent));
     return () => onSessionLost(null);
   }, [token]);
   // The person's saved look follows them to every device, inside the organization's rules.
@@ -437,7 +457,6 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
 
   // The API refuses every call of a suspended organisation or a blocked account: say so instead of a home where nothing works.
   // The platform administrator keeps the console, which is how a suspension is lifted.
-  const blocked = blockedKey(orgsQ.error);
   if (blocked && !joined && !waiting && !(platformOwner && route.kind === 'platform')) {
     return (
       <AccountBlockedScreen
@@ -449,6 +468,11 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
         busy={orgsQ.isFetching}
         onRetry={() => void qc.invalidateQueries()}
         onSignOut={() => void manager.signoutRedirect()}
+        others={usableQ.data}
+        onOrg={(slug) => {
+          setActiveOrg(slug);
+          location.assign('/'); // as the organisation switcher does: nothing of the previous one stays in a cache
+        }}
       />
     );
   }

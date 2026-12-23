@@ -65,6 +65,7 @@ export const empEn: Record<EmpKey, string> = {
   empErrPartialPassword: 'The new password is set, but the other changes were not saved. Save them again.',
   empErrOwner: 'Only the organisation owner can change the owner’s account.',
   empErrAdmin: 'Only the organisation owner can change another admin’s login, email or password.',
+  empErrShared: 'This account is also used in another organisation, so only the person can change its login, email or password.',
   empErrNoAccount: 'This person has no sign-in account in the organisation.',
   empErrSeats: 'All licensed seats are in use.',
   empNotSaved: 'Nothing was saved.',

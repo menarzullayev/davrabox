@@ -1,5 +1,5 @@
 import { createHash, randomInt } from 'node:crypto';
-import { CanActivate, ExecutionContext, Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { POOL } from '../auth/auth.guard.js';
 import { RateLimitService } from '../rate-limit/service.js';
@@ -39,11 +39,12 @@ export class KioskGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest();
     const header: string | undefined = req.headers['authorization'];
     if (!header?.startsWith('Bearer ') || header.length > 200) throw new UnauthorizedException();
-    const row = (await this.pool.query('SELECT id, org_id, zone_id, name, revoked FROM kiosk_lookup($1)', [hashSecret(header.slice(7))])).rows[0];
+    const row = (await this.pool.query('SELECT id, org_id, zone_id, name, revoked, suspended FROM kiosk_lookup($1)', [hashSecret(header.slice(7))])).rows[0];
     if (!row || row.revoked) {
       await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
       throw new UnauthorizedException();
     }
+    if (row.suspended) throw new ForbiddenException('organization suspended');
     req.kiosk = { id: row.id, orgId: row.org_id, zoneId: row.zone_id, name: row.name } satisfies KioskPrincipal;
     return true;
   }

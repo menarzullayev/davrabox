@@ -207,6 +207,13 @@ describe('platform console: organisations', () => {
     expect((await pool.query('SELECT * FROM user_membership($1, $2)', [adminSub, slug])).rowCount).toBe(0);
     expect((await pool.query('SELECT org_id FROM guest_meeting_lookup($1)', [code])).rowCount).toBe(0);
 
+    expect((await pool.query('SELECT * FROM user_memberships($1)', [adminSub])).rowCount).toBe(0); // not offered in the switcher either
+    // a paired kiosk is told apart from a revoked one, so it works again once the organisation is resumed
+    const zone = (await owner.query("INSERT INTO attendance_zones (org_id, name, lat, lng, radius_m) VALUES ($1, 'Z', 41.3, 69.2, 100) RETURNING id", [orgId])).rows[0].id;
+    const tokenHash = orgId.replaceAll('-', '').repeat(2); // 64 hex characters
+    await owner.query("INSERT INTO attendance_kiosks (org_id, zone_id, name, token_hash, paired_at, pairing_expires_at) VALUES ($1, $2, 'K', $3, now(), now())", [orgId, zone, tokenHash]);
+    expect((await pool.query('SELECT revoked, suspended FROM kiosk_lookup($1)', [tokenHash])).rows).toEqual([{ revoked: false, suspended: true }]);
+
     const back = await call('PATCH', `/v1/platform/orgs/${orgId}`, { suspended: false });
     expect(back.body.suspended).toBe(false);
     expect((await pool.query('SELECT * FROM member_lookup($1, $2, $3, $4)', [slug, adminSub, 'a@acme.example', 'A'])).rowCount).toBe(1);

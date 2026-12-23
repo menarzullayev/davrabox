@@ -36,6 +36,8 @@ export interface ViewInput {
   reactions: Record<string, Reaction>;
   pinnedId: string | null;
   spotlightId: string | null;
+  /** The meeting's host, known to the host side once the server said so. */
+  ownerId?: string;
 }
 
 /**
@@ -66,6 +68,7 @@ export function buildViews(i: ViewInput): ParticipantView[] {
       handUp: k === 0 ? i.myHand : !!i.hands[p.identity],
       reaction: i.reactions[p.identity] ?? null,
       isCohost: attrs?.role === 'cohost',
+      ...(i.ownerId === p.identity ? { owner: true } : {}),
       pinned: i.pinnedId === p.identity,
       spotlit: i.spotlightId === p.identity,
       ...(picture ? { avatarUrl: picture } : {}),
@@ -165,13 +168,14 @@ export function useCallViews(i: {
   manages: boolean;
   pinnedId: string | null;
   guestsAllowed: boolean;
+  ownerId?: string;
   askRemove(target: { id: string; name: string }): void;
   askMuteAll(): void;
 }) {
-  const { session, actions, st, lang, guest, manages, pinnedId, guestsAllowed, askRemove, askMuteAll } = i;
+  const { session, actions, st, lang, guest, manages, pinnedId, guestsAllowed, ownerId, askRemove, askMuteAll } = i;
   const built = useMemo(
-    () => buildViews({ participants: st.participants, lang, guest, manages, policy: st.policy, livePerm: st.livePerm, guestsAllowed, hands: st.hands, myHand: st.myHand, reactions: st.reactions, pinnedId, spotlightId: st.spotlightId }),
-    [st.participants, lang, guest, manages, st.policy, st.livePerm, guestsAllowed, st.hands, st.myHand, st.reactions, pinnedId, st.spotlightId],
+    () => buildViews({ participants: st.participants, lang, guest, manages, policy: st.policy, livePerm: st.livePerm, guestsAllowed, hands: st.hands, myHand: st.myHand, reactions: st.reactions, pinnedId, spotlightId: st.spotlightId, ownerId }),
+    [st.participants, lang, guest, manages, st.policy, st.livePerm, guestsAllowed, st.hands, st.myHand, st.reactions, pinnedId, st.spotlightId, ownerId],
   );
   const views = useStableViews(built);
   const sharer = useMemo(() => views.find((v) => v.id === st.sharerId) ?? null, [views, st.sharerId]);

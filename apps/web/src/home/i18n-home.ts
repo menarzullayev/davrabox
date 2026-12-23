@@ -193,6 +193,7 @@ export const homeUz = {
   obSetupOther: 'Boshqa hisob bilan kirish',
   obErrEmailTaken: 'Bu email bilan hisob allaqachon bor. Parol bilan kiring.',
   acBlockedTitle: 'Kirish yopilgan',
+  acContinueIn: '“{name}”da davom etish',
   acSuspended: 'Tashkilotingiz SamMeet’da vaqtincha to‘xtatilgan. Ma’lumotlar saqlanib turibdi. Tashkilot administratoriga yoki SamMeet’ga murojaat qiling.',
   acDisabled: 'Hisobingiz bloklangan. Tashkilot administratoriga murojaat qiling.',
   acClosed: 'Bu tashkilot yopilgan. Boshqa hisob bilan kiring.',

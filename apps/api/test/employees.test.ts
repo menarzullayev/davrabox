@@ -392,6 +392,26 @@ describe('GET/PATCH /v1/admin/employees/:userId', () => {
     expect((await call('GET', `/${admin2A.userId}`, adminA.token)).body.code).toBe('no_account');
   });
 
+  it('an account also used in another organisation keeps its sign-in: no password, login or e-mail change from here', async () => {
+    const made = await call('POST', '', adminA.token, form(valid({ login: `shared.${sfx}` }), [fakeJpeg()]));
+    expect(made.status).toBe(201);
+    const id = made.body.user.id as string;
+    const sub = (await owner.query('SELECT external_sub FROM users WHERE id = $1', [id])).rows[0].external_sub as string;
+    await owner.query("INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, '', 'Shared', 'org_admin')", [adminB.orgId, sub]);
+    for (const change of [{ password: `${PW}x` }, { login: `other.${sfx}` }, { email: `x-${sfx}@t.local` }] as Array<Record<string, string>>) {
+      const r = await call('PATCH', `/${id}`, adminA.token, form(change));
+      expect([r.status, r.body.code]).toEqual([403, 'shared_account']);
+    }
+    expect((await call('PATCH', `/${id}`, adminA.token, form({ firstName: 'Olim' }))).status).toBe(200); // the name is not sign-in data
+    await owner.query('DELETE FROM users WHERE org_id = $1 AND external_sub = $2', [adminB.orgId, sub]);
+    expect((await call('PATCH', `/${id}`, adminA.token, form({ password: `${PW}x` }))).status).toBe(200);
+  });
+
+  it('a member can neither read nor change an employee', async () => {
+    expect((await call('GET', `/${adminA.userId}`, memberA.token)).status).toBe(403);
+    expect((await call('PATCH', `/${adminA.userId}`, memberA.token, form({ firstName: 'X' }))).status).toBe(403);
+  });
+
   it('an empty change is refused', async () => {
     expect((await call('PATCH', `/${userId}`, adminA.token, form({}))).body.code).toBe('empty_update');
   });

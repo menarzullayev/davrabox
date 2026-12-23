@@ -165,6 +165,14 @@ describe('roster Excel template', () => {
     expect((await raw('GET', `/shifts/roster-export?month=${MONTH}&departmentId=${deptX}`, plain.token)).status).toBe(403);
   });
 
+  it('a manager does not write their own shifts; an administrator does', async () => {
+    const own = (await owner.query('INSERT INTO attendance_employees (org_id, user_id, department_id) VALUES ($1,$2,$3) RETURNING id', [mgrX.orgId, mgrX.userId, deptX])).rows[0].id;
+    const put = (token: string) => sh('PUT', '/overrides', token, { employeeId: own, day: '2026-09-25', shiftTypeId: null });
+    expect(await put(mgrX.token)).toMatchObject({ status: 403, body: { code: 'own_roster' } });
+    expect((await put(adminA.token)).status).toBeLessThan(300);
+    await owner.query('DELETE FROM attendance_employees WHERE id = $1', [own]);
+  });
+
   it('reports every bad cell with row and column and applies nothing', async () => {
     const { wb, ws } = await download(deptX);
     const before = await overrideCount(adminA.orgId);

@@ -164,7 +164,7 @@ export interface KmsView {
   checkedAt?: string | null;
   createdAt?: string;
   rotatedAt?: string | null;
-  wrapped?: { files: number; recordings: number };
+  wrapped?: { files: number; recordings: number; photos?: number };
 }
 export interface KmsInput {
   addr: string;

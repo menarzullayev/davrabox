@@ -49,7 +49,8 @@ describe('co-hosts', () => {
     const m = await meeting();
     expect((await svc.myRole(co, m.code)).role).toBe('member');
     await svc.setCohost(host, m.code, co.userId, true);
-    expect((await svc.myRole(co, m.code)).role).toBe('cohost');
+    expect(await svc.myRole(co, m.code)).toMatchObject({ role: 'cohost', hostId: host.userId, guestMode: 'off' });
+    expect(await svc.myRole(member, m.code)).toEqual({ role: 'member' });
     expect((await svc.myRole(host, m.code)).role).toBe('host');
   });
 
@@ -75,6 +76,14 @@ describe('co-hosts', () => {
     expect(await status(svc.removeParticipant(co, m.code, host.userId))).toBe(400);
     expect(await status(svc.removeParticipant(co, m.code, co2.userId))).toBe(403);
     expect(await status(svc.removeParticipant(host, m.code, co2.userId))).toBe(200); // the host can
+  });
+
+  it('a removed co-host loses the role with the place: no rejoining, no controls', async () => {
+    const m = await meeting();
+    await svc.setCohost(host, m.code, co2.userId, true);
+    expect(await status(svc.removeParticipant(host, m.code, co2.userId))).toBe(200);
+    expect(await status(svc.join(co2, m.code))).toBe(403);
+    expect(await status(svc.setLocked(co2, m.code, true))).toBe(403);
   });
 
   it('revoking takes the controls away immediately', async () => {

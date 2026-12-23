@@ -52,6 +52,8 @@ export interface ChatPanelProps {
   fetchBlob?(f: { id: string; name: string }): Promise<Blob>;
   /** End-to-end encrypted meeting: files would pass through the server, so attaching is switched off and explained. */
   noFiles?: boolean;
+  /** Why this person may not send files here (the host's rule); the attach buttons are hidden and this is said instead. */
+  filesBlocked?: string;
   /** The reason there are no files is that the person is a guest, not that the meeting is encrypted. */
   guest?: boolean;
   /** Why nothing can be sent to the chosen recipient now (the host's chat rule, or still connecting): said up front, Send is off. */
@@ -135,9 +137,9 @@ export function ChatPanel(p: ChatPanelProps) {
           </Select>
         </div>
         {p.blocked ? <p className="dv-empty" data-testid="chat-blocked" role="status">{p.blocked}</p> : null}
-        {p.noFiles ? <p className="dv-empty" data-testid="e2ee-nofiles">{t(lang, p.guest ? 'hGuestNoFiles' : 'e2eeNoFiles')}</p> : null}
+        {p.noFiles ? <p className="dv-empty" data-testid="e2ee-nofiles">{t(lang, p.guest ? 'hGuestNoFiles' : 'e2eeNoFiles')}</p> : p.filesBlocked ? <p className="dv-empty" data-testid="files-blocked">{p.filesBlocked}</p> : null}
         <div className="dv-form__row">
-          {p.noFiles ? null : (
+          {p.noFiles || p.filesBlocked ? null : (
             <>
               <input ref={fileInput} type="file" hidden onChange={(e) => { p.onAttach(e.target.files?.[0]); e.target.value = ''; }} data-testid="file-input" />
               <IconButton label={t(lang, 'attach')} icon={<IconPaperclip size={18} />} variant="ghost" tooltip={false} onClick={() => pick('')} data-testid="attach" />

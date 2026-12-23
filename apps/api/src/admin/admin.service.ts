@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { isSharedAccount } from './shared-account.js';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { DEFAULT_POLICIES, loadPolicies, type OrgPolicies } from './policies.js';
@@ -317,10 +318,12 @@ export class AdminService {
       if (disabledChange === false) await this.assertSeatFree(c, actor.orgId);
 
       if ((roleChange !== undefined || disabledChange !== undefined) && this.idp) {
+        // Blocked here only: an account that is also used in another organisation keeps its sign-in there.
+        const keepSignIn = disabledChange === true && (await isSharedAccount(c, target.external_sub, actor.orgId));
         try {
           await this.idp.updateUser(target.external_sub, actor.orgSlug, {
             ...(roleChange !== undefined ? { role: roleChange } : {}),
-            ...(disabledChange !== undefined ? { enabled: !disabledChange } : {}),
+            ...(disabledChange !== undefined && !keepSignIn ? { enabled: !disabledChange } : {}),
           });
         } catch (e) {
           throw mapIdp(e);
@@ -344,6 +347,10 @@ export class AdminService {
           if ((e as { code?: string }).code === '23503') throw new AdminError(404, 'department not found');
           throw e;
         }
+      }
+      // The attendance department follows, so the former manager stops seeing the person's records at once.
+      if (patch.departmentId !== undefined && patch.departmentId !== target.department_id) {
+        await c.query('UPDATE attendance_employees SET department_id = $2 WHERE user_id = $1', [id, patch.departmentId]);
       }
 
       const changes = [

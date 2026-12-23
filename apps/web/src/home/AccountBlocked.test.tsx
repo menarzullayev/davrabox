@@ -21,6 +21,17 @@ describe('a closed account', () => {
     for (const e of [new ApiError(403, 'forbidden'), new ApiError(500, 'organization suspended'), new Error('network'), null]) expect(blockedKey(e)).toBeNull();
   });
 
+  it('offers the organisations where the account still works', () => {
+    const onOrg = vi.fn();
+    const others = [{ slug: 'acme', name: 'Acme', kind: 'organization' as const }, { slug: 'p-1', name: 'p-1', kind: 'personal' as const }];
+    render(<AccountBlockedScreen lang="en" onLang={vi.fn()} theme="dark" onTheme={vi.fn()} reason="acDisabled" busy={false} onRetry={vi.fn()} onSignOut={vi.fn()} others={others} onOrg={onOrg} />);
+    const buttons = screen.getAllByTestId('ac-org');
+    expect(buttons[0]!.textContent).toContain('Acme');
+    expect(buttons[1]!.textContent).toContain(dictionaries.en.orgPersonal);
+    fireEvent.click(buttons[0]!);
+    expect(onOrg).toHaveBeenCalledWith('acme');
+  });
+
   it('says why, and offers to try again or use another account', () => {
     const onRetry = vi.fn();
     const onSignOut = vi.fn();

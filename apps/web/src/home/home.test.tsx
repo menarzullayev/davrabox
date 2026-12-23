@@ -251,6 +251,19 @@ describe('the host sees the meeting passcode (stored by the server)', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     return writeText;
   };
+  it('"New meeting" from another screen waits for the person’s settings, so their passcode choice is kept', async () => {
+    let give!: (v: unknown) => void;
+    const settingsApi = { load: () => new Promise((r) => (give = r)) } as unknown as HomeScreenProps['settingsApi'];
+    const onCreate = vi.fn().mockResolvedValue({ code: '12345678901', title: 'T' });
+    history.replaceState({}, '', '/#new');
+    render(<HomeScreen {...props({ settingsApi, onCreate })} />);
+    await act(async () => undefined);
+    expect(onCreate).not.toHaveBeenCalled();
+    await act(async () => give({ items: [{ key: 'requirePasscode', value: true }] }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate.mock.calls[0]![0]).toHaveProperty('passcode');
+  });
+
   const settings = (embedPasscode: boolean) => ({ load: async () => ({ items: [{ key: 'embedPasscode', value: embedPasscode }] }) }) as unknown as HomeScreenProps['settingsApi'];
 
   it('is hidden until shown, can be copied, and only appears on meetings the server sent it for', async () => {

@@ -70,7 +70,7 @@ export const adminUz = {
   admConfirmDisable: '{name} bloklansinmi? U tizimga kira olmaydi, ma’lumotlari saqlanib qoladi.',
   admConfirmMakeAdmin: '{name} administrator bo‘ladimi? U tashkilotning barcha sozlamalari va xodimlarini boshqara oladi.',
   admConfirmMakeMember: '{name} endi administrator bo‘lmaydimi? U boshqaruv paneliga kira olmaydi.',
-  admEncRewrapConfirm: 'Barcha fayllar ({files}) va yozuvlar ({recordings}) kalitlari qayta o‘raladi. Jarayon bir necha daqiqa olishi mumkin, sahifani yopmang. Davom etilsinmi?',
+  admEncRewrapConfirm: 'Barcha fayllar ({files}), yozuvlar ({recordings}) va davomat rasmlari kalitlari qayta o‘raladi. Jarayon bir necha daqiqa olishi mumkin, sahifani yopmang. Davom etilsinmi?',
   admSelfRow: 'Bu sizning hisobingiz: o‘z rolingizni o‘zgartira yoki o‘zingizni o‘chira olmaysiz.',
   admErrSelf: 'O‘z rolingizni tushira yoki o‘zingizni o‘chira olmaysiz',
   admErrLastAdmin: 'Tashkilotda kamida bitta faol administrator qolishi kerak',

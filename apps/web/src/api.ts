@@ -77,6 +77,12 @@ export interface NewPlatformOrg {
   lang?: 'uz' | 'ru' | 'en';
 }
 
+export interface UsableOrg {
+  slug: string;
+  name: string;
+  kind: 'personal' | 'organization';
+}
+
 export interface OrgMembership {
   orgId: string;
   slug: string;
@@ -245,7 +251,7 @@ export interface SettingsView {
 
 export { ApiError, onSessionLost };
 
-const call = <T>(token: string, path: string, init?: { method?: string; body?: unknown }) => json<T>(path, { ...init, token });
+const call = <T>(token: string, path: string, init?: { method?: string; body?: unknown; headers?: Record<string, string> }) => json<T>(path, { ...init, token });
 
 /** The "Get started" checklist (GET/PUT /v1/me/onboarding). */
 export type OnboardingStepId = 'devices' | 'invite' | 'meeting' | 'guests' | 'email';
@@ -333,6 +339,8 @@ export const api = {
   guestJoin: (code: string, name: string, passcode?: string, acceptDisclaimer?: boolean) =>
     guestCall<GuestJoinResult>(`/v1/guest/meetings/${enc(code)}/join`, { method: 'POST', body: { name, ...(passcode ? { passcode } : {}), ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) } }),
   orgs: (token: string) => call<{ items: OrgMembership[] }>(token, '/v1/me/orgs'),
+  /** Where a person blocked in their home organisation can still work. */
+  usableOrgs: (token: string) => call<{ items: UsableOrg[] }>(token, '/v1/me/usable-orgs'),
   // The platform console (super admin only; the API answers 403 to everybody else).
   platformMe: (token: string) => call<{ owner: boolean }>(token, '/v1/platform/me'),
   platformOrgs: (token: string) => call<{ items: PlatformOrg[] }>(token, '/v1/platform/orgs'),
@@ -359,8 +367,13 @@ export const api = {
   guestStatus: (guestToken: string, id: string) => guestCall<JoinedResult | { status: 'waiting' }>(`/v1/guest/requests/${enc(id)}`, { bearer: guestToken }),
   create: (token: string, body: { title: string; passcode?: string; waitingRoom?: boolean; e2ee?: boolean; guests?: GuestMode; scheduledAt?: string }) =>
     call<Meeting>(token, '/v1/meetings', { method: 'POST', body }),
-  join: (token: string, code: string, passcode?: string, acceptDisclaimer?: boolean) =>
-    call<JoinResult>(token, `/v1/meetings/${enc(code)}/join`, { method: 'POST', body: { passcode, ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) } }),
+  /** `org`: ask in this organisation of the account instead of the chosen one (looking for a code that is not known here). */
+  join: (token: string, code: string, passcode?: string, acceptDisclaimer?: boolean, org?: string) =>
+    call<JoinResult>(token, `/v1/meetings/${enc(code)}/join`, {
+      method: 'POST',
+      body: { passcode, ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) },
+      ...(org ? { headers: { 'X-Org': org } } : {}),
+    }),
   mySettings: (token: string) => call<SettingsView>(token, '/v1/me/settings'),
   saveMySettings: (token: string, patch: Record<string, unknown>) => call<SettingsView>(token, '/v1/me/settings', { method: 'PUT', body: patch }),
   orgSettings: (token: string) => call<SettingsView>(token, '/v1/admin/settings'),
@@ -384,7 +397,7 @@ export const api = {
     call<{ guest_mode: GuestMode }>(token, `/v1/meetings/${enc(code)}`, { method: 'PATCH', body: { guests } }),
   lock: (token: string, code: string, locked: boolean) =>
     call<{ locked: boolean }>(token, `/v1/meetings/${enc(code)}/lock`, { method: 'POST', body: { locked } }),
-  me: (token: string, code: string) => call<{ role: 'host' | 'cohost' | 'member' }>(token, `/v1/meetings/${enc(code)}/me`),
+  me: (token: string, code: string) => call<{ role: 'host' | 'cohost' | 'member'; hostId?: string; guestMode?: GuestMode }>(token, `/v1/meetings/${enc(code)}/me`),
   cohosts: (token: string, code: string) => call<string[]>(token, `/v1/meetings/${enc(code)}/cohosts`),
   setCohost: (token: string, code: string, identity: string, grant: boolean) =>
     call<{ cohost: boolean }>(token, `/v1/meetings/${enc(code)}/cohosts/${enc(identity)}/${grant ? 'grant' : 'revoke'}`, { method: 'POST', body: {} }),

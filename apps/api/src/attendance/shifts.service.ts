@@ -71,6 +71,7 @@ export class ShiftsService {
     const e = (await c.query(`SELECT id, department_id FROM attendance_employees WHERE id = $1 AND active${lock ? ' FOR UPDATE' : ''}`, [employeeId])).rows[0];
     if (!e) throw notFound('employee');
     if (!this.canManage(s, e.department_id)) throw refuse(403, 'not_your_department');
+    if (!s.admin && s.employee?.id === e.id) throw refuse(403, 'own_roster'); // a manager does not write their own shifts, as with requests and swaps
     return { id: e.id as string, departmentId: e.department_id as string | null };
   }
 

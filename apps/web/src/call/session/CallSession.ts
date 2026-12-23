@@ -10,7 +10,7 @@ import { chime } from '../chime';
 import { leaveNotice } from '../disconnect';
 import { relayFor } from '../../e2ee/relay-client';
 import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored, type HistoryAccess, type Sealer } from '../history';
-import { publishDefaults } from '../media-options';
+import { patientReconnect, publishDefaults } from '../media-options';
 import { OPEN_POLICY, parseLivePerms, parseRoomLocked, parseRoomPolicy, startMedia, type LivePerms, type RoomPolicy } from '../policy';
 import type { ChatLineView, Quality, Role } from '../types';
 import { receive, type Inbound } from './inbound';
@@ -237,6 +237,7 @@ export class CallSession {
       room = new Room({
         adaptiveStream: true,
         dynacast: true,
+        reconnectPolicy: patientReconnect(),
         // Browser audio DSP is on by default; the toggle in the More panel restarts the microphone with the chosen setting.
         audioCaptureDefaults: { noiseSuppression: true, echoCancellation: true, autoGainControl: true },
         // A sharper camera (owner request 2026-12-09): Full HD where the camera offers it (720p on phones, which run hot),

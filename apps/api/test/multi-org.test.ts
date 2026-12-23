@@ -4,7 +4,7 @@ import { Controller, Get, Module, Req, UseGuards } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { loadConfig } from '../src/config.js';
 import { AuthGuard, IDENTITY_VERIFIER, POOL, VERIFIER, type AuthedUser } from '../src/auth/auth.guard.js';
-import { OrgsController } from '../src/auth/orgs.controller.js';
+import { OrgsController, UsableOrgsController } from '../src/auth/orgs.controller.js';
 import { MeetingsService } from '../src/meetings/meetings.service.js';
 
 // Integration: multi-organisation accounts (decisions 88-92) against real Postgres. The token names the home organisation;
@@ -51,7 +51,7 @@ beforeAll(async () => {
   // As in production: the identity verifier (used whenever X-Org is sent) carries only a placeholder role.
   const identityVerifier = async () => ({ ...(await verifier()), role: 'member' as const });
   @Module({
-    controllers: [WhoController, OrgsController],
+    controllers: [WhoController, OrgsController, UsableOrgsController],
     providers: [{ provide: POOL, useValue: pool }, { provide: VERIFIER, useValue: verifier }, { provide: IDENTITY_VERIFIER, useValue: identityVerifier }],
   })
   class M {}
@@ -90,6 +90,22 @@ describe('X-Org: another organisation of the same account', () => {
       expect(r.status).toBe(403);
       expect(await r.json()).toMatchObject({ message: 'not a member of this organization' });
     }
+  });
+
+  it('blocked at home, the person still learns where they can work', async () => {
+    const usable = async () => (await (await fetch(`${base}/v1/me/usable-orgs`, { headers: { Authorization: 'Bearer x' } })).json()) as { items: Array<{ slug: string }> };
+    expect((await usable()).items.map((o) => o.slug).sort()).toEqual([slugA, slugB].sort());
+    await owner.query('UPDATE users SET disabled = true WHERE id = $1', [userA]);
+    try {
+      expect((await who()).status).toBe(403);
+      expect((await usable()).items).toEqual([expect.objectContaining({ slug: slugB, kind: 'organization' })]);
+      await owner.query('UPDATE organizations SET suspended_at = now() WHERE id = $1', [orgB]);
+      expect((await usable()).items).toEqual([]);
+    } finally {
+      await owner.query('UPDATE organizations SET suspended_at = NULL WHERE id = $1', [orgB]);
+      await owner.query('UPDATE users SET disabled = false WHERE id = $1', [userA]);
+    }
+    expect((await fetch(`${base}/v1/me/usable-orgs`)).status).toBe(401);
   });
 
   it('refuses a disabled membership', async () => {
