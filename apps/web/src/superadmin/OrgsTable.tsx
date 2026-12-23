@@ -34,7 +34,7 @@ export function OrgsTable({ lang, orgs, today, onManage, onDetail }: { lang: Lan
       tools={<TextField type="search" label={t(lang, 'saSearch')} placeholder={t(lang, 'saSearch')} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" data-testid="sa-search" />}
     >
       <div className="board__bar">
-        <Segmented label={t(lang, 'saColStatus')} mode="pressed" variant="pill" className="board-filter" value={filter} onChange={setFilter} options={filters.map(([id, label]) => ({ id, label: `${label} ${orgs.filter(keep(id)).length}` }))} />
+        <Segmented label={t(lang, 'saColStatus')} mode="pressed" variant="pill" className="board-filter" value={filter} onChange={setFilter} options={filters.map(([id, label]) => ({ id, label, count: orgs.filter(keep(id)).length }))} />
       </div>
       {shown.length === 0 ? (
         <div role="status">
@@ -75,8 +75,8 @@ export function OrgsTable({ lang, orgs, today, onManage, onDetail }: { lang: Lan
                         <Badge tone={o.suspended ? 'warning' : 'success'} dot>{t(lang, o.suspended ? 'saSuspended' : 'saActive')}</Badge>
                       </td>
                       <td className="sa__open">
-                        <Button size="sm" variant="primary" className="sa__manage" onClick={() => onManage(o)} aria-label={`${t(lang, 'saManage')}: ${o.name}`} data-testid="sa-manage">{t(lang, 'saManage')}</Button>
-                        <Button size="sm" variant="secondary" onClick={() => onDetail(o.id)} aria-label={`${t(lang, 'saOpen')}: ${o.name}`}>{t(lang, 'saOpen')}</Button>
+                        <Button size="sm" variant="secondary" className="sa__manage" onClick={() => onManage(o)} aria-label={`${t(lang, 'saManage')}: ${o.name}`} data-testid="sa-manage">{t(lang, 'saManage')}</Button>
+                        <Button size="sm" variant="ghost" onClick={() => onDetail(o.id)} aria-label={`${t(lang, 'saOpen')}: ${o.name}`}>{t(lang, 'saOpen')}</Button>
                       </td>
                     </tr>
                     {isOpen && now ? (

@@ -330,6 +330,12 @@ export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient;
   const today = useLoad(() => client.today(), [client]);
   const [dep, setDep] = useState<{ id: string | null; name: string } | null>(null);
   const people = useRef<HTMLDivElement>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await today.load();
+    setRefreshing(false);
+  };
   const v = today.data;
   const rows = useMemo(() => (v ? rowsOf(v.lists) : []), [v]);
   // Nobody to expect or count: say what to do instead of a page of zeros.
@@ -342,7 +348,7 @@ export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient;
     <section aria-labelledby="hr-today" className="adm-stack hr-view">
       <div className="hr-head">
         <h2 id="hr-today">{t(lang, 'hrToday')}{v ? `, ${day(v.date, lang)}` : ''}</h2>
-        <Button variant="secondary" size="sm" icon={<IconRefresh size={16} />} onClick={() => void today.load()}>{t(lang, 'hrRefresh')}</Button>
+        <Button variant="secondary" size="sm" icon={<IconRefresh size={16} />} loading={refreshing} onClick={() => void refresh()}>{t(lang, 'hrRefresh')}</Button>
       </div>
       <Loading lang={lang} failed={today.failed} ready={v !== null} />
       {v && <TodayNumbers c={v.totals} lang={lang} testId="hr-totals" />}

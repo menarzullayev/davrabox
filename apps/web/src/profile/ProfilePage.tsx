@@ -251,8 +251,10 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
   const [state, setState] = useState<'loading' | 'ok' | 'off' | 'failed'>('loading');
   const [confirmAll, setConfirmAll] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const go = kcAction ?? ((a: KcAction, r: string) => void startKcAction(a, r, lang));
-  const doLink = link ?? ((p: string, s: string, r: string) => void linkProvider(p, s, r));
+  // The sign-in service did not answer: say so instead of a button that does nothing.
+  const offline = () => void toast({ tone: 'danger', title: tx(lang, 'pfAuthFailed') });
+  const go = kcAction ?? ((a: KcAction, r: string) => void startKcAction(a, r, lang).catch(offline));
+  const doLink = link ?? ((p: string, s: string, r: string) => void linkProvider(p, s, r).catch(offline));
 
   const load = useCallback(() => {
     api.security().then(

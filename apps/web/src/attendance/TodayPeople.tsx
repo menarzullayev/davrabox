@@ -97,7 +97,7 @@ export function TodayPeople({ rows, lang, department, onClearDepartment, orgs }:
             setFilter(v);
             setMax(PAGE);
           }}
-          options={FILTERS.map((f) => ({ id: f.id, label: `${t(lang, f.label)} ${mine.filter(IN[f.id]).length}` }))}
+          options={FILTERS.map((f) => ({ id: f.id, label: t(lang, f.label), count: mine.filter(IN[f.id]).length }))}
         />
         {department ? (
           <Button size="sm" variant="secondary" icon={<IconX size={16} />} onClick={onClearDepartment} data-testid="hr-department-clear">

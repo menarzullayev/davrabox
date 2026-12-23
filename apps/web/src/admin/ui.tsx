@@ -1,5 +1,5 @@
 import { Alert, ConfirmDialog as KitConfirmDialog, Dialog } from '../ui';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import { usePrefs } from '../prefs';
 import type { AdminClient } from './client';
@@ -81,6 +81,30 @@ export function ConfirmDialog({ title, message, confirmLabel, danger, busy, erro
       onCancel={onCancel}
     />
   );
+}
+
+/**
+ * A deletion is always asked about first: `ask(name, run)` opens the question and `run` starts only on "Delete".
+ * `run` reports its own errors, so the question closes either way. `message` replaces the usual question.
+ */
+export function useAskDelete(): [ask: (name: string, run: () => Promise<unknown>, message?: string) => void, dialog: ReactNode] {
+  const { lang } = useAdmin();
+  const [what, setWhat] = useState<{ name: string; run: () => Promise<unknown>; message?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!what) return;
+    setBusy(true);
+    try {
+      await what.run();
+    } finally {
+      setBusy(false);
+      setWhat(null);
+    }
+  };
+  const dialog = what && (
+    <ConfirmDialog title={t(lang, 'attDeleteTitle')} message={what.message ?? tf(lang, 'attDeleteAsk', { name: what.name })} confirmLabel={t(lang, 'attDelete')} danger busy={busy} error={null} onConfirm={() => void go()} onCancel={() => setWhat(null)} />
+  );
+  return [(name, run, message) => setWhat({ name, run, message }), dialog];
 }
 
 /**

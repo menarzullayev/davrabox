@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { pickOption, setPicker } from '../ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
@@ -236,6 +236,8 @@ describe('department managers tab', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Managers' }));
     expect(await screen.findByText('Ali')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Delete: Ali/ }));
+    expect(attendance.removeManager).not.toHaveBeenCalled(); // asked first
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(attendance.removeManager).toHaveBeenCalledWith('d1', 'u1'));
     expect((screen.getByTestId('att-manager-add') as HTMLButtonElement).disabled).toBe(true); // nobody chosen yet
     fireEvent.click(screen.getByRole('combobox', { name: /^Manager/ }));
