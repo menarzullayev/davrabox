@@ -147,7 +147,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
           </div>
         );
       case 'today':
-        return <TodayOverview client={hr} lang={lang} />;
+        return <TodayOverview client={hr} lang={lang} onAddPeople={access?.isAdmin ? () => go('people') : undefined} />;
       case 'team':
         return (
           <div className="adm-stack">

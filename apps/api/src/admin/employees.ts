@@ -239,14 +239,15 @@ export class EmployeesService {
   /**
    * Who may change whose sign-in: the owner's account only the owner; another administrator's login, e-mail or password only the
    * owner (otherwise one admin could sign in as another and act in their name in the audit trail). Members: any admin, unless
-   * the account is also used in another organisation or belongs to the platform administrator.
+   * the account is also used in another organisation or belongs to the platform administrator. The platform administrator may
+   * change everybody's, except an account that is also used elsewhere.
    */
   private async assertMayChange(c: PoolClient, a: AuthedUser, target: { id: string; role: OrgRole; external_sub: string }, signIn: boolean): Promise<void> {
     if (target.id === a.userId) return;
     const o = await c.query('SELECT owner_user_id FROM organizations');
     const ownerId = (o.rows[0]?.owner_user_id ?? null) as string | null;
-    if (ownerId === target.id) throw new AdminError(403, 'only the organization owner can change the owner’s account', 'owner_protected');
-    if (signIn && target.role === 'org_admin' && ownerId !== a.userId) {
+    if (ownerId === target.id && !a.platform) throw new AdminError(403, 'only the organization owner can change the owner’s account', 'owner_protected');
+    if (signIn && target.role === 'org_admin' && ownerId !== a.userId && !a.platform) {
       throw new AdminError(403, 'only the organization owner can change another administrator’s sign-in', 'admin_protected');
     }
     if (signIn && (await isSharedAccount(c, target.external_sub, a.orgId))) {

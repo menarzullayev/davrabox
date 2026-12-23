@@ -112,6 +112,13 @@ Call history (chat, private messages, Q&A and whiteboard events, see `meeting_hi
 4. `users.external_sub` of the tombstone (random id, see above) and the ids in `meeting_access`, `join_requests` and similar tables, which now point to the tombstone.
 5. Backups: disabled by the owner's decision (2026-11-24), so no copy outlives an erasure. When backups are enabled this row needs a rule (erased users must be re-erased after a restore).
 
+## 4a. Access by the platform administrator
+
+Besides an organisation's own administrators, the platform administrator (`PLATFORM_OWNER_SUBS`) can open the employees, attendance
+records and photos, timesheets and settings of every organisation, and today's attendance of all of them (owner decision
+2026-12-23). Meetings, recordings, chats and personal accounts are not included. Opening an organisation and every change are written to
+that organisation's audit log; the combined list of today's attendance is read-only and not logged per organisation.
+
 ## 5. What a person can obtain and do
 
 - Export: `GET /v1/me/export` (any signed-in person) and `GET /v1/admin/users/:id/export` (org admin). JSON; profile, hosted and joined meetings, join requests, co-host roles, uploaded file metadata, recordings started, calendar connection status (never tokens), API keys (never hashes), webhook host names, the person's own audit rows (up to 10 000). Rate limited (5 per hour per caller), audited as `privacy.export`.

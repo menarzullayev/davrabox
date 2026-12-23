@@ -27,7 +27,10 @@
   .hr-ring__text { display: grid; gap: var(--space-1); margin: 0; font-size: var(--text-sm); }
   .hr-ring__text strong { font-size: var(--text-3xl); line-height: 1; font-variant-numeric: tabular-nums; }
   @media (forced-colors: active) { .hr-ring__value { stroke: Highlight; } }
-  .hr-today .hr-stats { grid-template-columns: repeat(auto-fit, minmax(max(7rem, 30%), 1fr)); }
+  /* Five numbers: three and two, both rows full. */
+  .hr-today .hr-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .hr-today .hr-stats > div { grid-column: span 2; }
+  .hr-today .hr-stats > div:nth-child(n + 4) { grid-column: span 3; }
   .hr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
   .hr-head > h2 { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
   .hr-page > .adm-nav { margin-bottom: var(--space-4); }

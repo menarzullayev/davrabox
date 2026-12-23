@@ -1,6 +1,8 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import type { Pool } from 'pg';
 import type { Identity } from './jwt.js';
+import { withTenant } from '../db/tenant.js';
+import { platformOwners } from '../platform/owners.js';
 import { RateLimitService } from '../rate-limit/service.js';
 
 export const VERIFIER = Symbol('VERIFIER');
@@ -11,7 +13,13 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 export interface AuthedUser extends Identity {
   orgId: string;
   userId: string;
+  /** The platform administrator managing an organisation through X-Manage-Org (not one of its members). */
+  platform?: true;
 }
+
+/** What the platform administrator may open in another organisation: its administration and its attendance, never its meetings, files or anybody's own settings. */
+const MANAGED_PATH = /^\/v1\/(admin|attendance)\//;
+const ENTRY_LOG_MS = 60 * 60_000;
 
 /**
  * Whether a refused token says anything about the caller. An expired one does not: its signature was good (jose checks that
@@ -25,6 +33,9 @@ function countsAsAttack(e: unknown): boolean {
 
 @Injectable()
 export class AuthGuard implements CanActivate {
+  /** When each platform administrator's work in an organisation was last written to its audit log. */
+  private readonly entered = new Map<string, number>();
+
   constructor(
     @Inject(VERIFIER) private readonly verify: (t: string) => Promise<Identity>,
     @Inject(POOL) private readonly pool: Pool,
@@ -38,6 +49,8 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest();
     const header: string | undefined = req.headers['authorization'];
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException();
+    const manage = req.headers['x-manage-org'];
+    if (manage !== undefined) return this.manage(req, header.slice(7), typeof manage === 'string' ? manage.trim() : '');
     const xorg = req.headers['x-org'];
     const verify = typeof xorg === 'string' && xorg.trim() && this.verifyIdentity ? this.verifyIdentity : this.verify;
     let identity: Identity;
@@ -95,6 +108,33 @@ export class AuthGuard implements CanActivate {
     if (!row) throw new UnauthorizedException();
     if (row.disabled) throw new ForbiddenException('account is disabled');
     req.user = { ...identity, role: row.role, orgId: row.org_id, userId: row.user_id } satisfies AuthedUser;
+    return true;
+  }
+
+  /**
+   * The platform administrator in any organisation, with its administrator's rights (owner decision 2026-12-23). The header
+   * grants nothing by itself: the token's subject must be listed in PLATFORM_OWNER_SUBS, and everybody else (an organisation
+   * administrator included) gets 403 whatever they send. The organisation's own audit log shows when it was opened.
+   */
+  private async manage(req: { user?: AuthedUser; originalUrl?: string; url?: string }, token: string, slug: string): Promise<boolean> {
+    let identity: Identity;
+    try {
+      identity = await (this.verifyIdentity ?? this.verify)(token);
+    } catch (e) {
+      if (countsAsAttack(e)) await this.rate?.authFailures.recordFailure(this.rate.clientKey(req as never));
+      throw new UnauthorizedException();
+    }
+    if (!platformOwners(process.env).has(identity.sub)) throw new ForbiddenException('platform administrator only');
+    if (!MANAGED_PATH.test(req.originalUrl ?? req.url ?? '')) throw new ForbiddenException('not available while managing an organization');
+    const m = SLUG_RE.test(slug) ? ((await this.pool.query('SELECT org_id, user_id FROM platform_manage($1, $2)', [identity.sub, slug])).rows[0] as { org_id: string; user_id: string | null } | undefined) : undefined;
+    if (!m?.user_id) throw new ForbiddenException('no such organization');
+    const key = `${m.user_id}:${m.org_id}`;
+    const now = Date.now();
+    if (now - (this.entered.get(key) ?? 0) > ENTRY_LOG_MS) {
+      await withTenant(this.pool, m.org_id, (c) => c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [m.org_id, m.user_id, 'platform.org.open', slug]));
+      this.entered.set(key, now);
+    }
+    req.user = { ...identity, orgSlug: slug, role: 'org_admin', orgId: m.org_id, userId: m.user_id, platform: true };
     return true;
   }
 }

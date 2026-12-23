@@ -27,6 +27,7 @@ import {
   type ThemeChoice,
 } from '../ui';
 import { AppearanceControls } from '../home/AppearanceControls';
+import { OrgBar, OrgName } from './OrgBar';
 import { OrgSwitcherSlot } from './OrgSwitcher';
 import { openAssistant } from '../help/AssistantLauncher';
 import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
@@ -144,7 +145,8 @@ export function AppShell(props: AppShellProps) {
               <Logo height={30} title={t(lang, 'appName')} />
             </a>
             <span className="hm-spacer" />
-            <OrgSwitcherSlot lang={lang} />
+            {/* The platform administrator chooses the organisation inside HR and administration (OrgBar), not twice. */}
+            {platform && ownPanel ? null : <OrgSwitcherSlot lang={lang} />}
             <LanguageMenu lang={lang} onLang={props.onLang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
             {/* The account: who is signed in, and everything that is about them, in one menu at the end of the row. */}
@@ -178,6 +180,7 @@ export function AppShell(props: AppShellProps) {
                   {current === 'admin' ? <IconShieldCheck size={16} /> : <IconUsers size={16} />}
                   {t(lang, current === 'admin' ? 'shAdmin' : 'shHr')}
                 </p>
+                <OrgName />
               </nav>
             ) : (
             <nav className="sh-nav" aria-label={t(lang, 'shNav')}>
@@ -228,7 +231,10 @@ export function AppShell(props: AppShellProps) {
             {/* HR and the admin console render their own section list here (a portal), so there is exactly one of it. */}
             {ownPanel ? <div className="sh-admin-slot" ref={setSlot} /> : null}
           </aside>
-          <div className="sh-content">{props.children}</div>
+          <div className="sh-content">
+            {ownPanel ? <OrgBar lang={lang} /> : null}
+            {props.children}
+          </div>
         </div>
 
         {/* Phones: the bottom tab bar (every style; liquid-glass makes it its floating glass bar). */}

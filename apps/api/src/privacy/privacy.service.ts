@@ -229,7 +229,7 @@ export class PrivacyService {
         if (own.rowCount) {
           throw new PrivacyError(409, 'the organization owner cannot be erased: the owner must hand the organization over to another admin first');
         }
-        if (t.role === 'org_admin' && targetId !== actor.userId && !(await c.query('SELECT 1 FROM organizations WHERE owner_user_id = $1', [actor.userId])).rowCount) {
+        if (t.role === 'org_admin' && targetId !== actor.userId && !actor.platform && !(await c.query('SELECT 1 FROM organizations WHERE owner_user_id = $1', [actor.userId])).rowCount) {
           throw new PrivacyError(403, 'only the organization owner can erase another administrator');
         }
         if (t.role === 'org_admin' && !t.disabled) {

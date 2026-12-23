@@ -116,6 +116,7 @@ export const adminUz = {
   admAction: 'Amal',
   admActionHint: 'Prefiks bo‘yicha qidiriladi, masalan: user. yoki auth.',
   admActor: 'Bajaruvchi',
+  admActorPlatform: 'Platforma administratori',
   admTarget: 'Obyekt',
   admApply: 'Filtrlash',
   admReset: 'Tozalash',

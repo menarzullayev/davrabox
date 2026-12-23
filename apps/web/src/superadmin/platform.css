@@ -1,6 +1,6 @@
 /* The platform console (/app/platform). Tokens only (design-lint): no literal sizes. */
 @layer dx {
-  .sa { display: grid; gap: var(--space-5); padding: var(--space-6); max-width: 72rem; }
+  .sa { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: var(--space-6); max-width: 72rem; }
   .sa__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
   .sa__head > div { flex: 1 1 24rem; min-inline-size: 0; }
   .sa__head > .dx-btn { flex: none; }
@@ -17,9 +17,14 @@
   .sa__admins li { overflow-wrap: anywhere; }
   .sa__admin-name { font-weight: var(--weight-medium); }
   .sa-orgs .sa__name { font-weight: var(--weight-medium); min-inline-size: 14rem; }
-  .sa-orgs .sa__open { text-align: end; }
-  /* Phones: one card per organisation (name on top, the facts as label and value), no sideways scrolling. */
-  @media (max-width: 639px) {
+  .sa-orgs .sa__open { text-align: end; white-space: nowrap; }
+  .sa-orgs .sa__open > .dx-btn + .dx-btn { margin-inline-start: var(--space-2); }
+  .sa-today { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .sa-today__bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-4); }
+  .sa-today__bar > .dx-field { flex: 0 1 20rem; min-inline-size: min(100%, 14rem); }
+  .sa-today__bar > p { flex: 1 1 auto; margin: 0; padding-block: var(--space-2); }
+  /* Phones and tablets: one card per organisation (name on top, the facts as label and value), no sideways scrolling. */
+  @media (max-width: 960px) {
     .sa .table-wrap:has(.sa-orgs) { overflow: visible; background: none; border: 0; }
     .sa-orgs, .sa-orgs tbody { display: grid; gap: var(--space-3); min-inline-size: 0; }
     .sa-orgs thead { display: block; position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); }

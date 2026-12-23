@@ -70,6 +70,13 @@ export class PlatformController {
     return { items: await this.svc.list() };
   }
 
+  @Get('attendance/today')
+  @UseGuards(PlatformGuard)
+  @Header('Cache-Control', 'no-store')
+  today() {
+    return this.svc.today();
+  }
+
   @Get('orgs/:id')
   @UseGuards(PlatformGuard)
   @Header('Cache-Control', 'no-store')

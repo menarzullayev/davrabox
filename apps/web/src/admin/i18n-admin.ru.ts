@@ -117,6 +117,7 @@ export const adminRu: Record<AdminKey, string> = {
   admAction: 'Действие',
   admActionHint: 'Поиск по префиксу, например: user. или auth.',
   admActor: 'Исполнитель',
+  admActorPlatform: 'Администратор платформы',
   admTarget: 'Объект',
   admApply: 'Применить',
   admReset: 'Сбросить',

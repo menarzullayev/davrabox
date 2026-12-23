@@ -22,6 +22,14 @@ administrator, not a self-serve trial.
   first administrator (name, login = email address for now, a temporary password that must be changed at the first sign-in),
   renames and suspends it. Every change is audited in the organisation's own log. Self-serve organisation creation is gone:
   `POST /v1/onboarding/organization` answers 410 and the application role may no longer call `create_trial_org`.
+- **The platform administrator works in every organisation; an organisation's administrator only in their own** (owner decision
+  2026-12-23). In HR (`/hr`) and administration (`/admin`) the platform administrator chooses the organisation; the web app then
+  sends `X-Manage-Org: <slug>`. The API (`auth.guard.ts`, migration 056) accepts that header only from an account in
+  `PLATFORM_OWNER_SUBS` and only on `/v1/admin/*` and `/v1/attendance/*`, never for meetings, files or anybody's own settings,
+  and never for a personal account. No membership is created, so they take no seat and are not listed among the employees.
+  Opening an organisation is written to its audit log (at most hourly) as `platform.org.open`, and everything they change is
+  logged there under "platform administrator". `GET /v1/platform/attendance/today` gives today's attendance of all active
+  organisations in one view. Everybody else sending the header gets 403.
 - **Suspending an organisation** stops its members from signing in to it (`member_lookup` refuses, `user_membership` skips it)
   and makes its meeting links unknown to guests. The data is kept; resuming restores access.
 - **Meeting visibility in an organisation.** A member chooses "Only my organisation" (`guest_mode = 'off'`) or "Everyone"

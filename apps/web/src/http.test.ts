@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, json, onSessionLost, request, send, setRenewer } from './http';
+import { setManagedOrg } from './platform/manage';
 import { setActiveOrg } from './platform/org';
 
 const ok = (b: unknown = {}) => new Response(JSON.stringify(b), { status: 200 });
@@ -25,6 +26,29 @@ describe('http client', () => {
     expect(h[1]!['X-Org']).toBeUndefined();
     expect(h[2]!['Authorization']).toBeUndefined();
     expect(h[2]!['X-Org']).toBeUndefined();
+  });
+
+  it("the platform administrator's opened organisation goes with its administration and attendance calls, on those screens only", async () => {
+    const f = vi.fn(async (_u: string, _i?: RequestInit) => ok());
+    const sent = async (path: string) => {
+      f.mockClear();
+      await json(path, { token: 't', fetchFn: f });
+      return f.mock.calls[0]![1]!.headers as Record<string, string>;
+    };
+    setActiveOrg('home-org');
+    setManagedOrg({ slug: 'acme', name: 'Acme' });
+    history.replaceState({}, '', '/hr/people');
+    for (const p of ['/v1/admin/users', '/v1/attendance/access']) {
+      const h = await sent(p);
+      expect(h['X-Manage-Org']).toBe('acme');
+      expect(h['X-Org']).toBeUndefined();
+    }
+    // Everything of the person's own stays in their own organisation.
+    expect(await sent('/v1/meetings')).toMatchObject({ 'X-Org': 'home-org' });
+    expect((await sent('/v1/me/orgs'))['X-Manage-Org']).toBeUndefined();
+    history.replaceState({}, '', '/');
+    expect((await sent('/v1/attendance/access'))['X-Manage-Org']).toBeUndefined();
+    setManagedOrg(null);
   });
 
   it('renews once on 401 and retries with the new token', async () => {
