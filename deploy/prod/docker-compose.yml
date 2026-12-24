@@ -168,7 +168,7 @@ services:
 
   keycloak:
     <<: [*restart, *logging]
-    image: quay.io/keycloak/keycloak:26.0@sha256:09a381c715ab0b111835b70f2905955274843a219c6f27efb348e4d9f4086858
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     # Production mode (not start-dev): TLS is terminated by Caddy, Keycloak trusts only its forwarded headers.
     command:
       - start

@@ -69,7 +69,7 @@ if (!flows.some((f) => f.alias === FLOW)) {
 let ex = await list();
 
 const forms = ex.find((e) => e.authenticationFlow && e.displayName === `${FLOW} forms`);
-const memberSub = ex.find((e) => e.authenticationFlow && /Conditional OTP/i.test(e.displayName));
+const memberSub = ex.find((e) => e.authenticationFlow && /Conditional (OTP|2FA)$/i.test(e.displayName));
 if (!forms || !memberSub) throw new Error('expected sub-flows not found in the copied flow');
 
 // Sub-flow A: admins.

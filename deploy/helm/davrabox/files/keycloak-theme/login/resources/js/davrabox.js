@@ -59,26 +59,27 @@
   else init();
 })();
 
-// Social sign-in: the stock template shows each provider as a bare icon. Give it its name as the visible label (the divider
-// above already says "Or sign in with") and the full translated phrase ("Continue with Google") as its accessible name, so the
-// two buttons fit side by side; without script the stock icon stays.
+// Social sign-in: the stock button says "Sign in with Google" beside its logo. The divider above already says "Or sign in with",
+// so the visible label is the name alone and the full translated phrase ("Continue with Google") the accessible name: the two
+// buttons fit side by side; without script the stock text stays.
 (function () {
   var TEXT = { en: 'Continue with ', ru: 'Продолжить через ', uz: '' };
   var SUFFIX = { en: '', ru: '', uz: ' bilan davom etish' };
+  var NAME = { google: 'Google', microsoft: 'Microsoft' };
   function init() {
     var links = document.querySelectorAll('#kc-social-providers a[id^="social-"]');
     var lang = (document.documentElement.lang || 'en').slice(0, 2);
     if (!(lang in TEXT)) lang = 'en';
     Array.prototype.forEach.call(links, function (a) {
       if (a.querySelector('.dx-kc-social__label')) return;
-      var name = a.getAttribute('aria-label') || a.id.slice('social-'.length);
+      var alias = a.id.slice('social-'.length);
+      var name = NAME[alias] || alias;
       var label = TEXT[lang] + name + SUFFIX[lang];
-      var span = document.createElement('span');
+      var span = a.querySelector('span') || a.appendChild(document.createElement('span'));
       span.className = 'dx-kc-social__label';
       span.textContent = name;
-      a.appendChild(span);
       a.setAttribute('aria-label', label);
-      a.classList.add('dx-kc-social');
+      a.className = 'dx-kc-social'; // our own look, not the stock button's
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

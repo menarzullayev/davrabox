@@ -91,8 +91,6 @@ export interface HomeScreenProps {
   homeApi?: HomeApi;
   /** Server calls of /profile. */
   profileApi?: ProfileApi;
-  /** The sign-in session id (profile: "this device", account linking). */
-  sid?: string;
   /** The person's picture, shown in the header. */
   avatarUrl?: string | null;
   /** After "sign out of all sessions". */
@@ -366,7 +364,7 @@ function HomeBody(props: HomeScreenProps) {
   } else if (section === 'appearance') {
     page = <sectionPages.AppearancePage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} settingsApi={props.settingsApi} />;
   } else if (section === 'profile' && props.profileApi) {
-    page = <sectionPages.ProfilePage lang={lang} api={props.profileApi} sid={props.sid} userId={typeof props.profile?.sub === 'string' ? props.profile.sub : undefined} onSignedOutEverywhere={props.onSignedOutEverywhere ?? props.onSignOut} onAvatarChange={props.onAvatarChange} />;
+    page = <sectionPages.ProfilePage lang={lang} api={props.profileApi} userId={typeof props.profile?.sub === 'string' ? props.profile.sub : undefined} onSignedOutEverywhere={props.onSignedOutEverywhere ?? props.onSignOut} onAvatarChange={props.onAvatarChange} />;
   } else if (section === 'devices' && props.homeApi) {
     page = (
       <sectionPages.DevicesPage

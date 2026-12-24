@@ -79,7 +79,7 @@ function startSignIn(opts: { lang?: Lang; loginHint?: string; idpHint?: 'google'
 }
 
 /** Identity-provider pages the profile sends the person to (application-initiated actions, Keycloak's own secure flows). */
-export type KcAction = 'UPDATE_PASSWORD' | 'CONFIGURE_TOTP' | 'webauthn-register-passwordless' | `delete_credential:${string}`;
+export type KcAction = 'UPDATE_PASSWORD' | 'CONFIGURE_TOTP' | 'webauthn-register-passwordless' | `delete_credential:${string}` | `idp_link:${string}`;
 
 /** Where to come back to after an identity-provider page (the redirect always lands on /app). */
 export const RETURN_KEY = 'davra.returnTo';
@@ -97,34 +97,14 @@ export function startKcAction(action: KcAction, returnTo: string, lang?: Lang): 
   return manager.signinRedirect({ extraQueryParams: { kc_action: action, ui_locales: lang ?? detectLang() } });
 }
 
-/** base64url(SHA-256(text)). */
-async function sha256b64url(text: string): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  let s = '';
-  for (const b of d) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-/**
- * Links a Google or Microsoft account to the signed-in account (Keycloak's client-initiated account linking: the request is
- * bound to this session by a hash of a nonce, the session id, the client and the provider).
- */
-export async function linkProvider(provider: string, sid: string, returnTo: string): Promise<void> {
+/** Links a Google or Microsoft account to the signed-in account: Keycloak asks to confirm, then opens the provider's page. */
+export async function linkProvider(provider: string, returnTo: string, lang?: Lang): Promise<void> {
   // The Android app: Google and Microsoft open only in the phone's browser, so the linking is done on the site there.
   if (isCapacitorShell()) {
     location.assign(`https://www.${location.host}${returnTo}`);
     return;
   }
-  const nonce = crypto.randomUUID();
-  const clientId = 'davrabox-web';
-  const hash = await sha256b64url(nonce + sid + clientId + provider);
-  try {
-    sessionStorage.setItem(RETURN_KEY, returnTo);
-  } catch {
-    /* lands on /app instead */
-  }
-  const q = new URLSearchParams({ client_id: clientId, redirect_uri: `${location.origin}/app`, nonce, hash });
-  location.assign(`${location.origin}/auth/realms/davrabox/broker/${encodeURIComponent(provider)}/link?${q.toString()}`);
+  await startKcAction(`idp_link:${provider}`, returnTo, lang);
 }
 
 /** After coming back from an identity-provider page: the in-app address to return to, once (same-origin paths only). */

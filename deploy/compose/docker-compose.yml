@@ -54,7 +54,7 @@ services:
     cpus: 2
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
+    image: quay.io/keycloak/keycloak:26.8.4
     restart: unless-stopped
     container_name: davra-keycloak
     command: ["start-dev", "--import-realm", "--http-port=8080", "--http-relative-path=/auth", "--proxy-headers=xforwarded"]

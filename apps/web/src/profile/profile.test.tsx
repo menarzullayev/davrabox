@@ -62,7 +62,7 @@ function fakeApi(over: Partial<ProfileApi> = {}): ProfileApi {
 const mount = (api: ProfileApi, extra: Partial<Parameters<typeof ProfilePage>[0]> = {}) =>
   render(
     <ToastProvider dismissLabel="Dismiss" regionLabel="Notifications">
-      <ProfilePage lang="en" api={api} sid="s1" onSignedOutEverywhere={vi.fn()} {...extra} />
+      <ProfilePage lang="en" api={api} onSignedOutEverywhere={vi.fn()} {...extra} />
     </ToastProvider>,
   );
 
@@ -135,7 +135,7 @@ describe('profile page', () => {
     const api = fakeApi({ unlink: vi.fn(async () => Promise.reject(new ApiError(409, '', 'last_sign_in'))) });
     mount(api, { link });
     fireEvent.click(await screen.findByTestId('pf-link-add-microsoft'));
-    expect(link).toHaveBeenCalledWith('microsoft', 's1', '/profile');
+    expect(link).toHaveBeenCalledWith('microsoft', '/profile');
     fireEvent.click(screen.getByTestId('pf-unlink-google'));
     expect(await screen.findByText('Set a password or a passkey first: this is your only way to sign in.')).toBeTruthy();
   });
