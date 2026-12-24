@@ -25,7 +25,7 @@ export const settingsRu: Record<SettingsKey, string> = {
   ms_embedPasscode: 'Добавлять пароль в ссылку',
   msh_embedPasscode: 'По отправленной ссылке можно войти без ввода пароля.',
   ms_rejoinAfterRemoval: 'Удалённый участник может вернуться',
-  msh_rejoinAfterRemoval: 'При удалении человек выходит из встречи, но не блокируется.',
+  msh_rejoinAfterRemoval: 'Если включено, удалённый участник может вернуться в эту встречу. Если выключено, вернуться нельзя.',
   ms_hostVideo: 'Видео организатора включено',
   msh_hostVideo: 'Если выключено, вы входите без камеры.',
   ms_participantVideo: 'Видео участников включено',

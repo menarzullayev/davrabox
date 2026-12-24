@@ -25,7 +25,7 @@ export const settingsUz = {
   ms_embedPasscode: 'Parol havolaga qo‘shilsin',
   msh_embedPasscode: 'Ulashilgan havola orqali parolsiz kirish mumkin bo‘ladi.',
   ms_rejoinAfterRemoval: 'Chiqarilgan ishtirokchi qayta kira oladi',
-  msh_rejoinAfterRemoval: 'O‘chirilsa, odam uchrashuvdan chiqariladi, lekin taqiqlanmaydi.',
+  msh_rejoinAfterRemoval: 'Yoqilsa, chiqarilgan odam shu uchrashuvga qayta kira oladi. O‘chirilsa, qayta kira olmaydi.',
   ms_hostVideo: 'Tashkilotchi videosi yoqilgan holda',
   msh_hostVideo: 'O‘chirilsa, siz kamerasiz kirasiz.',
   ms_participantVideo: 'Ishtirokchilar videosi yoqilgan holda',

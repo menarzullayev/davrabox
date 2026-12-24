@@ -246,6 +246,15 @@
   .dx-dtp__col { display: flex; gap: var(--space-1); overflow-x: auto; padding-bottom: var(--space-1); scroll-snap-type: x proximity; }
   .dx-dtp__cell { flex: none; scroll-snap-align: center; }
   .dx-dtp__foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+  /* In the floating panel every hour and minute is in view, in rows. */
+  .dx-popover .dx-dtp { box-sizing: border-box; inline-size: min(22rem, calc(100vw - 2rem)); min-width: 0; }
+  .dx-popover .dx-dtp__col { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); overflow: visible; padding-bottom: 0; }
+  .dx-popover .dx-dtp__col + .dx-dtp__col { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-top: var(--space-2); border-top: var(--border-w) solid var(--border); }
+  /* Date with time: the hours stand beside the calendar, so the panel fits a low window without scrolling. */
+  .dx-popover .dx-dtp:has(.dx-dtp__cal + .dx-dtp__time) { inline-size: min(36rem, calc(100vw - 2rem)); }
+  .dx-popover .dx-dtp__body:has(> .dx-dtp__cal + .dx-dtp__time) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+  .dx-popover .dx-dtp__cal + .dx-dtp__time { align-content: start; }
+  .dx-popover .dx-dtp__cal + .dx-dtp__time .dx-dtp__col { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .dx-sheet .dx-dtp { min-width: 0; }
   .dx-sheet .dx-dtp__day,
   .dx-sheet .dx-dtp__cell { min-height: var(--target-coarse); }

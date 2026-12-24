@@ -25,7 +25,7 @@ export const settingsEn: Record<SettingsKey, string> = {
   ms_embedPasscode: 'Put the passcode in the link',
   msh_embedPasscode: 'People with the shared link join without typing the passcode.',
   ms_rejoinAfterRemoval: 'Removed participants may rejoin',
-  msh_rejoinAfterRemoval: 'Removing someone takes them out of the meeting without banning them.',
+  msh_rejoinAfterRemoval: 'When on, someone you removed can come back to this meeting. When off, they cannot.',
   ms_hostVideo: 'Host video on',
   msh_hostVideo: 'When off, you join without your camera.',
   ms_participantVideo: 'Participant video on',

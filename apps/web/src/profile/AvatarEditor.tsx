@@ -54,6 +54,13 @@ export interface AvatarEditorProps {
   onSave: (image: Blob) => Promise<void>;
 }
 
+/** The chosen square on white: the saved JPEG has no transparency, and a logo with a clear background would come out on black. */
+export function drawCrop(ctx: Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'drawImage'>, img: CanvasImageSource, r: { sx: number; sy: number; side: number }, size: number): void {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(img, r.sx, r.sy, r.side, r.side, 0, 0, size, size);
+}
+
 /**
  * Square crop of a picture in the browser (owner decision 2): drag or use the buttons/arrow keys to move, +/- to zoom. The
  * result is re-encoded to a 512 px JPEG, so metadata (location, camera) never leaves the device.
@@ -86,8 +93,7 @@ export function AvatarEditor({ lang, file, onClose, onSave }: AvatarEditorProps)
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const r = cropRect(crop, img.naturalWidth, img.naturalHeight);
-    ctx.clearRect(0, 0, VIEW, VIEW);
-    ctx.drawImage(img, r.sx, r.sy, r.side, r.side, 0, 0, VIEW, VIEW);
+    drawCrop(ctx, img, r, VIEW);
   }, [img, crop]);
 
   const move = (dx: number, dy: number) => {
@@ -126,7 +132,7 @@ export function AvatarEditor({ lang, file, onClose, onSave }: AvatarEditorProps)
       out.height = OUT_SIDE;
       const ctx = out.getContext('2d')!;
       const r = cropRect(crop, img.naturalWidth, img.naturalHeight);
-      ctx.drawImage(img, r.sx, r.sy, r.side, r.side, 0, 0, OUT_SIDE, OUT_SIDE);
+      drawCrop(ctx, img, r, OUT_SIDE);
       let blob: Blob | null = null;
       for (const q of [0.9, 0.8, 0.65, 0.5]) {
         blob = await toBlob(out, q);
