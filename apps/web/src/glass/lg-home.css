@@ -17,7 +17,11 @@
 }
 /* Inside the app the bar hides what scrolls under it: clear glass left the page's title readable through the menu buttons. */
 :root[data-style='liquid-glass'] .hm-page.sh > .hm-header {
-  background: var(--glass-sheen), color-mix(in srgb, var(--bg) 90%, transparent);
+  /* The same bar on every page: the scroll-driven fade showed a frame on short pages and a coloured strip on long ones. */
+  animation: none;
+  border-bottom: var(--border-w) solid color-mix(in srgb, var(--text) 10%, transparent);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: none;
   -webkit-backdrop-filter: blur(var(--glass-blur));
   backdrop-filter: blur(var(--glass-blur));
 }
@@ -37,6 +41,8 @@
     border: 0;
     border-radius: var(--radius-pill);
   }
+  /* Words that scroll under the bar must not mix with its own. */
+  :root[data-style='liquid-glass'][data-style] .hm-page.sh > .hm-tabbar { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) 94%, transparent); }
   :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item {
     --btn-h: 3.5rem;
     flex-direction: column;
@@ -51,8 +57,10 @@
   }
   :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item .dx-btn__label { flex-direction: column; gap: calc(var(--space-1) / 2); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.015em; }
   :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item[aria-expanded='true'],
-  :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item[aria-current='page'],
-  :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item:hover { background: var(--glass-pressed); color: var(--accent); }
+  :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item[aria-current='page'] { background: var(--glass-pressed); color: var(--accent); }
+  /* A finger leaves :hover behind on what it touched last: two lit tabs. */
+  @media (hover: hover) { :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item:hover { background: var(--glass-pressed); color: var(--accent); } }
+  @media (hover: none) { :root[data-style='liquid-glass'] .hm-tabbar .hm-tabbar__item:not([aria-current='page'], [aria-expanded='true']) { background: transparent; } }
   /* Header buttons become round glass buttons. They all stay (the shared test ids must work in every style and width);
      the tab bar repeats the common ones within thumb reach. */
   :root[data-style='liquid-glass'] .hm-header .dx-btn--icon {

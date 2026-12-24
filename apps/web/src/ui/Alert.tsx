@@ -42,7 +42,7 @@ export interface ToastInput {
   tone?: AlertTone;
   title: ReactNode;
   description?: ReactNode;
-  /** Auto-dismiss delay in ms; 0 keeps it until dismissed. Default 6000 (danger: 0). */
+  /** Auto-dismiss delay in ms; 0 keeps it until dismissed. Default 6000 (danger: 12000). */
   duration?: number;
 }
 interface ToastItem extends ToastInput {
@@ -60,7 +60,7 @@ export function useToast(): (t: ToastInput) => void {
 function ToastView({ item, dismissLabel, onDismiss }: { item: ToastItem; dismissLabel: string; onDismiss: (id: number) => void }) {
   // Stable per toast: a new push must not restart the other toasts' timers.
   const onClose = useCallback(() => onDismiss(item.id), [onDismiss, item.id]);
-  const duration = item.duration ?? (item.tone === 'danger' ? 0 : 6000);
+  const duration = item.duration ?? (item.tone === 'danger' ? 12_000 : 6000);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     if (!duration || paused) return;

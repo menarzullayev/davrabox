@@ -61,11 +61,15 @@ describe('production compose: least privilege', () => {
     for (const p of published) expect(p.startsWith('127.0.0.1:')).toBe(true);
   });
 
-  it('postgres, redis, minio and clamav are only on the internal data network; redis needs a password', () => {
-    for (const name of ['postgres', 'redis', 'minio', 'clamav']) expect(service(name), name).toMatch(/networks: \[data\]/);
+  it('postgres, redis and minio are only on the internal data network; redis needs a password', () => {
+    for (const name of ['postgres', 'redis', 'minio']) expect(service(name), name).toMatch(/networks: \[data\]/);
+    // The antivirus downloads its definitions: a way out of its own, shared with nobody, and no published port.
+    expect(service('clamav')).toMatch(/networks: \[data, egress\]/);
+    expect(service('clamav')).not.toMatch(/ports:/);
+    expect(compose.match(/networks:.*egress/g)).toHaveLength(1);
     for (const name of ['api', 'migrate', 'keycloak', 'livekit']) expect(service(name), name).toMatch(/networks: \[default, data\]/);
     for (const name of ['caddy', 'web']) expect(service(name), name).not.toMatch(/networks:/);
-    expect(compose).toMatch(/^networks:\n {2}data:\n {4}internal: true/m);
+    expect(compose).toMatch(/^networks:\n {2}data:\n {4}internal: true\n {2}egress: \{\}/m);
     expect(service('redis')).toMatch(/--requirepass/);
     expect(service('redis')).toMatch(/REDIS_PASSWORD: \$\{REDIS_PASSWORD:\?/);
     expect(service('api')).toMatch(/REDIS_URL: redis:\/\/:\$\{REDIS_PASSWORD:\?[^}]*\}@redis:6379/);

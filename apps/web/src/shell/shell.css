@@ -156,8 +156,13 @@
     .hm-tabbar .hm-tabbar__new { color: var(--accent); }
     .sh .dx-toasts { bottom: calc(env(safe-area-inset-bottom, 0rem) + 5.5rem); }
   }
+  /* "More" on a phone: who is signed in, then the sections with an arrow; it opens at the thumb, above the tab bar. */
+  .sh-more__who { margin-block-end: var(--space-3); padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); }
+  .sh-more > li > .sh-link { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); }
+  .sh-more .sh-link > svg:first-child, .sh-more .sh-link .dx-btn__label > svg { color: var(--accent); }
+  @media (max-width: 639px) { .dx-dialog:has(.sh-more) { margin-block: auto calc(env(safe-area-inset-bottom, 0rem) + 5.25rem); } }
   .sh-more .sh-link { min-height: 3rem; font-size: var(--text-base); color: var(--text); }
-  .sh-more .dx-btn.sh-more__btn { width: 100%; justify-content: flex-start; padding: 0 var(--space-3); border: 0; box-shadow: none; }
+  .sh-more .dx-btn.sh-more__btn { width: calc(100% + 2 * var(--space-2)); justify-content: flex-start; padding: 0 var(--space-2); border: 0; box-shadow: none; }
   .sh-more .sh-more__btn .dx-btn__label { gap: var(--space-3); } /* same icon-to-name space as the link rows */
 
   @media (prefers-reduced-motion: reduce) { .sh-link { transition: none; } }

@@ -392,6 +392,27 @@ describe('tenant isolation and audit', () => {
   });
 });
 
+describe('a personal account that used to be an organisation', () => {
+  it('opens a meeting for everyone and lets its guests ask to join, with no policy row and with the old "off"', async () => {
+    const slug = `gp-${sfx}`;
+    const me = await mkUser(slug, `solo-${sfx}`, 'org_admin');
+    await admin.query("UPDATE organizations SET kind = 'personal' WHERE id = $1", [me.orgId]);
+    try {
+      await admin.query('DELETE FROM org_policies WHERE org_id = $1', [me.orgId]);
+      expect((await meetings.settings(me)).guestPolicy).toBe('open');
+      const first = await meetings.create(me, { title: 'No row' });
+      expect(first.guest_mode).toBe('waiting_room');
+      expect(await status(join(first.code))).toBe(200);
+      await setPolicy(me, 'off');
+      expect((await meetings.settings(me)).guestPolicy).toBe('waiting_room');
+      const second = await meetings.create(me, { title: 'Old off' });
+      expect(await status(join(second.code))).toBe(200);
+    } finally {
+      await admin.query('DELETE FROM organizations WHERE id = $1', [me.orgId]);
+    }
+  });
+});
+
 // Decision 102: a personal room belongs to the person; the organization's guest policy neither blocks nor caps it.
 describe('personal room guests', () => {
   it('a guest gets in with the organization policy off: waiting room on means the host admits, off means straight in', async () => {

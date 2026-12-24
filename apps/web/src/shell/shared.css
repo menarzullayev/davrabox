@@ -33,5 +33,7 @@
   .hm-center { box-sizing: border-box; display: grid; place-content: safe center; justify-items: center; gap: var(--space-4); min-height: 100vh; min-height: 100dvh; padding: var(--space-8) var(--space-4); text-align: center; }
   .hm-wait__title { max-width: 22ch; margin: 0 0 var(--space-2); color: var(--text); font-size: clamp(1.25rem, 1.05rem + 1vw, 1.75rem); line-height: 1.15; font-weight: var(--weight-bold); letter-spacing: -0.02em; text-wrap: balance; }
   .pg-lead { margin: 0; max-width: 60ch; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); }
+  /* Phones: the page's two buttons share the line, edge to edge. */
+  @media (max-width: 479px) { .lb-head__action, .lb-head__action .pg-actions { width: 100%; } .lb-head__action .pg-actions > .dx-btn { flex: 1 1 0; padding-inline: var(--space-2); } }
   .pg-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 }
