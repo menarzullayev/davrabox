@@ -26,6 +26,16 @@ const GENERIC: Record<number, string> = {
 // Wording that would echo the request path or the parser's view of the body back to the caller.
 const LEAKY = /^Cannot (GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) |\bJSON\b|position \d+|^Unexpected |^Expected /;
 
+/**
+ * A Postgres "data exception" (SQLSTATE class 22: invalid text representation, datetime out of range, value too long, ...)
+ * can only come from a value the request supplied that slipped past validation: it is the caller's fault, so it answers
+ * 400 with a stable code instead of a 500. node-postgres errors carry `severity` and a five-character `code`.
+ */
+export function isPgDataException(e: unknown): boolean {
+  const o = e as { code?: unknown; severity?: unknown } | null;
+  return typeof o?.code === 'string' && /^22[0-9A-Z]{3}$/.test(o.code) && typeof o.severity === 'string';
+}
+
 function describe(exception: unknown): { status: number; message: string; code?: string; disclaimer?: string } {
   if (exception instanceof HttpException) {
     const status = exception.getStatus();
@@ -45,6 +55,7 @@ function describe(exception: unknown): { status: number; message: string; code?:
     const disclaimer = status === 428 && code === 'disclaimer' && typeof d === 'string' ? d.slice(0, 2000) : undefined;
     return { status, message: redactText(message), code, ...(disclaimer !== undefined ? { disclaimer } : {}) };
   }
+  if (isPgDataException(exception)) return { status: 400, message: 'invalid input', code: 'invalid_input' };
   // Errors raised outside a controller (body parser): expose only the status, with fixed wording.
   const e = exception as { status?: unknown; statusCode?: unknown; expose?: unknown } | null;
   const s = typeof e?.status === 'number' ? e.status : typeof e?.statusCode === 'number' ? e.statusCode : 0;
@@ -71,6 +82,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const { status, message, code, disclaimer } = describe(exception);
     const route = routeOf(req);
 
+    if (status < 500 && isPgDataException(exception)) {
+      // A validation gap worth fixing at the controller: logged with the SQLSTATE only (the message may quote the value).
+      const line = { ts: new Date().toISOString(), level: 'warn', msg: 'db_rejected_input', requestId, method: req.method, route, status, sqlstate: (exception as { code: string }).code };
+      this.sink(JSON.stringify(line));
+    }
     if (status >= 500) {
       const err = exception instanceof Error ? exception : new Error(String(exception));
       const line: Record<string, unknown> = {

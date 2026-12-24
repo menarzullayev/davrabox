@@ -219,7 +219,7 @@ export class ProfileService {
    * title and department for members; email and phone only for organization admins. Other organizations get 404 (RLS).
    */
   async card(viewer: AuthedUser, userId: string): Promise<PersonCard> {
-    if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new ProfileError(404, 'not_found', 'not found');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) throw new ProfileError(404, 'not_found', 'not found');
     return withTenant(this.pool, viewer.orgId, async (c) => {
       const r = await c.query(
         `SELECT u.id, u.display_name, u.email, u.erased_at, d.name AS department, p.job_title, p.phone, p.avatar_id

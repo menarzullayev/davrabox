@@ -172,6 +172,36 @@ describe('exception filter', () => {
     expect(text).not.toMatch(/Unexpected|JSON/);
   });
 
+  it('answers a Postgres data exception (bad uuid/timestamp that slipped past validation) with 400, not 500, and leaks no SQL', () => {
+    const sent: { status?: number; body?: Record<string, unknown> } = {};
+    const logged: string[] = [];
+    const reported: unknown[] = [];
+    const filter = new AllExceptionsFilter({ sink: (l) => void logged.push(l), report: (e) => void reported.push(e) });
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({ method: 'GET', headers: {}, requestId: 'r2' }),
+        getResponse: () => ({
+          headersSent: false,
+          status(s: number) { sent.status = s; return this; },
+          json(b: Record<string, unknown>) { sent.body = b; return this; },
+        }),
+      }),
+    };
+    const pgErr = Object.assign(new Error('invalid input syntax for type uuid: "------------------------------------"'), { code: '22P02', severity: 'ERROR', routine: 'string_to_uuid' });
+    filter.catch(pgErr, host as never);
+    expect(sent.status).toBe(400);
+    expect(sent.body).toEqual({ statusCode: 400, message: 'invalid input', code: 'invalid_input', requestId: 'r2' });
+    expect(reported).toHaveLength(0);
+    expect(logged.map((l) => JSON.parse(l))).toEqual([expect.objectContaining({ level: 'warn', msg: 'db_rejected_input', sqlstate: '22P02' })]);
+    expect(logged.join('')).not.toContain('uuid:');
+    // Any other database failure (connection lost, constraint the code did not expect) stays a 500.
+    filter.catch(Object.assign(new Error('terminating connection'), { code: '57P01', severity: 'FATAL' }), host as never);
+    expect(sent.status).toBe(500);
+    // A plain error that merely has a "22..." code but is not from Postgres is not mistaken for one.
+    filter.catch(Object.assign(new Error('x'), { code: '22000' }), host as never);
+    expect(sent.status).toBe(500);
+  });
+
   it('reports 5xx errors to the error tracker and never 4xx', async () => {
     const seen: unknown[] = [];
     const filter = new AllExceptionsFilter({ sink: () => undefined, report: (e) => void seen.push(e) });
