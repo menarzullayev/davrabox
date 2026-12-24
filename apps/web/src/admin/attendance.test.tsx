@@ -188,8 +188,8 @@ describe('kiosks tab', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Kiosks' }));
     expect(await screen.findByText('Lobby')).toBeTruthy();
     expect(screen.getAllByTestId('att-kiosk')).toHaveLength(3);
-    expect(screen.getByText('waiting to be paired')).toBeTruthy();
-    expect(screen.getByText('revoked')).toBeTruthy();
+    expect(screen.getByText('Waiting to be paired')).toBeTruthy();
+    expect(screen.getByText('Revoked')).toBeTruthy();
     expect(screen.getAllByTestId('att-kiosk-revoke')).toHaveLength(2); // a revoked kiosk has nothing left to revoke
     fireEvent.click(screen.getByTestId('att-kiosk-add'));
     fireEvent.change(screen.getByTestId('att-kiosk-name'), { target: { value: ' Front door ' } });

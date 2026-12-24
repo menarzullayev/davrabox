@@ -29,7 +29,7 @@
   .sh-content { min-width: 0; }
   /* Whose HR and administration this is: the platform administrator's picker above the page; the name under the panel's title. */
   /* Where the platform administrator is: the table of organisations, then the one that is open. */
-  .sh-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-6) 0 calc(-1 * var(--space-4)); color: var(--text-muted); font-size: var(--text-sm); }
+  .sh-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--sh-top) 0 calc(-1 * var(--space-3)); color: var(--text-muted); font-size: var(--text-sm); }
   .sh-path > a { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 1.75rem; color: var(--accent); text-decoration: none; }
   .sh-path > a:hover { text-decoration: underline; }
   .sh-path > .sh-orgname { margin: 0; color: var(--text); font-weight: var(--weight-semibold); }
@@ -123,6 +123,7 @@
 
   /* Phones: no panel (the tab bar takes over; the admin console picks its section from .adm-picker). */
   .hm-tabbar { display: none; }
+  @media (max-width: 639px) { .sh-ask.dx-btn { display: none; } }
   @media (max-width: 639px) {
     .sh-body { display: block; width: auto; margin: 0; }
     .sh .hm-main { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }

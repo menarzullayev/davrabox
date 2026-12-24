@@ -91,7 +91,6 @@ export const hrUz = {
   hrAddPeople: 'Xodimlarga o‘tish',
   hrNoDepartment: 'Bo‘limsiz',
   hrNobody: 'Hech kim.',
-  hrListNotArrived: 'Hali kelmagan',
   hrDepartment: 'Bo‘lim',
   hrCameAt: 'Keldi: {t}',
   hrStartsAt: 'Ish boshlanishi: {t}',
@@ -144,7 +143,7 @@ export const hrUz = {
   hrGuideStep: 'Qadam',
   hrGuideWhat: 'Nima qilinadi',
   hrGuideDone: 'Tayyor',
-  hrGuideTodo: 'Kutilmoqda',
+  hrGuideTodo: 'Bajarilmagan',
   hrGuideOpen: 'Ochish',
   hrStepHours: 'Ish vaqti',
   hrStepHoursHint: 'Ish soat nechada boshlanishini belgilang, kechikish shundan hisoblanadi.',
@@ -154,5 +153,6 @@ export const hrUz = {
   hrStepDepartmentsHint: 'Bo‘limlarni yarating, hisobotlar ular bo‘yicha chiqadi.',
   hrStepPeople: 'Xodimlar',
   hrStepPeopleHint: 'Xodimlarni login, parol va rasm bilan qo‘shing.',
+  hrStepPhotosHint: 'Xodimlar bor, endi rasmlarini yuklang: davomatda yuz shu rasm bilan solishtiriladi.',
 } as const;
 export type HrKey = keyof typeof hrUz;

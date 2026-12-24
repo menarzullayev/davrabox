@@ -146,11 +146,11 @@ describe('platform console', () => {
     fireEvent.click(await screen.findByRole('button', { name: `${en.saOpen}: Acme LLC` }));
     const detail = await screen.findByTestId('sa-detail');
     expect(detail.textContent).toContain('ali@acme.uz');
-    expect(detail.textContent).toContain(en.saDetailOwner);
+    expect(detail.textContent).toMatch(new RegExp(en.saDetailOwner, 'i'));
     // A disabled administrator is marked; an active one is not.
     const items = [...detail.querySelectorAll('.sa__admins li')].map((li) => li.textContent ?? '');
-    expect(items[0]).not.toContain(en.saDetailDisabled);
-    expect(items[1]).toContain(en.saDetailDisabled);
+    expect(items[0]).not.toMatch(new RegExp(en.saDetailDisabled, 'i'));
+    expect(items[1]).toMatch(new RegExp(en.saDetailDisabled, 'i'));
 
     fireEvent.change(screen.getByTestId('sa-rename'), { target: { value: 'Acme Group' } });
     fireEvent.click(screen.getByRole('button', { name: en.saRename }));

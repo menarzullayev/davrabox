@@ -3,6 +3,7 @@ import { t, type Key, type Lang } from '../i18n';
 import {
   Avatar,
   Button,
+  IconButton,
   IconChat,
   Dialog,
   IconBook,
@@ -151,6 +152,8 @@ export function AppShell(props: AppShellProps) {
             {platform && ownPanel ? null : <OrgSwitcherSlot lang={lang} />}
             <LanguageMenu lang={lang} onLang={props.onLang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
+            {/* The assistant sits in the bar: floating over the page it covered the last column's buttons (phones: in "More"). */}
+            {props.assistant ? <IconButton className="sh-ask" variant="ghost" label={t(lang, 'asOpen')} icon={<IconChat size={20} />} onClick={openAssistant} data-testid="header-assistant" /> : null}
             {/* The account: who is signed in, and everything that is about them, in one menu at the end of the row. */}
             <Menu
               align="end"

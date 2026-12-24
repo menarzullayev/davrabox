@@ -256,8 +256,8 @@ describe('swaps', () => {
     await waitFor(() => expect(c.answerSwap).toHaveBeenCalledWith('s1', 'accept'));
     await act(async () => fireEvent.click(screen.getAllByTestId('swap-cancel')[0]!));
     await waitFor(() => expect(c.cancelSwap).toHaveBeenCalledWith('s2'));
-    expect(screen.getByText('waiting for the manager')).toBeTruthy();
-    expect(screen.getByText('approved')).toBeTruthy();
+    expect(screen.getByText('Waiting for the manager')).toBeTruthy();
+    expect(screen.getByText('Approved')).toBeTruthy();
     expect(screen.getAllByTestId('swap-cancel')).toHaveLength(1); // a decided swap cannot be cancelled
   });
 

@@ -122,10 +122,10 @@ describe('history', () => {
     fireEvent.click(nav('history'));
     const rows = await screen.findAllByTestId('hr-day');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getByText('present')).toBeTruthy();
-    expect(within(rows[0]!).getByText(/correction: pending/)).toBeTruthy();
-    expect(within(rows[1]!).getByText('late')).toBeTruthy();
-    expect(within(rows[1]!).getByText('corrected')).toBeTruthy();
+    expect(within(rows[0]!).getByText('Present')).toBeTruthy();
+    expect(within(rows[0]!).getByText(/correction: pending/i)).toBeTruthy();
+    expect(within(rows[1]!).getByText('Late')).toBeTruthy();
+    expect(within(rows[1]!).getByText('Corrected')).toBeTruthy();
     expect(hr.history).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/));
   });
   it('a late answer for the previous month never replaces the month now chosen', async () => {

@@ -30,8 +30,8 @@ describe('TodayPeople', () => {
     expect(names()).toEqual(['Anvar', 'Aziza Karimova', 'Bobur', 'Dilnoza']);
     const [a, z, b] = rows().map((r) => r.textContent ?? '');
     expect(a).toContain('09:00'); // the planned start
-    expect(a).toContain('absent');
-    for (const x of ['Sotuv bo‘limi', '09:05', '5 min', 'Kiosk: Lobby', 'late']) expect(z).toContain(x);
+    expect(a).toContain('Absent');
+    for (const x of ['Sotuv bo‘limi', '09:05', '5 min', 'Kiosk: Lobby', 'Late']) expect(z).toContain(x);
     expect(b).toContain('Zone: Head office');
     expect(b).toContain('No department');
   });
@@ -41,7 +41,7 @@ describe('TodayPeople', () => {
     expect(screen.getByRole('button', { name: 'All 5' })).toBeTruthy();
     filter(/^Late 1$/);
     expect(names()).toEqual(['Aziza Karimova']);
-    filter(/^Not arrived yet 1$/);
+    filter(/^Absent 1$/);
     expect(names()).toEqual(['Anvar']);
     filter(/^Outside the office 1$/);
     expect(names()).toEqual(['Dilnoza']);

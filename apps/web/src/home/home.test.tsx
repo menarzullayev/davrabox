@@ -473,6 +473,11 @@ describe('phone tab bar of the shell (every style; liquid-glass makes it a float
     await waitFor(() => expect(screen.getByTestId('assistant-open').getAttribute('aria-expanded')).toBe('true'));
     expect(screen.queryByTestId('more-sheet')).toBeNull();
   });
+  it('the header opens the assistant too: nothing floats over the page inside the app', async () => {
+    render(<HomeScreen {...props()} />);
+    fireEvent.click(screen.getByTestId('header-assistant'));
+    await waitFor(() => expect(screen.getByTestId('assistant-open').getAttribute('aria-expanded')).toBe('true'));
+  });
   it('keeps the shared test ids unique (the header settings button is still the only "settings")', () => {
     render(<HomeScreen {...props()} />);
     expect(screen.getAllByTestId('settings')).toHaveLength(1);

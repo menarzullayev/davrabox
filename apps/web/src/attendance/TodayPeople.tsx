@@ -21,12 +21,13 @@ const STATE: Record<State, { key: Key; tone: Tone }> = {
   waiting: { key: 'hrWaiting', tone: 'neutral' },
   away: { key: 'hrOnAbsence', tone: 'accent' },
 };
-export type Filter = 'all' | 'present' | 'late' | 'notArrived' | 'onAbsence' | 'remote';
+export type Filter = 'all' | 'present' | 'late' | 'waiting' | 'absent' | 'onAbsence' | 'remote';
 const FILTERS: Array<{ id: Filter; label: Key }> = [
   { id: 'all', label: 'hrAll' },
   { id: 'present', label: 'hrPresent' },
   { id: 'late', label: 'hrLate' },
-  { id: 'notArrived', label: 'hrListNotArrived' },
+  { id: 'waiting', label: 'hrWaiting' },
+  { id: 'absent', label: 'hrAbsent' },
   { id: 'onAbsence', label: 'hrOnAbsence' },
   { id: 'remote', label: 'hrRemote' },
 ];
@@ -58,7 +59,8 @@ const IN: Record<Filter, (r: Row) => boolean> = {
   all: () => true,
   present: (r) => r.state === 'onTime' || r.state === 'late',
   late: (r) => r.state === 'late',
-  notArrived: (r) => r.state === 'absent' || r.state === 'waiting',
+  waiting: (r) => r.state === 'waiting',
+  absent: (r) => r.state === 'absent',
   onAbsence: (r) => r.state === 'away',
   remote: (r) => r.remote,
 };
