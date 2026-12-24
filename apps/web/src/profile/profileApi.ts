@@ -15,6 +15,10 @@ export interface ProfileApi {
   calendars(): Promise<ProviderStatus[]>;
   connectCalendar(provider: CalProvider): Promise<{ url: string }>;
   disconnectCalendar(provider: CalProvider): Promise<void>;
+  /** Everything kept about this person, as a file. */
+  exportMe(): Promise<Blob>;
+  /** Erases the account; `confirm` is its email (or login). */
+  eraseMe(confirm: string): Promise<void>;
 }
 
 export function profileApiFor(getToken: () => Promise<string>): ProfileApi {
@@ -31,6 +35,10 @@ export function profileApiFor(getToken: () => Promise<string>): ProfileApi {
     connectCalendar: async (p) => calendarApi.start(await getToken(), p),
     disconnectCalendar: async (p) => {
       await calendarApi.disconnect(await getToken(), p);
+    },
+    exportMe: async () => new Blob([JSON.stringify(await api.exportMe(await getToken()), null, 2)], { type: 'application/json' }),
+    eraseMe: async (confirm) => {
+      await api.eraseMe(await getToken(), confirm);
     },
   };
 }

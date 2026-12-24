@@ -90,10 +90,19 @@ export interface JoinRequestView {
 }
 
 /** What a manager (host or co-host) may do to another participant. Absent for plain members. */
+/** Somebody the host side removed, who may not come back until they are let. */
+export interface RemovedPerson {
+  id: string;
+  name: string;
+  guest: boolean;
+}
+
 export interface ManageActions {
   isHost: boolean;
   onMute(id: string): void;
   onRemove(id: string): void;
+  /** The removed people, and letting one of them back in (true when it was done). */
+  removed?: { list(): Promise<RemovedPerson[]>; allow(id: string): Promise<boolean> };
   onToggleCohost(id: string): void;
   /** Feature this participant for everyone (null clears it). */
   onSpotlight?(id: string | null): void;

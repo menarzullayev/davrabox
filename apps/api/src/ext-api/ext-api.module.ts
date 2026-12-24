@@ -47,7 +47,7 @@ import { WebhooksService } from './webhooks.service.js';
     { provide: EXT_KEYS, useFactory: (pool: Pool, ext: ExtConfig) => new ApiKeysService(pool, ext), inject: [POOL, EXT_CONFIG] },
     {
       provide: EXT_MEETINGS,
-      useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ExtMeetingsService(pool, new MeetingsService(pool, cfg, rate), cfg),
+      useFactory: (pool: Pool, cfg: Config, rate: RateLimitService) => new ExtMeetingsService(pool, new MeetingsService(pool, cfg, rate)),
       inject: [POOL, EXT_CORE_CONFIG, RateLimitService],
     },
     { provide: EXT_USERS, useFactory: (pool: Pool) => new ExtUsersService(pool), inject: [POOL] },

@@ -97,6 +97,12 @@ export class PrivacyRetentionJob {
         rep.failures++;
         console.error('privacy retention failed for sign-up events:', e instanceof Error ? e.message : 'error');
       }
+      try {
+        await this.pool.query('SELECT ext_api_prune()'); // here too: the webhook job does it only where webhooks are set up
+      } catch (e) {
+        rep.failures++;
+        console.error('could not clean up the API records:', e instanceof Error ? e.message : 'error');
+      }
       await this.resumeErasures(t, rep);
       return rep;
     } finally {
@@ -165,6 +171,13 @@ export class PrivacyRetentionJob {
       await c.query("DELETE FROM attendance_challenges WHERE expires_at < now() - interval '1 day'");
       await c.query("DELETE FROM attendance_kiosk_confirmations WHERE expires_at < now() - interval '1 day'");
       await c.query("DELETE FROM attendance_notices WHERE created_at < now() - interval '180 days'");
+    });
+
+    // Names guests typed, and the addresses (keyed hashes) of the removed ones. An ordinary meeting takes them along when it goes;
+    // a personal room stays for years, so they age out by themselves.
+    await withTenant(this.pool, orgId, async (c) => {
+      await c.query('DELETE FROM guest_sessions WHERE created_at < $1::timestamptz', [meetingsCut]);
+      await c.query('DELETE FROM meeting_guest_bans WHERE created_at < $1::timestamptz', [meetingsCut]);
     });
 
     // Runs of meetings ("Recent activity") age out like the meetings themselves; personal rooms keep only recent runs.

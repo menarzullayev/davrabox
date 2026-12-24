@@ -121,6 +121,17 @@ export class MeetingsController {
     return wrap(this.svc.join(req.user, code, parsed.data.passcode, hostOf(req), { country: countryOf(req), acceptDisclaimer: parsed.data.acceptDisclaimer === true }));
   }
 
+  /** The people removed from this meeting, and letting one of them back (host side). */
+  @Get(':code/bans')
+  bans(@Req() req: Req, @Param('code') code: string) {
+    return wrap(this.svc.listBans(req.user, code));
+  }
+
+  @Delete(':code/bans/:identity')
+  unban(@Req() req: Req, @Param('code') code: string, @Param('identity') identity: string) {
+    return wrap(this.svc.unban(req.user, code, identity));
+  }
+
   /** Waiting participants poll this; an admission answers with the join token. */
   @Get(':code/requests/:id')
   requestStatus(@Req() req: Req, @Param('code') code: string, @Param('id') id: string) {

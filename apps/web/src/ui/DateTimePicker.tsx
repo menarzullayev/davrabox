@@ -150,7 +150,7 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
   const narrow = useNarrow();
   const trigger = useRef<HTMLButtonElement | null>(null);
   const grid = useRef<HTMLDivElement | null>(null);
-  useEscapeLayer(open && narrow);
+  const isTop = useEscapeLayer(open && narrow);
   useBackLayer(open && narrow, () => close());
 
   const monthName = useMemo(() => (mode === 'month' ? String(view.y) : monthYearText(lang, new Date(view.y, view.m - 1, 1))), [lang, view, mode]);
@@ -184,9 +184,36 @@ export function DateTimePicker({ label, hint, error, required, value, onChange, 
     panelRef.current?.querySelectorAll<HTMLElement>('.dx-dtp__col [aria-pressed="true"]').forEach((el) => el.scrollIntoView?.({ inline: 'center', block: 'nearest' }));
   }, [open]);
   useEffect(() => {
-    if (open && hasDate && mode !== 'month') grid.current?.querySelector<HTMLElement>(`[data-day="${focusDay}"]`)?.focus({ preventScroll: true });
+    if (!open) return undefined;
+    const go = () => {
+      const p = panelRef.current;
+      if (!p) return;
+      const at =
+        mode === 'date' || mode === 'datetime'
+          ? p.querySelector<HTMLElement>(`[data-day="${focusDay}"]:not(:disabled)`)
+          : p.querySelector<HTMLElement>('.dx-dtp__body [aria-pressed="true"]');
+      (at ?? p.querySelector<HTMLElement>('.dx-dtp__body button:not(:disabled)'))?.focus({ preventScroll: true });
+    };
+    go();
+    // A floating panel is hidden until it is placed, and nothing hidden takes the focus: once more when it is shown.
+    if (panelRef.current?.contains(document.activeElement)) return undefined;
+    const id = requestAnimationFrame(go);
+    return () => cancelAnimationFrame(id);
     // Only when the panel opens or the focused day / month changes by keyboard.
   }, [open, focusDay, view.y, view.m]);
+
+  // The phone's sheet: Escape closes it wherever the focus is (the floating panel does this itself).
+  useEffect(() => {
+    if (!open || !narrow) return undefined;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || !isTop()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open, narrow, isTop, close]);
 
   const pickDay = (d: number) => {
     const time = parsed ?? DEFAULT_TIME;

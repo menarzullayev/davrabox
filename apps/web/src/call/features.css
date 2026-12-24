@@ -139,7 +139,7 @@
 
 /* Outside the layer and one class stronger than the per-style drawer column rules (Liquid Glass sets its own), so the board
    column wins in every style: wide screens split the room between the stage and the board; phones get a tall sheet. */
-@media (min-width: 960px) {
+@media (min-width: 60rem) {
   :root .dv-call[data-panel='board'] > .dv-main.with-chat { grid-template-columns: minmax(0, 1fr) min(56rem, 58vw); }
 }
 @media (max-width: 959px) {

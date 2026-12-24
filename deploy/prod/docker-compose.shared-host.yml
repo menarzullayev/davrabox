@@ -45,6 +45,10 @@ services:
           max_participants: 300
         logging:
           level: info
+        # Joins and leaves reach the API at once (signed with the key pair above): mute on entry, removed people who come back.
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls: ["http://api:3000/v1/livekit/webhook"]
         prometheus_port: 6789
         turn:
           enabled: true

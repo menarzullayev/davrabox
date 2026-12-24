@@ -82,6 +82,8 @@ export const landingUz = {
   lnJoDeclineYes: 'Ha, rad etish',
   lnJoDeclineBack: 'Ortga',
   lnJoDeclined: 'Taklif rad etildi.',
+  lnJoSwitch: 'Chiqish va {email} bilan davom etish',
+  lnJoUnchecked: 'Taklifni tekshirib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.',
   lnJoWrongEmail: 'Bu taklif {email} manzili uchun. Shu email bilan kiring.',
   lnJoNotVerified: 'Avval emailingizni tasdiqlang, keyin taklifni qabul qiling.',
   lnSuLead: 'Shaxsiy hisob ochiladi: uchrashuvlar ochasiz, havola yoki kod orqali istalgan uchrashuvga qo‘shilasiz. Bepul, bank kartasi kerak emas.',

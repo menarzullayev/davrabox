@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Excalidraw, exportToBlob, exportToSvg, restoreElements } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
+import { boardLang } from '../call/board/board-lang';
 import type { Lang } from '../i18n';
 import { Button, IconDownload, useToast } from '../ui';
 import { fileBase, saveBlob, stamp } from '../call/download';
@@ -20,8 +21,16 @@ function currentTheme(): 'light' | 'dark' {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+/** Excalidraw writes its own language code on the page: the app's language goes back. */
+function usePageLang(lang: Lang, ready: boolean) {
+  useEffect(() => {
+    if (ready) document.documentElement.lang = lang;
+  }, [lang, ready]);
+}
+
 export default function PersonalBoard({ lang, id, name }: { lang: Lang; id: string; name: string }) {
   const [api, setApi] = useState<ExApi | null>(null);
+  usePageLang(lang, api !== null);
   const [state, setState] = useState<'saved' | 'failed' | null>(null);
   const timer = useRef<number | null>(null);
   const last = useRef<string>('');
@@ -98,7 +107,7 @@ export default function PersonalBoard({ lang, id, name }: { lang: Lang; id: stri
           initialData={initial as never}
           onChange={(els) => onChange(els)}
           theme={currentTheme()}
-          langCode={lang === 'ru' ? 'ru-RU' : 'en'}
+          langCode={boardLang(lang)}
           validateEmbeddable={false}
           UIOptions={{
             canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, toggleTheme: false, clearCanvas: true, changeViewBackgroundColor: true },

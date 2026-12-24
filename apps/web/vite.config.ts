@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { publicUrlPlugin } from './vite.public-url';
@@ -13,9 +14,27 @@ function bootScriptHash(): Plugin {
   return { name: 'davrabox-boot-script-hash', transformIndexHtml: { order: 'pre', handler: (html) => html.replace('src="/theme-init.js"', `src="/theme-init.js?v=${v()}"`) } };
 }
 
+/** Excalidraw ships no Uzbek and takes no texts from outside: one language of its list, unused here, is served as ours (board-lang.ts). */
+function excalidrawUzbek(): Plugin {
+  let used = false;
+  return {
+    name: 'sammeet-excalidraw-uzbek',
+    apply: 'build',
+    enforce: 'pre',
+    load(id) {
+      if (!/@excalidraw[\\/]excalidraw[\\/]dist[\\/]prod[\\/]locales[\\/]oc-FR-[^\\/]+\.js$/.test(id)) return null;
+      used = true;
+      return `export * from ${JSON.stringify(fileURLToPath(new URL('./src/call/board/excalidraw-uz.ts', import.meta.url)))};`;
+    },
+    buildEnd(err) {
+      if (!err && !used) this.error('Excalidraw’s oc-FR texts were not found: the whiteboard would be in Occitan for Uzbek users');
+    },
+  };
+}
+
 // Served behind the Caddy HTTPS front (one origin for web, /api, /auth and /livekit).
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), bootScriptHash(), publicUrlPlugin(process.env.VITE_PUBLIC_URL ?? loadEnv(mode, process.cwd(), 'VITE_').VITE_PUBLIC_URL), sizeReportPlugin(), precompressPlugin()],
+  plugins: [react(), excalidrawUzbek(), bootScriptHash(), publicUrlPlugin(process.env.VITE_PUBLIC_URL ?? loadEnv(mode, process.cwd(), 'VITE_').VITE_PUBLIC_URL), sizeReportPlugin(), precompressPlugin()],
   server: {
     host: '0.0.0.0',
     port: 5173,

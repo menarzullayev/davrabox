@@ -79,6 +79,8 @@ export const landingEn: Record<LandingKey, string> = {
   lnJoDeclineYes: 'Yes, decline',
   lnJoDeclineBack: 'Go back',
   lnJoDeclined: 'Invitation declined.',
+  lnJoSwitch: 'Sign out and continue with {email}',
+  lnJoUnchecked: 'Could not check the invitation. Check your internet connection and try again.',
   lnJoWrongEmail: 'This invitation is for {email}. Sign in with that email.',
   lnJoNotVerified: 'Verify your email first, then accept the invitation.',
   lnSuLead: 'This opens a personal account: host meetings and join any meeting by link or code. Free, no bank card needed.',

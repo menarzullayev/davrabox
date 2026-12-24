@@ -24,5 +24,7 @@ export const e2eeUz = {
   e2eeGateLeave: 'Tark etish',
   e2eeUnsupported: 'Brauzeringiz shifrlangan uchrashuvlarni qo‘llab-quvvatlamaydi. Chrome, Edge, Firefox yoki Safari ning yangi versiyasidan foydalaning.',
   e2eeWrongKey: 'Ba’zi ishtirokchilarning video va ovozini ochib bo‘lmadi. Kalit noto‘g‘ri yoki eskirgan bo‘lishi mumkin: egasidan yangi havolani so‘rang.',
+  e2eeSignedOut: 'Kirish seansingiz tugagan. Uchrashuv davom etadi, lekin yangi qo‘shilganlarni ko‘rmasligingiz mumkin. Uchrashuvdan chiqib, qayta kiring.',
+  e2eeKeyTrouble: 'Shifrlash kalitlari yangilanmayapti: yangi qo‘shilganlarni ko‘rmasligingiz mumkin. Internetni tekshiring; o‘tib ketmasa, uchrashuvga qayta qo‘shiling.',
   e2eeNoFiles: 'Shifrlangan uchrashuvda fayl almashish o‘chirilgan: fayllar server orqali o‘tadi.',
 };

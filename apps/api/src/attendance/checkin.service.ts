@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
@@ -62,6 +62,13 @@ export function checkFrames(frames: string[], items: string[]): Buffer[] {
   const bytes = frames.map((f) => Buffer.from(f, 'base64'));
   if (bytes.some((b) => b.length > MAX_FRAME_BYTES || !imageMime(b))) throw refuse(400, 'bad_frame');
   return bytes;
+}
+
+/** Remembers the pictures of this attempt; false when one of them was already sent with an earlier one (a recording played back). */
+export async function framesAreNew(pool: Pool, orgId: string, frames: Buffer[]): Promise<boolean> {
+  const hashes = [...new Set(frames.map((f) => createHash('sha256').update(f).digest('hex')))];
+  const r = await withTenant(pool, orgId, (c) => c.query("INSERT INTO attendance_frame_hashes (org_id, sha256) SELECT $1, decode(h, 'hex') FROM unnest($2::text[]) h ON CONFLICT DO NOTHING", [orgId, hashes]));
+  return r.rowCount === hashes.length;
 }
 
 /** Opens the sealed reference embeddings of the given photo rows (the organization's key, or its BYOK key). */
@@ -223,6 +230,7 @@ export class CheckinService {
 
     // The challenge is spent from here on. Every frame is checked before anything is sent anywhere.
     const bytes = checkFrames(i.frames, gate.items);
+    if (!(await framesAreNew(this.pool, a.orgId, bytes))) throw refuse(422, 'liveness_failed');
 
     let faceScore: number | null = null;
     let liveness: boolean | null = null;

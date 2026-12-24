@@ -11,7 +11,27 @@ export const ROOM_WAITS = { emptyTimeout: 300, departureTimeout: 300 } as const;
  * value removes the key. Used by the member and the guest join paths, so the host's rules (the "policy" key) are in the
  * room whoever opens it first.
  */
-export async function mergeRoomMetadata(rooms: Pick<RoomServiceClient, 'listRooms' | 'updateRoomMetadata'>, room: string, patch: Record<string, unknown>): Promise<void> {
+export type MetadataPatch = Record<string, unknown> | ((current: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>);
+
+/** The last write of each room that is still on its way: LiveKit replaces the whole text, so writes to one room go one by one. */
+const writing = new Map<string, Promise<void>>();
+
+/**
+ * A `patch` that depends on what is there now is a function: it gets the metadata read inside the queue, so two changes made at
+ * the same moment (a lock and somebody joining) both survive. The queue is this process's: production runs one API container;
+ * several of them would need a database lock here.
+ */
+export function mergeRoomMetadata(rooms: Pick<RoomServiceClient, 'listRooms' | 'updateRoomMetadata'>, room: string, patch: MetadataPatch): Promise<void> {
+  const run = (writing.get(room) ?? Promise.resolve()).catch(() => undefined).then(() => mergeNow(rooms, room, patch));
+  writing.set(room, run);
+  const done = () => {
+    if (writing.get(room) === run) writing.delete(room);
+  };
+  run.then(done, done);
+  return run;
+}
+
+async function mergeNow(rooms: Pick<RoomServiceClient, 'listRooms' | 'updateRoomMetadata'>, room: string, patch: MetadataPatch): Promise<void> {
   const [existing] = await rooms.listRooms([room]);
   if (!existing) throw new Error('requested room does not exist');
   let meta: Record<string, unknown> = {};
@@ -21,7 +41,7 @@ export async function mergeRoomMetadata(rooms: Pick<RoomServiceClient, 'listRoom
   } catch {
     /* not JSON: replaced */
   }
-  for (const [k, v] of Object.entries(patch)) {
+  for (const [k, v] of Object.entries(typeof patch === 'function' ? await patch(meta) : patch)) {
     if (v === null || v === undefined) delete meta[k];
     else meta[k] = v;
   }

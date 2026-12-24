@@ -222,7 +222,7 @@ export function AppShell(props: AppShellProps) {
                 onClick={(e) => onLinkClick(e, pathFor(id))}
               >
                 <it.icon />
-                {t(lang, it.label)}
+                {t(lang, id === 'attendance' ? 'hTabAttendance' : it.label)}
               </ButtonLink>
             );
             // "New meeting" sits in the middle of the bar: short word on screen, the full name for screen readers.

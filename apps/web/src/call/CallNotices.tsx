@@ -49,6 +49,12 @@ export function CallNotices(p: CallNoticesProps) {
           <Button size="sm" variant="primary" data-testid="ask-unmute-yes" onClick={p.onUnmute}>{t(lang, 'nUnmuteNow')}</Button>
         </Alert>
       ) : null}
+      {localRec.cutOff ? (
+        <Alert tone="warning" className="dv-notice dv-share-note" onDismiss={localRec.dismissCutOff} dismissLabel={dismiss}>
+          <span data-testid="lrec-cut-off">{t(lang, 'lrCutOff')}</span>
+          <Button size="sm" variant="primary" onClick={() => void localRec.start()}>{t(lang, 'lrCutOffGo')}</Button>
+        </Alert>
+      ) : null}
       {isLive(localRec.state) || localRec.state === 'stopping' ? (
         <RecorderPanel
           lang={lang}

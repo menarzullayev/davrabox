@@ -8,7 +8,7 @@ const RULES: Array<[RegExp, string]> = [
   [/Bearer[ \t]+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [redacted]'],
   [/eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g, '[redacted-jwt]'],
   [/(:\/\/)[^\s/:@]+:[^\s/@]+@/g, '$1[redacted]@'],
-  [/\b(password|passwd|passcode|secret|token|api[_-]?key|authorization)(["']?[ \t]*[:=][ \t]*["']?)[^\s"',;&]+/gi, '$1$2[redacted]'],
+  [/\b((?:[a-z]{1,20}[_-]){0,2}(?:password|passwd|passcode|secret|token|api[_-]?key|authorization))(["']?[ \t]*[:=][ \t]*["']?)[^\s"',;&]+/gi, '$1$2[redacted]'],
 ];
 
 export function redactText(input: string): string {

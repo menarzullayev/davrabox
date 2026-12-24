@@ -14,7 +14,7 @@ import { loadPolicies } from '../admin/policies.js';
 import { TrialLimits } from '../signup/trial.guard.js';
 import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, mayRecordLocally, parseLivePerms, publishSources, roomPolicy, type LivePerms, type MeetingPolicyHooks, type RoomPolicy } from './meeting-policy.js';
-import { mergeRoomMetadata, parseLocalRecorders, readRoomMetadata, ROOM_WAITS } from './room-metadata.js';
+import { mergeRoomMetadata, type MetadataPatch, parseLocalRecorders, readRoomMetadata, ROOM_WAITS } from './room-metadata.js';
 import { trackLivekit } from '../monitoring/signals.js';
 import type { Effective } from '../settings/catalog.js';
 import { openPasscode, passcodeKeyFrom, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
@@ -192,7 +192,8 @@ export class MeetingsService {
     return openPasscode(this.passcodeKey, m.id, m.passcode_enc);
   }
 
-  async create(user: AuthedUser, input: CreateMeetingInput) {
+  /** `also` runs in the same transaction as the insert: what it writes is there exactly when the meeting is. */
+  async create(user: AuthedUser, input: CreateMeetingInput, also?: (c: PoolClient, created: { id: string; code: string }) => Promise<void>) {
     await this.trial.assertTrialActive(user.orgId); // 402 once the organization's trial is over
     // Organization policies (admin console): a required passcode is enforced, the waiting-room default applies when the client is silent.
     const { policy, personal } = await withTenant(this.pool, user.orgId, async (c) => ({ policy: await loadPolicies(c), personal: await isPersonalWorkspace(c) }));
@@ -225,6 +226,7 @@ export class MeetingsService {
             [id, user.orgId, code, input.title, user.userId, passcodeHash, passcodeEnc, input.scheduledAt ?? null, waitingRoom, e2ee, e2eeAuto, guests],
           );
           await this.audit(c, user, 'meeting.create', code);
+          await also?.(c, r.rows[0]);
           meetingsCreated.inc();
           // The creator is the host: the passcode they chose comes back, as it does in the list afterwards.
           return { ...r.rows[0], passcode: input.passcode ?? null };
@@ -252,7 +254,8 @@ export class MeetingsService {
       const r = await c.query(
         `SELECT m.id, m.code, m.title, m.waiting_room, m.locked, m.scheduled_at, m.created_at, m.ended_at, m.e2ee, m.e2ee_auto, m.guest_mode,
                 m.host_user_id = $1 AS is_host, (m.passcode_hash IS NOT NULL) AS has_passcode, m.host_user_id, m.passcode_enc,
-                EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $1) AS is_cohost
+                EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $1) AS is_cohost,
+                EXISTS (SELECT 1 FROM meeting_sessions s WHERE s.meeting_id = m.id AND s.ended_at IS NULL) AS live
          FROM meetings m WHERE m.id IN (
            (SELECT id FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 100)
            UNION (SELECT id FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL AND host_user_id = $1 ORDER BY created_at DESC LIMIT 100)
@@ -331,6 +334,15 @@ export class MeetingsService {
 
     if (meeting.waiting_room && !manages) {
       const state = await withTenant(this.pool, user.orgId, async (c) => {
+        // A personal room is one address for years: what the host answered counts for the meeting it was answered in (a reload
+        // or a lost connection does not ask again), not for the next one.
+        await c.query(
+          `DELETE FROM join_requests j USING meetings m
+            WHERE j.meeting_id = $1 AND j.user_id = $2 AND m.id = j.meeting_id AND m.personal_owner IS NOT NULL
+              AND j.status <> 'pending' AND j.decided_at < now() - interval '10 minutes'
+              AND NOT EXISTS (SELECT 1 FROM meeting_sessions s WHERE s.meeting_id = j.meeting_id AND s.ended_at IS NULL AND s.started_at <= j.decided_at)`,
+          [meeting.id, user.userId],
+        );
         const r = await c.query(
           `INSERT INTO join_requests (org_id, meeting_id, user_id) VALUES ($1, $2, $3)
            ON CONFLICT (meeting_id, user_id) DO UPDATE SET meeting_id = EXCLUDED.meeting_id
@@ -538,7 +550,7 @@ export class MeetingsService {
   }
 
   /** Closes the media room, trying twice. True when it is closed or was not there; false when the media server did not do it. */
-  private async closeRoom(room: string): Promise<boolean> {
+  async closeRoom(room: string): Promise<boolean> {
     for (let i = 0; i < 2; i++) {
       try {
         await this.rooms.deleteRoom(room);
@@ -623,18 +635,22 @@ export class MeetingsService {
    */
   async setMeetingPermissions(user: AuthedUser, code: string, patch: { share?: 'host' | 'all'; unmute?: boolean }): Promise<LivePerms> {
     const meeting = await this.managedMeeting(user, code);
-    const live = parseLivePerms((await readRoomMetadata(this.rooms, meeting.id))['perm']);
-    if (patch.share) live.share = patch.share;
-    if (patch.unmute !== undefined) live.unmute = patch.unmute;
-    // Back to "everyone may share / unmute": the personal exceptions of that kind have nothing left to grant.
-    if (live.allow && (patch.share === 'all' || patch.unmute === true)) {
-      const kept = Object.entries(live.allow)
-        .map(([id, g]) => [id, { ...(patch.unmute === true ? {} : g.mic ? { mic: true } : {}), ...(patch.share === 'all' ? {} : g.screen ? { screen: true } : {}), ...(g.record ? { record: true } : {}) }] as const)
-        .filter(([, g]) => g.mic || g.screen || g.record);
-      live.allow = Object.fromEntries(kept);
-    }
+    let live: LivePerms = {};
+    const change = (meta: Record<string, unknown>) => {
+      live = parseLivePerms(meta['perm']);
+      if (patch.share) live.share = patch.share;
+      if (patch.unmute !== undefined) live.unmute = patch.unmute;
+      // Back to "everyone may share / unmute": the personal exceptions of that kind have nothing left to grant.
+      if (live.allow && (patch.share === 'all' || patch.unmute === true)) {
+        const kept = Object.entries(live.allow)
+          .map(([id, g]) => [id, { ...(patch.unmute === true ? {} : g.mic ? { mic: true } : {}), ...(patch.share === 'all' ? {} : g.screen ? { screen: true } : {}), ...(g.record ? { record: true } : {}) }] as const)
+          .filter(([, g]) => g.mic || g.screen || g.record);
+        live.allow = Object.fromEntries(kept);
+      }
+      return { perm: live };
+    };
     try {
-      await this.mergeRoomMetadata(meeting.id, { perm: live });
+      await this.mergeRoomMetadata(meeting.id, change);
     } catch {
       throw new MeetingError(409, 'the meeting is not running');
     }
@@ -666,18 +682,23 @@ export class MeetingsService {
     } catch {
       throw new MeetingError(404, 'participant not found');
     }
-    const live = parseLivePerms((await readRoomMetadata(this.rooms, meeting.id))['perm']);
+    let live: LivePerms = {};
     // A Map, not an object keyed by the identity: no property name ever comes from the request.
-    const allow = new Map(Object.entries(live.allow ?? {}));
-    const cur = { ...(allow.get(identity) ?? {}) };
-    if (patch.mic !== undefined) cur.mic = patch.mic || undefined;
-    if (patch.screen !== undefined) cur.screen = patch.screen || undefined;
-    if (patch.record !== undefined) cur.record = patch.record || undefined;
-    if (cur.mic || cur.screen || cur.record) allow.set(identity, { ...(cur.mic ? { mic: true } : {}), ...(cur.screen ? { screen: true } : {}), ...(cur.record ? { record: true } : {}) });
-    else allow.delete(identity);
-    live.allow = Object.fromEntries(allow);
+    let allow = new Map<string, { mic?: boolean; screen?: boolean; record?: boolean }>();
+    const change = (meta: Record<string, unknown>) => {
+      live = parseLivePerms(meta['perm']);
+      allow = new Map(Object.entries(live.allow ?? {}));
+      const cur = { ...(allow.get(identity) ?? {}) };
+      if (patch.mic !== undefined) cur.mic = patch.mic || undefined;
+      if (patch.screen !== undefined) cur.screen = patch.screen || undefined;
+      if (patch.record !== undefined) cur.record = patch.record || undefined;
+      if (cur.mic || cur.screen || cur.record) allow.set(identity, { ...(cur.mic ? { mic: true } : {}), ...(cur.screen ? { screen: true } : {}), ...(cur.record ? { record: true } : {}) });
+      else allow.delete(identity);
+      live.allow = Object.fromEntries(allow);
+      return { perm: live };
+    };
     try {
-      await this.mergeRoomMetadata(meeting.id, { perm: live });
+      await this.mergeRoomMetadata(meeting.id, change);
     } catch {
       throw new MeetingError(409, 'the meeting is not running');
     }
@@ -717,13 +738,17 @@ export class MeetingsService {
       present = null; // no running room: nothing is pruned
     }
     if (state !== 'off' && !present?.has(user.userId)) throw new MeetingError(409, 'join the meeting first');
-    const cur = parseLocalRecorders(meta['rec']);
-    const next = new Map<string, { n: string; p?: true }>();
-    for (const [id, e] of cur) if (id !== user.userId && (!present || present.has(id))) next.set(id, e);
-    if (state !== 'off') next.set(user.userId, { n: (present!.get(user.userId) ?? '').slice(0, 80), ...(state === 'paused' ? { p: true as const } : {}) });
-    const was = cur.get(user.userId);
+    let was = false;
+    const change = (now: Record<string, unknown>) => {
+      const cur = parseLocalRecorders(now['rec']);
+      was = cur.has(user.userId);
+      const next = new Map<string, { n: string; p?: true }>();
+      for (const [id, e] of cur) if (id !== user.userId && (!present || present.has(id))) next.set(id, e);
+      if (state !== 'off') next.set(user.userId, { n: (present!.get(user.userId) ?? '').slice(0, 80), ...(state === 'paused' ? { p: true as const } : {}) });
+      return { rec: next.size ? Object.fromEntries(next) : null, recording: next.size ? true : null };
+    };
     try {
-      await this.mergeRoomMetadata(meeting.id, { rec: next.size ? Object.fromEntries(next) : null, recording: next.size ? true : null });
+      await this.mergeRoomMetadata(meeting.id, change);
     } catch {
       if (state === 'off') return { state }; // the room is gone: nothing to clear
       throw new MeetingError(409, 'the meeting is not running');
@@ -808,7 +833,7 @@ export class MeetingsService {
   }
 
   /** Read-modify-write of the room metadata JSON: other keys (the recording flags) are kept; a null value removes the key. */
-  private async mergeRoomMetadata(room: string, patch: Record<string, unknown>): Promise<void> {
+  private async mergeRoomMetadata(room: string, patch: MetadataPatch): Promise<void> {
     await mergeRoomMetadata(this.rooms, room, patch);
   }
 
@@ -873,6 +898,65 @@ export class MeetingsService {
       /* not connected right now: the ban still applies */
     }
     return { removed: true };
+  }
+
+  /**
+   * Takes out whoever is in the room and must not be: a member removed from this meeting (unless they are on its host side), a
+   * member whose account was disabled, a guest whose session was closed. Their media token lives up to ten minutes, and the media
+   * server would let them back in with it. Called with the people seen in the room, at once when the media server reports a join.
+   */
+  async removeBarred(orgId: string, meetingId: string, identities: string[]): Promise<number> {
+    const members = identities.filter((i) => UUID_RE.test(i));
+    const guests = identities.filter((i) => i.startsWith(GUEST_IDENTITY_PREFIX)).map((i) => i.slice(GUEST_IDENTITY_PREFIX.length)).filter((i) => UUID_RE.test(i));
+    if (!members.length && !guests.length) return 0;
+    const out = await withTenant(this.pool, orgId, async (c) => {
+      const r = await c.query(
+        `SELECT u.id::text AS identity FROM users u JOIN meetings m ON m.id = $1
+          WHERE u.id = ANY($2::uuid[])
+            AND (u.disabled OR (u.role <> 'org_admin' AND u.id <> m.host_user_id
+                 AND EXISTS (SELECT 1 FROM meeting_bans b WHERE b.meeting_id = m.id AND b.user_id = u.id)
+                 AND NOT EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = u.id)))
+         UNION ALL
+         SELECT $4 || g.id::text FROM guest_sessions g WHERE g.meeting_id = $1 AND g.id = ANY($3::uuid[]) AND g.status = 'denied'`,
+        [meetingId, members, guests, GUEST_IDENTITY_PREFIX],
+      );
+      return (r.rows as Array<{ identity: string }>).map((x) => x.identity);
+    });
+    for (const identity of out) await this.rooms.removeParticipant(meetingId, identity).catch(() => undefined);
+    return out.length;
+  }
+
+  /** Who was removed from this meeting and may not come back (host side). A guest is known by their last closed session. */
+  async listBans(user: AuthedUser, code: string): Promise<Array<{ id: string; name: string; guest: boolean }>> {
+    const meeting = await this.managedMeeting(user, code);
+    return withTenant(this.pool, user.orgId, async (c) => {
+      const r = await c.query(
+        `SELECT u.id::text AS id, u.display_name AS name, false AS guest, b.created_at AS at FROM meeting_bans b JOIN users u ON u.id = b.user_id WHERE b.meeting_id = $1
+         UNION ALL
+         SELECT $2 || g.id::text, g.display_name, true, b.created_at FROM meeting_guest_bans b
+           JOIN LATERAL (SELECT s.id, s.display_name FROM guest_sessions s WHERE s.meeting_id = b.meeting_id AND s.ip_hash = b.ip_hash AND s.status = 'denied' ORDER BY s.decided_at DESC NULLS LAST LIMIT 1) g ON true
+          WHERE b.meeting_id = $1
+         ORDER BY at DESC LIMIT 200`,
+        [meeting.id, GUEST_IDENTITY_PREFIX],
+      );
+      return (r.rows as Array<{ id: string; name: string; guest: boolean }>).map(({ id, name, guest }) => ({ id, name, guest }));
+    });
+  }
+
+  /** Lets a removed person come back: the ban goes, and an earlier "declined" with it, so they can ask again. Audited. */
+  async unban(user: AuthedUser, code: string, identity: string): Promise<{ ok: true }> {
+    if (!isParticipantIdentity(identity)) throw new MeetingError(404, 'participant not found');
+    const meeting = await this.managedMeeting(user, code);
+    await withTenant(this.pool, user.orgId, async (c) => {
+      const guest = identity.startsWith(GUEST_IDENTITY_PREFIX);
+      const r = guest
+        ? await c.query('DELETE FROM meeting_guest_bans WHERE meeting_id = $1 AND ip_hash = (SELECT ip_hash FROM guest_sessions WHERE id = $2 AND meeting_id = $1)', [meeting.id, identity.slice(GUEST_IDENTITY_PREFIX.length)])
+        : await c.query('DELETE FROM meeting_bans WHERE meeting_id = $1 AND user_id = $2', [meeting.id, identity]);
+      if (!r.rowCount) throw new MeetingError(404, 'participant not found');
+      if (!guest) await c.query("DELETE FROM join_requests WHERE meeting_id = $1 AND user_id = $2 AND status = 'denied'", [meeting.id, identity]);
+      await this.audit(c, user, 'meeting.unban', `${code}:${identity}`);
+    });
+    return { ok: true };
   }
 
   /** Removes a user from every live room (used when an admin disables them; their token would otherwise outlive the call). */

@@ -24,6 +24,8 @@ export interface Meeting {
   /** Encrypted without a key in the link: the link and the code both work, and nothing has to be kept. */
   e2ee_auto?: boolean;
   guest_mode?: GuestMode;
+  /** People are in it now (absent on an older API). */
+  live?: boolean;
 }
 
 /** "Edit meeting": only the fields that change; `scheduledAt: null` makes it an instant meeting. */
@@ -403,6 +405,9 @@ export const api = {
       body: { passcode, ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) },
       ...(org ? { headers: { 'X-Org': org } } : {}),
     }),
+  /** The person's own data (GET) and erasing the account (DELETE, with its email or login typed). */
+  exportMe: (token: string) => call<unknown>(token, '/v1/me/export'),
+  eraseMe: (token: string, confirm: string) => call<unknown>(token, '/v1/me', { method: 'DELETE', body: { confirm } }),
   mySettings: (token: string) => call<SettingsView>(token, '/v1/me/settings'),
   saveMySettings: (token: string, patch: Record<string, unknown>) => call<SettingsView>(token, '/v1/me/settings', { method: 'PUT', body: patch }),
   orgSettings: (token: string) => call<SettingsView>(token, '/v1/admin/settings'),
@@ -417,6 +422,9 @@ export const api = {
   withdrawRequest: (token: string, code: string, id: string) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/requests/${enc(id)}`, { method: 'DELETE' }),
   guestWithdraw: (guestToken: string, id: string) => guestCall<{ ok: true }>(`/v1/guest/requests/${enc(id)}`, { method: 'DELETE', bearer: guestToken }),
   listRequests: (token: string, code: string) => call<JoinRequest[]>(token, `/v1/meetings/${enc(code)}/requests`),
+  /** Host side: who was removed from the meeting and may not come back. */
+  bans: (token: string, code: string) => call<Array<{ id: string; name: string; guest: boolean }>>(token, `/v1/meetings/${enc(code)}/bans`),
+  unban: (token: string, code: string, id: string) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/bans/${enc(id)}`, { method: 'DELETE' }),
   decide: (token: string, code: string, id: string, admit: boolean) =>
     call<{ status: string }>(token, `/v1/meetings/${enc(code)}/requests/${enc(id)}/${admit ? 'admit' : 'deny'}`, { method: 'POST', body: {} }),
   /** Host side: closes the meeting's room for everyone. */

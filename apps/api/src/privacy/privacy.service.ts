@@ -84,6 +84,8 @@ function mapIdp(e: unknown): unknown {
  * audit_log is never modified: the tombstone keeps the user id, so actor references stay valid and the hash chain keeps verifying.
  */
 export class PrivacyService {
+  /** Set by the application module: takes the person out of every live meeting (their media token outlives the account). */
+  onErased: ((userId: string) => Promise<unknown>) | null = null;
   private readonly exportLimiter: RateLimiter;
   private readonly eraseLimiter: RateLimiter;
 
@@ -249,6 +251,7 @@ export class PrivacyService {
 
     if (target.erased_at) return { status: 'erased', userId: targetId, alreadyErased: true, removed: { ...NO_REMOVED } };
     const removed = await this.perform(actor.orgId, actor.orgSlug, target.id, target.external_sub, actor.userId);
+    await this.onErased?.(target.id).catch(() => undefined);
     return { status: 'erased', userId: targetId, alreadyErased: false, removed };
   }
 
@@ -264,6 +267,7 @@ export class PrivacyService {
     if (!info || info.erased_at || !info.erasure_requested_at) return false;
     if (!this.deps.idp) throw new PrivacyError(503, 'identity provider admin access is not configured');
     await this.perform(orgId, info.slug, info.id, info.external_sub, null);
+    await this.onErased?.(info.id).catch(() => undefined);
     return true;
   }
 
@@ -305,6 +309,14 @@ export class PrivacyService {
       );
       await c.query("UPDATE attendance_requests SET reason = '' WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
       await c.query('DELETE FROM attendance_notices WHERE user_id = $1', [userId]);
+      // Closed months keep names: the person leaves them, as they leave the sheets worked out from the current data.
+      await c.query(
+        `UPDATE attendance_closed_months m
+            SET sheet = jsonb_set(m.sheet, '{rows}', coalesce((SELECT jsonb_agg(r) FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' <> ALL (p.ids)), '[]'::jsonb))
+           FROM (SELECT array_agg(id::text) AS ids FROM attendance_employees WHERE user_id = $1) p
+          WHERE p.ids IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' = ANY (p.ids))`,
+        [userId],
+      );
       // The personal room stops being the person's: locked (nobody gets in through the old link) and left to retention.
       await c.query('UPDATE meetings SET personal_owner = NULL, locked = true WHERE personal_owner = $1', [userId]);
       await c.query('SELECT release_personal_mailbox()'); // a personal account: the same address may sign up again

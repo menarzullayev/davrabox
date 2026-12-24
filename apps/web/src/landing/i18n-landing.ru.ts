@@ -79,6 +79,8 @@ export const landingRu: Record<LandingKey, string> = {
   lnJoDeclineYes: 'Да, отклонить',
   lnJoDeclineBack: 'Назад',
   lnJoDeclined: 'Приглашение отклонено.',
+  lnJoSwitch: 'Выйти и продолжить с {email}',
+  lnJoUnchecked: 'Не удалось проверить приглашение. Проверьте интернет и попробуйте ещё раз.',
   lnJoWrongEmail: 'Это приглашение для {email}. Войдите с этим email.',
   lnJoNotVerified: 'Сначала подтвердите email, потом примите приглашение.',
   lnSuLead: 'Создаётся личный аккаунт: проводите встречи и подключайтесь к любой встрече по ссылке или коду. Бесплатно, банковская карта не нужна.',

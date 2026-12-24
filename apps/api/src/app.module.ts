@@ -64,6 +64,8 @@ import { recordingControllers, recordingProviders } from './recording/recording.
 import { calendarControllers, calendarProviders } from './calendar/calendar.module.js';
 import { byokControllers, byokProviders } from './byok/byok.module.js';
 import { privacyControllers, privacyProviders } from './privacy/privacy.module.js';
+import { PRIVACY } from './privacy/privacy.controller.js';
+import type { PrivacyService } from './privacy/privacy.service.js';
 import { assistantControllers, assistantProviders } from './assistant/assistant.module.js';
 import { attendanceControllers, attendanceProviders } from './attendance/attendance.module.js';
 import { monitoringControllers, monitoringProviders } from './monitoring/monitoring.module.js';
@@ -258,8 +260,12 @@ export class AppModule implements OnApplicationBootstrap, OnApplicationShutdown 
     @Inject(ACTIVITY) private readonly activity: ActivityTracker,
     @Inject(MEETINGS) meetings: MeetingsService,
     @Inject(ADMIN) admin: AdminService,
+    @Inject(PRIVACY) privacy: PrivacyService,
   ) {
     admin.onUserDisabled = (id) => meetings.ejectEverywhere(id);
+    privacy.onErased = (id) => meetings.ejectEverywhere(id);
+    // Somebody who was removed (or whose account was closed) and came back with the token they still had.
+    activity.onPresent = (orgId, meetingId, identities) => meetings.removeBarred(orgId, meetingId, identities);
     // Wired here (the services depend on each other): the start state of newcomers.
     activity.onFirstSeen = (orgId, meetingId, identity) => meetings.enforceStartState(orgId, meetingId, identity);
   }

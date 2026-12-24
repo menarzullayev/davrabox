@@ -272,6 +272,8 @@ async function ensureBrokerFlow(kc, alias, tenant, trustEmail, existingIdp) {
     }
     log('update', `login flow ${flow} differs from the expected shape; recreating`);
     if (existingIdp) await kc.mut('PUT', `/identity-provider/instances/${enc(alias)}`, { ...existingIdp, firstBrokerLoginFlowAlias: 'first broker login' }, 'unbind login flow');
+    // What is stored now: the caller compares with this and binds the recreated flow again (the tenant guard is in it).
+    if (existingIdp) existingIdp.firstBrokerLoginFlowAlias = 'first broker login';
     await kc.mut('DELETE', `/authentication/flows/${found.id}`, undefined, `login flow ${flow}`);
   }
   await kc.mut('POST', '/authentication/flows', { alias: flow, description: `DavraBox SSO first login for ${alias} (tenant ${tenant})`, providerId: 'basic-flow', topLevel: true, builtIn: false }, `login flow ${flow}`);

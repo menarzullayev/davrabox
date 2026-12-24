@@ -146,6 +146,8 @@ export class CallSession {
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
   private polling = false;
   private roleSeen = false;
+  /** The message about the key exchange that is on the screen, so that it goes away when the exchange works again. */
+  private keyTrouble: string | null = null;
   private readonly onVisible = () => {
     if (document.visibilityState === 'visible' && this.polling) void this.pollRequests();
   };
@@ -441,6 +443,13 @@ export class CallSession {
             if (this.disposed || wrongShown) return;
             wrongShown = true;
             this.fail(this.tr('e2eeWrongKey'), true);
+          },
+          onTrouble: (why) => {
+            if (this.disposed) return;
+            const text = why ? this.tr(why === 'signed-out' ? 'e2eeSignedOut' : 'e2eeKeyTrouble') : null;
+            if (text) this.fail(text, true);
+            else if (this.keyTrouble && this.state.error === this.keyTrouble) this.fail(null);
+            this.keyTrouble = text;
           },
           ...(this.isAuto ? { group: { initial: this.group, onChange: (ring: GroupKey[]) => this.onGroup(ring) } } : {}),
         });

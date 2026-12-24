@@ -166,6 +166,7 @@ export function Call({
   const localRec = useLocalRecording({
     room: liveRoom,
     title: join.title,
+    code,
     allowed: mayRecord,
     account,
     setFlag: guest ? undefined : async (s) => api.localRecording(await getToken(), code, s),

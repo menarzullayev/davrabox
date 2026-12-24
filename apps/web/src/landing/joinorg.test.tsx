@@ -43,10 +43,12 @@ describe('opening the link', () => {
     expect(screen.queryByTestId('jo-submit')).toBeNull();
   });
 
-  it('an unreachable server keeps the form and says so', async () => {
-    setup({ status: 201, body: {} }, { status: 503, body: {} });
-    await ready();
-    expect(screen.getByText(en.lnSuErrUnavailable)).toBeTruthy();
+  it('an unreachable server offers to check again instead of a form that cannot be sent', async () => {
+    const { post } = setup({ status: 201, body: {} }, { status: 503, body: {} });
+    fireEvent.click(await screen.findByTestId('jo-retry'));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(en.lnJoUnchecked)).toBeTruthy();
+    expect(screen.queryByTestId('jo-submit')).toBeNull();
   });
 });
 
@@ -146,6 +148,14 @@ describe('an invited email that already has an account (decisions 88-90)', () =>
     expect(screen.getByText(en.lnJoWrongEmail.replace('{email}', 'new@acme.example'))).toBeTruthy();
     expect(screen.queryByTestId('jo-accept')).toBeNull();
     expect(screen.getByTestId('jo-signin')).toBeTruthy();
+  });
+
+  it('signed in as another email: the button leaves that account and goes on with the invited one', async () => {
+    localStorage.setItem('lang', 'en');
+    const switchAccount = vi.fn();
+    render(<JoinOrg deps={{ post: vi.fn(async () => peekExisting), signIn: vi.fn(), token: () => TOKEN, user: async () => ({ token: 'other', email: 'someone@else.example' }), signInHere: vi.fn(), switchAccount }} />);
+    fireEvent.click(await screen.findByTestId('jo-signin'));
+    expect(switchAccount).toHaveBeenCalledWith(TOKEN, 'new@acme.example');
   });
 
   it('Decline ends it with a message', async () => {

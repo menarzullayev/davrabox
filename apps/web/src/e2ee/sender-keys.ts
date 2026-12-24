@@ -33,6 +33,10 @@ export const SWITCH_DELAY_MS = 2000;
 export const FETCH_BURST_MS = [400, 1200, 2000, 3000, 4500, 7000, 10000];
 export const POLL_MS = 15000;
 const FAILURE_FETCH_MS = 1000;
+/** The key exchange failing for this long is told to the person: whoever joins meanwhile cannot be seen or heard. */
+export const TROUBLE_AFTER_MS = 45_000;
+/** The server forgets announcements after a day: a longer call announces itself again well before that. */
+export const REANNOUNCE_MS = 6 * 3_600_000;
 /** Every so many polls the whole state is read again, not only what changed. */
 const FULL_EVERY = 4;
 /** People already here hand over the history key within this time; after it one is made anyway (they may have none). */
@@ -59,6 +63,8 @@ export interface SenderKeysOptions {
   sink: KeySink;
   /** The security code, or null while someone in the call is not yet announced. */
   onCode(code: string | null): void;
+  /** The exchange has not worked for a while (`signed-out`: this person's sign-in is over), or null when it works again. */
+  onTrouble?(why: 'signed-out' | 'network' | null): void;
   /** A participant announced itself with a different meeting key (a wrong or old link). */
   onWrongKey(identity: string): void;
   /** Automatic meetings only: the history keys this tab already has, and every change of them (newest first). */
@@ -119,6 +125,9 @@ export class SenderKeys {
   private since: string | undefined;
   private polls = 0;
   private announced = false;
+  private announcedAt = 0;
+  private failingSince: number | undefined;
+  private troubleTold = false;
   private rekeyTimer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | null = null;
   private again = false;
@@ -231,6 +240,22 @@ export class SenderKeys {
   private async announce(): Promise<void> {
     await this.o.transport.putHello(JSON.stringify(await makeHello(this.macKey, this.o.meetingId, this.me.id, this.session)));
     this.announced = true;
+    this.announcedAt = Date.now();
+  }
+
+  private exchangeFailed(e: unknown): void {
+    this.failingSince ??= Date.now();
+    if (this.troubleTold || Date.now() - this.failingSince < TROUBLE_AFTER_MS) return;
+    this.troubleTold = true;
+    const x = e as { status?: unknown; message?: unknown } | null;
+    this.o.onTrouble?.(x?.status === 401 || x?.message === 'signed out' ? 'signed-out' : 'network');
+  }
+
+  private exchangeWorks(): void {
+    this.failingSince = undefined;
+    if (!this.troubleTold) return;
+    this.troubleTold = false;
+    this.o.onTrouble?.(null);
   }
 
   /** Nobody handed over a history key (this person is alone, or the others have none): make one. */
@@ -311,9 +336,15 @@ export class SenderKeys {
 
   private async refreshOnce(): Promise<void> {
     if (this.disposed) return;
-    if (!this.announced) await this.announce();
-    const state = await this.o.transport.fetch(this.since).catch(() => null); // what is known already is still handed over
+    if (!this.announced || Date.now() - this.announcedAt > REANNOUNCE_MS) {
+      await this.announce().catch((e: unknown) => {
+        this.exchangeFailed(e);
+        throw e;
+      });
+    }
+    const state = await this.o.transport.fetch(this.since).catch((e: unknown) => (this.exchangeFailed(e), null)); // what is known already is still handed over
     if (state) {
+      this.exchangeWorks();
       this.since = state.at;
       for (const h of state.hellos) this.hellos.set(h.identity, h.payload);
       for (const k of state.keys) this.copies.set(k.from, k.payload);

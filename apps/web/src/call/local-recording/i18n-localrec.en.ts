@@ -32,6 +32,8 @@ export const lrecEn: Record<LrecKey, string> = {
   lrConsentNote: 'Recordings are made in your browser and saved on your computer; SamMeet does not store them. Everyone sees a badge while you record.',
   lrAskHost: 'The host decides who may record. Ask them: they can allow you from the menu next to your name in the participants list.',
   lrLockedLabel: 'ask the host to allow you to record',
+  lrCutOff: 'Recording stopped because the connection was lost. What was recorded is saved.',
+  lrCutOffGo: 'Record again',
   lrLeftTitle: 'A recording was not saved',
   lrLeftBody: '{name}: the recording started {when} was cut off ({size}). This computer has a copy of it; it is deleted after 7 days.',
   lrLeftSave: 'Save to computer',

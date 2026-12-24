@@ -33,6 +33,7 @@ export interface KeyExchange {
   relay: RelayTransport;
   onCode(code: string | null): void;
   onWrongKey(identity: string): void;
+  onTrouble?(why: 'signed-out' | 'network' | null): void;
   /** Automatic meetings: the history keys (see group-keys.ts). */
   group?: { initial: readonly GroupKey[]; onChange(ring: GroupKey[]): void };
 }
@@ -66,7 +67,7 @@ export function createE2eeRoomOptions(key: string | null, makeWorker: () => Work
     keyProvider,
     worker,
     async installKey(x) {
-      keys = new SenderKeys({ meetingKey: key, meetingId: x.meetingId, identity: x.identity, transport: x.relay, sink: { setKey: (id, k, i) => keyProvider.setParticipantKey(id, k, i) }, onCode: x.onCode, onWrongKey: x.onWrongKey, ...(x.group ? { group: x.group } : {}) });
+      keys = new SenderKeys({ meetingKey: key, meetingId: x.meetingId, identity: x.identity, transport: x.relay, sink: { setKey: (id, k, i) => keyProvider.setParticipantKey(id, k, i) }, onCode: x.onCode, onWrongKey: x.onWrongKey, onTrouble: x.onTrouble, ...(x.group ? { group: x.group } : {}) });
       await keys.init();
     },
     attach(room) {

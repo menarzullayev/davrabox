@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { RoomEvent, type Encryption_Type, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
+import { DisconnectReason, RoomEvent, type Encryption_Type, type Participant, type RemoteParticipant, type Room } from 'livekit-client';
 import { isPlaintextInE2ee } from '../../e2ee/inbound';
 import { RecordingEngine, type EngineError } from './engine';
 import { RoomSources } from './room-sources';
 import { MEMORY_WARN_BYTES, bytesPerHour, isLive, pickFormat, pickQuality, recNext, recordingFileName, type Quality, type RecEvent, type RecState } from './pure';
 import { REC_TOPIC, currentRecorders, decodeRec, encodeRec, legacyServerRecording, parseMetaRecorders, type RecWire, type Recorder } from './protocol';
+import { clearCutOff, markCutOff, wasCutOff } from './cut-off';
+import { leaveNotice } from '../disconnect';
 import { withJournal } from './journal';
 import { openSink, savePicker } from './sink';
 import { isCapacitorShell } from '../../platform/capacitor';
@@ -27,6 +29,8 @@ function hardware(): { cores?: number; memoryGb?: number; mobile?: boolean } {
 export interface LocalRecordingOptions {
   room: Room | null;
   title: string;
+  /** The meeting's code: a recording a lost connection stopped is offered again in the same meeting. */
+  code: string;
   /** The host side, or a participant the host allowed to record. */
   allowed: boolean;
   /** The signed-in account (its sign-in subject): a recording that is cut off is offered to it on the home screen. */
@@ -54,6 +58,9 @@ export interface LocalRecording {
   others: Recorder[];
   /** A recording made by the server before recordings moved to the browser (old flag only). */
   legacy: boolean;
+  /** A lost connection stopped this person's recording, and they came back: say it and offer to go on. */
+  cutOff: boolean;
+  dismissCutOff(): void;
   /** Must be called from the click that starts it (the file picker needs that gesture). */
   start(): Promise<void>;
   pause(): void;
@@ -76,6 +83,11 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
   const quality = useRef<Quality | null>(null);
   const [fileName, setFileName] = useState('');
   const [toDisk, setToDisk] = useState(support?.toDisk ?? false);
+  const [cutOff, setCutOff] = useState(() => wasCutOff(o.code));
+  const dismissCutOff = useCallback(() => {
+    clearCutOff();
+    setCutOff(false);
+  }, []);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const opts = useRef(o);
   opts.current = o;
@@ -175,10 +187,11 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
     }
     setFileName(sink.name);
     setToDisk(sink.kind === 'file');
+    dismissCutOff();
     dispatch('started');
     stateRef.current = 'recording';
     send('on');
-  }, [room, support, flag, send]);
+  }, [room, support, flag, send, dismissCutOff]);
 
   const pause = useCallback(() => {
     if (stateRef.current !== 'recording' || !engine.current) return;
@@ -226,6 +239,9 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
         return n;
       });
     const onMeta = (md: string) => setMeta({ map: parseMetaRecorders(md), legacy: legacyServerRecording(md) });
+    const onGone = (reason?: DisconnectReason) => {
+      if (isLive(stateRef.current) && leaveNotice(reason) === 'callLost') markCutOff(opts.current.code);
+    };
     const onName = (_n: string, _p: Participant) => tick();
     onMeta(room.metadata ?? '');
     room
@@ -233,6 +249,7 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
       .on(RoomEvent.ParticipantConnected, onJoin)
       .on(RoomEvent.ParticipantDisconnected, onLeave)
       .on(RoomEvent.RoomMetadataChanged, onMeta)
+      .on(RoomEvent.Disconnected, onGone)
       .on(RoomEvent.ParticipantNameChanged, onName);
     return () => {
       timers.forEach(clearTimeout); // nothing is sent into a room this screen has left
@@ -241,6 +258,7 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
         .off(RoomEvent.ParticipantConnected, onJoin)
         .off(RoomEvent.ParticipantDisconnected, onLeave)
         .off(RoomEvent.RoomMetadataChanged, onMeta)
+        .off(RoomEvent.Disconnected, onGone)
         .off(RoomEvent.ParticipantNameChanged, onName);
     };
   }, [room, send]);
@@ -307,6 +325,8 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
     memoryWarn: !toDisk && bytes >= MEMORY_WARN_BYTES,
     others: currentRecorders(meta.map, live, nameOf),
     legacy: meta.legacy,
+    cutOff: cutOff && state === 'idle' && support !== null && o.allowed,
+    dismissCutOff,
     start,
     pause,
     resume,

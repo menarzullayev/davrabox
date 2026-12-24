@@ -166,6 +166,7 @@ const LAB_PROFILE: import('../profile/profileApi').ProfileApi = (() => {
     profile: async () => profile, save: async () => profile, uploadAvatar: async () => ({ avatarUrl: '' }), removeAvatar: async () => undefined,
     security: async () => security, endSession: async () => undefined, endAllSessions: async () => undefined, unlink: async () => undefined,
     calendars: async () => [], connectCalendar: async () => ({ url: '' }), disconnectCalendar: async () => undefined,
+    exportMe: async () => new Blob(['{}']), eraseMe: async () => undefined,
   };
 })();
 

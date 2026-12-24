@@ -430,6 +430,16 @@ describe('POST /checkins refusals (nothing is stored)', () => {
     await owner.query('UPDATE attendance_employees SET active = false WHERE id = $1', [e.empId]);
     expect((await checkin(e, {}, ch)).body.code).toBe('not_an_employee');
   });
+  it('refuses pictures that were already sent with an earlier attempt', async () => {
+    const e = await mkEmployee();
+    const first = await newChallenge(e);
+    const frames = first.items.map(() => fakeJpeg().toString('base64'));
+    await checkin(e, { frames }, first);
+    const e2 = await mkEmployee();
+    const again = await checkin(e2, { frames });
+    expect([again.status, again.body.code]).toEqual([422, 'liveness_failed']);
+  });
+
   it('bad input: wrong frame count, non-image frame, junk body, unknown field', async () => {
     const e = await mkEmployee();
     const ch = await newChallenge(e);

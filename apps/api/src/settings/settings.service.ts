@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { STYLE_IDS } from '../prefs/ids.js';
 import { loadPolicies } from '../admin/policies.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { withTenant } from '../db/tenant.js';
@@ -125,9 +126,13 @@ export class SettingsService {
         }
         const v = validValue(key, raw);
         if (v === undefined) throw new SettingsError(400, 'invalid_value', `invalid value for ${key}`);
+        if (key === 'style') {
+          const allowed = (await loadPolicies(c)).allowedStyles ?? STYLE_IDS;
+          if (!(allowed as readonly unknown[]).includes(v)) throw new SettingsError(400, 'invalid_value', 'invalid value for style');
+        }
         if (APPEARANCE.has(key)) {
           // Appearance stays in user_prefs (the existing store all clients sync with); column names are from the fixed set.
-          await c.query(`INSERT INTO user_prefs (user_id, org_id, ${key}) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET ${key} = EXCLUDED.${key}, updated_at = now()`, [user.userId, user.orgId, v]);
+          await c.query(`INSERT INTO user_prefs (user_id, org_id, ${key}) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET ${key} = EXCLUDED.${key}, updated_at = now()`, [user.userId, user.orgId, key === 'theme' && v === 'system' ? null : v]); // "as the device" is stored as no choice
         } else {
           await c.query(
             `INSERT INTO user_settings (user_id, org_id, key, value) VALUES ($1, $2, $3, $4::jsonb)
