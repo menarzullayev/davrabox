@@ -2,7 +2,7 @@
 name: davra
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     container_name: davra-postgres
     environment:
