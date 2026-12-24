@@ -18,7 +18,7 @@
   .hr-ring__track { stroke: var(--surface-3); }
   .hr-ring__value { stroke: var(--accent); stroke-linecap: round; }
   .hr-ring__text { display: grid; gap: var(--space-1); margin: 0; font-size: var(--text-sm); }
-  .hr-ring__text strong { font-size: var(--text-3xl); line-height: 1; font-variant-numeric: tabular-nums; }
+  .hr-ring__text strong { font-size: var(--text-3xl); line-height: 1; }
   @media (forced-colors: active) { .hr-ring__value { stroke: Highlight; } }
   .hr-ring__value[data-tone='success'] { stroke: var(--success); }
   .hr-ring__value[data-tone='warning'] { stroke: var(--warning); }
@@ -72,16 +72,16 @@
   /* The grid scrolls in its own box both ways: the day header stays on top and the employee column on the left. */
   .ts-scroll { max-block-size: 70vh; overflow: auto; border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
   .ts-scroll:focus-visible { outline: var(--space-1) solid var(--accent); outline-offset: var(--space-1); }
-  .ts-grid { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
+  .ts-grid { inline-size: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
   .ts-grid :is(th, td) { padding: var(--space-1) var(--space-2); border-block-end: var(--border-w) solid var(--border); border-inline-end: var(--border-w) solid var(--border); text-align: center; white-space: nowrap; }
   /* Every day has the same narrow column, so a whole month fits a laptop screen. */
-  .ts-grid .ts-day { inline-size: 1.75rem; min-inline-size: 1.75rem; max-inline-size: 1.75rem; padding-inline: 0; overflow: hidden; }
+  .ts-grid .ts-day { inline-size: 1.625rem; min-inline-size: 1.625rem; max-inline-size: 1.625rem; padding-inline: 0; overflow: hidden; }
   .ts-grid td.ts-leave { font-size: 0.625rem; }
-  .ts-grid thead th:not(.ts-day) { white-space: normal; overflow-wrap: normal; min-inline-size: 2.75rem; padding-inline: var(--space-1); line-height: 1.2; }
+  .ts-grid thead th:not(.ts-day) { white-space: normal; overflow-wrap: normal; min-inline-size: 2.5rem; padding-inline: calc(var(--space-1) / 2); line-height: 1.2; }
   .ts-grid thead th { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface-2); font-size: var(--text-xs); }
   .ts-grid thead th.ts-we { color: var(--text-muted); background: var(--surface-3); }
   .ts-grid :is(th[scope='row'], thead th:first-child) { position: sticky; inset-inline-start: 0; text-align: start; }
-  .ts-grid th[scope='row'] { z-index: 1; background: var(--surface-1); min-inline-size: 11rem; max-inline-size: 16rem; white-space: normal; font-weight: var(--weight-semibold); }
+  .ts-grid th[scope='row'] { z-index: 1; background: var(--surface-1); min-inline-size: 11rem; max-inline-size: 13rem; white-space: normal; font-weight: var(--weight-semibold); }
   .ts-grid thead th:first-child { z-index: 3; }
   .ts-grid tbody tr:hover > td { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--text) 4%, transparent); }
   .ts-name { display: block; }
@@ -97,7 +97,7 @@
 
   /* Number cards: the label, a large number in the colour of its meaning, its share below. */
   .hr-stats--cards > div { display: grid; align-content: center; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-xl); min-width: 0; }
-  .hr-stats--cards dd { margin: 0; font-size: var(--text-2xl); line-height: 1.1; font-weight: var(--weight-bold); }
+  .hr-stats--cards dd { margin: 0; font-size: var(--text-2xl); line-height: 1.1; font-weight: var(--weight-bold); font-variant-numeric: normal; } /* a lone number: fixed-width digits read as "1 5" */
   .hr-stats--cards dd.hr-stats__sub { color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-regular); }
   .hr-stats--cards [data-tone='accent'] dd:not(.hr-stats__sub) { color: var(--accent); }
   .hr-stats--cards [data-tone='success'] dd:not(.hr-stats__sub), .board-table td[data-tone='success'] { color: var(--success); }
@@ -108,7 +108,7 @@
   .board { min-width: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); overflow: hidden; }
   .board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--border); background: linear-gradient(90deg, var(--accent-soft), transparent); }
   .board__icon { display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem; border-radius: var(--radius-lg); background: var(--surface-1); color: var(--accent); }
-  .board .board__title { flex: 1 1 5rem; min-inline-size: 0; margin: 0; font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--weight-semibold); }
+  .board .board__title { color: var(--text); flex: 1 1 5rem; min-inline-size: 0; margin: 0; font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--weight-semibold); }
   .board__count { margin-inline-start: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
   .board__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
   .board__tools > .dx-field { flex: 0 1 auto; inline-size: 18rem; max-inline-size: 100%; }
@@ -134,7 +134,7 @@
   /* The administrator's tables inside a panel: the panel is their frame. */
   .board > .table-wrap { margin: 0; border: 0; border-radius: 0; background: none; }
   .board__tools .dx-field__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .board__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4) 0; }
+  .board__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
   /* The filters stay one line; on phones the line scrolls sideways. */
   .board__bar > .board-filter { display: flex; flex-wrap: nowrap; max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; }
   .board__bar > .board-filter > * { flex: none; }
@@ -147,13 +147,13 @@
   .hr-anchor { scroll-margin-top: 5rem; }
 
   .board-table { inline-size: 100%; }
-  .board-table .num { min-inline-size: 0; text-align: center; font-variant-numeric: tabular-nums; }
+  .board-table .num { min-inline-size: 0; text-align: center; }
   .board-table td.num { font-weight: var(--weight-semibold); }
-  .board-table .board-table__n { inline-size: 3rem; text-align: center; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .board-table .board-table__n { inline-size: 3rem; min-inline-size: 0; text-align: center; color: var(--text-muted); }
   .board-table tbody th { font-weight: var(--weight-semibold); text-align: start; min-inline-size: 11rem; overflow-wrap: break-word; border-bottom: var(--border-w) solid var(--border); }
   .board-table > tbody > tr:last-child > th, .board-table > :last-child > tr:last-child > :is(td, th) { border-bottom: 0; }
   .board-table .dx-badge { white-space: nowrap; }
-  .board-table > tbody > tr:not(.sa-orgs__in):hover > :is(td, th) { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .board-table > tbody > tr:not(.sa-orgs__in):hover > :is(td, th) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
   .board-table tfoot :is(td, th) { border-bottom: 0; background: var(--surface-2); text-align: start; font-weight: var(--weight-semibold); }
   .board-table tfoot td.num { text-align: center; }
   /* A name that opens something: a text link inside the cell, not a round button. */
@@ -165,6 +165,21 @@
   .board-share progress::-webkit-progress-bar { background: var(--surface-3); }
   .board-share progress::-webkit-progress-value { border-radius: var(--radius-full); background: var(--success); }
   .board-share progress::-moz-progress-bar { background: var(--success); }
+
+  /* Tables in a panel: the first words stand under the panel's title, the last buttons at its edge; every row is as tall as
+     one with a button; two facts in a cell are two close lines, not two paragraphs. */
+  @container board (min-width: 52.01rem) {
+    .board table.data > * > tr > :first-child:not(.board-table__n) { padding-inline-start: var(--space-4); }
+    .board table.data > * > tr > :last-child { padding-inline-end: var(--space-4); }
+    .board table.data > tbody > tr > td { block-size: 3rem; }
+  }
+  .hr-recs > tbody > tr > td { block-size: 3rem; }
+  .board table.data td > :is(p, .dx-alert) { margin: var(--space-1) 0 0; }
+  .board table.data td.board-wide > span { display: block; }
+  .board table.data td > p.muted { font-size: var(--text-xs); line-height: var(--leading-xs); }
+
+  /* Two or three tabs are as wide as their words, not as the page. */
+  :is(.sa, .hr-page, .adm) .dx-tablist { inline-size: fit-content; max-inline-size: 100%; }
 
   /* A narrow panel (phones, tablets): one card per row, the name on top, the facts as label and value. */
   @container board (max-width: 52rem) {

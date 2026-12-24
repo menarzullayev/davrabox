@@ -346,7 +346,7 @@ function HomeBody(props: HomeScreenProps) {
   } else if (section === 'appearance') {
     page = <sectionPages.AppearancePage lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} settingsApi={props.settingsApi} />;
   } else if (section === 'profile' && props.profileApi) {
-    page = <sectionPages.ProfilePage lang={lang} api={props.profileApi} sid={props.sid} onSignedOutEverywhere={props.onSignedOutEverywhere ?? props.onSignOut} onAvatarChange={props.onAvatarChange} />;
+    page = <sectionPages.ProfilePage lang={lang} api={props.profileApi} sid={props.sid} userId={typeof props.profile?.sub === 'string' ? props.profile.sub : undefined} onSignedOutEverywhere={props.onSignedOutEverywhere ?? props.onSignOut} onAvatarChange={props.onAvatarChange} />;
   } else if (section === 'devices' && props.homeApi) {
     page = (
       <sectionPages.DevicesPage
@@ -476,6 +476,7 @@ function HomeBody(props: HomeScreenProps) {
       who={displayName(props.profile)}
       whoId={typeof props.profile?.sub === 'string' ? props.profile.sub : undefined}
       whoAvatar={props.avatarUrl ?? undefined}
+      whoEmail={typeof props.profile?.email === 'string' ? props.profile.email : undefined}
       onSignOut={props.onSignOut}
       onNew={() => void newMeeting()}
     >

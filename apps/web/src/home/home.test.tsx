@@ -473,6 +473,11 @@ describe('phone tab bar of the shell (every style; liquid-glass makes it a float
     await waitFor(() => expect(screen.getByTestId('assistant-open').getAttribute('aria-expanded')).toBe('true'));
     expect(screen.queryByTestId('more-sheet')).toBeNull();
   });
+  it('the header opens the assistant too: nothing floats over the page inside the app', async () => {
+    render(<HomeScreen {...props()} />);
+    fireEvent.click(screen.getByTestId('header-assistant'));
+    await waitFor(() => expect(screen.getByTestId('assistant-open').getAttribute('aria-expanded')).toBe('true'));
+  });
   it('keeps the shared test ids unique (the header settings button is still the only "settings")', () => {
     render(<HomeScreen {...props()} />);
     expect(screen.getAllByTestId('settings')).toHaveLength(1);
@@ -605,6 +610,15 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     // Sign out is in the account menu at the end of the header.
     fireEvent.click(screen.getByTestId('account-menu'));
     expect(screen.getAllByRole('menuitem', { name: /Sign out|Chiqish|Выйти/ })).toHaveLength(1);
+  });
+
+  it('the account menu says who is signed in (name and email), and arrows still reach only its items', () => {
+    render(<HomeScreen {...props({ lang: 'en', profile: { name: 'Alisher Narzullayev', email: 'alisher@example.test' } })} />);
+    fireEvent.click(screen.getByTestId('account-menu'));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('Alisher Narzullayev');
+    expect(menu.textContent).toContain('alisher@example.test');
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3);
   });
 
   it('sign out is immediate: no extra "are you sure" step (signing in again is cheap)', async () => {

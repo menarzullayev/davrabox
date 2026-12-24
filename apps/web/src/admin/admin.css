@@ -290,6 +290,7 @@
 .adm .ov-attention > .sub-title, .adm .ov-actions > .sub-title { margin: 0; }
 .adm .ov-actions { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
 .adm .ov-actions__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.adm .ov-link:hover { color: var(--accent-hover); }
 .adm .ov-link { color: var(--accent); font-weight: var(--weight-semibold); text-underline-offset: 0.2em; }
 
 /* Phones: tables that are not cards keep their actions in view; the column sticks to the right edge while the rest scrolls. */

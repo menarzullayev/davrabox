@@ -31,6 +31,8 @@ export interface MenuTriggerProps {
 export interface MenuProps {
   items: MenuItem[];
   align?: PopoverAlign;
+  /** What the menu is about, above its items (the account menu: picture, name, email). Not an item: arrows skip it. */
+  header?: ReactNode;
   /** Renders the trigger button; spread the given props on it. */
   trigger: (props: MenuTriggerProps) => ReactNode;
 }
@@ -46,7 +48,7 @@ export function nextEnabled(items: ReadonlyArray<{ disabled?: boolean }>, from: 
 }
 
 /** Action menu (WAI-ARIA menu button): arrows, Home/End, typeahead, Escape, Tab closes, focus returns to the trigger. */
-export function Menu({ items, align = 'start', trigger }: MenuProps) {
+export function Menu({ items, align = 'start', header, trigger }: MenuProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -131,6 +133,7 @@ export function Menu({ items, align = 'start', trigger }: MenuProps) {
         onKeyDown: onTriggerKey,
       })}
       <Popover open={open} anchorRef={triggerRef} onClose={close} align={align} role="menu" id={menuId} aria-labelledby={`${uid}-trigger`}>
+        {header ? <div className="dx-menu__head">{header}</div> : null}
         <div onKeyDown={onMenuKey}>
           {items.map((it, i) => (
             <Fragment key={it.id}>

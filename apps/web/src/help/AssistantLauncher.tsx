@@ -48,8 +48,8 @@ export function AssistantLauncher({ lang, page, token }: AssistantLauncherProps)
   const away = useAwayOnScrollDown(open);
   const close = useCallback(() => {
     setOpen(false);
-    // On phones with the tab bar the button is hidden (opened from "More"): the focus goes back to "More" instead.
-    requestAnimationFrame(() => (btnRef.current?.offsetParent ? btnRef.current : document.querySelector<HTMLElement>('[data-testid=tab-more]'))?.focus());
+    // Inside the app the button is hidden (opened from the header, on phones from "More"): the focus goes back there.
+    requestAnimationFrame(() => (btnRef.current?.offsetParent ? btnRef.current : [...document.querySelectorAll<HTMLElement>('[data-testid=header-assistant], [data-testid=tab-more]')].find((e) => e.offsetParent))?.focus());
   }, []);
   useEffect(() => {
     const onOpen = () => setOpen(true);

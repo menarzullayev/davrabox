@@ -18,6 +18,7 @@ export const hrEn: Record<HrKey, string> = {
   hrGroupSetup: 'Setup',
   hrArrived: 'Checked in',
   hrArrivedOf: '{n} / {m} employees',
+  hrStillExpected: '{n} more still expected',
   hrTabDashboard: 'Today overview',
   hrSections: 'Attendance sections',
   hrDismiss: 'Dismiss',
@@ -92,7 +93,6 @@ export const hrEn: Record<HrKey, string> = {
   hrAddPeople: 'Go to employees',
   hrNoDepartment: 'No department',
   hrNobody: 'Nobody.',
-  hrListNotArrived: 'Not arrived yet',
   hrDepartment: 'Department',
   hrCameAt: 'In: {t}',
   hrStartsAt: 'Starts: {t}',
@@ -155,4 +155,5 @@ export const hrEn: Record<HrKey, string> = {
   hrStepDepartmentsHint: 'Create the departments; the reports follow them.',
   hrStepPeople: 'Employees',
   hrStepPeopleHint: 'Add employees with a login, a password and a photo.',
+  hrStepPhotosHint: 'The employees are here, now add their photos: check-in compares the face with them.',
 };

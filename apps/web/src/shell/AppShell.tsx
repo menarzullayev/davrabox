@@ -3,6 +3,7 @@ import { t, type Key, type Lang } from '../i18n';
 import {
   Avatar,
   Button,
+  IconButton,
   IconChat,
   Dialog,
   IconBook,
@@ -53,6 +54,8 @@ export interface AppShellProps {
   whoId?: string;
   /** The person's picture (profile), else initials. */
   whoAvatar?: string;
+  /** Shown under the name in the account menu. */
+  whoEmail?: string;
   onSignOut: () => void;
   /** "New meeting" of the phone tab bar. */
   onNew: () => void;
@@ -149,9 +152,20 @@ export function AppShell(props: AppShellProps) {
             {platform && ownPanel ? null : <OrgSwitcherSlot lang={lang} />}
             <LanguageMenu lang={lang} onLang={props.onLang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
+            {/* The assistant sits in the bar: floating over the page it covered the last column's buttons (phones: in "More"). */}
+            {props.assistant ? <IconButton className="sh-ask" variant="ghost" label={t(lang, 'asOpen')} icon={<IconChat size={20} />} onClick={openAssistant} data-testid="header-assistant" /> : null}
             {/* The account: who is signed in, and everything that is about them, in one menu at the end of the row. */}
             <Menu
               align="end"
+              header={
+                <span className="hm-who">
+                  <Avatar name={props.who || '?'} id={props.whoId} size={40} src={props.whoAvatar} decorative />
+                  <span className="hm-who__text">
+                    <strong>{props.who}</strong>
+                    {props.whoEmail && props.whoEmail !== props.who ? <span>{props.whoEmail}</span> : null}
+                  </span>
+                </span>
+              }
               items={[
                 { id: 'profile', label: t(lang, 'shProfile'), icon: <IconUser size={16} />, testId: 'account-profile', onSelect: () => navigate(pathFor('profile')) },
                 { id: 'settings', label: t(lang, 'shSettings'), icon: <IconSettings size={16} />, testId: 'account-settings', onSelect: () => navigate(pathFor('settings')) },

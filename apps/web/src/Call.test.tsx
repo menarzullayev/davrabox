@@ -329,7 +329,7 @@ describe('Call with a fake room', () => {
     expect(document.querySelector('.chat-text')!.textContent).toBe('<b>hello</b>');
     act(() => void r.emit('dataReceived', encode({ t: 'chat', text: 'psst' }), a, undefined, 'chat-private'));
     expect(screen.getAllByTestId('chat-line')).toHaveLength(2);
-    expect(screen.getAllByTestId('chat-line')[1]!.textContent).toMatch(/private/);
+    expect(screen.getAllByTestId('chat-line')[1]!.textContent).toMatch(/private/i);
     // chat-toggle stays at zero while the chat is open
     expect(screen.getByTestId('chat-toggle').textContent).not.toMatch(/\(\d\)/);
   });

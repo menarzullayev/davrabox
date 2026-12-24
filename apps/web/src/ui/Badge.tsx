@@ -9,11 +9,15 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   children: ReactNode;
 }
 
+/** A status starts with a capital wherever it is shown; the same words may stand inside a sentence elsewhere. */
+const capital = (c: ReactNode): ReactNode =>
+  typeof c === 'string' ? c.charAt(0).toLocaleUpperCase() + c.slice(1) : Array.isArray(c) && c.every((x) => typeof x === 'string' || typeof x === 'number') ? capital(c.join('')) : c;
+
 export function Badge({ tone = 'neutral', dot, className, children, ...rest }: BadgeProps) {
   return (
     <span {...rest} className={`dx-badge${className ? ` ${className}` : ''}`} data-tone={tone}>
       {dot ? <span className="dx-badge__dot" aria-hidden="true" /> : null}
-      {children}
+      {capital(children)}
     </span>
   );
 }

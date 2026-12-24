@@ -46,6 +46,14 @@
   .hm-account.dx-btn { --btn-px: var(--space-1); min-width: 0; padding-inline-end: var(--space-2); border-radius: var(--radius-pill); color: var(--text); font-size: var(--text-sm); }
   .hm-account .dx-btn__label { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
   .hm-account svg { flex: none; color: var(--text-muted); }
+  .hm-account.dx-btn[aria-expanded='true'] { background: color-mix(in srgb, var(--text) 12%, transparent); }
+  .hm-account .dx-btn__label > svg { transition: transform var(--dur-1) var(--ease-standard); }
+  .hm-account[aria-expanded='true'] .dx-btn__label > svg { transform: rotate(180deg); }
+  /* The top of the account menu: who is signed in. */
+  .hm-who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+  .hm-who__text { display: grid; min-width: 0; font-size: var(--text-xs); line-height: var(--leading-xs); color: var(--text-muted); }
+  .hm-who__text > * { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hm-who__text > strong { color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); font-weight: var(--weight-semibold); }
   .hm-account__name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 959px) { .hm-account.dx-btn { padding-inline-end: var(--space-1); } .hm-account :is(.hm-account__name, svg) { display: none; } }
 

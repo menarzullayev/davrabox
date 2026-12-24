@@ -7,7 +7,7 @@
 @layer dx {
   /* The signed-in screens use the whole window (owner decision 2026-12-23): the panel stands at the left edge, the page takes the
      rest. The limit only matters on screens wider than 2560px. */
-  .sh { --sh-panel-w: 13.5rem; }
+  .sh { --sh-panel-w: 13.5rem; --sh-top: var(--space-5); --sh-header: 3.5rem; }
   .hm-page.sh { --hm-max: 160rem; --hm-gutter: clamp(1rem, 1.5vw, 1.5rem); }
   .sh-brand { display: inline-flex; align-items: center; border-radius: var(--radius-md); color: inherit; text-decoration: none; }
   .sh-brand:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
@@ -29,7 +29,7 @@
   .sh-content { min-width: 0; }
   /* Whose HR and administration this is: the platform administrator's picker above the page; the name under the panel's title. */
   /* Where the platform administrator is: the table of organisations, then the one that is open. */
-  .sh-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-6) 0 calc(-1 * var(--space-4)); color: var(--text-muted); font-size: var(--text-sm); }
+  .sh-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--sh-top) 0 calc(-1 * var(--space-3)); color: var(--text-muted); font-size: var(--text-sm); }
   .sh-path > a { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 1.75rem; color: var(--accent); text-decoration: none; }
   .sh-path > a:hover { text-decoration: underline; }
   .sh-path > .sh-orgname { margin: 0; color: var(--text); font-weight: var(--weight-semibold); }
@@ -46,16 +46,16 @@
 
   .sh-panel {
     position: sticky;
-    top: calc(4rem + var(--space-4));
+    top: calc(var(--sh-header) + var(--sh-top)); /* where it stands before scrolling, so it does not move */
     align-self: start;
     display: grid;
     gap: var(--space-2);
-    margin-top: var(--space-8);
+    margin-top: var(--sh-top);
     padding: var(--space-2);
     border: var(--border-w) solid var(--border);
     border-radius: var(--radius-xl);
     background: var(--surface-1);
-    max-height: calc(100dvh - 6rem);
+    max-height: calc(100dvh - var(--sh-header) - 2 * var(--sh-top));
     overflow: hidden auto; /* rows clip at the edge; glass rims and shadows must not add a sideways scrollbar */
   }
   .sh-list, .sh-more { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
@@ -76,7 +76,7 @@
     text-decoration: none;
     transition: background-color var(--dur-1) var(--ease-standard), color var(--dur-1) var(--ease-standard);
   }
-  .sh-link:hover { background: var(--surface-2); color: var(--text); }
+  .sh-link:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
   .sh-link:is([aria-current='page'], [aria-current='true']) { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
   .sh-link:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   .sh-link > svg { flex: none; }
@@ -106,7 +106,8 @@
   @media (max-width: 639px) { .adm-picker { display: block; margin-bottom: var(--space-4); } }
   .sh-admin-slot .adm-nav .dx-btn__label { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   .sh-admin-slot .adm-nav .dx-btn__label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .sh .adm--embedded { min-height: 0; padding: var(--space-8) 0 var(--space-10); }
+  .sh .adm--embedded { min-height: 0; padding: var(--sh-top) 0 var(--space-10); }
+  @media (min-width: 640px) { .sh :is(.hm-main, .hm-main--home, .sa) { padding-top: var(--sh-top); } }
   .sh .adm--embedded .adm-content { min-width: 0; }
 
   /* Mid widths: an icon rail, the names become tooltips (title) and stay for screen readers. */
@@ -122,6 +123,7 @@
 
   /* Phones: no panel (the tab bar takes over; the admin console picks its section from .adm-picker). */
   .hm-tabbar { display: none; }
+  @media (max-width: 639px) { .sh-ask.dx-btn { display: none; } }
   @media (max-width: 639px) {
     .sh-body { display: block; width: auto; margin: 0; }
     .sh .hm-main { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
@@ -179,6 +181,7 @@
   .lb-tabs { display: flex; gap: var(--space-1); max-width: 100%; overflow-x: auto; padding: var(--space-1); border-radius: 0.875rem; background: var(--surface-3); justify-self: start; scrollbar-width: none; }
   .lb-tab { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: 2.5rem; padding: 0 var(--space-4); border-radius: 0.6875rem; color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); text-decoration: none; transition: background-color var(--dur-1) var(--ease-standard), color var(--dur-1) var(--ease-standard); }
   .lb-tab:hover { color: var(--text); }
+  .lb-tab:hover:not([aria-current='page']) { background: color-mix(in srgb, var(--text) 8%, transparent); }
   .lb-tab[aria-current='page'] { background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-1); }
   .lb-tab:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   /* Phones: the tabs share the row equally and drop their icons, so all of them (Settings has four) are visible at once. */
@@ -222,7 +225,7 @@
   .pg-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
   .pg-item__main { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 14rem; }
   .pg-item__title { margin: 0; color: var(--text); font-size: var(--text-base); line-height: var(--leading-base); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
-  .pg-item__meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
+  .pg-item__meta { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .pg-item__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .pg-empty { margin: 0; padding: var(--space-6) 0; color: var(--text-muted); text-align: center; }
 }

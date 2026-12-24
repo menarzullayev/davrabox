@@ -130,7 +130,8 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
 
 function placeText(r: CheckinRecord, lang: Lang): string {
   const place = r.outsideZone ? t(lang, 'chkRemoteTag') : (r.zone ?? '–');
-  return r.kiosk ? `${place}, ${t(lang, 'hrRecKiosk')}` : place;
+  const text = r.kiosk ? `${place}, ${t(lang, 'hrRecKiosk')}` : place;
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
 }
 
 /** Fetched only when opened (each view of a face is written to the audit log), with the Authorization header an <img> cannot send. */

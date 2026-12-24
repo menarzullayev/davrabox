@@ -18,6 +18,7 @@ export const hrRu: Record<HrKey, string> = {
   hrGroupSetup: 'Настройка',
   hrArrived: 'Отметились',
   hrArrivedOf: '{n} / {m} сотрудников',
+  hrStillExpected: 'Ещё ожидаются: {n}',
   hrTabDashboard: 'Сегодня',
   hrSections: 'Разделы посещаемости',
   hrDismiss: 'Закрыть',
@@ -92,7 +93,6 @@ export const hrRu: Record<HrKey, string> = {
   hrAddPeople: 'К сотрудникам',
   hrNoDepartment: 'Без отдела',
   hrNobody: 'Никого.',
-  hrListNotArrived: 'Ещё не пришли',
   hrDepartment: 'Отдел',
   hrCameAt: 'Приход: {t}',
   hrStartsAt: 'Начало: {t}',
@@ -155,4 +155,5 @@ export const hrRu: Record<HrKey, string> = {
   hrStepDepartmentsHint: 'Создайте отделы, отчёты строятся по ним.',
   hrStepPeople: 'Сотрудники',
   hrStepPeopleHint: 'Добавьте сотрудников с логином, паролем и фото.',
+  hrStepPhotosHint: 'Сотрудники есть, теперь загрузите их фото: при отметке лицо сравнивается с ними.',
 };

@@ -28,8 +28,9 @@
 
   /* Signed-in app: the same round icon button. The labelled pill (about 170px wide) sat on the bottom of the side column
      of the home page (owner screenshot 2026-12-22, 2000px); the label stays the accessible name and the tooltip. */
-  body:has(.sh) .as-launch .as-launch__label { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  body:has(.sh) .as-launch { width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem; padding: 0; justify-content: center; }
+  /* Signed in, the assistant opens from the header (phones: from More), so nothing floats over the tables. */
+  body:has(.sh) .as-launch { display: none; }
+  @media (min-width: 640px) { .sh ~ .as-panel { inset-block: 4rem auto; } }
 
   /* Landing page: always the round icon button; the labelled pill covered the text of the tiles at the bottom-right. */
   .ln-page .as-launch .as-launch__label { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -98,6 +99,5 @@
 
 /* Signed-in shell on phones: the launcher and its panel ride above the bottom tab bar (every style). */
 @media (max-width: 639px) {
-  .sh ~ .as-launch { inset-block-end: calc(env(safe-area-inset-bottom, 0rem) + 5.25rem); }
   .sh ~ .as-panel { inset-block-end: calc(env(safe-area-inset-bottom, 0rem) + 9.25rem); }
 }

@@ -24,7 +24,7 @@ describe('check-in log', () => {
   it('lists the time, verdict and place of each check-in and opens a photo only when asked', async () => {
     const c = show();
     const rows = await screen.findAllByTestId('hr-rec');
-    expect(rows[0]!.textContent).toMatch(/09:05.*Ali.*late.*Main office/);
+    expect(rows[0]!.textContent).toMatch(/09:05.*Ali.*late.*Main office/i);
     expect(rows[1]!.textContent).toMatch(/on the office tablet/);
     expect(screen.getAllByTestId('hr-rec-photo')).toHaveLength(1); // the record without a photo has no button
     expect(c.recordPhoto).not.toHaveBeenCalled();

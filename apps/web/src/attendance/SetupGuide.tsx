@@ -22,7 +22,7 @@ export function SetupGuide({ lang, client: injected }: { lang: Lang; client?: Ad
           { id: 'hours', label: 'hrStepHours', hint: 'hrStepHoursHint', path: ['settings', 'schedules'], done: s.defaultScheduleId !== null },
           { id: 'zones', label: 'hrStepZones', hint: 'hrStepZonesHint', path: ['settings', 'zones'], done: z.items.length > 0 },
           { id: 'departments', label: 'hrStepDepartments', hint: 'hrStepDepartmentsHint', path: ['departments'], done: d.length > 0 },
-          { id: 'people', label: 'hrStepPeople', hint: 'hrStepPeopleHint', path: ['people'], done: e.items.some((x) => x.photoCount > 0) },
+          { id: 'people', label: 'hrStepPeople', hint: e.items.length > 0 ? 'hrStepPhotosHint' : 'hrStepPeopleHint', path: ['people'], done: e.items.some((x) => x.photoCount > 0) },
         ]);
       },
       () => undefined, // only a hint: the page works without it
