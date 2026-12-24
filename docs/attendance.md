@@ -59,7 +59,8 @@ without a plan counts as a day at work with no hours. Codes: P present, L late, 
 
 **Reports**
 - Today dashboard: who is in, late, absent.
-- Monthly timesheet in Excel and CSV (phase 1).
+- Monthly timesheet in Excel and PDF (phase 1). The grid and the files show signs: ✓ came, K late, ✕ absent, T approved absence (L/E in
+  English, О/У in Russian), a grey cell for a day off. The API's JSON and CSV keep the codes P, L, A, - and the absence type's three letters.
 - PDF reports (phase 2).
 
 ## Shifts (phase 3, wave 1: backend)

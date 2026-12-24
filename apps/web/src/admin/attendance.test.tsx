@@ -127,8 +127,26 @@ describe('Attendance admin section', () => {
     expect('addAccountless' in a).toBe(false);
   });
 
+  it('the list is read-only; the edit window sends only what changed, on Save', async () => {
+    const updateEmployee = vi.fn(async () => emp());
+    setup({ updateEmployee });
+    const row = await screen.findByTestId('att-employee');
+    expect(within(row).queryByRole('combobox')).toBeNull();
+    expect(within(row).queryByRole('checkbox')).toBeNull();
+    fireEvent.click(within(row).getByTestId('att-emp-edit'));
+    const save = (await screen.findByTestId('att-emp-save')) as HTMLButtonElement;
+    expect(save.disabled).toBe(true); // nothing changed yet
+    const was = (screen.getByTestId('att-emp-remote') as HTMLInputElement).checked;
+    fireEvent.click(screen.getByTestId('att-emp-remote'));
+    expect(updateEmployee).not.toHaveBeenCalled();
+    fireEvent.submit(screen.getByTestId('att-emp-form'));
+    await waitFor(() => expect(updateEmployee).toHaveBeenCalledWith(emp().id, { remoteAllowed: !was }));
+    await waitFor(() => expect(screen.queryByTestId('att-emp-form')).toBeNull());
+  });
+
   it('will not upload a photo before the consent box is ticked, then sends the consent version', async () => {
     const a = setup();
+    fireEvent.click(await screen.findByTestId('row-more'));
     fireEvent.click(await screen.findByTestId('att-photos-open'));
     const btn = (await screen.findByTestId('att-upload')) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
@@ -143,6 +161,7 @@ describe('Attendance admin section', () => {
 
   it('shows the face service refusal reason', async () => {
     setup({ uploadPhoto: vi.fn(async () => { throw new ApiError(422, 'photo refused: no_face', undefined, { reason: 'no_face' }); }) });
+    fireEvent.click(await screen.findByTestId('row-more'));
     fireEvent.click(await screen.findByTestId('att-photos-open'));
     Object.defineProperty(screen.getByTestId('att-file'), 'files', { value: [new File(['x'], 'a.jpg')], configurable: true });
     fireEvent.click(await screen.findByTestId('att-consent'));

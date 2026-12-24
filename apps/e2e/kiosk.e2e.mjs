@@ -117,7 +117,8 @@ try {
   await row.waitFor({ timeout: 10000 });
   check('the admin adds the member as an employee', true);
 
-  await row.getByTestId('att-photos-open').click();
+  await row.getByTestId('row-more').click();
+  await admin.page.getByTestId('att-photos-open').click();
   const dlg = admin.page.locator('dialog[open]');
   await dlg.waitFor({ timeout: 5000 });
   check('the upload stays disabled until consent is ticked', await admin.page.getByTestId('att-upload').isDisabled());

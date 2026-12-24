@@ -300,6 +300,7 @@ describe('language of the file (lang=uz|en|ru)', () => {
     expect(sheet.days).toHaveLength(31);
     const e1 = sheet.rows.find((x: { employee: string }) => x.employee === 'Test, Alisher');
     expect(e1.cells.slice(0, 6)).toEqual(['-', 'P', 'L', 'P', 'A', 'SIC']);
+    expect(e1.leaves).toEqual({ 6: 'Sick leave' });
     expect(e1.absentDays).toBe(18);
     expect(sheet.departments).toEqual(expect.arrayContaining([{ id: deptId, name: `Sales-${sfx}` }]));
     const dept = JSON.parse((await get(`?month=${MONTH}&format=json&departmentId=${deptId}`, adminA.token)).text);
@@ -332,9 +333,9 @@ describe('XLSX', () => {
       return found;
     };
     const r1 = find('Test, Alisher');
-    expect(ws.getCell(r1, 3 + 1).value).toBe('P'); // day 2
+    expect(ws.getCell(r1, 3 + 1).value).toBe('✓'); // day 2
     expect(ws.getCell(r1, 3 + 2).value).toBe('L'); // day 3
-    expect(ws.getCell(r1, 3 + 5).value).toBe('SIC'); // day 6
+    expect(ws.getCell(r1, 3 + 5).value).toBe('E'); // day 6
     expect(ws.getCell(r1, 34).value).toBe(3);
     expect(ws.getCell(r1, 35).value).toBe(10);
     expect(ws.getCell(r1, 36).value).toBe(18);
@@ -404,7 +405,7 @@ function pdfTexts(pdf: Buffer): { pages: number; texts: string[] } {
 }
 
 describe('PDF', () => {
-  it('is an A4 landscape PDF with the same codes as the CSV, a department header and no-store caching', async () => {
+  it('is an A4 landscape PDF with signs for the day codes, a department header and no-store caching', async () => {
     const r = await get(`?month=${MONTH}&format=pdf&departmentId=${deptId}`, adminA.token);
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toBe('application/pdf');
@@ -421,8 +422,10 @@ describe('PDF', () => {
     // The same numbers as the CSV row: 24 work hours, 176 planned hours.
     expect(all).toContain('24');
     expect(all).toContain('176');
-    // Day codes: P (2 March), L (3 March), SIC (6 March, approved sick leave).
-    expect(all).toContain('SIC');
+    // Signs instead of codes: a tick (2 March), a cross (5 March), and no three-letter code for the sick leave of 6 March.
+    expect(all).toContain('✓');
+    expect(all).toContain('✕');
+    expect(all).not.toContain('SIC');
     expect(all).toContain('Page 1 of 1');
     expect(all).toContain('Planned');
     expect(all).toContain('Holiday');

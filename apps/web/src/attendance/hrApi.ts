@@ -236,6 +236,8 @@ export interface TimesheetRow {
   department: string;
   /** One code per day: P, L, A, a 3-letter absence type, or "-" (day off or not scheduled). */
   cells: string[];
+  /** The full name of the absence type by day of the month, for the days of an approved absence. */
+  leaves?: Record<number, string>;
   workedDays: number;
   /** Scheduled hours of the days the person came. */
   workedHours: number;

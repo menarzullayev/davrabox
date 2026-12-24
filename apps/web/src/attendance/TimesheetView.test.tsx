@@ -15,7 +15,7 @@ const grid = (departmentId?: string): TimesheetGrid => ({
   generatedAt: '2026-12-22T00:00:00Z',
   days: [1, 2, 3, 4],
   rows: [
-    { employee: 'Dilnoza', department: 'Sales', cells: ['P', 'L', 'A', 'SIC'], workedDays: 2, workedHours: 16, lateMinutes: 20, absentDays: 1, plannedHours: 32, nightHours: 0, holidayHours: 0, leaveDays: 1 },
+    { employee: 'Dilnoza', department: 'Sales', cells: ['P', 'L', 'A', 'SIC'], leaves: { 4: 'Sick leave' }, workedDays: 2, workedHours: 16, lateMinutes: 20, absentDays: 1, plannedHours: 32, nightHours: 0, holidayHours: 0, leaveDays: 1 },
     ...(departmentId ? [] : [{ employee: 'Bobur', department: 'IT', cells: ['-', 'P', 'L', 'P'], workedDays: 3, workedHours: 24, lateMinutes: 5, absentDays: 0, plannedHours: 24, nightHours: 0, holidayHours: 0, leaveDays: 0 }]),
   ],
   departments: [{ id: 'd1', name: 'Sales' }, { id: 'd2', name: 'IT' }],
@@ -39,10 +39,12 @@ describe('TimesheetView (HR month grid)', () => {
     const rows = screen.getAllByTestId('ts-row');
     expect(rows).toHaveLength(2);
     const cells = within(rows[0]!).getAllByRole('cell').map((x) => x.textContent);
-    expect(cells).toEqual(['P', 'L', 'A', 'SIC', '2', '20', '1', '1', '16']);
+    expect(cells).toEqual(['present', 'L', 'absent', 'E', '2', '20', '1', '1', '16']);
     expect(within(rows[0]!).getAllByRole('cell')[2]!.className).toBe('ts-day ts-A');
     expect(within(rows[0]!).getAllByRole('cell')[3]!.className).toBe('ts-day ts-leave');
-    expect(within(screen.getByRole('list')).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['P present', 'L late', 'A absent', 'ABC approved absence', '- day off']);
+    expect(within(screen.getByRole('list')).getAllByRole('listitem').map((x) => x.textContent)).toEqual([' present', 'L late', ' absent', 'E approved absence', '\u00a0 day off']);
+    fireEvent.click(within(rows[0]!).getByRole('button', { name: 'E: Sick leave' }));
+    expect(screen.getByTestId('ts-note').textContent).toMatch(/^Dilnoza, .*: Sick leave$/);
     expect(c.timesheet).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), undefined);
   });
 

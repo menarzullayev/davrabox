@@ -1,15 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { saveBlob } from '../admin/download';
-import { t, type Lang } from '../i18n';
-import { ActionBar, Alert, Button, DateTimePicker, EmptyState, IconDownload, Select } from '../ui';
+import { t, type Key, type Lang } from '../i18n';
+import { ActionBar, Alert, Button, DateTimePicker, EmptyState, IconCheck, IconDownload, IconX, Select } from '../ui';
+import { dateText } from '../ui/dates';
 import type { HrClient, TimesheetFile, TimesheetRow } from './hrApi';
 import { fill, Loading, thisMonth, useLoad } from './HrViews';
 import './attendance.css';
+import './timesheet.css';
 
 const CODE_CLASS: Record<string, string> = { '': '', P: 'ts-P', L: 'ts-L', A: 'ts-A', '-': 'ts-off' };
 const codeClass = (c: string) => CODE_CLASS[c] ?? 'ts-leave';
-/** What the letters mean, in the colours of the grid, above it. 'ABC' stands for the three-letter code of an absence type. */
-const LEGEND = [['P', 'tsCodeP'], ['L', 'tsCodeL'], ['A', 'tsCodeA'], ['ABC', 'tsCodeLeave'], ['-', 'tsCodeOff']] as const;
+/** The signs of the grid, the same as in the files (owner's choice from mockups, 2026-12-24): the API's codes stay as they are. */
+const SIGN: Record<Lang, { late: string; leave: string }> = { uz: { late: 'K', leave: 'T' }, en: { late: 'L', leave: 'E' }, ru: { late: 'О', leave: 'У' } };
+/** A tick and a cross are drawn (their meaning is read out), the other signs are letters. */
+function Sign({ c, lang, bare }: { c: string; lang: Lang; /** The meaning stands beside it already. */ bare?: boolean }) {
+  if (c === '' || c === '-') return null;
+  if (c !== 'P' && c !== 'A') return <>{SIGN[lang][c === 'L' ? 'late' : 'leave']}</>;
+  const Icon = c === 'P' ? IconCheck : IconX;
+  return (
+    <>
+      <Icon size={14} />
+      {bare ? null : <span className="dx-sr-only">{t(lang, MEANING[c]!)}</span>}
+    </>
+  );
+}
+const MEANING: Record<string, Key> = { P: 'tsCodeP', L: 'tsCodeL', A: 'tsCodeA', '-': 'tsCodeOff' };
+/** What the signs mean, in the colours of the grid, above it. 'ABC' stands for the code of any absence type. */
+const LEGEND = ['P', 'L', 'A', 'ABC', '-'] as const;
 /** Saturday or Sunday of day `d` of `month` ("2026-12"): the grid shades those columns so the weeks read at a glance. */
 export function isWeekend(month: string, d: number): boolean {
   const [y, m] = month.split('-').map(Number);
@@ -28,6 +45,9 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
   const [err, setErr] = useState(false);
   const g = useLoad(() => client.timesheet(month, dept || undefined), [client, month, dept]);
   const sheet = g.data;
+  /** The absence the admin asked about: whose, which day, what kind. */
+  const [note, setNote] = useState('');
+  useEffect(() => setNote(''), [month, dept]);
 
   const download = async () => {
     setBusy(true);
@@ -67,12 +87,13 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
       {sheet && sheet.rows.length > 0 && (
         <>
           <ul className="ts-legend" aria-label={t(lang, 'tsLegendTitle')}>
-            {LEGEND.map(([code, k]) => (
-              <li key={k}>
-                <b className={codeClass(code)}>{code}</b> {t(lang, k)}
+            {LEGEND.map((code) => (
+              <li key={code}>
+                <b className={codeClass(code)}>{code === '-' ? '\u00a0' : <Sign c={code} lang={lang} bare />}</b> {t(lang, MEANING[code] ?? 'tsCodeLeave')}
               </li>
             ))}
           </ul>
+          <p className="ts-note" role="status" data-testid="ts-note">{note}</p>
           <div className="hr-scroll ts-scroll" role="region" aria-label={fill(t(lang, 'tsCaption'), { month: sheet.month })} tabIndex={0}>
             <table className="ts-grid" data-testid="ts-grid">
               <caption className="dx-sr-only">{fill(t(lang, 'tsCaption'), { month: sheet.month })}</caption>
@@ -91,7 +112,7 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
               </thead>
               <tbody>
                 {sheet.rows.map((r, i) => (
-                  <GridRow key={`${r.employee}-${i}`} r={r} />
+                  <GridRow key={`${r.employee}-${i}`} r={r} month={sheet.month} lang={lang} onNote={setNote} />
                 ))}
               </tbody>
             </table>
@@ -102,16 +123,27 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
   );
 }
 
-function GridRow({ r }: { r: TimesheetRow }) {
+function GridRow({ r, month, lang, onNote }: { r: TimesheetRow; month: string; lang: Lang; onNote: (s: string) => void }) {
   return (
     <tr data-testid="ts-row">
       <th scope="row">
         <span className="ts-name">{r.employee}</span>
         {r.department ? <span className="ts-dept"><span className="dx-sr-only">, </span>{r.department}</span> : null}
       </th>
-      {r.cells.map((c, i) => (
-        <td key={i} className={`ts-day ${codeClass(c) ?? ''}`}>{c}</td>
-      ))}
+      {r.cells.map((c, i) => {
+        const leave = codeClass(c) === 'ts-leave';
+        const kind = leave ? (r.leaves?.[i + 1] ?? t(lang, 'tsCodeLeave')) : MEANING[c] ? t(lang, MEANING[c]) : undefined;
+        const [y, m] = month.split('-').map(Number);
+        return (
+          <td key={i} className={`ts-day ${codeClass(c)}`} title={kind}>
+            {leave ? (
+              <Button variant="ghost" aria-label={`${SIGN[lang].leave}: ${kind}`} onClick={() => onNote(`${r.employee}, ${dateText(lang, new Date(y!, m! - 1, i + 1))}: ${kind}`)}><Sign c={c} lang={lang} /></Button>
+            ) : (
+              <Sign c={c} lang={lang} />
+            )}
+          </td>
+        );
+      })}
       <td>{r.workedDays}</td>
       <td>{r.lateMinutes}</td>
       <td>{r.absentDays}</td>

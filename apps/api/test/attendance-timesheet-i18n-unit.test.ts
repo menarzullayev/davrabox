@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { employedOn } from '../src/attendance/schedule.js';
-import { dayCell, parseTimesheetQuery, TIMESHEET_LABELS, TIMESHEET_LANGS, toCsv, toXlsx, type Timesheet } from '../src/attendance/timesheet.service.js';
+import { dayCell, daySign, parseTimesheetQuery, TIMESHEET_LABELS, TIMESHEET_LANGS, toCsv, toXlsx, type Timesheet } from '../src/attendance/timesheet.service.js';
 
 // Unit (no database): the export files speak the requester's language; the data and the day codes do not change.
 const sheet: Timesheet = {
@@ -10,7 +10,7 @@ const sheet: Timesheet = {
   month: '2026-03',
   generatedAt: '2026-04-01T00:00:00.000Z',
   days: [1, 2],
-  rows: [{ employee: 'Ali', department: 'Sotuv', cells: ['P', 'A'], workedDays: 1, lateMinutes: 0, absentDays: 1, workedHours: 8, plannedHours: 16, nightHours: 0, holidayHours: 0, leaveDays: 0 }],
+  rows: [{ employee: 'Ali', department: 'Sotuv', cells: ['P', 'A'], leaves: {}, workedDays: 1, lateMinutes: 0, absentDays: 1, workedHours: 8, plannedHours: 16, nightHours: 0, holidayHours: 0, leaveDays: 0 }],
   departments: [],
 };
 
@@ -44,6 +44,20 @@ describe('timesheet labels', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await toXlsx(sheet, 'uz')) as unknown as ArrayBuffer);
     expect(wb.worksheets[0]!.name).toBe('Tabel');
+  });
+
+  it('the Excel file has signs instead of codes, the colours, and the kind of absence as a note', async () => {
+    const month: Timesheet = { ...sheet, days: [1, 2, 3, 4, 5, 6], rows: [{ ...sheet.rows[0]!, cells: ['P', 'L', 'A', 'MEH', '-', ''], leaves: { 4: 'Mehnat ta’tili' } }] };
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await toXlsx(month, 'uz')) as unknown as ArrayBuffer);
+    const row = wb.worksheets[0]!.getRow(6);
+    expect([3, 4, 5, 6, 7, 8].map((c) => row.getCell(c).value)).toEqual(['✓', 'K', '✕', 'T', null, null]);
+    expect(JSON.stringify(row.getCell(6).note)).toContain('Mehnat ta’tili');
+    const filled = (c: number) => (row.getCell(c).fill as { pattern?: string } | undefined)?.pattern === 'solid';
+    expect([3, 4, 5, 6, 7, 8].map(filled)).toEqual([false, true, true, true, true, false]); // a day off is grey, a day to come is empty
+    expect(row.getCell(9).value).toBe(1); // the totals stay where they were
+    expect(daySign('L', 'ru')).toBe('О');
+    expect(daySign('MEH', 'en')).toBe('E');
   });
 });
 

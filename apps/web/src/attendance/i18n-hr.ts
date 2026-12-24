@@ -120,7 +120,7 @@ export const hrUz = {
   tsColLate: 'Kech., daq',
   tsColAbsent: 'Kelm.',
   tsColLeave: 'Sababli',
-  tsLegendTitle: 'Harflar ma’nosi',
+  tsLegendTitle: 'Belgilar ma’nosi',
   tsCodeP: 'keldi',
   tsCodeL: 'kechikdi',
   tsCodeA: 'kelmadi',
