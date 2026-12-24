@@ -48,15 +48,18 @@
 		respond 404
 	}
 
-	# The identity provider's admin console, admin API, master realm and its metrics must never be public.
-	@kc_private path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/* /auth/metrics /auth/metrics/* /auth/health /auth/health/*
-	handle @kc_private {
-		respond 404
-	}
-
+	# The identity provider: only the product realm and its static files are public. Everything else (admin console, admin API,
+	# master realm, metrics, health) answers 404. An allow list, and no unusual characters in the path: the identity provider may
+	# read ";", "..", "\", "//" or a doubly encoded "%" differently from this proxy.
 	handle /auth/* {
-		reverse_proxy keycloak:8080 {
-			header_up X-Forwarded-Proto https
+		@kc_odd vars_regexp {http.request.orig_uri.path} `;|\.\.|\\|//|%`
+		@kc_public path /auth/realms/davrabox /auth/realms/davrabox/* /auth/resources/*
+		route {
+			respond @kc_odd 404
+			reverse_proxy @kc_public keycloak:8080 {
+				header_up X-Forwarded-Proto https
+			}
+			respond 404
 		}
 	}
 

@@ -33,6 +33,7 @@
 //   KEYCLOAK_URL (default http://127.0.0.1:8180/auth), KEYCLOAK_REALM (default davrabox), KEYCLOAK_ADMIN_PASSWORD (required)
 //   KC_SMTP_HOST, KC_SMTP_PORT (587), KC_SMTP_USER, KC_SMTP_PASSWORD, KC_SMTP_FROM, KC_SMTP_FROM_NAME (SamMeet),
 //   KC_SMTP_STARTTLS (true unless port 465 or 1025), KC_SMTP_SSL (true for port 465), KC_SMTP_REPLY_TO (optional)
+//   KC_RESET_PASSWORD (false = "Forgot password?" stays off even with a mail server)
 //   IDP_GOOGLE_CLIENT_ID, IDP_GOOGLE_CLIENT_SECRET, IDP_MICROSOFT_CLIENT_ID, IDP_MICROSOFT_CLIENT_SECRET
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -40,7 +41,7 @@ import { pathToFileURL } from 'node:url';
 export const MASK = '**********'; // what Keycloak returns instead of a stored secret
 
 /** The variables this script reads; nothing else is taken from an env file. */
-export const KEYS = ['KEYCLOAK_URL', 'KEYCLOAK_REALM', 'KEYCLOAK_ADMIN_PASSWORD', 'KC_SMTP_HOST', 'KC_SMTP_PORT', 'KC_SMTP_USER', 'KC_SMTP_PASSWORD', 'KC_SMTP_FROM', 'KC_SMTP_FROM_NAME', 'KC_SMTP_STARTTLS', 'KC_SMTP_SSL', 'KC_SMTP_REPLY_TO', 'IDP_GOOGLE_CLIENT_ID', 'IDP_GOOGLE_CLIENT_SECRET', 'IDP_MICROSOFT_CLIENT_ID', 'IDP_MICROSOFT_CLIENT_SECRET'];
+export const KEYS = ['KEYCLOAK_URL', 'KEYCLOAK_REALM', 'KEYCLOAK_ADMIN_PASSWORD', 'KC_SMTP_HOST', 'KC_SMTP_PORT', 'KC_SMTP_USER', 'KC_SMTP_PASSWORD', 'KC_SMTP_FROM', 'KC_SMTP_FROM_NAME', 'KC_SMTP_STARTTLS', 'KC_SMTP_SSL', 'KC_SMTP_REPLY_TO', 'KC_RESET_PASSWORD', 'IDP_GOOGLE_CLIENT_ID', 'IDP_GOOGLE_CLIENT_SECRET', 'IDP_MICROSOFT_CLIENT_ID', 'IDP_MICROSOFT_CLIENT_SECRET'];
 
 /**
  * Parses a docker-compose style .env (the production one was saved with CRLF line ends): KEY=VALUE, optional quotes, a
@@ -64,10 +65,10 @@ export function parseEnvFile(text) {
 /**
  * Realm attributes this script owns, given the environment and the mail server the realm already has. Pure (unit-tested in
  * keycloak-onboarding.test.mjs). "Forgot password?" is switched on only when mail can actually leave (a link that cannot
- * send anything would only frustrate people).
+ * send anything would only frustrate people). KC_RESET_PASSWORD=false keeps it off whatever the mail settings are.
  */
 export function desiredRealm(env, currentSmtpHost = '') {
-  const r = { resetPasswordAllowed: Boolean(env.KC_SMTP_HOST || currentSmtpHost), verifyEmail: false, emailTheme: 'davrabox' };
+  const r = { resetPasswordAllowed: env.KC_RESET_PASSWORD !== 'false' && Boolean(env.KC_SMTP_HOST || currentSmtpHost), verifyEmail: false, emailTheme: 'davrabox' };
   if (env.KC_SMTP_HOST) {
     const port = String(env.KC_SMTP_PORT || '587');
     const smtp = {

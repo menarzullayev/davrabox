@@ -104,3 +104,20 @@ describe('production Caddyfile: http:// goes to https', () => {
     expect(site).toContain('redir @plain_cf https://{$PUBLIC_HOST}{uri} 308');
   });
 });
+
+describe('production Caddyfile: the identity provider', () => {
+  const caddy = readFileSync(new URL('../../deploy/prod/Caddyfile', import.meta.url), 'utf8');
+  const start = caddy.indexOf('handle /auth/* {');
+  const block = caddy.slice(start, caddy.indexOf('# LiveKit signalling', start));
+  it('publishes the product realm and static files only, everything else is 404', () => {
+    expect(start).toBeGreaterThan(0);
+    expect(block).toMatch(/@kc_public path \/auth\/realms\/davrabox \/auth\/realms\/davrabox\/\* \/auth\/resources\/\*\s/);
+    expect(block).toMatch(/route \{\s+respond @kc_odd 404\s+reverse_proxy @kc_public keycloak:8080 \{[^}]+\}\s+respond 404\s+\}/);
+    expect(caddy.match(/keycloak:8080/g)).toHaveLength(1);
+  });
+  it('refuses paths the proxy and the identity provider may read differently', () => {
+    const odd = new RegExp(block.match(/@kc_odd vars_regexp \{http\.request\.orig_uri\.path\} `([^`]+)`/)[1]);
+    for (const p of ['/auth/realms/x;y=1/a', '/auth/realms/davrabox/../x', '/auth/realms/davrabox\\x', '/auth//realms/x', '/auth/realms/%2e']) expect(odd.test(p)).toBe(true);
+    for (const p of ['/auth/realms/davrabox/protocol/openid-connect/auth', '/auth/realms/davrabox/broker/google/endpoint', '/auth/resources/a1b2c/login/davrabox/css/login.css']) expect(odd.test(p)).toBe(false);
+  });
+});

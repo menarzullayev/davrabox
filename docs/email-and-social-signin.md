@@ -112,6 +112,8 @@ Google / Microsoft buttons on `/app/signup` once the apps exist.
 
 - Emails: remove `KC_SMTP_*` from `.env` does NOT remove the realm setting; to stop sending, clear the SMTP host in the
   Keycloak admin console (Realm settings, Email) or set `resetPasswordAllowed` off there.
+- "Forgot password?": `KC_RESET_PASSWORD=false` in `.env` keeps it off when `keycloak-onboarding.mjs` runs again. An administrator
+  then sets a new password for the person.
 - A provider: Identity providers, disable or delete `google` / `microsoft`; the sign-up page drops the button within a minute.
 
 ## Google and Microsoft in the Android app
