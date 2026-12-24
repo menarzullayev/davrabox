@@ -26,7 +26,6 @@ export const homeUz = {
   tlDeleteTitle: 'Uchrashuv o‘chirilsinmi?',
   tlDeleteBody: '«{title}» ro‘yxatdan olib tashlanadi va unga endi kirib bo‘lmaydi.',
   tlDeleteDone: 'Uchrashuv o‘chirildi',
-  hAside: 'Shaxsiy xona va faoliyat',
   hTabs: 'Bo‘limlar',
   hTabNew: 'Yangi',
   hSiKicker: 'Tashkilotlar uchun elektron tizim',
@@ -223,7 +222,12 @@ export const homeUz = {
   edPassRemoved: 'Saqlansa, uchrashuvga parolsiz kiriladi.',
   edPassKeep: 'Parolni qoldirish',
   tlKeep: 'Ortga',
-  hNewWithOptions: 'Boshqa parametrlar bilan',
+  hNewWithOptions: 'Uchrashuvni parametrlari bilan ochish',
+  hTileNew: 'Darhol boshlash',
+  hTileJoin: 'Kod yoki havola',
+  hTileSchedule: 'Sana va vaqt',
+  hTileRoom: 'Doimiy raqam va havola',
+  hNear: 'Yaqin uchrashuvlar',
 } as const;
 
 export type HomeKey = keyof typeof homeUz;

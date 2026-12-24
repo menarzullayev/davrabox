@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { useShellSlot } from '../shell/AppShell';
 import { navigate, useLocationPath } from '../shell/nav';
 import { adminPath, parseAppRoute } from '../routes';
@@ -62,7 +61,7 @@ export function sectionFromHash(hash: string): Section {
 export function routeFromHash(hash: string): { section: Section; tab: SettingsTab } {
   const [h = '', sub = ''] = hash.replace(/^#/, '').split('/');
   if (h === 'policies') return { section: 'settings', tab: 'security' };
-  const section = (SECTIONS as readonly string[]).includes(h) && h !== 'assistant' ? (h as Section) : 'overview';
+  const section = (SECTIONS as readonly string[]).includes(h) ? (h as Section) : 'overview';
   const tab = (SETTINGS_TABS as readonly string[]).includes(sub) ? (sub as SettingsTab) : 'meeting';
   return { section, tab };
 }
@@ -87,6 +86,8 @@ export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, cl
     setSection(r.section);
     setTab(r.tab);
   }, [loc.path, loc.hash]);
+  const reportHere = shell.report;
+  useEffect(() => reportHere?.(`admin:${section}`), [reportHere, section]);
   const pick = (s: Section) => {
     setSection(s);
     if (shell.inShell) navigate(adminPath(s));
@@ -102,17 +103,26 @@ export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, cl
   const ctx = useMemo(() => ({ client, lang, report, me }), [client, lang, report, me]);
   // The "Assistant conversations" section exists for the platform owner only (decision 5d); the API enforces it too.
   const [owner, setOwner] = useState(false);
+  const [ownerKnown, setOwnerKnown] = useState(false);
   useEffect(() => {
     let live = true;
     client.assistantOwner().then(
-      (r) => live && setOwner(r.owner === true),
-      () => undefined,
+      (r) => {
+        if (!live) return;
+        setOwner(r.owner === true);
+        setOwnerKnown(true);
+      },
+      () => live && setOwnerKnown(true),
     );
     return () => {
       live = false;
     };
   }, [client]);
   const sections = SECTIONS.filter((s) => s !== 'assistant' || owner);
+  // Its address opened by anybody else is the overview.
+  useEffect(() => {
+    if (ownerKnown && !owner && section === 'assistant') setSection('overview');
+  }, [ownerKnown, owner, section]);
 
   const who = user.profile.name ?? user.profile.email ?? '';
   const header = (
@@ -186,7 +196,6 @@ export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, cl
     return (
       <AdminCtx.Provider value={ctx}>
         <main id="hm-main" className="adm adm--embedded" tabIndex={-1}>
-          {shell.adminNav ? createPortal(nav, shell.adminNav) : null}
           <div className="adm-picker" data-testid="admin-section-picker">
             <Select label={t(lang, 'admNav')} value={section} onChange={(e) => pick(e.target.value as Section)}>
               {visible.map((g) => (

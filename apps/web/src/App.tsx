@@ -34,6 +34,8 @@ import { isInstalledApp } from './platform/capacitor';
 import { startPrefsSync, usePrefs } from './prefs';
 import { AppearanceControls } from './home/AppearanceControls';
 import { AppShell } from './shell/AppShell';
+import { createHrClient } from './attendance/hrApi';
+import { usePendingRequests } from './attendance/usePendingRequests';
 import { navigate, sectionFromPath, useLocationPath } from './shell/nav';
 import { LanguageMenu, ToastProvider } from './ui';
 import { displayName } from './home/logic';
@@ -212,6 +214,12 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   // Asked of every signed-in account; the API answers {owner:false} for all but PLATFORM_OWNER_SUBS (the console itself is guarded there).
   const platformQ = useQuery({ queryKey: ['platform', 'me'], queryFn: async () => api.platformMe(await freshToken()), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const platformOwner = platformQ.data?.owner === true;
+  // The side panel is the same on every page: the admin console and the platform ask for the attendance rights and waiting requests too.
+  const hrClient = useMemo(() => createHrClient(freshToken), []);
+  const orgPage = Boolean(token) && (route.kind === 'admin' || route.kind === 'platform');
+  const hrQ = useQuery({ queryKey: ['hr-access', scope, managed?.slug ?? ''], queryFn: () => hrClient.access(), enabled: orgPage && !personal, ...FRESH.quiet, retry: 2 });
+  const hrAccess = personal ? null : (hrQ.data ?? null);
+  const hrPending = usePendingRequests(hrClient, hrAccess ?? undefined, scope, managed?.slug);
   // The header's picture on the admin console and the platform (the home screens load the profile themselves).
   const photoQ = useQuery({ queryKey: ['photo', scope], queryFn: async () => api.profile(await freshToken()), enabled: Boolean(token) && (route.kind === 'admin' || route.kind === 'platform'), ...FRESH.quiet, retry: false });
   useEffect(() => onPlatformOwner(platformOwner), [platformOwner, onPlatformOwner]);
@@ -509,7 +517,8 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           relay={{ value: relayMode, onChange: changeRelay }}
           current="admin"
           isAdmin={isAdmin}
-          hr={isAdmin}
+          access={hrAccess}
+          pending={hrPending}
           who={displayName(user.profile)}
           whoId={user.profile.sub}
           whoAvatar={photoQ.data?.avatarUrl ?? undefined}
@@ -542,7 +551,8 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           relay={{ value: relayMode, onChange: changeRelay }}
           current="platform"
           isAdmin={isAdmin}
-          hr={isAdmin}
+          access={hrAccess}
+          pending={hrPending}
           who={displayName(user.profile)}
           whoId={user.profile.sub}
           whoAvatar={photoQ.data?.avatarUrl ?? undefined}

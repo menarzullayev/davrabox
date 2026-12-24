@@ -11,7 +11,7 @@
 //  6. Recording is unavailable: the record control is soft-disabled and explains why.
 //  7. Chat works through the encrypted data channel; file attach is not offered.
 //  8. A normal meeting is unaffected (no badge, no gate).
-import { BASE, createUser, launchBrowser, newEnglishContext } from './kc.mjs';
+import { BASE, createUser, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
 
 const results = [];
 const check = (name, ok, d = '') => {
@@ -53,6 +53,7 @@ async function open(username, password, label, url = BASE + '/app') {
 }
 const joinByCode = async (page, text) => {
   const form = page.locator('[data-testid=join-form]');
+  await openJoin(page);
   await form.locator('input[inputmode=numeric]').fill(text);
   await form.getByRole('button').click();
 };

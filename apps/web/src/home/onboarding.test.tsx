@@ -216,7 +216,7 @@ describe('admin deep links', () => {
     ['#settings/recording', 'settings'],
     ['', 'overview'],
     ['#nope', 'overview'],
-    ['#assistant', 'overview'], // the platform-owner section is never opened from a link
+    ['#assistant', 'assistant'], // a row of the platform administrator's side panel; anybody else is moved to the overview
   ])('%s -> %s', (hash, section) => expect(sectionFromHash(hash)).toBe(section));
 
   it.each([

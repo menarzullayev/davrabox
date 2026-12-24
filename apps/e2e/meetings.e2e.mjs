@@ -7,7 +7,7 @@
 //  4. An organisation member makes a "Only my organisation" meeting: the personal account and a guest are refused with the
 //     clear message, a member of the same organisation gets in.
 import { randomBytes } from 'node:crypto';
-import { BASE, createUser, launchBrowser, newEnglishContext } from './kc.mjs';
+import { BASE, createUser, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
 import { listOptions, pickOption } from './pick.mjs';
 
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
@@ -85,7 +85,7 @@ async function deleteAccount(email) {
 
 async function setGuestPolicy(admin, value) {
   await admin.page.goto(BASE + '/admin');
-  await admin.page.waitForSelector('.adm-nav', { timeout: 20000 });
+  await admin.page.waitForSelector('.adm-content', { timeout: 20000 });
   await admin.page.evaluate(() => {
     history.pushState({}, '', '/admin/settings/security');
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -101,6 +101,7 @@ const codeFromCall = (page) => /\/m\/(\d{11,12})/.exec(page.url())?.[1] ?? '';
 
 /** Types a code into the home screen's join card and presses Join. */
 async function joinByCode(page, code) {
+  await openJoin(page);
   await page.locator('[data-testid=join-form] input[inputmode=numeric]').fill(code);
   await page.locator('[data-testid=join-form]').getByRole('button').click();
 }
@@ -131,7 +132,7 @@ try {
   // ---- 1. Sign-up of a personal account --------------------------------------------------------------------------------
   const host = await signUp('Zarina Host');
   check('a new person signs up on /signup and lands on the meetings home', true, host.email);
-  check('the personal account has no admin console and no attendance', (await host.page.getByTestId('admin-link').count()) === 0 && (await host.page.getByTestId('nav-attendance').count()) === 0);
+  check('the personal account has no admin console and no attendance', (await host.page.getByTestId('admin-link').count()) === 0 && (await host.page.getByTestId(/^hr-nav-/).count()) === 0);
   check('the home screen offers Start now and Schedule', (await host.page.getByTestId('start-now').count()) === 1 && (await host.page.getByTestId('schedule-meeting').count()) === 1);
 
   // The full form: a personal account has no "only my organisation", every meeting is for everyone.

@@ -2,7 +2,7 @@
 // meeting, the other joins, and both must see each other's video. Runs against the local dev
 // stack (https://localhost:8443). Chromium is started with fake media devices so no hardware is needed.
 // The self-signed Caddy certificate is accepted ONLY for this local test browser.
-import { createUser, launchBrowser } from './kc.mjs';
+import { createUser, launchBrowser, openJoin } from './kc.mjs';
 
 const BASE = process.env.E2E_BASE_URL ?? 'https://localhost:8443';
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
@@ -56,11 +56,13 @@ try {
   check('meeting created with an 11-digit code', /^[1-9]\d{10}$/.test(code), code);
 
   // Host joins by code (no passcode needed for the host).
+  await openJoin(admin.page);
   await admin.page.fill('input[inputmode=numeric]', code);
   await admin.page.locator('[data-testid=join-form]').getByRole('button').click();
   await admin.page.waitForSelector('.call', { timeout: 20000 });
 
   // Wrong passcode is refused with a visible error, no call screen.
+  await openJoin(user.page);
   await user.page.fill('input[inputmode=numeric]', code);
   // No "I have a passcode" toggle: the field appears by itself once the server answers that the meeting needs its passcode.
   check('the join card hides the passcode field until asked', (await user.page.locator('[data-testid=join-form]').locator(SECRET).count()) === 0);

@@ -18,6 +18,8 @@ export interface JoinCardProps {
   passcodeNeeded?: boolean;
   /** A passcode carried by the link (host setting "put the passcode in the link"). */
   initialPasscode?: string;
+  /** The person just opened the form: the code field takes the focus. */
+  autoFocus?: boolean;
 }
 
 const REASON_KEY = { notCode: 'hJoinErrNotCode', tooLong: 'hJoinErrTooLong', noCodeInLink: 'hJoinErrNoCode' } as const satisfies Record<JoinInvalidReason, string>;
@@ -26,7 +28,7 @@ const REASON_KEY = { notCode: 'hJoinErrNotCode', tooLong: 'hJoinErrTooLong', noC
  * The primary area of the home screen: join by code or by pasted link, with instant validation.
  * The form keeps exactly one button and one numeric input (apps/e2e drives it by `form[data-testid=join-form]`).
  */
-export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinCard({ lang, initialCode = '', initialPasscode = '', onJoin, passcodeNeeded = false }, ref) {
+export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinCard({ lang, initialCode = '', initialPasscode = '', onJoin, passcodeNeeded = false, autoFocus = false }, ref) {
   const [value, setValue] = useState(() => (initialCode ? formatCode(initialCode) : ''));
   const [pass, setPass] = useState(initialPasscode);
   const [touched, setTouched] = useState(false);
@@ -40,6 +42,11 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
   const showPass = passOpen;
   const passRef = useRef<HTMLInputElement>(null);
 
+  const codeRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (autoFocus) codeRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
+  }, []);
   useEffect(() => {
     if (focusPass > 0) passRef.current?.focus();
   }, [focusPass]);
@@ -112,6 +119,7 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
       </h2>
       <form className="hm-join__form" data-testid="join-form" noValidate onSubmit={(e) => void submit(e)}>
         <TextField
+          ref={codeRef}
           label={tx(lang, 'hJoinLabel')}
           code
           required

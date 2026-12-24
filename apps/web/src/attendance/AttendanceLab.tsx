@@ -255,6 +255,7 @@ export default function AttendanceLab() {
   // ?device=computer|android|iphone|update: what a device that cannot check in is told; the default is the Android app.
   const deps = useMemo(() => ({ ...realDeps, device: () => (q.get('device') ?? 'ready') as CheckinDevice }), [q]);
   const gateLayout = q.get('layout') === 'card' ? 'card' : q.get('layout') === 'screen' ? 'screen' : undefined;
+  const role = ROLES[q.get('role') ?? 'all'] ?? ROLES.all!;
   return (
     <PlatformOwner.Provider value={owner}>
     <QueryClientProvider client={queries}>
@@ -263,7 +264,7 @@ export default function AttendanceLab() {
           <KioskPage client={kiosk} />
         ) : (
           // The signed-in screens inside the shell, as the app shows them.
-          <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current={view === 'platform' ? 'platform' : view === 'gate' ? 'home' : 'attendance'} isAdmin who={NAMES[0]!} whoId="u0" whoEmail="alisher@example.test" onSignOut={() => undefined} onNew={() => undefined}>
+          <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current={view === 'platform' ? 'platform' : view === 'gate' ? 'home' : 'attendance'} isAdmin={role.isAdmin} access={role} pending={3} who={NAMES[0]!} whoId="u0" whoEmail="alisher@example.test" onSignOut={() => undefined} onNew={() => undefined}>
             {view === 'platform' ? (
               <PlatformConsole lang={lang} getToken={async () => 'lab'} />
             ) : view === 'gate' ? (
@@ -271,7 +272,7 @@ export default function AttendanceLab() {
                 <CheckinFirst client={checkin} lang={lang} layout={gateLayout} deps={deps} />
               </main>
             ) : (
-              <HrPage lang={lang} access={ROLES[q.get('role') ?? 'all'] ?? ROLES.all!} hr={hr} checkin={checkin} adminClient={admin} start={{ section: q.get('section') ?? '', tab: q.get('tab') ?? '' }} />
+              <HrPage lang={lang} access={role} hr={hr} checkin={checkin} adminClient={admin} start={{ section: q.get('section') ?? '', tab: q.get('tab') ?? '' }} />
             )}
           </AppShell>
         )}

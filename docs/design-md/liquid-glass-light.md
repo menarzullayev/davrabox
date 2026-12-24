@@ -287,7 +287,7 @@ WCAG 2.1 AA (4.5:1) and every control border and focus ring passes 3:1; this is 
 - **Primary / turquoise (#087069):** buttons, links, selected tabs, focus of action. Hover #06605a, pressed #054d48.
 - **Primary container (#d6f2ee):** soft accent background (badges, selected rows); text on it uses the primary colour.
 - **Tertiary / gold (#f2b42a):** emphasis only, never a second accent. Gold text on surfaces uses #7a4f00.
-- **Neutral canvas (#eaeef8):** page background, with a background image (gradient field) laid over it.
+- **Neutral canvas (#eaeef8):** page background.
 - **Surfaces:** card #ffffff, raised (popover, dialog) #ffffff, interactive (hover, selected, secondary button) #e6e9f5.
 - **Text:** primary #12163a, muted #454c7a, subtle #575e8c.
 - **Outlines:** hairline #d3d8ec; control borders #767ea9; focus ring #4e59d6.

@@ -11,7 +11,7 @@
 // The clamd antivirus is the e2e stub (apps/e2e/clamd-stub.mjs): every file is scanned, only EICAR is "infected".
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { BASE, createUser, launchBrowser, newEnglishContext } from './kc.mjs';
+import { BASE, createUser, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
 
 const SECRET = 'input[type=password], input[data-1p-ignore]';
 const results = [];
@@ -76,6 +76,7 @@ async function signIn(who) {
 
 /** Joins from the home screen; returns 'call', 'waiting' or the error text shown on the join form. */
 async function join(page, code, pass) {
+  await openJoin(page);
   await page.fill('input[inputmode=numeric]', code);
   const form = page.locator('[data-testid=join-form]');
   await form.getByRole('button').click();

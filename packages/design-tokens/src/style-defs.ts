@@ -108,8 +108,8 @@ export const styleDefs = {
     },
     modeVars: {
       dark: {
-        bgImage:
-          'radial-gradient(900px 620px at 12% 8%, rgba(61, 214, 200, 0.34), transparent 62%), radial-gradient(820px 600px at 92% 18%, rgba(118, 92, 255, 0.36), transparent 60%), radial-gradient(900px 700px at 70% 100%, rgba(244, 194, 79, 0.16), transparent 60%), linear-gradient(160deg, #060818 0%, #0b1030 55%, #070a1d 100%)',
+        // Calm and even (owner's choice from mockups, 2026-12-24): the content carries the colour, not the page behind it.
+        bgImage: 'none',
         glassRim: 'inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.12)',
         glassSheen: 'linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 42%)',
         glassShadow: '0 10px 34px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.28)',
@@ -119,8 +119,8 @@ export const styleDefs = {
         shadow3: '0 24px 64px rgba(0, 0, 0, 0.52)',
       },
       light: {
-        bgImage:
-          'radial-gradient(900px 620px at 12% 8%, rgba(61, 214, 200, 0.42), transparent 62%), radial-gradient(820px 600px at 92% 18%, rgba(140, 120, 255, 0.36), transparent 60%), radial-gradient(900px 700px at 70% 100%, rgba(255, 196, 120, 0.4), transparent 60%), linear-gradient(160deg, #eef1fa 0%, #e4e9f8 55%, #f1eef8 100%)',
+        // Calm and even (owner's choice from mockups, 2026-12-24): the content carries the colour, not the page behind it.
+        bgImage: 'none',
         glassRim: 'inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 1px rgba(18, 22, 58, 0.08)',
         glassSheen: 'linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 45%)',
         glassShadow: '0 10px 30px rgba(18, 22, 58, 0.16), 0 2px 8px rgba(18, 22, 58, 0.1)',

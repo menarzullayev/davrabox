@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Person, TodayView } from './hrApi';
-import { matches, PAGE, rowsOf, TodayPeople } from './TodayPeople';
+import { useState } from 'react';
+import { matches, NumberTiles, PAGE, rowsOf, ShareLine, TodayPeople, type Filter } from './TodayPeople';
 
 afterEach(cleanup);
 
@@ -18,7 +19,18 @@ const view = (lists: Partial<TodayView['lists']> = {}): TodayView => ({
   departments: [],
   lists: { present: [aziza, bobur, dilnoza], late: [aziza], absent: [anvar], remote: [dilnoza], notArrived: [anvar], ...lists },
 });
-const show = (v = view(), lang: 'en' | 'uz' | 'ru' = 'en') => render(<TodayPeople rows={rowsOf(v.lists)} lang={lang} />);
+function Both({ v, lang }: { v: TodayView; lang: 'en' | 'uz' | 'ru' }) {
+  const [filter, setFilter] = useState<Filter>('all');
+  const rows = rowsOf(v.lists);
+  return (
+    <>
+      <ShareLine c={v.totals} lang={lang} />
+      <NumberTiles rows={rows} lang={lang} value={filter} onChange={setFilter} />
+      <TodayPeople rows={rows} lang={lang} filter={filter} />
+    </>
+  );
+}
+const show = (v = view(), lang: 'en' | 'uz' | 'ru' = 'en') => render(<Both v={v} lang={lang} />);
 const rows = () => screen.queryAllByTestId('hr-person');
 const names = () => rows().map((r) => r.querySelector('th')?.textContent);
 const filter = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -34,6 +46,14 @@ describe('TodayPeople', () => {
     for (const x of ['Sotuv bo‘limi', '09:05', '5 min', 'Kiosk: Lobby', 'Late']) expect(z).toContain(x);
     expect(b).toContain('Zone: Head office');
     expect(b).toContain('No department');
+  });
+
+  it('says the share of the expected who arrived; the chosen number is pressed', () => {
+    show();
+    expect(screen.getByTestId('hr-share').textContent).toContain('75%');
+    expect(screen.getByRole('button', { name: 'All 4' }).getAttribute('aria-pressed')).toBe('true');
+    filter(/^Late 1$/);
+    expect(screen.getByRole('button', { name: 'All 4' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('a filter shows its people and their number; nobody says so', () => {
@@ -64,15 +84,12 @@ describe('TodayPeople', () => {
     expect(screen.getByText('No one found.')).toBeTruthy();
   });
 
-  it('a long list is shown in parts; a picked department narrows it', () => {
+  it('a long list is shown in parts', () => {
     const many = Array.from({ length: PAGE + 2 }, (_, i) => p({ employeeId: `m${i}`, name: `Person ${i}`, departmentId: i === 3 ? 'd3' : null, firstIn: '2026-12-22T04:00:00Z' }));
     show(view({ present: many, late: [], absent: [], remote: [], notArrived: [] }));
     expect(rows()).toHaveLength(PAGE);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(rows()).toHaveLength(PAGE + 2);
-    cleanup();
-    render(<TodayPeople rows={rowsOf(view({ present: many }).lists)} lang="en" department={{ id: 'd3', name: 'Store' }} />);
-    expect(names()).toEqual(['Person 3']);
   });
 
   it('speaks Uzbek and Russian', () => {

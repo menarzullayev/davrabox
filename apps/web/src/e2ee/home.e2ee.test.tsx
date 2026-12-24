@@ -154,6 +154,7 @@ describe('the join field', () => {
   it('a pasted share link with a key remembers the key for that meeting and shows only the code', async () => {
     const key = generateMeetingKey();
     render(<HomeScreen {...props()} />);
+    fireEvent.click(screen.getByTestId('open-join'));
     const input = document.querySelector<HTMLInputElement>('[data-testid=join-form] input[inputmode=numeric]')!;
     fireEvent.change(input, { target: { value: `https://davra.example/app?join=${CODE}#k=${key}` } });
     expect(input.value).toBe('300 1111 2222');
@@ -163,6 +164,7 @@ describe('the join field', () => {
 
   it('a pasted link without a key stores nothing', () => {
     render(<HomeScreen {...props()} />);
+    fireEvent.click(screen.getByTestId('open-join'));
     const input = document.querySelector<HTMLInputElement>('[data-testid=join-form] input[inputmode=numeric]')!;
     fireEvent.change(input, { target: { value: `https://davra.example/app?join=${CODE}` } });
     expect(loadStoredKey(CODE)).toBeNull();

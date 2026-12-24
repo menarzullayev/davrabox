@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import {
   Avatar,
@@ -9,7 +9,7 @@ import {
   IconBook,
   IconCamera,
   IconChevronDown,
-  IconChevronLeft,
+  IconClock,
   IconHelp,
   IconHome,
   IconLayoutGrid,
@@ -19,7 +19,6 @@ import {
   IconSettings,
   IconShieldCheck,
   IconUser,
-  IconUsers,
   IconCalendar,
   LanguageMenu,
   Logo,
@@ -29,15 +28,18 @@ import {
 } from '../ui';
 import { ContactDialog } from '../brand/ContactDialog';
 import { AppearanceControls } from '../home/AppearanceControls';
-import { OrgBar, OrgName } from './OrgBar';
+import { OrgBar } from './OrgBar';
 import { OrgSwitcherSlot } from './OrgSwitcher';
 import { openAssistant } from '../help/AssistantLauncher';
+import type { HrAccess } from '../attendance/hrApi';
+import { NavLink } from './NavLink';
+import { OrgGroups } from './SidePanel';
 import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
 import { ButtonLink } from '../ui/ButtonLink';
 import { PLATFORM_PATH, PlatformOwner } from './platform-owner';
 
-/** Where the admin console puts its section list: inside the left panel, under "Admin" (owner decision 1). */
-export const ShellSlot = createContext<{ inShell: boolean; adminNav: HTMLElement | null }>({ inShell: false, adminNav: null });
+/** Inside the shell, HR and the admin console tell the side panel which of their sections is shown ("hr:today", "admin:audit"). */
+export const ShellSlot = createContext<{ inShell: boolean; report?: (here: string) => void }>({ inShell: false });
 export const useShellSlot = () => useContext(ShellSlot);
 
 export interface AppShellProps {
@@ -49,8 +51,10 @@ export interface AppShellProps {
   /** The current section; 'admin' while the admin console is open. */
   current: AppSection | 'admin' | 'platform';
   isAdmin: boolean;
-  /** The person has the HR (attendance) tab: an attendance employee, a department manager or an administrator. */
-  hr?: boolean;
+  /** What the person may do in HR (null or absent = nothing: no attendance groups in the panel). */
+  access?: HrAccess | null;
+  /** Requests waiting for this person's decision: a number beside "Approvals". */
+  pending?: number;
   who: string;
   whoId?: string;
   /** The person's picture (profile), else initials. */
@@ -78,36 +82,17 @@ const MAIN: Item[] = [
   { id: 'meetings', label: 'shMeetings', icon: IconCalendar, testId: 'nav-meetings' },
   // Recordings and whiteboards are one Library (owner request); its tabs switch between the two addresses.
   { id: 'recordings', label: 'shLibrary', icon: IconBook, testId: 'nav-library' },
-  { id: 'settings', label: 'shSettings', icon: IconSettings, testId: 'nav-settings' },
 ];
+const SETTINGS: Item = { id: 'settings', label: 'shSettings', icon: IconSettings, testId: 'nav-settings' };
+const HR: Item = { id: 'attendance', label: 'hrGroupTeam', icon: IconClock, testId: 'nav-attendance' };
 
-// The phone tab bar: these sections of MAIN (same words), with "New meeting" between the second and third; the rest sit in More.
-const TABBAR: AppSection[] = ['home', 'meetings', 'settings'];
+// The phone tab bar: home, meetings, "New meeting", then attendance for those who have it (else Settings); the rest sit in More.
 
 /** The browser tab's title for a section: "<section> - SamMeet", the word the side panel uses for it. */
 export function sectionTitle(lang: Lang, current: AppSection | 'admin' | 'platform'): string {
   const label: Key =
-    current === 'platform' ? 'saNav' : current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shHr' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome'));
+    current === 'platform' ? 'saNav' : current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shHr' : (current === 'settings' ? 'shSettings' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome')));
   return `${t(lang, label)} - SamMeet`;
-}
-
-function NavLink({ href, label, icon: Icon, current, testId, onClick }: { href: string; label: string; icon: IconComponent; current: boolean; testId: string; onClick?: () => void }) {
-  return (
-    <a
-      className="sh-link"
-      href={href}
-      aria-current={current ? 'page' : undefined}
-      data-testid={testId}
-      title={label}
-      onClick={(e) => {
-        onClick?.();
-        if (href !== '/help') onLinkClick(e, href);
-      }}
-    >
-      <Icon size={20} />
-      <span className="sh-link__label">{label}</span>
-    </a>
-  );
 }
 
 /**
@@ -117,7 +102,8 @@ function NavLink({ href, label, icon: Icon, current, testId, onClick }: { href: 
 export function AppShell(props: AppShellProps) {
   const { lang, current } = props;
   const platform = useContext(PlatformOwner);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [here, setHere] = useState('');
+  const slot = useMemo(() => ({ inShell: true, report: setHere }), []);
   const [more, setMore] = useState(false);
   // Settings has four tabs (Profile, Meeting, Devices, Appearance) and the Library two: the one panel item stays lit for each.
   // A new section is a new page for assistive technology: its title in the browser tab, and focus moves to its content
@@ -135,6 +121,10 @@ export function AppShell(props: AppShellProps) {
   }, [current]);
   // The parts with a side panel of their own.
   const ownPanel = current === 'admin' || current === 'attendance';
+  const access = props.access ?? null;
+  const hr = access !== null && (access.isEmployee || access.isManager || access.isAdmin);
+  const grouped = hr || props.isAdmin || platform;
+  const tabs = [MAIN[0]!, MAIN[1]!, hr ? HR : SETTINGS];
   const isCurrent = (id: AppSection) => current === id || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
 
   const who = (
@@ -147,8 +137,8 @@ export function AppShell(props: AppShellProps) {
     </span>
   );
   return (
-    <ShellSlot.Provider value={{ inShell: true, adminNav: slot }}>
-      <div className="hm-page sh" data-section={current} data-console={ownPanel ? '' : undefined}>
+    <ShellSlot.Provider value={slot}>
+      <div className="hm-page sh" data-section={current} data-console={grouped ? '' : undefined}>
         <a className="hm-skip" href="#hm-main">
           {t(lang, 'hSkip')}
         </a>
@@ -184,21 +174,7 @@ export function AppShell(props: AppShellProps) {
           </div>
         </header>
         <div className="sh-body">
-          <aside className="sh-panel" data-admin={ownPanel ? '' : undefined}>
-            {ownPanel ? (
-              // HR and the admin console need the whole panel for their sections: one way back home, then their own list under a title.
-              <nav className="sh-nav" aria-label={t(lang, 'shNav')}>
-                <a className="sh-link sh-back" href="/" data-testid="admin-back" onClick={(e) => onLinkClick(e, '/')}>
-                  <IconChevronLeft size={18} />
-                  <span className="sh-link__label">{t(lang, 'shHome')}</span>
-                </a>
-                <p className="sh-panel__title">
-                  {current === 'admin' ? <IconShieldCheck size={16} /> : <IconUsers size={16} />}
-                  {t(lang, current === 'admin' ? 'shAdmin' : 'shHr')}
-                </p>
-                <OrgName />
-              </nav>
-            ) : (
+          <aside className="sh-panel">
             <nav className="sh-nav" aria-label={t(lang, 'shNav')}>
               <ul className="sh-list">
                 {MAIN.map((it) => (
@@ -207,45 +183,22 @@ export function AppShell(props: AppShellProps) {
                   </li>
                 ))}
               </ul>
-              {/* The organisation's own parts, each with a side panel of its own: HR, the admin console, the platform. */}
-              {props.hr || props.isAdmin || platform ? (
-                <>
-                  <p className="sh-group" id="sh-g-org">{t(lang, 'shGroupOrg')}</p>
-                  <ul className="sh-list" aria-labelledby="sh-g-org">
-                    {props.hr ? (
-                      <li>
-                        <NavLink href={pathFor('attendance')} label={t(lang, 'shHr')} icon={IconUsers} current={false} testId="nav-attendance" />
-                      </li>
-                    ) : null}
-                    {props.isAdmin ? (
-                      <li className="sh-admin">
-                        <NavLink href="/admin" label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={false} testId="admin-link" />
-                      </li>
-                    ) : null}
-                    {platform ? (
-                      <li>
-                        <NavLink href={PLATFORM_PATH} label={t(lang, 'saNav')} icon={IconLayoutGrid} current={current === 'platform'} testId="platform-link" />
-                      </li>
-                    ) : null}
-                  </ul>
-                </>
-              ) : null}
+              {grouped ? <OrgGroups lang={lang} access={access} isAdmin={props.isAdmin} platform={platform} here={ownPanel ? here : ''} onPlatform={current === 'platform'} pending={props.pending} /> : null}
               <ul className="sh-list sh-list--foot">
+                <li>
+                  <NavLink href={pathFor('settings')} label={t(lang, 'shSettings')} icon={IconSettings} current={isCurrent('settings')} testId="nav-settings" />
+                </li>
                 <li>
                   <NavLink href="/help" label={t(lang, 'shHelp')} icon={IconHelp} current={false} testId="nav-help" />
                 </li>
               </ul>
-              {/* Under the list, so the sections never move from page to page. Home and Meetings carry their own "New meeting" */}
-              {/* in the page: a second identical button beside it only competed with it (owner screenshot 2026-12-22). */}
-              {current === 'home' || current === 'meetings' ? null : (
+              {/* Home and Meetings carry their own "New meeting"; the longer panel of an organisation leaves it to them. */}
+              {grouped || current === 'home' || current === 'meetings' ? null : (
                 <Button variant="primary" className="sh-new" icon={<IconPlus size={18} />} onClick={props.onNew} data-testid="nav-new" title={t(lang, 'newMeeting')}>
                   <span className="sh-link__label">{t(lang, 'newMeeting')}</span>
                 </Button>
               )}
             </nav>
-            )}
-            {/* HR and the admin console render their own section list here (a portal), so there is exactly one of it. */}
-            {ownPanel ? <div className="sh-admin-slot" ref={setSlot} /> : null}
           </aside>
           <div className="sh-content">
             {ownPanel ? <OrgBar lang={lang} /> : null}
@@ -256,8 +209,8 @@ export function AppShell(props: AppShellProps) {
         {/* Phones: the bottom tab bar (every style; liquid-glass makes it its floating glass bar). */}
         {/* Built from the same list and words as the side panel; the tabs are real links (open in a new tab, Back works). */}
         <nav className="hm-tabbar" aria-label={t(lang, 'hTabs')}>
-          {TABBAR.map((id, i) => {
-            const it = MAIN.find((m) => m.id === id)!;
+          {tabs.map((it, i) => {
+            const id = it.id;
             const link = (
               <ButtonLink
                 key={id}
@@ -291,9 +244,9 @@ export function AppShell(props: AppShellProps) {
             <li>
               <NavLink href={pathFor('recordings')} label={t(lang, 'shLibrary')} icon={IconBook} current={current === 'recordings' || current === 'whiteboards'} testId="more-library" onClick={() => setMore(false)} />
             </li>
-            {props.hr ? (
+            {hr ? (
               <li>
-                <NavLink href={pathFor('attendance')} label={t(lang, 'shHr')} icon={IconUsers} current={current === 'attendance'} testId="more-attendance" onClick={() => setMore(false)} />
+                <NavLink href={pathFor('settings')} label={t(lang, 'shSettings')} icon={IconSettings} current={current === 'settings'} testId="more-settings" onClick={() => setMore(false)} />
               </li>
             ) : null}
             <li>

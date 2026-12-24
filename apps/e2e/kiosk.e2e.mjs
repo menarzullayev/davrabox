@@ -104,7 +104,7 @@ try {
 
   // 1. Employee and reference photo, through the admin console.
   await admin.page.goto(BASE + '/admin');
-  await admin.page.waitForSelector('.adm-nav', { timeout: 20000 });
+  await admin.page.waitForSelector('.adm-content', { timeout: 20000 });
   await go(admin.page, '/hr/settings');
   await admin.page.waitForSelector('[data-testid=admin-attendance]', { timeout: 15000 });
   // The member's id from the admin API (by e-mail): the select lists people by display name, which another suite may share.
@@ -201,7 +201,7 @@ try {
   const totals = admin.page.getByTestId('hr-totals');
   await totals.waitFor({ timeout: 15000 });
   const presentAfter = await presentNow();
-  const presentShown = await totals.locator('div', { has: admin.page.locator('dt', { hasText: 'Arrived' }) }).first().locator('dd').first().innerText();
+  const presentShown = await totals.getByTestId('day-present').locator('strong').innerText();
   check("the check-in counts in the admin's Today overview", presentAfter === presentBefore + 1 && Number(presentShown) === presentAfter, `before=${presentBefore} after=${presentAfter} shown=${presentShown}`);
   // The overview lists who is at work, not just how many: the employee's row names them and the kiosk they used.
   const atWork = admin.page.getByTestId('hr-people');

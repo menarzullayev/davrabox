@@ -70,6 +70,8 @@ const SCREENS = [
   { name: 'dlg-add-user', path: '/lab/hr?view=hr&role=admin&section=people', click: ['[data-testid=add-user]', 'role=menuitem >> nth=0'] },
   { name: 'dlg-more', path: '/lab/home?screen=home&state=few', click: ['[data-testid=tab-more]'], phoneOnly: true },
   { name: 'dlg-account', path: '/lab/home?screen=home&state=few', click: ['[data-testid=account-menu]'] },
+  { name: 'home-join', path: '/lab/home?screen=home&state=few', click: ['[data-testid=open-join]'] },
+  { name: 'home-room', path: '/lab/home?screen=home&state=few', click: ['[data-testid=open-room]'] },
   { name: 'dlg-new-meeting', path: '/lab/home?screen=home&state=few', click: ['[data-testid=new-meeting]'] },
   { name: 'hr-employee', path: '/lab/hr?view=hr&role=employee' },
   { name: 'hr-empty', path: '/lab/hr?view=hr&role=all&empty=1' },

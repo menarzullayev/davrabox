@@ -20,6 +20,8 @@ export const shellRu: Record<ShellKey, string> = {
   shRecordings: 'Записи',
   shWhiteboards: 'Доски',
   shSettings: 'Настройки',
+  shOrgSettings: 'Настройки организации',
+  shSetup: 'Настройка посещаемости',
   shAdmin: 'Управление',
   shHelp: 'Помощь',
   shMore: 'Ещё',

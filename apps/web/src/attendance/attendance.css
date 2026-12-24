@@ -10,23 +10,34 @@
   :is(.adm-stack, .form) > [role='status']:empty { display: contents; }
   /* The "(optional)" mark stays on the label's line in HR forms (the generic .form label is a grid). */
   .hm-main .form .dx-field__label { display: block; }
-  .hr-today { display: grid; gap: var(--space-4); align-items: stretch; }
-  @media (min-width: 960px) { .hr-today { grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr); } }
-  .hr-ring { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); }
-  .hr-ring svg { flex: none; width: 7rem; height: 7rem; }
-  .hr-ring circle { fill: none; stroke-width: 12; }
-  .hr-ring__track { stroke: var(--surface-3); }
-  .hr-ring__value { stroke: var(--accent); stroke-linecap: round; }
-  .hr-ring__text { display: grid; gap: var(--space-1); margin: 0; font-size: var(--text-sm); }
-  .hr-ring__text strong { font-size: var(--text-3xl); line-height: 1; }
-  @media (forced-colors: active) { .hr-ring__value { stroke: Highlight; } }
-  .hr-ring__value[data-tone='success'] { stroke: var(--success); }
-  .hr-ring__value[data-tone='warning'] { stroke: var(--warning); }
-  .hr-ring__value[data-tone='danger'] { stroke: var(--danger); }
-  /* Six numbers: two rows of three, one row on wide screens, pairs on phones. */
-  .hr-today .hr-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (min-width: 1920px) { .hr-today .hr-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-  @media (max-width: 639px) { .hr-stats--cards, .hr-today .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 639px) { .hr-stats--cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* The day in one line, then its numbers, which are the filter of the table under them. */
+  .day-top { display: grid; gap: var(--space-3); }
+  .day-share { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: 0; }
+  .day-share__bar { flex: 1 1 12rem; display: flex; block-size: 0.625rem; border-radius: var(--radius-pill); overflow: hidden; background: var(--surface-3); }
+  .day-share__bar > [data-tone='success'] { background: var(--success); }
+  .day-share__bar > [data-tone='warning'] { background: var(--warning); }
+  .day-share__bar > [data-tone='danger'] { background: var(--danger); }
+  .day-tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
+  @media (max-width: 1279px) { .day-tiles { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); } }
+  .day-tile.dx-btn { justify-content: flex-start; height: auto; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); text-align: start; white-space: normal; }
+  .day-tile.dx-btn[data-variant='secondary'] { background: var(--surface-1); }
+  .day-tile.dx-btn[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+  .day-tile .dx-btn__label { display: grid; gap: 0.125rem; min-width: 0; }
+  .day-tile .dx-btn__label > span { color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-regular); overflow-wrap: break-word; }
+  .day-tile strong { font-size: var(--text-2xl); line-height: 1.1; }
+  .day-tile[data-tone='accent'] strong { color: var(--accent); }
+  .day-tile[data-tone='success'] strong { color: var(--success); }
+  .day-tile[data-tone='warning'] strong { color: var(--warning); }
+  .day-tile[data-tone='danger'] strong { color: var(--danger-fg); }
+  /* Phones: the name and its number on one line, so the people start on the first screen. */
+  @media (max-width: 639px) {
+    .day-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .day-tile:first-child { grid-column: 1 / -1; }
+    .day-tile.dx-btn { padding: var(--space-2) var(--space-3); }
+    .day-tile .dx-btn__label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); inline-size: 100%; }
+    .day-tile strong { font-size: var(--text-lg); }
+  }
   .hr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
   .hr-head > h2 { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
   .hr-page > .adm-nav { margin-bottom: var(--space-4); }
@@ -106,7 +117,7 @@
 
   /* A titled panel holding a table: the heading with its icon on the left, search or buttons on the right. */
   .board { min-width: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); overflow: hidden; }
-  .board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--border); background: linear-gradient(90deg, var(--accent-soft), transparent); }
+  .board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--border); background: var(--surface-1); }
   .board__icon { display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem; border-radius: var(--radius-lg); background: var(--surface-1); color: var(--accent); }
   .board .board__title { color: var(--text); flex: 1 1 5rem; min-inline-size: 0; margin: 0; font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--weight-semibold); }
   .board__count { margin-inline-start: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
@@ -144,7 +155,6 @@
   .board > .table-wrap { position: relative; }
   .board > .hr-scroll:has(> table.data), .board .sa-orgs__in .hr-scroll:has(> table.data) { border: 0; border-radius: 0; background: none; }
   .board { container: board / inline-size; }
-  .hr-anchor { scroll-margin-top: 5rem; }
 
   .board-table { inline-size: 100%; }
   .board-table .num { min-inline-size: 0; text-align: center; }

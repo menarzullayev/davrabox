@@ -32,19 +32,6 @@ export function StatCards({ items, testId }: { items: Stat[]; testId?: string })
   );
 }
 
-/** Today's numbers as cards, each with its share of the people expected. */
-export function todayStats(c: Counts, lang: Lang): Stat[] {
-  const part = (n: number) => fill(t(lang, 'hrPartOf'), { p: share(n, c.expected) });
-  return [
-    { label: t(lang, 'hrExpected'), value: c.expected, sub: t(lang, 'hrExpectedSub'), tone: 'accent' },
-    { label: t(lang, 'hrPresent'), value: c.present, sub: part(c.present), tone: 'success' },
-    { label: t(lang, 'hrLate'), value: c.late, sub: part(c.late), tone: 'warning' },
-    { label: t(lang, 'hrAbsent'), value: c.absent, sub: part(c.absent), tone: 'danger' },
-    { label: t(lang, 'hrOnAbsence'), value: c.onAbsence, sub: t(lang, 'hrOnAbsenceSub'), tone: 'neutral' },
-    { label: t(lang, 'hrRemote'), value: c.remote, sub: t(lang, 'hrRemoteSub'), tone: 'neutral' },
-  ];
-}
-
 export function Panel({ title, icon, count, tools, children, testId }: { title: string; icon?: ReactNode; /** How many rows the table has. */ count?: number; tools?: ReactNode; children: ReactNode; testId?: string }) {
   return (
     <section className="board" aria-label={title} data-testid={testId}>

@@ -127,7 +127,7 @@ try {
   check('the employee signs in with the login and password they were given', true);
   await worker.goto(BASE + '/admin');
   const refused = await worker.getByTestId('admin-no-access').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
-  check('the employee has no administration', refused && (await worker.locator('.adm-nav').count()) === 0);
+  check('the employee has no administration', refused && (await worker.locator('.sh-panel [data-testid^=admin-]').count()) === 0);
 
   // ---------- 4. the platform administrator sees every organisation, an organisation's administrator only their own ----------
   await row.getByTestId('sa-org-name').click();
