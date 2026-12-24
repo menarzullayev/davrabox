@@ -5,7 +5,7 @@ import { ApiError, type Profile, type SecurityView } from '../api';
 import { ToastProvider } from '../ui';
 import { ProfilePage } from './ProfilePage';
 import type { ProfileApi } from './profileApi';
-import { clampCrop, cropRect } from './AvatarEditor';
+import { clampCrop, cropRect, drawCrop } from './AvatarEditor';
 import { clock, dateText, setDisplay } from './display';
 import { avatarOf } from '../Call';
 import { formatClock } from '../home/logic';
@@ -187,5 +187,14 @@ describe('pictures in the call', () => {
     expect(avatarOf({ avatar: 'f'.repeat(32) })).toBe(`/api/v1/avatars/${'f'.repeat(32)}`);
     expect(avatarOf({ avatar: 'https://evil.example/x.png' })).toBeNull();
     expect(avatarOf(undefined)).toBeNull();
+  });
+});
+
+describe('profile photo', () => {
+  it('is drawn over white, so a transparent picture does not turn black', () => {
+    const calls: string[] = [];
+    const ctx = { fillStyle: '', fillRect: () => calls.push(`fill ${ctx.fillStyle}`), drawImage: () => calls.push('image') };
+    drawCrop(ctx as never, {} as never, { sx: 0, sy: 0, side: 10 }, 256);
+    expect(calls).toEqual(['fill #fff', 'image']);
   });
 });

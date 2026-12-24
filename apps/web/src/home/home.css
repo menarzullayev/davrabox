@@ -73,7 +73,8 @@
   .hm-opened { scroll-margin-top: 4.5rem; }
   .hm-opened > *, .hm-home > .hm-gs { margin: 0 0 var(--space-6); }
   .hm-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-6); }
-  @media (min-width: 960px) { .hm-tiles { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; } }
+  /* Beside the side panel four tiles have room for their words only from here; below it two rows of two. */
+  @media (min-width: 1280px) { .hm-tiles { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; } }
   .hm-tile__btn.dx-btn { min-width: 0; justify-content: flex-start; height: auto; min-height: 5rem; padding: var(--space-4); border-radius: var(--radius-xl); text-align: start; white-space: normal; }
   .hm-tile__btn.dx-btn[data-variant='secondary'] { background: var(--surface-1); }
   .hm-tile__btn.dx-btn[aria-expanded='true'] { border-color: var(--accent); background: var(--accent-soft); }

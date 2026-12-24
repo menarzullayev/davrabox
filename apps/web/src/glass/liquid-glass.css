@@ -186,7 +186,7 @@
 :root[data-style='liquid-glass'] .dv-topbar { border-bottom: 0; background: transparent; }
 :root[data-style='liquid-glass'] .dv-toolbar { border-radius: var(--radius-pill); padding: var(--space-2); gap: var(--space-1); }
 :root[data-style='liquid-glass'] .dv-ctl { border-radius: var(--radius-pill); }
-:root[data-style='liquid-glass'] .dv-ctl .dv-ctl__text { color: var(--text); }
+:root[data-style='liquid-glass'] .dv-ctl:where(:not([data-variant='danger'])) .dv-ctl__text { color: var(--text); }
 :root[data-style='liquid-glass'] .dv-ctl:is(:hover:not(:disabled)),
 :root[data-style='liquid-glass'] .dv-ctl[aria-expanded='true'] { background: var(--glass-pressed); }
 :root[data-style='liquid-glass'] .dv-ctl[data-variant='danger'] { box-shadow: var(--glass-rim); }
