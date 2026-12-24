@@ -361,7 +361,7 @@ describe('no system-font glyphs in the app (critic P-02)', () => {
     };
     walk(join(__dirname, '..'));
     expect(bad).toEqual([]);
-  });
+  }, 20_000); // reads every source file: slow when the whole suite runs beside it
 });
 
 describe('CallView', () => {

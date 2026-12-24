@@ -62,10 +62,12 @@ export default function HelpPage() {
       <Header lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
       <main id="hp-main" className="ln-main hp-main" tabIndex={-1}>
         <section className="hp-hero" aria-labelledby="hp-title">
-          <h1 className="hp-title" id="hp-title">
-            {tx(lang, 'hpTitle')}
-          </h1>
-          <p className="ln-lead">{tx(lang, 'hpLead')}</p>
+          <div className="hp-hero__text">
+            <h1 className="hp-title" id="hp-title">
+              {tx(lang, 'hpTitle')}
+            </h1>
+            <p className="ln-lead">{tx(lang, 'hpLead')}</p>
+          </div>
           <form className="hp-search" role="search" onSubmit={(e) => e.preventDefault()} onKeyDown={(e) => e.key === 'Escape' && setQ('')}>
             <TextField
               label={tx(lang, 'hpSearchLabel')}
@@ -116,19 +118,16 @@ export default function HelpPage() {
               </section>
             ))}
           </div>
-        </div>
-
-        <section className="ln-cta hp-contact" aria-labelledby="hp-contact-h">
-          <div>
-            <h2 className="ln-cta__title" id="hp-contact-h">
+          <aside className="hp-contact" aria-labelledby="hp-contact-h">
+            <h2 className="hp-contact__title" id="hp-contact-h">
               {tx(lang, 'hpContactTitle')}
             </h2>
-            <p className="ln-cta__text">{tx(lang, 'hpContactText')}</p>
-          </div>
-          <a className="hp-contact__mail" href={`mailto:${CONTACT_EMAIL}`}>
-            {tx(lang, 'hpContactMail', { email: CONTACT_EMAIL })}
-          </a>
-        </section>
+            <p className="hp-contact__text">{tx(lang, 'hpContactText')}</p>
+            <a className="hp-contact__mail" href={`mailto:${CONTACT_EMAIL}`}>
+              {tx(lang, 'hpContactMail', { email: CONTACT_EMAIL })}
+            </a>
+          </aside>
+        </div>
       </main>
       <Footer lang={lang} />
       <AssistantLauncher lang={lang} page="help" />
