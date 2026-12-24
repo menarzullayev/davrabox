@@ -6,11 +6,11 @@ import { CONTACT_EMAIL } from './contact';
 
 afterEach(cleanup);
 describe('contact dialog', () => {
-  it('opens for our mail links instead of the mail program, with the subject kept', () => {
+  it('opens for our mail links instead of the mail program, with the subject kept', async () => {
     render(<><a href={`mailto:${CONTACT_EMAIL}?subject=SamMeet%20plan`}>Write</a><ContactDialog lang="en" /></>);
     expect(screen.queryByTestId('contact-dialog')).toBeNull();
     expect(fireEvent.click(screen.getByText('Write'))).toBe(false); // the browser does not follow the link
-    expect(screen.getByTestId('contact-dialog').textContent).toContain(CONTACT_EMAIL);
+    expect((await screen.findByTestId('contact-dialog')).textContent).toContain(CONTACT_EMAIL);
     expect(screen.getByTestId('contact-gmail').getAttribute('href')).toContain('su=SamMeet%20plan');
   });
   it('leaves other links and its own "mail program" link alone', () => {
