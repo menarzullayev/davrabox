@@ -46,6 +46,7 @@ export const rosterUz = {
   roErrDuplicateEmployee: 'xodim ikki marta uchraydi',
   roErrUnknownEmployee: 'bu bo‘limda bunday xodim yo‘q',
   roErrUnknownShift: 'bunday smena turi yo‘q',
+  roErrOwnRoster: 'rahbar o‘z smenasini o‘zi o‘zgartira olmaydi',
   roMyPlan: 'Mening smenalarim',
   roColPlan: 'Reja',
   roColHours: 'Soat',

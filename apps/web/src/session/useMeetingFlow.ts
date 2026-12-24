@@ -5,7 +5,7 @@ import { appErrorKey as errorKey } from '../errors';
 import { readMediaChoice, readSkipPreJoin, type MediaChoice } from '../home/PreJoin';
 import { withPasscode } from '../home/link-passcode';
 import type { Key } from '../i18n';
-import { setActiveOrg } from '../platform/org';
+import { activeOrg, holdOrg, releaseOrg, setActiveOrg } from '../platform/org';
 import { meetingPath, parseAppRoute } from '../routes';
 import { navigate, useLocationPath } from '../shell/nav';
 import { ACTIVE_CALL_BEAT_MS, clearActiveCall, loadActiveCall, patchActiveCall, saveActiveCall, type ActiveCall } from './activeCall';
@@ -39,6 +39,9 @@ function titleOf(e: ApiError): string | undefined {
 const REJOIN_PAUSES_MS = [0, 1500, 3000, 6000, 10_000, 15_000, 20_000, 30_000, 30_000];
 /** A call that drops again this soon after coming back did not really come back; three in a row end the tries. */
 const REJOIN_SETTLED_MS = 30_000;
+
+/** The media server closes an empty room after five minutes and the token lives ten: an older answer is asked for again. */
+const FRESH_JOIN_MS = 60_000;
 
 /** This account cannot work in that organisation: look further. */
 const ORG_CLOSED = ['not a member of this organization', 'account is disabled'];
@@ -78,8 +81,8 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
   const lastPass = useRef<string | undefined>(undefined);
   const joining = useRef<string | null>(null);
 
-  /** `direct`: "New meeting" by its host, straight into the call with the last microphone and camera choice (no camera check). */
-  const doJoin = async (c: string, p?: string, accepted = false, direct = false) => {
+  /** `direct`: "New meeting" by its host, straight into the call with the last microphone and camera choice (no camera check); or the choice just made. */
+  const doJoin = async (c: string, p?: string, accepted = false, direct: boolean | MediaChoice = false) => {
     const clean = c.replace(/\s+/g, '');
     if (joining.current === clean) return; // the address and the sign-in return may both ask for the same meeting
     joining.current = clean;
@@ -91,7 +94,7 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
       setHostWait(null);
       forgetPendingJoin();
       setPendingCode('');
-      if (res.status === 'joined') setJoined(direct ? admittedMedia({ result: res, code: clean }) : withMedia({ result: res, code: clean }));
+      if (res.status === 'joined') setJoined(typeof direct === 'object' ? { result: res, code: clean, media: direct } : direct ? admittedMedia({ result: res, code: clean }) : withMedia({ result: res, code: clean }));
       else setWaiting({ code: clean, requestId: res.requestId, ...(res.title ? { title: res.title } : {}) });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'disclaimer') {
@@ -221,6 +224,7 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
     if (!m) return done();
     const media = m.stage === 'call' ? { mic: m.mic ?? true, cam: m.cam ?? true } : undefined;
     lastPass.current = m.pass;
+    if (m.role === 'member' && m.org !== undefined) holdOrg(m.org);
     if (m.role === 'guest') {
       if (!m.requestId || !m.guestToken) {
         clearActiveCall();
@@ -284,12 +288,20 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, restoring, token, pendingCode]);
 
+  // This tab stays in the meeting's organisation until it is out of the meeting (and of the tries to come back to it).
+  const memberIn = Boolean(joined ?? waiting);
+  useEffect(() => {
+    if (memberIn) holdOrg();
+    else if (!restoring) releaseOrg();
+  }, [memberIn, restoring]);
+  useEffect(() => releaseOrg, []);
+
   // Keep the marker in step with the screen: written at every entry, removed when the person leaves or is removed.
   useEffect(() => {
     if (!synced.current || restoring) return; // while coming back the marker stays: a reload then comes back too
     const pass = lastPass.current ? { pass: lastPass.current } : {};
-    if (joined) saveActiveCall({ role: 'member', stage: joined.media ? 'call' : 'prejoin', code: joined.code, ...pass, ...(joined.media ?? {}) });
-    else if (waiting) saveActiveCall({ role: 'member', stage: 'waiting', code: waiting.code, requestId: waiting.requestId, ...pass });
+    if (joined) saveActiveCall({ role: 'member', stage: joined.media ? 'call' : 'prejoin', code: joined.code, org: activeOrg(), ...pass, ...(joined.media ?? {}) });
+    else if (waiting) saveActiveCall({ role: 'member', stage: 'waiting', code: waiting.code, org: activeOrg(), requestId: waiting.requestId, ...pass });
     else if (guestJoined && guestJoined.result.guestToken && guestJoined.result.requestId)
       saveActiveCall({ role: 'guest', stage: guestJoined.media ? 'call' : 'prejoin', code: guestJoined.code, guestToken: guestJoined.result.guestToken, requestId: guestJoined.result.requestId, ...pass, ...(guestJoined.media ?? {}) });
     else if (guestWaiting) saveActiveCall({ role: 'guest', stage: 'waiting', code: guestWaiting.code, requestId: guestWaiting.requestId, guestToken: guestWaiting.guestToken, ...pass });
@@ -421,6 +433,39 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
     giveUp();
   };
 
+  const got = useRef<{ result: JoinedResult; at: number } | null>(null);
+  const ready = joined?.result ?? guestJoined?.result;
+  if (ready && got.current?.result !== ready) got.current = { result: ready, at: Date.now() };
+  /** "Join" on the camera check. After a while there the server is asked again: the token and the empty room do not wait that long. */
+  const enter = async (media: MediaChoice): Promise<void> => {
+    if (Date.now() - (got.current?.at ?? 0) < FRESH_JOIN_MS) {
+      if (joined) setJoined({ ...joined, media });
+      else if (guestJoined) setGuestJoined({ ...guestJoined, media });
+      return;
+    }
+    const run = ++rejoinRun.current;
+    setRestoring(true);
+    try {
+      if (joined) {
+        setJoined(null);
+        await doJoin(joined.code, lastPass.current, true, media);
+        if (run !== rejoinRun.current) setJoined(null); // cancelled meanwhile
+      } else if (guestJoined?.result.guestToken && guestJoined.result.requestId) {
+        const { guestToken, requestId } = guestJoined.result;
+        const code = guestJoined.code;
+        setGuestJoined(null);
+        const r = await api.guestStatus(guestToken, requestId);
+        if (run !== rejoinRun.current) return;
+        if (r.status === 'joined') setGuestJoined({ result: r, code, media });
+        else setGuestWaiting({ code, requestId, guestToken });
+      }
+    } catch (e) {
+      if (run === rejoinRun.current && guestJoined) guestRefused(guestJoined.code, e);
+    } finally {
+      if (run === rejoinRun.current) setRestoring(false);
+    }
+  };
+
   /** Closes the waiting-for-the-host and notice dialogs; an address of a meeting we are not in goes home. */
   const cancelPending = useCallback(() => {
     setHostWait(null);
@@ -430,6 +475,6 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
 
   return {
     err, setErr, notice, setNotice, hostWait, joined, setJoined, waiting, setWaiting, guestJoined, setGuestJoined, guestWaiting, setGuestWaiting,
-    ended, setEnded, doJoin, doGuestJoin, restoring, rejoin, cancelRejoin, inCall, leaveFlow, cancelPending,
+    ended, setEnded, doJoin, doGuestJoin, restoring, rejoin, cancelRejoin, enter, inCall, leaveFlow, cancelPending,
   };
 }

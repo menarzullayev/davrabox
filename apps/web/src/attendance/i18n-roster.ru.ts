@@ -48,6 +48,7 @@ export const rosterRu: Record<RosterKey, string> = {
   roErrDuplicateEmployee: 'сотрудник указан дважды',
   roErrUnknownEmployee: 'в этом отделе нет такого сотрудника',
   roErrUnknownShift: 'нет такого типа смены',
+  roErrOwnRoster: 'руководитель не может менять свои смены',
   roMyPlan: 'Мои смены',
   roColPlan: 'План',
   roColHours: 'Часы',

@@ -524,12 +524,23 @@ export class MeetingsService {
       await c.query('UPDATE meetings SET ended_at = now() WHERE id = $1 AND personal_owner IS NULL', [meeting.id]); // closes the link (decision 62)
     });
     await this.onEnded?.(user.orgId, meeting.id);
-    try {
-      await this.rooms.deleteRoom(meeting.id);
-    } catch {
-      /* no active room: nothing to close */
-    }
+    // The host must not be told "ended" while people still talk in the room; pressing the button again is safe.
+    if (!(await this.closeRoom(meeting.id))) throw new MeetingError(503, 'the meeting room could not be closed');
     return { ended: true };
+  }
+
+  /** Closes the media room, trying twice. True when it is closed or was not there; false when the media server did not do it. */
+  private async closeRoom(room: string): Promise<boolean> {
+    for (let i = 0; i < 2; i++) {
+      try {
+        await this.rooms.deleteRoom(room);
+        return true;
+      } catch (e) {
+        const x = e as { code?: unknown; status?: unknown } | null;
+        if (x?.code === 'not_found' || x?.status === 404) return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -565,7 +576,7 @@ export class MeetingsService {
   }
 
   /**
-   * Host "mute all": mutes every published microphone of everyone except the host, the co-hosts and the caller. People can
+   * Host "mute all": mutes every published microphone (never the sound of a shared screen) of everyone except the host, the co-hosts and the caller. People can
    * unmute themselves afterwards (a request, not a lock). Audited as one event.
    */
   async muteAll(user: AuthedUser, code: string): Promise<{ muted: number }> {
@@ -583,7 +594,7 @@ export class MeetingsService {
     let muted = 0;
     for (const p of present) {
       if (managers.has(p.identity) || !isParticipantIdentity(p.identity)) continue;
-      for (const t of p.tracks.filter((x) => x.type === TrackType.AUDIO && !x.muted)) {
+      for (const t of p.tracks.filter((x) => x.type === TrackType.AUDIO && x.source !== TrackSource.SCREEN_SHARE_AUDIO && !x.muted)) {
         try {
           await this.rooms.mutePublishedTrack(meeting.id, p.identity, t.sid, true);
           muted++;

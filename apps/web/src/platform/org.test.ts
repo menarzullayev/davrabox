@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { activeOrg, bindOrgToUser, needsOrgHeader, setActiveOrg } from './org';
+import { activeOrg, bindOrgToUser, holdOrg, needsOrgHeader, releaseOrg, setActiveOrg } from './org';
 
 afterEach(() => localStorage.clear());
 
@@ -15,6 +15,19 @@ describe('active organisation', () => {
     expect(activeOrg()).toBeNull();
     bindOrgToUser(undefined); // signed out: nothing changes
     expect(localStorage.getItem('davra.org.for')).toBe('user-b');
+  });
+
+  it('stays with the meeting while this tab is in one, whatever another tab chooses', () => {
+    setActiveOrg('acme-team');
+    holdOrg();
+    localStorage.setItem('davra.org', 'other-team'); // another tab
+    expect(activeOrg()).toBe('acme-team');
+    releaseOrg();
+    expect(activeOrg()).toBe('other-team');
+    holdOrg(null); // a meeting of the home organisation
+    expect(activeOrg()).toBeNull();
+    setActiveOrg('acme-team'); // chosen in this tab: wins
+    expect(activeOrg()).toBe('acme-team');
   });
 
   it('remembers a valid slug and ignores anything else', () => {

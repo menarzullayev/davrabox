@@ -26,6 +26,8 @@ export interface ActiveCall {
   /** Waiting-room request (member) or guest session id. */
   requestId?: string;
   guestToken?: string;
+  /** Member: the organisation the meeting is in (null: the home one); another tab may have switched since. */
+  org?: string | null;
   /** Microphone and camera as they were switched at the last write. */
   mic?: boolean;
   cam?: boolean;
@@ -67,6 +69,7 @@ export function loadActiveCall(now: () => number = Date.now, store: Pick<Storage
       ...(str(m['pass'], 128) ? { pass: str(m['pass'], 128) } : {}),
       ...(str(m['requestId'], 64) ? { requestId: str(m['requestId'], 64) } : {}),
       ...(guestToken ? { guestToken } : {}),
+      ...(m['org'] === null ? { org: null } : str(m['org'], 64) ? { org: str(m['org'], 64)! } : {}),
       ...(bool(m['mic']) !== undefined ? { mic: bool(m['mic']) } : {}),
       ...(bool(m['cam']) !== undefined ? { cam: bool(m['cam']) } : {}),
       panel,

@@ -11,7 +11,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export interface RosterFileError {
   row: number;
   col: number;
-  code: 'bad_file' | 'bad_header' | 'too_many_rows' | 'bad_employee_id' | 'duplicate_employee' | 'unknown_employee' | 'unknown_shift';
+  code: 'bad_file' | 'bad_header' | 'too_many_rows' | 'bad_employee_id' | 'duplicate_employee' | 'unknown_employee' | 'unknown_shift' | 'own_roster';
 }
 export interface RosterFileRow {
   row: number;

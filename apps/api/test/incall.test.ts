@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { decodeJwt } from 'jose';
-import { RoomServiceClient } from 'livekit-server-sdk';
+import { RoomServiceClient, TrackSource, TrackType } from 'livekit-server-sdk';
 import { loadConfig } from '../src/config.js';
 import { MeetingError, MeetingsService, tokenCard } from '../src/meetings/meetings.service.js';
 import type { AuthedUser } from '../src/auth/auth.guard.js';
@@ -75,8 +75,39 @@ describe('mute all', () => {
     expect(r.rows[0].n).toBe(2);
   });
 
+  it('mutes microphones and leaves the sound of a shared screen alone', async () => {
+    const m = await svc.create(host, { title: 'IC mute share' });
+    const own = new MeetingsService(pool, cfg);
+    const muted: string[] = [];
+    Object.assign((own as unknown as { rooms: object }).rooms, {
+      listParticipants: async () => [{ identity: member.userId, tracks: [
+        { sid: 'mic', type: TrackType.AUDIO, source: TrackSource.MICROPHONE, muted: false },
+        { sid: 'share', type: TrackType.AUDIO, source: TrackSource.SCREEN_SHARE_AUDIO, muted: false },
+      ] }],
+      mutePublishedTrack: async (_r: string, _i: string, sid: string) => void muted.push(sid),
+    });
+    expect(await own.muteAll(host, m.code)).toEqual({ muted: 1 });
+    expect(muted).toEqual(['mic']);
+  });
+
   it('a wrong meeting code is not found', async () => {
     expect(await status(svc.muteAll(host, '00000000000'))).toBe(404);
+  });
+});
+
+describe('end for everyone', () => {
+  it('is "ended" only when the room is closed or was not there', async () => {
+    const m = await svc.create(host, { title: 'IC end' });
+    const own = new MeetingsService(pool, cfg);
+    const answer = (fn: () => Promise<void>) => Object.assign((own as unknown as { rooms: object }).rooms, { deleteRoom: fn });
+    answer(async () => { throw Object.assign(new Error('unavailable'), { status: 503 }); });
+    expect(await status(own.end(host, m.code))).toBe(503);
+    answer(async () => { throw Object.assign(new Error('no room'), { status: 404, code: 'not_found' }); });
+    expect(await own.end(host, m.code)).toEqual({ ended: true }); // the button again
+    let calls = 0;
+    answer(async () => { if (++calls === 1) throw new Error('fetch failed'); });
+    expect(await own.end(host, m.code)).toEqual({ ended: true }); // one lost answer is tried again
+    expect(await svc.end(host, (await svc.create(host, { title: 'IC end real' })).code)).toEqual({ ended: true }); // the real media server, never started
   });
 });
 

@@ -5,7 +5,22 @@
 const KEY = 'davra.org';
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
+/** The organisation of the meeting this tab is in (null: the home one); undefined while there is no meeting. */
+let held: string | null | undefined;
+
+/**
+ * While this tab is in a meeting it stays in the meeting's organisation: the choice above is shared by all tabs, and switching in
+ * another one would send this call's host controls and encryption keys to the wrong organisation.
+ */
+export function holdOrg(slug: string | null = activeOrg()): void {
+  held = slug && SLUG_RE.test(slug) ? slug : null;
+}
+export function releaseOrg(): void {
+  held = undefined;
+}
+
 export function activeOrg(): string | null {
+  if (held !== undefined) return held;
   try {
     const v = localStorage.getItem(KEY);
     return v && SLUG_RE.test(v) ? v : null;
@@ -15,6 +30,7 @@ export function activeOrg(): string | null {
 }
 
 export function setActiveOrg(slug: string | null): void {
+  held = undefined;
   try {
     if (slug && SLUG_RE.test(slug)) localStorage.setItem(KEY, slug);
     else localStorage.removeItem(KEY);

@@ -262,6 +262,7 @@ const ERR: Record<string, Key> = {
   duplicate_employee: 'roErrDuplicateEmployee',
   unknown_employee: 'roErrUnknownEmployee',
   unknown_shift: 'roErrUnknownShift',
+  own_roster: 'roErrOwnRoster',
 };
 const errText = (code: string, lang: Lang) => (ERR[code] ? t(lang, ERR[code]!) : code);
 
