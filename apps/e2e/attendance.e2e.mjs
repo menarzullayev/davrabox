@@ -251,9 +251,16 @@ try {
   const type = await api('POST', '/absence-types', { name: `Vacation ${tag}`, paid: true });
   if (!type.ok()) throw new Error(`absence type: ${type.status()} ${await type.text()}`);
   const typeId = (await type.json()).id;
-  // The same weekday next week: a working day of the test schedule (it may fall in the next month).
+  // The same weekday next week, or the first later one that is no public holiday (1 January, found on 25 December): a working
+  // day of the test schedule. It may fall in the next month.
   const off = new Date(`${todayIso}T12:00:00Z`);
-  off.setUTCDate(off.getUTCDate() + 7);
+  const isHoliday = async (iso) => {
+    const r = await actx.request.fetch(`${BASE}/api/v1/attendance/shifts/holidays?year=${iso.slice(0, 4)}`, { headers: { Authorization: token, Origin: BASE } });
+    if (!r.ok()) throw new Error(`holidays: ${r.status()} ${await r.text()}`);
+    return (await r.json()).items.some((h) => h.day === iso);
+  };
+  do off.setUTCDate(off.getUTCDate() + 7);
+  while (await isHoliday(off.toISOString().slice(0, 10)));
   const offDay = off.getUTCDate();
   const nextMonth = off.toISOString().slice(0, 7) !== todayIso.slice(0, 7);
   const pickDay = async (testId) => {
