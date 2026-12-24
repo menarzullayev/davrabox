@@ -78,7 +78,7 @@ export const rosterUz = {
   roNightStart: 'Tun boshlanishi',
   roNightEnd: 'Tun tugashi',
   roBefore: 'Smenadan oldin (daq)',
-  roAfter: 'Boshlangach (daq)',
+  roAfter: 'Boshlangandan keyin (daq)',
   roTypes: 'Smena turlari',
   roName: 'Nomi',
   roStart: 'Boshlanishi',

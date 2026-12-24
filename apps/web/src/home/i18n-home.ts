@@ -139,7 +139,7 @@ export const homeUz = {
   hGuestName: 'Ismingiz',
   hGuestPass: 'Uchrashuv paroli (agar bo‘lsa)',
   hGuestErrName: 'Ismni kiriting (1 dan 60 belgigacha)',
-  hGuestNote: 'Mehmon sifatida video, ovoz, chat, qo‘l ko‘tarish va reaksiyalardan foydalanasiz. Fayllar va boshqaruv faqat hisob bilan.',
+  hGuestNote: 'Mehmon sifatida video, ovoz, chat, qo‘l ko‘tarish va reaksiyalardan foydalanasiz. Boshqaruv faqat hisob bilan.',
   hGuestLabel: 'mehmon',
   hGuestNoFiles: 'Mehmonlar fayl almasha olmaydi.',
   hNewGuests: 'Kim qo‘shila oladi',

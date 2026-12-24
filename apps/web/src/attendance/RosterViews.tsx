@@ -6,6 +6,7 @@ import type { HrClient, ImportResult, PlanDay, RosterEmployee, ShiftAssignment, 
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import { Panel } from './Board';
 import { HOLIDAY } from './ShiftSetup';
+import { useShowToday, zoneToday } from './useShowToday';
 import './roster.css';
 
 const monthDates = (month: string): string[] => {
@@ -207,14 +208,16 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
 
 /** The month x employee grid. Memoised: typing in the edit dialog must not redraw a few hundred cells. */
 const RosterGrid = memo(function RosterGrid({ lang, dates, emps, onOpen }: { lang: Lang; dates: string[]; emps: RosterEmployee[]; onOpen: (emp: RosterEmployee, d: PlanDay) => void }) {
+  const box = useShowToday<HTMLDivElement>(dates[0] ?? '');
+  const today = zoneToday();
   return (
-    <div className="ro-scroll" role="region" aria-label={t(lang, 'roGridLabel')} tabIndex={0}>
+    <div ref={box} className="ro-scroll" role="region" aria-label={t(lang, 'roGridLabel')} tabIndex={0}>
       <table className="data ro-grid">
         <thead>
           <tr>
             <th scope="col">{t(lang, 'roEmployee')}</th>
             {dates.map((d) => (
-              <th key={d} scope="col" title={d} className={weekendDate(d) ? 'ro-we' : undefined}>{d.slice(8)}</th>
+              <th key={d} scope="col" title={d} className={weekendDate(d) ? 'ro-we' : undefined} data-today={d === today ? '' : undefined}>{d.slice(8)}</th>
             ))}
           </tr>
         </thead>
@@ -403,7 +406,7 @@ function SwapTable({ items, lang, actions }: { items: Swap[]; lang: Lang; action
             <th scope="col">{t(lang, 'roColleague')}</th>
             <th scope="col">{t(lang, 'hrColStatus')}</th>
             <th scope="col">{t(lang, 'roSwapReason')}</th>
-            <th scope="col">{t(lang, 'hrNote')}</th>
+            <th scope="col">{t(lang, 'hrNoteGiven')}</th>
             <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
           </tr>
         </thead>
@@ -414,7 +417,7 @@ function SwapTable({ items, lang, actions }: { items: Swap[]; lang: Lang; action
               <td data-label={t(lang, 'roColleague')}>{s.partner.name}, {day(s.partnerDay, lang)}</td>
               <td data-label={t(lang, 'hrColStatus')}><Badge tone={SWAP[s.state].tone}>{t(lang, SWAP[s.state].key)}</Badge></td>
               <td data-label={s.reason ? t(lang, 'roSwapReason') : undefined}>{s.reason}</td>
-              <td data-label={s.note ? t(lang, 'hrNote') : undefined}>{s.note}</td>
+              <td data-label={s.note ? t(lang, 'hrNoteGiven') : undefined}>{s.note}</td>
               <td className="board-acts">{actions(s)}</td>
             </tr>
           ))}
@@ -548,7 +551,7 @@ export function SwapApprovals({ client, lang }: { client: HrClient; lang: Lang }
                   <th scope="row">{s.requester.name}, {day(s.requesterDay, lang)}</th>
                   <td data-label={t(lang, 'roColleague')}>{s.partner.name}, {day(s.partnerDay, lang)}</td>
                   <td data-label={s.reason ? t(lang, 'roSwapReason') : undefined}>{s.reason}</td>
-                  <td className="board-note"><TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} /></td>
+                  <td className="board-note"><TextField label={t(lang, 'hrNote')} placeholder={t(lang, 'hrNote')} maxLength={500} value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} /></td>
                   <td className="board-acts">
                     <Button size="sm" variant="danger-ghost" onClick={() => void decide(s, 'reject')} data-testid="swap-reject">{t(lang, 'hrReject')}</Button>
                     <Button size="sm" variant="primary" onClick={() => void decide(s, 'approve')} data-testid="swap-approve">{t(lang, 'hrApprove')}</Button>

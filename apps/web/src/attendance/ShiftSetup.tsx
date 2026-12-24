@@ -110,7 +110,7 @@ function EditorDialogs<T extends Row>({ ed, lang, title, testId, ready, children
 
 function RowActions<T extends Row>({ ed, lang, row, name = row.name }: { ed: Editor<T>; lang: Lang; row: T; name?: string }) {
   return (
-    <td className="board-acts">
+    <td className="board-acts board-acts--row">
       <Button variant="secondary" size="sm" onClick={() => ed.edit(row)}>{t(lang, 'roEdit')}<span className="dx-sr-only">{`: ${name}`}</span></Button>
       <RowMenu lang={lang} name={name} items={[{ id: 'delete', label: t(lang, 'roDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'row-delete', onSelect: () => ed.setDoomed({ id: row.id, name }) }]} />
     </td>

@@ -105,7 +105,7 @@ export function Departments() {
                 <tr key={d.id}>
                   <th scope="row">{d.name}</th>
                   <td data-label={t(lang, 'admDeptUsers')}>{d.userCount}</td>
-                  <td className="board-acts">
+                  <td className="board-acts board-acts--row">
                     <Button size="sm" onClick={() => setRenaming(d)} aria-label={`${t(lang, 'admDeptRename')}: ${d.name}`}>{t(lang, 'admDeptRename')}</Button>
                     <RowMenu lang={lang} name={d.name} items={[{ id: 'delete', label: t(lang, 'admDeptDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'dept-delete', onSelect: () => { setDelErr(null); setDeleting(d); } }]} />
                   </td>

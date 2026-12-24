@@ -151,7 +151,7 @@ export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lan
                     <td data-label={t(lang, 'balAvailable')}><Badge tone={l && l.balance < 0 ? 'danger' : 'success'}>{days(l?.balance ?? 0, lang)}</Badge></td>
                     <td data-label={t(lang, 'balUsed')}>{days(l?.used ?? 0, lang)}</td>
                     <td data-label={t(lang, 'balPending')}>{days(l?.pending ?? 0, lang)}</td>
-                    <td className="board-acts"><Button size="sm" variant="secondary" onClick={() => setOpen({ id: e.employeeId, name: e.name })} data-testid="bal-open">{t(lang, 'balHistory')}</Button></td>
+                    <td className="board-acts board-acts--row"><Button size="sm" variant="secondary" onClick={() => setOpen({ id: e.employeeId, name: e.name })} data-testid="bal-open">{t(lang, 'balHistory')}</Button></td>
                   </tr>
                 );
               })}

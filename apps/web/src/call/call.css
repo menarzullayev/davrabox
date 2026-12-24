@@ -227,6 +227,8 @@
     bottom: -6px;
     max-width: min(max(94%, 168px), calc(2 * (var(--tx, 0rem) + var(--tw) / 2) - var(--space-2)), calc(2 * (100cqw - var(--tx, 0rem) - var(--tw) / 2) - var(--space-2)));
   }
+  /* On a phone the name under a circle is wider than the air beside the centre video: it lies over the video, not under it. */
+  .dv-stage .tile[data-shape='circle'] { z-index: 2; }
   .tile[data-size='sm'] .label { padding: 2px 7px; font-size: 11px; }
   /* Tiny tiles keep only the markers visible; the name stays in the DOM (and in the group's accessible name). */
   .tile[data-size='xs'] .label { padding: 2px 4px; bottom: 2px; }

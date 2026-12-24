@@ -56,7 +56,7 @@ export const settingsEn: Record<SettingsKey, string> = {
   ms_privateChat: 'Private messages',
   msh_privateChat: 'Participants can write to each other privately.',
   ms_fileSending: 'File sending',
-  msh_fileSending: 'When off, only the host side can share files.',
+  msh_fileSending: 'Applies only to older meetings without encryption. When off, only the host side can share files.',
   ms_screenShare: 'Screen sharing',
   msh_screenShare: 'Who can share their screen.',
   ms_noShareWithGuests: 'No screen sharing when guests may join',

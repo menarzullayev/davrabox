@@ -56,7 +56,7 @@ export const settingsRu: Record<SettingsKey, string> = {
   ms_privateChat: 'Личные сообщения',
   msh_privateChat: 'Участники могут писать друг другу лично.',
   ms_fileSending: 'Отправка файлов',
-  msh_fileSending: 'Если выключено, файлами делится только сторона организатора.',
+  msh_fileSending: 'Относится только к старым встречам без шифрования. Если выключено, файлами делится только сторона организатора.',
   ms_screenShare: 'Демонстрация экрана',
   msh_screenShare: 'Кто может показывать экран.',
   ms_noShareWithGuests: 'Без демонстрации экрана при гостях',

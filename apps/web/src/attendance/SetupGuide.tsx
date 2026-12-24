@@ -53,7 +53,7 @@ export function SetupGuide({ lang, client: injected }: { lang: Lang; client?: Ad
                 <th scope="row">{t(lang, s.label)}</th>
                 <td className="muted">{t(lang, s.hint)}</td>
                 <td data-label={t(lang, 'hrColStatus')}><Badge tone={s.done ? 'success' : 'warning'} dot>{t(lang, s.done ? 'hrGuideDone' : 'hrGuideTodo')}</Badge></td>
-                <td className="board-acts">
+                <td className="board-acts board-acts--row">
                   <Button size="sm" variant={s === next ? 'primary' : 'secondary'} onClick={() => navigate(hrPath(...s.path))}>{t(lang, 'hrGuideOpen')}<span className="dx-sr-only">{`: ${t(lang, s.label)}`}</span></Button>
                 </td>
               </tr>

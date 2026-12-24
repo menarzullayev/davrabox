@@ -11,7 +11,7 @@
   .pf-head > .pf-head__actions { flex: none; margin: 0; }
   .pf-visibility { flex: 1 1 100%; margin: 0; padding-top: var(--space-3); border-top: var(--border-w) solid var(--border); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-sm); }
   /* The ways to sign in stand side by side where there is room. */
-  @container st (min-width: 60rem) { .pf-ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pf-ways > .pf-stack { align-items: center; } }
+  @container st (min-width: 60rem) { .pf-ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pf-ways > .pg-item { flex-direction: column; align-items: stretch; } .pf-ways .pg-item__main { flex: 1 1 auto; align-content: start; } }
   .pf-head__email { margin: 0; color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
   /* Two fields a row where there is room: six full-width rows made the card long. */
   .pf-form { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4) var(--space-5); }
