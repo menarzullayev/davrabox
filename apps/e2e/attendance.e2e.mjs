@@ -296,10 +296,11 @@ try {
   }
   const offCell = a.locator(`[data-testid=ts-row]:has-text("${emp.last}")`).locator('td').nth(offDay - 1);
   const shown = await a
-    .waitForFunction(([last, i]) => [...document.querySelectorAll('[data-testid=ts-row]')].find((x) => x.textContent.includes(last))?.querySelectorAll('td')[i]?.textContent.trim() === 'VAC', [emp.last, offDay - 1], { timeout: 15000 })
+    .waitForFunction(([last, i]) => [...document.querySelectorAll('[data-testid=ts-row]')].find((x) => x.textContent.includes(last))?.querySelectorAll('td')[i]?.textContent.trim() === 'E', [emp.last, offDay - 1], { timeout: 15000 })
     .then(() => true)
     .catch(() => false);
   check('the timesheet shows the approved day off', shown, `day ${offDay} = "${await offCell.innerText().catch(() => '')}"`);
+  check('the kind of the absence is on the cell', ((await offCell.getAttribute('title')) ?? '').startsWith('Vacation'), (await offCell.getAttribute('title')) ?? '');
   await ectx.close();
   await actx.close();
 } catch (err) {
