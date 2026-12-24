@@ -163,7 +163,7 @@ services:
 
   # Antivirus for uploaded files (clamd on 3310). Needs ~1.5 GB RAM and downloads signatures on first start.
   clamav:
-    image: clamav/clamav:1.4.7
+    image: clamav/clamav:1.5.5
     restart: unless-stopped
     container_name: davra-clamav
     ports:
