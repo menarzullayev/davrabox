@@ -227,7 +227,7 @@ try {
   await row.waitFor({ timeout: 15000 });
   const cell = row.locator('td').nth(t.day - 1);
   const code = (await cell.innerText()).trim();
-  check("the timesheet grid shows the employee's day as present (P)", code === 'P' && ((await cell.getAttribute('class')) ?? '').includes('ts-P'), `day ${t.day} = ${code}`);
+  check("the timesheet grid shows the employee's day as present", code === 'present' && ((await cell.getAttribute('class')) ?? '').includes('ts-P'), `day ${t.day} = ${code}`);
 
   const earlier = (await row.locator('td').allInnerTexts()).slice(0, t.day - 1).map((x) => x.trim());
   check('days before the start date are blank, never absent', earlier.every((x) => x === ''), earlier.join('|'));

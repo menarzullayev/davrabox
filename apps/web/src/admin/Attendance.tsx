@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, EmptyState, LoadingState, Button, IconButton, IconPlus, IconX, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField, IconLock, IconTrash } from '../ui';
+import { Alert, Badge, EmptyState, LoadingState, Button, IconButton, IconPlus, IconX, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField, IconImage, IconLock, IconTrash } from '../ui';
 import { RowMenu } from '../attendance/RowMenu';
 import { SaveBar } from '../settings/SaveBar';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
@@ -81,6 +81,7 @@ function Employees() {
   const [notice, setNotice] = useState('');
   const [member, setMember] = useState(NONE);
   const [photosOf, setPhotosOf] = useState<AttEmployee | null>(null);
+  const [editing, setEditing] = useState<AttEmployee | null>(null);
   const [removing, setRemoving] = useState<AttEmployee | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -97,7 +98,6 @@ function Employees() {
   };
   const d = emps.data;
   const taken = new Set(d?.employees.map((e) => e.userId));
-  const patch = (e: AttEmployee, p: Parameters<typeof a.updateEmployee>[1]) => void run(() => a.updateEmployee(e.id, p));
 
   return (
     <div className="adm-stack">
@@ -121,8 +121,8 @@ function Employees() {
                 <th scope="col">{t(lang, 'attName')}</th>
                 <th scope="col">{t(lang, 'attDepartment')}</th>
                 <th scope="col">{t(lang, 'attSchedule')}</th>
-                <th scope="col">{t(lang, 'attRemote')}</th>
-                <th scope="col">{t(lang, 'attActive')}</th>
+                <th scope="col">{t(lang, 'attWorkplace')}</th>
+                <th scope="col">{t(lang, 'attState')}</th>
                 <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
               </tr>
             </thead>
@@ -130,23 +130,25 @@ function Employees() {
               {d.employees.map((e) => (
                 <tr key={e.id} data-testid="att-employee">
                   <th scope="row">{e.displayName}{e.userId ? '' : ` (${t(lang, 'attAccountless')})`}</th>
-                  <td data-label={t(lang, 'attDepartment')}>
-                    <Select aria-label={`${t(lang, 'attDepartment')}: ${e.displayName}`} value={e.departmentId ?? NONE} onChange={(x) => patch(e, { departmentId: x.target.value || null })}>
-                      <option value={NONE}>{t(lang, 'attNone')}</option>
-                      {d.departments.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </Select>
+                  <td data-label={t(lang, 'attDepartment')}>{d.departments.find((p) => p.id === e.departmentId)?.name ?? t(lang, 'attNone')}</td>
+                  <td data-label={t(lang, 'attSchedule')}>{d.schedules.find((s) => s.id === e.scheduleId)?.name ?? t(lang, 'attFollowOrg')}</td>
+                  <td data-label={t(lang, 'attWorkplace')}>{t(lang, e.remoteAllowed ? 'attRemote' : 'attOffice')}</td>
+                  <td data-label={t(lang, 'attState')}>
+                    <span className="att-emp__state">
+                      <Badge tone={e.active ? 'success' : 'neutral'} dot>{t(lang, e.active ? 'attActive' : 'attPaused')}</Badge>
+                      {e.photoCount === 0 && e.active && <Badge tone="warning">{t(lang, 'attNoPhoto')}</Badge>}
+                    </span>
                   </td>
-                  <td data-label={t(lang, 'attSchedule')}>
-                    <Select aria-label={`${t(lang, 'attSchedule')}: ${e.displayName}`} value={e.scheduleId ?? NONE} onChange={(x) => patch(e, { scheduleId: x.target.value || null })}>
-                      <option value={NONE}>{t(lang, 'attFollowOrg')}</option>
-                      {d.schedules.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </Select>
-                  </td>
-                  <td data-label={t(lang, 'attRemote')}><Checkbox label={t(lang, 'attRemote')} checked={e.remoteAllowed} onChange={(x) => patch(e, { remoteAllowed: x.target.checked })} /></td>
-                  <td data-label={t(lang, 'attActive')}><Checkbox label={t(lang, 'attActive')} checked={e.active} onChange={(x) => patch(e, { active: x.target.checked })} /></td>
                   <td className="board-acts">
-                    <Button size="sm" onClick={() => setPhotosOf(e)} data-testid="att-photos-open">{t(lang, 'attPhotos')} ({e.photoCount})</Button>
-                    <RowMenu lang={lang} name={e.displayName} items={[{ id: 'delete', label: t(lang, 'attRemoveEmployee'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-emp-delete', onSelect: () => setRemoving(e) }]} />
+                    <Button size="sm" onClick={() => setEditing(e)} data-testid="att-emp-edit">{t(lang, 'attEdit')}</Button>
+                    <RowMenu
+                      lang={lang}
+                      name={e.displayName}
+                      items={[
+                        { id: 'photos', label: `${t(lang, 'attPhotos')} (${e.photoCount})`, icon: <IconImage size={16} />, testId: 'att-photos-open', onSelect: () => setPhotosOf(e) },
+                        { id: 'delete', label: t(lang, 'attRemoveEmployee'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-emp-delete', onSelect: () => setRemoving(e) },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}
@@ -155,6 +157,7 @@ function Employees() {
         </TableWrap>
       )}
       </Panel>
+      {editing && d && <EmployeeDialog employee={editing} departments={d.departments} schedules={d.schedules} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setNotice(t(lang, 'attSaved')); void emps.load(); }} />}
       {photosOf && <Photos employee={photosOf} onClose={() => { setPhotosOf(null); void emps.load(); }} />}
       {removing && (
         <ConfirmDialog
@@ -169,6 +172,50 @@ function Employees() {
         />
       )}
     </div>
+  );
+}
+
+/** Department, schedule, workplace and state of one employee; nothing is sent before Save, and only what changed. */
+function EmployeeDialog({ employee: e, departments, schedules, onClose, onSaved }: { employee: AttEmployee; departments: Department[]; schedules: AttSchedule[]; onClose: () => void; onSaved: () => void }) {
+  const { client, lang, report } = useAdmin();
+  const [f, setF] = useState({ departmentId: e.departmentId, scheduleId: e.scheduleId, remoteAllowed: e.remoteAllowed, active: e.active });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const changed = Object.fromEntries((Object.keys(f) as Array<keyof typeof f>).filter((k) => f[k] !== e[k]).map((k) => [k, f[k]])) as Partial<typeof f>;
+  const dirty = Object.keys(changed).length > 0;
+  const submit = async (x: React.FormEvent) => {
+    x.preventDefault();
+    if (!dirty || busy) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await client.attendance.updateEmployee(e.id, changed);
+      onSaved();
+    } catch (y) {
+      setErr(t(lang, report(y, { conflict: 'admErrConflict' })));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={`${t(lang, 'attEdit')}: ${e.displayName}`} onClose={onClose} escape={!busy}>
+      <form className="form" onSubmit={(x) => void submit(x)} noValidate data-testid="att-emp-form">
+        <Select label={t(lang, 'attDepartment')} value={f.departmentId ?? NONE} onChange={(x) => setF({ ...f, departmentId: x.target.value || null })} data-testid="att-emp-dept">
+          <option value={NONE}>{t(lang, 'attNone')}</option>
+          {departments.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </Select>
+        <Select label={t(lang, 'attSchedule')} value={f.scheduleId ?? NONE} onChange={(x) => setF({ ...f, scheduleId: x.target.value || null })} data-testid="att-emp-sched">
+          <option value={NONE}>{t(lang, 'attFollowOrg')}</option>
+          {schedules.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </Select>
+        <Checkbox label={t(lang, 'attRemoteAllow')} checked={f.remoteAllowed} onChange={(x) => setF({ ...f, remoteAllowed: x.target.checked })} data-testid="att-emp-remote" />
+        <Checkbox label={t(lang, 'attActiveAllow')} checked={f.active} onChange={(x) => setF({ ...f, active: x.target.checked })} data-testid="att-emp-active" />
+        <ErrorBox text={err} />
+        <div className="modal-actions">
+          <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>
+          <Button type="submit" variant="primary" loading={busy} disabled={!dirty} data-testid="att-emp-save">{t(lang, 'attSave')}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

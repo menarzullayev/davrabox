@@ -332,9 +332,9 @@ describe('XLSX', () => {
       return found;
     };
     const r1 = find('Test, Alisher');
-    expect(ws.getCell(r1, 3 + 1).value).toBe('P'); // day 2
+    expect(ws.getCell(r1, 3 + 1).value).toBe('✓'); // day 2
     expect(ws.getCell(r1, 3 + 2).value).toBe('L'); // day 3
-    expect(ws.getCell(r1, 3 + 5).value).toBe('SIC'); // day 6
+    expect(ws.getCell(r1, 3 + 5).value).toBe('E'); // day 6
     expect(ws.getCell(r1, 34).value).toBe(3);
     expect(ws.getCell(r1, 35).value).toBe(10);
     expect(ws.getCell(r1, 36).value).toBe(18);

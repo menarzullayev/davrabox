@@ -4,6 +4,8 @@ import { Badge, Button, EmptyState, IconUsers, TextField, type Tone } from '../u
 import { timeText } from '../ui/dates';
 import { Panel, share } from './Board';
 import type { Counts, Person, TodayView } from './hrApi';
+import { useNarrow } from './useNarrow';
+import './people.css';
 
 const TZ = 'Asia/Tashkent';
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
@@ -97,7 +99,7 @@ export function NumberTiles({ rows, lang, value, onChange, testId }: { rows: Row
       {FILTERS.map((f) => {
         const n = rows.filter(IN[f.id]).length;
         return (
-          <Button key={f.id} variant="secondary" className="day-tile" aria-pressed={value === f.id} data-tone={n > 0 ? f.tone : undefined} data-testid={`day-${f.id}`} onClick={() => onChange(f.id)}>
+          <Button key={f.id} variant="secondary" className="day-tile" aria-pressed={value === f.id} data-tone={n > 0 ? f.tone : undefined} data-none={n === 0 && f.id !== 'all' && value !== f.id ? '' : undefined} data-testid={`day-${f.id}`} onClick={() => onChange(f.id)}>
             <span>{t(lang, f.label)}</span> <strong>{n}</strong>
           </Button>
         );
@@ -106,10 +108,42 @@ export function NumberTiles({ rows, lang, value, onChange, testId }: { rows: Row
   );
 }
 
+/** Phones: a person is two lines, the name with the state and the department with the time; a tap opens the rest. */
+function PeopleList({ rows, lang, orgs }: { rows: Row[]; lang: Lang; orgs?: boolean }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <ul className="people">
+      {rows.map((r) => {
+        const shown = open === r.employeeId;
+        const dept = r.department ?? t(lang, 'hrNoDepartment');
+        return (
+          <li key={r.employeeId} data-testid="hr-person">
+            <Button variant="ghost" className="people__row" aria-expanded={shown} onClick={() => setOpen(shown ? null : r.employeeId)}>
+              <span className="people__name">{r.name}</span>
+              <Badge tone={STATE[r.state].tone} dot>{t(lang, STATE[r.state].key)}</Badge>
+              <span className="people__sub">{orgs && r.org ? `${r.org}, ${dept}` : dept}</span>
+              <span className="people__time">{r.firstIn ? hhmm(r.firstIn, lang) : ''}{r.lateMinutes > 0 ? ` (+${minutes(r.lateMinutes, lang)})` : ''}</span>
+            </Button>
+            {shown ? (
+              <dl className="people__more">
+                {orgs ? <div><dt>{t(lang, 'shOrg')}</dt><dd>{r.org}</dd></div> : null}
+                <div><dt>{t(lang, 'hrDepartment')}</dt><dd>{dept}</dd></div>
+                <div><dt>{t(lang, 'hrStart')}</dt><dd>{r.expectedAt ? hhmm(r.expectedAt, lang) : '–'}</dd></div>
+                <div><dt>{t(lang, 'hrRecPlace')}</dt><dd>{sourceText(r, lang)}</dd></div>
+              </dl>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** The people behind the numbers: one table, a search, and whatever pickers the page adds. The numbers above choose who is in it. */
 export function TodayPeople({ rows, lang, filter, orgs, tools }: { rows: Row[]; lang: Lang; filter: Filter; orgs?: boolean; tools?: ReactNode }) {
   const [q, setQ] = useState('');
   const [max, setMax] = useState(PAGE);
+  const narrow = useNarrow();
   useEffect(() => setMax(PAGE), [filter]);
   const shown = useMemo(() => rows.filter((r) => IN[filter](r) && matches(r, q)), [rows, filter, q]);
   return (
@@ -124,6 +158,8 @@ export function TodayPeople({ rows, lang, filter, orgs, tools }: { rows: Row[]; 
         <div role="status">
           <EmptyState compact title={t(lang, q.trim() ? 'hrNoMatch' : 'hrNobody')} />
         </div>
+      ) : narrow ? (
+        <PeopleList rows={shown.slice(0, max)} lang={lang} orgs={orgs} />
       ) : (
         <div className="hr-scroll">
           <table className="data board-table">

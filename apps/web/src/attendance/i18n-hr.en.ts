@@ -122,7 +122,7 @@ export const hrEn: Record<HrKey, string> = {
   tsColLate: 'Late, min',
   tsColAbsent: 'Absent',
   tsColLeave: 'On leave',
-  tsLegendTitle: 'What the letters mean',
+  tsLegendTitle: 'What the signs mean',
   tsCodeP: 'present',
   tsCodeL: 'late',
   tsCodeA: 'absent',

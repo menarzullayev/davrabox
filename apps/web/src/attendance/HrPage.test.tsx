@@ -114,7 +114,7 @@ describe('the app shell tab', () => {
     expect(await screen.findByTestId('attendance-page')).toBeTruthy();
     // The same panel in HR: the meetings are one click away and the open section is marked.
     expect(screen.getByTestId('nav-meetings')).toBeTruthy();
-    expect(nav('checkin').getAttribute('aria-current')).toBe('page');
+    await waitFor(() => expect(nav('checkin').getAttribute('aria-current')).toBe('page')); // marked by an effect after the page loads
     expect(document.title).toBe('HR and attendance - SamMeet');
   });
 });

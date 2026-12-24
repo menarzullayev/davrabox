@@ -192,13 +192,11 @@
   .adm table.data--cards tr { margin-bottom: 0; }
 }
 
-/* Attendance employees: the inline pickers keep a readable width (the table scrolls instead of squeezing them), and the
-   checkboxes need no text of their own beside the column header (the label stays for screen readers and in cards). */
-.adm table.att-emp td:has(.dx-select) { min-inline-size: 12rem; }
+/* Attendance employees: the name keeps a readable width. */
 .adm table.att-emp td:first-child { min-inline-size: 10rem; }
-.adm table.att-emp .dx-check__label { position: absolute; inline-size: 0.0625rem; block-size: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.adm table.att-emp td { white-space: nowrap; }
+.adm .att-emp__state { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 @container adm-content (max-width: 46rem) {
-  .adm table.att-emp td:has(.dx-select) { min-inline-size: 0; }
   .adm table.att-emp td:first-child { min-inline-size: 0; }
 }
 

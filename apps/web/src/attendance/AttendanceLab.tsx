@@ -98,6 +98,7 @@ const timesheet = (month: string): TimesheetGrid => ({
     employee: n,
     department: DEPTS[r % 3]!.name,
     cells: Array.from({ length: daysIn }, (_, i) => CODES[(i + r) % CODES.length]!),
+    leaves: Object.fromEntries(Array.from({ length: daysIn }, (_, i) => [i + 1, CODES[(i + r) % CODES.length]] as const).filter(([, c]) => c === 'MEH').map(([d]) => [d, 'Mehnat ta’tili'])),
     workedDays: 19 + (r % 3),
     workedHours: 152 + (r % 3) * 8,
     lateMinutes: r * 7,

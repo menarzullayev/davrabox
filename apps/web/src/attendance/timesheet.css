@@ -1,0 +1,31 @@
+@layer dx {
+  /* The grid scrolls in its own box both ways: the day header stays on top and the employee column on the left. */
+  .ts-scroll { position: relative; max-block-size: 70vh; overflow: auto; border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+  .ts-scroll:focus-visible { outline: var(--space-1) solid var(--accent); outline-offset: var(--space-1); }
+  .ts-grid { inline-size: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
+  .ts-grid :is(th, td) { padding: var(--space-1) var(--space-2); border-block-end: var(--border-w) solid var(--border); border-inline-end: var(--border-w) solid var(--border); text-align: center; white-space: nowrap; }
+  /* Every day has the same narrow column, so a whole month fits a laptop screen. */
+  .ts-grid .ts-day { inline-size: 1.625rem; min-inline-size: 1.625rem; max-inline-size: 1.625rem; padding-inline: 0; overflow: hidden; }
+  .ts-grid td:is(.ts-L, .ts-A, .ts-leave) { font-weight: var(--weight-semibold); }
+  .ts-grid .ts-leave .dx-btn { inline-size: 100%; min-inline-size: 0; block-size: auto; min-block-size: 1.5rem; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; }
+  .ts-note { margin: 0; font-size: var(--text-sm); }
+  .ts-grid thead th:not(.ts-day) { white-space: normal; overflow-wrap: normal; min-inline-size: 2.5rem; padding-inline: calc(var(--space-1) / 2); line-height: 1.2; }
+  .ts-grid thead th { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface-2); font-size: var(--text-xs); }
+  .ts-grid thead th.ts-we { color: var(--text-muted); background: var(--surface-3); }
+  .ts-grid :is(th[scope='row'], thead th:first-child) { position: sticky; inset-inline-start: 0; text-align: start; }
+  .ts-grid th[scope='row'] { z-index: 1; background: var(--surface-1); min-inline-size: 11rem; max-inline-size: 13rem; white-space: normal; font-weight: var(--weight-semibold); }
+  .ts-grid thead th:first-child { z-index: 3; }
+  .ts-grid tbody tr:hover > td { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--text) 4%, transparent); }
+  .ts-name { display: block; }
+  .ts-dept { display: block; max-inline-size: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--text-xs); font-weight: var(--weight-regular); }
+  /* Phones: the employee column gives most of the width to the days. */
+  @media (max-width: 639px) { .ts-grid th[scope='row'] { min-inline-size: 7rem; max-inline-size: 8.5rem; } .ts-dept { max-inline-size: 8.5rem; white-space: normal; } }
+  .ts-grid .ts-P { color: var(--text-muted); }
+  :is(.ts-grid td, .ts-legend b) > svg { vertical-align: middle; }
+  :is(.ts-grid, .ts-legend) .ts-off { background: var(--surface-3); }
+  :is(.ts-grid, .ts-legend) .ts-A { background: var(--danger-soft); }
+  :is(.ts-grid, .ts-legend) .ts-L { background: var(--warning-soft); }
+  :is(.ts-grid, .ts-legend) .ts-leave { background: var(--accent-soft); }
+  .ts-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--text-muted); }
+  .ts-legend b { display: inline-block; min-inline-size: 1.75rem; padding: 0 var(--space-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-weight: var(--weight-medium); text-align: center; }
+}

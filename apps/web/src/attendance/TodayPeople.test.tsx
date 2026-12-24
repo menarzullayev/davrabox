@@ -36,6 +36,25 @@ const names = () => rows().map((r) => r.querySelector('th')?.textContent);
 const filter = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const search = () => screen.getByRole('searchbox', { name: 'Search by name or department' });
 
+describe('TodayPeople on a phone', () => {
+  afterEach(() => void Reflect.deleteProperty(window, 'matchMedia'));
+  it('a person is two lines; a tap opens the planned start and the place', () => {
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }) });
+    show();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(rows()).toHaveLength(4);
+    const z = rows()[1]!;
+    for (const x of ['Aziza Karimova', 'Sotuv bo‘limi', '09:05 (+5 min)', 'Late']) expect(z.textContent).toContain(x);
+    expect(z.textContent).not.toContain('Kiosk: Lobby');
+    const b = screen.getByRole('button', { name: /Aziza Karimova/ });
+    fireEvent.click(b);
+    expect(b.getAttribute('aria-expanded')).toBe('true');
+    expect(z.textContent).toContain('Kiosk: Lobby');
+    fireEvent.click(b);
+    expect(z.textContent).not.toContain('Kiosk: Lobby');
+  });
+});
+
 describe('TodayPeople', () => {
   it('lists everybody once with department, time (Tashkent), place and state', () => {
     show();

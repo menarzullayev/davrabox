@@ -122,7 +122,7 @@ export const hrRu: Record<HrKey, string> = {
   tsColLate: 'Опозд., мин',
   tsColAbsent: 'Неявки',
   tsColLeave: 'По причине',
-  tsLegendTitle: 'Что значат буквы',
+  tsLegendTitle: 'Что значат знаки',
   tsCodeP: 'явка',
   tsCodeL: 'опоздание',
   tsCodeA: 'неявка',
