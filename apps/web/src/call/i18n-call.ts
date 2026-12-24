@@ -72,7 +72,7 @@ export const callUz = {
   clAnnMore: 'va yana {n} yangilik',
   clFirewallOn: 'Yoqilgan',
   clFirewallOff: 'O‘chirilgan',
-  clFirewallNote: 'Uchrashuvga kirishdan oldin bosh sahifada tanlanadi',
+  clFirewallNote: 'Uchrashuvga qo‘shilishdan oldin bosh sahifada tanlanadi',
   clRecBadge: 'Yozib olinmoqda',
   clRecBadgeHint: 'Bu uchrashuv yozib olinmoqda',
   clRecStart: 'Yozib olish',

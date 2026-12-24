@@ -256,7 +256,7 @@ export function ControlBar(p: ControlBarProps) {
   const active = useRef<HTMLElement | null>(null);
   const wide = useMedia('(min-width: 1180px)');
   // Tablets in landscape (960 px and up) get the short visible labels too; below that the buttons are icons with tooltips.
-  const tablet = useMedia('(min-width: 960px)');
+  const tablet = useMedia('(min-width: 60rem)');
   const compact = useMedia('(max-width: 559px)');
   const showText = wide || tablet;
   const waitExtra = p.connecting ? `, ${t(lang, 'uiConnecting')}` : '';

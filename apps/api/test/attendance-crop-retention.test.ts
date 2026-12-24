@@ -121,7 +121,7 @@ describe('check-in photo retention (photo_retention_days)', () => {
       const e = (await owner.query('INSERT INTO attendance_employees (org_id, user_id) VALUES ($1,$2) RETURNING id', [orgId, u])).rows[0].id;
       await owner.query('UPDATE attendance_employees SET active = false, ended_on = $2 WHERE id = $1', [e, ago(days).slice(0, 10)]);
       const key = `attendance/${orgId}/${e}/x`;
-      await owner.query("INSERT INTO attendance_photos (org_id, employee_id, object_key, wrapped_key, embedding_enc, embedding_wrapped_key, quality, consent_at, consent_by) VALUES ($1,$2,$3,'w','\\x00','w',1,now(),$4)", [orgId, e, key, u]);
+      await owner.query("INSERT INTO attendance_photos (org_id, employee_id, object_key, wrapped_key, embedding_enc, embedding_wrapped_key, quality, consent_at, consent_by, consent_version) VALUES ($1,$2,$3,'w','\\x00','w',1,now(),$4,'v1')", [orgId, e, key, u]);
       return key;
     };
     const old = await leaver(92);

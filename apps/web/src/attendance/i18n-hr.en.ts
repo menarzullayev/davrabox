@@ -58,7 +58,7 @@ export const hrEn: Record<HrKey, string> = {
   hrNoApprovals: 'Nothing waits for your approval.',
   hrApprove: 'Approve',
   hrReject: 'Reject',
-  hrNote: 'Note (optional)',
+  hrNote: 'Note',
   hrNoteGiven: 'Note',
   hrDecided: 'Decision saved.',
   hrDecideFailed: 'The decision could not be saved. Refresh the list.',

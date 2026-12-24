@@ -58,7 +58,7 @@ export const hrRu: Record<HrKey, string> = {
   hrNoApprovals: 'Нет запросов, ожидающих вашего решения.',
   hrApprove: 'Одобрить',
   hrReject: 'Отклонить',
-  hrNote: 'Комментарий (необязательно)',
+  hrNote: 'Комментарий',
   hrNoteGiven: 'Комментарий',
   hrDecided: 'Решение сохранено.',
   hrDecideFailed: 'Не удалось сохранить решение. Обновите список.',

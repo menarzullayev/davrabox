@@ -56,6 +56,8 @@ function fakeApi(over: Partial<ProfileApi> = {}): ProfileApi {
     ]),
     connectCalendar: vi.fn(async () => ({ url: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' })),
     disconnectCalendar: vi.fn(async () => undefined),
+    exportMe: vi.fn(async () => new Blob(['{}'])),
+    eraseMe: vi.fn(async () => undefined),
     ...over,
   };
 }

@@ -275,7 +275,7 @@ describe('team and dashboard', () => {
     show(manager, hr);
     fireEvent.click(nav('team'));
     await screen.findByTestId('hr-approve');
-    fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'ok' } });
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'ok' } });
     await act(async () => fireEvent.click(screen.getByTestId('hr-approve')));
     await waitFor(() => expect(hr.decide).toHaveBeenCalledWith('r1', 'approve', 'ok'));
     expect(await screen.findByText('Decision saved.')).toBeTruthy();

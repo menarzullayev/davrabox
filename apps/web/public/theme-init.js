@@ -20,17 +20,16 @@ try {
 } catch (e) {
   /* storage unavailable: stay on the default theme */
 }
-// The page language before first paint, same rule as detectLang() in src/i18n.ts (?lang= wins, then the saved choice, then the
-// device language, Uzbek otherwise). index.html says lang="uz" for crawlers; without this an English phone got an English page
+// The page language before first paint, same rule as detectLang() in src/i18n.ts (?lang= wins, then the saved choice, Uzbek otherwise:
+// the browser's language does not decide). index.html says lang="uz" for crawlers; without this an English phone got an English page
 // labelled Uzbek and Chrome offered (or silently applied) "Uzbek to English" translation over the app's own text (device test 2026-12-02).
 try {
   var q = new URLSearchParams(location.search).get('lang');
   var sl = localStorage.getItem('lang');
-  var nl = (navigator.language || '').slice(0, 2);
   var ok = function (v) {
     return v === 'uz' || v === 'ru' || v === 'en';
   };
-  document.documentElement.lang = ok(q) ? q : ok(sl) ? sl : nl === 'ru' ? 'ru' : nl === 'en' ? 'en' : 'uz';
+  document.documentElement.lang = ok(q) ? q : ok(sl) ? sl : 'uz';
   // index.html preloads only the Latin font file (uz and en). A Russian page needs the Cyrillic one on its first screen:
   // start it now instead of when the stylesheet has been parsed and the first Cyrillic text laid out.
   if (document.documentElement.lang === 'ru') {

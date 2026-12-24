@@ -285,7 +285,7 @@ describe('swaps', () => {
     mount(<SwapApprovals client={c} lang="en" />);
     const approve = await screen.findByTestId('swap-approve');
     expect(screen.getAllByTestId('swap-line')).toHaveLength(1);
-    fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'ok' } });
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'ok' } });
     await act(async () => fireEvent.click(approve));
     await waitFor(() => expect(c.decideSwap).toHaveBeenCalledWith('s1', 'approve', 'ok'));
     await act(async () => fireEvent.click(screen.getByTestId('swap-reject')));

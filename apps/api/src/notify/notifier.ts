@@ -9,17 +9,17 @@ type Kind = 'lobby' | 'cancelled' | 'newDevice';
 
 const TEXT: Record<Kind, Record<Lang, { subject: string; body: string }>> = {
   lobby: {
-    uz: { subject: '{who} «{title}» uchrashuvida kutmoqda', body: '{who} «{title}» uchrashuvingizning kutish xonasida turibdi.\n\nQabul qilish uchun uchrashuvga kiring: {link}' },
-    ru: { subject: '{who} ждёт во встрече «{title}»', body: '{who} ждёт в зале ожидания вашей встречи «{title}».\n\nЧтобы впустить, войдите во встречу: {link}' },
-    en: { subject: '{who} is waiting in “{title}”', body: '{who} is waiting in the lobby of your meeting “{title}”.\n\nJoin the meeting to let them in: {link}' },
+    uz: { subject: '{who} «{title}» uchrashuvida kutmoqda', body: '{who} «{title}» uchrashuvingizning kutish xonasida turibdi.\n\nQabul qilish uchun uchrashuvga qo‘shiling: {link}' },
+    ru: { subject: '{who} ждёт во встрече «{title}»', body: '{who} ждёт в зале ожидания вашей встречи «{title}».\n\nЧтобы впустить, присоединитесь к встрече: {link}' },
+    en: { subject: '{who} is waiting in “{title}”', body: '{who} is waiting in the waiting room of your meeting “{title}”.\n\nJoin the meeting to let them in: {link}' },
   },
   cancelled: {
-    uz: { subject: '«{title}» uchrashuvi bekor qilindi', body: '{who} «{title}» uchrashuvini bekor qildi ({when}). Bu uchrashuvga endi kirib bo‘lmaydi.' },
-    ru: { subject: 'Встреча «{title}» отменена', body: '{who} отменил(а) встречу «{title}» ({when}). Войти в неё больше нельзя.' },
+    uz: { subject: '«{title}» uchrashuvi bekor qilindi', body: '{who} «{title}» uchrashuvini bekor qildi ({when}). Bu uchrashuvga endi qo‘shilib bo‘lmaydi.' },
+    ru: { subject: 'Встреча «{title}» отменена', body: '{who} отменил(а) встречу «{title}» ({when}). Присоединиться к ней больше нельзя.' },
     en: { subject: 'Meeting “{title}” was cancelled', body: '{who} cancelled the meeting “{title}” ({when}). It can no longer be joined.' },
   },
   newDevice: {
-    uz: { subject: 'SamMeet hisobingizga yangi qurilmadan kirildi', body: 'Hisobingizga yangi qurilmadan kirildi: {device}{place}.\n\nBu siz bo‘lmasangiz, parolingizni o‘zgartiring va sessiyani tugating: {link}' },
+    uz: { subject: 'SamMeet hisobingizga yangi qurilmadan kirildi', body: 'Hisobingizga yangi qurilmadan kirildi: {device}{place}.\n\nBu siz bo‘lmasangiz, parolingizni o‘zgartiring va seansni tugating: {link}' },
     ru: { subject: 'Вход в SamMeet с нового устройства', body: 'В ваш аккаунт вошли с нового устройства: {device}{place}.\n\nЕсли это были не вы, смените пароль и завершите сеанс: {link}' },
     en: { subject: 'New sign-in to your SamMeet account', body: 'Your account was signed in from a new device: {device}{place}.\n\nIf this was not you, change your password and end that session: {link}' },
   },

@@ -12,10 +12,12 @@ export interface ComboboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
   onChange: (e: { target: { value: string } }) => void;
   /** Suggestions. The person may still type anything: this is a hint list, not a closed choice. */
   options: readonly string[];
+  /** Other words an option is found by (a city's name in the person's language). */
+  alias?: (option: string) => string;
 }
 
 /** Text field with a suggestion list (replaces the native datalist): filtered as you type, arrows to move, Enter or a click to take one. */
-export function Combobox({ label, hint, error, value, onChange, options, className, id, onKeyDown, onFocus, ...rest }: ComboboxProps) {
+export function Combobox({ label, hint, error, value, onChange, options, alias, className, id, onKeyDown, onFocus, ...rest }: ComboboxProps) {
   const auto = useId();
   const fid = id ?? auto;
   const listId = `${fid}-list`;
@@ -28,9 +30,10 @@ export function Combobox({ label, hint, error, value, onChange, options, classNa
   const justClosed = useRef(false);
   const shown = useMemo(() => {
     const q = value.trim().toLowerCase();
-    const list = q ? options.filter((o) => o.toLowerCase().includes(q)) : [...options];
-    return list.filter((o) => o !== value);
-  }, [options, value]);
+    // Opened on a value from the list: everything can be chosen, not only what resembles it.
+    if (!q || options.includes(value)) return [...options];
+    return options.filter((o) => o.toLowerCase().includes(q) || alias?.(o).toLowerCase().includes(q));
+  }, [options, value, alias]);
   const items = shown.map((o) => ({ disabled: false, o }));
 
   useEffect(() => {
@@ -111,6 +114,7 @@ export function Combobox({ label, hint, error, value, onChange, options, classNa
                 role="option"
                 className="dx-option"
                 data-value={o}
+                data-chosen={o === value ? '' : undefined}
                 data-active={i === active ? '' : undefined}
                 aria-selected={i === active}
                 onPointerDown={(e) => e.preventDefault()}

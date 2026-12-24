@@ -56,7 +56,7 @@ export const hrUz = {
   hrNoApprovals: 'Tasdiqlash kutayotgan so‘rov yo‘q.',
   hrApprove: 'Tasdiqlash',
   hrReject: 'Rad etish',
-  hrNote: 'Izoh (ixtiyoriy)',
+  hrNote: 'Izoh',
   hrNoteGiven: 'Izoh',
   hrDecided: 'Qaror qabul qilindi.',
   hrDecideFailed: 'Qarorni saqlab bo‘lmadi. Ro‘yxatni yangilang.',

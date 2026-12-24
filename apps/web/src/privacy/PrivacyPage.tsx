@@ -37,6 +37,11 @@ export function PrivacyPage({ kind, initialLang }: { kind: LegalKind; initialLan
   useEffect(() => {
     document.title = `${doc.title} - SamMeet`;
   }, [lang, doc.title]);
+  // The page is drawn after it is opened, so the browser has not found the part an address names (/privacy#legal-profile).
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (/^legal-[a-z-]+$/.test(id)) document.getElementById(id)?.scrollIntoView?.();
+  }, []);
 
 
   /**

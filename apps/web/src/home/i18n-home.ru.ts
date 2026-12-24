@@ -27,6 +27,7 @@ export const homeRu: Record<HomeKey, string> = {
   tlDeleteBody: 'Встреча «{title}» исчезнет из списка, и войти в неё будет нельзя.',
   tlDeleteDone: 'Встреча удалена',
   hTabs: 'Разделы',
+  hTabAttendance: 'Явка',
   hTabNew: 'Новая',
   hSiKicker: 'Электронная система для организаций',
   hSiTitle: 'Система видеовстреч и учёта посещаемости сотрудников',

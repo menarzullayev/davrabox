@@ -38,6 +38,19 @@ function Modes({ mode, initial = '' }: { mode: PickerMode; initial?: string }) {
 }
 
 describe('DateTimePicker modes', () => {
+  it.each<[PickerMode, string, string]>([
+    ['time', '09:05', '[data-hour="9"]'],
+    ['month', '2026-12', '[data-month="12"]'],
+    ['date', '2026-12-01', '[data-day="1"]'],
+  ])('%s: opening puts the keyboard on the chosen value and Escape closes', (mode, value, at) => {
+    render(<Modes mode={mode} initial={value} />);
+    fireEvent.click(screen.getByTestId('p'));
+    expect(document.activeElement?.matches(at)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByTestId('dt-done')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('p'));
+  });
+
   it('date mode: a day closes the panel and stores YYYY-MM-DD', () => {
     render(<Modes mode="date" />);
     setPicker('p', '2027-03-14');

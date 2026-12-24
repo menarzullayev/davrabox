@@ -405,6 +405,9 @@ export const api = {
       body: { passcode, ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) },
       ...(org ? { headers: { 'X-Org': org } } : {}),
     }),
+  /** The person's own data (GET) and erasing the account (DELETE, with its email or login typed). */
+  exportMe: (token: string) => call<unknown>(token, '/v1/me/export'),
+  eraseMe: (token: string, confirm: string) => call<unknown>(token, '/v1/me', { method: 'DELETE', body: { confirm } }),
   mySettings: (token: string) => call<SettingsView>(token, '/v1/me/settings'),
   saveMySettings: (token: string, patch: Record<string, unknown>) => call<SettingsView>(token, '/v1/me/settings', { method: 'PUT', body: patch }),
   orgSettings: (token: string) => call<SettingsView>(token, '/v1/admin/settings'),

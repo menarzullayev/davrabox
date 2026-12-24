@@ -6,6 +6,7 @@ import type { Key } from '../i18n';
 import { Alert, Button, LanguageMenu, Logo, Spinner, TextField } from '../ui';
 import { weakPassword } from './passwordRules';
 import { usePrefs } from './usePrefs';
+import { keepInvite } from '../platform/pending-invite';
 import './landing.css';
 
 // "/join-org#<token>": a person opens the link an organization administrator sent. Only the organization name and the
@@ -26,6 +27,8 @@ export interface JoinOrgDeps {
   user?: () => Promise<{ token: string; email: string } | null>;
   /** Goes to the sign-in and comes back to this invitation. */
   signInHere?: (token: string) => void;
+  /** Leaves the account signed in now and comes back to this invitation signed in with `email`. */
+  switchAccount?: (token: string, email: string) => void;
   /** The invitation was accepted: remember the organisation and open the app in it. */
   accepted?: (orgSlug: string) => void;
 }
@@ -44,12 +47,12 @@ const defaultDeps: JoinOrgDeps = {
     return u && !u.expired && email ? { token: u.access_token, email } : null;
   },
   signInHere: (token) => {
-    try {
-      sessionStorage.setItem('pendingInvite', token); // the app brings the person back here after the sign-in
-    } catch {
-      /* the link is simply opened again */
-    }
+    keepInvite({ token }); // the app brings the person back here after the sign-in
     void import('../auth').then((m) => m.signIn()).catch(() => location.assign('/app'));
+  },
+  switchAccount: (token, email) => {
+    keepInvite({ token, switchTo: email });
+    void import('../auth').then((m) => m.manager.signoutRedirect()).catch(() => location.assign('/app'));
   },
   accepted: (slug) => {
     void import('../platform/org').then((m) => m.setActiveOrg(slug));
@@ -70,7 +73,7 @@ export function joinErrorKey(status: number, code?: string): Key {
   return 'lnSuErrUnavailable';
 }
 
-type Phase = 'checking' | 'ready' | 'invalid' | 'sending' | 'done' | 'existing' | 'declined';
+type Phase = 'checking' | 'unchecked' | 'ready' | 'invalid' | 'sending' | 'done' | 'existing' | 'declined';
 type FieldErrors = { first?: Key; last?: Key; password?: Key };
 
 export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) {
@@ -80,6 +83,8 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
   const [values, setValues] = useState({ first: '', last: '', password: '' });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<Key | null>(null);
+  /** The check of the link, counted: "Try again" makes the next one. */
+  const [attempt, setAttempt] = useState(0);
   const busy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   // Bumped by a refused submit: focus then moves to the first field with an error.
@@ -107,20 +112,13 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
             setPhase(u || b.existingAccount === true ? 'existing' : 'ready');
           });
         } else if (r.status === 404 || r.status === 400) setPhase('invalid');
-        else {
-          setError('lnSuErrUnavailable');
-          setPhase('ready');
-        }
+        else setPhase('unchecked');
       })
-      .catch(() => {
-        if (!live) return;
-        setError('lnSuErrUnavailable');
-        setPhase('ready');
-      });
+      .catch(() => live && setPhase('unchecked'));
     return () => {
       live = false;
     };
-  }, [deps]);
+  }, [deps, attempt]);
 
   const set = (k: keyof typeof values) => (e: { target: { value: string } }) => {
     setValues((v) => ({ ...v, [k]: e.target.value }));
@@ -224,6 +222,27 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
               <Spinner size={16} />
               {tx(lang, 'lnJoChecking')}
             </p>
+          ) : phase === 'unchecked' ? (
+            <>
+              <h1 className="ln-su__title" id="ln-jo-h">
+                {tx(lang, 'lnJoTitle')}
+              </h1>
+              <Alert tone="danger">{tx(lang, 'lnJoUnchecked')}</Alert>
+              <div className="ln-su__actions">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  data-testid="jo-retry"
+                  onClick={() => {
+                    setPhase('checking');
+                    setAttempt((n) => n + 1);
+                  }}
+                >
+                  {tx(lang, 'hRetry')}
+                </Button>
+              </div>
+            </>
           ) : phase === 'existing' || phase === 'declined' ? (
             <>
               <h1 className="ln-su__title" id="ln-jo-h">
@@ -264,8 +283,8 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
                     </div>
                   ) : (
                     <div className="ln-su__actions">
-                      <Button variant="primary" size="lg" fullWidth onClick={() => deps.signInHere?.(token.current)} data-testid="jo-signin">
-                        {tx(lang, 'lnJoExSignIn')}
+                      <Button variant="primary" size="lg" fullWidth onClick={() => (wrongAccount && deps.switchAccount ? deps.switchAccount(token.current, invite!.email) : deps.signInHere?.(token.current))} data-testid="jo-signin">
+                        {wrongAccount ? tx(lang, 'lnJoSwitch', { email: invite!.email }) : tx(lang, 'lnJoExSignIn')}
                       </Button>
                     </div>
                   )}

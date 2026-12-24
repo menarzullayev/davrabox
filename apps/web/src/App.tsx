@@ -7,6 +7,7 @@ import { appErrorKey as errorKey } from './errors';
 import { consumeReturnPath, rememberReturnPath } from './admin/helpers';
 import { needsOrganization } from './admin/jwt';
 import { isActiveOrgAdmin, isActivePersonal } from './admin/helpers';
+import { keepInvite, takeInvite } from './platform/pending-invite';
 import { currentUser, freshToken, manager, rememberSignedIn, signIn, takeFreshStart, takeRefusedUrlState, takeReturnTo } from './auth';
 import { HostWait, JoinNotice } from './settings/JoinRules';
 import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
@@ -148,6 +149,18 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
     })
       .then(async (u) => {
         const fromRoot = takeFromRoot();
+        // A person who opened an invitation and signed in for it goes back to it; one changing accounts signs in first.
+        const invite = takeInvite();
+        if (invite && u) {
+          location.replace(`/join-org#${invite.token}`);
+          return;
+        }
+        if (invite?.switchTo) {
+          keepInvite({ token: invite.token });
+          await signIn({ loginHint: invite.switchTo });
+          return;
+        }
+        if (invite) keepInvite(invite); // the sign-in page is next: still wanted after it
         if (!u && !isInstalledApp() && (fromRoot || isLandingPath(location.pathname))) {
           // Nobody asked to sign in: the site's own address shows the landing page to a browser whose session is over.
           rememberSignedIn(false);

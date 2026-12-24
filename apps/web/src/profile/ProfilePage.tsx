@@ -15,6 +15,7 @@ import { SettingsHead } from '../pages/SettingsHead';
 import { AvatarEditor, pickImage } from './AvatarEditor';
 import { dateTimeText, deviceTimeZone, setDisplay } from './display';
 import type { ProfileApi } from './profileApi';
+import { MyDataCard } from './MyDataCard';
 
 const RETURN = pathFor('profile');
 
@@ -22,6 +23,14 @@ function zones(): string[] {
   const list = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
   return list.length ? list : ['UTC'];
 }
+
+/** The nearby zones' cities as people write them in Uzbek and Russian ("Asia/Tashkent" is found by "Toshkent" too). */
+const CITY: Record<string, string> = {
+  'Asia/Tashkent': 'Toshkent Ташкент', 'Asia/Samarkand': 'Samarqand Самарканд', 'Asia/Almaty': 'Olmaota Almati Алматы', 'Asia/Bishkek': 'Bishkek Бишкек', 'Asia/Dushanbe': 'Dushanbe Душанбе', 'Asia/Ashgabat': 'Ashxobod Ашхабад',
+  'Asia/Baku': 'Boku Баку', 'Asia/Dubai': 'Dubay Дубай', 'Asia/Seoul': 'Seul Сеул', 'Asia/Tokyo': 'Tokio Токио', 'Asia/Shanghai': 'Shanxay Pekin Шанхай Пекин', 'Europe/Moscow': 'Moskva Москва', 'Europe/Istanbul': 'Istanbul Стамбул',
+  'Europe/London': 'London Лондон', 'Europe/Berlin': 'Berlin Берлин', 'Europe/Paris': 'Parij Париж', 'America/New_York': 'Nyu-York Нью-Йорк',
+};
+const cityAlias = (zone: string) => CITY[zone] ?? '';
 
 const PROVIDER_NAME: Record<string, string> = { google: 'Google', microsoft: 'Microsoft' };
 
@@ -97,6 +106,7 @@ export function ProfilePage(props: ProfilePageProps) {
         )}
         <SecurityCard {...props} />
         <CalendarCard lang={lang} api={api} navigateAway={props.navigateAway ?? ((u) => location.assign(u))} />
+        <MyDataCard lang={lang} api={api} account={profile?.email ?? ''} onErased={props.onSignedOutEverywhere} />
       </div>
     </main>
   );
@@ -240,7 +250,7 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
           ))}
         </Select>
         <TextField label={tx(lang, 'pfPhone')} type="tel" autoComplete="tel" maxLength={24} hint={tx(lang, 'pfPhoneHint')} error={phoneOk ? undefined : tx(lang, 'pfPhoneBad')} value={phone} onChange={(e) => setPhone(e.target.value)} data-testid="pf-phone" />
-        <Combobox label={tx(lang, 'pfTimeZone')} options={all} value={tz} onChange={(e) => setTz(e.target.value)} error={tzOk ? undefined : tx(lang, 'pfTimeZoneBad')} data-testid="pf-tz" />
+        <Combobox label={tx(lang, 'pfTimeZone')} options={all} alias={cityAlias} value={tz} onChange={(e) => setTz(e.target.value)} error={tzOk ? undefined : tx(lang, 'pfTimeZoneBad')} data-testid="pf-tz" />
         <Select label={tx(lang, 'pfDateFormat')} value={df} onChange={(e) => setDf(e.target.value)} data-testid="pf-date-format">
           <option value="">{`${tx(lang, 'pfDateAuto')} (${dateTimeText(now, lang, { timeZone: null, dateFormat: null, timeFormat: '24h' }).split(',')[0]})`}</option>
           <option value="dmy">{dateTimeText(now, lang, { timeZone: null, dateFormat: 'dmy', timeFormat: '24h' }).split(',')[0]}</option>

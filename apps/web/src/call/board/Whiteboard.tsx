@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { CaptureUpdateAction, Excalidraw, exportToBlob, exportToSvg, reconcileElements, restoreElements } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import { t, type Lang } from '../../i18n';
-import { Button, IconDownload, Switch } from '../../ui';
+import { Alert, Button, IconDownload, Switch } from '../../ui';
 import { fileBase, saveBlob, stamp } from '../download';
+import { boardLang } from './board-lang';
 import type { BoardApi } from './useBoard';
 
 // Fonts come from our own origin (copied by scripts/prepare-assets.mjs); never from a CDN.
@@ -27,8 +28,16 @@ export interface WhiteboardProps {
   e2ee: boolean;
 }
 
+/** Excalidraw writes its own language code on the page: the app's language goes back. */
+function usePageLang(lang: Lang, ready: boolean) {
+  useEffect(() => {
+    if (ready) document.documentElement.lang = lang;
+  }, [lang, ready]);
+}
+
 export default function Whiteboard({ lang, board, others, title, e2ee }: WhiteboardProps) {
   const [api, setApi] = useState<ExApi | null>(null);
+  usePageLang(lang, api !== null);
   const initial = useMemo(() => ({ elements: restoreElements(board.elements() as never, null), scrollToContent: true }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remote changes are reconciled into the live scene without entering this person's undo history.
@@ -41,16 +50,22 @@ export default function Whiteboard({ lang, board, others, title, e2ee }: Whitebo
     });
   }, [api, board]);
 
+  const [failed, setFailed] = useState(false);
   const download = async (kind: 'png' | 'svg') => {
     if (!api) return;
     const elements = api.getSceneElements();
     const appState = { ...api.getAppState(), exportBackground: true };
     const name = `${fileBase(title, 'whiteboard')}-${stamp()}.${kind}`;
-    if (kind === 'png') {
-      saveBlob(await exportToBlob({ elements, appState, files: api.getFiles(), mimeType: 'image/png' }), name);
-    } else {
-      const svg = await exportToSvg({ elements, appState, files: api.getFiles() });
-      saveBlob(new Blob([svg.outerHTML], { type: 'image/svg+xml' }), name);
+    setFailed(false);
+    try {
+      if (kind === 'png') {
+        saveBlob(await exportToBlob({ elements, appState, files: api.getFiles(), mimeType: 'image/png' }), name);
+      } else {
+        const svg = await exportToSvg({ elements, appState, files: api.getFiles() });
+        saveBlob(new Blob([svg.outerHTML], { type: 'image/svg+xml' }), name);
+      }
+    } catch {
+      setFailed(true);
     }
   };
 
@@ -91,6 +106,7 @@ export default function Whiteboard({ lang, board, others, title, e2ee }: Whitebo
           </>
         ) : null}
       </div>
+      {failed ? <Alert tone="danger" onDismiss={() => setFailed(false)} dismissLabel={t(lang, 'uiDismiss')}>{t(lang, 'bdExportFailed')}</Alert> : null}
       <div className="dv-board__canvas" data-testid="board-canvas">
         <Excalidraw
           excalidrawAPI={setApi}
@@ -98,7 +114,7 @@ export default function Whiteboard({ lang, board, others, title, e2ee }: Whitebo
           onChange={(els) => board.localChange(els as never)}
           viewModeEnabled={!board.canDraw}
           theme={currentTheme()}
-          langCode={lang === 'ru' ? 'ru-RU' : 'en'}
+          langCode={boardLang(lang)}
           validateEmbeddable={false}
           UIOptions={{
             canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, toggleTheme: false, clearCanvas: board.manager, changeViewBackgroundColor: true },

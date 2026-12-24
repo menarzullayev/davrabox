@@ -9,7 +9,7 @@ describe('audit action labels (A9)', () => {
   it('turns codes into words and drops the admin. prefix', () => {
     expect(auditActionLabel('meeting.cohost.grant', 'en')).toBe('Meeting: co-host · granted');
     expect(auditActionLabel('admin.user.disable', 'uz')).toBe('Foydalanuvchi: bloklandi');
-    expect(auditActionLabel('recording.download.denied', 'ru')).toBe('Запись: скачан · отказано');
+    expect(auditActionLabel('recording.download.denied', 'ru')).toBe('Запись: скачивание · отказано');
   });
   it('keeps unknown parts as they are, so nothing is hidden', () => {
     expect(auditActionLabel('robot.wave', 'en')).toBe('robot: wave');

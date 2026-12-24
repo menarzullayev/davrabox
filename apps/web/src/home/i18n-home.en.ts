@@ -27,6 +27,7 @@ export const homeEn: Record<HomeKey, string> = {
   tlDeleteBody: '“{title}” leaves the list and can no longer be joined.',
   tlDeleteDone: 'Meeting removed',
   hTabs: 'Sections',
+  hTabAttendance: 'Attendance',
   hTabNew: 'New',
   hSiKicker: 'An electronic system for organisations',
   hSiTitle: 'Video meetings and employee attendance system',
