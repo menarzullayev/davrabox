@@ -12,11 +12,9 @@ export const helpUz = {
   hpSearchResults: 'Qidiruv natijalari',
   hpGuidesTitle: 'Qisqa qo‘llanmalar',
   hpJump: 'Mavzular',
-  hpFaqTitle: 'Ko‘p beriladigan savollar',
   hpContactTitle: 'Javob topmadingizmi?',
   hpContactText: 'Yordamchi botdan so‘rang yoki bizga yozing. Tashkilot hisobidan foydalansangiz, avval administratoringizga murojaat qiling.',
   hpContactMail: '{email} manziliga yozish',
-  hpStep: '{n}-qadam',
 
   asOpen: 'Yordamchidan so‘rash',
   asTitle: 'SamMeet yordamchisi',

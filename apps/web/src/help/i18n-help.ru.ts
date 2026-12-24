@@ -12,11 +12,9 @@ export const helpRu: Record<HelpKey, string> = {
   hpSearchResults: 'Результаты поиска',
   hpGuidesTitle: 'Короткие инструкции',
   hpJump: 'Темы',
-  hpFaqTitle: 'Частые вопросы',
   hpContactTitle: 'Не нашли ответ?',
   hpContactText: 'Спросите чат-помощника или напишите нам. Если вы пользуетесь аккаунтом организации, сначала обратитесь к своему администратору.',
   hpContactMail: 'Написать на {email}',
-  hpStep: 'Шаг {n}',
 
   asOpen: 'Спросить помощника',
   asTitle: 'Помощник SamMeet',
