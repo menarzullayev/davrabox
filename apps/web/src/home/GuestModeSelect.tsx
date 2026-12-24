@@ -22,10 +22,10 @@ export function guestModeChoices(max: GuestMode, current?: GuestMode, personal =
  * "Who can join" (owner decision 2026-12-22): "only my organisation" (members only) or "everyone" with the link or code,
  * through the waiting room or straight in, within what the organization allows.
  */
-export function GuestModeSelect({ lang, value, max, onChange, disabled, testId = 'guest-mode', personal = false }: { lang: Lang; value: GuestMode; max: GuestMode; onChange: (m: GuestMode) => void; disabled?: boolean; testId?: string; personal?: boolean }) {
+export function GuestModeSelect({ lang, value, max, onChange, disabled, testId = 'guest-mode', personal = false, hint = true }: { lang: Lang; value: GuestMode; max: GuestMode; onChange: (m: GuestMode) => void; disabled?: boolean; testId?: string; personal?: boolean; /** The choices speak for themselves in the short new-meeting form. */ hint?: boolean }) {
   const label: Record<GuestMode, string> = { off: tx(lang, 'hNewGuestsOff'), waiting_room: tx(lang, 'hNewGuestsWait'), open: tx(lang, 'hNewGuestsOpen') };
   return (
-    <Select label={tx(lang, 'hNewGuests')} hint={tx(lang, personal ? 'hNewGuestsHintPersonal' : 'hNewGuestsHint')} data-testid={testId} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as GuestMode)}>
+    <Select label={tx(lang, 'hNewGuests')} hint={hint ? tx(lang, personal ? 'hNewGuestsHintPersonal' : 'hNewGuestsHint') : undefined} data-testid={testId} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as GuestMode)}>
       {guestModeChoices(max, value, personal).map((m) => (
         <option key={m} value={m}>
           {label[m]}

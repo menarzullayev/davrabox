@@ -4,7 +4,8 @@
    with :not([class*=dx-]) to leave the UI kit's own components (Button, Select, Segmented, Tabs, Menu) alone. */
 
 /* ---- shell ------------------------------------------------------------------------------------------------ */
-.adm { min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--text); }
+.adm { background: var(--bg); color: var(--text); }
+.adm:not(.adm--embedded, .sh *) { min-height: 100vh; min-height: 100dvh; } /* inside the shell the page is as tall as its content */
 .adm-top {
   position: sticky;
   top: 0;

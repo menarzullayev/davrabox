@@ -12,7 +12,7 @@ export const homeUz = {
   hMonths: 'yanvar,fevral,mart,aprel,may,iyun,iyul,avgust,sentabr,oktabr,noyabr,dekabr',
   hSettings: 'Sozlamalar',
   hAllSettings: 'Barcha sozlamalar',
-  hAllMeetings: 'Barcha uchrashuvlar ({n})',
+  hAllMeetings: 'Barchasi ({n})',
   rowMore: '«{title}»: boshqa amallar',
   rowEdit: 'Tahrirlash',
   edTitle: 'Uchrashuvni tahrirlash',
@@ -54,7 +54,6 @@ export const homeUz = {
   hJoining: 'Qo‘shilmoqda…',
 
   hNewTitle: 'Yangi uchrashuv',
-  hNewLead: 'Uchrashuv oching va havolani ulashing. Kod va havola darhol tayyor bo‘ladi.',
   hNewPasscodeHint: 'Avtomatik yaratildi, o‘zgartirishingiz mumkin (kamida 6 ta belgi). Havola orqali kirganlar uni yozmaydi, kod bilan kirganlar yozadi.',
   hNewWaitingHint: 'Qatnashuvchilar siz ruxsat bergandan keyin kiradi.',
   hCreated: 'Uchrashuv yaratildi',
@@ -146,8 +145,8 @@ export const homeUz = {
   hNewGuests: 'Kim qo‘shila oladi',
   hNewGuestsHint: '«Faqat tashkilotim uchun»: faqat tashkilot a’zolari. «Hamma uchun»: havola yoki kodi bor har kim, tashkilot qoidalari doirasida.',
   hNewGuestsOff: 'Faqat tashkilotim uchun',
-  hNewGuestsWait: 'Hamma uchun — kutish xonasi orqali',
-  hNewGuestsOpen: 'Hamma uchun — darhol',
+  hNewGuestsWait: 'Hamma, kutish xonasi orqali',
+  hNewGuestsOpen: 'Hamma, darhol',
   hNewGuestsHintPersonal: 'Havola yoki kodi bor har kim qo‘shila oladi. Kutish xonasi yoqilgan bo‘lsa, kirishga siz ruxsat berasiz.',
   hEditGuestsTitle: 'Mehmonlar sozlamasi',
   hEditGuestsSave: 'Saqlash',
@@ -204,7 +203,7 @@ export const homeUz = {
   hCreateOnly: 'Yaratish',
   hTitleOptional: 'Ixtiyoriy. Bo‘sh qoldirsangiz, nom avtomatik qo‘yiladi.',
   hPassLabel: 'Parol',
-  hNewPasscodeOptHint: 'Bo‘sh qoldirsangiz, parolsiz bo‘ladi. Kamida 6 ta belgi. Havola orqali kirganlar uni yozmaydi.',
+  hNewPasscodeOptHint: 'Ixtiyoriy, kamida 6 ta belgi',
   hPassRequired: 'Sozlamalaringiz bo‘yicha parol majburiy',
   hPassShort: 'Parol kamida 6 ta belgidan iborat bo‘lsin',
   hTimeZone: 'Vaqt mintaqasi: {zone}.',
@@ -226,6 +225,7 @@ export const homeUz = {
   hTileSchedule: 'Sana va vaqt',
   hTileRoom: 'Doimiy raqam va havola',
   hNear: 'Yaqin uchrashuvlar',
+  hNearNone: 'Yaqin orada uchrashuv yo‘q',
 } as const;
 
 export type HomeKey = keyof typeof homeUz;

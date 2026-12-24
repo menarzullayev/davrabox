@@ -71,7 +71,6 @@
     background: var(--glass-sheen), var(--glass-clear);
     box-shadow: var(--glass-rim);
   }
-  :root[data-style='liquid-glass'] .hm-main { padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
   :root[data-style='liquid-glass'] .hm-greeting { font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem); line-height: 1.12; }
   /* Meeting tabs: three equal segments that fit the narrow capsule. */
   :root[data-style='liquid-glass'] .hm-tabs .dx-tab { min-width: 0; padding-inline: var(--space-1); font-size: var(--text-xs); white-space: normal; flex-wrap: wrap; justify-content: center; text-align: center; line-height: 1.2; }
@@ -82,3 +81,7 @@
 /* Calm look (owner's choice from mockups, 2026-12-24): nothing to see through on an even page, so the panel and the header are
    plain surfaces with a thin edge; glass stays for what floats over content (menus, dialogs, the tab bar, the call). */
 :root[data-style='liquid-glass'] .sh-panel { background: var(--surface-1); box-shadow: none; }
+
+/* "New meeting" and its options read as one tile: round on the outside only. */
+:root[data-style='liquid-glass'] .hm-tile-new > .hm-tile__btn.dx-btn { border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+:root[data-style='liquid-glass'] .hm-tile-new .hm-options.dx-btn { border-radius: 0 var(--radius-lg) var(--radius-lg) 0; }

@@ -208,6 +208,11 @@ describe('HomeScreen content', () => {
     const { rerender } = render(<HomeScreen {...props({ meetings: null })} />);
     expect(screen.getByRole('status', { name: 'Loading meetings…' }).getAttribute('aria-busy')).toBe('true');
     rerender(<HomeScreen {...props({ meetings: [] })} />);
+    // Home has "New meeting" right above: one line, no second button. The Meetings page keeps the full empty state.
+    expect(screen.getByText('No meetings coming up')).toBeTruthy();
+    expect(screen.queryByTestId('new-meeting-empty')).toBeNull();
+    cleanup();
+    render(<HomeScreen {...props({ section: 'meetings', meetings: [] })} />);
     expect(screen.getByText('No meetings yet')).toBeTruthy();
     expect(screen.getByTestId('new-meeting-empty')).toBeTruthy();
   });
