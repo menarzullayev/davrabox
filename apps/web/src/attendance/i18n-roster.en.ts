@@ -48,6 +48,7 @@ export const rosterEn: Record<RosterKey, string> = {
   roErrDuplicateEmployee: 'employee listed twice',
   roErrUnknownEmployee: 'no such employee in this department',
   roErrUnknownShift: 'no such shift type',
+  roErrOwnRoster: 'a manager cannot change their own shifts',
   roMyPlan: 'My shifts',
   roColPlan: 'Plan',
   roColHours: 'Hours',

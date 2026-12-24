@@ -550,7 +550,7 @@ export class ShiftsService {
       const empById = new Map(emps.map((e) => [e.id as string, e]));
       const types = new Map<string, string>((await c.query('SELECT id, name FROM attendance_shift_types')).rows.map((t: Row) => [(t.name as string).toLowerCase(), t.id as string]));
       const errors: RosterFileError[] = [];
-      const want: Array<{ emp: string; day: string; type: string | null; off: boolean }> = [];
+      const want: Array<{ emp: string; day: string; type: string | null; off: boolean; row: number; col: number }> = [];
       for (const r of parsed.rows) {
         if (!empById.has(r.employeeId)) {
           errors.push({ row: r.row, col: 1, code: 'unknown_employee' });
@@ -558,8 +558,8 @@ export class ShiftsService {
         }
         for (const cell of r.cells) {
           const key = cell.text.toLowerCase();
-          if (key === OFF_TOKEN.toLowerCase()) want.push({ emp: r.employeeId, day: cell.date, type: null, off: true });
-          else if (types.has(key)) want.push({ emp: r.employeeId, day: cell.date, type: types.get(key)!, off: false });
+          if (key === OFF_TOKEN.toLowerCase()) want.push({ emp: r.employeeId, day: cell.date, type: null, off: true, row: r.row, col: cell.col });
+          else if (types.has(key)) want.push({ emp: r.employeeId, day: cell.date, type: types.get(key)!, off: false, row: r.row, col: cell.col });
           else errors.push({ row: r.row, col: cell.col, code: 'unknown_shift' });
         }
       }
@@ -569,6 +569,9 @@ export class ShiftsService {
         const p = book.plan(w.emp, w.day);
         return w.off ? !p.off : p.off || p.shiftTypeId !== w.type;
       });
+      // A manager does not write their own shifts through a file either (as in the grid); their row may stay in it unchanged.
+      const own = s.admin ? [] : todo.filter((w) => w.emp === s.employee?.id);
+      if (own.length) return { applied: false as const, errors: capErrors(own.map((w) => ({ row: w.row, col: w.col, code: 'own_roster' as const }))) };
       if (todo.length) {
         await c.query(
           `INSERT INTO attendance_shift_overrides (org_id, employee_id, day, shift_type_id, set_by) SELECT $1, t.e, t.d, t.s, $2 FROM unnest($3::uuid[], $4::date[], $5::uuid[]) AS t(e, d, s)

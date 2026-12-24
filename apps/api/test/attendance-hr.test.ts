@@ -219,6 +219,26 @@ describe('requests and decisions', () => {
     expect((await call('POST', `/attendance/requests/${mine}/decision`, adminA.token, { decision: 'bogus' })).status).toBe(400);
   });
 
+  it('refuses an absence for days another one already covers, also when an old overlapping request is approved', async () => {
+    const e = await mkEmp(deptX);
+    const ask = (from: string, to: string) => call('POST', '/attendance/requests', e.actor.token, { type: 'absence', absenceTypeId, from, to, reason: '' });
+    const decide = (id: string, decision: string) => call('POST', `/attendance/requests/${id}/decision`, mgrX.token, { decision });
+    const first = await ask('2026-12-21', '2026-12-23');
+    expect(first.status).toBe(201);
+    expect(await ask('2026-12-23', '2026-12-24')).toMatchObject({ status: 409, body: { code: 'absence_overlap' } }); // still pending
+    expect((await decide(first.body.id, 'approve')).status).toBe(200);
+    expect((await ask('2026-12-20', '2026-12-21')).status).toBe(409); // approved
+    const next = await ask('2026-12-24', '2026-12-24'); // the day after is free
+    expect(next.status).toBe(201);
+    expect((await decide(next.body.id, 'reject')).status).toBe(200);
+    expect((await ask('2026-12-24', '2026-12-25')).status).toBe(201); // a rejected one frees its days
+    const twice = await Promise.all([ask('2026-12-28', '2026-12-29'), ask('2026-12-28', '2026-12-29')]);
+    expect(twice.map((r) => r.status).sort()).toEqual([201, 409]);
+    const old = (await owner.query("INSERT INTO attendance_requests (org_id, employee_id, type, absence_type_id, from_at, to_at) VALUES ($1,$2,'absence',$3,'2026-12-21T19:00:00Z','2026-12-22T18:59:59Z') RETURNING id", [e.actor.orgId, e.empId, absenceTypeId])).rows[0].id as string;
+    expect(await decide(old, 'approve')).toMatchObject({ status: 409, body: { code: 'absence_overlap' } });
+    expect((await decide(old, 'reject')).status).toBe(200);
+  });
+
   it('lists by role: employee own, manager the department plus own, administrator all; the list says who may decide', async () => {
     const x = await mkEmp(deptX);
     const x2 = await mkEmp(deptX);

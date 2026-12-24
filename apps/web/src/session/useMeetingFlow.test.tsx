@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, type JoinedResult } from '../api';
+import { activeOrg } from '../platform/org';
 import { loadActiveCall, patchActiveCall } from './activeCall';
 import { useMeetingFlow } from './useMeetingFlow';
 
@@ -218,5 +219,69 @@ describe('a guest waiting for a host who has not started', () => {
     await act(async () => result.current.hostWait!.retry());
     await waitFor(() => expect(result.current.hostWait).toBeNull());
     expect(result.current.ended).not.toBeNull();
+  });
+});
+
+describe('"Join" on the camera check', () => {
+  const media = { mic: false, cam: true };
+  const later = (ms: number) => vi.spyOn(Date, 'now').mockReturnValue(Date.now() + ms);
+
+  it('enters with the answer in hand at once, and asks the server again after a while there', async () => {
+    const newer = { ...joinedResult, token: 'new' } as JoinedResult;
+    const join = vi.spyOn(api, 'join').mockResolvedValue(newer);
+    const { result } = setup();
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    act(() => result.current.setJoined({ result: joinedResult, code: CODE }));
+    await act(() => result.current.enter(media));
+    expect(join).not.toHaveBeenCalled();
+    expect(result.current.joined).toMatchObject({ media, result: { token: 't' } });
+
+    act(() => result.current.setJoined({ result: { ...joinedResult }, code: CODE }));
+    later(11 * 60_000);
+    await act(() => result.current.enter(media));
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(result.current.joined).toMatchObject({ media, result: { token: 'new' } });
+    expect(result.current.restoring).toBe(false);
+  });
+
+  it('a guest gets a new answer the same way, and is told when the meeting is no longer open to them', async () => {
+    const guest = { ...joinedResult, guestToken: 'g', requestId: 'r' } as JoinedResult;
+    const status = vi.spyOn(api, 'guestStatus').mockResolvedValueOnce({ ...guest, token: 'new' } as never).mockRejectedValueOnce(new ApiError(403, 'removed'));
+    const { result } = setup('');
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    act(() => result.current.setGuestJoined({ result: guest, code: CODE }));
+    later(11 * 60_000);
+    await act(() => result.current.enter(media));
+    expect(status).toHaveBeenCalledWith('g', 'r');
+    expect(result.current.guestJoined).toMatchObject({ media, result: { token: 'new' } });
+
+    act(() => result.current.setGuestJoined({ result: { ...guest }, code: CODE }));
+    later(22 * 60_000);
+    await act(() => result.current.enter(media));
+    expect(result.current.guestJoined).toBeNull();
+    expect(result.current.ended).not.toBeNull();
+  });
+});
+
+describe('the organisation of the meeting', () => {
+  it('is kept while in the meeting and comes back with a reload, although another tab switched', async () => {
+    localStorage.setItem('davra.org', 'acme-team');
+    const { result, unmount } = setup();
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    act(() => result.current.setJoined({ result: joinedResult, code: CODE, media: { mic: true, cam: true } }));
+    localStorage.setItem('davra.org', 'other-team');
+    expect(activeOrg()).toBe('acme-team');
+    expect(loadActiveCall()?.org).toBe('acme-team');
+    unmount();
+    expect(activeOrg()).toBe('other-team');
+
+    const seen: Array<string | null> = [];
+    vi.spyOn(api, 'join').mockImplementation(async () => (seen.push(activeOrg()), joinedResult));
+    const again = setup();
+    await waitFor(() => expect(again.result.current.joined).not.toBeNull());
+    expect(seen).toEqual(['acme-team']);
+    act(() => again.result.current.setJoined(null));
+    await waitFor(() => expect(activeOrg()).toBe('other-team'));
+    localStorage.clear();
   });
 });

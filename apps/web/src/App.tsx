@@ -383,7 +383,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   );
 
   if (guestJoined && !guestJoined.media) {
-    return <PreJoin lang={lang} title={guestJoined.result.title} onJoin={(media) => setGuestJoined({ ...guestJoined, media })} onCancel={() => setGuestJoined(null)} />;
+    return <PreJoin lang={lang} title={guestJoined.result.title} onJoin={(media) => void flow.enter(media)} onCancel={() => setGuestJoined(null)} />;
   }
   if (guestJoined) {
     return (
@@ -579,7 +579,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   }
 
   if (joined && !joined.media) {
-    return <PreJoin lang={lang} title={joined.result.title} onJoin={(media) => setJoined({ ...joined, media })} onCancel={() => setJoined(null)} />;
+    return <PreJoin lang={lang} title={joined.result.title} onJoin={(media) => void flow.enter(media)} onCancel={() => setJoined(null)} />;
   }
 
   if (joined) {

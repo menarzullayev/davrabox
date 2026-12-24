@@ -170,6 +170,15 @@ describe('roster Excel template', () => {
     const put = (token: string) => sh('PUT', '/overrides', token, { employeeId: own, day: '2026-09-25', shiftTypeId: null });
     expect(await put(mgrX.token)).toMatchObject({ status: 403, body: { code: 'own_roster' } });
     expect((await put(adminA.token)).status).toBeLessThan(300);
+    // nor through the Excel file: their row may stay in it, but not change
+    const { wb, ws } = await download(deptX);
+    const row = rowOf(ws, { empId: own } as Emp);
+    ws.getRow(rowOf(ws, x1)).getCell(20).value = 'Day 8-20'; // 2026-09-18, somebody else
+    ws.getRow(row).getCell(21).value = 'Day 8-20';
+    const file = await toBuf(wb);
+    expect((await upload(file, deptX, mgrX.token)).body).toEqual({ applied: false, errors: [{ row, col: 21, code: 'own_roster' }] });
+    expect(await overrideOf(x1, '2026-09-18')).toBeUndefined();
+    expect((await upload(file, deptX)).body).toMatchObject({ applied: true, changed: 2 });
     await owner.query('DELETE FROM attendance_employees WHERE id = $1', [own]);
   });
 

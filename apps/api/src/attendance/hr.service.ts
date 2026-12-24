@@ -205,15 +205,25 @@ export class HrService {
         const lowest = new Date(new Date(`${today}T00:00:00Z`).getTime() - 45 * DAY_MS).toISOString().slice(0, 10);
         if (span < 0 || span > 92 || i.from < lowest || i.to > new Date(new Date(`${today}T00:00:00Z`).getTime() + 366 * DAY_MS).toISOString().slice(0, 10)) throw refuse(400, 'bad_dates');
         if (!(await c.query('SELECT 1 FROM attendance_absence_types WHERE id = $1', [i.absenceTypeId])).rowCount) throw new AttendanceError(404, 'absence type not found');
+        const fromAt = localDayRange(i.from).from;
         const toAt = new Date(localDayRange(nextDate(i.to)).from.getTime() - 1000); // the last second of the last day, so its local date stays `to`
+        // One request at a time per person, or two sent together would both find the days free.
+        await c.query('SELECT 1 FROM attendance_employees WHERE id = $1 FOR UPDATE', [s.employee.id]);
+        if (await this.absenceOverlaps(c, s.employee.id, fromAt, toAt, ['pending', 'approved'])) throw refuse(409, 'absence_overlap');
         id = (await c.query(
           `INSERT INTO attendance_requests (org_id, employee_id, type, absence_type_id, from_at, to_at, reason) VALUES ($1, $2, 'absence', $3, $4, $5, $6) RETURNING id`,
-          [a.orgId, s.employee.id, i.absenceTypeId, localDayRange(i.from).from, toAt, i.reason],
+          [a.orgId, s.employee.id, i.absenceTypeId, fromAt, toAt, i.reason],
         )).rows[0].id;
       }
       await this.audit(c, a, 'attendance.request.create', `${id}:${i.type}:${s.employee.id}`);
       return { id };
     });
+  }
+
+  /** Whether another absence of this person covers a day of the range: the same day must not leave the leave balance twice. */
+  private async absenceOverlaps(c: PoolClient, employeeId: string, from: Date, to: Date, states: string[], except: string | null = null): Promise<boolean> {
+    const r = await c.query("SELECT 1 FROM attendance_requests WHERE employee_id = $1 AND type = 'absence' AND state = ANY($2::text[]) AND from_at <= $4 AND to_at >= $3 AND ($5::uuid IS NULL OR id <> $5) LIMIT 1", [employeeId, states, from, to, except]);
+    return (r.rowCount ?? 0) > 0;
   }
 
   listRequests(a: AuthedUser, state?: 'pending' | 'approved' | 'rejected') {
@@ -268,6 +278,11 @@ export class HrService {
       if (r.user_id === a.userId) throw refuse(403, 'own_request'); // nobody decides their own request, an administrator included
       if (!(s.admin || (r.department_id && s.managed.includes(r.department_id)))) throw new AttendanceError(404, 'request not found');
       if (r.state !== 'pending') throw refuse(409, 'already_decided');
+      if (decision === 'approve' && r.type === 'absence') {
+        // Requests from before the rule above may still overlap an approved one.
+        await c.query('SELECT 1 FROM attendance_employees WHERE id = $1 FOR UPDATE', [r.employee_id]);
+        if (await this.absenceOverlaps(c, r.employee_id, r.from_at, r.to_at, ['approved'], id)) throw refuse(409, 'absence_overlap');
+      }
       const state = decision === 'approve' ? 'approved' : 'rejected';
       await c.query('UPDATE attendance_requests SET state = $2, decided_by = $3, decided_at = now(), decision_note = $4 WHERE id = $1', [id, state, a.userId, note || null]);
       // The original check-ins stay as they are: an approved correction is a record of its own that the day summaries read next to them.

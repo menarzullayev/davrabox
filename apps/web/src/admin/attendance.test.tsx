@@ -109,7 +109,9 @@ describe('leave balance rule editor', () => {
     expect(a.adjustBalance).not.toHaveBeenCalled();
     fireEvent.change(screen.getByTestId('att-adj-note'), { target: { value: ' worked a holiday ' } });
     fireEvent.submit(screen.getByTestId('att-adj-save').closest('form')!);
+    fireEvent.submit(screen.getByTestId('att-adj-save').closest('form')!); // a double click
     await waitFor(() => expect(a.adjustBalance).toHaveBeenCalledWith({ employeeId: 'e1', absenceTypeId: 'a1', days: -1, note: 'worked a holiday' }));
+    expect(a.adjustBalance).toHaveBeenCalledTimes(1);
     setPicker(screen.getByTestId('att-hired'), '2026-03-01');
     fireEvent.click(screen.getByTestId('att-hired-save'));
     await waitFor(() => expect(a.setHiredOn).toHaveBeenCalledWith('e1', '2026-03-01'));

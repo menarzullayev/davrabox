@@ -854,6 +854,8 @@ function Balances() {
   const [hired, setHired] = useState('');
   const [adjDays, setAdjDays] = useState('');
   const [adjNote, setAdjNote] = useState('');
+  const [adjusting, setAdjusting] = useState(false);
+  const inFlight = useRef(false); // a double click lands before the re-render that disables the button, and would be written twice
   const [notice, setNotice] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const types = team.data?.types ?? [];
@@ -871,6 +873,9 @@ function Balances() {
     ev.preventDefault();
     const n = Number(adjDays);
     if (!open || !current || !adjDays.trim() || !Number.isFinite(n) || n === 0 || !adjNote.trim()) return setErr(t(lang, 'balAdjustBad'));
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setAdjusting(true);
     try {
       await a.adjustBalance({ employeeId: open.id, absenceTypeId: current.typeId, days: n, note: adjNote.trim() });
       setErr(null);
@@ -881,6 +886,9 @@ function Balances() {
       await openLedger(open);
     } catch (x) {
       setErr(t(lang, report(x)));
+    } finally {
+      inFlight.current = false;
+      setAdjusting(false);
     }
   };
   const saveHired = async () => {
@@ -943,7 +951,7 @@ function Balances() {
           <form className="row toolbar" onSubmit={(ev) => void adjust(ev)} noValidate>
             <TextField label={t(lang, 'balAdjustDays')} type="number" step="0.01" value={adjDays} onChange={(e) => setAdjDays(e.target.value)} data-testid="att-adj-days" />
             <TextField label={t(lang, 'balAdjustNote')} maxLength={500} value={adjNote} onChange={(e) => setAdjNote(e.target.value)} data-testid="att-adj-note" />
-            <Button type="submit" variant="primary" data-testid="att-adj-save">{t(lang, 'balAdjustSave')}</Button>
+            <Button type="submit" variant="primary" loading={adjusting} data-testid="att-adj-save">{t(lang, 'balAdjustSave')}</Button>
           </form>
           <div className="row toolbar">
             <DateTimePicker label={t(lang, 'balHiredOn')} mode="date" lang={lang} value={hired} onChange={(e) => setHired(e.target.value)} data-testid="att-hired" />

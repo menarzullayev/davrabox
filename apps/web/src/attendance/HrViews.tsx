@@ -160,7 +160,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
   const [to, setTo] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<'sent' | 'failed' | null>(null);
+  const [result, setResult] = useState<'sent' | 'failed' | 'overlap' | null>(null);
   const [sentCount, setSentCount] = useState(0); // refreshes the balances after a request is sent
 
   async function submit(e: FormEvent) {
@@ -174,8 +174,8 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
       setSentCount((n) => n + 1);
       setReason('');
       await list.load();
-    } catch {
-      setResult('failed');
+    } catch (x) {
+      setResult(overlaps(x) ? 'overlap' : 'failed');
     } finally {
       setBusy(false);
     }
@@ -215,6 +215,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
       {type === 'absence' && picked?.tracksBalance && from && to && to >= from && <RequestBalanceHint client={client} lang={lang} absenceTypeId={picked.id} from={from} to={to} version={sentCount} />}
       <div role="status">
         {result === 'sent' && <Alert tone="success">{t(lang, 'hrReqSent')}</Alert>}
+        {result === 'overlap' && <Alert tone="danger">{t(lang, 'hrReqOverlap')}</Alert>}
         {result === 'failed' && <Alert tone="danger">{t(lang, 'hrReqFailed')}</Alert>}
       </div>
       </div>
@@ -251,11 +252,14 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
   );
 }
 
+/** The days are already covered by another absence of the same person. */
+const overlaps = (e: unknown) => e instanceof ApiError && e.code === 'absence_overlap';
+
 /** Pending requests the person may decide, with an optional note. */
 export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }) {
   const list = useLoad(() => client.requests('pending'), [client]);
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [msg, setMsg] = useState<'ok' | 'failed' | null>(null);
+  const [msg, setMsg] = useState<'ok' | 'failed' | 'overlap' | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const inFlight = useRef(false); // a double click lands before the re-render that disables the buttons
   const decide = async (r: HrRequest, decision: 'approve' | 'reject') => {
@@ -267,7 +271,7 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
       setMsg('ok');
     } catch (e) {
       // Already decided (another approver, or a retry of our own request that did arrive): the request is done, not failed.
-      setMsg(e instanceof ApiError && e.status === 409 && e.code === 'already_decided' ? 'ok' : 'failed');
+      setMsg(e instanceof ApiError && e.status === 409 && e.code === 'already_decided' ? 'ok' : overlaps(e) ? 'overlap' : 'failed');
     }
     try {
       await list.load();
@@ -282,6 +286,7 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
       {(list.data === null || list.failed) && <div className="board__body"><Loading lang={lang} failed={list.failed} ready={list.data !== null} /></div>}
       <div role="status" className={msg ? 'board__body' : undefined}>
         {msg === 'ok' && <Alert tone="success">{t(lang, 'hrDecided')}</Alert>}
+        {msg === 'overlap' && <Alert tone="danger">{t(lang, 'hrDecideOverlap')}</Alert>}
         {msg === 'failed' && <Alert tone="danger">{t(lang, 'hrDecideFailed')}</Alert>}
       </div>
       {list.data && items.length === 0 && <EmptyState compact as="h3" title={t(lang, 'hrNoApprovals')} />}
