@@ -1,3 +1,4 @@
+import { HIRED_ON } from './hired-on.js';
 import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
@@ -28,7 +29,7 @@ export interface EmpRef {
   endedOn?: string | null;
 }
 const toEmp = (r: Row): EmpRef => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id, hiredOn: r.hired_on ?? null, endedOn: r.ended_on ?? null });
-const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on, e.ended_on::text AS ended_on
+const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id, (${HIRED_ON})::text AS hired_on, e.ended_on::text AS ended_on
   FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id`;
 
 export interface DayData {

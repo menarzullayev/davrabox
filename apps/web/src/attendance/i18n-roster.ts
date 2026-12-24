@@ -14,6 +14,8 @@ export const rosterUz = {
   roPublished: 'E’lon qilingan',
   roPublish: 'E’lon qilish',
   roUnpublish: 'E’londan olish',
+  roUnpublishTitle: 'Smena jadvali e’londan olinsinmi?',
+  roUnpublishAsk: '{dept}, {month}: xodimlar bu oy smenalarini ko‘rmay qoladi. Keyin yana e’lon qilish mumkin.',
   roPublishFailed: 'E’lon holatini o‘zgartirib bo‘lmadi.',
   roEmpty: 'Bu oy uchun xodim yo‘q.',
   roCellTitle: '{name}, {date}: {plan}',

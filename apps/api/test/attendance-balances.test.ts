@@ -72,7 +72,8 @@ let deptX: string, deptY: string, weekdays: string, allDays: string, annual: str
 interface Emp { actor: Actor; empId: string }
 async function mkEmp(dept: string | null, hiredOn: string | null, o: { slug?: string; schedule?: string } = {}): Promise<Emp> {
   const actor = await mkUser(o.slug ?? slugA, `e-${uniq()}`);
-  const empId = (await owner.query('INSERT INTO attendance_employees (org_id, user_id, department_id, schedule_id, hired_on) VALUES ($1,$2,$3,$4,$5) RETURNING id', [actor.orgId, actor.userId, dept, o.schedule ?? allDays, hiredOn])).rows[0].id;
+  await owner.query('UPDATE users SET hired_on = $2 WHERE id = $1', [actor.userId, hiredOn]);
+  const empId = (await owner.query('INSERT INTO attendance_employees (org_id, user_id, department_id, schedule_id) VALUES ($1,$2,$3,$4) RETURNING id', [actor.orgId, actor.userId, dept, o.schedule ?? allDays])).rows[0].id;
   return { actor, empId };
 }
 const ledger = async (empId: string, typeId: string) => (await owner.query('SELECT kind, days::float AS days, year, period, request_id, note FROM attendance_balance_entries WHERE employee_id = $1 AND absence_type_id = $2 ORDER BY created_at, id', [empId, typeId])).rows;
@@ -277,6 +278,7 @@ describe('manual adjustment', () => {
     expect((await call('PUT', `/admin/attendance/balances/employees/${e.empId}/hired-on`, adminA.token, { hiredOn: '2026-13-01' })).status).toBe(400);
     expect((await call('PUT', `/admin/attendance/balances/employees/${e.empId}/hired-on`, adminA.token, { hiredOn: '2026-10-01' })).status).toBe(200);
     expect(await mine(e, annual)).toMatchObject({ balance: 5.25 }); // Oct, Nov, Dec
+    expect((await owner.query('SELECT hired_on::text AS d FROM users WHERE id = $1', [e.actor.userId])).rows[0].d).toBe('2026-10-01'); // the same date the employee form and the timesheet use
     expect(await auditOf(adminA.orgId, 'attendance.balance.start_date')).toContain(`${e.empId}:2026-10-01`);
   });
 });

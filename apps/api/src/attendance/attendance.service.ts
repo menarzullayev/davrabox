@@ -8,6 +8,7 @@ import { FaceRefusedError, type FaceEnroller } from './face-client.js';
 import { hashSecret, newPairingCode, PAIRING_TTL_MS, showCode } from './kiosk-auth.js';
 import { DEFAULT_PHOTO_RETENTION_DAYS } from './schemas.js';
 import type { AttendanceStore } from './store.js';
+import { syncBalances } from './balances.store.js';
 import { localTime } from './schedule.js';
 
 export class AttendanceError extends Error {
@@ -444,6 +445,9 @@ export class AttendanceService {
   updateAbsenceType(a: AuthedUser, id: string, t: AbsenceTypeInput) {
     this.uuid(id, 'absence type');
     return this.write(a, 'attendance.absence_type.update', async (c) => {
+      // What is owed until today is credited under the rule as it was; the new rule counts from now on.
+      const emps = await c.query('SELECT id FROM attendance_employees WHERE active');
+      await syncBalances(c, emps.rows.map((x: { id: string }) => x.id), localTime(new Date()).date);
       // Switching tracking on starts accrual in the current year (earlier years are never back-filled); a field left out keeps its value.
       const r = await c.query(
         `UPDATE attendance_absence_types SET name = $2, paid = $3,

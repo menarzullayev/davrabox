@@ -243,13 +243,21 @@ export class MeetingsService {
     return { guestPolicy: p.guestPolicy };
   }
 
+  /**
+   * The newest 100 of the organisation, and with them always the caller's own newest 100 and everything still to come (or
+   * started in the last day): in a busy organisation those used to fall off the end of the list.
+   */
   async list(user: AuthedUser): Promise<ListedMeeting[]> {
     return withTenant(this.pool, user.orgId, async (c) => {
       const r = await c.query(
         `SELECT m.id, m.code, m.title, m.waiting_room, m.locked, m.scheduled_at, m.created_at, m.ended_at, m.e2ee, m.e2ee_auto, m.guest_mode,
                 m.host_user_id = $1 AS is_host, (m.passcode_hash IS NOT NULL) AS has_passcode, m.host_user_id, m.passcode_enc,
                 EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $1) AS is_cohost
-         FROM meetings m WHERE m.personal_owner IS NULL AND m.cancelled_at IS NULL ORDER BY m.created_at DESC LIMIT 100`,
+         FROM meetings m WHERE m.id IN (
+           (SELECT id FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 100)
+           UNION (SELECT id FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL AND host_user_id = $1 ORDER BY created_at DESC LIMIT 100)
+           UNION (SELECT id FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL AND ended_at IS NULL AND scheduled_at > now() - interval '1 day' ORDER BY scheduled_at LIMIT 200))
+         ORDER BY m.created_at DESC`,
         [user.userId],
       );
       // `passcode`: the plain passcode, only on meetings the caller hosts or co-hosts (null elsewhere, and for meetings

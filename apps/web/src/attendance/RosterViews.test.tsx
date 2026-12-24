@@ -104,6 +104,8 @@ describe('roster grid', () => {
     await waitFor(() => expect(screen.getByTestId('roster-publish').textContent).toBe('Unpublish'));
     expect(screen.getByTestId('roster-state').textContent).toBe('Published');
     await act(async () => fireEvent.click(screen.getByTestId('roster-publish')));
+    expect(c.unpublish).not.toHaveBeenCalled(); // asked first: it takes the whole month away from everybody
+    await act(async () => fireEvent.click(await screen.findByTestId('roster-unpublish-yes')));
     await waitFor(() => expect(c.unpublish).toHaveBeenCalledWith(month, 'd1'));
     await waitFor(() => expect(screen.getByTestId('roster-publish').textContent).toBe('Publish'));
   });

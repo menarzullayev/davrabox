@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { ATTENDANCE_TIME_ZONE, localTime } from './schedule.js';
 import { accrualsDue, countLeaveDays, expiriesDue, leaveDayOf, round2, type AccrualMode, type BalanceRule, type LeaveUnit } from './balances.js';
+import { HIRED_ON } from './hired-on.js';
 import { loadPlans } from './shifts.store.js';
 
 type Row = Record<string, any>;
@@ -35,7 +36,7 @@ export async function syncBalances(c: PoolClient, employeeIds: string[], today: 
   if (!employeeIds.length) return;
   const types = await trackedTypes(c);
   if (!types.length) return;
-  const emps = (await c.query(`SELECT id, COALESCE(hired_on, (created_at AT TIME ZONE '${ATTENDANCE_TIME_ZONE}')::date)::text AS start FROM attendance_employees WHERE id = ANY($1::uuid[])`, [employeeIds])).rows as Row[];
+  const emps = (await c.query(`SELECT e.id, COALESCE(${HIRED_ON}, (e.created_at AT TIME ZONE '${ATTENDANCE_TIME_ZONE}')::date)::text AS start FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = ANY($1::uuid[])`, [employeeIds])).rows as Row[];
   const led = (await c.query('SELECT employee_id, absence_type_id, kind, year, period, days FROM attendance_balance_entries WHERE employee_id = ANY($1::uuid[])', [employeeIds])).rows as Row[];
   const rows: Array<[string, string, string, number, number, string]> = []; // employee, type, kind, days, year, period
   for (const e of emps) {
@@ -45,7 +46,7 @@ export async function syncBalances(c: PoolClient, employeeIds: string[], today: 
       const net = new Map<number, number>();
       const add = (y: number, d: number) => net.set(y, round2((net.get(y) ?? 0) + d));
       for (const x of mine) add(x.year, Number(x.days));
-      for (const a of accrualsDue(t, e.start, today)) {
+      for (const a of accrualsDue(t, e.start, today, mine.filter((x) => x.kind === 'accrual').map((x) => ({ year: x.year as number, period: x.period as string, days: Number(x.days) })))) {
         if (have.has(`accrual|${a.period}`)) continue;
         rows.push([e.id, t.id, 'accrual', a.days, a.year, a.period]);
         add(a.year, a.days);

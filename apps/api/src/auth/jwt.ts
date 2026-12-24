@@ -64,9 +64,28 @@ export function pendingIdentityFromClaims(p: JWTPayload): PendingIdentity {
   return { sub, email, emailVerified: p['email_verified'] === true, name, orgSlug: SLUG_RE.test(raw) ? raw : '' };
 }
 
+/** The signing keys could not be fetched (the identity provider is restarting): says nothing about the token or its sender. */
+export class KeysUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super('the signing keys are not available', { cause });
+  }
+}
+/** What the key set answers about the token itself; anything else it throws is a failed fetch. */
+const TOKEN_KEY_ERRORS = new Set(['ERR_JWKS_NO_MATCHING_KEY', 'ERR_JWKS_MULTIPLE_MATCHING_KEYS', 'ERR_JOSE_NOT_SUPPORTED']);
+
 /** Verifies signature, issuer and client; returns the raw claims. */
 export function createTokenVerifier(issuers: string[], audience: string, jwksUrl?: string) {
-  const jwks = createRemoteJWKSet(new URL(jwksUrl ?? `${issuers[0]}/protocol/openid-connect/certs`));
+  const remote = createRemoteJWKSet(new URL(jwksUrl ?? `${issuers[0]}/protocol/openid-connect/certs`));
+  const jwks: typeof remote = Object.assign(
+    async (...args: Parameters<typeof remote>) => {
+      try {
+        return await remote(...args);
+      } catch (e) {
+        throw TOKEN_KEY_ERRORS.has(String((e as { code?: unknown } | null)?.code)) ? e : new KeysUnavailableError(e);
+      }
+    },
+    remote,
+  );
   return async (token: string): Promise<JWTPayload> => {
     // Keycloak access tokens carry the client in azp; audience is enforced via azp below.
     const { payload } = await jwtVerify(token, jwks, { issuer: issuers, algorithms: ['RS256'], clockTolerance: 5 });

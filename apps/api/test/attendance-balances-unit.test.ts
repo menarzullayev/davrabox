@@ -71,6 +71,15 @@ describe('accrualsDue', () => {
       { year: 2027, period: '2027', days: 21 },
     ]);
   });
+  it('the way of crediting changed during the year: only what is missing is credited, never the quota twice', () => {
+    const monthly = accrualsDue(rule(), '2025-01-01', '2026-06-10');
+    const up = accrualsDue(rule({ accrual: 'upfront' }), '2025-01-01', '2026-06-10', monthly);
+    expect(up).toEqual([{ year: 2026, period: '2026', days: 10.5 }]);
+    expect(accrualsDue(rule({ accrual: 'upfront' }), '2025-01-01', '2026-06-10', [...monthly, ...up])).toEqual([]);
+    const full = [{ year: 2026, period: '2026', days: 21 }];
+    expect(accrualsDue(rule(), '2025-01-01', '2026-12-31', full)).toEqual([]);
+    expect(sum(accrualsDue(rule(), '2025-01-01', '2027-02-01', full))).toBe(3.5); // the next year is monthly again
+  });
   it('years before the year tracking began are never back-filled; a start later than today owes nothing; quota 0 owes nothing', () => {
     expect(accrualsDue(rule({ fromYear: 2027 }), '2020-01-01', '2026-12-31')).toEqual([]);
     expect(accrualsDue(rule(), '2027-01-01', '2026-12-31')).toEqual([]);

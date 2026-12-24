@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { UnauthorizedException, type ExecutionContext } from '@nestjs/common';
+import { createServer } from 'node:http';
+import { describe, expect, it, vi } from 'vitest';
+import { ServiceUnavailableException, UnauthorizedException, type ExecutionContext } from '@nestjs/common';
 import { AuthGuard, IdentityGuard } from '../src/auth/auth.guard.js';
-import type { Identity } from '../src/auth/jwt.js';
+import { createVerifier, type Identity } from '../src/auth/jwt.js';
 
 // A new Google account has no organisation and no role in its token. The strict verifier rejects it (401 in production,
 // which broke "Join" on an invitation); the identity verifier accepts it.
@@ -31,6 +32,32 @@ describe('IdentityGuard', () => {
 
   it('falls back to the strict verifier when no identity verifier is provided', async () => {
     await expect(new IdentityGuard(strict).canActivate(ctx('Bearer t').c)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+// While the identity provider restarts its keys cannot be fetched: that is not the caller's fault.
+describe('signing keys that cannot be fetched', () => {
+  const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const token = `${part({ alg: 'RS256', kid: 'k1' })}.${part({ sub: 's' })}.${Buffer.from('x').toString('base64url')}`;
+  const run = async (status: number, body: string) => {
+    const srv = createServer((_q, r) => r.writeHead(status, { 'content-type': 'application/json' }).end(body));
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    const verify = createVerifier(['http://issuer.test'], 'web', `http://127.0.0.1:${(srv.address() as { port: number }).port}/certs`);
+    const recordFailure = vi.fn(async () => undefined);
+    const rate = { authFailures: { recordFailure }, clientKey: () => 'ip' };
+    const e = await new AuthGuard(verify, {} as never, rate as never).canActivate(ctx(`Bearer ${token}`).c).catch((x: unknown) => x);
+    await new Promise((r) => srv.close(r));
+    return { e, counted: recordFailure.mock.calls.length };
+  };
+  it('answers 503 and counts nobody', async () => {
+    const r = await run(502, 'restarting');
+    expect(r.e).toBeInstanceOf(ServiceUnavailableException);
+    expect(r.counted).toBe(0);
+  });
+  it('a token signed with a key that does not exist is still 401 and counted', async () => {
+    const r = await run(200, '{"keys":[]}');
+    expect(r.e).toBeInstanceOf(UnauthorizedException);
+    expect(r.counted).toBe(1);
   });
 });
 

@@ -16,6 +16,8 @@ export const rosterEn: Record<RosterKey, string> = {
   roPublished: 'Published',
   roPublish: 'Publish',
   roUnpublish: 'Unpublish',
+  roUnpublishTitle: 'Unpublish the roster?',
+  roUnpublishAsk: '{dept}, {month}: employees will no longer see their shifts for this month. You can publish it again later.',
   roPublishFailed: 'Could not change the publication.',
   roEmpty: 'No employees for this month.',
   roCellTitle: '{name}, {date}: {plan}',

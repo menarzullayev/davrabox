@@ -7,6 +7,7 @@ import { SaveBar } from '../settings/SaveBar';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
+import { everyUser } from './helpers';
 import { attendanceToday } from './employee-helpers';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin, useAskDelete } from './ui';
 import { dateText, weekdayShort } from '../ui/dates';
@@ -76,8 +77,8 @@ function Employees() {
   const { client, lang, report } = useAdmin();
   const a = client.attendance;
   const emps = useLoad(async () => {
-    const [e, d, s, u] = await Promise.all([a.listEmployees(), client.listDepartments(), a.listSchedules(), client.listUsers({ limit: 100 })]);
-    return { employees: e.items, departments: d as Department[], schedules: s.items as AttSchedule[], users: u.items as AdminUser[] };
+    const [e, d, s, u] = await Promise.all([a.listEmployees(), client.listDepartments(), a.listSchedules(), everyUser(client)]);
+    return { employees: e.items, departments: d as Department[], schedules: s.items as AttSchedule[], users: u };
   });
   const [notice, setNotice] = useState('');
   const [member, setMember] = useState(NONE);
@@ -105,7 +106,7 @@ function Employees() {
       <Status text={notice} />
       <ErrorBox text={emps.err} />
       <Panel title={t(lang, 'attTabEmployees')} count={d?.employees.length} tools={<>
-        <Select label={t(lang, 'attPickMember')} value={member} onChange={(e) => setMember(e.target.value)}>
+        <Select label={t(lang, 'attPickMember')} search={t(lang, 'admSearch')} value={member} onChange={(e) => setMember(e.target.value)}>
           <option value={NONE}>{t(lang, 'attPickMember')}</option>
           {d?.users.filter((u) => !taken.has(u.id) && !u.disabled).map((u) => (
             <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
@@ -504,8 +505,8 @@ function Managers() {
   const [ask, askDialog] = useAskDelete();
   const a = client.attendance;
   const data = useLoad(async () => {
-    const [m, d, u] = await Promise.all([a.listManagers(), client.listDepartments(), client.listUsers({ limit: 100 })]);
-    return { managers: m.items, departments: d as Department[], users: u.items as AdminUser[] };
+    const [m, d, u] = await Promise.all([a.listManagers(), client.listDepartments(), everyUser(client)]);
+    return { managers: m.items, departments: d as Department[], users: u };
   });
   const [pick, setPick] = useState<Record<string, string>>({});
   const act = async (fn: () => Promise<unknown>) => {
@@ -557,7 +558,7 @@ function Managers() {
                       </td>
                       <td data-label={t(lang, 'attAddManager')}>
                         <span className="att-inline">
-                          <Select aria-label={`${t(lang, 'attPickManager')}: ${dep.name}`} value={chosen} onChange={(e) => setPick({ ...pick, [dep.id]: e.target.value })}>
+                          <Select aria-label={`${t(lang, 'attPickManager')}: ${dep.name}`} search={t(lang, 'admSearch')} value={chosen} onChange={(e) => setPick({ ...pick, [dep.id]: e.target.value })}>
                             <option value={NONE}>{t(lang, 'attChoose')}</option>
                             {d.users.filter((u) => !u.disabled && !mine.some((m) => m.userId === u.id)).map((u) => (
                               <option key={u.id} value={u.id}>{u.displayName || u.email}</option>

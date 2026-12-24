@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
-import { EmptyState, ActionBar, Alert, Badge, Button, DateTimePicker, Dialog, FileField, IconCalendar, IconDownload, IconRefresh, IconUsers, Select, TextField, type Tone } from '../ui';
+import { EmptyState, ActionBar, Alert, Badge, Button, ConfirmDialog, DateTimePicker, Dialog, FileField, IconCalendar, IconDownload, IconRefresh, IconUsers, Select, TextField, type Tone } from '../ui';
 import type { HrClient, ImportResult, PlanDay, RosterEmployee, ShiftAssignment, ShiftPattern, Swap, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import { Panel } from './Board';
@@ -50,6 +50,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
   const [state, setState] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [pubFailed, setPubFailed] = useState(false);
   const [pubBusy, setPubBusy] = useState(false);
+  const [askUnpublish, setAskUnpublish] = useState(false);
   const pubInFlight = useRef(false); // a double click lands before the re-render that disables the button
   const [imp, setImp] = useState<ImportResult | 'failed' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -145,10 +146,25 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
           ))}
         </Select>
         {g && <Badge tone={published ? 'success' : 'warning'} data-testid="roster-state">{t(lang, published ? 'roPublished' : 'roDraft')}</Badge>}
-        <Button variant={published ? 'secondary' : 'primary'} disabled={!g || !target || pubBusy} loading={pubBusy} onClick={() => void togglePublish()} data-testid="roster-publish">
+        <Button variant={published ? 'secondary' : 'primary'} disabled={!g || !target || pubBusy} loading={pubBusy} onClick={() => (published ? setAskUnpublish(true) : void togglePublish())} data-testid="roster-publish">
           {t(lang, published ? 'roUnpublish' : 'roPublish')}
         </Button>
       </ActionBar>
+      <ConfirmDialog
+        open={askUnpublish}
+        onCancel={() => setAskUnpublish(false)}
+        onConfirm={() => {
+          setAskUnpublish(false);
+          void togglePublish();
+        }}
+        title={t(lang, 'roUnpublishTitle')}
+        message={fill(t(lang, 'roUnpublishAsk'), { dept: dept ? (g?.departments.find((d) => d.id === dept)?.name ?? '') : t(lang, 'roAllDepartments'), month })}
+        confirmLabel={t(lang, 'roUnpublish')}
+        cancelLabel={t(lang, 'roCancel')}
+        closeLabel={t(lang, 'roClose')}
+        danger
+        confirmTestId="roster-unpublish-yes"
+      />
       {pubFailed && <Alert tone="danger">{t(lang, 'roPublishFailed')}</Alert>}
       <Loading lang={lang} failed={grid.failed} ready={g !== null} />
       {g && emps.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'roEmpty')} /></div>}

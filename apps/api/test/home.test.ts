@@ -262,3 +262,19 @@ describe('recordings section', () => {
     expect(Array.isArray(r.items)).toBe(true);
   });
 });
+
+describe('the list in a busy organisation', () => {
+  it('keeps the planned and the own meetings that more than 100 newer ones would push out', async () => {
+    const add = (code: string, host: AuthedUser, title: string, created: string, at: string | null) =>
+      owner.query('INSERT INTO meetings (org_id, code, title, host_user_id, created_at, scheduled_at) VALUES ($1,$2,$3,$4,now() - $5::interval,now() + $6::interval)', [alice.orgId, code, title, host.userId, created, at]);
+    const n = () => String(Math.floor(1e10 + Math.random() * 8e10));
+    await add(n(), bob, 'planned long ago', '60 days', '3 days');
+    await add(n(), carol, 'mine, old', '50 days', null);
+    await add(n(), bob, 'not mine, old', '50 days', null);
+    for (let i = 0; i < 101; i++) await add(n(), bob, `new ${i}`, `${i} minutes`, null);
+    const titles = (await meetings.list(carol)).map((m) => m.title);
+    expect(titles).toContain('planned long ago');
+    expect(titles).toContain('mine, old');
+    expect(titles).not.toContain('not mine, old');
+  });
+});

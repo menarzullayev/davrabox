@@ -16,6 +16,8 @@ export const rosterRu: Record<RosterKey, string> = {
   roPublished: 'Опубликован',
   roPublish: 'Опубликовать',
   roUnpublish: 'Снять с публикации',
+  roUnpublishTitle: 'Снять график с публикации?',
+  roUnpublishAsk: '{dept}, {month}: сотрудники перестанут видеть смены этого месяца. Потом график можно опубликовать снова.',
   roPublishFailed: 'Не удалось изменить публикацию.',
   roEmpty: 'На этот месяц сотрудников нет.',
   roCellTitle: '{name}, {date}: {plan}',

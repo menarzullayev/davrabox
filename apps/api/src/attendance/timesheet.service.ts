@@ -1,3 +1,4 @@
+import { HIRED_ON } from './hired-on.js';
 import type { Pool, PoolClient } from 'pg';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
@@ -344,7 +345,7 @@ export class TimesheetService {
 
     const emps = (
       await c.query(
-        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on, e.ended_on::text AS ended_on
+        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id, (${HIRED_ON})::text AS hired_on, e.ended_on::text AS ended_on
          FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id LEFT JOIN departments d ON d.id = e.department_id
          -- A person who left stays in the months they worked; an erased one is in none.
          WHERE (CASE WHEN e.ended_on IS NULL THEN e.active ELSE e.ended_on >= $2::date END) AND u.erased_at IS NULL AND ($1::uuid IS NULL OR e.department_id = $1::uuid)
