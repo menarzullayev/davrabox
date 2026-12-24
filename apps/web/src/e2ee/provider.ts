@@ -11,6 +11,7 @@
 import { BaseKeyProvider, createKeyMaterialFromBuffer, RoomEvent, type Participant, type RemoteParticipant, type Room, type RoomOptions } from 'livekit-client';
 import E2EEWorker from 'livekit-client/e2ee-worker?worker';
 import { keyToBytes } from './keys';
+import type { GroupKey } from './group-keys';
 import { KEYRING, SenderKeys, type RelayTransport } from './sender-keys';
 
 /** A key provider holding one key per participant, set by `SenderKeys`. */
@@ -32,6 +33,8 @@ export interface KeyExchange {
   relay: RelayTransport;
   onCode(code: string | null): void;
   onWrongKey(identity: string): void;
+  /** Automatic meetings: the history keys (see group-keys.ts). */
+  group?: { initial: readonly GroupKey[]; onChange(ring: GroupKey[]): void };
 }
 
 export interface E2eeSetup {
@@ -48,11 +51,12 @@ export interface E2eeSetup {
 }
 
 /**
- * Builds the room options for an E2EE meeting from the meeting key (the link). The worker is a same-origin module worker
+ * Builds the room options for an E2EE meeting from the meeting key (the link), or from
+ * null for an automatically encrypted one, where the browsers exchange everything themselves. The worker is a same-origin module worker
  * emitted by Vite (`worker-src 'self' blob:` in the CSP); it is never loaded from another origin.
  */
-export function createE2eeRoomOptions(key: string, makeWorker: () => Worker = () => new E2EEWorker()): E2eeSetup {
-  keyToBytes(key); // throws on anything that is not a valid key: no silent fallback to "no encryption"
+export function createE2eeRoomOptions(key: string | null, makeWorker: () => Worker = () => new E2EEWorker()): E2eeSetup {
+  if (key !== null) keyToBytes(key); // throws on anything that is not a valid key: no silent fallback to "no encryption"
   const worker = makeWorker();
   const keyProvider = new SenderKeyProvider();
   let keys: SenderKeys | null = null;
@@ -62,7 +66,7 @@ export function createE2eeRoomOptions(key: string, makeWorker: () => Worker = ()
     keyProvider,
     worker,
     async installKey(x) {
-      keys = new SenderKeys({ meetingKey: key, meetingId: x.meetingId, identity: x.identity, transport: x.relay, sink: { setKey: (id, k, i) => keyProvider.setParticipantKey(id, k, i) }, onCode: x.onCode, onWrongKey: x.onWrongKey });
+      keys = new SenderKeys({ meetingKey: key, meetingId: x.meetingId, identity: x.identity, transport: x.relay, sink: { setKey: (id, k, i) => keyProvider.setParticipantKey(id, k, i) }, onCode: x.onCode, onWrongKey: x.onWrongKey, ...(x.group ? { group: x.group } : {}) });
       await keys.init();
     },
     attach(room) {

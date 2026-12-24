@@ -21,6 +21,8 @@ export interface Meeting {
   is_host?: boolean;
   /** End-to-end encrypted meeting (absent on an API that predates the feature: treated as false). */
   e2ee?: boolean;
+  /** Encrypted without a key in the link: the link and the code both work, and nothing has to be kept. */
+  e2ee_auto?: boolean;
   guest_mode?: GuestMode;
 }
 
@@ -39,8 +41,10 @@ export interface JoinedResult {
   meetingId: string;
   title: string;
   isHost: boolean;
-  /** The media is end-to-end encrypted; the key comes from the link fragment and is never sent to the server. */
+  /** The media is end-to-end encrypted. */
   e2ee?: boolean;
+  /** The browsers exchange the keys themselves; without it the key comes from the link fragment (never sent to the server). */
+  e2eeAuto?: boolean;
   /** When the room opened (ISO): the meeting timer counts from here. */
   startedAt?: string;
   /** Trial organizations: when the room is closed; the call screen warns before it. */
@@ -117,6 +121,8 @@ export interface E2eeKeyItem {
   payload: string;
 }
 export interface E2eeRelayState {
+  /** The server's time of this read, for the next incremental one. */
+  at?: string;
   hellos: Array<{ identity: string; payload: string }>;
   keys: Array<{ from: string; payload: string }>;
 }
@@ -381,12 +387,12 @@ export const api = {
   // E2EE stage 2: the API only relays announcements and sealed sender keys (ciphertext) between the people in a meeting.
   e2eeHello: (token: string, code: string, payload: string) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/e2ee/hello`, { method: 'PUT', body: { payload } }),
   e2eeKeys: (token: string, code: string, items: E2eeKeyItem[]) => call<{ ok: true }>(token, `/v1/meetings/${enc(code)}/e2ee/keys`, { method: 'PUT', body: { items } }),
-  e2eeState: (token: string, code: string) => call<E2eeRelayState>(token, `/v1/meetings/${enc(code)}/e2ee`),
+  e2eeState: (token: string, code: string, since?: string) => call<E2eeRelayState>(token, `/v1/meetings/${enc(code)}/e2ee${since ? `?since=${enc(since)}` : ''}`),
   guestE2eeHello: (guestToken: string, payload: string) => guestCall<{ ok: true }>('/v1/guest/e2ee/hello', { method: 'PUT', body: { payload }, bearer: guestToken }),
   guestE2eeKeys: (guestToken: string, items: E2eeKeyItem[]) => guestCall<{ ok: true }>('/v1/guest/e2ee/keys', { method: 'PUT', body: { items }, bearer: guestToken }),
-  guestE2eeState: (guestToken: string) => guestCall<E2eeRelayState>('/v1/guest/e2ee', { bearer: guestToken }),
+  guestE2eeState: (guestToken: string, since?: string) => guestCall<E2eeRelayState>(`/v1/guest/e2ee${since ? `?since=${enc(since)}` : ''}`, { bearer: guestToken }),
   guestStatus: (guestToken: string, id: string) => guestCall<JoinedResult | { status: 'waiting' }>(`/v1/guest/requests/${enc(id)}`, { bearer: guestToken }),
-  create: (token: string, body: { title: string; passcode?: string; waitingRoom?: boolean; e2ee?: boolean; guests?: GuestMode; scheduledAt?: string }) =>
+  create: (token: string, body: { title: string; passcode?: string; waitingRoom?: boolean; guests?: GuestMode; scheduledAt?: string }) =>
     call<Meeting>(token, '/v1/meetings', { method: 'POST', body }),
   /** `org`: ask in this organisation of the account instead of the chosen one (looking for a code that is not known here). */
   join: (token: string, code: string, passcode?: string, acceptDisclaimer?: boolean, org?: string) =>

@@ -79,7 +79,7 @@ const page = <T,>(items: T[]): Page<T> => ({ items, next: null });
 type Row = [key: string, group: SettingItem['group'], type: SettingItem['type'], value: SettingItem['value'], extra?: Partial<SettingItem>];
 const ROWS: Row[] = [
   ['waitingRoom', 'security', 'bool', true], ['requirePasscode', 'security', 'bool', false], ['guestMode', 'security', 'choice', 'waiting_room', { options: ['off', 'waiting_room', 'open'] }],
-  ['embedPasscode', 'security', 'bool', true], ['rejoinAfterRemoval', 'security', 'bool', false], ['e2ee', 'security', 'bool', false],
+  ['embedPasscode', 'security', 'bool', true], ['rejoinAfterRemoval', 'security', 'bool', false],
   ['hostVideo', 'scheduling', 'bool', true], ['participantVideo', 'scheduling', 'bool', true], ['muteOnJoin', 'scheduling', 'bool', false], ['joinBeforeHost', 'scheduling', 'bool', true],
   ['chat', 'meeting', 'choice', 'everyone', { options: ['off', 'host', 'everyone'] }], ['privateChat', 'meeting', 'bool', true], ['fileSending', 'meeting', 'bool', true],
   ['screenShare', 'meeting', 'choice', 'host', { options: ['host', 'all'] }], ['reactions', 'meeting', 'bool', true], ['rename', 'meeting', 'bool', false],

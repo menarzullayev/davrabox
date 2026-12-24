@@ -184,7 +184,7 @@ export function useActivity(room: Room | null, connected: boolean, openPanel: st
   // On connect (and so after a reload) read the polls from the API.
   useEffect(() => {
     if (room && connected && pollsAccess) scheduleFetchRef.current();
-  }, [room, connected, !!pollsAccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [room, connected, !!pollsAccess, pollsAccess?.rev]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = useCallback(
     (m: ActMsg) => {

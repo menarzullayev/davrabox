@@ -265,7 +265,9 @@
 
   /* ---- new meeting dialog ------------------------------------------------------------------------------------ */
   .hm-new__form { display: grid; gap: var(--space-4); }
-  .hm-new__lead { margin: 0; }
+  .hm-new__enc { display: flex; gap: var(--space-2); margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+  .hm-new__enc b { color: var(--text); font-weight: var(--weight-semibold); }
+  .hm-new__enc svg { flex: none; color: var(--success); }
   .hm-new__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-4); align-items: start; }
 
   /* ---- sign-in ------------------------------------------------------------------------------------------------ */

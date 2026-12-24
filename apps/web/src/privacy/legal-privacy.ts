@@ -23,7 +23,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Meetings: the title, code and time of meetings, who hosted them, and who entered them (including waiting-room requests). Purpose: to run meetings, host controls and file access.',
           'Guests: if you join a meeting without an account, we keep the name you typed and a keyed hash of your network address (not the address itself) for that meeting. Purpose: so that the host can admit you and can keep a removed person from coming back. They are deleted with the meeting.',
           'Audio, video and screen sharing: sent live through a media server while you are in a meeting; the server does not store them. Recordings are made and kept on the recorder’s device; SamMeet does not store them. When someone records, everyone in the meeting sees who is recording; the server only notes that a recording started and stopped (security log), never its content.',
-          'Chat: messages, polls, Q&A and whiteboard changes are kept on the server for 24 hours so they survive a reload or a late join, then deleted automatically. Private messages are visible only to the sender and the recipient. In end-to-end encrypted meetings they are encrypted in your browser, so the server stores only ciphertext it cannot read.',
+          'Chat: messages, polls, Q&A and whiteboard changes are kept on the server for 24 hours so they survive a reload or a late join, then deleted automatically. Private messages are visible only to the sender and the recipient. New meetings are end-to-end encrypted: this content is encrypted in your browser, so the server stores only ciphertext it cannot read.',
           'Files you share in a meeting: stored encrypted so that people in that meeting can download them.',
           'Calendar (only if you connect it): a refresh token of your Google or Microsoft calendar, stored encrypted, so that SamMeet can add meetings to your calendar. You can disconnect it at any time.',
           'Integrations created by your organisation: API keys and webhook addresses (the key secrets are stored only as a one-way hash).',
@@ -117,7 +117,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'security',
         heading: 'How we protect it',
         paragraphs: [
-          'Connections use TLS. Files, recordings and attendance face photos are encrypted before they are stored, with a key per object. An organisation can bring its own encryption key (HashiCorp Vault). Meetings can be end-to-end encrypted. Each organisation\'s data is separated in the database. Daily backups are kept on the same server, so they protect against mistakes but not against losing that server.',
+          'Connections use TLS. Files, recordings and attendance face photos are encrypted before they are stored, with a key per object. An organisation can bring its own encryption key (HashiCorp Vault). New meetings are end-to-end encrypted automatically: the participants\' browsers exchange the keys through the server in sealed form. A server that deliberately substituted keys can be noticed by comparing the security code shown in the meeting. Each organisation\'s data is separated in the database. Daily backups are kept on the same server, so they protect against mistakes but not against losing that server.',
         ],
       },
       {
@@ -148,7 +148,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Встречи: название, код и время встречи, кто её провёл и кто в неё входил (включая запросы из зала ожидания). Цель: проведение встреч, права организатора, доступ к файлам.',
           'Гости: если вы присоединяетесь к встрече без аккаунта, мы храним введённое вами имя и ключевой хеш вашего сетевого адреса (не сам адрес) для этой встречи. Цель: чтобы организатор мог вас впустить и не пускать удалённого человека обратно. Удаляются вместе со встречей.',
           'Звук, видео и показ экрана: передаются в реальном времени через медиасервер, пока вы во встрече; сервер их не сохраняет. Записи создаются и хранятся на устройстве того, кто записывает; SamMeet их не хранит. Когда кто-то записывает, все участники видят, кто именно; сервер отмечает только начало и конец записи (журнал безопасности), но не её содержание.',
-          'Чат: сообщения, опросы, вопросы и ответы и доска сохраняются на сервере 24 часа, чтобы пережить перезагрузку или позднее подключение, затем удаляются автоматически. Личные сообщения видят только отправитель и получатель. Во встречах со сквозным шифрованием сообщения шифруются в браузере, поэтому сервер хранит только зашифрованные данные, которые не может прочитать.',
+          'Чат: сообщения, опросы, вопросы и ответы и доска сохраняются на сервере 24 часа, чтобы пережить перезагрузку или позднее подключение, затем удаляются автоматически. Личные сообщения видят только отправитель и получатель. Новые встречи защищены сквозным шифрованием: эти данные шифруются в браузере, поэтому сервер хранит только зашифрованные данные, которые не может прочитать.',
           'Файлы, которыми вы делитесь на встрече: хранятся в зашифрованном виде, чтобы участники этой встречи могли их скачать.',
           'Календарь (только если вы его подключили): токен обновления вашего календаря Google или Microsoft, в зашифрованном виде, чтобы SamMeet мог добавлять встречи в календарь. Отключить можно в любой момент.',
           'Интеграции, созданные вашей организацией: ключи API и адреса вебхуков (секреты ключей хранятся только в виде односторонней свёртки).',
@@ -242,7 +242,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'security',
         heading: 'Как мы это защищаем',
         paragraphs: [
-          'Соединения защищены TLS. Файлы, записи и фото лиц для учёта посещаемости шифруются до сохранения, на каждый объект свой ключ. Организация может использовать собственный ключ шифрования (HashiCorp Vault). Встречи могут быть со сквозным шифрованием. Данные каждой организации разделены в базе данных. Ежедневные резервные копии хранятся на том же сервере, поэтому защищают от ошибок, но не от потери самого сервера.',
+          'Соединения защищены TLS. Файлы, записи и фото лиц для учёта посещаемости шифруются до сохранения, на каждый объект свой ключ. Организация может использовать собственный ключ шифрования (HashiCorp Vault). Новые встречи автоматически защищены сквозным шифрованием: браузеры участников обмениваются ключами через сервер в запечатанном виде. Намеренную подмену ключей сервером можно заметить, сверив код безопасности, который показан во встрече. Данные каждой организации разделены в базе данных. Ежедневные резервные копии хранятся на том же сервере, поэтому защищают от ошибок, но не от потери самого сервера.',
         ],
       },
       {
@@ -273,7 +273,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Uchrashuvlar: uchrashuv nomi, kodi va vaqti, uni kim o‘tkazgani va kim kirgani (kutish xonasi so‘rovlari bilan). Maqsad: uchrashuvlarni o‘tkazish, tashkilotchi boshqaruvi va fayllarga kirish.',
           'Mehmonlar: uchrashuvga hisobsiz qo‘shilsangiz, kiritgan ismingiz va tarmoq manzilingizning kalitli xeshi (manzilning o‘zi emas) shu uchrashuv uchun saqlanadi. Maqsad: tashkilotchi sizni kiritishi va chiqarilgan odam qaytib kirmasligi uchun. Uchrashuv bilan birga o‘chiriladi.',
           'Ovoz, video va ekranni ulashish: uchrashuvda bo‘lganingizda media-server orqali jonli uzatiladi; server ularni saqlamaydi. Yozuvlar yozib olayotgan odamning qurilmasida tayyorlanadi va saqlanadi; SamMeet ularni saqlamaydi. Kimdir yozib olayotganda uchrashuvdagi hamma buni va kim yozayotganini ko‘radi; server faqat yozuv boshlangani va to‘xtaganini qayd etadi (xavfsizlik jurnali), mazmunini emas.',
-          'Chat: xabarlar, so‘rovnomalar, savol-javob va doska o‘zgarishlari server tomonida 24 soat saqlanadi, shunda sahifa yangilansa yoki kech qo‘shilsangiz ham tiklanadi, so‘ng avtomatik o‘chiriladi. Shaxsiy xabarlarni faqat yuboruvchi va qabul qiluvchi ko‘radi. Uchidan-uchigacha shifrlangan (E2EE) uchrashuvlarda xabarlar brauzeringizda shifrlanadi, shuning uchun server faqat o‘qib bo‘lmaydigan shifrlangan ma’lumotni saqlaydi.',
+          'Chat: xabarlar, so‘rovnomalar, savol-javob va doska o‘zgarishlari server tomonida 24 soat saqlanadi, shunda sahifa yangilansa yoki kech qo‘shilsangiz ham tiklanadi, so‘ng avtomatik o‘chiriladi. Shaxsiy xabarlarni faqat yuboruvchi va qabul qiluvchi ko‘radi. Yangi uchrashuvlar uchidan-uchigacha shifrlangan (E2EE): bu ma’lumotlar brauzeringizda shifrlanadi, shuning uchun server faqat o‘qib bo‘lmaydigan shifrlangan ma’lumotni saqlaydi.',
           'Uchrashuvda ulashgan fayllaringiz: o‘sha uchrashuv ishtirokchilari yuklab olishi uchun shifrlangan holda saqlanadi.',
           'Kalendar (faqat siz ulasangiz): Google yoki Microsoft kalendaringizning yangilash tokeni, shifrlangan holda, SamMeet uchrashuvlarni kalendaringizga qo‘sha olishi uchun. Uni istalgan vaqt uzishingiz mumkin.',
           'Tashkilotingiz yaratgan integratsiyalar: API kalitlari va webhook manzillari (kalit sirlari faqat bir tomonlama xesh ko‘rinishida saqlanadi).',
@@ -367,7 +367,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'security',
         heading: 'Qanday himoya qilamiz',
         paragraphs: [
-          'Ulanishlar TLS bilan himoyalangan. Fayllar, yozuvlar va davomat uchun yuz rasmlari saqlashdan oldin, har bir obyekt uchun alohida kalit bilan shifrlanadi. Tashkilot o‘z shifrlash kalitini (HashiCorp Vault) ishlatishi mumkin. Uchrashuvlar uchidan-uchigacha shifrlangan (E2EE) bo‘lishi mumkin. Har bir tashkilotning ma’lumotlari bazada ajratilgan. Kunlik zaxira nusxalar o‘sha serverda saqlanadi, shuning uchun ular xatolardan himoya qiladi, lekin serverning o‘zi yo‘qolishidan himoya qilmaydi.',
+          'Ulanishlar TLS bilan himoyalangan. Fayllar, yozuvlar va davomat uchun yuz rasmlari saqlashdan oldin, har bir obyekt uchun alohida kalit bilan shifrlanadi. Tashkilot o‘z shifrlash kalitini (HashiCorp Vault) ishlatishi mumkin. Yangi uchrashuvlar avtomatik uchidan-uchigacha shifrlanadi (E2EE): ishtirokchilarning brauzerlari kalitlarni server orqali yopiq holda almashadi. Server kalitni ataylab almashtirsa, buni uchrashuvda ko‘rinadigan xavfsizlik kodini solishtirib bilish mumkin. Har bir tashkilotning ma’lumotlari bazada ajratilgan. Kunlik zaxira nusxalar o‘sha serverda saqlanadi, shuning uchun ular xatolardan himoya qiladi, lekin serverning o‘zi yo‘qolishidan himoya qilmaydi.',
         ],
       },
       {

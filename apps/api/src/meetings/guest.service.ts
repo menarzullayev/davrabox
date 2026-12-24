@@ -46,6 +46,8 @@ export interface GuestJoined {
   title: string;
   isHost: false;
   e2ee: boolean;
+  /** Encrypted without a key in the link: the browsers exchange the keys. */
+  e2eeAuto?: true;
   guest: true;
   guestToken: string;
   /** The guest session id: with the token it lets a reloaded tab ask again for its place (decision 73). */
@@ -66,6 +68,7 @@ interface GuestMeetingRow {
   passcode_hash: string | null;
   locked: boolean;
   e2ee: boolean;
+  e2ee_auto: boolean;
   guest_mode: GuestMode;
   policy: GuestMode;
   host_user_id: string;
@@ -249,7 +252,7 @@ export class GuestService {
     const r = await c.query(
       // A personal room belongs to the person, not the organisation (decision 102): the organisation's guest policy does not apply,
       // guests follow the room's own waiting room, and the passcode the owner set still guards it.
-      `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.host_user_id, m.cancelled_at, m.ended_at,
+      `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.e2ee_auto, m.host_user_id, m.cancelled_at, m.ended_at,
               CASE WHEN m.personal_owner IS NOT NULL THEN (CASE WHEN m.waiting_room THEN 'waiting_room' ELSE 'open' END) ELSE m.guest_mode END AS guest_mode,
               CASE WHEN m.personal_owner IS NOT NULL THEN 'open'
                    ELSE (SELECT CASE WHEN o.kind = 'personal' THEN coalesce(nullif(p.guest_policy, 'off'), CASE WHEN p.org_id IS NULL THEN 'open' ELSE 'waiting_room' END)
@@ -294,7 +297,7 @@ export class GuestService {
     // Guests talk and show themselves; they never administer the room (no roomAdmin, no recorder rights).
     at.addGrant({ roomJoin: true, room: meeting.id, canSubscribe: true, canPublish: true, canPublishData: true, roomAdmin: false, canUpdateOwnMetadata: false, ...(sources ? { canPublishSources: sources } : {}) });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, guest: true, guestToken, requestId: sessionId };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, ...(meeting.e2ee_auto ? { e2eeAuto: true as const } : {}), guest: true, guestToken, requestId: sessionId };
   }
 
   /**

@@ -1,10 +1,36 @@
 # End-to-end encrypted meetings
 
-An organisation member can create a meeting in **end-to-end encrypted (E2EE) mode**. In that mode video, audio, screen
-share and in-call chat are encrypted in the participants' browsers with a key the server never sees. This page says
-what that protects, what it does not, and how it works.
+**Every new meeting is end-to-end encrypted (E2EE)**, without a switch ([ADR 0009](adr/0009-automatic-e2ee.md)): video, audio, screen
+share and in-call chat are encrypted in the participants' browsers with keys the server never sees. This page says what that
+protects, what it does not, and how it works. There are three kinds of meeting:
 
-## How it works
+| `meetings.e2ee` | `e2ee_auto` | Kind |
+|---|---|---|
+| true | true | **automatic**: every meeting made in the app since 2026-12-24 and every personal room; the link and the code both work |
+| true | false | **link key**: made before that with the switch on; the key is in the link, the code alone is not enough |
+| false | false | **plain**: made before that, or through the API with `e2ee: false`; shown as "Not encrypted" |
+
+## Automatic meetings
+
+1. The server says `e2ee: true, e2eeAuto: true` when a person joins. The browser makes a key pair and a sender key for this call and
+   turns encryption on **before** connecting, exactly as in steps 4 to 4c below; there is no plaintext fallback.
+2. **Announcements are not authenticated by a link key**, because there is none: the hello carries an empty tag. The server only
+   relays public keys and sealed copies, so it can read nothing. A server that **deliberately swapped public keys** could sit in the
+   middle; the only sign of that is the security code (4c), which would differ between people. Comparing it is the check.
+3. **A newcomer gets the sender keys in use** as soon as the others see the announcement, so nobody's picture pauses when someone
+   joins. A new sender key is made when someone **leaves** (they never get it). In a room with more than ten others, leaves are folded
+   together for up to 30 seconds, and the new key is used once it was handed to everybody and they had time to fetch it. Until then
+   newcomers get both, and no further key is started.
+4. **History key.** Chat, polls, Q&A and the whiteboard are kept 24 hours sealed with a random key the people in the call share
+   (`group-keys.ts`). Whoever is alone in the meeting makes one; everyone hands the newest three to each newcomer inside the sealed
+   copies, the newest one seals, older ones still open. It lives in `sessionStorage` of the tab, so a reload reads the chat again. If
+   everybody leaves and no tab is kept, what the server stored can no longer be opened by anyone.
+5. A tab that holds a **link key** for a meeting keeps to it whatever the server says, so a link-key meeting cannot be turned into an
+   automatic one for somebody who has the full link.
+
+The relay answers `GET …/e2ee?since=<at>` with only what changed after an earlier answer, so many people joining at once stays cheap.
+
+## How it works with a key in the link
 
 1. **Key.** When the host creates an E2EE meeting, the browser makes a random 256-bit key (`crypto.getRandomValues`,
    32 bytes, base64url, 43 characters). The server is told only `e2ee: true`.
@@ -53,7 +79,7 @@ what that protects, what it does not, and how it works.
 
 ## Rules the product enforces
 
-- E2EE is chosen at creation and **cannot be changed**. The UI has no switch for a running meeting and the API answers `PATCH
+- E2EE is fixed at creation and **cannot be changed**. The UI has no switch for a running meeting and the API answers `PATCH
   /v1/meetings/:code` with `e2ee` in the body with **409** (audited as `meeting.e2ee.change.denied`).
 - **No server-side recording.** The server recorder was removed for every meeting (the old endpoints answer 410); recording
   happens in the recorder's own browser after decryption, with the consent badge shown to everyone, and the file stays on
@@ -69,8 +95,8 @@ what that protects, what it does not, and how it works.
   just a missing badge.
 - **The tab, not the server, decides that a call is encrypted** (decision 142). A tab that holds a key for the meeting code
   encrypts even if the server's join answer says `e2ee: false`, and shows a red badge plus a notice that the server and the
-  link disagree (E2EE cannot be switched off after creation, so the server is wrong or hostile). Creating a meeting with
-  E2EE fails, and the plain meeting the server made is cancelled, if the server answers without `e2ee: true`.
+  link disagree (E2EE cannot be switched off after creation, so the server is wrong or hostile). Creating a
+  meeting fails, and the plain meeting the server made is cancelled, if the server answers without `e2ee: true`.
 - **Plaintext data is dropped in an encrypted meeting.** Chat, signals, polls and Q&A, whiteboard and recording-state
   messages that did not arrive encrypted are ignored before they are decoded (`apps/web/src/e2ee/inbound.ts`), so the media
   server cannot inject messages of its own. Who sent a message (identity, role) is still asserted by the server.
@@ -87,7 +113,8 @@ what that protects, what it does not, and how it works.
   limits below for one who did.
 
 **Not protected against / honest limits**
-- **The link is the trust root.** Anyone who has the full link has the key. If the link leaks (chat, mail archive,
+- **Automatic meetings: the relay is trusted not to swap keys**, unless people compare the security code (see above).
+- **The link is the trust root (link-key meetings).** Anyone who has the full link has the key. If the link leaks (chat, mail archive,
   browser history sync, a screenshot of the address bar, a calendar invite), the meeting is readable by whoever can also
   join it. Joining still passes the server's checks (organisation membership, passcode, lock, waiting room), which is a
   second barrier but not a cryptographic one. Treat the link like a password and send it over a channel you trust.
@@ -136,10 +163,11 @@ picture). Unit tests cannot prove it: it needs real WebRTC, which only the integ
 | SDK options: `encryption` (data channel on), a key per participant, own first key installed before connecting, fail on invalid key, unsupported browser throws | `apps/web/src/e2ee/provider.test.ts` (real livekit-client, fake worker) |
 | hello authenticated by the link key (swapped public key, other link, other identity refused); sealed key opens only for its session; security code order-independent and sensitive to a substituted key | `apps/web/src/e2ee/sender-crypto.test.ts` (real WebCrypto) |
 | three browsers through an in-memory relay: keys exchanged, re-key on join and on leave, newcomer gets no older key, leaver gets no newer key, rejoin works, wrong link reported, old copy never replaces a newer key | `apps/web/src/e2ee/sender-keys.test.ts` |
+| automatic meetings: keys exchanged without a link key, a newcomer gets the key in use, a leaver none of the new ones, history keys agree and reach a third person, retry, incremental reads, no downgrade of a link-key meeting | `apps/web/src/e2ee/sender-keys.test.ts`, `group-keys.test.ts`, `apps/web/src/Call.e2ee.test.tsx` |
 | relay: writer is always the caller, recipient-only reads, input limits, members who never entered / removed / other organization refused, RLS, ended meeting, rate limit, 24 h purge | `apps/api/test/e2ee-relay.test.ts` |
 | key never in any request; guard refuses a key in URL/header/body | `apps/web/src/e2ee/guard.test.ts` |
 | gate without key, no `Room` built, order install-key / enable / connect / publish, fail closed, badge, no console leak, key in the tab wins over `e2ee: false`, plain marker | `apps/web/src/Call.e2ee.test.tsx` |
 | plaintext data and streams dropped in an E2EE meeting, kept in a plain one | `apps/web/src/e2ee/inbound.test.ts`; end to end by the poll, vote and whiteboard checks of `apps/e2e/e2ee.e2e.mjs` |
-| create dialog, full link shown once, copy link with key, paste link into join field, plain answer to an E2EE request cancelled | `apps/web/src/e2ee/home.e2ee.test.tsx` |
-| `e2ee` persisted, returned on create/list/join, 409 on change, strict body, 409 file upload and recording | `apps/api/test/e2ee.test.ts` |
-| two real browsers, pixel check of decrypted video, third context without the key, no key on the wire, blur, chat; stage 2: the same security code for three people, a new common code and live video after one leaves | `apps/e2e/e2ee.e2e.mjs` (real stack, Chromium; `.github/workflows/e2e.yml` on every pull request, nightly and after each merge to main) |
+| create dialog without a switch, a plain answer cancelled, copy link with key, paste link into join field | `apps/web/src/e2ee/home.e2ee.test.tsx` |
+| automatic by default over HTTP and for personal rooms; `e2ee` persisted, returned on create/list/join, 409 on change, strict body, 409 file upload and recording | `apps/api/test/e2ee.test.ts` |
+| real browsers: pixel check of decrypted video, a third person by code alone, chat back after a reload, no message text or link key on the wire, blur; a link-key meeting with its gate, a plain one; stage 2: the same security code for three people, a new common code and live video after one leaves | `apps/e2e/e2ee.e2e.mjs` (real stack, Chromium; `.github/workflows/e2e.yml` on every pull request, nightly and after each merge to main) |

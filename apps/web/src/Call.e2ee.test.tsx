@@ -11,8 +11,9 @@ const h = vi.hoisted(() => ({
   log: [] as string[],
   unsupported: false,
   installFails: false,
-  providerCalls: [] as string[],
-  exchange: null as null | { identity: string; meetingId: string; onCode(c: string | null): void; onWrongKey(id: string): void },
+  providerCalls: [] as Array<string | null>,
+  items: [] as unknown[],
+  exchange: null as null | { identity: string; meetingId: string; onCode(c: string | null): void; onWrongKey(id: string): void; group?: { initial: Array<{ k: string; t: number }>; onChange(ring: Array<{ k: string; t: number }>): void } },
 }));
 
 vi.mock('livekit-client', async () => {
@@ -70,7 +71,7 @@ vi.mock('livekit-client', async () => {
 });
 vi.mock('@livekit/track-processors', () => ({ BackgroundProcessor: vi.fn(), supportsBackgroundProcessors: () => false }));
 vi.mock('./e2ee/provider', () => ({
-  createE2eeRoomOptions: (key: string) => {
+  createE2eeRoomOptions: (key: string | null) => {
     h.providerCalls.push(key);
     return {
       options: { encryption: { keyProvider: {}, worker: {} } },
@@ -94,15 +95,19 @@ vi.mock('./api', () => ({
     listRequests: vi.fn(async () => []),
     cohosts: vi.fn(async () => []),
     recordings: vi.fn(async () => []),
+    historyList: vi.fn(async () => ({ items: h.items })),
+    historyAdd: vi.fn(async () => ({ ok: true })),
+    pollList: vi.fn(async () => ({ polls: [] })),
     uploadFile: vi.fn(),
   },
 }));
 
 import { Call } from './Call';
+import { sealHistory } from './e2ee/history-crypto';
 import { generateMeetingKey, storeKey } from './e2ee/keys';
 
 const CODE = '12345678901';
-const join = { status: 'joined' as const, token: 'tok', url: 'wss://x', meetingId: 'm', title: 'Board call', isHost: true, e2ee: true };
+const join = { status: 'joined' as const, token: 'tok', url: 'wss://x', meetingId: 'm', title: 'Board call', isHost: true, e2ee: true, e2eeAuto: undefined as boolean | undefined };
 const flush = async () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
 const mount = (over: Partial<typeof join> = {}, onLeave = vi.fn()) => {
   render(<Call join={{ ...join, ...over }} code={CODE} getToken={async () => 'jwt'} lang="en" onLeave={onLeave} />);
@@ -118,6 +123,7 @@ beforeEach(() => {
   h.unsupported = false;
   h.installFails = false;
   h.exchange = null;
+  h.items = [];
   sessionStorage.clear();
   localStorage.clear();
   key = generateMeetingKey();
@@ -278,6 +284,52 @@ describe('E2EE meeting with a key', () => {
     act(() => h.exchange!.onWrongKey('x'));
     for (const s of consoleSpies) for (const c of s.mock.calls) expect(JSON.stringify(c)).not.toContain(key);
     expect(document.body.innerHTML).not.toContain(key);
+  });
+});
+
+describe('an automatically encrypted meeting (no key in the link)', () => {
+  it('asks for nothing: encryption is on before connecting, and the badge shows', async () => {
+    mount({ e2eeAuto: true });
+    await flush();
+    await waitFor(() => expect(h.log).toContain('cam'));
+    expect(screen.queryByTestId('e2ee-gate')).toBeNull();
+    expect(h.providerCalls).toEqual([null]);
+    expect(h.log.filter((x) => x !== 'attach').slice(0, 5)).toEqual(['installKey', 'enable:true', 'connect', 'mic', 'cam']);
+    expect(Object.keys(h.rooms[0]!.options)).toContain('encryption');
+    expect(screen.getByTestId('e2ee-badge')).toBeTruthy();
+  });
+
+  it('fails closed and says so in a browser that cannot encrypt', async () => {
+    h.unsupported = true;
+    mount({ e2eeAuto: true });
+    await flush();
+    expect(h.log).not.toContain('connect');
+    expect(screen.getByTestId('e2ee-unsupported')).toBeTruthy();
+    expect(screen.queryByTestId('e2ee-gate-input')).toBeNull(); // no key to ask for
+  });
+
+  it('a tab that holds a link key keeps to it, whatever the server says', async () => {
+    storeKey(CODE, key);
+    mount({ e2eeAuto: true });
+    await flush();
+    await waitFor(() => expect(h.providerCalls).toEqual([key]));
+  });
+
+  it('reads the kept chat once the others hand over the history key, and keeps that key for a reload of this tab', async () => {
+    const id = '0b0f9a3e-1111-4222-8333-444455556666';
+    const text = JSON.stringify({ s: { t: 'chat', text: 'kept hello', i: id } });
+    h.items = [{ id: 1, kind: 'chat', sender: 'x', name: 'Aziz', enc: true, payload: await sealHistory(key, { meetingId: 'm', messageId: id, sender: 'x', kind: 'chat', to: '' }, text), at: new Date().toISOString() }];
+    mount({ e2eeAuto: true });
+    await flush();
+    fireEvent.click(screen.getByTestId('chat-toggle'));
+    expect(document.body.textContent).not.toContain('kept hello');
+    const ring = [{ k: key, t: 5 }];
+    act(() => h.exchange!.group!.onChange(ring));
+    await waitFor(() => expect(document.body.textContent).toContain('kept hello'));
+    act(() => h.exchange!.group!.onChange([{ k: generateMeetingKey(), t: 9 }, ...ring])); // read again: not shown twice
+    await flush();
+    expect(document.body.textContent!.split('kept hello')).toHaveLength(2);
+    expect(JSON.parse(sessionStorage.getItem(`davra.e2eeg.${CODE}`)!)).toHaveLength(2);
   });
 });
 

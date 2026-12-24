@@ -24,11 +24,11 @@ export function telegramShareUrl(link: string, text: string): string {
 }
 
 /**
- * An encrypted meeting whose key this tab does not hold (it was created in another tab or device): a link copied here
+ * A meeting encrypted with a key in the link (made before encryption became automatic) whose key this tab does not hold (it was created in another tab or device): a link copied here
  * would open a meeting nobody can decrypt, so the caller says so instead of "Link copied".
  */
-export function keyMissing(code: string, e2ee: boolean | undefined): boolean {
-  return !!e2ee && !loadStoredKey(code);
+export function keyMissing(code: string, linkKey: boolean | undefined): boolean {
+  return !!linkKey && !loadStoredKey(code);
 }
 
 /** Copies text; true on success. Falls back to a temporary textarea where the async clipboard is unavailable. */

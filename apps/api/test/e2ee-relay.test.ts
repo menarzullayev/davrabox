@@ -72,6 +72,21 @@ describe('E2EE key relay', () => {
     expect((await state(host, m.code)).keys).toEqual([]); // nobody sent the host anything
   });
 
+  it('an incremental read (`since`) gives only what changed; a full read still gives everything', async () => {
+    const m = await meetings.create(host, { waitingRoom: false, title: 'Since', e2ee: 'auto' });
+    await enter(ann, m.id);
+    await hello(host, m.code, 'h-host');
+    await keys(host, m.code, [{ to: ann.userId, payload: 'k-1' }]);
+    await admin.query(`UPDATE meeting_e2ee_hellos SET updated_at = now() - interval '1 minute' WHERE meeting_id = $1`, [m.id]);
+    await admin.query(`UPDATE meeting_e2ee_keys SET updated_at = now() - interval '1 minute' WHERE meeting_id = $1`, [m.id]);
+    const full = await state(ann, m.code);
+    expect(full).toMatchObject({ hellos: [{ payload: 'h-host' }], keys: [{ payload: 'k-1' }] });
+    const since = (at: string) => relay.stateForMember(ann.orgId, ann.userId, ann.role, m.code, at);
+    expect(await since(full.at)).toMatchObject({ hellos: [], keys: [] });
+    await keys(host, m.code, [{ to: ann.userId, payload: 'k-2' }]);
+    expect(await since(full.at)).toMatchObject({ hellos: [], keys: [{ from: host.userId, payload: 'k-2' }] });
+  });
+
   it('a guest writes and reads under its guest identity', async () => {
     const m = await meetings.create(host, { waitingRoom: false, title: 'Guest relay', e2ee: true });
     const claims = { sid: '00000000-0000-4000-8000-0000000000aa', mid: m.id, org: host.orgId };
@@ -127,7 +142,7 @@ describe('E2EE key relay', () => {
     await admin.query(`UPDATE meeting_e2ee_hellos SET updated_at = now() - interval '25 hours' WHERE meeting_id = $1`, [m.id]);
     await admin.query(`UPDATE meeting_e2ee_keys SET updated_at = now() - interval '25 hours' WHERE meeting_id = $1`, [m.id]);
     await new HistoryRetentionJob(pool).runOnce();
-    expect(await state(ann, m.code)).toEqual({ hellos: [], keys: [] });
+    expect(await state(ann, m.code)).toMatchObject({ hellos: [], keys: [] });
     await meetings.end(host, m.code);
     expect(await status(state(ann, m.code))).toBe(410);
     expect(await status(hello(host, m.code, 'x'))).toBe(410);

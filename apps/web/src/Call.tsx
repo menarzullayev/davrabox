@@ -67,12 +67,12 @@ export function Call({
   /** The most the organization allows for guests (host side shows the meeting's guest setting within it). */
   guestMax?: GuestMode;
 }) {
-  const e2ee = useE2eeKey(code, join.e2ee === true);
+  const e2ee = useE2eeKey(code, join.e2ee === true, join.e2eeAuto === true);
   // A failed first connection shows Retry instead of an endless ring; each Retry is a new session.
   const [attempt, setAttempt] = useState(0);
   const session = useCallSession(
-    { url: join.url, token: join.token, e2ee: e2ee.meeting ? { key: e2ee.key, mod: e2ee.mod } : null },
-    { lang, guest, isHost: join.isHost, code, meetingId: join.meetingId, getToken, initialMedia, locked: join.locked, e2eeMeeting: e2ee.meeting, e2eeKey: e2ee.key, onLeave, ...(guest && join.guestToken ? { guestToken: join.guestToken } : {}) },
+    { url: join.url, token: join.token, e2ee: e2ee.meeting ? { key: e2ee.key, auto: e2ee.auto, mod: e2ee.mod } : null },
+    { lang, guest, isHost: join.isHost, code, meetingId: join.meetingId, getToken, initialMedia, locked: join.locked, e2eeMeeting: e2ee.meeting, e2eeKey: e2ee.key, e2eeAuto: e2ee.auto, onLeave, ...(guest && join.guestToken ? { guestToken: join.guestToken } : {}) },
     attempt,
   );
   const st = useSession(session, (s) => s);
@@ -137,7 +137,7 @@ export function Call({
   // Android Back: the innermost open thing closes first (a menu, then a side panel); with nothing open it asks before leaving.
   // Registered first, so every layer opened later is asked before it.
   const unsupported = e2ee.importFailed || st.e2eeUnsupported;
-  const gateOpen = e2ee.meeting && (!e2ee.key || unsupported);
+  const gateOpen = e2ee.meeting && (!e2ee.ready || unsupported);
   useBackLayer(true, () => (gateOpen ? onLeave() : setLeaveAsk(true)));
   useBackLayer(panel !== null, () => setPanel(null));
 
@@ -151,7 +151,7 @@ export function Call({
     },
     [guest, getToken, code],
   );
-  const activity = useActivity(liveRoom, st.connected && st.policy.activities, panel, recordActivity, session.persistState('activity'), { ...session.historyAccess, sealer: session.sealer });
+  const activity = useActivity(liveRoom, st.connected && st.policy.activities, panel, recordActivity, session.persistState('activity'), { ...session.historyAccess, sealer: session.sealer, rev: st.e2eeGroup });
   const board = useBoard(liveRoom, st.connected && st.policy.activities, panel === 'board', (grant) => recordActivity(grant ? 'board.draw.grant' : 'board.draw.revoke'), session.persistState('board'));
   Object.assign(session.restore, { act: activity.restore, board: board.restore });
 
@@ -196,7 +196,7 @@ export function Call({
   const chatBlocked = maySend(st.policy, 'chat', { manager: manages }, target ? { manager: toManager } : undefined) ? undefined : t(lang, st.policy.chat === 'off' ? 'clChatOff' : target ? 'clPrivateOff' : 'clChatHostOnly');
   const filesBlocked = !chatBlocked && !maySend(st.policy, 'chat', { manager: manages }, target ? { manager: toManager } : undefined, true) ? t(lang, 'clFilesOff') : undefined;
 
-  if (e2ee.meeting && (!e2ee.key || unsupported)) {
+  if (e2ee.meeting && (!e2ee.ready || unsupported)) {
     return <E2eeGate lang={lang} title={join.title} unsupported={unsupported} onKey={e2ee.enterKey} onLeave={onLeave} />;
   }
 

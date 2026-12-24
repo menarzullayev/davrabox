@@ -87,3 +87,24 @@ export async function openJoin(page) {
   await page.getByTestId('open-join').waitFor({ timeout: 20000 });
   if ((await page.locator('[data-testid=join-form]').count()) === 0) await page.getByTestId('open-join').click();
 }
+
+/**
+ * Creates a meeting through the API as the person signed in on `page`, for what the dialog no longer offers: a plain meeting
+ * (`e2ee: false`, where files can be sent) or one whose key is in the link (`e2ee: true`). The list is reloaded afterwards.
+ */
+export async function createByApi(page, body) {
+  const signed = page.waitForRequest((r) => /\/api\/v1\//.test(r.url()) && !!r.headers().authorization, { timeout: 30000 });
+  await page.reload();
+  const authorization = (await signed).headers().authorization;
+  const r = await page.evaluate(
+    async ([auth, b]) => {
+      const res = await fetch('/api/v1/meetings', { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+      return { status: res.status, text: await res.text() };
+    },
+    [authorization, body],
+  );
+  if (r.status !== 201) throw new Error(`meeting not created: ${r.status} ${r.text.slice(0, 200)}`);
+  await page.reload();
+  await page.waitForSelector('.home', { timeout: 30000 });
+  return JSON.parse(r.text);
+}

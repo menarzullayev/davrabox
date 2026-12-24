@@ -236,7 +236,7 @@ describe('cross-tenant access (IDOR)', () => {
   let userAId = '';
 
   beforeAll(async () => {
-    const m = await call('POST', '/v1/meetings', users.aAdmin, { title: 'A secret board meeting', passcode: 'passcode-A-1' });
+    const m = await call('POST', '/v1/meetings', users.aAdmin, { title: 'A secret board meeting', passcode: 'passcode-A-1', e2ee: false });
     expect(m.status).toBe(201);
     codeA = m.body.code;
     meetingA = m.body.id;
@@ -545,7 +545,7 @@ describe('oversized and malformed input', () => {
   });
 
   it('file upload: more than the cap is refused with 413 and nothing is stored', async () => {
-    const m = await call('POST', '/v1/meetings', users.aAdmin, { title: 'upload cap' });
+    const m = await call('POST', '/v1/meetings', users.aAdmin, { title: 'upload cap', e2ee: false });
     const before = Number((await owner.query('SELECT count(*) AS n FROM meeting_files')).rows[0].n);
     const r = await call('PUT', `/v1/meetings/${m.body.code}/files?name=big.bin`, users.aAdmin, undefined, { 'Content-Type': 'application/octet-stream' }, new Uint8Array(25 * 1024 * 1024 + 1));
     expect(r.status).toBe(413);
@@ -553,7 +553,7 @@ describe('oversized and malformed input', () => {
   }, 60_000);
 
   it('file upload: hostile file names are sanitised or refused, never used as a path', async () => {
-    const m = await call('POST', '/v1/meetings', users.aAdmin, { title: 'names' });
+    const m = await call('POST', '/v1/meetings', users.aAdmin, { title: 'names', e2ee: false });
     for (const name of ['../../etc/passwd', '..\\..\\windows\\win.ini', 'a\u0000.txt', 'con.txt', 'x.exe', 'x.html.exe', '%2e%2e%2fa', 'a'.repeat(300) + '.txt']) {
       const r = await call('PUT', `/v1/meetings/${m.body.code}/files?name=${encodeURIComponent(name)}`, users.aAdmin, undefined, { 'Content-Type': 'application/octet-stream' }, Buffer.from('data'));
       expect([200, 400, 415, 422], `${name.slice(0, 30)} -> ${r.status} ${r.text.slice(0, 80)}`).toContain(r.status);
