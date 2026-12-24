@@ -169,7 +169,6 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                 {tx(lang, 'hSignInNewOrg')}
               </ButtonLink>
               <p className="si__new-hint" id="si-new-hint">{tx(lang, 'hSiNewHint')}</p>
-              <p className="si__card-foot">{tx(lang, 'hSiLinkHint')}</p>
             </section>
           ) : (
             <section className="si__card" aria-labelledby="si-join-h" data-testid="signin-join-form-card">

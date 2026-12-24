@@ -37,7 +37,6 @@ export const homeEn: Record<HomeKey, string> = {
   hSiAttT: 'Employee attendance',
   hSiAttD: 'Check-ins, shifts, requests and the monthly timesheet',
   hSiOr: 'or',
-  hSiLinkHint: 'Have a meeting link? Open it: the code fills in by itself.',
   hSiHome: 'Home',
 
   hJoinTitle: 'Join a meeting',

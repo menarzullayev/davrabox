@@ -36,7 +36,7 @@ export const shellUz = {
 
   prTitle: 'Shaxsiy xonam',
   prSetup: 'Shaxsiy xonani sozlash',
-  prSetupLead: 'Doimiy raqam va havola olasiz. Kutish xonasi sukut bo‘yicha yoqilgan.',
+  prSetupLead: 'Doimiy raqam va havola olasiz. Kutish xonasi yoqilgan bo‘ladi.',
   prNameTemplate: '{name} — shaxsiy xona',
   prNumber: 'Xona raqami',
   prCopy: 'Havolani nusxalash',
@@ -85,7 +85,6 @@ export const shellUz = {
   plUpgrade: 'Tarifni oshirish',
   plContact: 'Biz bilan bog‘laning',
 
-  dvLead: 'Kamera, mikrofon, dinamik va media serverga ulanishni uchrashuvdan oldin tekshiring.',
   dvCamera: 'Kamera',
   dvMic: 'Mikrofon',
   dvSpeaker: 'Dinamik',

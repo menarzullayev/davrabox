@@ -153,7 +153,7 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
       <LibraryHead
         lang={lang}
         tab="whiteboards"
-        action={
+        action={boards.length === 0 ? undefined :
           <Button variant="primary" icon={<IconPlus size={18} />} data-testid="bd-new" onClick={() => {
             setName('');
             setNaming({ mode: 'new' });

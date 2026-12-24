@@ -339,16 +339,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
 
   return (
     <main id="hm-main" className="home hm-main dv-page" tabIndex={-1} data-testid="devices-page">
-      <SettingsHead
-        lang={lang}
-        tab="devices"
-        lead={tx(lang, 'dvLead')}
-        aside={
-          <a className="dvp-help" href="/help#guide-devices" target="_blank" rel="noopener">
-            {tx(lang, 'asCameraHelp')}
-          </a>
-        }
-      />
+      <SettingsHead lang={lang} tab="devices" />
       {problems.length ? (
         <div className="hm-error" data-testid="dv-problem">
           <Alert tone="warning">
@@ -509,6 +500,9 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
           {tx(lang, 'dvDone')}
         </Button>
       </div>
+      <a className="dvp-help" href="/help#guide-devices" target="_blank" rel="noopener">
+        {tx(lang, 'asCameraHelp')}
+      </a>
     </main>
   );
 }

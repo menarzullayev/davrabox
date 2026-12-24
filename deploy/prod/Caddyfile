@@ -18,6 +18,13 @@
 	@www header_regexp www Host ^www\.
 	redir @www https://{$PUBLIC_HOST}{uri} permanent
 
+	# An http:// address (typed by hand, an old bookmark) goes to https. TLS ends at Cloudflare, which reports the visitor's scheme;
+	# without this the page opened unencrypted and the browser withheld the cryptography the sign-in needs (2026-12-24).
+	@plain header X-Forwarded-Proto http
+	redir @plain https://{$PUBLIC_HOST}{uri} 308
+	@plain_cf header_regexp CF-Visitor `"scheme":\s*"http"`
+	redir @plain_cf https://{$PUBLIC_HOST}{uri} 308
+
 	encode zstd gzip
 
 	header {

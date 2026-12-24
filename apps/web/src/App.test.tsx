@@ -7,12 +7,14 @@ const auth = vi.hoisted(() => ({
   currentUser: vi.fn<() => Promise<unknown>>(),
   signIn: vi.fn<(o?: unknown) => Promise<void>>(),
   rememberSignedIn: vi.fn<(on: boolean) => void>(),
+  freshStart: vi.fn<() => boolean>(() => false),
 }));
 const ctl = vi.hoisted(() => ({ guestResult: 'joined' as 'joined' | 'waiting', memberAsGuest: false }));
 
 vi.mock('./auth', () => ({
   currentUser: auth.currentUser,
   signIn: auth.signIn,
+  takeFreshStart: () => auth.freshStart(),
   rememberSignedIn: auth.rememberSignedIn,
   freshToken: async () => 'tok',
   takeRefusedUrlState: () => null,
@@ -166,6 +168,13 @@ describe('automatic sign-in', () => {
     expect(auth.signIn).not.toHaveBeenCalled();
   });
 
+  it('a return that could not be completed starts over by itself, without an error on the screen', async () => {
+    auth.currentUser.mockRejectedValue(new Error('bad callback'));
+    auth.freshStart.mockReturnValueOnce(true);
+    await mount();
+    await waitFor(() => expect(auth.signIn).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('sign-in')).toBeNull();
+  });
   it.each(['sign-in', 'sign-in-join'])('runs once when %s is pressed on the fallback card', async (button) => {
     auth.currentUser.mockRejectedValue(new Error('bad callback'));
     await mount();

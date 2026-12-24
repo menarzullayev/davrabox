@@ -37,7 +37,6 @@ export const homeUz = {
   hSiAttT: 'Xodimlar davomati',
   hSiAttD: 'Ishga kelish, smenalar, so‘rovlar va oylik tabel',
   hSiOr: 'yoki',
-  hSiLinkHint: 'Uchrashuv havolasi bormi? Uni oching: kod o‘zi qo‘yiladi.',
   hSiHome: 'Bosh sahifa',
 
   hJoinTitle: 'Uchrashuvga qo‘shilish',

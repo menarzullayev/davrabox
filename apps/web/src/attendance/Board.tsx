@@ -24,7 +24,7 @@ export function StatCards({ items, testId }: { items: Stat[]; testId?: string })
       {items.map((s) => (
         <div key={s.label} data-tone={s.tone && s.value !== 0 ? s.tone : undefined}>
           <dt>{s.label}</dt>
-          <dd>{s.value}</dd>
+          <dd data-words={typeof s.value === 'string' && /\D/.test(s.value) ? '' : undefined}>{s.value}</dd>
           {s.sub ? <dd className="hr-stats__sub">{s.sub}</dd> : null}
         </div>
       ))}

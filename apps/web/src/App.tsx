@@ -7,7 +7,7 @@ import { appErrorKey as errorKey } from './errors';
 import { consumeReturnPath, rememberReturnPath } from './admin/helpers';
 import { needsOrganization } from './admin/jwt';
 import { isActiveOrgAdmin, isActivePersonal } from './admin/helpers';
-import { currentUser, freshToken, manager, rememberSignedIn, signIn, takeRefusedUrlState, takeReturnTo } from './auth';
+import { currentUser, freshToken, manager, rememberSignedIn, signIn, takeFreshStart, takeRefusedUrlState, takeReturnTo } from './auth';
 import { HostWait, JoinNotice } from './settings/JoinRules';
 import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
 import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
@@ -170,9 +170,10 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
         setLoading(false);
       })
       .catch(() => {
-        // A failed return from the identity provider (expired or reused sign-in link, provider unreachable) is said, not swallowed.
+        // A failed return from the identity provider (expired or reused sign-in link) starts over once by itself: with a session
+        // there the person is in without noticing. A second failure is said, not swallowed.
         setUser(null);
-        setAuthNotice('authSignInFailed');
+        if (!takeFreshStart()) setAuthNotice('authSignInFailed');
         setLoading(false);
       });
     const onRenew = (u: User) => setUser(u);

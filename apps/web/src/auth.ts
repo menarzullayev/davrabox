@@ -27,11 +27,47 @@ export const manager = new UserManager({
   automaticSilentRenew: false, // renewal is scheduled below, through the cross-tab lock (renewLock.ts)
 });
 
+/** A lost connection or a restarting identity provider (30 s on a release) is asked again; its own refusals are not. */
+export async function retryUnreachable<T>(run: () => Promise<T>, waits: readonly number[] = [1_000, 3_000, 6_000]): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await run();
+    } catch (e) {
+      const text = e instanceof Error ? `${e.name} ${e.message}` : '';
+      if (i >= waits.length || !/TypeError|Failed to fetch|NetworkError|Load failed|timed out|\b50[234]\b|Bad Gateway|Unavailable/i.test(text)) throw e;
+      await new Promise((r) => setTimeout(r, waits[i]));
+    }
+  }
+}
+
+/** A return that could not be completed (an old tab, an expired or used link) starts over once per tab instead of showing an error. */
+const AGAIN = 'davra.signInAgain';
+export function takeFreshStart(store: Store | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage): boolean {
+  try {
+    if (!store || store.getItem(AGAIN) === '1') return false;
+    store.setItem(AGAIN, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function signInWorked(store: Store | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage): void {
+  try {
+    store?.removeItem(AGAIN);
+  } catch {
+    /* nothing kept */
+  }
+}
+
 /**
  * Starts the sign-in redirect in the language the user already sees in the app (saved choice, else the device language), so the
  * identity provider's page does not fall back to its own default. `ui_locales` is the standard OIDC parameter Keycloak reads.
  */
 export function signIn(opts: { lang?: Lang; loginHint?: string; idpHint?: 'google' | 'microsoft'; urlState?: string } = {}): Promise<void> {
+  return retryUnreachable(() => startSignIn(opts));
+}
+
+function startSignIn(opts: { lang?: Lang; loginHint?: string; idpHint?: 'google' | 'microsoft'; urlState?: string }): Promise<void> {
   // `url_state` is a query parameter (identity provider, callback request line): only a key that opens nothing alone rides in it.
   return manager.signinRedirect({
     ...(opts.urlState ? { url_state: opts.urlState } : {}),
@@ -188,6 +224,7 @@ export function currentUser(opts: { beforeSilent?: () => void | string | undefin
       try {
         const user = await manager.signinRedirectCallback();
         rememberSignedIn(true);
+        signInWorked();
         return user;
       } catch (e) {
         // The silent attempt found no session at the identity provider: show the sign-in screen as on a first visit.

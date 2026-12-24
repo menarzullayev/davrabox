@@ -85,7 +85,6 @@ export const shellRu: Record<ShellKey, string> = {
   plUpgrade: 'Повысить тариф',
   plContact: 'Связаться с нами',
 
-  dvLead: 'Проверьте камеру, микрофон, динамик и подключение к медиасерверу до встречи.',
   dvCamera: 'Камера',
   dvMic: 'Микрофон',
   dvSpeaker: 'Динамик',

@@ -317,7 +317,7 @@ describe('ControlBar', () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: /max-width: 559px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }));
     const { rerender } = render(<ControlBar {...bar({ layout: 'gallery' })} />);
     const more = screen.getByTestId('more');
-    expect(more.querySelector('[data-testid=more-mode]')).not.toBeNull();
+    expect(more.querySelector('[data-testid=more-mode]')).toBeNull(); // the name says the view; a second icon on the dots only cluttered them
     expect(more.textContent).toContain('Grid');
     expect(more.textContent).toContain('View');
     rerender(<ControlBar {...bar({ layout: 'speaker' })} />);
