@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Node 26.13.1 or newer is required (CVE-2026-111497, Brotli decoder out-of-bounds write); the distroless image ships the same patched build on Debian 13.
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 RUN npm install -g pnpm@12.23.0 --no-fund --no-audit
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
