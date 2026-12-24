@@ -1,26 +1,17 @@
 /*
- * Liquid Glass, landing layout (owner-approved iOS layout, 2026-11-26): the menu is a floating glass capsule detached from
- * the screen edge, and on phones "Start free" floats at the bottom as a capsule that stays in reach while scrolling.
+ * Liquid Glass, landing layout (owner-approved iOS layout, 2026-11-26): on phones "Start free" floats at the bottom as a capsule that stays in reach while scrolling.
  * Markup and test ids are the shared ones (landing/sections).
  */
+/* The same bar as inside the application (2026-12-24): edge to edge, one look on every page. The floating capsule needed a strip
+   of page colour above it, which cut its own upper edge. */
 :root[data-style='liquid-glass'] .ln-header {
-  top: var(--space-2);
-  width: min(100% - 2 * var(--space-3), var(--ln-max) + 2 * var(--space-4));
-  box-sizing: border-box;
-  margin: var(--space-2) auto 0;
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-pill);
-  /* The thicker glass: with the clear one the text scrolling under the menu read through it as if the two overlapped. */
-  background: var(--glass-sheen), var(--glass-regular);
+  border-bottom: var(--border-w) solid color-mix(in srgb, var(--text) 10%, transparent);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
 }
-/* The strip between the floating menu and the top edge of the screen: text scrolling through it looked like it sat on the
-   menu. A short fade of the page colour covers it (decoration only: it takes no clicks). */
-:root[data-style='liquid-glass'] .ln-header::before {
-  content: ''; position: absolute; z-index: -1; pointer-events: none;
-  inset: calc(-2 * var(--space-2)) -50vw 40% -50vw;
-  background: linear-gradient(var(--bg) 55%, transparent);
-}
-:root[data-style='liquid-glass'] .ln-header__in { width: 100%; min-height: 3.5rem; padding-inline: var(--space-2); }
+:root[data-style='liquid-glass'] .ln-header__in { min-height: 3.5rem; }
 
 @media (max-width: 639px) {
   :root[data-style='liquid-glass'] .ln-header__in { min-height: 3.25rem; }

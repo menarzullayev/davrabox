@@ -10,7 +10,7 @@ export const landingRu: Record<LandingKey, string> = {
   lnSkip: 'Перейти к основному содержимому',
   lnSignIn: 'Войти',
   lnStartFree: 'Начать бесплатно',
-  lnOpenApp: 'Перейти в кабинет',
+  lnOpenApp: 'Открыть SamMeet',
 
   lnHeroKicker: 'Электронная система для организаций',
   lnHeroTitle: 'Система видеовстреч и учёта посещаемости сотрудников',
@@ -42,6 +42,11 @@ export const landingRu: Record<LandingKey, string> = {
   lnFootPrivacy: 'Политика конфиденциальности',
   lnFootTerms: 'Условия использования',
   lnFootContact: 'Связаться с нами',
+  lnCtTitle: 'Связаться с нами',
+  lnCtCopy: 'Скопировать адрес',
+  lnCtCopied: 'Скопировано',
+  lnCtGmail: 'Написать в Gmail',
+  lnCtApp: 'Открыть в почтовой программе',
   lnFootRights: '© SamMeet',
 
   lnTrialEnds: 'Бесплатный пробный период закончится меньше чем через {n} дн.',

@@ -1,6 +1,8 @@
 import { tx } from '../../home/text';
 import type { Lang } from '../../i18n';
+import { ContactDialog } from '../../brand/ContactDialog';
 import { REPO_URL } from '../menu';
+import '../landing-stitch.css'; // the footer's own rules: /help showed bare links without them
 
 /** Contact address of the operator. TO CONFIRM before publication (see the PR description): it is the only mailto on the page. */
 export { CONTACT_EMAIL } from '../../brand/contact';
@@ -32,6 +34,7 @@ export function Footer({ lang }: { lang: Lang }) {
           </li>
         </ul>
       </div>
+      <ContactDialog lang={lang} />
     </footer>
   );
 }

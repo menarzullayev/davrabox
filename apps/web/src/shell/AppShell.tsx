@@ -27,6 +27,7 @@ import {
   type IconComponent,
   type ThemeChoice,
 } from '../ui';
+import { ContactDialog } from '../brand/ContactDialog';
 import { AppearanceControls } from '../home/AppearanceControls';
 import { OrgBar, OrgName } from './OrgBar';
 import { OrgSwitcherSlot } from './OrgSwitcher';
@@ -283,6 +284,7 @@ export function AppShell(props: AppShellProps) {
             {t(lang, 'shMore')}
           </Button>
         </nav>
+        <ContactDialog lang={lang} />
         <Dialog open={more} onClose={() => setMore(false)} closeLabel={t(lang, 'uiClose')} title={t(lang, 'shMoreTitle')}>
           <div className="sh-more__who">{who}</div>
           <ul className="sh-more" data-testid="more-sheet">
