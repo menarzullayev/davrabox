@@ -27,6 +27,7 @@ LOAD_PER_CPU=${LOAD_PER_CPU:-2.0}
 LOAD_RUNS=${LOAD_RUNS:-5}
 RESTARTS_CRIT=${RESTARTS_CRIT:-3}
 RESTART_WINDOW_MIN=${RESTART_WINDOW_MIN:-15}
+VIRUS_DB_DAYS=${VIRUS_DB_DAYS:-4}
 CERT_DAYS=${CERT_DAYS:-14}
 CERT_EVERY_MIN=${CERT_EVERY_MIN:-360}
 BACKUP_DIR=${BACKUP_DIR:-/opt/davrabox/backups}
@@ -41,7 +42,7 @@ PROC_DIR=${PROC_DIR:-/proc}
 HEARTBEAT_URL=${HEARTBEAT_URL:-}
 TELEGRAM_API=${TELEGRAM_API:-https://api.telegram.org}
 DRY_RUN=${DRY_RUN:-0}
-# CHECKS: which checks run (default all): containers units disk memory cpu cert backup
+# CHECKS: which checks run (default all): containers units disk memory cpu cert backup antivirus
 NOW=${NOW:-$(date +%s)}
 
 mkdir -p "$STATE_DIR" 2>/dev/null || true
@@ -243,6 +244,18 @@ check_backup() {
   fi
 }
 
+# The antivirus downloads new definitions every day; without them it still answers "clean", so nobody would notice.
+check_antivirus() {
+  local name newest age
+  name=$(docker ps --filter "label=com.docker.compose.project=${COMPOSE_PROJECT}" --filter 'label=com.docker.compose.service=clamav' --format '{{.Names}}' 2>/dev/null | head -n1)
+  [ -n "$name" ] || return # a missing container is reported by check_containers
+  newest=$(docker exec "$name" sh -c 'stat -c %Y /var/lib/clamav/daily.* 2>/dev/null' 2>/dev/null | sort -n | tail -n1)
+  [[ "$newest" =~ ^[0-9]+$ ]] || return
+  age=$(( (NOW - newest) / 86400 ))
+  [ "$age" -ge "$VIRUS_DB_DAYS" ] && bad antivirus_old warning "Antivirus bazasi ${age} kundan beri yangilanmagan (chegara ${VIRUS_DB_DAYS} kun)."
+  return 0
+}
+
 check_units() {
   local u st
   for u in $SYSTEMD_UNITS; do
@@ -271,7 +284,7 @@ case "${1:-run}" in
     SEEN=()
     exec 9>"$STATE_DIR/.lock"
     if command -v flock >/dev/null 2>&1; then flock -n 9 || exit 0; fi # one run at a time
-    for c in ${CHECKS:-containers units disk memory cpu cert backup}; do "check_$c"; done
+    for c in ${CHECKS:-containers units disk memory cpu cert backup antivirus}; do "check_$c"; done
     resolve_rest
     flush
     if [ -n "$HEARTBEAT_URL" ] && [ "$DRY_RUN" != "1" ]; then curl -fsS -o /dev/null --max-time 10 "$HEARTBEAT_URL" || true; fi

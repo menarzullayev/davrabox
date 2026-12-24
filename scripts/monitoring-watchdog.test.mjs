@@ -62,6 +62,7 @@ beforeEach(() => {
     `#!/usr/bin/env bash
 case "$1" in
   ps) [ -f "$FAKE_DIR/docker-down" ] && exit 1; cat "$FAKE_DIR/ps.txt" ;;
+  exec) cat "$FAKE_DIR/virusdb.txt" 2>/dev/null ;;
   inspect) n="\${@: -1}"; awk -v n="$n" '$1 == n { print $2; found=1 } END { if (!found) print 0 }' "$FAKE_DIR/restarts.txt" ;;
 esac
 `,
@@ -160,6 +161,13 @@ describe.skipIf(isWin)('host watchdog', { timeout: 60_000 }, () => {
     expect(run({ CHECKS: 'units', SYSTEMD_UNITS: 'cloudflared-sammeet.service' })).toContain('"cloudflared-sammeet.service" ishlamayapti (holati: failed)');
     writeFileSync(join(dir, 'tunnel-up'), '');
     expect(run({ CHECKS: 'units', SYSTEMD_UNITS: 'cloudflared-sammeet.service', NOW: String(T0 + 60) })).toContain('✅ Tiklandi');
+  });
+
+  it('reports virus definitions that stopped updating, and is silent while they are fresh', () => {
+    writeFileSync(join(dir, 'virusdb.txt'), `${T0 - 40 * 86_400}\n${T0 - 86_400}\n`);
+    expect(run({ CHECKS: 'antivirus' })).toBe('');
+    writeFileSync(join(dir, 'virusdb.txt'), `${T0 - 5 * 86_400}\n`);
+    expect(run({ CHECKS: 'antivirus' })).toContain('Antivirus bazasi 5 kundan beri yangilanmagan');
   });
 
   it('has notify, backup-failed and test commands', () => {

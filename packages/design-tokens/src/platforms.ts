@@ -97,6 +97,11 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 .pf-v5-c-input-group .pf-v5-c-form-control { border-start-end-radius: 0; border-end-end-radius: 0; }
 .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-width: 2.75rem; min-height: 2.5rem; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start: 0; border-radius: 0 10px 10px 0; }
 .pf-v5-c-form__group.pf-m-action, .pf-v5-c-form__actions, #kc-login { margin: 0; }
+/* The product's typeface: the web client serves it on the same origin (apps/web/public/fonts); elsewhere the system font stays. */
+@font-face { font-family: 'Onest'; font-weight: 400 700; font-display: swap; src: url('/fonts/onest-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+011E-011F, U+0130-0131, U+02BB-02BC, U+2000-206F, U+2190-2193; }
+@font-face { font-family: 'Onest'; font-weight: 400 700; font-display: swap; src: url('/fonts/onest-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0493, U+049A-049B, U+04B2-04B3, U+04B6-04B7; }
+:root { --pf-v5-global--FontFamily--text: 'Onest', system-ui, sans-serif; --pf-v5-global--FontFamily--heading: 'Onest', system-ui, sans-serif; }
+body, button, input { font-family: 'Onest', system-ui, sans-serif; }
 /* The stock language dropdown gives way to the pills only when davrabox.js ran (it marks <html> with dx-js): without script it stays usable. */
 .dx-js .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { display: none; }
 /* The whole page fits one screen (a 1366x768 laptop included): tighter page, card and form spacing, a gap between each label and its field. */
@@ -210,17 +215,17 @@ function keycloakGlassCss(): string {
       const rim = mv['glassRim'] ?? 'none';
       const sel = mode === 'dark' ? `:root.pf-v5-theme-dark[data-style='${id}']` : `:root[data-style='${id}']:not(.pf-v5-theme-dark)`;
       out.push(`${sel} body, ${sel} .pf-v5-c-login { background: ${mv['bgImage'] ? `${mv['bgImage']}, ` : ''}${c.bg}; background-attachment: fixed; }
-${sel} body { font-family: ${r('fontSans', 'inherit')}; }
+${sel} body { font-family: ${r('fontSans', "'Onest', system-ui, sans-serif")}; }
 ${sel} .pf-v5-c-login__main { background: ${tint(g.regular)}; border: 0; border-radius: ${r('radiusXl', '28px')}; box-shadow: ${rim}, ${mv['glassShadow'] ?? 'none'}; -webkit-backdrop-filter: ${frost}; backdrop-filter: var(--dx-refract, ${frost}); }
-${sel} .pf-v5-c-login__main-header h1, ${sel} .pf-v5-c-title { font-family: ${r('fontHeading', 'inherit')}; font-weight: 700; letter-spacing: -0.02em; }
-${sel} .pf-v5-c-form-control { border-radius: 999px; }
-${sel} .pf-v5-c-input-group .pf-v5-c-form-control { border-radius: 999px 0 0 999px; }
-${sel} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { border-radius: 0 999px 999px 0; }
-${sel} .pf-v5-c-input-group:focus-within { border-radius: 999px; }
-${sel} .pf-v5-c-form-control input { padding-inline: 1.125rem; }
-${sel} #kc-social-providers a.dx-kc-social { border-radius: 999px; }
+${sel} .pf-v5-c-login__main-header h1, ${sel} .pf-v5-c-title { font-family: ${r('fontHeading', 'inherit').replace('var(--font-sans)', 'inherit')}; font-weight: 700; letter-spacing: -0.02em; }
+${sel} .pf-v5-c-form-control { border-radius: 12px; }
+${sel} .pf-v5-c-input-group .pf-v5-c-form-control { border-radius: 12px 0 0 12px; }
+${sel} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { border-radius: 0 12px 12px 0; }
+${sel} .pf-v5-c-input-group:focus-within { border-radius: 12px; }
+${sel} .pf-v5-c-form-control input { padding-inline: 0.875rem; }
+${sel} #kc-social-providers a.dx-kc-social { border-radius: 12px; }
 ${sel} .pf-v5-c-alert { border-radius: ${r('radiusLg', '14px')}; }
-${sel} .pf-v5-c-button.pf-m-primary { border-radius: 999px; font-weight: 600; box-shadow: ${rim}; transition: transform ${r('durSpring', '400ms')} ${r('easeSpring', 'ease-out')}; }
+${sel} .pf-v5-c-button.pf-m-primary { border-radius: 12px; font-weight: 600; box-shadow: ${rim}; transition: transform ${r('durSpring', '400ms')} ${r('easeSpring', 'ease-out')}; }
 ${sel} .pf-v5-c-button.pf-m-primary:active { transform: scale(0.97); }
 ${sel} .dx-kc-langs { background: ${mode === 'dark' ? 'rgb(255 255 255 / 0.06)' : 'rgb(18 22 58 / 0.06)'}; box-shadow: none; }
 ${sel} .dx-kc-langs a { flex: 1; }
