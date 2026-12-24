@@ -8,7 +8,7 @@ import { adminErrorKey, fmt, isForbidden, type ErrorContext } from './helpers';
 export interface AdminCtxValue {
   client: AdminClient;
   lang: Lang;
-  /** Converts a failure to a message key; a 403 switches the whole console to the "no access" page. */
+  /** Converts a failure to a message key; a 403 of an ended admin role switches the whole console to the "no access" page. */
   report: (e: unknown, ctx?: ErrorContext) => Key;
   /** The signed-in administrator's email: their own row cannot be demoted or disabled (the API refuses it too). */
   me?: string;
@@ -29,9 +29,13 @@ export function useAdmin(): AdminCtxValue {
   return v;
 }
 
-export function makeReport(onForbidden: () => void): AdminCtxValue['report'] {
+/**
+ * A 403 is either one refused action (only the owner may erase an administrator) or the end of the admin role. `probe` asks
+ * for something every administrator may read: the "no access" page shows only when that is refused as well.
+ */
+export function makeReport(onForbidden: () => void, probe: () => Promise<unknown>): AdminCtxValue['report'] {
   return (e, ctx) => {
-    if (isForbidden(e)) onForbidden();
+    if (isForbidden(e)) void probe().catch((x: unknown) => isForbidden(x) && onForbidden());
     return adminErrorKey(e, ctx);
   };
 }

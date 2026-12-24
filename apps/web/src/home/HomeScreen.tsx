@@ -108,6 +108,7 @@ export interface HomeScreenProps {
 
 // Opened from its tile only, so it is not part of the first load.
 const PersonalRoomCard = lazy(() => import('./PersonalRoomCard').then((m) => ({ default: m.PersonalRoomCard })));
+const RecordingLeftovers = lazy(() => import('./RecordingLeftovers').then((m) => ({ default: m.RecordingLeftovers })));
 const GREETING: Record<ReturnType<typeof greetingSlot>, Key> = {
   morning: 'hGreetMorning',
   day: 'hGreetDay',
@@ -175,7 +176,8 @@ function HomeBody(props: HomeScreenProps) {
       .load()
       .then((v) => setMy(Object.fromEntries(v.items.map((i) => [i.key, i.value]))), () => undefined)
       .finally(() => setMyReady(true));
-  }, [props.settingsApi, dialog]);
+    // Read again when the person comes back from Settings: a rule saved there counts for the next meeting.
+  }, [props.settingsApi, dialog, onHome]);
   const [cancelFor, setCancelFor] = useState<TimelineMeeting | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [editFor, setEditFor] = useState<TimelineMeeting | null>(null);
@@ -414,6 +416,12 @@ function HomeBody(props: HomeScreenProps) {
           <Alert tone="danger" onDismiss={props.onDismissError} dismissLabel={t(lang, 'uiDismiss')} className="hm-error">
             {t(lang, props.error)}
           </Alert>
+        ) : null}
+
+        {typeof props.profile?.sub === 'string' ? (
+          <Suspense fallback={null}>
+            <RecordingLeftovers lang={lang} account={props.profile.sub} />
+          </Suspense>
         ) : null}
 
         {showReminder && ob ? (

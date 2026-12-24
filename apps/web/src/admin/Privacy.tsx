@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { EmptyState, LoadingState, Avatar, Badge, Button, TextField } from '../ui';
 import type { AdminUser } from './client';
 import { saveBlob } from './download';
-import { isForbidden, mergePage, type PagedState } from './helpers';
+import { isForbidden, mergePage, personName, type PagedState } from './helpers';
 import { confirmMatches, ERASED_EMAIL, isErased, privacyErrorKey } from './privacy-helpers';
 import { ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
@@ -17,7 +17,7 @@ export function EraseDialog({ user, onClose, onDone }: { user: AdminUser; onClos
   const [err, setErr] = useState<string | null>(null);
   // A person created with a login and no e-mail confirms with the login (the server accepts the same).
   const confirmText = user.email || user.login || '';
-  const name = user.displayName || confirmText;
+  const name = personName(user);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!confirmMatches(typed, confirmText) || busy) return;
@@ -82,7 +82,7 @@ export function Privacy({ save = saveBlob }: { save?: (blob: Blob, filename: str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, client]);
 
-  const nameOf = (u: AdminUser) => (isErased(u) ? t(lang, 'admPrivErased') : u.displayName || u.email);
+  const nameOf = (u: AdminUser) => (isErased(u) ? t(lang, 'admPrivErased') : personName(u));
 
   const exportOne = async (u: AdminUser) => {
     setBusyId(u.id);

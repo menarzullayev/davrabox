@@ -259,7 +259,13 @@ export class SignupService {
     this.inflight += 1;
     const name = who.name || email.split('@')[0]!;
     const providers = account.providers.join('+') || 'password';
-    const client = await this.pool.connect();
+    let client: PoolClient;
+    try {
+      client = await this.pool.connect();
+    } catch (e) {
+      this.inflight -= 1; // no connection: this sign-up is over, its place must not stay taken
+      throw e;
+    }
     let slug: string | null = null;
     let attached = false;
     try {

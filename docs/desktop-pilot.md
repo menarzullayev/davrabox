@@ -43,8 +43,8 @@ Har bir bandni bajaring va natijani (✓ yoki muammo + skrinshot) yozib boring.
 2. [ ] Uchrashuv yaratish va unga qo‘shilish: kamera va mikrofon ishlaydi, boshqa ishtirokchi sizni ko‘radi va eshitadi.
 3. [ ] **Ekranni ulashish**: oyna ochiladi, “Ekranlar” va “Oynalar” bo‘limlarida rasmlar ko‘rinadi; tanlangan ekran yoki
    oyna boshqa ishtirokchida ko‘rinadi. Ikki monitor bo‘lsa, ikkalasi ham ro‘yxatda.
-4. [ ] Brauzerda `https://sammeet.uz/j/<kod>` havolasini yoki `davrabox://join/<kod>` ni bosganda ilova ochiladi
-   va o‘sha uchrashuvga olib boradi. Ilova allaqachon ochiq bo‘lsa, ikkinchi nusxa ochilmaydi.
+4. [ ] `davrabox://join/<kod>` havolasini bosganda ilova ochiladi va o‘sha uchrashuvga olib boradi (oddiy
+   `https://sammeet.uz/j/<kod>` havolasi brauzerda ochiladi). Ilova allaqachon ochiq bo‘lsa, ikkinchi nusxa ochilmaydi.
 5. [ ] Uchrashuv paytida yangi havola bosilsa, ilova avval so‘raydi (joriy uchrashuv uzilib qolmaydi).
 6. [ ] **Lokal yozuv**: yozib olishni boshlab to‘xtating; saqlash oynasi chiqadi va sukut bo‘yicha
    `Videolar/SamMeet` papkasini taklif qiladi; fayl ochiladi va ijro etiladi. Menyu: **Yordam → Yozuvlar papkasi**.

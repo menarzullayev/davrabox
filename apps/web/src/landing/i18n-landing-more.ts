@@ -24,7 +24,7 @@ export const lnMoreUz = {
   lnPriceTrialNote: 'Muddatsiz, bank kartasi kerak emas',
   lnPriceTrial1: '100 tagacha ishtirokchi',
   lnPriceTrial2: 'Uchrashuv vaqti cheksiz',
-  lnPriceTrial3: 'Kutish xonasi, chat va fayllar (25 MB gacha)',
+  lnPriceTrial3: 'Kutish xonasi, chat va ekran ulashish',
   lnPriceTrial4: 'Uchidan-uchigacha shifrlash',
   lnPriceTrial5: 'Havola yoki kod bilan istalgan kishi qo‘shiladi',
   lnPriceBizName: 'Business',

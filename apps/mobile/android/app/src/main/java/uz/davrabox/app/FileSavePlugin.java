@@ -1,5 +1,6 @@
 package uz.davrabox.app;
 
+import android.Manifest;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.net.Uri;
@@ -12,8 +13,11 @@ import android.widget.Toast;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -24,17 +28,40 @@ import java.io.OutputStream;
  * download blob: URLs itself. save({name, mime, data}) takes base64 (the page limit is 25 MB per file). Android 10+ writes
  * through MediaStore (no permission); Android 8-9 (minSdk 26) write the file directly (legacy permission, maxSdk 28).
  */
-@CapacitorPlugin(name = "FileSave")
+@CapacitorPlugin(name = "FileSave", permissions = @Permission(alias = FileSavePlugin.STORAGE, strings = { Manifest.permission.WRITE_EXTERNAL_STORAGE }))
 public class FileSavePlugin extends Plugin {
+    static final String STORAGE = "storage";
     private static final int MAX_BYTES = 25 * 1024 * 1024;
 
     @PluginMethod
     public void save(final PluginCall call) {
+        // Android 8-9 ask for the storage permission at the first file; newer versions need none.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && getPermissionState(STORAGE) != PermissionState.GRANTED) {
+            requestPermissionForAlias(STORAGE, call, "storageAnswered");
+            return;
+        }
+        store(call);
+    }
+
+    @PermissionCallback
+    private void storageAnswered(final PluginCall call) {
+        if (getPermissionState(STORAGE) == PermissionState.GRANTED) store(call);
+        else fail(call, "no permission", call.getString("name"));
+    }
+
+    /** The page cannot see a refused save, so the person is told here. */
+    private void fail(final PluginCall call, String why, String name) {
+        final String shown = name == null ? "" : name;
+        getActivity().runOnUiThread(() -> Toast.makeText(getContext(), getContext().getString(R.string.file_save_failed, shown), Toast.LENGTH_LONG).show());
+        call.reject(why);
+    }
+
+    private void store(final PluginCall call) {
         String name = call.getString("name");
         String mime = call.getString("mime");
         String data = call.getString("data");
         if (name == null || data == null || data.length() > MAX_BYTES * 4L / 3 + 8) {
-            call.reject("bad file");
+            fail(call, "bad file", name);
             return;
         }
         // Never a path: the name is only a file name.
@@ -44,12 +71,12 @@ public class FileSavePlugin extends Plugin {
         try {
             byte[] bytes = Base64.decode(data, Base64.DEFAULT);
             if (bytes.length > MAX_BYTES) {
-                call.reject("too large");
+                fail(call, "too large", name);
                 return;
             }
             write(name, mime, bytes);
         } catch (Exception e) {
-            call.reject("save failed");
+            fail(call, "save failed", name);
             return;
         }
         final String shown = name;

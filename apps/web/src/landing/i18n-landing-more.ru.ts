@@ -23,7 +23,7 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnPriceTrialNote: 'Без срока, без банковской карты',
   lnPriceTrial1: 'До 100 участников',
   lnPriceTrial2: 'Встречи любой длительности',
-  lnPriceTrial3: 'Зал ожидания, чат и файлы (до 25 МБ)',
+  lnPriceTrial3: 'Зал ожидания, чат и демонстрация экрана',
   lnPriceTrial4: 'Сквозное шифрование',
   lnPriceTrial5: 'Любой подключается по ссылке или коду',
   lnPriceBizName: 'Business',

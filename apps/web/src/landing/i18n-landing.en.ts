@@ -14,7 +14,7 @@ export const landingEn: Record<LandingKey, string> = {
 
   lnHeroKicker: 'An electronic system for organisations',
   lnHeroTitle: 'Video meetings and employee attendance system',
-  lnHeroText: 'SamMeet brings an organisation’s internal meetings and employee attendance together in one system. Everything runs in the browser, in Uzbek, Russian and English.',
+  lnHeroText: 'SamMeet brings an organisation’s internal meetings and employee attendance together in one system. Meetings run in the browser; attendance is taken in the Android app or at an office kiosk. The interface is in Uzbek, Russian and English.',
   lnHeroNote: 'A personal account is free: start a meeting and send the link. Organisation accounts and staff attendance are set up by the platform administrator.',
   lnHeroShotAlt: 'A SamMeet meeting window with the participants arranged in one circle',
   lnJoinLabel: 'Have a meeting code?',

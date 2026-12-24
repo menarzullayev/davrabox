@@ -19,6 +19,8 @@ SITE=${SITE:-SamMeet}
 COMPOSE_PROJECT=${COMPOSE_PROJECT:-davrabox}
 EXPECTED_SERVICES=${EXPECTED_SERVICES:-"caddy web api face keycloak postgres livekit redis minio clamav"}
 PUBLIC_HOST=${PUBLIC_HOST:-sammeet.uz}
+# LiveKit's TURN over TLS (port 443 of this host), which has a certificate of its own. Empty = not checked.
+TURN_HOST=${TURN_HOST-turn.${PUBLIC_HOST}}
 DISK_PATHS=${DISK_PATHS:-"/ /var/lib/docker"}
 DISK_PCT=${DISK_PCT:-80}
 MEM_PCT=${MEM_PCT:-90}
@@ -133,10 +135,12 @@ counter_reset() { rm -f "$STATE_DIR/count.$(safe_key "$1")"; }
 
 # --- checks -------------------------------------------------------------------------------------------------------------
 check_containers() {
-  local out svc line name state status restarts prev hist cut n
+  local f out svc line name state status restarts prev hist cut n
   if ! out=$(docker ps -a --filter "label=com.docker.compose.project=${COMPOSE_PROJECT}" \
       --format '{{.Label "com.docker.compose.service"}}|{{.State}}|{{.Status}}|{{.Names}}' 2>/dev/null); then
     bad docker critical "Docker javob bermayapti (docker ps ishlamadi). Barcha xizmatlar to‘xtagan bo‘lishi mumkin."
+    # Nothing is known about the containers now: their open alerts stay open instead of being reported as recovered.
+    for f in "$STATE_DIR"/alert.ctr_* "$STATE_DIR"/alert.antivirus_old; do [ -e "$f" ] && SEEN+=("${f##*/alert.}"); done
     return
   fi
   for svc in $EXPECTED_SERVICES; do
@@ -208,23 +212,33 @@ check_cpu() {
 }
 
 check_cert() {
-  local stamp="$STATE_DIR/cert.checked" last=0 end endts days
+  local stamp="$STATE_DIR/cert.checked" last=0
   [ -f "$stamp" ] && read -r last <"$stamp"
   # Only every CERT_EVERY_MIN; between checks a failing result stays reported.
   if [ $((NOW - last)) -lt $((CERT_EVERY_MIN * 60)) ]; then
     [ -f "$STATE_DIR/alert.cert" ] && SEEN+=("cert")
+    [ -f "$STATE_DIR/alert.cert_turn" ] && SEEN+=("cert_turn")
     return
   fi
   echo "$NOW" >"$stamp"
-  end=$(echo | timeout 15 openssl s_client -connect "${PUBLIC_HOST}:443" -servername "$PUBLIC_HOST" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+  cert_of cert "$PUBLIC_HOST" "HTTPS sertifikati" "sayt ochilmayotgan bo‘lishi mumkin"
+  # Caddy renews it by itself, but LiveKit reads it only when it starts (davrabox-livekit-restart.timer, monthly).
+  [ -n "$TURN_HOST" ] && cert_of cert_turn "$TURN_HOST" "TURN sertifikati" "yopiq tarmoqdagi ishtirokchilar uchrashuvga ulana olmasligi mumkin"
+  return 0
+}
+
+# cert_of KEY HOST NAME CONSEQUENCE: reports a certificate that cannot be read or ends soon.
+cert_of() {
+  local end endts days
+  end=$(echo | timeout 15 openssl s_client -connect "$2:443" -servername "$2" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
   if [ -z "$end" ]; then
-    bad cert warning "HTTPS sertifikatini o‘qib bo‘lmadi: ${PUBLIC_HOST}:443 (sayt ochilmayotgan bo‘lishi mumkin)."
+    bad "$1" warning "$3 o‘qilmadi: $2:443 ($4)."
     return
   fi
   endts=$(date -d "$end" +%s 2>/dev/null || echo 0)
   days=$(( (endts - NOW) / 86400 ))
   if [ "$days" -lt "$CERT_DAYS" ]; then
-    bad cert warning "HTTPS sertifikati ${days} kundan keyin tugaydi (${PUBLIC_HOST})."
+    bad "$1" warning "$3 ${days} kundan keyin tugaydi ($2)."
   fi
 }
 

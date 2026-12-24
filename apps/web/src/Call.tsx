@@ -53,6 +53,7 @@ export function Call({
   guest = false,
   initialMedia,
   guestMax = 'off',
+  account,
 }: {
   join: JoinedResult;
   code: string;
@@ -66,6 +67,8 @@ export function Call({
   initialMedia?: { mic: boolean; cam: boolean };
   /** The most the organization allows for guests (host side shows the meeting's guest setting within it). */
   guestMax?: GuestMode;
+  /** The signed-in account's subject; absent for a guest. */
+  account?: string;
 }) {
   const e2ee = useE2eeKey(code, join.e2ee === true, join.e2eeAuto === true);
   // A failed first connection shows Retry instead of an endless ring; each Retry is a new session.
@@ -164,6 +167,7 @@ export function Call({
     room: liveRoom,
     title: join.title,
     allowed: mayRecord,
+    account,
     setFlag: guest ? undefined : async (s) => api.localRecording(await getToken(), code, s),
     onError: (k) => session.fail(t(lang, LREC_ERROR[k])),
     onSaved: (name, disk) => name && session.say(fmt(t(lang, disk ? 'lrSavedDisk' : 'lrSavedMemory'), { name })),
@@ -325,7 +329,7 @@ export function Call({
         recording={recordingView(localRec, { lang, mayRecord, guest, onAsk: () => setRecAsk(true), onLocked: () => session.say(t(lang, 'lrAskHost')) })}
       />
       <AudioSink participants={st.participants} />
-      <ShareDialog lang={lang} open={shareAsk !== null} initial={shareAsk ?? 'browser'} onClose={() => setShareAsk(null)} onStart={(c, motion) => { setShareAsk(null); void actions.startShare(c, motion); }} />
+      <ShareDialog lang={lang} open={shareAsk !== null} initial={shareAsk ?? 'browser'} onClose={() => setShareAsk(null)} onStart={(c, motion, sound) => { setShareAsk(null); void actions.startShare(c, motion, sound); }} />
       <BackgroundPicker lang={lang} open={fxs.bgOpen} onClose={fxs.closeBackground} value={fxs.fx.bg} onChange={fxs.chooseBg} customs={fxs.customs} onUpload={() => void fxs.uploadBg()} onRemoveCustom={(id) => void fxs.dropCustom(id)} supported={fxs.support.background} camOn={st.cam} />
       {pip.pipWin ? (
         <PipWindow

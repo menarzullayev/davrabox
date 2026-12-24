@@ -461,7 +461,24 @@ export class AdminService {
     return withTenant(this.pool, actor.orgId, (c) => loadPolicies(c));
   }
 
+  /** Two-step sign-in became a rule: the people already here set it up at their next sign-in too (new ones get it when created). */
+  private async requireTotpForAll(actor: AuthedUser): Promise<void> {
+    const idp = this.idp;
+    if (!idp?.requireTotpSetup) return;
+    const subs = await withTenant(this.pool, actor.orgId, async (c) => (await c.query<{ external_sub: string }>('SELECT external_sub FROM users WHERE erased_at IS NULL')).rows.map((r) => r.external_sub));
+    let failed = 0;
+    for (const sub of subs) await idp.requireTotpSetup(sub, actor.orgSlug).catch(() => void failed++);
+    if (failed) console.error(`two-step sign-in: ${failed} of ${subs.length} accounts could not be updated; saving the policy again retries`);
+  }
+
   async setPolicies(actor: AuthedUser, p: OrgPolicies): Promise<OrgPolicies> {
+    const saved = await this.storePolicies(actor, p);
+    // Not awaited: a large organization takes longer than the administrator should wait for "Saved".
+    if (p.requireTotp) void this.requireTotpForAll(actor).catch((e: unknown) => console.error('two-step sign-in for existing accounts failed:', e instanceof Error ? e.message : 'error'));
+    return saved;
+  }
+
+  private async storePolicies(actor: AuthedUser, p: OrgPolicies): Promise<OrgPolicies> {
     return withTenant(this.pool, actor.orgId, async (c) => {
       await c.query(
         `INSERT INTO org_policies (org_id, require_passcode, waiting_room_default, max_participants, require_totp, guest_policy, default_style, default_density, allowed_styles)

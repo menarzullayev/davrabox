@@ -99,7 +99,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:18-alpine
+        image: postgres:17-alpine # the version production runs
         env:
           POSTGRES_USER: davra_admin
           POSTGRES_PASSWORD: ci-admin-password
@@ -183,7 +183,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:18-alpine
+        image: postgres:17-alpine # the version production runs
         env:
           POSTGRES_USER: davra_admin
           POSTGRES_PASSWORD: ci-admin-password

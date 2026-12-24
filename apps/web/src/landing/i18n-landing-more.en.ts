@@ -23,7 +23,7 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnPriceTrialNote: 'No time limit, no bank card',
   lnPriceTrial1: 'Up to 100 participants',
   lnPriceTrial2: 'Meetings of any length',
-  lnPriceTrial3: 'Waiting room, chat and files (up to 25 MB)',
+  lnPriceTrial3: 'Waiting room, chat and screen sharing',
   lnPriceTrial4: 'End-to-end encryption',
   lnPriceTrial5: 'Anyone joins with the link or code',
   lnPriceBizName: 'Business',

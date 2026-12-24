@@ -277,7 +277,9 @@ export class PrivacyService {
     }
     try {
       // An account that is also used in another organisation stays: only its place in this one is erased.
-      if (!(await withTenant(this.pool, orgId, (c) => isSharedAccount(c, sub, orgId)))) await idp.eraseUser(sub, orgSlug);
+      // A blocked place elsewhere counts too: that organisation deletes the account when it erases the person.
+      const keep = await withTenant(this.pool, orgId, async (c) => (await isSharedAccount(c, sub, orgId)) || (await c.query('SELECT account_known_elsewhere($1, $2) AS known', [sub, orgId])).rows[0]?.known === true);
+      if (!keep) await idp.eraseUser(sub, orgSlug, true);
     } catch (e) {
       await withTenant(this.pool, orgId, (c) => audit(c, orgId, actorId, 'privacy.erasure.failed', `${userId}:identity_provider`)).catch(() => undefined);
       throw mapIdp(e);
@@ -305,6 +307,7 @@ export class PrivacyService {
       await c.query('DELETE FROM attendance_notices WHERE user_id = $1', [userId]);
       // The personal room stops being the person's: locked (nobody gets in through the old link) and left to retention.
       await c.query('UPDATE meetings SET personal_owner = NULL, locked = true WHERE personal_owner = $1', [userId]);
+      await c.query('SELECT release_personal_mailbox()'); // a personal account: the same address may sign up again
       const cal = await c.query('DELETE FROM calendar_connections WHERE user_id = $1', [userId]);
       await c.query('SELECT privacy_purge_user_oauth_states($1, $2)', [orgId, userId]);
       await c.query(

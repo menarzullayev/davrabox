@@ -4,6 +4,7 @@
     <string name="call_notification_title">SamMeet uchrashuvi davom etmoqda</string>
     <string name="call_notification_text">Mikrofon va kamera yoniq qoladi. Uchrashuvga qaytish uchun bosing.</string>
     <string name="file_saved">Yuklab olishlar papkasiga saqlandi: %1$s</string>
+    <string name="file_save_failed">Fayl saqlanmadi: %1$s</string>
     <string name="webview_title">Android System WebView’ni yangilang</string>
     <string name="webview_text">SamMeet uchun Android System WebView’ning (ilovalar veb-sahifani ko‘rsatadigan qism) yangiroq versiyasi kerak. Uni Google Play’da yangilang va SamMeet’ni qayta oching.</string>
     <string name="webview_missing_text">Bu telefonda Android System WebView o‘chirilgan yoki o‘rnatilmagan. Uni yoqing yoki Google Play’dan o‘rnating, keyin SamMeet’ni qayta oching.</string>

@@ -5,6 +5,8 @@ import { Alert, Badge, Button, DateTimePicker, Dialog, Select, Spinner, TextFiel
 import { tx } from '../home/text';
 import { calendarApi, type CalendarApi, type ProviderStatus } from './calendarApi';
 import { buildEventBody, calendarErrorKey, defaultStart, toLocalInput, type CalProvider } from './logic';
+import { isInstalledApp } from '../platform/capacitor';
+import { AppConnectNote } from './AppConnectNote';
 import './calendar.css';
 
 function isHttpsUrl(url: unknown): url is string {
@@ -194,7 +196,9 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
               ))}
             </Select>
 
-            {!connected ? (
+            {!connected && isInstalledApp() ? (
+              <AppConnectNote lang={lang} onReturn={loadStatus} />
+            ) : !connected ? (
               <div className="cal__connect">
                 <p>{tx(lang, 'calConnectLead')}</p>
                 <Button variant="highlight" loading={busy} data-testid="cal-connect" onClick={() => void connect()}>

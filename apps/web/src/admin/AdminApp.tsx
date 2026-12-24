@@ -98,7 +98,7 @@ export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, cl
   };
   // `client` is injected only by the admin lab (fake data for the demo clips); the product always talks to the API.
   const client = useMemo(() => injected ?? createAdminClient(freshToken), [injected]);
-  const report = useMemo(() => makeReport(() => setForbidden(true)), []);
+  const report = useMemo(() => makeReport(() => setForbidden(true), () => client.overview()), [client]);
   const me = user.profile.email?.toLowerCase();
   const ctx = useMemo(() => ({ client, lang, report, me }), [client, lang, report, me]);
   // The "Assistant conversations" section exists for the platform owner only (decision 5d); the API enforces it too.

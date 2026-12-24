@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_APP_URL, AUTH_FLOW_MS, appOriginFrom, isAllowedAuthNavigation, nextAuthFlow, isAllowedNavigation, isAllowedPermission, isSafeExternalUrl, parseDeepLink } from '../src/security';
+import { DEFAULT_APP_URL, AUTH_FLOW_MS, appOriginFrom, isAllowedAuthNavigation, nextAuthFlow, isAllowedNavigation, isAllowedPermission, isSafeExternalUrl, parseDeepLink, shouldShowOfflineForStatus } from '../src/security';
 
 const ORIGIN = 'https://davrabox.example.com';
 
@@ -108,5 +108,17 @@ describe('sign-in flow (isAllowedAuthNavigation / nextAuthFlow)', () => {
     expect(isAllowedAuthNavigation('https://accounts.google.com/', O, T0, T0 + AUTH_FLOW_MS)).toBe(true);
     expect(isAllowedAuthNavigation('https://accounts.google.com/', O, T0, T0 + AUTH_FLOW_MS + 1)).toBe(false);
     expect(nextAuthFlow('https://accounts.google.com/', O, T0, T0 + AUTH_FLOW_MS + 1)).toBeNull();
+  });
+});
+
+describe('server error pages', () => {
+  it('shows the retry screen for a 5xx of the app itself only', () => {
+    const o = 'https://sammeet.uz';
+    expect(shouldShowOfflineForStatus(502, `${o}/app`, o)).toBe(true);
+    expect(shouldShowOfflineForStatus(530, `${o}/auth/realms/davrabox`, o)).toBe(true);
+    expect(shouldShowOfflineForStatus(404, `${o}/app`, o)).toBe(false);
+    expect(shouldShowOfflineForStatus(200, `${o}/app`, o)).toBe(false);
+    expect(shouldShowOfflineForStatus(503, 'https://accounts.google.com/x', o)).toBe(false);
+    expect(shouldShowOfflineForStatus(503, 'not a url', o)).toBe(false);
   });
 });

@@ -70,6 +70,10 @@ docker compose --env-file .env up -d      # re-runs migrate, then recreates api/
 ```
 Migrations only move forward. To roll back the code, set the previous tag; a migration that already ran is NOT undone (there are no down migrations).
 
+One command does all of it: `sudo bash deploy/prod/deploy.sh sha-<7 characters>` (images, no meeting running, backup, code,
+migrations, api/web/face, health, public pages). When the release does not become healthy and brought no migration, it puts
+the previous one back by itself. Files mounted into Caddy, Keycloak and LiveKit still need those services restarted by hand.
+
 ## Delete an organization (or reset test data)
 
 Never delete organizations with hand-written SQL: a still-valid sign-in token would re-create the organization on its next

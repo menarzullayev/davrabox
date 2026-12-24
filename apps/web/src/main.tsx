@@ -18,7 +18,7 @@ import { initErrorTracking } from './observability/errorTracking';
 import { initRawLog } from './observability/rawlog';
 import { watchDesktopTitleBar, watchSystemBars } from './platform/system-bars';
 import { watchBackButton } from './platform/back-button';
-import { watchForUpdates } from './platform/update-check';
+import { reloadOnMissingChunk, watchForUpdates } from './platform/update-check';
 import { watchGlass } from './glass/runtime';
 
 // Device test log: inert unless this device was opened with ?rawlog=<token> (docs/rawlog.md). Must run before the redirects below.
@@ -79,6 +79,7 @@ const isUnknown = !legacy && !isKnownPath(location.pathname);
 watchSystemBars(); // Android shell only: status-bar icons that match the page theme
 watchDesktopTitleBar(); // Windows/macOS app only: the native title bar follows the page theme
 watchBackButton(); // Android shell only: Back closes the innermost layer, then goes back, then leaves the app
+reloadOnMissingChunk(); // a page older than the last deploy loads the new one
 watchForUpdates(); // a page left open picks up a new deploy when the person returns to it (never during a call)
 watchGlass(); // liquid-glass style only: refraction filters and automatic degradation (does nothing in the other styles)
 installKeyboardInset(); // phone browsers that do not resize the layout for the keyboard: sheets read --kb-inset

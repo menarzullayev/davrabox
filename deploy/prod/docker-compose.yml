@@ -111,6 +111,9 @@ services:
       METRICS_HOST: 0.0.0.0 # reachable only on the internal network; the port is never published
       # Server error tracking (GlitchTip, docker-compose.observability.yml): empty = off, nothing is sent anywhere.
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
+      # Audit log forwarding (docs/AUDIT.md); empty = off.
+      AUDIT_WEBHOOK_URL: ${AUDIT_WEBHOOK_URL:-}
+      AUDIT_WEBHOOK_SECRET: ${AUDIT_WEBHOOK_SECRET:-}
       GLITCHTIP_ENVIRONMENT: production
       GLITCHTIP_RELEASE: ${DAVRA_TAG}
       # Monitoring (docs/monitoring.md): the API's own product alerts (check-in failure spikes, face service, 5xx, LiveKit) go to
