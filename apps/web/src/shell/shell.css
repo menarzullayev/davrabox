@@ -41,7 +41,10 @@
     .sh-orgline { display: block; margin: var(--space-4) var(--hm-gutter) 0; }
     .sh-orgline .sh-orgname { margin: 0; }
   }
-  @media (min-width: 640px) { .sh-content { padding-bottom: var(--space-16); } }
+  /* The room under a page comes from here alone (the pages added their own on top of it): on phones it clears the tab bar. */
+  .sh-content { padding-bottom: var(--space-8); }
+  @media (max-width: 639px) { .sh-content { padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 3.75rem + var(--space-4)); } }
+  .sh :is(.hm-main, .hm-main--home, .sa) { padding-bottom: 0; }
   /* Tabs are as wide as their words, not as the page. */
   @media (min-width: 480px) { .sh .dx-tablist { inline-size: fit-content; max-inline-size: 100%; } }
   .sh .hm-main { width: 100%; margin: 0; }
@@ -113,7 +116,7 @@
     .adm-picker .dx-field__label, .adm-picker ~ .hr-page__title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .adm-picker .dx-select__control { font-weight: var(--weight-semibold); }
   }
-  .sh .adm--embedded { min-height: 0; padding: var(--sh-top) 0 var(--space-10); }
+  .sh .adm--embedded { min-height: 0; padding: var(--sh-top) 0 0; }
   @media (min-width: 640px) { .sh :is(.hm-main, .hm-main--home, .sa) { padding-top: var(--sh-top); } }
   .sh .adm--embedded .adm-content { min-width: 0; }
 
@@ -133,9 +136,9 @@
   @media (max-width: 639px) { .sh-ask.dx-btn { display: none; } }
   @media (max-width: 639px) {
     .sh-body { display: block; width: auto; margin: 0; }
-    .sh .hm-main { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
+    .sh .hm-main { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; }
     .sh-panel { display: none; }
-    .sh .adm--embedded { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 6rem); }
+    .sh .adm--embedded { width: min(100% - 2 * var(--hm-gutter), var(--hm-max)); margin-inline: auto; }
 
     .hm-tabbar {
       position: fixed;
@@ -247,10 +250,21 @@
   .hm-plan__foot { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 
   .hm-pr { display: grid; gap: var(--space-3); }
-  .hm-pr__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .hm-pr__icons { display: inline-flex; flex: none; gap: var(--space-1); }
+  /* Narrow: the two icon buttons sit in the corner beside the number, the named ones share the line below. */
+  @media (max-width: 959px) {
+    .hm-pr { position: relative; }
+    .hm-pr__icons { position: absolute; inset: var(--space-3) var(--space-3) auto auto; }
+  }
+  /* Room for it: number, state and buttons on one line. */
+  @media (min-width: 960px) {
+    .hm-pr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
+    .hm-pr > :is(.hm-pr__actions, .hm-pr__setup) { margin-inline-start: auto; }
+    .hm-pr__lead { flex: 1 1 16rem; }
+  }
   .hm-pr__number { display: grid; gap: var(--space-1); margin: 0; }
   .hm-pr__label { color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
-  .hm-pr__number strong { color: var(--text); font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: var(--weight-bold); letter-spacing: 0.04em; }
+  .hm-pr__number strong { color: var(--text); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); letter-spacing: 0.04em; }
   .hm-pr__badges, .hm-pr__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   @media (max-width: 639px) {
     .hm-pr__actions > .dx-btn:not(.dx-btn--icon) { flex: 1 1 auto; --btn-px: var(--space-2); font-size: var(--text-xs); }

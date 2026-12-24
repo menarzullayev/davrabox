@@ -213,6 +213,8 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
     );
   }
   if (timelineSize(timeline) === 0) {
+    // On the home page the "New meeting" tile is right above: one line says it, no second button.
+    if (compact) return <p className="hm-none">{tx(lang, 'hNearNone')}</p>;
     return (
       <div className="hm-empty">
         <EmptyState

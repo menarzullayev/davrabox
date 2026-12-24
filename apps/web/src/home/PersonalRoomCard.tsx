@@ -93,7 +93,7 @@ export function PersonalRoomCard({ lang, api, name, onJoin, onCode }: PersonalRo
         <h2 className="hm-card__title" id="hm-pr-h">
           {tx(lang, 'prTitle')}
         </h2>
-        <p className="hm-card__lead">{tx(lang, 'prSetupLead')}</p>
+        <p className="hm-card__lead hm-pr__lead">{tx(lang, 'prSetupLead')}</p>
         <form className="hm-pr__setup" onSubmit={(e) => void create(e)}>
           {needPass ? (
             <TextField label={t(lang, 'passcode')} secret required minLength={6} maxLength={64} autoComplete="new-password" hint={tx(lang, 'prPasscodeRequired')} value={setupPass} onChange={(e) => setSetupPass(e.target.value)} data-testid="pr-setup-passcode" />
@@ -159,12 +159,10 @@ export function PersonalRoomCard({ lang, api, name, onJoin, onCode }: PersonalRo
 
   return (
     <Card as="section" className="hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
-      <div className="hm-pr__head">
-        <h2 className="hm-card__title" id="hm-pr-h">
-          {tx(lang, 'prTitle')}
-        </h2>
-        <IconButton variant="ghost" size="sm" icon={<IconSettings size={18} />} label={tx(lang, 'prEdit')} data-testid="pr-edit" onClick={() => setEditing(true)} />
-      </div>
+      {/* The tile that opened the card says "My personal room" already. */}
+      <h2 className="dx-sr-only" id="hm-pr-h">
+        {tx(lang, 'prTitle')}
+      </h2>
       <p className="hm-pr__number">
         <span className="hm-pr__label">{tx(lang, 'prNumber')}</span>
         <strong className="dx-tabular" data-testid="pr-code">
@@ -193,7 +191,10 @@ export function PersonalRoomCard({ lang, api, name, onJoin, onCode }: PersonalRo
         <Button variant="secondary" icon={<IconCopy size={18} />} data-testid="pr-copy" onClick={() => void copy()}>
           {tx(lang, 'prCopy')}
         </Button>
-        <Menu align="end" items={more} trigger={(p) => <IconButton {...p} label={tx(lang, 'prMore')} icon={<IconMore />} data-testid="pr-more" />} />
+        <span className="hm-pr__icons">
+          <IconButton variant="ghost" icon={<IconSettings size={18} />} label={tx(lang, 'prEdit')} data-testid="pr-edit" onClick={() => setEditing(true)} />
+          <Menu align="end" items={more} trigger={(p) => <IconButton {...p} label={tx(lang, 'prMore')} icon={<IconMore />} data-testid="pr-more" />} />
+        </span>
       </div>
 
       <Dialog

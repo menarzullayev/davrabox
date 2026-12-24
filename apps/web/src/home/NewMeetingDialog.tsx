@@ -100,7 +100,10 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     const defaults = defaultsRef.current;
     const guestMax = guestMaxRef.current;
     setFailed(false);
-    setGuests(defaults?.guests && guestMax !== 'off' ? (defaults.guests === 'open' && guestMax !== 'open' ? guestMax : defaults.guests) : defaultGuestMode(guestMax)); // the waiting room when the organization allows guests
+    // The waiting room when the organization allows guests. "Only my organisation" saved in a personal account counts as no
+    // choice: it is not offered there, and the field showed up empty.
+    const saved = personal && defaults?.guests === 'off' ? undefined : defaults?.guests;
+    setGuests(saved && guestMax !== 'off' ? (saved === 'open' && guestMax !== 'open' ? guestMax : saved) : defaultGuestMode(guestMax));
     setWaitingRoom(defaults?.waitingRoom ?? true);
     setE2ee(defaults?.e2ee ?? false);
     // A passcode follows "Require a passcode" (My settings, or the organization's policy that locks it): filled in when it is
@@ -111,7 +114,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     // showModal() focuses the close button first: put the caret in the title field once the dialog is shown.
     const raf = requestAnimationFrame(() => document.getElementById('hm-new-title')?.focus());
     return () => cancelAnimationFrame(raf);
-  }, [open, schedule]);
+  }, [open, schedule, personal]);
 
   const passRequired = defaults?.requirePasscode === true;
   const passBad = passcode.length > 0 && passcode.length < 6;
@@ -159,6 +162,7 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
   return (
     <Dialog
       open={open}
+      wide
       onClose={onClose}
       closeLabel={t(lang, 'uiClose')}
       title={tx(lang, schedule ? 'schedTitle' : 'hNewTitle')}
@@ -188,7 +192,6 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     >
       {/* noValidate: our own messages in the person's language instead of the browser's bubbles. */}
       <form id={FORM_ID} className="hm-new__form" noValidate onSubmit={(e) => void submit(e)}>
-        <p className="hm-new__lead">{tx(lang, 'hNewLead')}</p>
         {failed ? <Alert tone="danger">{t(lang, 'errGeneric')}</Alert> : null}
         {schedule ? (
           <DateTimePicker
@@ -216,20 +219,23 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <TextField
-          label={passRequired ? tx(lang, 'hPassLabel') : t(lang, 'passcode')}
-          id="hm-new-pass"
-          secret
-          minLength={6} /* a marker for the e2e scripts; the form checks the length itself (noValidate) */
-          maxLength={64}
-          autoComplete="new-password"
-          data-testid="new-passcode"
-          hint={tx(lang, passRequired ? 'hNewPasscodeHint' : 'hNewPasscodeOptHint')}
-          error={passTouched && passRequired && !passcode ? tx(lang, 'hPassRequired') : passTouched && passBad ? tx(lang, 'hPassShort') : undefined}
-          value={passcode}
-          onChange={(e) => setPasscode(e.target.value)}
-          onBlur={() => setPassTouched(true)}
-        />
+        <div className="hm-new__pair">
+          <TextField
+            label={passRequired ? tx(lang, 'hPassLabel') : t(lang, 'passcode')}
+            id="hm-new-pass"
+            secret
+            minLength={6} /* a marker for the e2e scripts; the form checks the length itself (noValidate) */
+            maxLength={64}
+            autoComplete="new-password"
+            data-testid="new-passcode"
+            hint={tx(lang, passRequired ? 'hNewPasscodeHint' : 'hNewPasscodeOptHint')}
+            error={passTouched && passRequired && !passcode ? tx(lang, 'hPassRequired') : passTouched && passBad ? tx(lang, 'hPassShort') : undefined}
+            value={passcode}
+            onChange={(e) => setPasscode(e.target.value)}
+            onBlur={() => setPassTouched(true)}
+          />
+          {guestMax !== 'off' ? <GuestModeSelect lang={lang} value={guests} max={guestMax} onChange={setGuests} personal={personal} hint={false} /> : null}
+        </div>
         <Switch
           label={t(lang, 'waitingRoom')}
           hint={tx(lang, 'hNewWaitingHint')}
@@ -238,7 +244,6 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
           onChange={(e) => setWaitingRoom(e.target.checked)}
         />
         <Switch label={t(lang, 'e2eeToggle')} hint={t(lang, 'e2eeToggleHint')} checked={e2ee} data-testid="e2ee-toggle" onChange={(e) => setE2ee(e.target.checked)} />
-        {guestMax !== 'off' ? <GuestModeSelect lang={lang} value={guests} max={guestMax} onChange={setGuests} personal={personal} /> : null}
         {guestMax === 'off' ? (
           <p className="hm-card__lead" data-testid="guests-off-hint">
             {tx(lang, isAdmin ? 'hGuestsOffAdmin' : 'hGuestsOffMember')}

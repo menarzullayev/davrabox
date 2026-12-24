@@ -457,15 +457,17 @@ function HomeBody(props: HomeScreenProps) {
         ) : null}
 
         <section className="hm-timeline" aria-labelledby="hm-meetings-h">
-          <h2 className="hm-section" id="hm-meetings-h">
-            {tx(lang, 'hNear')}
-          </h2>
+          <div className="hm-near">
+            <h2 className="hm-section" id="hm-meetings-h">
+              {tx(lang, 'hNear')}
+            </h2>
+            {preview && preview.total > preview.shown ? (
+              <a className="hm-all" href={pathFor('meetings')} data-testid="home-all-meetings" onClick={(e) => onLinkClick(e, pathFor('meetings'))}>
+                {tx(lang, 'hAllMeetings', { n: preview.total })}
+              </a>
+            ) : null}
+          </div>
           {timelineOf(preview ? preview.timeline : null, true)}
-          {preview && preview.total > preview.shown ? (
-            <a className="hm-all" href={pathFor('meetings')} data-testid="home-all-meetings" onClick={(e) => onLinkClick(e, pathFor('meetings'))}>
-              {tx(lang, 'hAllMeetings', { n: preview.total })}
-            </a>
-          ) : null}
         </section>
         {plan && props.isAdmin ? <PlanPanel lang={lang} plan={plan} /> : null}
         </div>
