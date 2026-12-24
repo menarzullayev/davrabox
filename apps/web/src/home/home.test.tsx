@@ -377,6 +377,11 @@ describe('join by code or link', () => {
 });
 
 describe('new meeting, at once (owner request 2026-12-09)', () => {
+  it('a refused "New meeting" says what failed, not only that something went wrong', async () => {
+    render(<HomeScreen {...props({ lang: 'uz', onCreate: vi.fn().mockRejectedValue(new Error('400')) })} />);
+    fireEvent.click(screen.getByTestId('start-now'));
+    expect((await screen.findByText('Uchrashuv ochilmadi')).closest('[role=alert]')?.textContent).toContain('qayta urinib');
+  });
   it('"New meeting" asks nothing: it creates with the saved defaults and goes straight in through onStart', async () => {
     const onCreate = vi.fn(props().onCreate);
     const onJoin = vi.fn(async () => undefined);

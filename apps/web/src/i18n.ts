@@ -63,6 +63,8 @@ const uz = {
   errLocked: 'Uchrashuv qulflangan',
   errTooMany: 'Urinishlar ko‘p, keyinroq qayta urining',
   errGeneric: 'Xatolik yuz berdi',
+  errNewMeeting: 'Uchrashuv ochilmadi',
+  errTryAgain: 'Internetni tekshirib, qayta urinib ko‘ring.',
   errMedia: 'Kamera yoki mikrofonga ruxsat berilmadi',
   errMediaBusy: 'Kamera ishga tushmadi. Uni ishlatayotgan boshqa ilovalarni yoping va qayta urinib ko‘ring.',
   errMediaNone: 'Kamera yoki mikrofon topilmadi. Qurilmani ulang yoki ularsiz qo‘shiling.',

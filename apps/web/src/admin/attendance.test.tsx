@@ -200,7 +200,7 @@ describe('kiosks tab', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!); // the footer button; the X has the same name
     await waitFor(() => expect(screen.queryByTestId('att-kiosk-code')).toBeNull()); // gone for good: the list never carries it
   });
-  it('revoking asks first, then revokes; deleting needs no code', async () => {
+  it('revoking asks first, then revokes; deleting asks too', async () => {
     const a = setup();
     fireEvent.click(await screen.findByRole('tab', { name: 'Kiosks' }));
     fireEvent.click(await screen.findByTestId('att-kiosk-revoke'));
@@ -208,6 +208,9 @@ describe('kiosks tab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke access' }));
     await waitFor(() => expect(a.revokeKiosk).toHaveBeenCalledWith('k1'));
     fireEvent.click(screen.getByTestId('att-kiosk-delete'));
+    expect(a.deleteKiosk).not.toHaveBeenCalled();
+    const sure = await screen.findByRole('dialog');
+    fireEvent.click(within(sure).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(a.deleteKiosk).toHaveBeenCalledWith('k1'));
   });
   it('without a zone it says to add one first', async () => {

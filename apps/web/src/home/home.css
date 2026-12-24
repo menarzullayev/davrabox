@@ -193,7 +193,7 @@
   /* Edit meeting: the passcode field with a "make a new one" button under it. */
   .hm-edit__pass { display: grid; gap: var(--space-1); justify-items: start; }
   .hm-edit__pass > :first-child { justify-self: stretch; }
-  .hm-tab__count { margin-inline-start: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text-muted); font-size: var(--text-xs); }
+  .hm-tab__count { margin-inline-start: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text-muted); font-size: var(--text-xs); }
   .hm-tab-empty { margin: 0; padding: var(--space-6) 0; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); text-align: center; }
   .hm-days { display: grid; gap: var(--space-5); }
   .hm-group__title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-bold); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -252,6 +252,11 @@
   @media (max-width: 767px) {
     .hm-row__card { flex-direction: column; align-items: stretch; gap: var(--space-3); padding: var(--space-3); }
     .hm-row__actions { justify-content: flex-end; }
+    /* Join is the wide button of the card; a meeting that is over has only the link and the menu, beside its name. */
+    .hm-row__actions .dx-btn:not(.dx-btn--icon) { flex: 1; order: -1; }
+    .hm-row__card:not(:has(.hm-row__actions .dx-btn:not(.dx-btn--icon))) { flex-direction: row; align-items: flex-start; gap: var(--space-1); padding-inline-end: var(--space-1); }
+    .hm-row__card:not(:has(.hm-row__actions .dx-btn:not(.dx-btn--icon))) .hm-row__actions { gap: 0; margin-block-start: calc(var(--space-2) * -1); }
+    .hm-row__slot { display: none; }
   }
   @media (max-width: 559px) {
     .hm-row { grid-template-columns: 44px 20px minmax(0, 1fr); column-gap: 6px; }

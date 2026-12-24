@@ -136,6 +136,15 @@ export function AppShell(props: AppShellProps) {
   const ownPanel = current === 'admin' || current === 'attendance';
   const isCurrent = (id: AppSection) => current === id || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
 
+  const who = (
+    <span className="hm-who">
+      <Avatar name={props.who || '?'} id={props.whoId} size={40} src={props.whoAvatar} decorative />
+      <span className="hm-who__text">
+        <strong>{props.who}</strong>
+        {props.whoEmail && props.whoEmail !== props.who ? <span>{props.whoEmail}</span> : null}
+      </span>
+    </span>
+  );
   return (
     <ShellSlot.Provider value={{ inShell: true, adminNav: slot }}>
       <div className="hm-page sh" data-section={current} data-console={ownPanel ? '' : undefined}>
@@ -157,15 +166,7 @@ export function AppShell(props: AppShellProps) {
             {/* The account: who is signed in, and everything that is about them, in one menu at the end of the row. */}
             <Menu
               align="end"
-              header={
-                <span className="hm-who">
-                  <Avatar name={props.who || '?'} id={props.whoId} size={40} src={props.whoAvatar} decorative />
-                  <span className="hm-who__text">
-                    <strong>{props.who}</strong>
-                    {props.whoEmail && props.whoEmail !== props.who ? <span>{props.whoEmail}</span> : null}
-                  </span>
-                </span>
-              }
+              header={who}
               items={[
                 { id: 'profile', label: t(lang, 'shProfile'), icon: <IconUser size={16} />, testId: 'account-profile', onSelect: () => navigate(pathFor('profile')) },
                 { id: 'settings', label: t(lang, 'shSettings'), icon: <IconSettings size={16} />, testId: 'account-settings', onSelect: () => navigate(pathFor('settings')) },
@@ -283,6 +284,7 @@ export function AppShell(props: AppShellProps) {
           </Button>
         </nav>
         <Dialog open={more} onClose={() => setMore(false)} closeLabel={t(lang, 'uiClose')} title={t(lang, 'shMoreTitle')}>
+          <div className="sh-more__who">{who}</div>
           <ul className="sh-more" data-testid="more-sheet">
             <li>
               <NavLink href={pathFor('recordings')} label={t(lang, 'shLibrary')} icon={IconBook} current={current === 'recordings' || current === 'whiteboards'} testId="more-library" onClick={() => setMore(false)} />

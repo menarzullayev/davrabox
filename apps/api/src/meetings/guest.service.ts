@@ -252,7 +252,9 @@ export class GuestService {
       `SELECT m.id, m.title, m.passcode_hash, m.locked, m.e2ee, m.host_user_id, m.cancelled_at, m.ended_at,
               CASE WHEN m.personal_owner IS NOT NULL THEN (CASE WHEN m.waiting_room THEN 'waiting_room' ELSE 'open' END) ELSE m.guest_mode END AS guest_mode,
               CASE WHEN m.personal_owner IS NOT NULL THEN 'open'
-                   ELSE coalesce((SELECT p.guest_policy FROM org_policies p WHERE p.org_id = m.org_id), 'off') END AS policy
+                   ELSE (SELECT CASE WHEN o.kind = 'personal' THEN coalesce(nullif(p.guest_policy, 'off'), CASE WHEN p.org_id IS NULL THEN 'open' ELSE 'waiting_room' END)
+                                    ELSE coalesce(p.guest_policy, 'off') END
+                           FROM organizations o LEFT JOIN org_policies p ON p.org_id = o.id WHERE o.id = m.org_id) END AS policy
        FROM meetings m WHERE m.id = $1`,
       [meetingId],
     );

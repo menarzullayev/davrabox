@@ -18,6 +18,7 @@ import { keyMissing } from './copyLink';
 import { PlanPanel } from './PlanPanel';
 import { displayName, firstName, formatCode, formatDay, greetingSlot, groupMeetings, planSummary, previewTimeline, type ProfileLike, type TimelineMeeting } from './logic';
 import { dayNames, tx } from './text';
+import { appErrorKey } from '../errors';
 import { AssistantLauncher } from '../help/AssistantLauncher';
 import { freshToken } from '../auth';
 import { AddToCalendarDialog } from '../calendar/AddToCalendarDialog';
@@ -189,8 +190,9 @@ function HomeBody(props: HomeScreenProps) {
       if (passcode && my['embedPasscode'] !== false) rememberPasscode(m.code, passcode);
       setJoiningCode(m.code);
       await (props.onStart ?? onJoin)(m.code, passcode);
-    } catch {
-      toast({ tone: 'danger', title: t(lang, 'errGeneric') });
+    } catch (e) {
+      const why = appErrorKey(e);
+      toast({ tone: 'danger', title: t(lang, 'errNewMeeting'), description: t(lang, why === 'errGeneric' ? 'errTryAgain' : why) });
     } finally {
       setJoiningCode(null);
       setNewBusy(false);

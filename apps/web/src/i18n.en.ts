@@ -63,6 +63,8 @@ export const en: Record<Key, string> = {
   errLocked: 'Meeting is locked',
   errTooMany: 'Too many attempts, try again later',
   errGeneric: 'Something went wrong',
+  errNewMeeting: 'The meeting could not be started',
+  errTryAgain: 'Check your connection and try again.',
   errMedia: 'Camera or microphone access was denied',
   errMediaBusy: 'The camera could not start. Close other apps that are using it and try again.',
   errMediaNone: 'No camera or microphone was found. Connect one, or join without them.',

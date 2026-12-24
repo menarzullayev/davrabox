@@ -236,7 +236,8 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
       <div className="hm-days">
         {shown.map((g) => (
           <section className="hm-group" data-group={g} key={g} aria-labelledby={`hm-g-${g}`}>
-            <h3 className="hm-group__title" id={`hm-g-${g}`}>
+            {/* The tab says it already, with the same number, when its list is one group. */}
+            <h3 className={!compact && shown.length === 1 && list.length === 1 ? 'dx-sr-only' : 'hm-group__title'} id={`hm-g-${g}`}>
               {tx(lang, GROUP_KEY[g])}
               <span className="hm-group__count dx-tabular">{timeline[g].length}</span>
             </h3>
