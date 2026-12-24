@@ -433,7 +433,7 @@
   }
   @media (max-width: 40rem) {
     /* Dialog buttons that do not fit one row fill each row instead of leaving a ragged edge. */
-    .dx-actions[data-context='dialog'] > .dx-btn { flex: 1 1 auto; }
+    .dx-actions[data-context='dialog'] > .dx-btn { flex: 1 1 auto; --btn-px: var(--space-3); }
     .dx-actions[data-stack='phone'] { flex-direction: column-reverse; align-items: stretch; }
     .dx-actions[data-stack='phone'] > .dx-btn { width: 100%; min-height: var(--target-coarse); }
   }

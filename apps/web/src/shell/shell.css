@@ -252,6 +252,10 @@
   .hm-pr__label { color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
   .hm-pr__number strong { color: var(--text); font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: var(--weight-bold); letter-spacing: 0.04em; }
   .hm-pr__badges, .hm-pr__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  @media (max-width: 639px) {
+    .hm-pr__actions > .dx-btn:not(.dx-btn--icon) { flex: 1 1 auto; --btn-px: var(--space-2); font-size: var(--text-xs); }
+    .hm-pr__actions > .dx-btn:not(.dx-btn--icon) svg, .dx-btn.hm-new__cancel { display: none; }
+  }
   .hm-pr__setup { display: grid; gap: var(--space-3); justify-items: start; }
 
   .hm-ra { margin-top: var(--space-8); display: grid; gap: var(--space-3); }

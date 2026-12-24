@@ -307,8 +307,8 @@ function Pairing({ lang, client, onPaired }: { lang: Lang; client: KioskClient; 
       <h2 id="ks-pair-title" className="ks-lead">{t(lang, 'kioPairTitle')}</h2>
       <p className="muted">{t(lang, 'kioPairLead')}</p>
       <TextField label={t(lang, 'kioCode')} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} required autoFocus data-testid="kiosk-code" />
-      {err && <Alert tone="danger">{err}</Alert>}
       <Button type="submit" variant="primary" size="lg" loading={busy} disabled={busy || code.trim().length < 6} data-testid="kiosk-pair">{t(lang, 'kioPair')}</Button>
+      {err && <Alert tone="danger">{err}</Alert>}
     </form>
   );
 }

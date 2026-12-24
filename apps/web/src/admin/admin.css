@@ -315,6 +315,15 @@
 .adm .users-bar > form { display: flex; flex-wrap: nowrap; gap: var(--space-2); flex: 1 1 18rem; min-width: 0; }
 .adm .users-bar > form input { flex: 1 1 auto; min-width: 0; }
 .adm .users-bar > .dx-field { flex: 1 1 8rem; min-width: 8rem; max-width: 12rem; }
+@media (max-width: 959px) {
+  .adm .users-bar { gap: var(--space-2); }
+  .adm .users-bar > form { flex-basis: 100%; }
+  .adm .users-bar > .dx-field { flex: 1 1 5rem; min-width: 0; max-width: none; }
+}
+@media (max-width: 639px) {
+  .adm .audit-presets { gap: var(--space-1); }
+  .adm :is(.audit-presets, .ov-actions__row) > .dx-btn { flex: 1 1 auto; --btn-px: var(--space-2); }
+}
 .adm .users-bar > .dx-btn { align-self: flex-end; }
 .adm .edit-mail { margin: calc(-1 * var(--space-2)) 0 0; overflow-wrap: anywhere; }
 .adm .edit-nothing { margin: 0; font-size: var(--text-sm); }

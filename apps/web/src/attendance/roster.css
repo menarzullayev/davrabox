@@ -24,9 +24,15 @@
 
   /* The state of the month stands level with the fields beside it. */
   .dx-actions > .dx-badge { align-self: end; margin-block-end: var(--space-2); }
+  /* Narrow screens: the pickers above a grid fill their line and share it with the button. */
+  @media (max-width: 959px) {
+    .hr-page .dx-actions:has(> .dx-field) { gap: var(--space-3) var(--space-2); }
+    .hr-page .dx-actions:has(> .dx-field) > :is(.dx-field, .dx-btn) { flex: 1 1 calc(50% - var(--space-2)); max-inline-size: calc(50% - var(--space-1)); min-inline-size: 0; }
+  }
 
   .ro-pair { display: grid; gap: var(--space-4); }
-  .ro-pair .board-form > .dx-field { flex: 1 1 7.5rem; min-inline-size: 0; }
+  .ro-pair .board-form > .dx-field { flex: 1 1 5.5rem; min-inline-size: 0; }
+  .ro-pair .board-form > .dx-field:last-of-type { flex-basis: 10rem; }
   @media (min-width: 1280px) { .ro-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .ro-days { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
   /* The dialog of a shift type, a pattern or a holiday: the name on its own line, the rest in pairs. */

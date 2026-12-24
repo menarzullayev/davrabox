@@ -57,8 +57,19 @@
   gap: var(--space-4);
   width: min(100%, 40rem);
 }
-.ks-pair .dx-field {
-  width: 100%;
+.ks-pair {
+  flex-flow: row wrap;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ks-pair > * {
+  flex: 1 1 100%;
+}
+.ks-pair > .dx-field {
+  flex: 1 1 10rem;
+}
+.ks-pair > .dx-btn {
+  flex: none;
 }
 .ks-video {
   width: min(100%, 48rem);

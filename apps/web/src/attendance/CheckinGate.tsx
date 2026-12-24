@@ -188,7 +188,7 @@ function CheckinGate({ me, client, lang, layout, deps, perms, onReload, onClose 
         </Alert>
       )}
       <CheckinLive flow={flow} lang={lang} />
-      <ActionBar align="start" stack={screen ? 'phone' : 'wrap'}>
+      <ActionBar align="start">
         {step === 'explain' ? (
           <Button variant="primary" size="lg" fullWidth={screen} loading={busy} disabled={busy} data-testid="chk-gate-allow" onClick={() => void allowAndStart()}>
             {t(lang, 'chkPermGo')}

@@ -61,12 +61,14 @@ export function AccountBlockedScreen({ lang, onLang, theme, onTheme, reason, bus
                     </Button>
                   ))
                 : null}
-              <Button variant={onOrg && others.length ? 'secondary' : 'primary'} size="lg" fullWidth onClick={onRetry} loading={busy} data-testid="ac-retry">
-                {t(lang, 'obSetupRetry')}
-              </Button>
-              <Button variant="ghost" size="md" fullWidth onClick={onSignOut} data-testid="ac-signout">
-                {t(lang, 'obSetupOther')}
-              </Button>
+              <div className="si__pair">
+                <Button variant={onOrg && others.length ? 'secondary' : 'primary'} size="lg" fullWidth onClick={onRetry} loading={busy} data-testid="ac-retry">
+                  {t(lang, 'obSetupRetry')}
+                </Button>
+                <Button variant="ghost" size="md" fullWidth onClick={onSignOut} data-testid="ac-signout">
+                  {t(lang, 'obSetupOther')}
+                </Button>
+              </div>
             </div>
           </section>
         </div>
