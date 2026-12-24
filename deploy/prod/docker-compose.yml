@@ -272,7 +272,7 @@ services:
 
   minio:
     <<: [*restart, *logging]
-    image: cgr.dev/chainguard/minio:latest-dev@sha256:5735e8125c4af7dd310dc5780508bfb850f0b68783a1a56089b5c64316a8f603
+    image: cgr.dev/chainguard/minio:latest-dev@sha256:74cc9f66a90356f1313dfdaca8460bf03431d05a7e4fb1d0c1f1c1515758cc8a
     command: ["server", "/data", "--address", ":9000"]
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY}
