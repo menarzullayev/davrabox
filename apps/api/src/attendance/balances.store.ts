@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { ATTENDANCE_TIME_ZONE, localTime } from './schedule.js';
 import { accrualsDue, countLeaveDays, expiriesDue, leaveDayOf, round2, type AccrualMode, type BalanceRule, type LeaveUnit } from './balances.js';
+import { HIRED_ON } from './hired-on.js';
 import { loadPlans } from './shifts.store.js';
 
 type Row = Record<string, any>;
@@ -20,9 +21,9 @@ const toType = (r: Row): TrackedType => ({
   fromYear: r.balance_from_year ?? 2000,
 });
 
-/** The absence types that keep a balance (RLS limits them to the organization). */
+/** The absence types that keep a balance (RLS limits them to the organization); an archived one only when it is asked for by id. */
 export async function trackedTypes(c: PoolClient, ids?: string[]): Promise<TrackedType[]> {
-  const r = await c.query('SELECT id, name, quota_days, unit, accrual, carry_over_cap, balance_from_year FROM attendance_absence_types WHERE tracks_balance AND ($1::uuid[] IS NULL OR id = ANY($1::uuid[])) ORDER BY lower(name)', [ids ?? null]);
+  const r = await c.query('SELECT id, name, quota_days, unit, accrual, carry_over_cap, balance_from_year FROM attendance_absence_types WHERE tracks_balance AND (CASE WHEN $1::uuid[] IS NULL THEN NOT archived ELSE id = ANY($1::uuid[]) END) ORDER BY lower(name)', [ids ?? null]);
   return r.rows.map(toType);
 }
 
@@ -35,7 +36,7 @@ export async function syncBalances(c: PoolClient, employeeIds: string[], today: 
   if (!employeeIds.length) return;
   const types = await trackedTypes(c);
   if (!types.length) return;
-  const emps = (await c.query(`SELECT id, COALESCE(hired_on, (created_at AT TIME ZONE '${ATTENDANCE_TIME_ZONE}')::date)::text AS start FROM attendance_employees WHERE id = ANY($1::uuid[])`, [employeeIds])).rows as Row[];
+  const emps = (await c.query(`SELECT e.id, COALESCE(${HIRED_ON}, (e.created_at AT TIME ZONE '${ATTENDANCE_TIME_ZONE}')::date)::text AS start FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = ANY($1::uuid[])`, [employeeIds])).rows as Row[];
   const led = (await c.query('SELECT employee_id, absence_type_id, kind, year, period, days FROM attendance_balance_entries WHERE employee_id = ANY($1::uuid[])', [employeeIds])).rows as Row[];
   const rows: Array<[string, string, string, number, number, string]> = []; // employee, type, kind, days, year, period
   for (const e of emps) {
@@ -45,7 +46,7 @@ export async function syncBalances(c: PoolClient, employeeIds: string[], today: 
       const net = new Map<number, number>();
       const add = (y: number, d: number) => net.set(y, round2((net.get(y) ?? 0) + d));
       for (const x of mine) add(x.year, Number(x.days));
-      for (const a of accrualsDue(t, e.start, today)) {
+      for (const a of accrualsDue(t, e.start, today, mine.filter((x) => x.kind === 'accrual').map((x) => ({ year: x.year as number, period: x.period as string, days: Number(x.days) })))) {
         if (have.has(`accrual|${a.period}`)) continue;
         rows.push([e.id, t.id, 'accrual', a.days, a.year, a.period]);
         add(a.year, a.days);
@@ -122,12 +123,26 @@ export async function deductForApproval(c: PoolClient, actorId: string, r: { id:
   if (!r.absenceTypeId) return null;
   const t = (await trackedTypes(c, [r.absenceTypeId]))[0];
   if (!t) return null;
+  const year = Number(localTime(r.fromAt).date.slice(0, 4));
   const days = (await requestDays(c, [{ employeeId: r.employeeId, unit: t.unit, fromAt: r.fromAt, toAt: r.toAt }]))[0]!;
   await c.query(
     `INSERT INTO attendance_balance_entries (org_id, employee_id, absence_type_id, kind, days, year, request_id, created_by)
      VALUES (${ORG}, $1, $2, 'deduction', $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
-    [r.employeeId, t.id, -days, Number(localTime(r.fromAt).date.slice(0, 4)), r.id, actorId],
+    [r.employeeId, t.id, -days, year, r.id, actorId],
   );
+  // Leave of a closed year, approved after its unused days expired: those days would leave the balance twice. They come back here.
+  const closed = (await c.query(
+    `SELECT coalesce(-sum(days) FILTER (WHERE kind = 'expiry'), 0) AS expired, coalesce(sum(days) FILTER (WHERE kind = 'adjustment' AND created_by IS NULL), 0) AS returned
+       FROM attendance_balance_entries WHERE employee_id = $1 AND absence_type_id = $2 AND year = $3`,
+    [r.employeeId, t.id, year],
+  )).rows[0] as Row;
+  const back = round2(Math.min(days, Number(closed.expired) - Number(closed.returned)));
+  if (back > 0) {
+    await c.query(
+      `INSERT INTO attendance_balance_entries (org_id, employee_id, absence_type_id, kind, days, year, note) VALUES (${ORG}, $1, $2, 'adjustment', $3, $4, $5)`,
+      [r.employeeId, t.id, back, year, String(year)],
+    );
+  }
   return days;
 }
 

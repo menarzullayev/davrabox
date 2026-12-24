@@ -61,6 +61,8 @@ export const attUz = {
   attEdit: 'Tahrirlash',
   attDelete: 'O‘chirish',
   attDeleteTitle: 'O‘chirishni tasdiqlang',
+  attAbsenceDeleteAsk: '«{name}» ro‘yxatlardan olib tashlansinmi? Eski so‘rovlar va qoldiq tarixi saqlanib qoladi.',
+  attZoneHasKiosk: 'Bu hududda ishlayotgan kiosk bor. Avval «Kiosklar» bo‘limida uning ruxsatini bekor qiling.',
   attDeleteAsk: '«{name}» o‘chirilsinmi? Buni qaytarib bo‘lmaydi.',
   attPhotoOf: '{name}: yuz rasmi',
   attManagerAsk: '{name} «{dept}» bo‘limi rahbarligidan olinsinmi? Hisobi o‘zgarmaydi.',

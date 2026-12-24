@@ -30,6 +30,8 @@ export interface SelectProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   value?: string;
   defaultValue?: string;
   onChange?: (e: SelectChangeEvent) => void;
+  /** Name of a search field above the list, for long lists of people: shown from SEARCH_FROM options on. */
+  search?: string;
   /** `<option value="x">Label</option>` children, as with a native select. */
   children?: ReactNode;
 }
@@ -75,6 +77,9 @@ export function typeAheadIndex(options: ReadonlyArray<{ text: string; disabled: 
   return -1;
 }
 
+/** A shorter list is quicker to read than to search. */
+export const SEARCH_FROM = 9;
+
 const NARROW = '(max-width: 640px)';
 const useNarrow = (): boolean => {
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW).matches);
@@ -98,7 +103,7 @@ function describedBy(...ids: Array<string | false | undefined>): string | undefi
  * `<Select label value onChange>` with `<option>` children and `e.target.value`. On a narrow screen the list opens as a
  * bottom sheet with large rows; elsewhere it opens under the field. Keyboard: arrows, Home/End, type-ahead, Enter/Space, Esc.
  */
-export function Select({ label, hint, error, optionalText, className, id, required, name, value, defaultValue, onChange, children, disabled, onKeyDown, ...rest }: SelectProps) {
+export function Select({ label, hint, error, optionalText, className, id, required, name, value, defaultValue, onChange, search, children, disabled, onKeyDown, ...rest }: SelectProps) {
   const auto = useId();
   const fid = id ?? auto;
   const labelId = `${fid}-label`;
@@ -106,7 +111,13 @@ export function Select({ label, hint, error, optionalText, className, id, requir
   const listId = `${fid}-list`;
   const hintId = `${fid}-hint`;
   const errId = `${fid}-err`;
-  const options = useMemo(() => readOptions(children), [children]);
+  const [query, setQuery] = useState('');
+  const all = useMemo(() => readOptions(children), [children]);
+  const searching = !!search && all.length >= SEARCH_FROM;
+  const q = searching ? query.trim().toLowerCase() : '';
+  const hidden = (o: SelectOption) => q !== '' && !o.text.toLowerCase().includes(q);
+  // A filtered-out option stays in place, so the indexes do not move, but it can be neither reached nor chosen.
+  const options = q ? all.map((o) => (hidden(o) ? { ...o, disabled: true } : o)) : all;
   const [inner, setInner] = useState(defaultValue ?? options[0]?.value ?? '');
   const current = value ?? inner;
   const selected = options.findIndex((o) => o.value === current);
@@ -115,13 +126,15 @@ export function Select({ label, hint, error, optionalText, className, id, requir
   const narrow = useNarrow();
   const trigger = useRef<HTMLButtonElement | null>(null);
   const list = useRef<HTMLUListElement | null>(null);
+  const field = useRef<HTMLInputElement | null>(null);
   const typed = useRef({ text: '', at: 0 });
   useEscapeLayer(open && narrow);
   useBackLayer(open && narrow, () => close());
 
   const openList = () => {
     if (disabled) return;
-    setActive(selected >= 0 && !options[selected]!.disabled ? selected : stepOption(options, -1, 1));
+    setQuery('');
+    setActive(selected >= 0 && !all[selected]!.disabled ? selected : stepOption(all, -1, 1));
     setOpen(true);
   };
   const close = useCallback((refocus = true) => {
@@ -140,8 +153,9 @@ export function Select({ label, hint, error, optionalText, className, id, requir
     if (!open) return;
     // The panel stays hidden until it is placed; focusing it then is ignored, so wait for the next frame
     // (otherwise arrows and Enter after a mouse click went to the trigger and did nothing).
-    list.current?.focus({ preventScroll: true });
-    const id = requestAnimationFrame(() => list.current?.focus({ preventScroll: true }));
+    const focus = () => (field.current ?? list.current)?.focus({ preventScroll: true });
+    focus();
+    const id = requestAnimationFrame(focus);
     return () => cancelAnimationFrame(id);
   }, [open]);
   useEffect(() => {
@@ -157,7 +171,9 @@ export function Select({ label, hint, error, optionalText, className, id, requir
       openList();
     }
   };
-  const onListKey = (e: KeyboardEvent<HTMLUListElement>) => {
+  const onListKey = (e: KeyboardEvent<HTMLElement>) => {
+    const typing = e.target === field.current;
+    if (typing && (e.key === ' ' || e.key === 'Home' || e.key === 'End')) return; // these belong to the text
     switch (e.key) {
       case 'ArrowDown': e.preventDefault(); setActive((a) => stepOption(options, a, 1)); return;
       case 'ArrowUp': e.preventDefault(); setActive((a) => stepOption(options, a, -1)); return;
@@ -170,7 +186,7 @@ export function Select({ label, hint, error, optionalText, className, id, requir
       case 'Tab': close(); return;
       default:
     }
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (!typing && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const now = Date.now();
       typed.current = { text: now - typed.current.at > 700 ? e.key : typed.current.text + e.key, at: now };
       const i = typeAheadIndex(options, typed.current.text, typed.current.text.length > 1 ? active : active + 1);
@@ -179,6 +195,29 @@ export function Select({ label, hint, error, optionalText, className, id, requir
   };
 
   const items = (
+    <>
+    {searching && (
+      <input
+        ref={field}
+        type="search"
+        role="combobox"
+        className="dx-input dx-listbox__search"
+        placeholder={search}
+        aria-label={search}
+        aria-expanded
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={options[active] && !options[active].disabled ? `${fid}-opt-${active}` : undefined}
+        autoComplete="off"
+        value={query}
+        onChange={(e) => {
+          const next = e.target.value.trim().toLowerCase();
+          setQuery(e.target.value);
+          setActive(Math.max(0, all.findIndex((o) => !o.disabled && o.text.toLowerCase().includes(next))));
+        }}
+        onKeyDown={onListKey}
+      />
+    )}
     <ul
       ref={list}
       id={listId}
@@ -190,7 +229,7 @@ export function Select({ label, hint, error, optionalText, className, id, requir
       aria-activedescendant={open ? `${fid}-opt-${active}` : undefined}
       onKeyDown={onListKey}
     >
-      {options.map((o, i) => (
+      {options.map((o, i) => hidden(o) ? null : (
         <li
           key={o.value}
           id={`${fid}-opt-${i}`}
@@ -209,6 +248,7 @@ export function Select({ label, hint, error, optionalText, className, id, requir
         </li>
       ))}
     </ul>
+    </>
   );
 
   const host = typeof document === 'undefined' ? null : (trigger.current?.closest('dialog[open]') ?? document.body);

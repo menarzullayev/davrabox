@@ -5,6 +5,7 @@ import { guardText } from './timesheet.service.js';
 export const OFF_TOKEN = 'OFF';
 export const MAX_ROSTER_FILE_BYTES = 256 * 1024; // a 500-row month template is ~60 KB; small cap bounds in-memory unzip
 export const MAX_ROSTER_ROWS = 500;
+const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
 const MAX_ERRORS = 100;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,6 +19,20 @@ export interface RosterFileRow {
   employeeId: string;
   /** Non-empty cells only: col is the 1-based column of the sheet, text the trimmed content. */
   cells: Array<{ col: number; date: string; text: string }>;
+}
+
+/** What the archive says it unpacks to (its central directory); Infinity when it cannot be read. */
+export function unpackedSize(zip: Buffer): number {
+  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
+  if (end < 0 || end + 22 > zip.length) return Infinity;
+  let total = 0;
+  let at = zip.readUInt32LE(end + 16);
+  for (let n = zip.readUInt16LE(end + 10); n > 0; n--) {
+    if (at + 46 > zip.length || zip.readUInt32LE(at) !== 0x02014b50) return Infinity;
+    total += zip.readUInt32LE(at + 24);
+    at += 46 + zip.readUInt16LE(at + 28) + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+  }
+  return total;
 }
 
 /** Template: row 1 = employee_id, name, then one ISO date per day; one row per employee. */
@@ -38,6 +53,7 @@ export async function buildRosterXlsx(dates: string[], rows: Array<{ id: string;
 export async function parseRosterXlsx(file: Buffer, dates: string[]): Promise<{ errors: RosterFileError[]; rows: RosterFileRow[] }> {
   const errors: RosterFileError[] = [];
   const rows: RosterFileRow[] = [];
+  if (unpackedSize(file) > MAX_UNPACKED_BYTES) return { errors: [{ row: 0, col: 0, code: 'bad_file' }], rows };
   const wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(file as unknown as ArrayBuffer);

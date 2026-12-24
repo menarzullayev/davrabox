@@ -278,6 +278,27 @@ describe('department managers tab', () => {
   });
 });
 
+describe('choosing a person in a large organisation', () => {
+  it('offers everybody, not only the first page, and finds them by any part of the name', async () => {
+    const person = (n: number) => ({ id: `u${n}`, email: `p${n}@t`, displayName: `Person ${n}`, disabled: false });
+    const listUsers = vi.fn(async ({ cursor }: { cursor?: string | null }) => (cursor ? { items: [{ ...person(200), displayName: 'Oldest Karimov' }], next: null } : { items: Array.from({ length: 100 }, (_, i) => person(i)), next: 'c1' }));
+    const attendance = { listManagers: vi.fn(async () => ({ items: [] })), addManager: vi.fn(async () => ({})) };
+    const client = { attendance, listDepartments: async () => [{ id: 'd1', name: 'Sales', userCount: 2 }], listUsers } as unknown as AdminClient;
+    render(
+      <AdminCtx.Provider value={{ client, lang: 'en', report: () => 'errGeneric', me: undefined } as never}>
+        <Attendance />
+      </AdminCtx.Provider>,
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Managers' }));
+    fireEvent.click(await screen.findByRole('combobox', { name: /^Manager/ }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Search' }), { target: { value: 'karim' } });
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Oldest Karimov']);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Enter' });
+    fireEvent.click(screen.getByTestId('att-manager-add'));
+    await waitFor(() => expect(attendance.addManager).toHaveBeenCalledWith('d1', 'u200'));
+  });
+});
+
 describe('working hours of the organisation', () => {
   const day = (start: string, end: string) => ({ start, end });
   const office = { id: 's1', name: 'Office', weekly: { 1: day('08:00', '17:00'), 2: day('08:00', '17:00'), 3: day('08:00', '17:00'), 4: day('08:00', '17:00'), 5: day('08:00', '17:00'), 6: day('09:00', '13:00') }, lunchStart: null, lunchEnd: null, graceMinutes: 10 };

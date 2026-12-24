@@ -133,10 +133,15 @@ export function resolveDayPlan(date: string, i: PlanInput, tz: string = ATTENDAN
   return { date, source: 'weekly', off: false, shiftTypeId: null, shiftName: null, start: new Date(start), end: new Date(end), plannedMinutes: Math.max(0, (end - start) / MIN - lunchMin), isNight: false, holidayKind: i.holiday, holidayWork: false, graceMinutes: w.graceMinutes, lunch, breakMinutes: 0 };
 }
 
+/** Full minutes after start + grace; 0 = on time. Seconds never count, so the answer at the door and the timesheet agree. */
+export function lateMinutesOf(at: Date, plan: Pick<DayPlan, 'start' | 'graceMinutes'>): number {
+  return plan.start ? Math.max(0, Math.floor((at.getTime() - plan.start.getTime()) / MIN) - plan.graceMinutes) : 0;
+}
+
 /** An arrival is late after start + grace. Off or missing plan = unscheduled. */
 export function statusForPlan(at: Date, plan: DayPlan | null): EventStatus {
   if (!plan || plan.off || !plan.start || !plan.end) return 'unscheduled';
-  return at.getTime() > plan.start.getTime() + plan.graceMinutes * MIN ? 'late' : 'on_time';
+  return lateMinutesOf(at, plan) > 0 ? 'late' : 'on_time';
 }
 
 /** Of the given plans (yesterday's night shift, today's), the working one nearest to the instant; null when none works. */
@@ -213,7 +218,7 @@ export function planDayStatus(events: DayEvent[], ctx: PlanCtx, tz: string = ATT
   const res = (state: DayState, lateMinutes = 0) => ({ state, firstIn, lateMinutes, plan });
   if (!firstIn) return res(!plan.off ? 'absent' : plan.source === 'none' ? 'unscheduled' : 'day_off');
   if (plan.off || !plan.start || !plan.end) return res('present'); // came on a day without a plan: it still counts as a day at work
-  const lateMinutes = Math.max(0, Math.round((firstIn.getTime() - plan.start.getTime()) / MIN - plan.graceMinutes));
+  const lateMinutes = lateMinutesOf(firstIn, plan);
   return res(lateMinutes > 0 ? 'late' : 'present', lateMinutes);
 }
 

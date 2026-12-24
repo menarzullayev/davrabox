@@ -1,6 +1,6 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, Optional, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import type { Pool } from 'pg';
-import type { Identity } from './jwt.js';
+import { KeysUnavailableError, type Identity } from './jwt.js';
 import { withTenant } from '../db/tenant.js';
 import { platformOwners } from '../platform/owners.js';
 import { RateLimitService } from '../rate-limit/service.js';
@@ -24,11 +24,20 @@ const ENTRY_LOG_MS = 60 * 60_000;
 /**
  * Whether a refused token says anything about the caller. An expired one does not: its signature was good (jose checks that
  * first), access tokens live five minutes, and every laptop that wakes up sends one before it renews. Counted, a few colleagues
- * opening their laptops would shut out the whole office behind one address. Nor does our own failure to fetch the signing keys.
+ * opening their laptops would shut out the whole office behind one address.
  */
 function countsAsAttack(e: unknown): boolean {
-  const code = (e as { code?: unknown } | null)?.code;
-  return code !== 'ERR_JWT_EXPIRED' && code !== 'ERR_JWKS_TIMEOUT';
+  return (e as { code?: unknown } | null)?.code !== 'ERR_JWT_EXPIRED';
+}
+
+/**
+ * The answer to a token that did not verify. Without the signing keys nothing is known about it: 503, so the app tries again
+ * instead of signing the person out, and nobody is counted. Otherwise 401, and a bad token counts against the address.
+ */
+async function refuseToken(e: unknown, req: unknown, rate?: RateLimitService): Promise<never> {
+  if (e instanceof KeysUnavailableError) throw new ServiceUnavailableException('sign-in is not available right now, try again');
+  if (countsAsAttack(e)) await rate?.authFailures.recordFailure(rate.clientKey(req as never));
+  throw new UnauthorizedException();
 }
 
 @Injectable()
@@ -57,9 +66,7 @@ export class AuthGuard implements CanActivate {
     try {
       identity = await verify(header.slice(7));
     } catch (e) {
-      // A bad or forged token counts against the caller's address; RateLimitGuard refuses addresses over the limit.
-      if (countsAsAttack(e)) await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
-      throw new UnauthorizedException();
+      return refuseToken(e, req, this.rate);
     }
     // Multi-organisation (decision 89): X-Org names another organisation of the SAME account. The token only proves who the
     // person is; membership, the user row and the role then come from the database. Without the header, or with the token's own
@@ -84,8 +91,7 @@ export class AuthGuard implements CanActivate {
       try {
         identity = await this.verify(header.slice(7));
       } catch (e) {
-        if (countsAsAttack(e)) await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
-        throw new UnauthorizedException();
+        return refuseToken(e, req, this.rate);
       }
     }
     let row: { org_id: string; user_id: string; role: 'org_admin' | 'member'; disabled: boolean } | undefined;
@@ -121,8 +127,7 @@ export class AuthGuard implements CanActivate {
     try {
       identity = await (this.verifyIdentity ?? this.verify)(token);
     } catch (e) {
-      if (countsAsAttack(e)) await this.rate?.authFailures.recordFailure(this.rate.clientKey(req as never));
-      throw new UnauthorizedException();
+      return refuseToken(e, req, this.rate);
     }
     if (!platformOwners(process.env).has(identity.sub)) throw new ForbiddenException('platform administrator only');
     if (!MANAGED_PATH.test(req.originalUrl ?? req.url ?? '')) throw new ForbiddenException('not available while managing an organization');
@@ -159,8 +164,7 @@ export class IdentityGuard implements CanActivate {
     try {
       req.user = await (this.verifyIdentity ?? this.verify)(header.slice(7));
     } catch (e) {
-      if (countsAsAttack(e)) await this.rate?.authFailures.recordFailure(this.rate.clientKey(req));
-      throw new UnauthorizedException();
+      return refuseToken(e, req, this.rate);
     }
     return true;
   }

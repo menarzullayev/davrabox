@@ -4,6 +4,7 @@ import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { localDayRange, localTime } from './schedule.js';
 import { round2 } from './balances.js';
+import { HIRED_ON } from './hired-on.js';
 import { requestDays, summaries, syncBalances, trackedTypes, type BalanceSummary, type TrackedType } from './balances.store.js';
 
 type Row = Record<string, any>;
@@ -59,7 +60,7 @@ export class BalancesService {
       if (!s.employee) throw refuse(403, 'not_an_employee');
       const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
       if (!(span >= 0 && span <= 92)) throw refuse(400, 'bad_dates');
-      if (!(await c.query('SELECT 1 FROM attendance_absence_types WHERE id = $1', [absenceTypeId])).rowCount) throw new AttendanceError(404, 'absence type not found');
+      if (!(await c.query('SELECT 1 FROM attendance_absence_types WHERE id = $1 AND NOT archived', [absenceTypeId])).rowCount) throw new AttendanceError(404, 'absence type not found');
       const t = (await trackedTypes(c, [absenceTypeId]))[0];
       if (!t) return { tracked: false as const };
       const today = this.today();
@@ -78,7 +79,7 @@ export class BalancesService {
       if (!s.admin && !s.managed.length) throw refuse(403, 'not_a_manager');
       if (departmentId && !s.admin && !s.managed.includes(departmentId)) throw refuse(403, 'forbidden_department');
       const emps = (await c.query(
-        `SELECT e.id, e.department_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.hired_on::text AS hired_on
+        `SELECT e.id, e.department_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, (${HIRED_ON})::text AS hired_on
            FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id
           WHERE e.active AND ($1::boolean OR e.department_id = ANY($2::uuid[])) AND ($3::uuid IS NULL OR e.department_id = $3)
           ORDER BY lower(COALESCE(NULLIF(u.display_name, ''), e.display_name)), e.id`,
@@ -140,7 +141,10 @@ export class BalancesService {
   /** The hiring date that starts an employee's accrual (null = the day the employee was added). Affects periods not accrued yet. */
   setHiredOn(a: AuthedUser, employeeId: string, hiredOn: string | null) {
     return withTenant(this.pool, a.orgId, async (c) => {
-      if (!(await c.query('UPDATE attendance_employees SET hired_on = $2 WHERE id = $1', [employeeId, hiredOn])).rowCount) throw new AttendanceError(404, 'employee not found');
+      const e = (await c.query('SELECT user_id FROM attendance_employees WHERE id = $1', [employeeId])).rows[0] as Row | undefined;
+      if (!e) throw new AttendanceError(404, 'employee not found');
+      if (e.user_id) await c.query('UPDATE users SET hired_on = $2 WHERE id = $1', [e.user_id, hiredOn]);
+      else await c.query('UPDATE attendance_employees SET hired_on = $2 WHERE id = $1', [employeeId, hiredOn]);
       await this.audit(c, a, 'attendance.balance.start_date', `${employeeId}:${hiredOn ?? 'none'}`);
       return { employeeId, hiredOn };
     });

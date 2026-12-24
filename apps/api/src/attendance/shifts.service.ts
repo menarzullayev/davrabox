@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
+import { localTime } from './schedule.js';
 import { addDays, type DayPlan } from './shifts.js';
 import { buildRosterXlsx, capErrors, OFF_TOKEN, parseRosterXlsx, type RosterFileError } from './roster-xlsx.js';
 import { ensureHolidays, getShiftSettings, loadPlans, toShiftDef, type ShiftSettings } from './shifts.store.js';
@@ -43,7 +44,10 @@ const monthSpan = (month: string): { first: string; last: string } => {
  * managers of the employee's department. Changes to a published month apply at once and are logged in attendance_roster_changes.
  */
 export class ShiftsService {
-  constructor(private readonly pool: Pool) {}
+  private readonly now: () => Date;
+  constructor(private readonly pool: Pool, deps: { now?: () => Date } = {}) {
+    this.now = deps.now ?? (() => new Date());
+  }
 
   private audit(c: PoolClient, a: AuthedUser, action: string, target: string) {
     return c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [a.orgId, a.userId, action, target.slice(0, 500)]);
@@ -167,9 +171,11 @@ export class ShiftsService {
     this.id(id, 'shift type');
     return this.run(a, async (c) => {
       this.adminOnly(await this.scope(c, a));
+      const old = (await c.query('SELECT start_time, end_time, break_minutes FROM attendance_shift_types WHERE id = $1 FOR UPDATE', [id])).rows[0] as Row | undefined;
       const r = await c.query('UPDATE attendance_shift_types SET name=$2, start_time=$3, end_time=$4, break_minutes=$5, grace_minutes=$6 WHERE id = $1 RETURNING *', [id, i.name, i.start, i.end, i.breakMinutes, i.graceMinutes]);
       if (!r.rows[0]) throw notFound('shift type');
-      await this.logChange(c, a, null, 'shift_type', 'update', i.name, null, null, id);
+      // People are told about new hours from this month on, not about a new name or a month that is over.
+      if (old && (old.start_time !== i.start || old.end_time !== i.end || old.break_minutes !== i.breakMinutes)) await this.logChange(c, a, null, 'shift_type', 'update', i.name, localTime(this.now()).date, null, id);
       await this.audit(c, a, 'attendance.shift_type.update', `${id}:${i.name}`);
       return toShiftDef(r.rows[0]);
     });
@@ -232,9 +238,10 @@ export class ShiftsService {
     this.id(id, 'pattern');
     return this.run(a, async (c) => {
       this.adminOnly(await this.scope(c, a));
+      const old = (await this.patternView(c, 'WHERE p.id = $1', [id]))[0]?.days;
       if (!(await c.query('UPDATE attendance_shift_patterns SET name = $2, cycle_days = $3 WHERE id = $1', [id, i.name, i.days.length])).rowCount) throw notFound('pattern');
       await this.writeDays(c, a, id, i.days);
-      await this.logChange(c, a, null, 'pattern', 'update', i.name, null, null, id);
+      if (JSON.stringify(old) !== JSON.stringify(i.days)) await this.logChange(c, a, null, 'pattern', 'update', i.name, localTime(this.now()).date, null, id);
       await this.audit(c, a, 'attendance.shift_pattern.update', `${id}:${i.name}:${i.days.length}`);
       return { id, name: i.name, days: i.days };
     });
@@ -416,35 +423,38 @@ export class ShiftsService {
 
   /** Employees x days of a month with the resolved plan, drafts included (the manager's grid). */
   roster(a: AuthedUser, month: string, departmentId?: string) {
-    return this.run(a, async (c) => {
-      const s = await this.scope(c, a);
-      this.staff(s);
-      if (departmentId && !this.canManage(s, departmentId)) throw refuse(403, 'not_your_department');
-      const { first, last } = monthSpan(month);
-      const emps = (await c.query(
-        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id
-           FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id
-          WHERE e.active AND ($1::boolean OR e.department_id = ANY($2::uuid[])) AND ($3::uuid IS NULL OR e.department_id = $3)
-          ORDER BY lower(COALESCE(NULLIF(u.display_name, ''), e.display_name)), e.id`,
-        [s.admin, s.managed, departmentId ?? null],
-      )).rows;
-      const book = await loadPlans(c, emps.map((e: Row) => ({ id: e.id, scheduleId: e.schedule_id, departmentId: e.department_id })), first, last, { includeDrafts: true });
-      const pubs = (await c.query('SELECT department_id, published_at FROM attendance_roster_months WHERE month = $1', [month])).rows;
-      const pubAt = (d: string | null) => pubs.find((p: Row) => (p.department_id ?? null) === d)?.published_at as Date | undefined;
-      const dates: string[] = [];
-      for (let d = first; d <= last; d = addDays(d, 1)) dates.push(d);
-      const holidays = (await c.query('SELECT day::text AS day, name, kind FROM attendance_holidays WHERE day BETWEEN $1 AND $2 ORDER BY day', [first, last])).rows;
-      const depts = (await c.query('SELECT id, name FROM departments WHERE $1::boolean OR id = ANY($2::uuid[]) ORDER BY lower(name)', [s.admin, s.managed])).rows;
-      return {
-        month,
-        departments: depts.map((d: Row) => ({ id: d.id as string, name: d.name as string })),
-        // true when every listed employee's department group is published; publications lists the groups (departmentId null = no department)
-        published: emps.length > 0 && emps.every((e: Row) => pubAt(e.department_id ?? null)),
-        publications: pubs.map((p: Row) => ({ departmentId: (p.department_id ?? null) as string | null, publishedAt: (p.published_at as Date).toISOString() })),
-        holidays: holidays.map((h: Row) => ({ day: h.day as string, name: h.name as string, kind: h.kind as string })),
-        employees: emps.map((e: Row) => ({ id: e.id as string, name: e.name as string, departmentId: e.department_id as string | null, published: Boolean(pubAt(e.department_id ?? null)), days: dates.map((d) => planView(book.plan(e.id, d))) })),
-      };
-    });
+    return this.run(a, (c) => this.rosterIn(c, a, month, departmentId));
+  }
+
+  /** On the caller's connection: the export runs it inside its own transaction instead of waiting for a second one. */
+  private async rosterIn(c: PoolClient, a: AuthedUser, month: string, departmentId?: string) {
+    const s = await this.scope(c, a);
+    this.staff(s);
+    if (departmentId && !this.canManage(s, departmentId)) throw refuse(403, 'not_your_department');
+    const { first, last } = monthSpan(month);
+    const emps = (await c.query(
+      `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id
+         FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id
+        WHERE e.active AND ($1::boolean OR e.department_id = ANY($2::uuid[])) AND ($3::uuid IS NULL OR e.department_id = $3)
+        ORDER BY lower(COALESCE(NULLIF(u.display_name, ''), e.display_name)), e.id`,
+      [s.admin, s.managed, departmentId ?? null],
+    )).rows;
+    const book = await loadPlans(c, emps.map((e: Row) => ({ id: e.id, scheduleId: e.schedule_id, departmentId: e.department_id })), first, last, { includeDrafts: true });
+    const pubs = (await c.query('SELECT department_id, published_at FROM attendance_roster_months WHERE month = $1', [month])).rows;
+    const pubAt = (d: string | null) => pubs.find((p: Row) => (p.department_id ?? null) === d)?.published_at as Date | undefined;
+    const dates: string[] = [];
+    for (let d = first; d <= last; d = addDays(d, 1)) dates.push(d);
+    const holidays = (await c.query('SELECT day::text AS day, name, kind FROM attendance_holidays WHERE day BETWEEN $1 AND $2 ORDER BY day', [first, last])).rows;
+    const depts = (await c.query('SELECT id, name FROM departments WHERE $1::boolean OR id = ANY($2::uuid[]) ORDER BY lower(name)', [s.admin, s.managed])).rows;
+    return {
+      month,
+      departments: depts.map((d: Row) => ({ id: d.id as string, name: d.name as string })),
+      // true when every listed employee's department group is published; publications lists the groups (departmentId null = no department)
+      published: emps.length > 0 && emps.every((e: Row) => pubAt(e.department_id ?? null)),
+      publications: pubs.map((p: Row) => ({ departmentId: (p.department_id ?? null) as string | null, publishedAt: (p.published_at as Date).toISOString() })),
+      holidays: holidays.map((h: Row) => ({ day: h.day as string, name: h.name as string, kind: h.kind as string })),
+      employees: emps.map((e: Row) => ({ id: e.id as string, name: e.name as string, departmentId: e.department_id as string | null, published: Boolean(pubAt(e.department_id ?? null)), days: dates.map((d) => planView(book.plan(e.id, d))) })),
+    };
   }
 
   /** Publication state of a month for a department (departmentId absent = no-department group, "all" = every group; both admin-only). */
@@ -525,7 +535,7 @@ export class ShiftsService {
       const { first, last } = monthSpan(month);
       const dates: string[] = [];
       for (let d = first; d <= last; d = addDays(d, 1)) dates.push(d);
-      const grid = await this.roster(a, month, departmentId);
+      const grid = await this.rosterIn(c, a, month, departmentId);
       await this.audit(c, a, 'attendance.roster.export', `${month}:${departmentId ?? 'all'}:${grid.employees.length}`);
       return buildRosterXlsx(dates, grid.employees.map((e) => ({ id: e.id, name: e.name, cells: e.days.map((p) => (p.off ? OFF_TOKEN : p.shiftName ?? '')) })));
     });
@@ -583,8 +593,9 @@ export class ShiftsService {
           await this.logChange(c, a, emp, 'override', 'update', `import ${days.length} day(s)`, days[0]!, days[days.length - 1]!);
         }
       }
+      const isPublished = ((await c.query('SELECT 1 FROM attendance_roster_months WHERE month = $1 AND department_id = $2', [month, departmentId])).rowCount ?? 0) > 0;
       await this.audit(c, a, 'attendance.roster.import', `${month}:${departmentId}:${todo.length}`);
-      return { applied: true as const, changed: todo.length, unchanged: want.length - todo.length };
+      return { applied: true as const, published: isPublished, changed: todo.length, unchanged: want.length - todo.length };
     });
   }
 }

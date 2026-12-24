@@ -11,6 +11,7 @@ export const kioUz = {
   kioPairRate: 'Juda ko‘p urinish. Bir daqiqadan so‘ng qayta urining.',
   kioRevoked: 'Bu kioskning ruxsati bekor qilingan. Qayta ulash uchun administratordan yangi kod oling.',
   kioOffline: 'Server bilan aloqa yo‘q. Aloqa tiklanganda qayta urinib ko‘ring.',
+  kioSuspended: 'Tashkilot faoliyati to‘xtatilgan. Administratorga murojaat qiling.',
   kioRetry: 'Qayta urinish',
   kioZone: 'Hudud',
   kioChoose: 'Ishga keldingizmi? Belgilang',

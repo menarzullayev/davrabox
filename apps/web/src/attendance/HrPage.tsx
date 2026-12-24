@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { t, type Lang } from '../i18n';
+import { t, type Key, type Lang } from '../i18n';
 import { dateText } from '../profile/display';
 import { hrPath, parseAppRoute } from '../routes';
 import { useShellSlot } from '../shell/AppShell';
@@ -21,6 +21,8 @@ import { MyRoster, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 const HrAdmin = lazy(() => import('../admin/HrAdmin').then((m) => ({ default: m.HrAdmin })));
 const SetupGuide = lazy(() => import('./SetupGuide').then((m) => ({ default: m.SetupGuide })));
 
+const NOTICE: Record<Notice['kind'], Key> = { roster_change: 'hrNoticeRoster', swap: 'hrNoticeSwap', swap_request: 'hrNoticeSwapAsked', swap_refused: 'hrNoticeSwapRefused' };
+
 /** Roster and swap notices: shown until the person dismisses them. */
 function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
   const [items, setItems] = useState<Notice[]>([]);
@@ -39,7 +41,7 @@ function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
             void client.readNotice(n.id).catch(() => undefined);
           }}
         >
-          {t(lang, n.kind === 'swap' ? 'hrNoticeSwap' : 'hrNoticeRoster').replace('{day}', /^\d{4}-\d{2}-\d{2}$/u.test(n.day) ? dateText(new Date(`${n.day}T12:00:00Z`), lang) : n.day)}
+          {t(lang, NOTICE[n.kind]).replace('{day}', /^\d{4}-\d{2}-\d{2}$/u.test(n.day) ? dateText(new Date(`${n.day}T12:00:00Z`), lang) : n.day)}
         </Alert>
       ))}
     </>

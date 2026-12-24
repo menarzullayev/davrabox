@@ -12,6 +12,7 @@ export const kioEn: Record<keyof typeof kioUz, string> = {
   kioPairRate: 'Too many attempts. Try again in a minute.',
   kioRevoked: 'This kiosk has been revoked. Get a new code from the administrator to pair it again.',
   kioOffline: 'No connection to the server. Try again when it is back.',
+  kioSuspended: 'The organisation is suspended. Contact the administrator.',
   kioRetry: 'Try again',
   kioZone: 'Zone',
   kioChoose: 'Have you arrived at work?',

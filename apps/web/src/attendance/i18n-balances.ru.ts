@@ -44,5 +44,6 @@ export const balRu: Record<keyof typeof balUz, string> = {
   balAdjustBad: 'Дни не должны быть 0, примечание обязательно.',
   balHiredOn: 'Дата приёма',
   balHiredOnSave: 'Сохранить дату',
+  balKindReturned: 'Возврат сгоревших дней',
   balType: 'Вид отпуска',
 };

@@ -62,6 +62,8 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attEdit: 'Edit',
   attDelete: 'Delete',
   attDeleteTitle: 'Confirm deletion',
+  attAbsenceDeleteAsk: 'Remove “{name}” from the lists? Past requests and the balance history are kept.',
+  attZoneHasKiosk: 'A kiosk works in this zone. Revoke it under Kiosks first.',
   attDeleteAsk: 'Delete “{name}”? This cannot be undone.',
   attPhotoOf: '{name}: face photo',
   attManagerAsk: 'Remove {name} as a manager of “{dept}”? Their account stays as it is.',

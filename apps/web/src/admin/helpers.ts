@@ -1,12 +1,24 @@
 import { ApiError } from '../api';
 import type { Key } from '../i18n';
-import type { AuditFilters, Page } from './client';
+import type { AdminClient, AdminUser, AuditFilters, Page } from './client';
 import { dateText } from '../ui/dates';
 import { canonicalPath, parseAppRoute } from '../routes';
 
 /** Replaces `{name}`-style placeholders; unknown placeholders stay untouched. */
 export function fmt(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
+}
+
+/** Everybody in the organisation, page after page (the API gives at most 100 at once): for the lists people are chosen from. */
+export async function everyUser(client: Pick<AdminClient, 'listUsers'>): Promise<AdminUser[]> {
+  const out: AdminUser[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: Page<AdminUser> = await client.listUsers({ limit: 100, cursor });
+    out.push(...page.items);
+    cursor = page.next;
+  } while (cursor);
+  return out.sort((a, b) => (a.displayName || a.email).localeCompare(b.displayName || b.email));
 }
 
 export interface ErrorContext {

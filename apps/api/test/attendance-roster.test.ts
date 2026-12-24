@@ -25,7 +25,7 @@ const sfx = Math.random().toString(36).slice(2, 8);
 const slugA = `ro-a-${sfx}`;
 const slugB = `ro-b-${sfx}`;
 const NOW = new Date('2026-09-10T10:00:00Z');
-const shifts = new ShiftsService(pool);
+const shifts = new ShiftsService(pool, { now: () => NOW });
 const swaps = new SwapsService(pool, { now: () => NOW });
 const hr = new HrService(pool);
 
@@ -141,12 +141,12 @@ describe('roster Excel template', () => {
   it('imports a good file as draft overrides, and importing an untouched export changes nothing', async () => {
     const { wb, ws } = await download(deptX);
     const fresh = await toBuf(wb);
-    expect((await upload(fresh, deptX)).body).toEqual({ applied: true, changed: 0, unchanged: expect.any(Number) });
+    expect((await upload(fresh, deptX)).body).toEqual({ applied: true, published: expect.any(Boolean), changed: 0, unchanged: expect.any(Number) });
     ws.getRow(rowOf(ws, x1)).getCell(8).value = 'night 20-8'; // 2026-09-06, case-insensitive
     ws.getRow(rowOf(ws, x2)).getCell(8).value = 'off';
     ws.getRow(rowOf(ws, x2)).getCell(9).value = 'Day 8-20';
     const r = await upload(await toBuf(wb), deptX);
-    expect(r.body).toEqual({ applied: true, changed: 2, unchanged: expect.any(Number) }); // 'off' on an already-off day is not a change
+    expect(r.body).toEqual({ applied: true, published: expect.any(Boolean), changed: 2, unchanged: expect.any(Number) }); // 'off' on an already-off day is not a change
     expect((await overrideOf(x1, '2026-09-06'))?.shift_type_id).toBe(nightType);
     expect((await overrideOf(x2, '2026-09-07'))?.shift_type_id).toBe(dayType);
     expect(await overrideOf(y1, '2026-09-06')).toBeUndefined();
@@ -360,6 +360,28 @@ describe('shift swaps', () => {
     await setDay(B2, '2026-09-22', null); // the manager changed the roster meanwhile
     expect((await S('POST', `/${id}/decision`, mgrX.token, { decision: 'approve' })).body.code).toBe('plan_mismatch');
     expect(await swapState(id)).toBe('pending_manager');
+  });
+
+  it('keeps the shifts they agreed on: other hours by the time of approval need a new question', async () => {
+    const { A, B } = await pair();
+    const id = (await ask(A, B)).body.id as string;
+    const seen = (await S('GET', '', B.actor.token)).body.items.find((x: any) => x.id === id);
+    expect(seen.requesterShift).toMatchObject({ name: 'Day 8-20', start: '2026-09-21T03:00:00.000Z' });
+    expect(seen.partnerShift).toMatchObject({ name: 'Night 20-8' });
+    await S('POST', `/${id}/partner`, B.actor.token, { decision: 'accept' });
+    await setDay(B, '2026-09-22', dayType); // still a shift, but another one
+    expect((await S('POST', `/${id}/decision`, mgrX.token, { decision: 'approve' })).body.code).toBe('plan_changed');
+    await setDay(B, '2026-09-22', nightType);
+    expect((await S('POST', `/${id}/decision`, mgrX.token, { decision: 'approve' })).body.state).toBe('approved');
+  });
+
+  it('the colleague is told about a request, and the requester about a refusal', async () => {
+    const { A, B } = await pair();
+    const kinds = async (e: Emp) => (await hr.notices(e.actor.user)).items.map((n) => `${n.kind} ${n.day}`);
+    const id = (await ask(A, B)).body.id as string;
+    expect(await kinds(B)).toContain('swap_request 2026-09-22');
+    await S('POST', `/${id}/partner`, B.actor.token, { decision: 'decline' });
+    expect(await kinds(A)).toContain('swap_refused 2026-09-21');
   });
 
   it('a swap expires once its first day has started, for every action', async () => {

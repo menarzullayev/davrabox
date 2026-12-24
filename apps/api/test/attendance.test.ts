@@ -277,6 +277,9 @@ describe('zones, schedules, absence types, settings', () => {
     expect(u.body).toMatchObject({ name: 'HQ', radiusM: 5000 });
     expect((await api('GET', '/zones', adminB.token)).body.items).toHaveLength(0);
     expect((await api('PUT', `/zones/${z.body.id}`, adminB.token, { name: 'x', lat: 1, lng: 1, radiusM: 100 })).status).toBe(404);
+    const kiosk = (await owner.query("INSERT INTO attendance_kiosks (org_id, name, zone_id, pairing_expires_at) VALUES ($1, 'Door', $2, now() + interval '1 hour') RETURNING id", [adminA.orgId, z.body.id])).rows[0].id;
+    expect((await api('DELETE', `/zones/${z.body.id}`, adminA.token)).body.code).toBe('zone_has_kiosk'); // it would take the kiosk with it
+    await owner.query('UPDATE attendance_kiosks SET revoked_at = now() WHERE id = $1', [kiosk]);
     expect((await api('DELETE', `/zones/${z.body.id}`, adminA.token)).status).toBe(200);
     expect((await actions(adminA.orgId)).map((a) => a.action)).toEqual(expect.arrayContaining(['attendance.zone.create', 'attendance.zone.update', 'attendance.zone.delete']));
   });

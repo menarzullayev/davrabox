@@ -63,7 +63,7 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
   const ids = emps.map((e) => e.id);
   const y0 = Number(lo.slice(0, 4));
   await ensureHolidays(c, Array.from({ length: Number(hi.slice(0, 4)) - y0 + 1 }, (_, k) => y0 + k));
-  const [st, pat, asg, ovr, hol, mon, sch, dsch, settings, org] = await Promise.all([
+  const [st, pat, asg, ovr, hol, mon, sch, dsch, settings, org, mov] = await Promise.all([
     c.query('SELECT * FROM attendance_shift_types'),
     c.query('SELECT p.id, p.cycle_days, d.day_index, d.shift_type_id FROM attendance_shift_patterns p LEFT JOIN attendance_shift_pattern_days d ON d.pattern_id = p.id'),
     c.query('SELECT employee_id, pattern_id, start_date::text AS start_date, end_date::text AS end_date FROM attendance_shift_assignments WHERE employee_id = ANY($1::uuid[]) AND start_date <= $3 AND (end_date IS NULL OR end_date >= $2) ORDER BY start_date', [ids, lo, hi]),
@@ -74,6 +74,7 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
     c.query('SELECT department_id, schedule_id FROM attendance_department_schedules'),
     getShiftSettings(c),
     c.query('SELECT default_schedule_id FROM attendance_settings'),
+    c.query('SELECT employee_id, department_id, until::text AS until FROM attendance_department_moves WHERE employee_id = ANY($1::uuid[]) AND until > $2 ORDER BY until, id', [ids, `${lo.slice(0, 7)}-01`]),
   ]);
   const types = new Map<string, ShiftTypeDef>(st.rows.map((r: Row) => [r.id as string, toShiftDef(r)]));
   const patterns = new Map<string, { cycle: number; days: Array<ShiftTypeDef | null> }>();
@@ -93,6 +94,13 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
   for (const r of ovr.rows as Row[]) overrides.set(`${r.employee_id}|${r.day}`, r.shift_type_id ? (types.get(r.shift_type_id) ?? null) : null);
   const empById = new Map(emps.map((e) => [e.id, e]));
   const published = (date: string, departmentId: string | null) => o.includeDrafts === true || months.has(`${date.slice(0, 7)}|${departmentId ?? ''}`);
+  const moves = new Map<string, Array<{ department: string; until: string }>>();
+  for (const r of mov.rows as Row[]) moves.set(r.employee_id, [...(moves.get(r.employee_id) ?? []), { department: r.department_id, until: r.until }]);
+  /** The department the employee was in on that date. */
+  const departmentOn = (e: PlanEmp | undefined, date: string): string | null => (e && moves.get(e.id)?.find((m) => date < m.until)?.department) ?? e?.departmentId ?? null;
+  // Whoever moves in the middle of a month keeps the shifts already published for them until that month ends.
+  const publishedFor = (e: PlanEmp | undefined, date: string): boolean =>
+    published(date, departmentOn(e, date)) || Boolean(e && moves.get(e.id)?.some((m) => m.until <= date && m.until.slice(0, 7) === date.slice(0, 7) && published(date, m.department)));
   const cache = new Map<string, DayPlan>();
 
   const plan = (employeeId: string, date: string): DayPlan => {
@@ -100,7 +108,7 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
     const hit = cache.get(key);
     if (hit) return hit;
     const e = empById.get(employeeId);
-    const pub = published(date, e?.departmentId ?? null);
+    const pub = publishedFor(e, date);
     let override: ShiftTypeDef | null | undefined;
     let pattern: ShiftTypeDef | null | undefined;
     if (pub && overrides.has(key)) override = overrides.get(key);
@@ -111,7 +119,8 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
     }
     const own = e?.scheduleId ? (defs.get(e.scheduleId) ?? null) : null;
     // The department's schedule, else the working hours the administrator set for the whole organisation.
-    const department = defs.get((e?.departmentId && deptSched.get(e.departmentId)) || orgDefault) ?? null;
+    const dept = departmentOn(e, date);
+    const department = defs.get((dept && deptSched.get(dept)) || orgDefault) ?? null;
     const r = resolveDayPlan(date, { override, pattern, weekly: { own, department }, holiday: holidays.get(date) ?? null });
     cache.set(key, r);
     return r;

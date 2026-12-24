@@ -61,8 +61,10 @@ export interface AccrualDue {
  * Accruals owed from the employee's start date until `today`, whole calendar months (the start month counts in full): the start year
  * is pro-rated by (13 - start month) / 12. Monthly credits quota/12 at the start of each month, rounded so that the year adds up to
  * exactly the (pro-rated) quota; upfront credits the whole (pro-rated) quota for a year on 1 January, or on the first day.
+ * `given` = the accruals already written. When the way of crediting changed, a year that has days from the other way gets only what
+ * is still missing this year, and nothing for a closed year: otherwise the quota would be credited twice.
  */
-export function accrualsDue(rule: BalanceRule, start: string, today: string): AccrualDue[] {
+export function accrualsDue(rule: BalanceRule, start: string, today: string, given: readonly AccrualDue[] = []): AccrualDue[] {
   const out: AccrualDue[] = [];
   const sy = Number(start.slice(0, 4));
   const sm = Number(start.slice(5, 7));
@@ -71,6 +73,15 @@ export function accrualsDue(rule: BalanceRule, start: string, today: string): Ac
   if (rule.quotaDays <= 0 || start > today) return out;
   for (let y = Math.max(rule.fromYear, sy); y <= ty; y++) {
     const first = y === sy ? sm : 1;
+    const before = given.filter((g) => g.year === y);
+    if (before.some((g) => (g.period.length === 4) !== (rule.accrual === 'upfront'))) {
+      if (y < ty) continue;
+      const target = rule.accrual === 'upfront' ? 13 - first : tm - first + 1;
+      const missing = round2((rule.quotaDays * target) / 12 - before.reduce((n, g) => n + g.days, 0));
+      const period = rule.accrual === 'upfront' ? String(y) : today.slice(0, 7);
+      if (!before.some((g) => g.period === period)) out.push({ year: y, period, days: missing });
+      continue;
+    }
     if (rule.accrual === 'upfront') {
       out.push({ year: y, period: String(y), days: round2((rule.quotaDays * (13 - first)) / 12) });
       continue;

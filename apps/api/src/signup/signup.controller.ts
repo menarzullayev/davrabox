@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import type { RateLimiter } from '../rate-limit/limiter.js';
 import { RateLimitService } from '../rate-limit/service.js';
-import type { PendingIdentity } from '../auth/jwt.js';
+import { KeysUnavailableError, type PendingIdentity } from '../auth/jwt.js';
 import { appUrlFor } from '../meetings/public-url.js';
 import { clientIp } from './limits.js';
 import { SignupError, SignupService } from './signup.service.js';
@@ -141,7 +141,8 @@ export class OrgSetupController {
     let who: PendingIdentity;
     try {
       who = await this.verify(raw.slice(7));
-    } catch {
+    } catch (e) {
+      if (e instanceof KeysUnavailableError) fail(res, 503, 'unavailable', 'sign-in is not available right now, try again');
       throw new UnauthorizedException();
     }
     const parsed = setupSchema.safeParse(body ?? {});

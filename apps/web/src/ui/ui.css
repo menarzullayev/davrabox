@@ -163,6 +163,7 @@
   .dx-select__value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* ---- Dropdown list (Select): a listbox in a popover, or a bottom sheet on narrow screens ------------------ */
+  .dx-listbox__search { width: 100%; margin-bottom: var(--space-2); }
   .dx-listbox { list-style: none; margin: 0; padding: 0; outline: none; max-height: min(60vh, 20rem); overflow-y: auto; }
   .dx-option {
     display: flex;

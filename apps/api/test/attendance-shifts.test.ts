@@ -24,7 +24,7 @@ const sfx = Math.random().toString(36).slice(2, 8);
 const slugA = `sh-a-${sfx}`;
 const slugB = `sh-b-${sfx}`;
 const MONTH = '2026-09';
-const svc = new ShiftsService(pool);
+const svc = new ShiftsService(pool, { now: () => new Date('2026-09-10T10:00:00Z') });
 const hr = new HrService(pool, { now: () => new Date('2026-09-20T10:00:00Z') });
 const sheets = new TimesheetService(pool);
 
@@ -169,6 +169,18 @@ describe('assignments and overrides: overlap and department scope', () => {
   });
 });
 
+describe('moving to another department', () => {
+  it('keeps the shifts of the month that was published for the old department', async () => {
+    const e = await mkEmp(deptX);
+    await call('PUT', '/overrides', adminA.token, { employeeId: e.empId, day: '2026-07-06', shiftTypeId: dayType });
+    await call('POST', `/roster/2026-07/publish?departmentId=${deptX}`, adminA.token);
+    const plan = async () => (await call('GET', '/my-plan?from=2026-07-06&to=2026-07-06', e.actor.token)).body.days[0].source;
+    expect(await plan()).toBe('override');
+    await owner.query('UPDATE attendance_employees SET department_id = $2 WHERE id = $1', [e.empId, deptY]); // July is not published there
+    expect(await plan()).toBe('override');
+  });
+});
+
 describe('holiday calendar', () => {
   it('is prefilled with the fixed holidays once; edits and deletions stick; the admin adds Hayit, transferred days and working days', async () => {
     const e = await mkEmp(deptX);
@@ -222,6 +234,11 @@ describe('draft and publish, roster, own plan, change log', () => {
     expect((await mine()).body.days[1].source).toBe('pattern');
 
     // editing a shift type is an organization-wide change; unpublishing hides the plan again
+    const typeChanges = async () => (await changes(adminA.orgId)).filter((c) => c.kind === 'shift_type').length;
+    const had = await typeChanges();
+    await call('PUT', `/types/${nightType}`, adminA.token, { name: 'Night 20-8 renamed', start: '20:00', end: '08:00', breakMinutes: 60 });
+    expect(await typeChanges()).toBe(had); // a new name changes nobody's shift
+    await call('PUT', `/types/${nightType}`, adminA.token, { name: 'Night 20-8', start: '20:00', end: '08:00', breakMinutes: 45 });
     await call('PUT', `/types/${nightType}`, adminA.token, { name: 'Night 20-8', start: '20:00', end: '08:00', breakMinutes: 60 });
     expect((await changes(adminA.orgId)).some((c) => c.kind === 'shift_type' && c.employee_id === null)).toBe(true);
     expect((await call('POST', `/roster/${MONTH}/unpublish?departmentId=all`, adminA.token)).status).toBe(200);

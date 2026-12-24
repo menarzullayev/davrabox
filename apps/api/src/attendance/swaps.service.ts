@@ -3,6 +3,7 @@ import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { localTime } from './schedule.js';
+import type { DayPlan } from './shifts.js';
 import { loadPlans, type PlanBook } from './shifts.store.js';
 
 type Row = Record<string, any>;
@@ -30,6 +31,16 @@ interface Scope {
   employee: Emp | null;
   managed: string[];
 }
+
+/** What one of the two gives away: the shift as it was when the swap was asked for. */
+export interface AgreedShift {
+  name: string;
+  start: string;
+  end: string;
+}
+const agreedShift = (p: DayPlan): AgreedShift | null => (p.off || !p.start || !p.end ? null : { name: p.shiftName ?? '', start: p.start.toISOString(), end: p.end.toISOString() });
+const agreedOf = (book: PlanBook, requester: string, partner: string, ra: string, pb: string) => ({ requester: agreedShift(book.plan(requester, ra)), partner: agreedShift(book.plan(partner, pb)) });
+const sameHours = (x: AgreedShift | null, y: AgreedShift | null) => x?.start === y?.start && x?.end === y?.end;
 
 /** Both of the colleagues' plans must come from the roster (an override or a pattern, published) on the days they swap. */
 const rostered = (p: { source: string }) => p.source === 'override' || p.source === 'pattern';
@@ -64,6 +75,14 @@ export class SwapsService {
     return { admin: a.role === 'org_admin', employee: e ? toEmp(e) : null, managed: m.rows.map((r: Row) => r.department_id as string) };
   }
 
+  private notice(c: PoolClient, a: AuthedUser, e: Pick<Emp, 'id' | 'userId'>, kind: 'swap' | 'swap_request' | 'swap_refused', day: string) {
+    if (!e.userId) return;
+    return c.query(
+      `INSERT INTO attendance_notices (org_id, employee_id, user_id, kind, day) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (employee_id, kind, day) DO UPDATE SET read_at = NULL`,
+      [a.orgId, e.id, e.userId, kind, day],
+    );
+  }
+
   private today(): string {
     return localTime(this.now()).date;
   }
@@ -76,7 +95,7 @@ export class SwapsService {
   private async lockedSwap(c: PoolClient, id: string): Promise<Row> {
     if (!UUID_RE.test(id)) throw new AttendanceError(404, 'swap not found');
     await this.expire(c);
-    const r = (await c.query('SELECT id, requester_id, partner_id, requester_day::text AS requester_day, partner_day::text AS partner_day, state FROM attendance_shift_swaps WHERE id = $1 FOR UPDATE', [id])).rows[0];
+    const r = (await c.query('SELECT id, requester_id, partner_id, requester_day::text AS requester_day, partner_day::text AS partner_day, state, agreed FROM attendance_shift_swaps WHERE id = $1 FOR UPDATE', [id])).rows[0];
     if (!r) throw new AttendanceError(404, 'swap not found');
     return r;
   }
@@ -108,6 +127,8 @@ export class SwapsService {
       partner: { id: r.partner_id as string, name: r.partner_name as string },
       requesterDay: r.requester_day as string,
       partnerDay: r.partner_day as string,
+      requesterShift: (r.agreed?.requester ?? null) as AgreedShift | null,
+      partnerShift: (r.agreed?.partner ?? null) as AgreedShift | null,
       reason: r.reason as string,
       state: r.state as SwapState,
       note: (r.decision_note as string) || null,
@@ -120,7 +141,7 @@ export class SwapsService {
 
   private async fetchView(c: PoolClient, s: Scope, where: string, args: unknown[]) {
     const rows = (await c.query(
-      `SELECT w.id, w.requester_id, w.partner_id, w.requester_day::text AS requester_day, w.partner_day::text AS partner_day, w.reason, w.state, w.decision_note, w.created_at,
+      `SELECT w.id, w.requester_id, w.partner_id, w.requester_day::text AS requester_day, w.partner_day::text AS partner_day, w.reason, w.state, w.agreed, w.decision_note, w.created_at,
               COALESCE(NULLIF(ru.display_name, ''), re.display_name) AS requester_name, COALESCE(NULLIF(pu.display_name, ''), pe.display_name) AS partner_name, re.department_id
          FROM attendance_shift_swaps w
          JOIN attendance_employees re ON re.id = w.requester_id LEFT JOIN users ru ON ru.id = re.user_id
@@ -174,7 +195,8 @@ export class SwapsService {
       const [lo, hi] = [i.requesterDay, i.partnerDay].sort() as [string, string];
       const { book } = await this.load(c, [me.id, i.partnerId], lo, hi);
       this.check(book, me.id, i.partnerId, i.requesterDay, i.partnerDay);
-      const id = (await c.query('INSERT INTO attendance_shift_swaps (org_id, requester_id, partner_id, requester_day, partner_day, reason) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [a.orgId, me.id, i.partnerId, i.requesterDay, i.partnerDay, i.reason])).rows[0].id as string;
+      const id = (await c.query('INSERT INTO attendance_shift_swaps (org_id, requester_id, partner_id, requester_day, partner_day, reason, agreed) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', [a.orgId, me.id, i.partnerId, i.requesterDay, i.partnerDay, i.reason, JSON.stringify(agreedOf(book, me.id, i.partnerId, i.requesterDay, i.partnerDay))])).rows[0].id as string;
+      await this.notice(c, a, toEmp(partner), 'swap_request', i.partnerDay);
       await this.audit(c, a, 'attendance.shift_swap.create', `${id}:${me.id}:${i.partnerId}:${i.requesterDay}:${i.partnerDay}`);
       return { id, state: 'pending_partner' as const };
     });
@@ -191,6 +213,10 @@ export class SwapsService {
       if (sw.state !== 'pending_partner') throw refuse(409, 'not_pending');
       const state: SwapState = decision === 'accept' ? 'pending_manager' : 'declined';
       await c.query('UPDATE attendance_shift_swaps SET state = $2, partner_at = now() WHERE id = $1', [id, state]);
+      if (decision === 'decline') {
+        const asked = (await c.query(`${EMP_SELECT} WHERE e.id = $1`, [sw.requester_id])).rows[0];
+        if (asked) await this.notice(c, a, toEmp(asked), 'swap_refused', sw.requester_day);
+      }
       await this.audit(c, a, `attendance.shift_swap.${decision}`, `${id}:${sw.requester_id}:${me.id}`);
       return { id, state };
     });
@@ -225,6 +251,7 @@ export class SwapsService {
       if (sw.state !== 'pending_manager') throw refuse(409, 'not_pending');
       if (decision === 'reject') {
         await c.query("UPDATE attendance_shift_swaps SET state = 'rejected', decided_by = $2, decided_at = now(), decision_note = $3 WHERE id = $1", [id, a.userId, note]);
+        for (const [e, d] of [[A, sw.requester_day], [B, sw.partner_day]] as const) await this.notice(c, a, e, 'swap_refused', d);
         await this.audit(c, a, 'attendance.shift_swap.reject', `${id}:${A.id}:${B.id}`);
         return { id, state: 'rejected' as const };
       }
@@ -235,6 +262,9 @@ export class SwapsService {
       await c.query('SELECT 1 FROM attendance_employees WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [[A.id, B.id]]);
       const book = await loadPlans(c, [A, B], days[0]!, days[days.length - 1]!);
       this.check(book, A.id, B.id, ra, pb);
+      // They agreed on these hours: a shift changed since then needs a new question, not a silent approval.
+      const now = agreedOf(book, A.id, B.id, ra, pb);
+      if (sw.agreed && !(sameHours(sw.agreed.requester, now.requester) && sameHours(sw.agreed.partner, now.partner))) throw refuse(409, 'plan_changed');
       const rows: Array<{ emp: string; day: string; type: string | null }> = [];
       for (const d of days) {
         rows.push({ emp: A.id, day: d, type: book.plan(B.id, d).shiftTypeId }, { emp: B.id, day: d, type: book.plan(A.id, d).shiftTypeId });
@@ -252,13 +282,7 @@ export class SwapsService {
         [a.orgId, [A.id, B.id], [...new Set(days.map((d) => d.slice(0, 7)))], `swap ${days.join(',')}`.slice(0, 300), a.userId],
       );
       for (const e of [A, B]) {
-        if (!e.userId) continue;
-        for (const d of days) {
-          await c.query(
-            `INSERT INTO attendance_notices (org_id, employee_id, user_id, kind, day) VALUES ($1,$2,$3,'swap',$4) ON CONFLICT (employee_id, kind, day) DO UPDATE SET read_at = NULL`,
-            [a.orgId, e.id, e.userId, d],
-          );
-        }
+        for (const d of days) await this.notice(c, a, e, 'swap', d);
       }
       await c.query("UPDATE attendance_shift_swaps SET state = 'approved', decided_by = $2, decided_at = now(), decision_note = $3 WHERE id = $1", [id, a.userId, note]);
       await this.audit(c, a, 'attendance.shift_swap.approve', `${id}:${A.id}:${B.id}:${days.join(',')}`);

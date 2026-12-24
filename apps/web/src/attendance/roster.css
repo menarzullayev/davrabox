@@ -43,3 +43,8 @@
   .ro-dialog > :is(:first-child, .dx-alert, .ro-dialog__row) { grid-column: 1 / -1; }
   .ro-dialog__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 }
+
+/* The shift patterns an employee already has, under the assign form. */
+.ro-assigned { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.ro-assigned li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ro-assigned li > span { flex: 1 1 16rem; }

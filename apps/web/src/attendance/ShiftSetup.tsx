@@ -12,6 +12,9 @@ import './roster.css';
 // its end, and both open the same dialog.
 
 export const HOLIDAY: Record<HolidayKind, Key> = { holiday: 'roKindHoliday', transferred_day_off: 'roKindTransferred', working_day: 'roKindWorking' };
+/** The fixed public holidays the server adds are stored in Uzbek; everybody reads them in their own language. */
+const PUBLIC: Record<string, Key> = { [t('uz', 'roHol0101')]: 'roHol0101', [t('uz', 'roHol0308')]: 'roHol0308', [t('uz', 'roHol0321')]: 'roHol0321', [t('uz', 'roHol0509')]: 'roHol0509', [t('uz', 'roHol0901')]: 'roHol0901', [t('uz', 'roHol1001')]: 'roHol1001', [t('uz', 'roHol1208')]: 'roHol1208' };
+const holidayName = (name: string, lang: Lang) => (PUBLIC[name] ? t(lang, PUBLIC[name]!) : name);
 const num = (v: string) => (v === '' ? NaN : Number(v));
 
 /** Says what it adds; `main` is the page's one green button. */
@@ -308,9 +311,9 @@ function Holidays({ client, lang }: { client: HrClient; lang: Lang }) {
         row={(h) => (
           <tr key={h.id} data-testid="holiday">
             <td data-label={t(lang, 'roHolidayDate')}>{day(h.day, lang)}</td>
-            <th scope="row">{h.name}</th>
+            <th scope="row">{holidayName(h.name, lang)}</th>
             <td data-label={t(lang, 'roKind')}><Badge tone={h.kind === 'working_day' ? 'neutral' : 'accent'}>{t(lang, HOLIDAY[h.kind])}</Badge></td>
-            <RowActions ed={ed} lang={lang} row={h} name={`${day(h.day, lang)}: ${h.name}`} />
+            <RowActions ed={ed} lang={lang} row={h} name={`${day(h.day, lang)}: ${holidayName(h.name, lang)}`} />
           </tr>
         )}
       />
