@@ -55,7 +55,7 @@ ${selector} .dx-kc-langs { background: ${c.surface3}; box-shadow: inset 0 0 0 1p
 ${selector} .dx-kc-langs a { color: ${c.textMuted}; }
 ${selector} .dx-kc-langs a:hover { color: ${c.text}; }
 ${selector} .dx-kc-langs a[aria-current='true'] { background: ${c.surface1}; color: ${mode === 'dark' ? c.accent : c.accentActive}; box-shadow: 0 1px 3px rgb(0 0 0 / ${mode === 'dark' ? 0.4 : 0.12}); }
-${selector} .pf-v5-c-login__main-footer-band::before, ${selector} .pf-v5-c-login__main-footer-band::after { background: ${c.border}; }
+${selector} .kc-login-divider::before, ${selector} .kc-login-divider::after { background: ${c.border}; }
 ${selector} .pf-v5-c-login__main-footer-band-item { color: ${c.textMuted}; }
 ${selector} .pf-v5-c-form-control input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px ${c.surface3} inset; -webkit-text-fill-color: ${c.text}; caret-color: ${c.text}; }
 ${selector} #kc-social-providers a.dx-kc-social { color: ${c.text}; border-color: ${c.border}; }
@@ -111,20 +111,23 @@ body, button, input { font-family: 'Onest', system-ui, sans-serif; }
 #kc-header-wrapper { margin: 0; }
 .pf-v5-c-login__main-body { padding: 1.25rem 2rem; }
 .pf-v5-c-form { gap: 0.875rem; }
-.pf-v5-c-form__group > .pf-v5-c-form__label { padding-block-end: 0.5rem; }
+.pf-v5-c-form__group-label { padding-block-end: 0.5rem !important; }
 .pf-v5-c-form__label-text { font-weight: 600; }
 .pf-v5-c-form__helper-text { margin-block-start: 0.5rem; }
 .pf-v5-c-form-control input { padding-inline: 0.875rem; border-radius: inherit; }
 .pf-v5-c-check { min-height: 1.5rem; }
-/* "Or sign in with" as a short divider line instead of a tall band. */
-.pf-v5-c-login__main-footer-band { display: flex; align-items: center; gap: 0.75rem; padding: 0 2rem 0.75rem; border: 0; font-size: 0.875rem; }
-.pf-v5-c-login__main-footer-band::before, .pf-v5-c-login__main-footer-band::after { content: ''; flex: 1; height: 1px; }
+/* "Or sign in with" as a short divider line. */
+.kc-login-divider { display: flex; align-items: center; gap: 0.75rem; margin: 1.25rem 0 0.75rem; font-size: 0.875rem; }
+.kc-login-divider::before, .kc-login-divider::after { content: ''; flex: 1; height: 1px; border: 0; }
+/* The note under a form; an empty footer takes no room (the stock ":last-child" rule gives it 4rem). */
+.pf-v5-c-login__main-footer-band, .pf-v5-c-login__main-footer-band:first-child { margin: 0; padding: 0; border: 0; }
 .pf-v5-c-login__main-footer-band-item { margin: 0; }
+.pf-v5-c-login .pf-v5-c-login__main > .pf-v5-c-login__main-footer:last-child { padding: 0; }
 /* The language choice: one compact segmented control beside the title. */
 .dx-kc-langs { display: flex; gap: 2px; flex-wrap: nowrap; padding: 3px; border-radius: 999px; }
-/* Social sign-in providers as two buttons side by side under "Or sign in with", each with its logo and name (davrabox.js adds the name). */
-#kc-social-providers ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0 2rem 1.25rem; }
-#kc-social-providers li { width: 100%; margin: 0; padding: 0; }
+/* Social sign-in providers as two buttons side by side under "Or sign in with", each with its logo and name (davrabox.js shortens the text to the name). */
+#kc-social-providers ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.5rem; width: 100%; margin: 0; padding: 0 !important; }
+#kc-social-providers li { width: 100%; margin: 0; padding: 0 !important; }
 #kc-social-providers a.dx-kc-social { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid; border-radius: 10px; font-weight: 600; text-decoration: none; }
 /* The stock ".pf-v5-c-login__main > :last-child" rule adds a 4rem bottom padding to the sign-up block: the longer selector wins. */
 .dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { margin: 0; padding: 1rem 2rem 1.25rem; text-align: center; }
@@ -140,18 +143,15 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
 .pf-v5-c-form__actions > a.pf-v5-c-button.pf-m-secondary::after { display: none; }
 /* The instruction under the reset form ("we will send you a link") reads first: it moves above the field as a short lead. */
 .pf-v5-c-login__main-body:has(> #kc-reset-password-form) { display: flex; flex-direction: column; }
-.pf-v5-c-login__main-body > #kc-reset-password-form ~ #kc-info { order: -1; margin: 0 0 1rem; padding: 0; font-size: 0.9375rem; line-height: 1.5; }
-.pf-v5-c-login__main-body > #kc-reset-password-form ~ #kc-info #kc-info-wrapper { padding: 0; }
+.pf-v5-c-login__main-body > #kc-reset-password-form ~ .pf-v5-c-login__main-footer { order: -1; margin: 0 0 1rem; font-size: 0.9375rem; line-height: 1.5; }
 /* The question on the sign-out page and the text of a message page keep a gap above their button. */
 #kc-logout-confirm .instruction, #kc-info-message .instruction { margin: 0 0 1rem; line-height: 1.5; }
 /* Messages (an email was sent, a link expired) as a compact note in the card instead of a tall banner. */
 .pf-v5-c-login__main-body .pf-v5-c-alert { margin-block-end: 1rem; padding: 0.75rem 1rem; border-radius: 10px; }
-#kc-social-providers a.dx-kc-social svg { flex: none; width: 1.25rem; height: 1.25rem; fill: currentColor; }
-.pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 2rem 0; }
-/* "Forgot password?" sits on the password label's row, at its end, so an error message appears straight under the field it is about. */
-.pf-v5-c-form__group:has(#password) { position: relative; }
-.pf-v5-c-form__group:has(#password) > .pf-v5-c-form__helper-text:has(a[href*='reset-credentials']) { position: absolute; inset-block-start: 0; inset-inline-end: 0; margin: 0; font-size: 0.875rem; line-height: 1.5; }
-.pf-v5-c-form__group:has(#password) > .pf-v5-c-form__label { padding-inline-end: 9rem; }
+#kc-social-providers a.dx-kc-social img { flex: none; width: 1.25rem; height: 1.25rem; }
+.pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 2rem 0; border-top: 0; }
+/* "Remember me" and "Forgot password?" share the row under the password field. */
+.pf-v5-c-form__helper-text .pf-v5-c-helper-text { align-items: center; }
 .pf-v5-c-login__main-header h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .pf-v5-c-login__main-header-utilities { flex: none; margin: 0; }
 .dx-kc-langs a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2rem; padding-inline: 0.625rem; border: 0; border-radius: 999px; background: transparent; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; text-decoration: none; transition: background-color 150ms, color 150ms; }
@@ -169,8 +169,8 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
   .pf-v5-c-login__main-header { padding-block-start: 1.5rem; }
   .pf-v5-c-login__main-body { padding-block: 1.125rem 1.25rem; }
   .pf-v5-c-form { gap: 0.75rem; }
-  .pf-v5-c-form__group > .pf-v5-c-form__label { padding-block-end: 0.375rem; }
-  #kc-social-providers ul { padding-block-end: 1rem; }
+  .pf-v5-c-form__group-label { padding-block-end: 0.375rem !important; }
+  .kc-login-divider { margin-block: 1rem 0.625rem; }
   #kc-social-providers a.dx-kc-social { min-height: 2.75rem; padding-inline: 0.5rem; font-size: 0.875rem; }
   .dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { padding-block: 0.75rem 1rem; }
   a.dx-kc-home { margin-top: 0.625rem; }
@@ -183,8 +183,6 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
   .pf-v5-c-login__main-header h1 { flex-basis: 100%; font-size: 1.375rem; }
   .pf-v5-c-login__main-body { padding: 1.25rem 1.25rem 1.25rem; }
   .pf-v5-c-form { gap: 0.875rem; }
-  .pf-v5-c-login__main-footer-band { padding-inline: 1.25rem; }
-  #kc-social-providers ul { padding: 0 1.25rem 1.25rem; }
   .dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { padding-inline: 1.25rem; }
 }
 `;

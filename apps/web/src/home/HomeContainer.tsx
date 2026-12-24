@@ -146,7 +146,6 @@ export function HomeContainer(p: {
         await api.editMeeting(token, code, patch);
         await refresh();
       }}
-      sid={typeof user.profile.sid === 'string' ? user.profile.sid : undefined}
       avatarUrl={avatarUrl}
       onAvatarChange={setAvatarUrl}
       onSignedOutEverywhere={() => {

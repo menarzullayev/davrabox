@@ -56,7 +56,7 @@ postgres:
 
 keycloak:
   enabled: true
-  image: quay.io/keycloak/keycloak:26.0
+  image: quay.io/keycloak/keycloak:26.8.4
   realmJson: ""                # install with --set-file keycloak.realmJson=deploy/keycloak/davrabox-realm.json
   resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { cpu: "1500m", memory: 1Gi } }
 

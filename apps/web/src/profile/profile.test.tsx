@@ -62,7 +62,7 @@ function fakeApi(over: Partial<ProfileApi> = {}): ProfileApi {
 const mount = (api: ProfileApi, extra: Partial<Parameters<typeof ProfilePage>[0]> = {}) =>
   render(
     <ToastProvider dismissLabel="Dismiss" regionLabel="Notifications">
-      <ProfilePage lang="en" api={api} sid="s1" onSignedOutEverywhere={vi.fn()} {...extra} />
+      <ProfilePage lang="en" api={api} onSignedOutEverywhere={vi.fn()} {...extra} />
     </ToastProvider>,
   );
 

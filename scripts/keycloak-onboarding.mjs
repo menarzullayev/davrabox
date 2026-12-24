@@ -20,7 +20,8 @@
 //                 address from Microsoft is never trusted to take over an existing DavraBox account: linking it to an existing
 //                 account always needs the existing account's password or a link sent to that mailbox (built-in first
 //                 broker login flow, with SMTP now working). New Microsoft people verify their address like form sign-ups.
-//  - the API's service account may read the identity providers (to show only configured buttons on the sign-up page).
+//  - the API's service account may read the identity providers (to show only configured buttons on the sign-up page), and its
+//    client has the kc-admin-api scope: since Keycloak 26.8.2 the admin REST API refuses tokens without it.
 //  - personal second factor (profile package, owner decision 3 of 2026-11-27): flow browser-personal-2fa (a copy of the built-in
 //    browser flow): a person who set up an authenticator app or a passkey on their profile is asked for it after the password.
 //    Nobody else is asked anything; organization-wide 2FA stays off. A realm that runs the enforced flow
@@ -213,6 +214,12 @@ async function main() {
       await must(await api(`/users/${sa.id}/role-mappings/clients/${rm[0].id}`, { method: 'POST', body: JSON.stringify([role]) }), 'grant role');
     }
     note('service account role view-identity-providers', missing);
+    const scopes = await (await must(await api('/client-scopes'), 'list client scopes')).json();
+    const adminScope = scopes.find((s) => s.name === 'kc-admin-api'); // absent before Keycloak 26.8.2: nothing to do
+    const own = await (await must(await api(`/clients/${clients[0].id}/default-client-scopes`), 'read client scopes')).json();
+    const noScope = adminScope && !own.some((s) => s.name === 'kc-admin-api') ? ['kc-admin-api'] : [];
+    if (noScope.length && !check) await must(await api(`/clients/${clients[0].id}/default-client-scopes/${adminScope.id}`, { method: 'PUT' }), 'grant scope kc-admin-api');
+    note('client davrabox-admin-api scope kc-admin-api', noScope);
   }
 
   // 4. Personal second factor: a copy of the built-in browser flow (built-in flows cannot be changed), bound as the browser

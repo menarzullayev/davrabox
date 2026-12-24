@@ -26,14 +26,12 @@ const PROVIDER_NAME: Record<string, string> = { google: 'Google', microsoft: 'Mi
 export interface ProfilePageProps {
   lang: Lang;
   api: ProfileApi;
-  /** The identity provider's session id of this sign-in (to mark "this device" and to link accounts). */
-  sid?: string;
   /** The account's id: the picture's colour is the same here and in the header. */
   userId?: string;
   onSignedOutEverywhere: () => void;
   /** Lets tests replace the redirects to the identity provider. */
   kcAction?: (action: KcAction, returnTo: string) => void;
-  link?: (provider: string, sid: string, returnTo: string) => void;
+  link?: (provider: string, returnTo: string) => void;
   navigateAway?: (url: string) => void;
   /** The picture changed (the header shows it at once). */
   onAvatarChange?: (url: string | null) => void;
@@ -257,7 +255,7 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
   );
 }
 
-function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }: ProfilePageProps) {
+function SecurityCard({ lang, api, onSignedOutEverywhere, kcAction, link }: ProfilePageProps) {
   const toast = useToast();
   const [view, setView] = useState<SecurityView | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'off' | 'failed'>('loading');
@@ -266,7 +264,7 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
   // The sign-in service did not answer: say so instead of a button that does nothing.
   const offline = () => void toast({ tone: 'danger', title: tx(lang, 'pfAuthFailed') });
   const go = kcAction ?? ((a: KcAction, r: string) => void startKcAction(a, r, lang).catch(offline));
-  const doLink = link ?? ((p: string, s: string, r: string) => void linkProvider(p, s, r).catch(offline));
+  const doLink = link ?? ((p: string, r: string) => void linkProvider(p, r, lang).catch(offline));
 
   const load = useCallback(() => {
     api.security().then(
@@ -419,7 +417,7 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
                         {tx(lang, 'pfUnlink')}
                       </Button>
                     ) : (
-                      <Button variant="secondary" size="sm" disabled={!sid} onClick={() => sid && doLink(p, sid, RETURN)} data-testid={`pf-link-add-${p}`}>
+                      <Button variant="secondary" size="sm" onClick={() => doLink(p, RETURN)} data-testid={`pf-link-add-${p}`}>
                         {tx(lang, 'pfLink')}
                       </Button>
                     )}

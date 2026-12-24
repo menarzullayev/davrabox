@@ -81,6 +81,7 @@
     },
     {
       "clientId": "davrabox-admin-api",
+      "defaultClientScopes": ["web-origins", "service_account", "acr", "roles", "profile", "basic", "email", "kc-admin-api"],
       "name": "SamMeet Admin API (service account)",
       "enabled": true,
       "publicClient": false,

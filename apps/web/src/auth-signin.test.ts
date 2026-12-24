@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { manager, retryUnreachable, signIn, takeFreshStart, signInWorked } from './auth';
+import { linkProvider, manager, RETURN_KEY, retryUnreachable, signIn, takeFreshStart, signInWorked } from './auth';
 
 describe('signIn language hand-off', () => {
   afterEach(() => {
@@ -27,6 +27,16 @@ describe('signIn language hand-off', () => {
     await signIn();
     const sent = (spy.mock.calls[0]?.[0] as { extraQueryParams: { ui_locales: string } }).extraQueryParams.ui_locales;
     expect(['uz', 'ru', 'en']).toContain(sent);
+  });
+});
+
+describe('linking a Google or Microsoft account', () => {
+  it("goes through Keycloak's own idp_link action (its old link address is switched off since 26.7.2)", async () => {
+    const spy = vi.spyOn(manager, 'signinRedirect').mockResolvedValue();
+    await linkProvider('google', '/profile', 'uz');
+    expect(spy).toHaveBeenCalledWith({ extraQueryParams: { kc_action: 'idp_link:google', ui_locales: 'uz' } });
+    expect(sessionStorage.getItem(RETURN_KEY)).toBe('/profile');
+    vi.restoreAllMocks();
   });
 });
 
