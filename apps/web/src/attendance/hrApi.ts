@@ -135,7 +135,7 @@ export interface TodayView {
 }
 export interface Notice {
   id: string;
-  kind: 'roster_change' | 'swap';
+  kind: 'roster_change' | 'swap' | 'swap_request' | 'swap_refused';
   day: string;
 }
 
@@ -213,14 +213,22 @@ export interface RosterFileError {
   col: number;
   code: string;
 }
-export type ImportResult = { applied: true; changed: number; unchanged: number } | { applied: false; errors: RosterFileError[] };
+export type ImportResult = { applied: true; published?: boolean; changed: number; unchanged: number } | { applied: false; errors: RosterFileError[] };
 export type SwapState = 'pending_partner' | 'pending_manager' | 'approved' | 'declined' | 'rejected' | 'cancelled' | 'expired';
+export interface SwapShift {
+  name: string;
+  start: string;
+  end: string;
+}
 export interface Swap {
   id: string;
   requester: { id: string; name: string };
   partner: { id: string; name: string };
   requesterDay: string;
   partnerDay: string;
+  /** The shifts as they were when the swap was asked for; null for an old request. */
+  requesterShift?: SwapShift | null;
+  partnerShift?: SwapShift | null;
   reason: string;
   state: SwapState;
   note: string | null;
@@ -295,6 +303,7 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
     assignments: (employeeId: string) => json<{ items: ShiftAssignment[] }>(`${P}/shifts/assignments${buildQuery({ employeeId })}`, o),
     createAssignment: (b: { employeeId: string; patternId: string; startDate: string; endDate: string | null }) => json<ShiftAssignment>(`${P}/shifts/assignments`, { ...o, method: 'POST', body: b }),
     updateAssignment: (id: string, b: { patternId: string; startDate: string; endDate: string | null }) => json<ShiftAssignment>(`${P}/shifts/assignments/${encodeURIComponent(id)}`, { ...o, method: 'PUT', body: b }),
+    deleteAssignment: (id: string) => json<{ ok: true }>(`${P}/shifts/assignments/${encodeURIComponent(id)}`, { ...o, method: 'DELETE' }),
     overrides: (month: string, employeeId: string) => json<{ items: ShiftOverride[] }>(`${P}/shifts/overrides${buildQuery({ month, employeeId })}`, o),
     setOverride: (b: { employeeId: string; day: string; shiftTypeId: string | null }) => json<ShiftOverride>(`${P}/shifts/overrides`, { ...o, method: 'PUT', body: b }),
     deleteOverride: (id: string) => json<{ ok: true }>(`${P}/shifts/overrides/${encodeURIComponent(id)}`, { ...o, method: 'DELETE' }),

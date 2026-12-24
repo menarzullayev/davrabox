@@ -62,6 +62,8 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attEdit: 'Изменить',
   attDelete: 'Удалить',
   attDeleteTitle: 'Подтвердите удаление',
+  attAbsenceDeleteAsk: 'Убрать «{name}» из списков? Старые запросы и история остатков сохранятся.',
+  attZoneHasKiosk: 'В этой зоне работает киоск. Сначала отзовите его доступ в разделе «Киоски».',
   attDeleteAsk: 'Удалить «{name}»? Отменить это нельзя.',
   attPhotoOf: '{name}: фото лица',
   attManagerAsk: 'Снять {name} с руководства отделом «{dept}»? Аккаунт не изменится.',

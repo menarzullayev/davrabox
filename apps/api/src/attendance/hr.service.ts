@@ -180,7 +180,7 @@ export class HrService {
     return withTenant(this.pool, a.orgId, async (c) => {
       const s = await loadScope(c, a);
       if (!s.employee) throw refuse(403, 'not_an_employee');
-      return { items: (await c.query('SELECT id, name, paid, tracks_balance, unit FROM attendance_absence_types ORDER BY lower(name)')).rows.map((r: Row) => ({ id: r.id as string, name: r.name as string, paid: r.paid as boolean, tracksBalance: r.tracks_balance as boolean, unit: r.unit as 'calendar' | 'working' })) };
+      return { items: (await c.query('SELECT id, name, paid, tracks_balance, unit FROM attendance_absence_types WHERE NOT archived ORDER BY lower(name)')).rows.map((r: Row) => ({ id: r.id as string, name: r.name as string, paid: r.paid as boolean, tracksBalance: r.tracks_balance as boolean, unit: r.unit as 'calendar' | 'working' })) };
     });
   }
 
@@ -205,7 +205,7 @@ export class HrService {
         const span = (new Date(`${i.to}T00:00:00Z`).getTime() - new Date(`${i.from}T00:00:00Z`).getTime()) / DAY_MS;
         const lowest = new Date(new Date(`${today}T00:00:00Z`).getTime() - 45 * DAY_MS).toISOString().slice(0, 10);
         if (span < 0 || span > 92 || i.from < lowest || i.to > new Date(new Date(`${today}T00:00:00Z`).getTime() + 366 * DAY_MS).toISOString().slice(0, 10)) throw refuse(400, 'bad_dates');
-        if (!(await c.query('SELECT 1 FROM attendance_absence_types WHERE id = $1', [i.absenceTypeId])).rowCount) throw new AttendanceError(404, 'absence type not found');
+        if (!(await c.query('SELECT 1 FROM attendance_absence_types WHERE id = $1 AND NOT archived', [i.absenceTypeId])).rowCount) throw new AttendanceError(404, 'absence type not found');
         const fromAt = localDayRange(i.from).from;
         const toAt = new Date(localDayRange(nextDate(i.to)).from.getTime() - 1000); // the last second of the last day, so its local date stays `to`
         // One request at a time per person, or two sent together would both find the days free.
@@ -236,9 +236,11 @@ export class HrService {
            FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id LEFT JOIN users u ON u.id = e.user_id
            LEFT JOIN attendance_absence_types t ON t.id = r.absence_type_id
           WHERE ${ARRIVALS_ONLY} AND ($1::text IS NULL OR r.state = $1) AND ($2::boolean OR e.user_id = $3 OR e.department_id = ANY($4::uuid[]))
-          ORDER BY r.created_at DESC, r.id LIMIT 200`,
+          -- The person's own and the ones still waiting come before the cut: other people's old requests must not push them out.
+          ORDER BY (e.user_id IS NOT DISTINCT FROM $3::uuid) DESC, (r.state = 'pending') DESC, r.created_at DESC, r.id LIMIT 500`,
         [state ?? null, s.admin, a.userId, s.managed],
       );
+      r.rows.sort((x: Row, y: Row) => y.created_at.getTime() - x.created_at.getTime());
       const balances = await pendingWarnings(c, r.rows, localTime(this.now()).date); // days, balance and "N days over" of pending absence requests
       return {
         items: r.rows.map((x: Row) => {
@@ -305,7 +307,7 @@ export class HrService {
   notices(a: AuthedUser) {
     return withTenant(this.pool, a.orgId, async (c) => {
       const r = await c.query("SELECT id, kind, day::text AS day, created_at FROM attendance_notices WHERE user_id = $1 AND read_at IS NULL AND kind <> 'unclosed' ORDER BY day DESC LIMIT 30", [a.userId]);
-      return { items: r.rows.map((x: Row) => ({ id: x.id as string, kind: x.kind as 'roster_change' | 'swap', day: x.day as string, createdAt: (x.created_at as Date).toISOString() })) };
+      return { items: r.rows.map((x: Row) => ({ id: x.id as string, kind: x.kind as 'roster_change' | 'swap' | 'swap_request' | 'swap_refused', day: x.day as string, createdAt: (x.created_at as Date).toISOString() })) };
     });
   }
 

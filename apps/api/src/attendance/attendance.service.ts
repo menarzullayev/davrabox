@@ -374,7 +374,13 @@ export class AttendanceService {
     });
   }
   deleteZone(a: AuthedUser, id: string) {
-    return this.remove(a, 'attendance_zones', 'zone', 'attendance.zone.delete', id);
+    this.uuid(id, 'zone');
+    return this.write(a, 'attendance.zone.delete', async (c) => {
+      // The kiosks of a zone go with it: one that is in use must be revoked first.
+      if ((await c.query('SELECT 1 FROM attendance_kiosks WHERE zone_id = $1 AND revoked_at IS NULL AND (paired_at IS NOT NULL OR pairing_expires_at > now())', [id])).rowCount) throw new AttendanceError(409, 'the zone has a working kiosk', { code: 'zone_has_kiosk' });
+      if (!(await c.query('DELETE FROM attendance_zones WHERE id = $1', [id])).rowCount) throw new AttendanceError(404, 'zone not found');
+      return [{ ok: true as const }, id];
+    });
   }
 
   async listSchedules(a: AuthedUser) {
@@ -429,7 +435,7 @@ export class AttendanceService {
   }
 
   async listAbsenceTypes(a: AuthedUser) {
-    return withTenant(this.pool, a.orgId, async (c) => ({ items: (await c.query(`SELECT ${ABSENCE_COLS} FROM attendance_absence_types ORDER BY lower(name)`)).rows.map(toAbsenceType) }));
+    return withTenant(this.pool, a.orgId, async (c) => ({ items: (await c.query(`SELECT ${ABSENCE_COLS} FROM attendance_absence_types WHERE NOT archived ORDER BY lower(name)`)).rows.map(toAbsenceType) }));
   }
   createAbsenceType(a: AuthedUser, t: AbsenceTypeInput) {
     return this.write(a, 'attendance.absence_type.create', async (c) => {
@@ -454,7 +460,7 @@ export class AttendanceService {
                 balance_from_year = CASE WHEN $4::boolean IS TRUE AND NOT tracks_balance THEN $9::int ELSE balance_from_year END,
                 tracks_balance = COALESCE($4, tracks_balance), quota_days = COALESCE($5, quota_days), unit = COALESCE($6, unit), accrual = COALESCE($7, accrual),
                 carry_over_cap = CASE WHEN $8::boolean THEN $10 ELSE carry_over_cap END
-          WHERE id = $1 RETURNING ${ABSENCE_COLS}`,
+          WHERE id = $1 AND NOT archived RETURNING ${ABSENCE_COLS}`,
         [id, t.name, t.paid, t.tracksBalance ?? null, t.quotaDays ?? null, t.unit ?? null, t.accrual ?? null, t.carryOverCap !== undefined, Number(localTime(new Date()).date.slice(0, 4)), t.carryOverCap ?? null],
       );
       if (!r.rows[0]) throw new AttendanceError(404, 'absence type not found');
@@ -462,7 +468,17 @@ export class AttendanceService {
     });
   }
   deleteAbsenceType(a: AuthedUser, id: string) {
-    return this.remove(a, 'attendance_absence_types', 'absence type', 'attendance.absence_type.delete', id);
+    this.uuid(id, 'absence type');
+    return this.write(a, 'attendance.absence_type.delete', async (c) => {
+      // One that was used keeps its requests and balance history: it is only taken out of every list.
+      const r = await c.query(
+        `UPDATE attendance_absence_types t SET archived = true WHERE id = $1 AND NOT archived
+            AND (EXISTS (SELECT 1 FROM attendance_requests r WHERE r.absence_type_id = t.id) OR EXISTS (SELECT 1 FROM attendance_balance_entries b WHERE b.absence_type_id = t.id))`,
+        [id],
+      );
+      if (!r.rowCount && !(await c.query('DELETE FROM attendance_absence_types WHERE id = $1 AND NOT archived', [id])).rowCount) throw new AttendanceError(404, 'absence type not found');
+      return [{ ok: true as const }, id];
+    });
   }
 
   getSettings(a: AuthedUser) {

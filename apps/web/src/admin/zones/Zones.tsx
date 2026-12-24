@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '../../i18n';
 import { EmptyState, ActionBar, Button, IconPlus, TextField, IconTrash } from '../../ui';
 import { RowMenu } from '../../attendance/RowMenu';
+import { ApiError } from '../../http';
 import { Panel } from '../../attendance/Board';
 import type { AttZone } from '../client';
 import { ErrorBox, Modal, TableWrap, useAdmin, useAskDelete } from '../ui';
@@ -205,7 +206,7 @@ export function Zones() {
       await client.attendance.deleteZone(z.id);
       await load();
     } catch (e) {
-      setErr(t(lang, report(e)));
+      setErr(t(lang, e instanceof ApiError && e.code === 'zone_has_kiosk' ? 'attZoneHasKiosk' : report(e)));
     }
   };
   return (

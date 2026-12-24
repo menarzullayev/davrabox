@@ -90,6 +90,10 @@ describe('statusForPlan, window and nearest plan', () => {
     expect(statusForPlan(at('2026-12-21T15:04:00Z'), p)).toBe('on_time');
     expect(statusForPlan(at('2026-12-21T15:10:00Z'), p)).toBe('late');
     expect(statusForPlan(at('2026-12-21T20:00:00Z'), p)).toBe('late'); // 01:00 the next morning
+    // seconds do not count, and the timesheet says the same
+    expect(statusForPlan(at('2026-12-21T15:05:40Z'), p)).toBe('on_time');
+    expect(planDayStatus([{ at: at('2026-12-21T15:05:40Z') }], { plan: p, prev: null, beforeMin: 120, afterMin: 240 })).toMatchObject({ state: 'present', lateMinutes: 0 });
+    expect(statusForPlan(at('2026-12-21T15:06:00Z'), p)).toBe('late');
     expect(statusForPlan(at('2026-12-21T15:00:00Z'), null)).toBe('unscheduled');
     expect(statusForPlan(at('2026-12-21T15:00:00Z'), resolveDayPlan(MON, { weekly: none, holiday: 'holiday' }))).toBe('unscheduled');
   });

@@ -42,6 +42,7 @@ function client(o: Partial<Record<keyof HrClient, unknown>> = {}): HrClient {
     setOverride: vi.fn(async () => ({})),
     overrides: vi.fn(async () => ({ items: [{ id: 'o1', employeeId: 'e1', day: dates[0], shiftTypeId: 't1' }] })),
     deleteOverride: vi.fn(async () => ({ ok: true })),
+    deleteAssignment: vi.fn(async () => ({ ok: true })),
     exportRoster: vi.fn(async () => ({ blob: new Blob(['x']), filename: 'roster.xlsx' })),
     importRoster: vi.fn(async () => ({ applied: true, changed: 2, unchanged: 5 })),
     myPlan: vi.fn(async () => ({ from: dates[0], to: dates[dates.length - 1], days: dates.map((d, i) => (i === 0 ? shiftDay(d) : i === 1 ? day(d, { source: 'pattern' }) : i === 2 ? day(d, { source: 'weekly', holidayKind: 'holiday' }) : day(d))) })),
@@ -135,6 +136,22 @@ describe('roster grid', () => {
     const clear = await screen.findByTestId('roster-clear');
     await act(async () => fireEvent.click(clear));
     await waitFor(() => expect(c.deleteOverride).toHaveBeenCalledWith('o1'));
+  });
+
+  it('lists the patterns an employee has, gives one an end date and takes one away', async () => {
+    const c = client({ assignments: vi.fn(async () => ({ items: [{ id: 'a1', employeeId: 'e1', patternId: 'p1', startDate: '2026-12-01', endDate: null }] })) });
+    mount(<RosterView client={c} lang="en" isAdmin={false} />);
+    await screen.findAllByTestId('roster-cell');
+    await pick(/^Employee/, 'Dilnoza');
+    expect((await screen.findByTestId('roster-assignment')).textContent).toContain('2/2');
+    fireEvent.click(screen.getByTestId('roster-assignment-end'));
+    setPicker(await screen.findByTestId('roster-assignment-date'), '2026-12-20');
+    await act(async () => fireEvent.click(screen.getByTestId('roster-assignment-save')));
+    await waitFor(() => expect(c.updateAssignment).toHaveBeenCalledWith('a1', { patternId: 'p1', startDate: '2026-12-01', endDate: '2026-12-20' }));
+    fireEvent.click(await screen.findByTestId('roster-assignment-delete'));
+    expect(c.deleteAssignment).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(await screen.findByTestId('roster-assignment-delete-yes')));
+    await waitFor(() => expect(c.deleteAssignment).toHaveBeenCalledWith('a1'));
   });
 
   it('assigns a pattern from a date and ends an earlier open assignment the day before', async () => {

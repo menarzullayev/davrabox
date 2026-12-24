@@ -54,6 +54,9 @@ type Screen =
   /** `status` null: the person had come earlier today, nothing new was recorded. */
   | { k: 'result'; name: string; at: string; status: string | null };
 
+/** The platform suspended the organisation: the network is fine, so do not say it is down. */
+const suspended = (e: unknown) => e instanceof ApiError && e.status === 403 && e.detail === 'organization suspended';
+
 /**
  * The office kiosk (/kiosk, no user sign-in). A device pairs once with the administrator's code and keeps a kiosk token that can only
  * record check-ins. The server recognises the person; the kiosk captures frames and shows the answer. When the server is not sure it
@@ -112,7 +115,7 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
     } catch (e) {
       if (!alive.current) return;
       if (e instanceof ApiError && e.status === 401) return lost();
-      setProblem(t(lang, 'kioOffline')); // keep the token: the network may simply be down
+      setProblem(t(lang, suspended(e) ? 'kioSuspended' : 'kioOffline')); // keep the token: the network may simply be down
       setBootFails((n) => n + 1);
       setScreen({ k: 'boot' });
     } finally {
@@ -145,7 +148,7 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
     frames.current = [];
     const came = alreadyAt(e);
     if (came) return setScreen({ k: 'result', name: String((e as ApiError).extra?.['name'] ?? ''), at: came, status: null });
-    setProblem(isNetworkError(e) ? t(lang, 'kioOffline') : KIOSK_ERR[c] ? t(lang, KIOSK_ERR[c]!) : refusalText(lang, e));
+    setProblem(isNetworkError(e) ? t(lang, 'kioOffline') : suspended(e) ? t(lang, 'kioSuspended') : KIOSK_ERR[c] ? t(lang, KIOSK_ERR[c]!) : refusalText(lang, e));
     setScreen({ k: 'ready' });
   };
 

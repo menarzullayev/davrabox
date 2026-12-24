@@ -60,7 +60,7 @@ export class BalancesService {
       if (!s.employee) throw refuse(403, 'not_an_employee');
       const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
       if (!(span >= 0 && span <= 92)) throw refuse(400, 'bad_dates');
-      if (!(await c.query('SELECT 1 FROM attendance_absence_types WHERE id = $1', [absenceTypeId])).rowCount) throw new AttendanceError(404, 'absence type not found');
+      if (!(await c.query('SELECT 1 FROM attendance_absence_types WHERE id = $1 AND NOT archived', [absenceTypeId])).rowCount) throw new AttendanceError(404, 'absence type not found');
       const t = (await trackedTypes(c, [absenceTypeId]))[0];
       if (!t) return { tracked: false as const };
       const today = this.today();

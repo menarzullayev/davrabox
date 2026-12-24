@@ -228,6 +228,21 @@ describe('year rollover', () => {
       nowMs = Date.parse('2026-12-16T10:00:00Z');
     }
   });
+  it('December leave approved in January does not take the expired days twice', async () => {
+    const before = nowMs;
+    try {
+      const e = await mkEmp(deptX, '2025-03-01');
+      expect(await mine(e, annual)).toMatchObject({ balance: 21 });
+      const id = await absence(e, annual, '2026-12-28', '2026-12-30'); // 3 days, still waiting when the year ends
+      nowMs = Date.parse('2027-01-05T10:00:00Z');
+      const jan = await mine(e, annual);
+      expect((await ledger(e.empId, annual)).find((r) => r.kind === 'expiry')).toMatchObject({ days: -21 });
+      expect((await approve(mgrX, id)).status).toBe(200);
+      expect((await mine(e, annual)).balance).toBe(jan.balance);
+    } finally {
+      nowMs = before;
+    }
+  });
   it('unlimited carry-over (null) never expires anything', async () => {
     const t = (await owner.query("INSERT INTO attendance_absence_types (org_id, name, tracks_balance, quota_days, carry_over_cap, balance_from_year) VALUES ($1,'Unlimited',true,21,NULL,2026) RETURNING id", [adminA.orgId])).rows[0].id;
     const e = await mkEmp(deptX, '2026-01-01');
@@ -349,6 +364,18 @@ describe('admin rule editor (absence types)', () => {
     expect((await owner.query('SELECT balance_from_year FROM attendance_absence_types WHERE id = $1', [t])).rows[0].balance_from_year).toBe(new Date().getUTCFullYear());
     const e = await mkEmp(deptX, '2020-01-01');
     expect((await call('PUT', `/admin/attendance/absence-types/${t}`, e.actor.token, { name: 'x', paid: true })).status).toBe(403);
+  });
+  it('deleting a type that was used archives it: gone from the lists, its history kept, its name free', async () => {
+    const name = `Old ${uniq()}`;
+    const id = (await call('POST', '/admin/attendance/absence-types', adminA.token, { name, paid: true, tracksBalance: true })).body.id as string;
+    const e = await mkEmp(deptX, '2026-01-01');
+    await absence(e, id, '2026-12-21', '2026-12-22');
+    expect((await call('DELETE', `/admin/attendance/absence-types/${id}`, adminA.token)).status).toBe(200);
+    expect((await call('GET', '/admin/attendance/absence-types', adminA.token)).body.items.map((x: any) => x.id)).not.toContain(id);
+    expect((await call('GET', '/attendance/absence-types', e.actor.token)).body.items.map((x: any) => x.id)).not.toContain(id);
+    expect((await call('GET', '/attendance/requests', e.actor.token)).body.items[0]).toMatchObject({ absenceName: name });
+    expect((await call('DELETE', `/admin/attendance/absence-types/${id}`, adminA.token)).status).toBe(404);
+    expect((await call('POST', '/admin/attendance/absence-types', adminA.token, { name, paid: true })).status).toBe(201);
   });
   it('the employee list of absence types tells the form which types keep a balance', async () => {
     const e = await mkEmp(deptX, '2026-01-01');

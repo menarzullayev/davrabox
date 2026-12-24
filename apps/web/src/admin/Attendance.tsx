@@ -756,7 +756,7 @@ function Absence() {
                     <td data-label={t(lang, 'balCap')}>{x.tracksBalance ? (x.carryOverCap ?? t(lang, 'attNoLimit')) : '–'}</td>
                     <td className="board-acts board-acts--row">
                       <Button size="sm" onClick={() => setEditing(x)} aria-label={`${t(lang, 'attEdit')}: ${x.name}`} data-testid="att-absence-edit">{t(lang, 'attEdit')}</Button>
-                      <RowMenu lang={lang} name={x.name} items={[{ id: 'delete', label: t(lang, 'attDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-absence-delete', onSelect: () => ask(x.name, () => act(() => a.deleteAbsenceType(x.id))) }]} />
+                      <RowMenu lang={lang} name={x.name} items={[{ id: 'delete', label: t(lang, 'attDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-absence-delete', onSelect: () => ask(x.name, () => act(() => a.deleteAbsenceType(x.id)), tf(lang, 'attAbsenceDeleteAsk', { name: x.name })) }]} />
                     </td>
                   </tr>
                 ))}
@@ -879,12 +879,11 @@ function Balances() {
     setAdjusting(true);
     try {
       await a.adjustBalance({ employeeId: open.id, absenceTypeId: current.typeId, days: n, note: adjNote.trim() });
-      setErr(null);
-      setNotice(t(lang, 'balAdjustSaved'));
       setAdjDays('');
       setAdjNote('');
       await team.load();
-      await openLedger(open);
+      await openLedger(open); // clears the messages: ours comes after it
+      setNotice(t(lang, 'balAdjustSaved'));
     } catch (x) {
       setErr(t(lang, report(x)));
     } finally {
@@ -896,6 +895,7 @@ function Balances() {
     if (!open) return;
     try {
       await a.setHiredOn(open.id, hired || null);
+      setOpen({ ...open, hiredOn: hired || null });
       setErr(null);
       setNotice(t(lang, 'attSaved'));
       await team.load();

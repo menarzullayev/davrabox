@@ -42,7 +42,8 @@ export const balEn: Record<keyof typeof balUz, string> = {
   balAdjustSave: 'Save adjustment',
   balAdjustSaved: 'Adjustment saved.',
   balAdjustBad: 'Days must not be 0 and a note is required.',
-  balHiredOn: 'Hiring date',
+  balHiredOn: 'Start date',
   balHiredOnSave: 'Save date',
+  balKindReturned: 'Expired days returned',
   balType: 'Leave type',
 };

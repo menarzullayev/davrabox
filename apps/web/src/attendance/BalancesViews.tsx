@@ -92,7 +92,7 @@ export function LedgerList({ items, lang }: { items: LedgerEntry[]; lang: Lang }
     <ul data-testid="bal-ledger">
       {items.map((e) => (
         <li key={e.id}>
-          {dateText(lang, new Date(e.createdAt), { timeZone: TZ })}: {t(lang, KIND[e.kind])} <strong>{e.days > 0 ? '+' : ''}{Number(e.days.toFixed(2))}</strong>
+          {dateText(lang, new Date(e.createdAt), { timeZone: TZ })}: {t(lang, e.kind === 'adjustment' && !e.by && /^\d{4}$/u.test(e.note ?? '') ? 'balKindReturned' : KIND[e.kind])} <strong>{e.days > 0 ? '+' : ''}{Number(e.days.toFixed(2))}</strong>
           {e.period ? ` (${e.period})` : ''}
           {e.note ? ` ${e.note}` : ''}
           {e.by ? ` - ${e.by}` : ''}
