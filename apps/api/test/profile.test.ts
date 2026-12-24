@@ -146,6 +146,10 @@ describe('profile fields', () => {
     expect(await profile.joinCardOf(outsider.orgId, member.userId)).toEqual({ avatar: null, title: null, dept: null }); // RLS: not visible
   });
 
+  it('a malformed person id is a 404 before the database (36 dashes used to pass the shape check and fail the uuid cast: 500)', async () => {
+    for (const bad of ['-'.repeat(36), 'g'.repeat(36), `${member.userId.slice(0, 35)}-`]) expect(await status(profile.card(member, bad))).toBe(404);
+  });
+
   it('pictures are refused while storage is not configured (no silent success)', async () => {
     const off = new ProfileService(pool, { ...cfg, S3_ENDPOINT: undefined } as typeof cfg);
     expect(await status(off.setAvatar(member, png(256, 256)))).toBe(503);

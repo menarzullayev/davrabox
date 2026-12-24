@@ -2,6 +2,7 @@ import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { s3ClientOptions } from '../common/timeouts.js';
 import type { Config } from '../config.js';
 import type { ObjectEraser } from './ports.js';
+import { s3ClientOptions } from '../common/timeouts.js';
 
 /** Deletes file-sharing and recording objects. S3 answers success for a missing key, so every call is repeatable. */
 export class S3ObjectEraser implements ObjectEraser {

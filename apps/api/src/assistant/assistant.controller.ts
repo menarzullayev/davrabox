@@ -78,6 +78,22 @@ export class PlatformOwnerGuard implements CanActivate {
   }
 }
 
+const CURSOR_AT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+const CURSOR_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The `before` cursor of the conversation list: `<ISO time>|<uuid>` exactly as `next` returns it (the id part may be
+ * missing). Null for anything else: Date.parse alone accepts values like "1" that the database's timestamptz cast
+ * refuses, and a 36-character run of dashes is not a uuid, both of which used to end in a 500.
+ */
+export function parseConversationCursor(raw: string): { before: string; beforeId: string | null } | null {
+  const parts = raw.split('|');
+  const [at, id] = parts;
+  if (parts.length > 2 || !at || !CURSOR_AT_RE.test(at) || Number.isNaN(Date.parse(at))) return null;
+  if (id !== undefined && id !== '' && !CURSOR_ID_RE.test(id)) return null;
+  return { before: at, beforeId: id ? id : null };
+}
+
 const listSchema = z.object({ before: z.string().max(80).optional(), limit: z.coerce.number().int().min(1).max(100).default(30) });
 
 @Controller('v1/platform/assistant')
@@ -109,10 +125,9 @@ export class AssistantOwnerController {
     let before: string | null = null;
     let beforeId: string | null = null;
     if (p.data.before) {
-      const [at, id] = p.data.before.split('|');
-      if (!at || Number.isNaN(Date.parse(at))) throw new HttpException({ statusCode: 400, code: 'invalid_input', message: 'bad cursor' }, 400);
-      before = at;
-      beforeId = id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+      const cur = parseConversationCursor(p.data.before);
+      if (!cur) throw new HttpException({ statusCode: 400, code: 'invalid_input', message: 'bad cursor' }, 400);
+      ({ before, beforeId } = cur);
     }
     return this.svc.list(before, beforeId, p.data.limit);
   }
