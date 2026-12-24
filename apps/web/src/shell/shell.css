@@ -42,6 +42,8 @@
     .sh-orgline .sh-orgname { margin: 0; }
   }
   @media (min-width: 640px) { .sh-content { padding-bottom: var(--space-16); } }
+  /* Tabs are as wide as their words, not as the page. */
+  @media (min-width: 480px) { .sh .dx-tablist { inline-size: fit-content; max-inline-size: 100%; } }
   .sh .hm-main { width: 100%; margin: 0; }
 
   .sh-panel {
@@ -103,7 +105,12 @@
   .sh[data-console] .sh-panel { scrollbar-width: thin; }
   /* Phones: the sections are one "Section" picker (a bottom sheet) instead of the panel. */
   .adm-picker { display: none; }
-  @media (max-width: 639px) { .adm-picker { display: block; margin-bottom: var(--space-4); } }
+  /* The picker names the page, so neither its label nor a heading says it again. */
+  @media (max-width: 639px) {
+    .adm-picker { display: block; margin-bottom: var(--space-4); }
+    .adm-picker .dx-field__label, .adm-picker ~ .hr-page__title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .adm-picker .dx-select__control { font-weight: var(--weight-semibold); }
+  }
   .sh-admin-slot .adm-nav .dx-btn__label { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   .sh-admin-slot .adm-nav .dx-btn__label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .sh .adm--embedded { min-height: 0; padding: var(--sh-top) 0 var(--space-10); }

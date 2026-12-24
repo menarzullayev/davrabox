@@ -1,6 +1,11 @@
 // Applies the saved theme before first paint (external file: the CSP forbids inline scripts). Dark is the default.
 // On the landing page (path "/") it also starts the hero screenshot early: the image is the LCP element and would otherwise
 // be discovered only after the app bundle ran.
+// An http:// page has no cryptography for the sign-in: a real host name goes to https before anything else (the server does the
+// same; this covers a page kept in a cache). Addresses without a certificate (localhost, a bare IP) stay as they are.
+if (location.protocol === 'http:' && !window.isSecureContext && /[a-z]\.[a-z]{2,}$/i.test(location.hostname) && !/\.(localhost|test|local|internal)$/i.test(location.hostname)) {
+  location.replace('https:' + location.href.slice(5));
+}
 var theme = 'dark';
 try {
   var saved = localStorage.getItem('theme');

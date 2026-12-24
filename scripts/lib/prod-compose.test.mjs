@@ -92,3 +92,15 @@ describe('production compose: least privilege', () => {
     for (const name of ['caddy', 'keycloak', 'postgres', 'livekit', 'redis', 'minio', 'clamav']) expect(service(name), name).toMatch(/image: \S+@sha256:[0-9a-f]{64}/);
   });
 });
+
+describe('production Caddyfile: http:// goes to https', () => {
+  const caddy = readFileSync(new URL('../../deploy/prod/Caddyfile', import.meta.url), 'utf8');
+  it('before anything is served, by either header Cloudflare sends (without it the sign-in cannot work: no crypto on http)', () => {
+    const site = caddy.slice(caddy.indexOf('{$SITE_ADDRESS}'));
+    const at = site.indexOf('redir @plain https://{$PUBLIC_HOST}{uri} 308');
+    expect(at).toBeGreaterThan(0);
+    expect(at).toBeLessThan(site.indexOf('handle '));
+    expect(site).toMatch(/@plain header X-Forwarded-Proto http\n/);
+    expect(site).toContain('redir @plain_cf https://{$PUBLIC_HOST}{uri} 308');
+  });
+});

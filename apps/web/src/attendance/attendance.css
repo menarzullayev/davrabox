@@ -96,7 +96,7 @@
   .ts-legend b { display: inline-block; min-inline-size: 1.75rem; padding: 0 var(--space-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-weight: var(--weight-medium); text-align: center; }
 
   /* Number cards: the label, a large number in the colour of its meaning, its share below. */
-  .hr-stats--cards > div { display: grid; align-content: center; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-xl); min-width: 0; }
+  .hr-stats--cards > div { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-xl); min-width: 0; }
   .hr-stats--cards dd { margin: 0; font-size: var(--text-2xl); line-height: 1.1; font-weight: var(--weight-bold); font-variant-numeric: normal; } /* a lone number: fixed-width digits read as "1 5" */
   .hr-stats--cards dd.hr-stats__sub { color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-regular); }
   .hr-stats--cards [data-tone='accent'] dd:not(.hr-stats__sub) { color: var(--accent); }
@@ -173,17 +173,16 @@
     .board table.data > * > tr > :last-child { padding-inline-end: var(--space-4); }
     .board table.data > tbody > tr > td { block-size: 3rem; }
   }
-  .hr-recs > tbody > tr > td { block-size: 3rem; }
+  @media (min-width: 640px) { .hr-recs > tbody > tr > td { block-size: 3rem; } }
   .board table.data td > :is(p, .dx-alert) { margin: var(--space-1) 0 0; }
   .board table.data td.board-wide > span { display: block; }
   .board table.data td > p.muted { font-size: var(--text-xs); line-height: var(--leading-xs); }
 
-  /* Two or three tabs are as wide as their words, not as the page. */
-  :is(.sa, .hr-page, .adm) .dx-tablist { inline-size: fit-content; max-inline-size: 100%; }
-
+  /* A value of words ("2 soat 55 daq") beside the numbers. */
+  .hr-stats--cards dd[data-words] { font-size: var(--text-lg); }
   /* A narrow panel (phones, tablets): one card per row, the name on top, the facts as label and value. */
   @container board (max-width: 52rem) {
-    .board-table > tbody > tr > td.board-acts { justify-content: flex-end; }
+    .board-table > tbody > tr > td.board-acts { justify-content: flex-end; padding-block-start: var(--space-2); }
     .board-table > tbody > tr > td.board-acts > .dx-btn + .dx-btn { margin-inline-start: 0; }
     .board-table > tbody > tr > .board-note > .dx-field { inline-size: 100%; }
     .board-table > tbody > tr > td.board-wide { display: grid; justify-items: start; gap: var(--space-2); text-align: start; }

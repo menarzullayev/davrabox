@@ -315,8 +315,10 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
             <ul className="sa__admins">
               {o.adminList.map((a) => (
                 <li key={a.email} data-testid="sa-admin">
-                  <span className="sa__admin-name">{a.name}</span> <span className="muted">{a.email}</span> {a.owner ? <Badge>{t(lang, 'saDetailOwner')}</Badge> : null}{' '}
+                  <span className="sa__admin-name">{a.name}</span>
+                  {a.owner ? <Badge>{t(lang, 'saDetailOwner')}</Badge> : null}
                   {a.disabled ? <Badge tone="warning">{t(lang, 'saDetailDisabled')}</Badge> : null}
+                  <span className="muted sa__admin-mail">{a.email}</span>
                 </li>
               ))}
             </ul>

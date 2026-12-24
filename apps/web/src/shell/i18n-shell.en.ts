@@ -85,7 +85,6 @@ export const shellEn: Record<ShellKey, string> = {
   plUpgrade: 'Upgrade',
   plContact: 'Contact us',
 
-  dvLead: 'Check your camera, microphone, speaker and the connection to the media server before a meeting.',
   dvCamera: 'Camera',
   dvMic: 'Microphone',
   dvSpeaker: 'Speaker',

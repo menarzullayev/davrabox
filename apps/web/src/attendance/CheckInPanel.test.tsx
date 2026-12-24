@@ -54,7 +54,7 @@ describe('CheckInPanel', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
   it.each([
-    ['computer', /not on a computer/],
+    ['computer', /only in the SamMeet app on an Android phone/],
     ['iphone', /no iPhone app yet/],
     ['update', /out of date/],
   ] as const)('on %s there is no check-in button, only what to do instead; today is still shown', async (device, text) => {
