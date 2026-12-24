@@ -538,6 +538,7 @@ function Kiosks() {
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<AttKioskCreated | null>(null);
   const [revoking, setRevoking] = useState<AttKiosk | null>(null);
+  const [ask, askDialog] = useAskDelete();
   const [busy, setBusy] = useState(false);
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -583,7 +584,7 @@ function Kiosks() {
                   <td data-label={t(lang, 'attKioskLastSeen')}>{when(k.lastSeenAt)}</td>
                   <td className="board-acts">
                     {k.state !== 'revoked' && <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskRevoke')}: ${k.name}`} data-testid="att-kiosk-revoke" onClick={() => setRevoking(k)}>{t(lang, 'attKioskRevoke')}</Button>}
-                    <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskDelete')}: ${k.name}`} data-testid="att-kiosk-delete" onClick={() => void act(() => a.deleteKiosk(k.id))}>{t(lang, 'attDelete')}</Button>
+                    <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskDelete')}: ${k.name}`} data-testid="att-kiosk-delete" onClick={() => ask(k.name, () => act(() => a.deleteKiosk(k.id)))}>{t(lang, 'attDelete')}</Button>
                   </td>
                 </tr>
               ))}
@@ -592,6 +593,7 @@ function Kiosks() {
         </TableWrap>
       )}
       </Panel>
+      {askDialog}
       {adding && (
         <Modal title={t(lang, 'attKioskCreate')} onClose={() => setAdding(false)}>
           <form
