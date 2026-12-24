@@ -44,7 +44,7 @@ services:
 
   # Dev-mode Vault: in-memory, auto-unsealed, root token from dev.env. Production uses an HA Vault with auto-unseal/HSM.
   vault:
-    image: hashicorp/vault:1.18
+    image: hashicorp/vault:2.1
     container_name: davra-vault
     command: ["server", "-dev", "-dev-listen-address=0.0.0.0:8200"]
     environment:
