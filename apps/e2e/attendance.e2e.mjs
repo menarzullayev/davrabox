@@ -37,6 +37,7 @@ function haversineM(a, b) {
 }
 
 /** Now in the attendance zone: ISO weekday (1 = Monday), minutes since midnight, day of month, "YYYY-MM". */
+const tashkentDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 function tashkentNow() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
   return { weekday: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday) + 1, minutes: Number(p.hour) * 60 + Number(p.minute), day: Number(p.day), month: `${p.year}-${p.month}` };
@@ -115,7 +116,7 @@ try {
   await a.fill('[data-testid=emp-login]', emp.login);
   await a.fill('[data-testid=emp-password]', emp.password);
   const hireDefault = await a.getByTestId('emp-hired-on').getAttribute('data-value');
-  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  let todayIso = tashkentDate();
   check('the start date of a new employee defaults to today', hireDefault === todayIso, `${hireDefault} vs ${todayIso}`);
   await a.setInputFiles('[data-testid=emp-file]', photo);
   await a.waitForSelector('[data-testid=emp-thumb]', { timeout: 5000 });
@@ -136,6 +137,7 @@ try {
   if (t.minutes > 1425 || t.minutes < 2) {
     await new Promise((r) => setTimeout(r, ((1440 - t.minutes + 3) % 1440) * 60_000)); // never straddle midnight in Tashkent
     t = tashkentNow();
+    todayIso = tashkentDate(); // the schedule below is for the new day's weekday
   }
   const day = { start: hhmm(Math.max(0, t.minutes - 10)), end: hhmm(Math.min(1439, t.minutes + 10)) };
   if (!token) throw new Error('no bearer token seen in the admin app');
