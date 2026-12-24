@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { t, type Lang } from '../i18n';
-import { Alert, Button, ConnectingRing, Davra, IconCamera, IconChevronRight, IconClock, LanguageMenu, Logo, LogoMark, TextField, type ThemeChoice } from '../ui';
+import { Alert, Button, ConnectingRing, Davra, IconCamera, IconClock, LanguageMenu, Logo, LogoMark, TextField, type ThemeChoice } from '../ui';
 import { ButtonLink } from '../ui/ButtonLink';
 import { extractKeyFromText, storeKey } from '../e2ee/keys';
 import { appUrl } from '../routes';
@@ -161,13 +161,14 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                 {tx(lang, 'hSignInTitle')}
               </h2>
               <p className="si__card-text">{tx(lang, 'hSignInText')}</p>
-              <Button variant="primary" size="lg" fullWidth iconEnd={<IconChevronRight size={18} />} onClick={onSignIn}>
-                {t(lang, 'signIn')}
-              </Button>
-              <p className="si__or">{tx(lang, 'hSiOr')}</p>
-              <ButtonLink className="si__new" href="/signup" variant="secondary" size="lg" fullWidth aria-describedby="si-new-hint">
-                {tx(lang, 'hSignInNewOrg')}
-              </ButtonLink>
+              <div className="si__pair">
+                <Button variant="primary" size="lg" onClick={onSignIn}>
+                  {t(lang, 'signIn')}
+                </Button>
+                <ButtonLink className="si__new" href="/signup" variant="secondary" size="lg" aria-describedby="si-new-hint">
+                  {tx(lang, 'hSignInNewOrg')}
+                </ButtonLink>
+              </div>
               <p className="si__new-hint" id="si-new-hint">{tx(lang, 'hSiNewHint')}</p>
             </section>
           ) : (

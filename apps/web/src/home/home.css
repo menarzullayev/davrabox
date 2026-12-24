@@ -131,6 +131,11 @@
     /* Both "Join" and "Start a meeting" fit the first screen (decision 38): the code hint stays for screen readers, the placeholder shows the format. */
     .hm-join .dx-field__hint { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .hm-join .dx-input--code { min-height: 3rem; }
+    /* Join beside the code when the whole code still fits; otherwise (a long word, a very small phone) under it. */
+    .hm-join__form:not(:has(.dx-field ~ .dx-field)) { display: flex; flex-wrap: wrap; column-gap: var(--space-2); }
+    .hm-join__form:not(:has(.dx-field ~ .dx-field)) > .dx-field { flex: 1 1 11rem; }
+    .hm-join__form:not(:has(.dx-field ~ .dx-field)) > .hm-join__foot { flex: 1 1 auto; align-self: flex-end; }
+    .hm-join__form .dx-field__label { white-space: nowrap; }
     /* The Russian title ("Присоединиться к встрече") wrapped to two lines and pushed Start a meeting under the tab bar. */
     .hm-join > .hm-card__title { font-size: var(--text-lg); line-height: var(--leading-lg); }
   }
@@ -301,8 +306,6 @@
   .si__card { position: relative; z-index: 1; display: grid; gap: var(--space-4); box-sizing: border-box; padding: var(--space-8); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-2); box-shadow: var(--shadow-3); }
   .si__card-title { margin: 0; color: var(--text); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-bold); letter-spacing: -0.02em; }
   .si__card-text { margin: calc(var(--space-2) * -1) 0 var(--space-2); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
-  .si__or { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--text-subtle); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; }
-  .si__or::before, .si__or::after { content: ''; flex: 1; border-top: var(--border-w) solid var(--border); }
   .si__new-hint { margin: calc(var(--space-1) * -1) 0 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-sm); text-align: center; }
   .si__card-foot { margin: var(--space-2) 0 0; padding-top: var(--space-4); border-top: var(--border-w) solid var(--border); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-sm); text-align: center; }
   .si__join .dx-input { min-height: 48px; }
@@ -321,7 +324,9 @@
   .pj__problem { margin: 0; max-width: 42ch; color: var(--danger-fg); font-size: var(--text-sm); text-align: center; }
   .pj__toggles { display: grid; gap: var(--space-2); width: min(calc(100vw - 32px), 420px); justify-items: start; }
   .pj__skip { width: min(calc(100vw - 32px), 420px); color: var(--text-muted); }
-  .pj__actions { display: grid; gap: var(--space-2); width: min(calc(100vw - 32px), 420px); }
+  .pj__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); width: min(calc(100vw - 32px), 420px); }
+  :is(.pj__actions, .si__pair) > .dx-btn { flex: 1 1 auto; width: auto; }
+  .si__pair { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .si__hint { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .si__err { margin: 0; color: var(--danger-fg); font-size: var(--text-sm); line-height: var(--leading-sm); }
   /* Short windows (a laptop with browser bars): smaller title and card so both fit the first screen. */

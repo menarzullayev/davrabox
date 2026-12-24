@@ -10,8 +10,8 @@
   .sa__facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
   .sa__facts dt { color: var(--text-muted); }
   .sa__facts dd { margin: 0; }
-  .sa__rename { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
-  .sa__rename > :first-child { flex: 1 1 16rem; }
+  .sa__rename { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+  .sa__rename > :first-child { flex: 1 1 9rem; }
   .sa__admins-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .sa__admins-head > .sa__sub { margin: 0; }
   .sa__admins { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }

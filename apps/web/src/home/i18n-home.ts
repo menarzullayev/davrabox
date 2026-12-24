@@ -35,7 +35,6 @@ export const homeUz = {
   hSiMeetD: 'Uchrashuvlar, kutish xonasi, ekran ulashish va chat',
   hSiAttT: 'Xodimlar davomati',
   hSiAttD: 'Ishga kelish, smenalar, so‘rovlar va oylik tabel',
-  hSiOr: 'yoki',
   hSiHome: 'Bosh sahifa',
 
   hJoinTitle: 'Uchrashuvga qo‘shilish',

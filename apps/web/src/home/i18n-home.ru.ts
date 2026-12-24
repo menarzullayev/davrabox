@@ -35,7 +35,6 @@ export const homeRu: Record<HomeKey, string> = {
   hSiMeetD: 'Встречи, зал ожидания, демонстрация экрана и чат',
   hSiAttT: 'Учёт посещаемости',
   hSiAttD: 'Приход на работу, смены, заявки и табель за месяц',
-  hSiOr: 'или',
   hSiHome: 'Главная',
 
   hJoinTitle: 'Присоединиться к встрече',
