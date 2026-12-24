@@ -1,7 +1,9 @@
 // TEMPORARY: pictures of Keycloak's pages with the new version.
 import { chromium } from 'playwright-core';
 import { writeFileSync } from 'node:fs';
-const B = process.env.E2E_BASE_URL, OUT = process.env.OUT, PW = process.env.DEMO_USER_PASSWORD;
+import { createUser } from './kc.mjs';
+const U = await createUser();
+const B = process.env.E2E_BASE_URL, OUT = process.env.OUT, PW = U.password;
 const b = await chromium.launch();
 const log = [];
 const auth = (lang, extra = '') => `${B}/auth/realms/davrabox/protocol/openid-connect/auth?client_id=davrabox-web&response_type=code&scope=openid&redirect_uri=${encodeURIComponent(B + '/app')}&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&ui_locales=${lang}${extra}`;
@@ -20,8 +22,8 @@ for (const [vn, w, h] of [['pc', 1366, 768], ['tel', 375, 740]])
       await p.goto(auth(lang)); await shot(p, `${v}-1login`);
       if (v === 'pc-light') writeFileSync(`${OUT}/login.html`, await p.content());
       await p.click('a[href*=reset-credentials]'); await shot(p, `${v}-2reset`);
-      await p.goto(auth(lang)); await p.fill('#username', 'user.demo'); await p.fill('#password', 'wrong-one'); await p.click('#kc-login'); await shot(p, `${v}-3wrong`);
-      await p.goto(auth(lang, '&kc_action=idp_link:google')); await p.fill('#username', 'user.demo'); await p.fill('#password', PW); await p.click('#kc-login'); await p.waitForSelector('#kc-continue'); await shot(p, `${v}-4link`);
+      await p.goto(auth(lang)); await p.fill('#username', U.username); await p.fill('#password', 'wrong-one'); await p.click('#kc-login'); await shot(p, `${v}-3wrong`);
+      await p.goto(auth(lang, '&kc_action=idp_link:google')); await p.fill('#username', U.username); await p.fill('#password', PW); await p.click('#kc-login'); await p.waitForSelector('#kc-continue'); await shot(p, `${v}-4link`);
       await p.click('#kc-continue'); await p.waitForTimeout(800); log.push(`AFTER LINK ${p.url().split('?')[0]}`);
       await p.goto(auth(lang, '&kc_action=CONFIGURE_TOTP')); await shot(p, `${v}-5totp`);
       await p.goto(auth(lang, '&kc_action=UPDATE_PASSWORD')); await shot(p, `${v}-6password`);
