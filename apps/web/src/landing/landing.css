@@ -112,7 +112,7 @@
   .ln-module__title { margin: 0; color: var(--text); font-size: var(--text-xl); line-height: 1.2; font-weight: var(--weight-bold); letter-spacing: -0.01em; }
   /* A plain last section ends the page with room above the footer; the closing card (landing-stitch.css) keeps its own
      margin and even padding instead. */
-  .ln-main > section:last-child:not(.ln-closing, .hp-contact) { padding-bottom: var(--space-12); }
+  .ln-main > section:last-child:not(.ln-closing) { padding-bottom: var(--space-12); }
 
   /* ---- footer ----------------------------------------------------------------------------------------------- */
   .ln-footer { border-top: var(--border-w) solid var(--border); padding-block: var(--space-8); }

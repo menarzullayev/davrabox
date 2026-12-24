@@ -2,18 +2,21 @@
 @layer legacy, dx;
 
 @layer dx {
-  .hp-main > :is(section, .hp-body) { box-sizing: border-box; width: min(100% - 2 * var(--ln-gutter), 64rem); margin-inline: auto; }
-  .hp-main > .hp-hero { position: relative; z-index: 1; display: grid; gap: var(--space-3); padding-block: var(--space-10) var(--space-8); justify-items: center; text-align: center; }
-  .hp-hero > .ln-lead { max-width: 40rem; text-wrap: balance; margin: 0; font-size: var(--text-md); }
+  .hp-main > :is(section, .hp-body) { box-sizing: border-box; width: min(100% - 2 * var(--ln-gutter), var(--ln-max)); margin-inline: auto; }
+  .hp-main > .hp-hero { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-4) var(--space-8); padding-block: var(--space-10) var(--space-6); }
+  .hp-hero__text { display: grid; gap: var(--space-2); flex: 1 1 24rem; min-width: 0; }
+  .hp-hero .ln-lead { max-width: 52rem; margin: 0; font-size: var(--text-md); }
   .hp-title { margin: 0; text-wrap: balance; color: var(--text); font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.125rem); line-height: 1.1; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
-  .hp-search { position: relative; width: min(100%, 36rem); margin-block-start: var(--space-2); text-align: start; }
+  .hp-search { position: relative; flex: 0 1 36rem; min-width: min(100%, 20rem); }
   .hp-search .dx-field__label { position: absolute; width: var(--border-w); height: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .hp-search input { min-height: 3rem; padding-inline: 2.75rem var(--space-3); border-radius: var(--radius-pill); }
   .hp-search__icon { position: absolute; inset: 0.875rem auto auto var(--space-4); color: var(--text-subtle); pointer-events: none; }
   /* The found questions hang under the box, over the page, so nothing jumps while typing. */
   .hp-results { position: absolute; inset: calc(100% + var(--space-2)) 0 auto; padding: var(--space-3) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); box-shadow: var(--shadow-3); }
 
-  .hp-body { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: start; gap: var(--space-5); }
+  .hp-body { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 19rem; align-items: start; gap: var(--space-5); margin-block-end: var(--space-10); }
+  /* No room for three columns: the contact card goes under the answers. */
+  @media (max-width: 1279px) { .hp-body { grid-template-columns: 15rem minmax(0, 1fr); } .hp-contact { grid-column: 2; } }
   .hp-topics { position: sticky; inset-block-start: 6rem; display: grid; gap: var(--space-1); }
   .hp-topics a { display: flex; align-items: center; gap: var(--space-3); min-height: 2.5rem; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: none; }
   .hp-topics svg { flex: none; }
@@ -25,6 +28,8 @@
   /* Phones and narrow tablets: the topics are one line that scrolls sideways. */
   @media (max-width: 959px) {
     .hp-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .hp-contact { grid-column: 1; }
+    .hp-search { flex-basis: 100%; }
     .hp-topics { position: relative; inset-block-start: 0; display: flex; margin-inline-end: calc(var(--ln-gutter) * -1); padding-block: var(--space-1); overflow-x: auto; scrollbar-width: none; }
     .hp-topics a { flex: none; gap: var(--space-2); border: var(--border-w) solid var(--border); background: var(--surface-1); }
     .hp-card { padding: var(--space-4) var(--space-3) var(--space-2); }
@@ -45,12 +50,11 @@
   .hp-qa__q:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
   .hp-qa__q:focus-visible, .hp-results__list a:focus-visible, .hp-contact__mail:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   .hp-qa__a { margin: 0; padding: 0 var(--space-2) var(--space-3); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-md); white-space: pre-line; }
-  .hp-main > .hp-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); margin-block: var(--space-5) var(--space-10); padding: var(--space-4) var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); text-align: start; }
-  .hp-contact > div { flex: 1 1 24rem; display: grid; gap: var(--space-1); min-width: 0; }
-  .hp-contact__mail { font-size: var(--text-sm); }
+  .hp-contact { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); }
   .hp-contact :is(h2, p) { margin: 0; }
-  .hp-contact .ln-cta__title { color: var(--text); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
-  .hp-contact .ln-cta__text { color: var(--text-muted); font-size: var(--text-sm); }
+  .hp-contact__title { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+  .hp-contact__text { color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
+  .hp-contact__mail { max-width: 100%; font-size: var(--text-sm); overflow-wrap: anywhere; }
 }
 
-:root[data-style='liquid-glass'] :is(.hp-card, .hp-main > .hp-contact) { border-color: transparent; background: var(--glass-sheen), var(--glass-regular); box-shadow: var(--glass-rim), var(--shadow-1); }
+:root[data-style='liquid-glass'] :is(.hp-card, .hp-contact) { border-color: transparent; background: var(--glass-sheen), var(--glass-regular); box-shadow: var(--glass-rim), var(--shadow-1); }
