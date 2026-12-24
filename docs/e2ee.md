@@ -19,7 +19,8 @@ protects, what it does not, and how it works. There are three kinds of meeting:
    middle; the only sign of that is the security code (4c), which would differ between people. Comparing it is the check.
 3. **A newcomer gets the sender keys in use** as soon as the others see the announcement, so nobody's picture pauses when someone
    joins. A new sender key is made when someone **leaves** (they never get it). In a room with more than ten others, leaves are folded
-   together for up to 30 seconds and the new key is used once everybody has had time to fetch it.
+   together for up to 30 seconds, and the new key is used once it was handed to everybody and they had time to fetch it. Until then
+   newcomers get both, and no further key is started.
 4. **History key.** Chat, polls, Q&A and the whiteboard are kept 24 hours sealed with a random key the people in the call share
    (`group-keys.ts`). Whoever is alone in the meeting makes one; everyone hands the newest three to each newcomer inside the sealed
    copies, the newest one seals, older ones still open. It lives in `sessionStorage` of the tab, so a reload reads the chat again. If

@@ -60,10 +60,10 @@ afterAll(async () => {
 });
 
 describe('catalog (decision 2)', () => {
-  it('has the 27 personal settings in 6 groups, plus the organization rules and the hidden legacy recording retention', () => {
-    expect(PERSONAL).toHaveLength(27);
+  it('has the 26 personal settings in 6 groups, plus the organization rules and the hidden legacy recording retention', () => {
+    expect(PERSONAL).toHaveLength(26);
     const groups = (g: string) => PERSONAL.filter((s) => s.group === g).length;
-    expect([groups('security'), groups('scheduling'), groups('meeting'), groups('notifications'), groups('appearance'), groups('recording')]).toEqual([6, 5, 9, 3, 3, 1]);
+    expect([groups('security'), groups('scheduling'), groups('meeting'), groups('notifications'), groups('appearance'), groups('recording')]).toEqual([5, 5, 9, 3, 3, 1]);
     expect(SETTINGS.filter((s) => s.orgOnly).map((s) => s.key)).toEqual(['joinDisclaimer', 'countryRule', 'countries']);
     expect(SETTINGS.filter((s) => s.recording).map((s) => s.key)).toEqual(['recordingRetentionDays']);
     // Dead with the server recorder (a browser recording always asks first and cannot start by itself): migration 035.

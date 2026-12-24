@@ -41,6 +41,12 @@ export const GROUP_WAIT_MS = 8000;
 export const SMALL_ROOM = 10;
 export const rekeyDelay = (others: number, random = Math.random()): number =>
   others <= SMALL_ROOM ? REKEY_DEBOUNCE_MS : Math.min(30_000, Math.round((REKEY_DEBOUNCE_MS + (others - SMALL_ROOM) * 100) * (1 + random / 2)));
+/** However many people keep leaving, a new key is not put off longer than this. */
+export const REKEY_MAX_WAIT_MS = 30_000;
+/** Sealed copies per request: the API takes bodies up to 100 KB. */
+export const KEYS_PER_PUT = 100;
+/** In a big room fewer reads, spread out: everybody reads after every change. */
+const BIG_BURST_MS = [1000, 4000, 9000];
 /** In a big room the others may fetch the new key only at their next poll. */
 export const switchDelay = (others: number): number => (others <= SMALL_ROOM ? SWITCH_DELAY_MS : POLL_MS + 2000);
 
@@ -59,13 +65,43 @@ export interface SenderKeysOptions {
   group?: { initial: readonly GroupKey[]; onChange(ring: GroupKey[]): void };
 }
 
+interface SenderKey {
+  epoch: number;
+  key: Uint8Array;
+}
+
+/** What goes sealed behind the newest sender key: a flag, the key still in use with its epoch (if another), the history keys. */
+export function packExtra(inUse: SenderKey | null, ring: readonly GroupKey[]): Uint8Array {
+  const group = packGroupKeys(ring);
+  const head = inUse ? 5 + SENDER_KEY_BYTES : 1;
+  const out = new Uint8Array(head + group.length);
+  if (inUse) {
+    out[0] = 1;
+    new DataView(out.buffer).setUint32(1, inUse.epoch);
+    out.set(inUse.key, 5);
+  }
+  out.set(group, head);
+  return out;
+}
+export function unpackExtra(bytes: Uint8Array): { inUse: SenderKey | null; ring: GroupKey[] } {
+  if (bytes[0] !== 1) return { inUse: null, ring: unpackGroupKeys(bytes.subarray(1)) };
+  const head = 5 + SENDER_KEY_BYTES;
+  if (bytes.length < head) return { inUse: null, ring: [] };
+  const epoch = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(1);
+  return { inUse: { epoch, key: bytes.slice(5, head) }, ring: unpackGroupKeys(bytes.subarray(head)) };
+}
+
 export class SenderKeys {
   private session!: SessionKeys;
   private me!: Peer;
   private macKey: CryptoKey | null = null;
   private ring: GroupKey[] = [];
   private epoch = 0;
-  private current = new Uint8Array(0);
+  /** The sender key in use, and the next one from when it is made until everybody had time to fetch it. Never more than one waits. */
+  private active: SenderKey = { epoch: 0, key: new Uint8Array(0) };
+  private pending: SenderKey | null = null;
+  /** Since when a new key is wanted (someone joined or left); undefined when none is. */
+  private wantedSince: number | undefined;
   private present = new Set<string>();
   private readonly peers = new Map<string, Peer>();
   private readonly sent = new Map<string, string>(); // identity -> `${sid}:${epoch}:${history keys}` last handed over
@@ -74,7 +110,7 @@ export class SenderKeys {
   /** A newcomer gets no sender key older than the one made after they arrived (they must not open what came before). */
   private readonly minEpoch = new Map<string, number>();
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
-  private readonly burstTimers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly burstTimers = new Map<ReturnType<typeof setTimeout>, number>();
   /** What the relay gave so far (an incremental read brings only changes), and what of it was already worked through. */
   private readonly hellos = new Map<string, string>();
   private readonly copies = new Map<string, string>();
@@ -105,8 +141,8 @@ export class SenderKeys {
     this.me = { id: this.o.identity, pub: this.session.pub, sid: this.session.sid };
     this.macKey = this.o.meetingKey === null ? null : await helloKey(this.o.meetingKey);
     this.epoch = 1;
-    this.current = crypto.getRandomValues(new Uint8Array(SENDER_KEY_BYTES));
-    await this.o.sink.setKey(this.me.id, this.current, this.epoch % KEYRING);
+    this.active = { epoch: this.epoch, key: crypto.getRandomValues(new Uint8Array(SENDER_KEY_BYTES)) };
+    await this.o.sink.setKey(this.me.id, this.active.key, this.epoch % KEYRING);
   }
 
   /** Once connected: announce this session and fetch what the others announced and sent. */
@@ -134,8 +170,8 @@ export class SenderKeys {
     this.present = next;
     if (!changed || !this.started || this.disposed) return;
     if (!this.auto || left.length > 0) {
-      clearTimeout(this.rekeyTimer);
-      this.rekeyTimer = setTimeout(() => void this.rekey(), rekeyDelay(next.size));
+      this.wantedSince ??= Date.now();
+      this.scheduleRekey();
     }
     this.burst();
   }
@@ -172,12 +208,24 @@ export class SenderKeys {
 
   /** A few reads in a row; a new change restarts the row instead of adding another one (many people joining at once). */
   private burst(): void {
-    for (const t of this.burstTimers) {
+    const now = Date.now();
+    const soonest = Math.min(...this.burstTimers.values());
+    for (const t of this.burstTimers.keys()) {
       clearTimeout(t);
       this.timers.delete(t);
     }
     this.burstTimers.clear();
-    for (const ms of FETCH_BURST_MS) this.burstTimers.add(this.later(ms, () => void this.refresh()));
+    const big = this.present.size > SMALL_ROOM;
+    const waits = big ? BIG_BURST_MS.map((ms) => ms * (1 + Math.random())) : [...FETCH_BURST_MS];
+    // The read that was due next stays due, or a steady stream of joins would put it off for ever.
+    if (soonest - now < waits[0]!) waits[0] = Math.max(0, soonest - now);
+    for (const ms of waits) {
+      const t = this.later(ms, () => {
+        this.burstTimers.delete(t);
+        void this.refresh();
+      });
+      this.burstTimers.set(t, now + ms);
+    }
   }
 
   private async announce(): Promise<void> {
@@ -187,7 +235,9 @@ export class SenderKeys {
 
   /** Nobody handed over a history key (this person is alone, or the others have none): make one. */
   private ensureGroup(): void {
-    if (this.ring.length === 0) this.learnGroup([newGroupKey()]);
+    if (this.ring.length > 0) return;
+    this.learnGroup([newGroupKey()]);
+    if (this.present.size > 0) void this.refresh(); // hands it to the others
   }
 
   private learnGroup(more: readonly GroupKey[]): void {
@@ -195,7 +245,6 @@ export class SenderKeys {
     if (groupMark(next) === groupMark(this.ring)) return;
     this.ring = next;
     this.o.group?.onChange([...next]);
-    if (!this.running) void this.refresh(); // whoever has the older set gets the new one (a running read hands it over itself)
   }
 
   private poll(): void {
@@ -206,18 +255,41 @@ export class SenderKeys {
     });
   }
 
-  private async rekey(): Promise<void> {
+  /** Changes close together make one new key; while one waits to be used, the next waits for it (see `switchWhenHeld`). */
+  private scheduleRekey(): void {
+    clearTimeout(this.rekeyTimer);
+    if (this.disposed || this.pending || this.wantedSince === undefined) return;
+    const left = REKEY_MAX_WAIT_MS - (Date.now() - this.wantedSince);
+    this.rekeyTimer = setTimeout(() => this.rekey(), Math.max(0, Math.min(rekeyDelay(this.present.size), left)));
+  }
+
+  private rekey(): void {
     if (this.disposed) return;
+    this.wantedSince = undefined;
     this.epoch += 1;
-    this.current = crypto.getRandomValues(new Uint8Array(SENDER_KEY_BYTES));
-    const epoch = this.epoch;
-    const others = this.present.size;
-    const key = this.current;
-    await this.handOver().catch(() => undefined); // handed over again with the next read
-    // Switch only if no newer key replaced this one meanwhile.
-    this.later(switchDelay(others), () => {
-      if (this.epoch === epoch) void this.o.sink.setKey(this.me.id, key, epoch % KEYRING).catch(() => undefined);
+    this.pending = { epoch: this.epoch, key: crypto.getRandomValues(new Uint8Array(SENDER_KEY_BYTES)) };
+    void this.refresh(); // hands it over
+    this.later(switchDelay(this.present.size), () => this.switchWhenHeld());
+  }
+
+  /** Uses the waiting key once it was handed to everybody announced; until then the one in use, which everybody has, goes on. */
+  private switchWhenHeld(): void {
+    const next = this.pending;
+    if (!next) return;
+    const held = [...this.present].every((id) => {
+      const peer = this.peers.get(id);
+      return !peer || this.sent.get(id)?.startsWith(`${peer.sid}:${next.epoch}:`);
     });
+    if (!held) {
+      void this.refresh();
+      this.later(SWITCH_DELAY_MS, () => this.switchWhenHeld());
+      return;
+    }
+    this.active = next;
+    this.pending = null;
+    void this.o.sink.setKey(this.me.id, next.key, next.epoch % KEYRING).catch(() => undefined);
+    void this.refresh();
+    this.scheduleRekey(); // someone may have left meanwhile
   }
 
   /** One refresh at a time; a request during one runs once more right after it. */
@@ -240,10 +312,12 @@ export class SenderKeys {
   private async refreshOnce(): Promise<void> {
     if (this.disposed) return;
     if (!this.announced) await this.announce();
-    const state = await this.o.transport.fetch(this.since);
-    this.since = state.at;
-    for (const h of state.hellos) this.hellos.set(h.identity, h.payload);
-    for (const k of state.keys) this.copies.set(k.from, k.payload);
+    const state = await this.o.transport.fetch(this.since).catch(() => null); // what is known already is still handed over
+    if (state) {
+      this.since = state.at;
+      for (const h of state.hellos) this.hellos.set(h.identity, h.payload);
+      for (const k of state.keys) this.copies.set(k.from, k.payload);
+    }
     for (const [identity, payload] of this.hellos) {
       const h = { identity, payload };
       if (h.identity === this.me.id || !this.present.has(h.identity) || this.helloDone.get(h.identity) === h.payload) continue;
@@ -268,10 +342,13 @@ export class SenderKeys {
       const opened = await unwrapSenderKey(this.o.meetingId, this.me, this.session.priv, from, k.payload);
       this.copyDone.set(k.from, `${from.sid}:${k.payload}`);
       if (!opened) continue;
-      if (this.auto && opened.extra.length > 0) this.learnGroup(unpackGroupKeys(opened.extra));
+      const more = this.auto ? unpackExtra(opened.extra) : null;
+      if (more) this.learnGroup(more.ring);
       const last = this.seen.get(k.from);
       const [lastSid, lastEpoch] = last ? [last.slice(0, last.lastIndexOf(':')), Number(last.slice(last.lastIndexOf(':') + 1))] : ['', 0];
-      if (lastSid === from.sid && opened.epoch <= lastEpoch) continue; // an old copy: never go back to an earlier key
+      const have = lastSid === from.sid ? lastEpoch : 0;
+      if (opened.epoch <= have) continue; // an old copy: never go back to an earlier key
+      if (more?.inUse && more.inUse.epoch > have && more.inUse.epoch < opened.epoch) await this.o.sink.setKey(k.from, more.inUse.key, more.inUse.epoch % KEYRING);
       await this.o.sink.setKey(k.from, opened.key, opened.epoch % KEYRING);
       this.seen.set(k.from, `${from.sid}:${opened.epoch}`);
     }
@@ -279,24 +356,32 @@ export class SenderKeys {
     await this.publishCode();
   }
 
-  /** Seals the current sender key for every announced participant in the room who does not have it yet. */
+  /**
+   * Seals the newest sender key for every announced participant in the room who does not have it yet. In an automatic meeting the
+   * one still in use goes along while a newer one waits, so a newcomer sees and hears at once. Only `refresh` calls this, so two
+   * uploads never overlap and an older one cannot land last.
+   */
   private async handOver(): Promise<void> {
-    const items: Array<{ to: string; payload: string }> = [];
-    const marks: Array<[string, string]> = [];
-    const extra = this.auto ? packGroupKeys(this.ring) : undefined;
+    const newest = this.pending ?? this.active;
+    const extra = this.auto ? packExtra(this.pending ? this.active : null, this.ring) : undefined;
     const group = this.auto ? groupMark(this.ring) : '';
+    const items: Array<{ to: string; payload: string; mark: string }> = [];
     for (const id of this.present) {
       const peer = this.peers.get(id);
-      if (!peer || this.epoch < (this.minEpoch.get(id) ?? 0)) continue;
-      const mark = `${peer.sid}:${this.epoch}:${group}`;
+      if (!peer || newest.epoch < (this.minEpoch.get(id) ?? 0)) continue;
+      const mark = `${peer.sid}:${newest.epoch}:${group}`;
       if (this.sent.get(id) === mark) continue;
-      const w = await wrapSenderKey(this.o.meetingId, this.me, this.session.priv, peer, this.epoch, this.current, extra);
-      items.push({ to: id, payload: JSON.stringify(w) });
-      marks.push([id, mark]);
+      try {
+        items.push({ to: id, payload: JSON.stringify(await wrapSenderKey(this.o.meetingId, this.me, this.session.priv, peer, newest.epoch, newest.key, extra)), mark });
+      } catch {
+        /* one person's bad key must not keep everybody else waiting */
+      }
     }
-    if (items.length === 0 || this.disposed) return;
-    await this.o.transport.putKeys(items);
-    for (const [id, mark] of marks) this.sent.set(id, mark);
+    for (let at = 0; at < items.length && !this.disposed; at += KEYS_PER_PUT) {
+      const part = items.slice(at, at + KEYS_PER_PUT);
+      await this.o.transport.putKeys(part.map(({ to, payload }) => ({ to, payload })));
+      for (const i of part) this.sent.set(i.to, i.mark);
+    }
   }
 
   private async publishCode(): Promise<void> {

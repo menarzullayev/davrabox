@@ -10,7 +10,7 @@ import { MAX_POLLS, parsePollDef, type Poll, type PollDef } from './protocol';
 export interface PollsAccess extends HistoryAccess {
   sealer: Sealer;
   /** Changes when a history key arrives: what could not be opened before is read again. */
-  rev?: string;
+  rev?: number;
 }
 
 // The creator (a host-side member: the API's `by`) is bound in too, so a definition cannot be passed off as another's.

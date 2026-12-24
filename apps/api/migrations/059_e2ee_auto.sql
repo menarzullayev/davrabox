@@ -10,10 +10,13 @@ ALTER TABLE meetings ADD CONSTRAINT meetings_e2ee_auto_ck CHECK (e2ee OR NOT e2e
 -- chat and files were kept for a plain meeting). The policy is lifted for the owner only, inside this migration.
 ALTER TABLE meetings NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE meeting_access NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE guest_sessions NO FORCE ROW LEVEL SECURITY;
 UPDATE meetings m SET e2ee = true, e2ee_auto = true
  WHERE NOT m.e2ee AND m.cancelled_at IS NULL
    AND (m.personal_owner IS NOT NULL
-        OR (m.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM meeting_access a WHERE a.meeting_id = m.id)));
+        OR (m.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM meeting_access a WHERE a.meeting_id = m.id)
+            AND NOT EXISTS (SELECT 1 FROM guest_sessions g WHERE g.meeting_id = m.id)));
+ALTER TABLE guest_sessions FORCE ROW LEVEL SECURITY;
 ALTER TABLE meeting_access FORCE ROW LEVEL SECURITY;
 ALTER TABLE meetings FORCE ROW LEVEL SECURITY;
 

@@ -85,6 +85,12 @@ export async function verifyHello(key: CryptoKey | null, meetingId: string, iden
   if (!h || h.v !== 2 || h.id !== identity || typeof h.pub !== 'string' || typeof h.sid !== 'string') return null;
   const pub = fromB64(h.pub);
   if (!pub || pub.length !== 65 || pub[0] !== 4 || fromB64(h.sid)?.length !== 16) return null;
+  try {
+    // The right length is not enough: a value that is no point on the curve would fail later, while keys are sealed for everybody.
+    await crypto.subtle.importKey('raw', buf(pub), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  } catch {
+    return null;
+  }
   if (!key) return h as Hello;
   const mac = fromB64(h.mac);
   if (!mac) return null;

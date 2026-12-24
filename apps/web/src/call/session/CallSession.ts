@@ -9,7 +9,7 @@ import { pauseCameraInBackground } from '../background-camera';
 import { chime } from '../chime';
 import { leaveNotice } from '../disconnect';
 import { relayFor } from '../../e2ee/relay-client';
-import { groupMark, loadGroupKeys, storeGroupKeys, type GroupKey } from '../../e2ee/group-keys';
+import { loadGroupKeys, storeGroupKeys, type GroupKey } from '../../e2ee/group-keys';
 import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored, type HistoryAccess, type Sealer } from '../history';
 import { patientReconnect, pixelDensity, publishDefaults } from '../media-options';
 import { OPEN_POLICY, parseLivePerms, parseRoomLocked, parseRoomPolicy, startMedia, type LivePerms, type RoomPolicy } from '../policy';
@@ -83,8 +83,8 @@ export interface CallState {
   e2eeOn: boolean;
   /** The security code everyone compares (E2EE stage 2), or null while someone is not yet announced. */
   e2eeCode: string | null;
-  /** Names the history keys held (automatic meetings); changes when one arrives. */
-  e2eeGroup: string;
+  /** Grows when a history key arrives (automatic meetings). */
+  e2eeGroup: number;
   e2eeUnsupported: boolean;
   error: string | null;
   /** The error needs the person's action (a wrong key): it stays until closed. */
@@ -186,7 +186,7 @@ export class CallSession {
       askUnmute: false,
       e2eeOn: false,
       e2eeCode: null,
-      e2eeGroup: '',
+      e2eeGroup: 0,
       e2eeUnsupported: false,
       error: null,
       errorPersistent: false,
@@ -248,7 +248,7 @@ export class CallSession {
     if (this.disposed) return;
     this.group = ring;
     storeGroupKeys(this.inputs.code, ring);
-    this.store.patch({ e2eeGroup: groupMark(ring) });
+    this.store.patch({ e2eeGroup: this.state.e2eeGroup + 1 });
     if (this.room && this.state.connected) this.restoreHistory(this.room); // what could not be opened before
   }
 
@@ -431,7 +431,6 @@ export class CallSession {
         let wrongShown = false;
         if (this.isAuto) {
           this.group = loadGroupKeys(this.inputs.code);
-          this.store.patch({ e2eeGroup: groupMark(this.group) });
         }
         await e2ee.installKey({
           identity,

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateMeetingKey } from './keys';
 import type { GroupKey } from './group-keys';
-import { SenderKeys, GROUP_WAIT_MS, KEYRING, POLL_MS, SMALL_ROOM, rekeyDelay, switchDelay, type RelayTransport } from './sender-keys';
+import { makeHello, newSession, toB64 } from './sender-crypto';
+import { SenderKeys, GROUP_WAIT_MS, KEYRING, KEYS_PER_PUT, REKEY_MAX_WAIT_MS, POLL_MS, SMALL_ROOM, rekeyDelay, switchDelay, type RelayTransport } from './sender-keys';
 
 // Three browsers and the API relay in memory. The relay behaves like the real one: it stores the latest hello per identity
 // and the latest sealed copy per sender and recipient, and names the sender itself (callers cannot speak for others).
@@ -295,6 +296,94 @@ describe('automatic meetings: no key in the link', () => {
     expect(rekeyDelay(300, 1)).toBe(30_000);
     expect(switchDelay(SMALL_ROOM)).toBe(2000);
     expect(switchDelay(100)).toBeGreaterThan(POLL_MS);
+  });
+
+  it('in a big room people keep leaving: keys still change, one at a time, and a newcomer can open what is sent at any moment', async () => {
+    const r = relay();
+    const a = client(r, null, 'alice');
+    await a.keys.init();
+    const crowd = Array.from({ length: 40 }, (_, i) => `p${i}`); // present, not announced: only the pace matters
+    await a.keys.start(crowd);
+    for (let i = 0; i < 8; i++) {
+      a.keys.setPresent(crowd.slice(i + 1));
+      await advance(8000);
+    }
+    const used = a.applied.filter((x) => x.identity === 'alice').length;
+    expect(used).toBeGreaterThanOrEqual(3); // each new key was put to use although leaves went on
+    expect(a.keys.currentEpoch - used).toBeLessThanOrEqual(1); // never more than one waiting
+    const b = client(r, null, 'bob');
+    await b.keys.init();
+    await b.keys.start(['alice']);
+    a.keys.setPresent([...crowd.slice(9), 'bob']);
+    await until(() => !!b.last('alice'));
+    expect(b.applied.some((x) => x.identity === 'alice' && x.key === a.last('alice')!.key)).toBe(true);
+  }, 60_000);
+
+  it('leaves that never pause do not put a new key off for ever', async () => {
+    const r = relay();
+    const a = client(r, null, 'alice');
+    await a.keys.init();
+    const crowd = Array.from({ length: 60 }, (_, i) => `p${i}`);
+    await a.keys.start(crowd);
+    for (let i = 0; i < REKEY_MAX_WAIT_MS / 1000 + 2; i++) {
+      a.keys.setPresent(crowd.slice(i + 1));
+      await advance(1000);
+    }
+    expect(a.keys.currentEpoch).toBe(2);
+  }, 60_000);
+
+  it('a room of 300: copies go in parts that fit a request, and a key is used only after the upload worked', async () => {
+    const r = relay();
+    const t = r.for('alice');
+    const parts: number[] = [];
+    let broken = true;
+    let refused = 0;
+    const a = client(r, null, 'alice', [1, 2, 3].map((n) => ({ k: generateMeetingKey(), t: n })), {
+      ...t,
+      putKeys: async (items) => {
+        const size = JSON.stringify({ items }).length;
+        if (size > 100 * 1024) throw new Error('413');
+        if (broken) {
+          refused++;
+          throw new Error('offline');
+        }
+        parts.push(items.length);
+        return t.putKeys(items);
+      },
+    });
+    await a.keys.init();
+    const ids = Array.from({ length: 299 }, (_, i) => `guest:00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+    const s = await newSession();
+    for (const id of ids) r.hellos.set(id, JSON.stringify(await makeHello(null, 'm1', id, s)));
+    await a.keys.start(ids);
+    a.keys.setPresent(ids.slice(1)); // someone leaves while the API is unreachable
+    await advance(70_000);
+    expect(a.keys.currentEpoch).toBe(2);
+    expect(a.applied.filter((x) => x.identity === 'alice')).toHaveLength(1); // still the key everybody has
+    expect(refused).toBeGreaterThan(0);
+    broken = false;
+    // Hundreds of sealed copies are real work: give it real time, not only fake time.
+    const t0 = performance.now();
+    while (a.applied.filter((x) => x.identity === 'alice').length < 2 && performance.now() - t0 < 60_000) await advance(250);
+    expect(a.applied.filter((x) => x.identity === 'alice')).toHaveLength(2);
+    expect(Math.max(...parts)).toBe(KEYS_PER_PUT);
+    expect(r.keys.size).toBe(298);
+  }, 120_000);
+
+  it('one announcement with a broken public key does not keep the others from getting theirs', async () => {
+    const r = relay();
+    const bad = new Uint8Array(65).fill(7);
+    bad[0] = 4;
+    const good = await newSession();
+    r.hellos.set('mallory', JSON.stringify(await makeHello(null, 'm1', 'mallory', { ...good, pub: toB64(bad) })));
+    const a = client(r, null, 'alice');
+    const b = client(r, null, 'bob');
+    await a.keys.init();
+    await b.keys.init();
+    await a.keys.start(['mallory', 'bob']);
+    await b.keys.start(['alice']);
+    await until(() => b.last('alice')?.key === a.last('alice')?.key);
+    expect(a.wrong).toEqual(['mallory']);
   });
 
   it('a meeting with a link key never accepts an unauthenticated announcement', async () => {
