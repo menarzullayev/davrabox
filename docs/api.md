@@ -149,6 +149,7 @@ A meeting can let people in with only its code and a display name. Three levels 
 
 ```
 POST /v1/guest/meetings/:code/join   { "name": "Ali Valiyev", "passcode": "…" }   -> 200 joined | waiting
+GET  /v1/guest/meetings/:code/host                                                 -> 200 { "waiting": true } while the host side is absent (after a 409 host_absent; not a join attempt)
 GET  /v1/guest/requests/:id          Authorization: Bearer <guestToken>            -> 200 waiting | joined, 403 denied
 ```
 

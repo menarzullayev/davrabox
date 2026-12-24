@@ -180,3 +180,43 @@ describe('a call that lost its connection', () => {
     expect(location.pathname).toBe('/');
   });
 });
+
+describe('a guest waiting for a host who has not started', () => {
+  const absent = () => new ApiError(409, 'the host has not started this meeting yet', 'host_absent', { title: 'T' });
+  const wait = async () => {
+    const h = setup('');
+    await waitFor(() => expect(h.result.current.restoring).toBe(false));
+    await act(() => h.result.current.doGuestJoin(CODE, 'Ali', 'pw'));
+    expect(h.result.current.hostWait?.title).toBe('T');
+    return h.result;
+  };
+
+  it('asks whether the host is there and joins only then', async () => {
+    const join = vi.spyOn(api, 'guestJoin').mockRejectedValueOnce(absent());
+    const ask = vi.spyOn(api, 'guestHostWait').mockResolvedValue({ waiting: true });
+    const result = await wait();
+    for (let i = 0; i < 3; i++) await act(async () => result.current.hostWait!.retry());
+    expect(ask).toHaveBeenCalledTimes(3);
+    expect(join).toHaveBeenCalledTimes(1); // waiting is not a join attempt
+
+    ask.mockRejectedValueOnce(new ApiError(429, 'too many requests'));
+    await act(async () => result.current.hostWait!.retry());
+    expect(result.current.hostWait).not.toBeNull(); // a busy server does not end the wait
+
+    ask.mockResolvedValue({ waiting: false });
+    join.mockResolvedValueOnce({ ...joinedResult, guestToken: 'g', requestId: 'r' } as never);
+    await act(async () => result.current.hostWait!.retry());
+    await waitFor(() => expect(result.current.guestJoined?.code).toBe(CODE));
+    expect(join).toHaveBeenLastCalledWith(CODE, 'Ali', 'pw', false);
+    expect(result.current.hostWait).toBeNull();
+  });
+
+  it('says why when the join is refused after the wait', async () => {
+    vi.spyOn(api, 'guestJoin').mockRejectedValueOnce(absent()).mockRejectedValueOnce(new ApiError(403, 'wrong passcode'));
+    vi.spyOn(api, 'guestHostWait').mockResolvedValue({ waiting: false });
+    const result = await wait();
+    await act(async () => result.current.hostWait!.retry());
+    await waitFor(() => expect(result.current.hostWait).toBeNull());
+    expect(result.current.ended).not.toBeNull();
+  });
+});

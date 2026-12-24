@@ -216,6 +216,12 @@ describe('sinks', () => {
     expect(isDiskFull(new Error('network'))).toBe(false);
   });
 
+  it('a file the browser could not finish is an error, not a saved recording; giving up never throws', async () => {
+    const out = () => ({ write: async () => undefined, close: async () => Promise.reject(new Error('stream errored')) });
+    await expect(new FileSink(out(), 'x.webm').close()).rejects.toThrow('stream errored');
+    await expect(new FileSink(out(), 'x.webm').abort()).resolves.toBeUndefined();
+  });
+
   it('MemorySink downloads one file on close, nothing when empty', async () => {
     const save = vi.fn();
     const s = new MemorySink('a.webm', 'video/webm;codecs=vp9,opus', save);

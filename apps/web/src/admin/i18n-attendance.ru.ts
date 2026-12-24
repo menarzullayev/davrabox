@@ -27,6 +27,8 @@ export const attRu: Record<keyof typeof attUz, string> = {
   attNoPhoto: 'Нет фото',
   attRemoteAllow: 'Может отмечаться вне офиса',
   attActiveAllow: 'Активен (учитывается в посещаемости)',
+  attEndedOn: 'Последний рабочий день',
+  attEndedOnHint: 'Дни до этой даты остаются в табеле, последующие не учитываются.',
   attPhotos: 'Фото',
   attAddMember: 'Добавить в посещаемость',
   attPickMember: 'Сотрудник',

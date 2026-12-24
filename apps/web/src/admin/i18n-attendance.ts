@@ -26,6 +26,8 @@ export const attUz = {
   attNoPhoto: 'Rasm yo‘q',
   attRemoteAllow: 'Ofisdan tashqarida ham davomatdan o‘ta oladi',
   attActiveAllow: 'Faol (davomatda hisoblanadi)',
+  attEndedOn: 'Oxirgi ish kuni',
+  attEndedOnHint: 'Shu kungacha bo‘lgan kunlar tabelda qoladi, keyingilari hisoblanmaydi.',
   attPhotos: 'Rasmlar',
   attAddMember: 'Davomatga qo‘shish',
   attPickMember: 'Xodim',

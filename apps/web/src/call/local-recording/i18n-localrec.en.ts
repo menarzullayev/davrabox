@@ -24,6 +24,7 @@ export const lrecEn: Record<LrecKey, string> = {
   lrSavedMemory: 'Recording downloaded: {name}',
   lrErrDisk: 'The disk is full. Recording stopped; what was recorded so far is saved.',
   lrErrWrite: 'Could not write the recording file. Recording stopped; what was recorded so far is saved.',
+  lrErrLost: 'The recording was not saved: the file could not be written. Check the free disk space and record again.',
   lrErrStart: 'Could not start recording. Reload the page and try again.',
   lrErrNotAllowed: 'The host has not allowed you to record',
   lrRevoked: 'The host took back your permission to record. Recording stopped and was saved.',

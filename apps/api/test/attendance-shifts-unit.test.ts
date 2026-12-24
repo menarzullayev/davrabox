@@ -107,6 +107,34 @@ describe('statusForPlan, window and nearest plan', () => {
   });
 });
 
+describe('a shift that starts at midnight', () => {
+  const at = (iso: string) => new Date(iso);
+  const mid: ShiftTypeDef = { ...night, id: 'mid', name: 'Mid', start: '00:00', end: '08:00' };
+  const D = '2026-12-22';
+  const next = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const plan = (d: string, s: ShiftTypeDef | null) => resolveDayPlan(d, { weekly: none, pattern: s, holiday: null });
+  const ctx = (d: string, prev: ShiftTypeDef | null, s: ShiftTypeDef | null, nx: ShiftTypeDef | null): PlanCtx => ({ plan: plan(d, s), prev: plan(next(d, -1), prev), next: plan(next(d, 1), nx), beforeMin: 120, afterMin: 240 });
+  const early = [{ at: at('2026-12-21T18:50:00Z') }]; // 23:50 on the 21st
+
+  it('an arrival at 23:50 is the next day\u2019s, on time, and nothing on the day it happened', () => {
+    expect(planDayStatus(early, ctx(D, null, mid, null))).toMatchObject({ state: 'present', lateMinutes: 0, firstIn: early[0]!.at });
+    expect(planDayStatus(early, ctx(MON, null, null, mid))).toMatchObject({ state: 'day_off', firstIn: null });
+  });
+  it('every day the same shift: each arrival counts once', () => {
+    const c = [ctx(MON, mid, mid, mid), ctx(D, mid, mid, mid), ctx(next(D, 1), mid, mid, mid)];
+    expect(c.map((x) => planDayStatus(early, x).state)).toEqual(['absent', 'present', 'absent']);
+  });
+  it('without a shift on the next day the evening stays with its own date', () => {
+    expect(planDayStatus(early, ctx(MON, null, null, null)).firstIn).toEqual(early[0]!.at);
+  });
+  it('a missed night shift is not covered by the next morning\u2019s arrival', () => {
+    const day: ShiftTypeDef = { ...night, id: 'day', name: 'Day', start: '08:00', end: '17:00' };
+    const morning = [{ at: at('2026-12-22T02:55:00Z') }]; // 07:55 on the 22nd
+    expect(planDayStatus(morning, ctx(MON, null, night, day)).state).toBe('absent');
+    expect(planDayStatus(morning, ctx(D, night, day, null)).state).toBe('present');
+  });
+});
+
 describe('planDayStatus', () => {
   const ctxOf = (date: string, shift: ShiftTypeDef | null | undefined, prev: ShiftTypeDef | null | undefined, w: ScheduleDef | null = null, holiday = null as null | 'holiday'): PlanCtx => ({
     plan: resolveDayPlan(date, { weekly: { own: w, department: null }, pattern: shift, holiday }),

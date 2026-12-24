@@ -176,6 +176,7 @@ export class SignupService {
     let kcId: string | null = null;
     let slug: string | null = null;
     let ambiguous = false;
+    const since = new Date();
     try {
       await client.query('BEGIN');
       let org: { org_id: string; slug: string };
@@ -208,7 +209,7 @@ export class SignupService {
       await client.query('ROLLBACK').catch(() => undefined);
       // Remove what the identity provider may hold. Both are best effort: a failure here cannot change the answer.
       if (kcId) await this.identity!.deleteUser(kcId).catch(() => undefined);
-      else if (ambiguous && slug) await this.identity!.deleteOrgAdminByEmail(email, slug).catch(() => undefined);
+      else if (ambiguous && slug) await this.identity!.deleteOrgAdminByEmail(email, slug, since).catch(() => undefined);
       if (e instanceof SignupError) return refuse(e.status, e.code, e.message, e.retryAfter, e.reason);
       return refuse(503, 'signup_failed', 'sign-up could not be completed, please try again', 10);
     } finally {

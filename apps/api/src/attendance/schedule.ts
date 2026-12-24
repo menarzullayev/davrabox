@@ -86,8 +86,8 @@ export interface DaySummary {
 /**
  * Whether the person already worked for the organization on a local date: on or after their hire date ("YYYY-MM-DD"). No hire
  * date (null) = not known, every day counts (the behaviour before hire dates existed). Days before it are "not employed yet":
- * never absent, never expected, never counted.
+ * never absent, never expected, never counted. The same goes for the days after the last working day, when there is one.
  */
-export function employedOn(hiredOn: string | null | undefined, date: string): boolean {
-  return !hiredOn || date >= hiredOn;
+export function employedOn(hiredOn: string | null | undefined, date: string, endedOn?: string | null): boolean {
+  return (!hiredOn || date >= hiredOn) && (!endedOn || date <= endedOn);
 }

@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { localDayRange, localTime, type ScheduleDef } from './schedule.js';
-import { addDays, FIXED_HOLIDAYS, inCheckinWindow, patternIndex, planForInstant, resolveDayPlan, type DayPlan, type HolidayKind, type PlanCtx, type ShiftTypeDef } from './shifts.js';
+import { addDays, eveningOpening, FIXED_HOLIDAYS, inCheckinWindow, patternIndex, planForInstant, resolveDayPlan, type DayPlan, type HolidayKind, type PlanCtx, type ShiftTypeDef } from './shifts.js';
 
 type Row = Record<string, any>;
 
@@ -54,20 +54,21 @@ export interface PlanBook {
 }
 
 /**
- * Loads everything resolveDayPlan needs for [fromDate, toDate] (the day before fromDate is included, for night shifts). Overrides and
+ * Loads everything resolveDayPlan needs for [fromDate, toDate] (with the day before and the day after: a shift can run over midnight or open before it). Overrides and
  * pattern assignments count only in published months unless includeDrafts is set (the manager's roster view).
  */
 export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string, toDate: string, o: { includeDrafts?: boolean } = {}): Promise<PlanBook> {
   const lo = addDays(fromDate, -1);
+  const hi = addDays(toDate, 1);
   const ids = emps.map((e) => e.id);
   const y0 = Number(lo.slice(0, 4));
-  await ensureHolidays(c, Array.from({ length: Number(toDate.slice(0, 4)) - y0 + 1 }, (_, k) => y0 + k));
+  await ensureHolidays(c, Array.from({ length: Number(hi.slice(0, 4)) - y0 + 1 }, (_, k) => y0 + k));
   const [st, pat, asg, ovr, hol, mon, sch, dsch, settings, org] = await Promise.all([
     c.query('SELECT * FROM attendance_shift_types'),
     c.query('SELECT p.id, p.cycle_days, d.day_index, d.shift_type_id FROM attendance_shift_patterns p LEFT JOIN attendance_shift_pattern_days d ON d.pattern_id = p.id'),
-    c.query('SELECT employee_id, pattern_id, start_date::text AS start_date, end_date::text AS end_date FROM attendance_shift_assignments WHERE employee_id = ANY($1::uuid[]) AND start_date <= $3 AND (end_date IS NULL OR end_date >= $2) ORDER BY start_date', [ids, lo, toDate]),
-    c.query('SELECT employee_id, day::text AS day, shift_type_id FROM attendance_shift_overrides WHERE employee_id = ANY($1::uuid[]) AND day BETWEEN $2 AND $3', [ids, lo, toDate]),
-    c.query('SELECT day::text AS day, kind FROM attendance_holidays WHERE day BETWEEN $1 AND $2', [lo, toDate]),
+    c.query('SELECT employee_id, pattern_id, start_date::text AS start_date, end_date::text AS end_date FROM attendance_shift_assignments WHERE employee_id = ANY($1::uuid[]) AND start_date <= $3 AND (end_date IS NULL OR end_date >= $2) ORDER BY start_date', [ids, lo, hi]),
+    c.query('SELECT employee_id, day::text AS day, shift_type_id FROM attendance_shift_overrides WHERE employee_id = ANY($1::uuid[]) AND day BETWEEN $2 AND $3', [ids, lo, hi]),
+    c.query('SELECT day::text AS day, kind FROM attendance_holidays WHERE day BETWEEN $1 AND $2', [lo, hi]),
     c.query('SELECT month, department_id FROM attendance_roster_months'),
     c.query('SELECT * FROM attendance_schedules'),
     c.query('SELECT department_id, schedule_id FROM attendance_department_schedules'),
@@ -118,7 +119,7 @@ export async function loadPlans(c: PoolClient, emps: PlanEmp[], fromDate: string
   return {
     settings,
     plan,
-    ctx: (employeeId, date) => ({ plan: plan(employeeId, date), prev: plan(employeeId, addDays(date, -1)), beforeMin: settings.checkinBeforeMin, afterMin: settings.checkinAfterMin }),
+    ctx: (employeeId, date) => ({ plan: plan(employeeId, date), prev: plan(employeeId, addDays(date, -1)), next: plan(employeeId, addDays(date, 1)), beforeMin: settings.checkinBeforeMin, afterMin: settings.checkinAfterMin }),
     published,
   };
 }
@@ -127,10 +128,13 @@ export interface PlanAround {
   /** The working plan nearest to the instant (a night shift that began yesterday counts), or null. */
   plan: DayPlan | null;
   settings: ShiftSettings;
+  /** Where this working day begins for its arrival: a shift's check-in window; null = local midnight. */
+  since: Date | null;
 }
 
 /**
- * The plan a check-in at `at` belongs to: the working plan (today's, or a night shift that began yesterday) whose check-in window
+ * The plan a check-in at `at` belongs to: the working plan (today's, a night shift that began yesterday, or tomorrow's that
+ * starts at midnight) whose check-in window
  * contains the instant; failing that today's working plan (the arrival is outside its window); failing that none.
  */
 export async function planAround(c: PoolClient, emp: PlanEmp, at: Date): Promise<PlanAround> {
@@ -138,8 +142,15 @@ export async function planAround(c: PoolClient, emp: PlanEmp, at: Date): Promise
   const book = await loadPlans(c, [emp], date, date);
   const { checkinBeforeMin: before, checkinAfterMin: after } = book.settings;
   const today = book.plan(emp.id, date);
-  const open = [book.plan(emp.id, addDays(date, -1)), today].filter((p) => !p.off && inCheckinWindow(p, at, before, after));
-  return { plan: planForInstant(open, at) ?? (today.off ? null : today), settings: book.settings };
+  const yesterday = book.plan(emp.id, addDays(date, -1));
+  const tomorrow = book.plan(emp.id, addDays(date, 1));
+  const evening = eveningOpening(tomorrow, today, before, after);
+  if (evening && at >= evening) return { plan: tomorrow, settings: book.settings, since: evening };
+  const open = [yesterday, today].filter((p) => !p.off && inCheckinWindow(p, at, before, after));
+  const plan = planForInstant(open, at) ?? (today.off ? null : today);
+  const shift = plan?.start && (plan.source === 'override' || plan.source === 'pattern');
+  const since = shift ? ((plan === today ? eveningOpening(today, yesterday, before, after) : null) ?? new Date(plan.start!.getTime() - before * 60_000)) : null;
+  return { plan, settings: book.settings, since };
 }
 
 /** True when an arrival outside the check-in window of its shift must be refused. Only shifts (override or pattern) have a window. */
@@ -152,8 +163,7 @@ export function arrivalOutsideWindow(at: Date, a: PlanAround): boolean {
  * A shift's day begins when its check-in window opens (a night shift runs over midnight), any other day at local midnight.
  */
 export async function recordedArrival(c: PoolClient, employeeId: string, at: Date, a: PlanAround): Promise<Date | null> {
-  const shift = a.plan?.start && (a.plan.source === 'override' || a.plan.source === 'pattern');
-  const from = shift ? new Date(a.plan!.start!.getTime() - a.settings.checkinBeforeMin * 60_000) : localDayRange(localTime(at).date).from;
+  const from = a.since ?? localDayRange(localTime(at).date).from;
   const r = await c.query("SELECT min(at) AS at FROM attendance_checkins WHERE employee_id = $1 AND kind = 'in' AND status <> 'rejected' AND at >= $2", [employeeId, from]);
   return (r.rows[0]?.at ?? null) as Date | null;
 }

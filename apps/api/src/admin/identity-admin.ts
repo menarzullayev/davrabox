@@ -49,7 +49,7 @@ export interface SignupIdentity {
   createOrgAdmin(u: NewOrgAdmin): Promise<{ id: string }>;
   deleteUser(sub: string): Promise<void>;
   /** Best-effort cleanup after an ambiguous failure: deletes the user with this email ONLY if it carries this org_slug. */
-  deleteOrgAdminByEmail(email: string, orgSlug: string): Promise<void>;
+  deleteOrgAdminByEmail(email: string, orgSlug: string, since: Date): Promise<void>;
 }
 
 /** What the provider knows about a signed-in account that has no organization yet (first sign-in through Google/Microsoft). */
@@ -197,6 +197,7 @@ interface KcConfig {
 interface KcUser {
   id?: string;
   enabled?: boolean;
+  createdTimestamp?: number;
   attributes?: Record<string, string[]>;
   [k: string]: unknown;
 }
@@ -394,13 +395,15 @@ export class KeycloakAdmin implements IdentityAdmin, EmployeeIdentity, SignupIde
     return { id };
   }
 
-  async deleteOrgAdminByEmail(email: string, orgSlug: string): Promise<void> {
+  async deleteOrgAdminByEmail(email: string, orgSlug: string, since: Date): Promise<void> {
     const res = await this.call('GET', `/users?email=${encodeURIComponent(email)}&exact=true`);
     if (!res.ok) return;
     const users = (await res.json()) as KcUser[];
     for (const user of users) {
-      // The slug of a sign-up in progress belongs to exactly one attempt, so this can never hit somebody else's account.
-      if (user.id && user.attributes?.['org_slug']?.[0] === orgSlug) await this.deleteUser(user.id);
+      // Only what this attempt made: an administrator added to an existing organisation shares its slug with the accounts already
+      // there, so an account older than the attempt (or of unknown age) is somebody's real one and stays.
+      const ours = typeof user.createdTimestamp === 'number' && user.createdTimestamp >= since.getTime();
+      if (user.id && ours && user.attributes?.['org_slug']?.[0] === orgSlug) await this.deleteUser(user.id);
     }
   }
 

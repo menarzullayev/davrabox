@@ -341,6 +341,8 @@ export interface AttEmployee {
   scheduleId: string | null;
   remoteAllowed: boolean;
   active: boolean;
+  /** The last working day of somebody who left; null = still working. */
+  endedOn?: string | null;
   photoCount: number;
   createdAt: string;
 }
@@ -418,7 +420,7 @@ export function createAttendanceClient(getToken: () => Promise<string>, fetchFn?
   return {
     listEmployees: () => call<{ items: AttEmployee[] }>('/employees'),
     addMember: (userId: string) => call<AttEmployee>('/employees', { method: 'POST', body: { userId } }),
-    updateEmployee: (id: string, body: Partial<Pick<AttEmployee, 'departmentId' | 'scheduleId' | 'remoteAllowed' | 'active'>>) =>
+    updateEmployee: (id: string, body: Partial<Pick<AttEmployee, 'departmentId' | 'scheduleId' | 'remoteAllowed' | 'active'> & { endedOn: string }>) =>
       call<AttEmployee>(`/employees/${enc(id)}`, { method: 'PUT', body }),
     deleteEmployee: (id: string) => call<{ ok: true }>(`/employees/${enc(id)}`, { method: 'DELETE' }),
     listPhotos: (id: string) => call<{ items: AttPhoto[] }>(`/employees/${enc(id)}/photos`),

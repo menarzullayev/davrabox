@@ -3,7 +3,7 @@ import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { employedOn, localDayRange, localTime, type DayEvent } from './schedule.js';
-import { planDayStatus, type PlanCtx } from './shifts.js';
+import { addDays, planDayStatus, type PlanCtx } from './shifts.js';
 import { loadPlans } from './shifts.store.js';
 import { deductForApproval, pendingWarnings } from './balances.store.js';
 
@@ -24,9 +24,11 @@ export interface EmpRef {
   scheduleId: string | null;
   /** "YYYY-MM-DD" or null (not known): the days before it are not counted (employedOn). */
   hiredOn?: string | null;
+  /** The last working day, or null (still working): the days after it are not counted. */
+  endedOn?: string | null;
 }
-const toEmp = (r: Row): EmpRef => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id, hiredOn: r.hired_on ?? null });
-const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on
+const toEmp = (r: Row): EmpRef => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id, hiredOn: r.hired_on ?? null, endedOn: r.ended_on ?? null });
+const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on, e.ended_on::text AS ended_on
   FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id`;
 
 export interface DayData {
@@ -50,11 +52,12 @@ export async function loadEmployeeDays(c: PoolClient, emps: EmpRef[], fromDate: 
   const ids = emps.map((e) => e.id);
   const from = localDayRange(fromDate).from;
   const to = localDayRange(toDate).from;
+  const eventsFrom = localDayRange(addDays(fromDate, -1)).from; // an early arrival to a shift that starts at midnight falls on the previous date
   const eventsTo = localDayRange(nextDate(toDate)).from; // a late arrival to a night shift can fall on the next date
   const book = await loadPlans(c, emps, fromDate, toDate);
   const [ev, cor, abs, req] = await Promise.all([
-    c.query("SELECT employee_id, at, outside_zone, zone_id, device FROM attendance_checkins WHERE kind = 'in' AND employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3 AND status <> 'rejected'", [ids, from, eventsTo]),
-    c.query("SELECT employee_id, at FROM attendance_corrections WHERE kind = 'in' AND employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3", [ids, from, eventsTo]),
+    c.query("SELECT employee_id, at, outside_zone, zone_id, device FROM attendance_checkins WHERE kind = 'in' AND employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3 AND status <> 'rejected'", [ids, eventsFrom, eventsTo]),
+    c.query("SELECT employee_id, at FROM attendance_corrections WHERE kind = 'in' AND employee_id = ANY($1::uuid[]) AND at >= $2 AND at < $3", [ids, eventsFrom, eventsTo]),
     c.query(
       `SELECT r.employee_id, r.from_at, r.to_at, t.name, t.paid FROM attendance_requests r LEFT JOIN attendance_absence_types t ON t.id = r.absence_type_id
         WHERE r.type = 'absence' AND r.state = 'approved' AND r.employee_id = ANY($1::uuid[]) AND r.from_at < $3 AND r.to_at >= $2`,
@@ -154,7 +157,7 @@ export class HrService {
       const days = [];
       for (let d = first; d < end; d = nextDate(d)) {
         if (d > today) break;
-        if (!employedOn(emp.hiredOn, d)) continue; // not employed yet: no day to show
+        if (!employedOn(emp.hiredOn, d, emp.endedOn)) continue; // not employed yet: no day to show
         const sum = planDayStatus(data.events, data.ctx(d));
         const abs = data.absences.find((x) => covers(x, d));
         days.push({
@@ -337,10 +340,12 @@ export class HrService {
       const add = (list: ListKey, p: Person) => void (lists[list].length < LIST_CAP && lists[list].push(p));
       for (const e of emps) {
         const d = data.get(e.id)!;
-        if (f.zoneId && !d.events.some((x) => x.zoneId === f.zoneId)) continue; // a zone filter keeps the people who checked in at that zone
-        if (!employedOn(e.hiredOn, date)) continue; // starts later: not expected, never absent
+        if (!employedOn(e.hiredOn, date, e.endedOn)) continue; // starts later or left: not expected, never absent
         const ctx = d.ctx(date);
         const sum = planDayStatus(d.events, ctx);
+        // Today's check-ins, and the arrival before midnight that counts for today.
+        const todays = d.events.filter((x) => localTime(x.at).date === date || x.at.getTime() === sum.firstIn?.getTime());
+        if (f.zoneId && !todays.some((x) => x.zoneId === f.zoneId)) continue; // a zone filter keeps the people who checked in at that zone
         const plan = ctx.plan;
         const working = !plan.off && plan.start !== null && plan.end !== null;
         const grace = plan.graceMinutes * 60_000;
@@ -367,7 +372,7 @@ export class HrService {
         if (sum.firstIn) {
           hit('present', 'present');
           if (sum.lateMinutes > 0) hit('late', 'late');
-          if (d.events.some((x) => x.outside && localTime(x.at).date === date)) hit('remote', 'remote');
+          if (todays.some((x) => x.outside)) hit('remote', 'remote');
         } else if (away) hit('onAbsence', 'onAbsence');
         else if (working) {
           add('notArrived', person); // expected today and not in yet, before or after the start

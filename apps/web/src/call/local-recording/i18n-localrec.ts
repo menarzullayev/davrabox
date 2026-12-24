@@ -23,6 +23,7 @@ export const lrecUz = {
   lrSavedMemory: 'Yozuv yuklab olindi: {name}',
   lrErrDisk: 'Diskda joy qolmadi. Yozish to‘xtadi; shu paytgacha yozilgani saqlandi.',
   lrErrWrite: 'Yozuv faylini yozib bo‘lmadi. Yozish to‘xtadi; shu paytgacha yozilgani saqlandi.',
+  lrErrLost: 'Yozuv saqlanmadi: faylni yozib bo‘lmadi. Diskdagi bo‘sh joyni tekshirib, qayta yozib oling.',
   lrErrStart: 'Yozishni boshlab bo‘lmadi. Sahifani yangilab, qayta urinib ko‘ring.',
   lrErrNotAllowed: 'Tashkilotchi sizga yozib olishga ruxsat bermagan',
   lrRevoked: 'Tashkilotchi yozib olish ruxsatini qaytarib oldi. Yozish to‘xtadi va saqlandi.',

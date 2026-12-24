@@ -72,6 +72,9 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
   const [guestWaiting, setGuestWaiting] = useState<{ code: string; requestId: string; guestToken: string; title?: string } | null>(null);
   // Set when the host ended the call for everyone; shown once on the screen the person lands on.
   const [ended, setEnded] = useState<Key | null>(null);
+  const hostWaitNow = useRef(hostWait);
+  hostWaitNow.current = hostWait;
+  const hostAsked = useRef(false);
   const lastPass = useRef<string | undefined>(undefined);
   const joining = useRef<string | null>(null);
 
@@ -146,6 +149,16 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
     }
   };
 
+  /** A guest's join refused after the form was gone (the notice, the wait for the host): said on the screen they land on, the code kept. */
+  const guestRefused = (code: string, e: unknown) => {
+    if (token) setErr(errorKey(e));
+    else {
+      setPendingCode(code);
+      setEnded(errorKey(e));
+    }
+    if (parseAppRoute(location.pathname).kind === 'meeting') navigate('/', { replace: true });
+  };
+
   const doGuestJoin = async (rawCode: string, name: string, passcode?: string, accepted = false): Promise<void> => {
     const clean = rawCode.replace(/\s+/g, '');
     lastPass.current = passcode || undefined;
@@ -155,11 +168,23 @@ export function useMeetingFlow(env: { token: string; loading: boolean; pendingCo
       setHostWait(null);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'disclaimer') {
-        setNotice({ text: String(e.extra?.['disclaimer'] ?? ''), retry: () => void doGuestJoin(clean, name, passcode, true).catch(() => undefined) });
+        setNotice({ text: String(e.extra?.['disclaimer'] ?? ''), retry: () => void doGuestJoin(clean, name, passcode, true).catch((x) => guestRefused(clean, x)) });
         return;
       }
       if (e instanceof ApiError && e.code === 'host_absent') {
-        setHostWait({ retry: () => void doGuestJoin(clean, name, passcode, accepted).catch(() => undefined), title: titleOf(e) });
+        const retry = async () => {
+          if (hostAsked.current) return; // the last question is still on its way
+          hostAsked.current = true;
+          try {
+            // No network or a busy server says nothing about the host: keep waiting. Any other refusal is explained by the join.
+            const r = await api.guestHostWait(clean).catch((x) => ({ waiting: !(x instanceof ApiError) || x.status === 0 || x.status === 429 || x.status >= 500 }));
+            if (r.waiting || hostWaitNow.current === null) return; // null: the guest pressed Cancel meanwhile
+            await doGuestJoin(clean, name, passcode, accepted).catch((x) => guestRefused(clean, x));
+          } finally {
+            hostAsked.current = false;
+          }
+        };
+        setHostWait({ retry: () => void retry(), title: titleOf(e) });
         return;
       }
       setHostWait(null);

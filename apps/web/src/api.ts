@@ -361,6 +361,8 @@ export const api = {
   settings: (token: string) => call<{ guestPolicy: GuestMode }>(token, '/v1/meetings/settings'),
   guestJoin: (code: string, name: string, passcode?: string, acceptDisclaimer?: boolean) =>
     guestCall<GuestJoinResult>(`/v1/guest/meetings/${enc(code)}/join`, { method: 'POST', body: { name, ...(passcode ? { passcode } : {}), ...(acceptDisclaimer ? { acceptDisclaimer: true } : {}) } }),
+  /** A guest refused with host_absent asks this until the host side is there (it is not a join attempt). */
+  guestHostWait: (code: string) => guestCall<{ waiting: boolean }>(`/v1/guest/meetings/${enc(code)}/host`, {}),
   orgs: (token: string) => call<{ items: OrgMembership[] }>(token, '/v1/me/orgs'),
   /** Where a person blocked in their home organisation can still work. */
   usableOrgs: (token: string) => call<{ items: UsableOrg[] }>(token, '/v1/me/usable-orgs'),

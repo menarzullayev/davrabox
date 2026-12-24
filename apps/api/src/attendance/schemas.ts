@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isCalendarDate } from '../admin/employees.js';
 import { noControl } from '../common/text.js';
 
 const uuid = z.string().uuid();
@@ -21,6 +22,8 @@ export const employeeUpdateSchema = z
     scheduleId: uuid.nullable().optional(),
     remoteAllowed: z.boolean().optional(),
     active: z.boolean().optional(),
+    /** The last working day of somebody who left (inactive, or their account is blocked). */
+    endedOn: z.string().refine(isCalendarDate, 'endedOn must be a date YYYY-MM-DD').optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'empty update');
