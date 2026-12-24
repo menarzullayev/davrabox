@@ -1,17 +1,18 @@
 // End-to-end: end-to-end encrypted meetings (real browsers, real LiveKit; run by the integrator on the real stack).
 //
-//  1. The host creates an E2EE meeting: the dialog shows a full link whose key sits after '#', the badge is shown.
-//  2. A member opens that link (signs in on the way: the key must survive the redirect) and sees the host's video:
-//     a pixel check proves real frames were decrypted (not black, not a flat colour, moving content).
-//  3. A third context WITHOUT the key joins by code: it sees the explanatory gate, has no video element, and opened no
-//     media connection. Then it pastes the full link into the gate and gets the video.
-//  4. The key never appears in any request URL, header, body or WebSocket URL of any context, and not in the address bar.
-//  5. Background blur still works with E2EE on (the processor runs before encoding): the member still receives live video
-//     and the picture is measurably softer.
-//  6. Recording is unavailable: the record control is soft-disabled and explains why.
-//  7. Chat works through the encrypted data channel; file attach is not offered.
-//  8. A normal meeting is unaffected (no badge, no gate).
-import { BASE, createUser, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
+//  1. The host creates a meeting: no switch and no key dialog, encryption is simply on (badge, announcement).
+//  2. A member opens the short link (signs in on the way) and sees the host's video: a pixel check proves real frames were
+//     decrypted (not black, not a flat colour, moving content). Polls and the whiteboard arrive too.
+//  3. A third person joins by the CODE alone and gets the video as well; all three see the same security code.
+//  4. Chat works; what was said never appears in any request, and a reload brings it back from the sealed history.
+//  5. Background blur still works with encryption on (the processor runs before encoding).
+//  6. Recording is the normal local one; file attach is not offered and the reason is shown.
+//  7. When someone leaves, the others make new keys, the code changes the same way for both, the video goes on.
+//  8. A meeting from before, with the key in its link: the link lets a person in, the code alone shows the explanatory gate
+//     (no video, no media connection) until the full link is pasted, and that key never crosses the wire.
+//  9. A plain meeting says "not encrypted".
+import { randomBytes } from 'node:crypto';
+import { BASE, createByApi, createUser, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
 
 const results = [];
 const check = (name, ok, d = '') => {
@@ -133,45 +134,36 @@ const sharpness = (page, who = null) =>
 const member = await createUser();
 const stranger = await createUser();
 let exit = 0;
-let key = '';
 try {
-  // 1. The host creates an encrypted meeting.
+  // 1. The host creates a meeting.
   const host = await open('user.demo', PASSWORD, 'host');
   const title = `E2EE ${Date.now()}`;
   await host.page.getByTestId('new-meeting').click();
   await host.page.fill('[data-testid=meeting-title]', title);
   await host.page.getByTestId('waiting-room').uncheck();
-  check('the E2EE switch is off by default', !(await host.page.getByTestId('e2ee-toggle').isChecked()));
-  await host.page.locator('label:has([data-testid=e2ee-toggle])').click();
+  check('the dialog has no encryption switch and says encryption is automatic', (await host.page.getByTestId('e2ee-toggle').count()) === 0 && (await host.page.getByTestId('e2ee-auto').count()) === 1);
   await host.page.getByRole('button', { name: /Create|Yaratish|Создать/ }).click();
-  const link = await host.page.locator('[data-testid=e2ee-link]').inputValue({ timeout: 15000 });
-  const m = /^(https?:\/\/[^/]+)\/j\/(\d{11,12})#k=([A-Za-z0-9_-]{43})$/.exec(link); // the short link (decision 60)
-  check('the host gets a full link with the key after #', !!m, link.replace(/#k=.*/, '#k=<hidden>'));
-  const code = m?.[2] ?? '';
-  key = m?.[3] ?? '';
-  await host.page.getByTestId('e2ee-link-done').click();
-  check('the list marks the meeting as encrypted', (await host.page.locator(`li:has-text("${title}")`).getByText(/Encrypted|Shifrlangan|Зашифрована/).count()) > 0);
+  await host.page.waitForSelector(`li:has-text("${title}")`);
+  const code = (await host.page.locator(`li:has-text("${title}") .code`).innerText()).replace(/\D/g, '');
+  const link = `${new URL(BASE).origin}/j/${code}`;
   await joinByCode(host.page, code);
   await waitCall(host.page);
   check('the host sees the E2EE badge', (await host.page.getByTestId('e2ee-badge').count()) === 1);
   const announced = await host.page.waitForFunction(() => /encryption is on|shifrlash yoqilgan|шифрование включено/i.test(document.querySelector('[data-testid=e2ee-status]')?.textContent ?? ''), null, { timeout: 20000 }).then(() => true).catch(() => false);
   check('the encryption state is announced (aria-live) once confirmed', announced);
   check('the live region is polite', (await host.page.getByTestId('e2ee-status').getAttribute('aria-live')) === 'polite');
-  check('the address bar does not keep the key', !host.page.url().includes(key));
 
-  // 2. A member follows the link (signing in on the way).
+  // 2. A member follows the short link (signing in on the way).
   const mem = await open(member.username, member.password, 'member', link);
-  // After sign-in the member goes straight into the meeting from the link: the code and the key survived the redirect.
   await waitCall(mem.page);
   check('after sign-in the member is taken into the meeting from the link', true);
-  check('the address bar does not keep the key', !mem.page.url().includes(key));
   await mem.page.waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]').length >= 2, null, { timeout: 40000 });
   await remoteVideosPlaying(mem.page);
   const alive = await remoteVideoAlive(mem.page);
   check('the member sees the host video: decrypted, not black or flat, and moving', alive.ok, alive.why);
   check('the member sees the E2EE badge', (await mem.page.getByTestId('e2ee-badge').count()) === 1);
 
-  // 2b. Polls and the whiteboard travel over the data channel, which the meeting key encrypts as well: they must still arrive.
+  // 2b. Polls and the whiteboard travel over the data channel, which is encrypted as well: they must still arrive.
   const openMore = async (page, id) => {
     if (!(await page.getByTestId(id).isVisible().catch(() => false))) await page.getByTestId('more').click();
     await page.getByTestId(id).waitFor({ state: 'visible', timeout: 10000 });
@@ -220,29 +212,21 @@ try {
   check('E2EE: the host’s drawing reaches the member (decrypted)', drawn, `host board=${await boardCount(host.page)} member board=${await boardCount(mem.page)}`);
   await host.page.keyboard.press('Escape');
 
-  // 3. A context without the key sees the gate, not a call.
+  // 3. A third person comes by the code alone: nothing is asked, and the video opens.
   const str = await open(stranger.username, stranger.password, 'stranger');
-  await joinByCode(str.page, code); // by code only: no key
-  await str.page.waitForSelector('[data-testid=e2ee-gate]', { timeout: 20000 });
-  check('without the key the gate explains why', /encrypted/i.test((await str.page.getByRole('heading', { level: 1 }).innerText()).toString()) || (await str.page.getByTestId('e2ee-gate').innerText()).length > 40);
-  await str.page.waitForTimeout(3000);
-  check('no call screen, no video element and no media connection behind the gate', (await str.page.locator('.call').count()) === 0 && (await str.page.locator('video').count()) === 0 && !str.sockets.some((u) => /livekit|\/rtc/i.test(u)), str.sockets.join(','));
-  check('the member still sees only two participants (the stranger never joined the room)', (await mem.page.locator('.grid .tile[data-identity]').count()) === 2);
-  await str.page.getByTestId('e2ee-gate-input').fill('https://x.example/app?join=' + code + '#k=wrong');
-  await str.page.getByTestId('e2ee-gate-submit').click();
-  check('a link without a valid key is refused with an explanation', (await str.page.getByTestId('e2ee-gate').innerText()).length > 0 && (await str.page.getByTestId('e2ee-gate').count()) === 1);
-  await str.page.getByTestId('e2ee-gate-input').fill(link);
-  await str.page.getByTestId('e2ee-gate-submit').click();
-  await str.page.waitForSelector('.call', { timeout: 30000 });
+  await joinByCode(str.page, code);
+  await waitCall(str.page);
+  check('joining by code alone needs no key', (await str.page.getByTestId('e2ee-gate').count()) === 0);
+  await str.page.waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]').length >= 3, null, { timeout: 40000 });
   await remoteVideosPlaying(str.page);
   const strAlive = await remoteVideoAlive(str.page);
-  check('pasting the full link into the gate lets the person in and shows video', strAlive.ok, strAlive.why);
+  check('the person who came by code sees decrypted, moving video', strAlive.ok, strAlive.why);
 
   // Stage 2: one sender key per person, exchanged through the API as ciphertext. All three see the same security code.
   const codes3 = [await securityCodeOf(host.page), await securityCodeOf(mem.page), await securityCodeOf(str.page)];
   check('stage 2: the three people see the same security code (three groups of four digits)', /^\d{4} \d{4} \d{4}$/.test(codes3[0]) && codes3.every((c) => c === codes3[0]), codes3.join(' / '));
 
-  // 7. Chat over the encrypted data channel; no file attach.
+  // 4. Chat over the encrypted data channel; no file attach.
   await host.page.getByTestId('chat-toggle').click();
   await mem.page.getByTestId('chat-toggle').click();
   check('file attach is not offered in an encrypted meeting and the reason is shown', (await host.page.getByTestId('attach').count()) === 0 && (await host.page.getByTestId('e2ee-nofiles').count()) === 1);
@@ -250,6 +234,16 @@ try {
   await host.page.keyboard.press('Enter');
   const got = await mem.page.waitForFunction(() => Array.from(document.querySelectorAll('[data-testid=chat-line]')).some((l) => l.textContent?.includes('secret hello')), null, { timeout: 20000 }).then(() => true).catch(() => false);
   check('chat reaches the other participant through the encrypted data channel', got);
+  await mem.page.waitForTimeout(1500); // the sender keeps a sealed copy on the server
+  await mem.page.reload();
+  await waitCall(mem.page);
+  if (!(await mem.page.getByTestId('chat-input').isVisible().catch(() => false))) await mem.page.getByTestId('chat-toggle').click();
+  const back = await mem.page.waitForFunction(() => Array.from(document.querySelectorAll('[data-testid=chat-line]')).some((l) => l.textContent?.includes('secret hello')), null, { timeout: 30000 }).then(() => true).catch(() => false);
+  check('after a reload the chat comes back from the sealed history', back);
+  const spoken = wire.filter((w) => /secret hello|Encrypted poll\?/.test(w.text));
+  check('neither the chat message nor the poll question is in any request', spoken.length === 0, spoken.map((w) => w.label).join(','));
+  await mem.page.waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]').length >= 3, null, { timeout: 40000 });
+  await remoteVideosPlaying(mem.page);
 
   // 6. Recording is made in the recorder's own browser (owner decision 2026-12-15): the server never records, so an encrypted
   // meeting offers the normal record control and nothing is sent in the clear. The old server-side refusal note is gone.
@@ -280,29 +274,45 @@ try {
   const afterLeave = await remoteVideoAlive(mem.page, hostId);
   check('stage 2: after the re-key the member still receives live decrypted video', afterLeave.ok, afterLeave.why);
 
-  // 4. The key never crossed the wire.
-  const leaks = wire.filter((w) => w.text.includes(key) || w.text.includes(encodeURIComponent(key)));
-  check('no request URL, header, body or WebSocket URL of any context contained the key', leaks.length === 0, leaks.map((l) => `${l.label}:${l.kind}`).join(','));
-  check('requests were observed at all (the check is not vacuous)', wire.length > 50, String(wire.length));
-
-  await str.ctx.close();
   await mem.ctx.close();
   await host.ctx.close();
 
-  // 8. A normal meeting is unaffected.
+  // 8. A meeting from before encryption became automatic: its key is in the link.
   const h2 = await open('user.demo', PASSWORD, 'host2');
-  const plain = `Plain ${Date.now()}`;
-  await h2.page.getByTestId('new-meeting').click();
-  await h2.page.fill('[data-testid=meeting-title]', plain);
-  await h2.page.getByTestId('waiting-room').uncheck();
-  await h2.page.getByRole('button', { name: /Create|Yaratish|Создать/ }).click();
-  await h2.page.waitForSelector(`li:has-text("${plain}")`);
-  check('a normal meeting shows no key dialog', (await h2.page.getByTestId('e2ee-link').count()) === 0);
-  const pcode = (await h2.page.locator(`li:has-text("${plain}") .code`).innerText()).replace(/\D/g, '');
-  await joinByCode(h2.page, pcode);
+  const key = randomBytes(32).toString('base64url');
+  const old = await createByApi(h2.page, { title: `Link key ${Date.now()}`, waitingRoom: false, e2ee: true });
+  const oldLink = `${new URL(BASE).origin}/j/${old.code}#k=${key}`;
+  await joinByCode(h2.page, old.code);
+  await h2.page.waitForSelector('[data-testid=e2ee-gate]', { timeout: 20000 });
+  check('by code alone such a meeting shows the gate and why', (await h2.page.getByTestId('e2ee-gate').innerText()).length > 40);
+  await h2.page.waitForTimeout(2000);
+  check('no call screen, no video element and no media connection behind the gate', (await h2.page.locator('.call').count()) === 0 && (await h2.page.locator('video').count()) === 0 && !h2.sockets.some((u) => /livekit|\/rtc/i.test(u)), h2.sockets.join(','));
+  await h2.page.getByTestId('e2ee-gate-input').fill(`https://x.example/j/${old.code}#k=wrong`);
+  await h2.page.getByTestId('e2ee-gate-submit').click();
+  check('a link without a valid key is refused with an explanation', (await h2.page.getByTestId('e2ee-gate').count()) === 1);
+  await h2.page.getByTestId('e2ee-gate-input').fill(oldLink);
+  await h2.page.getByTestId('e2ee-gate-submit').click();
   await waitCall(h2.page);
-  check('a normal meeting has no E2EE badge and no gate', (await h2.page.getByTestId('e2ee-badge').count()) === 0 && (await h2.page.getByTestId('e2ee-gate').count()) === 0);
+  const m2 = await open(member.username, member.password, 'member2', oldLink);
+  await waitCall(m2.page);
+  check('the full link lets a person in; the address bar does not keep the key', !m2.page.url().includes(key));
+  await m2.page.waitForFunction(() => document.querySelectorAll('.grid .tile[data-identity]').length >= 2, null, { timeout: 40000 });
+  await remoteVideosPlaying(m2.page);
+  const oldAlive = await remoteVideoAlive(m2.page);
+  check('and shows decrypted, moving video', oldAlive.ok, oldAlive.why);
+  const leaks = wire.filter((w) => w.text.includes(key) || w.text.includes(encodeURIComponent(key)));
+  check('no request URL, header, body or WebSocket URL of any context contained the key', leaks.length === 0, leaks.map((l) => `${l.label}:${l.kind}`).join(','));
+  check('requests were observed at all (the check is not vacuous)', wire.length > 50, String(wire.length));
+  await m2.ctx.close();
   await h2.ctx.close();
+
+  // 9. A plain meeting (made through the API) says so.
+  const h3 = await open('user.demo', PASSWORD, 'host3');
+  const plain = await createByApi(h3.page, { title: `Plain ${Date.now()}`, waitingRoom: false, e2ee: false });
+  await joinByCode(h3.page, plain.code);
+  await waitCall(h3.page);
+  check('a plain meeting has no E2EE badge and no gate, and says it is not encrypted', (await h3.page.getByTestId('e2ee-badge').count()) === 0 && (await h3.page.getByTestId('e2ee-gate').count()) === 0 && (await h3.page.getByTestId('e2ee-plain').count()) === 1);
+  await h3.ctx.close();
 } catch (e) {
   console.log('FAILED  unexpected error :: ' + String(e).split('\n')[0]);
   exit = 1;

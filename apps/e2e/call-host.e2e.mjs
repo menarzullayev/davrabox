@@ -11,7 +11,7 @@
 // The clamd antivirus is the e2e stub (apps/e2e/clamd-stub.mjs): every file is scanned, only EICAR is "infected".
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { BASE, createUser, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
+import { BASE, createByApi, createUser, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
 
 const SECRET = 'input[type=password], input[data-1p-ignore]';
 const results = [];
@@ -111,15 +111,11 @@ try {
   const b = await signIn(people.b);
   opened.push(host, a, b);
 
-  // Set-up: a passcode-protected meeting (some organizations require one); the host admits both participants.
+  // Set-up: a passcode-protected meeting (some organizations require one); the host admits both participants. It is a plain one,
+  // made through the API: chat files exist only there (every meeting made in the app is encrypted; the other suites use those).
   const title = `E2E host ${tag}`;
   const pass = `pw-${tag}`;
-  await host.page.getByTestId('new-meeting').click();
-  await host.page.fill('[data-testid=meeting-title]', title);
-  await host.page.locator('dialog[open]').locator(SECRET).fill(pass);
-  await host.page.getByRole('button', { name: /Create|Yaratish|Создать/ }).click();
-  await host.page.waitForSelector(`li:has-text("${title}")`);
-  const code = (await host.page.locator(`li:has-text("${title}") .code`).innerText()).replace(/\D/g, '');
+  const { code } = await createByApi(host.page, { title, passcode: pass, waitingRoom: true, e2ee: false });
   check('set-up: the host joins the new meeting', (await join(host.page, code, pass)) === 'call');
   for (const p of [a, b]) {
     const r = await join(p.page, code, pass);

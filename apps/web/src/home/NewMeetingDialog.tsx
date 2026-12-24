@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Alert, Button, Checkbox, DateTimePicker, Dialog, toLocalValue, Switch, TextField, parseDateTime } from '../ui';
+import { Alert, Button, Checkbox, DateTimePicker, Dialog, IconShieldCheck, toLocalValue, Switch, TextField, parseDateTime } from '../ui';
 import { t, type Lang } from '../i18n';
 import type { GuestMode, Meeting } from '../api';
 import { tx } from './text';
@@ -10,8 +10,6 @@ export interface NewMeetingData {
   title: string;
   passcode?: string;
   waitingRoom: boolean;
-  /** End-to-end encrypted meeting; chosen here and never changed afterwards. */
-  e2ee: boolean;
   /** Guests (people without an account); absent = off. */
   guests?: GuestMode;
   /** ISO start time of a scheduled meeting (the Schedule quick action); absent = start now. */
@@ -38,7 +36,7 @@ export interface NewMeetingDialogProps {
   /** The Schedule quick action (owner decision 2): the same form with the date and time first and required. */
   schedule?: boolean;
   /** The creator's "My settings": starting values of the form, and whether a passcode is required / goes into the link. */
-  defaults?: { waitingRoom?: boolean; e2ee?: boolean; guests?: GuestMode; requirePasscode?: boolean; embedPasscode?: boolean };
+  defaults?: { waitingRoom?: boolean; guests?: GuestMode; requirePasscode?: boolean; embedPasscode?: boolean };
 }
 
 const FORM_ID = 'hm-new-form';
@@ -80,7 +78,6 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
   const [title, setTitle] = useState('');
   const [passcode, setPasscode] = useState('');
   const [waitingRoom, setWaitingRoom] = useState(true);
-  const [e2ee, setE2ee] = useState(false);
   const [guests, setGuests] = useState<GuestMode>('off');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -105,7 +102,6 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
     const saved = personal && defaults?.guests === 'off' ? undefined : defaults?.guests;
     setGuests(saved && guestMax !== 'off' ? (saved === 'open' && guestMax !== 'open' ? guestMax : saved) : defaultGuestMode(guestMax));
     setWaitingRoom(defaults?.waitingRoom ?? true);
-    setE2ee(defaults?.e2ee ?? false);
     // A passcode follows "Require a passcode" (My settings, or the organization's policy that locks it): filled in when it is
     // required (the person may change it), empty and optional otherwise. People with the shared link never type it.
     setPasscode(defaults?.requirePasscode ? randomPasscode() : '');
@@ -140,7 +136,6 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
         title: title.trim() || defaultTitle || tx(lang, 'hQuickTitle'),
         passcode: passcode || undefined,
         waitingRoom,
-        e2ee,
         ...(guestMax !== 'off' ? { guests: guests === 'open' && guestMax !== 'open' ? guestMax : guests } : {}),
         ...(at ? { scheduledAt: at } : {}),
       });
@@ -148,7 +143,6 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
       setTitle('');
       setPasscode('');
       setWaitingRoom(true);
-      setE2ee(false);
       setGuests(defaultGuestMode(guestMax));
       onCreated(m, { ...(calendar && addCalendar ? { calendar: true } : {}), ...(passcode ? { passcode } : {}), ...(start ? { start: true } : {}) });
       setAddCalendar(false);
@@ -243,7 +237,12 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
           data-testid="waiting-room"
           onChange={(e) => setWaitingRoom(e.target.checked)}
         />
-        <Switch label={t(lang, 'e2eeToggle')} hint={t(lang, 'e2eeToggleHint')} checked={e2ee} data-testid="e2ee-toggle" onChange={(e) => setE2ee(e.target.checked)} />
+        <p className="hm-new__enc" data-testid="e2ee-auto">
+          <IconShieldCheck size={18} />
+          <span>
+            <b>{t(lang, 'e2eeAuto')}</b> {t(lang, 'e2eeAutoHint')}
+          </span>
+        </p>
         {guestMax === 'off' ? (
           <p className="hm-card__lead" data-testid="guests-off-hint">
             {tx(lang, isAdmin ? 'hGuestsOffAdmin' : 'hGuestsOffMember')}

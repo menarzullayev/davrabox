@@ -38,7 +38,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'You remain responsible for what you say, show and share in a meeting.',
           'A meeting can be recorded by the people the host allows. The recording is made in the recorder’s browser and saved on their own device; SamMeet does not store it. Everyone in the meeting sees who is recording. If you do not agree to be recorded, leave the meeting. Whoever records must make sure they are allowed to and must follow the rules that apply to them.',
-          'Meetings can be end-to-end encrypted. Then the server cannot read the content, file sharing is switched off, and we cannot recover a lost link key.',
+          'New meetings are end-to-end encrypted automatically. The server cannot read their content, and files cannot be sent in them. For an older meeting whose link carries a key, we cannot recover a lost key.',
         ],
       },
       {
@@ -103,7 +103,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Вы отвечаете за то, что говорите, показываете и передаёте во встрече.',
           'Встречу могут записывать те, кому разрешил организатор. Запись делается в браузере записывающего и сохраняется на его устройстве; SamMeet её не хранит. Все участники видят, кто записывает. Если вы не согласны на запись, покиньте встречу. Тот, кто записывает, должен убедиться, что вправе это делать, и соблюдать применимые к нему правила.',
-          'Встречи могут быть со сквозным шифрованием. Тогда сервер не может прочитать содержимое, обмен файлами отключён, а потерянный ключ из ссылки мы восстановить не можем.',
+          'Новые встречи автоматически защищены сквозным шифрованием. Сервер не может прочитать их содержимое, отправка файлов в них недоступна. Для прежних встреч с ключом в ссылке потерянный ключ мы восстановить не можем.',
         ],
       },
       {
@@ -168,7 +168,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Uchrashuvda aytgan, ko‘rsatgan va ulashgan narsalaringiz uchun siz javobgarsiz.',
           'Uchrashuvni tashkilotchi ruxsat bergan odamlar yozib olishi mumkin. Yozuv yozayotgan odamning brauzerida qilinadi va uning o‘z qurilmasida saqlanadi; SamMeet uni saqlamaydi. Uchrashuvdagi hamma kim yozayotganini ko‘radi. Yozib olinishga rozi bo‘lmasangiz, uchrashuvni tark eting. Yozib olayotgan odam bunga haqi borligiga ishonch hosil qilishi va o‘ziga tegishli qoidalarga amal qilishi shart.',
-          'Uchrashuvlar uchidan-uchigacha shifrlangan (E2EE) bo‘lishi mumkin. Unda server mazmunni o‘qiy olmaydi, fayl almashish o‘chirilgan, yo‘qotilgan havola kalitini esa biz tiklay olmaymiz.',
+          'Yangi uchrashuvlar avtomatik uchidan-uchigacha shifrlanadi (E2EE). Server ularning mazmunini o‘qiy olmaydi, ularda fayl yuborib bo‘lmaydi. Havolasida kaliti bor eski uchrashuvning yo‘qolgan kalitini tiklay olmaymiz.',
         ],
       },
       {

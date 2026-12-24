@@ -9,6 +9,7 @@ import { pauseCameraInBackground } from '../background-camera';
 import { chime } from '../chime';
 import { leaveNotice } from '../disconnect';
 import { relayFor } from '../../e2ee/relay-client';
+import { groupMark, loadGroupKeys, storeGroupKeys, type GroupKey } from '../../e2ee/group-keys';
 import { chatLines, fromStored, latestState, readHistory, saveHistory, sealState, toStored, type HistoryAccess, type Sealer } from '../history';
 import { patientReconnect, pixelDensity, publishDefaults } from '../media-options';
 import { OPEN_POLICY, parseLivePerms, parseRoomLocked, parseRoomPolicy, startMedia, type LivePerms, type RoomPolicy } from '../policy';
@@ -34,6 +35,8 @@ export interface SessionInputs {
   /** Whether the meeting is encrypted and the key held by this tab (the history is sealed with it). */
   e2eeMeeting: boolean;
   e2eeKey: string | null;
+  /** The browsers exchange the keys themselves (no key in the link). */
+  e2eeAuto?: boolean;
   onLeave(info?: { notice?: Key | null }): void;
 }
 
@@ -43,8 +46,8 @@ export interface SessionConfig {
   attempt: string;
   url: string;
   token: string;
-  /** Null for a meeting that is not encrypted. An encrypted one is joined only with both the key and the loaded code. */
-  e2ee: { key: string | null; mod: E2eeModule | null } | null;
+  /** Null for a meeting that is not encrypted. An encrypted one is joined only with the loaded code and a key, or `auto`. */
+  e2ee: { key: string | null; auto?: boolean; mod: E2eeModule | null } | null;
 }
 
 export interface CallState {
@@ -80,6 +83,8 @@ export interface CallState {
   e2eeOn: boolean;
   /** The security code everyone compares (E2EE stage 2), or null while someone is not yet announced. */
   e2eeCode: string | null;
+  /** Names the history keys held (automatic meetings); changes when one arrives. */
+  e2eeGroup: string;
   e2eeUnsupported: boolean;
   error: string | null;
   /** The error needs the person's action (a wrong key): it stays until closed. */
@@ -130,6 +135,9 @@ export class CallSession {
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly seenMsg = new Set<string>();
   private lineId = 0;
+  private group: GroupKey[] = [];
+  private actRestored = false;
+  private boardRestored = false;
   private e2eeDispose: (() => void) | null = null;
   private readonly bgCamera = new Map<object, () => void>();
   private readonly fileBlobs = new Map<string, Promise<Blob>>();
@@ -178,6 +186,7 @@ export class CallSession {
       askUnmute: false,
       e2eeOn: false,
       e2eeCode: null,
+      e2eeGroup: '',
       e2eeUnsupported: false,
       error: null,
       errorPersistent: false,
@@ -220,20 +229,40 @@ export class CallSession {
   get sealer(): Sealer {
     const s = this;
     const i = this.inputs;
-    return { get me() { return s.room?.localParticipant.identity ?? ''; }, e2ee: i.e2eeMeeting, key: i.e2eeKey, meetingId: i.meetingId };
+    // Read when used, not when taken: in an automatic meeting the history key can arrive a moment after the call began.
+    return {
+      get me() { return s.room?.localParticipant.identity ?? ''; },
+      e2ee: i.e2eeMeeting,
+      get key() { return s.isAuto ? (s.group[0]?.k ?? null) : i.e2eeKey; },
+      get older() { return s.isAuto ? s.group.slice(1).map((g) => g.k) : []; },
+      meetingId: i.meetingId,
+    };
+  }
+
+  /** Automatically encrypted: no key in the link. A key held by this tab always wins (the tab, not the server, decides). */
+  private get isAuto(): boolean {
+    return !!this.cfg.e2ee?.auto && !this.cfg.e2ee.key;
+  }
+
+  private onGroup(ring: GroupKey[]): void {
+    if (this.disposed) return;
+    this.group = ring;
+    storeGroupKeys(this.inputs.code, ring);
+    this.store.patch({ e2eeGroup: groupMark(ring) });
+    if (this.room && this.state.connected) this.restoreHistory(this.room); // what could not be opened before
   }
 
   /** Builds the room and connects. Does nothing for an encrypted meeting that has no key or no encryption code yet (the gate is shown). */
   start(): void {
     if (this.started || this.disposed) return;
     const { e2ee: cfgE2ee } = this.cfg;
-    if (cfgE2ee && (!cfgE2ee.key || !cfgE2ee.mod)) return;
+    if (cfgE2ee && ((!cfgE2ee.key && !cfgE2ee.auto) || !cfgE2ee.mod)) return;
     this.started = true;
     const hd = cameraHd();
     let e2ee: ReturnType<E2eeModule['createE2eeRoomOptions']> | null = null;
     let room: Room;
     try {
-      e2ee = cfgE2ee?.mod && cfgE2ee.key ? cfgE2ee.mod.createE2eeRoomOptions(cfgE2ee.key) : null;
+      e2ee = cfgE2ee?.mod ? cfgE2ee.mod.createE2eeRoomOptions(cfgE2ee.key) : null;
       room = new Room({
         adaptiveStream: { pixelDensity: pixelDensity() },
         dynacast: true,
@@ -400,6 +429,10 @@ export class CallSession {
         const identity = this.cfg.e2ee?.mod?.tokenIdentity(token);
         if (!identity) throw new Error('media token without identity');
         let wrongShown = false;
+        if (this.isAuto) {
+          this.group = loadGroupKeys(this.inputs.code);
+          this.store.patch({ e2eeGroup: groupMark(this.group) });
+        }
         await e2ee.installKey({
           identity,
           meetingId: this.inputs.meetingId,
@@ -410,6 +443,7 @@ export class CallSession {
             wrongShown = true;
             this.fail(this.tr('e2eeWrongKey'), true);
           },
+          ...(this.isAuto ? { group: { initial: this.group, onChange: (ring: GroupKey[]) => this.onGroup(ring) } } : {}),
         });
         await room.setE2EEEnabled(true);
       }
@@ -417,7 +451,7 @@ export class CallSession {
       if (this.disposed) return;
       e2ee?.attach(room);
       this.store.patch({ connected: true });
-      this.restoreHistory(room);
+      if (!this.isAuto || this.group.length > 0) this.restoreHistory(room); // else once the others handed over the history key
       this.applyMetadata(room.metadata);
       this.store.patch({ myPub: pubOf(room.localParticipant.permissions) });
       this.sync();
@@ -611,8 +645,11 @@ export class CallSession {
       .then(async (items) => ({ entries: await fromStored(sealer, items), act: await latestState(sealer, items, 'activity'), board: await latestState(sealer, items, 'board') }))
       .then(({ entries, act, board }) => {
         if (this.disposed) return;
-        if (act) this.restore.act?.(act);
-        if (board) this.restore.board?.(board);
+        // Once each: a second read (another history key arrived) must not take back what happened since.
+        if (act && !this.actRestored) this.restore.act?.(act);
+        if (board && !this.boardRestored) this.restore.board?.(board);
+        this.actRestored ||= !!act;
+        this.boardRestored ||= !!board;
         const lines = chatLines(entries, { me: myId, nameOf: (id) => room.remoteParticipants.get(id)?.name || '', youLabel: this.tr('you'), nextId: () => ++this.lineId, seen: this.seenMsg });
         if (lines.length) this.store.patch({ lines: [...lines, ...this.state.lines].slice(-(MAX_LINES - 1)) });
       })

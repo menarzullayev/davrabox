@@ -1,3 +1,4 @@
+import { groupMark, mergeGroupKeys, newGroupKey, packGroupKeys, unpackGroupKeys, type GroupKey } from './group-keys';
 import { helloKey, makeHello, newSession, securityCode, SENDER_KEY_BYTES, unwrapSenderKey, verifyHello, wrapSenderKey, type Peer, type SessionKeys } from './sender-crypto';
 
 // The sender-key life cycle of one call session (E2EE stage 2, decision 185). The browser announces its session (hello),
@@ -5,11 +6,17 @@ import { helloKey, makeHello, newSession, securityCode, SENDER_KEY_BYTES, unwrap
 // opens the copies addressed to it, and makes a new sender key whenever someone joins or leaves, so a person who left never
 // gets the next key and a newcomer cannot open what was sent before they came. The media keys themselves live in LiveKit's
 // key provider (one keyring per participant); this class only decides which key goes where and when.
+//
+// Two kinds of meeting use it. With a key in the link, announcements are authenticated by it, and a newcomer waits for a key made
+// after they came. In an automatic one (`meetingKey` null) a newcomer gets the key in use at once, so they see and hear without a
+// pause and a join costs one small message per person instead of a new key for everybody; a leave still changes every key. The
+// history keys (group-keys.ts) travel in the same sealed copies.
 
 export interface RelayTransport {
   putHello(payload: string): Promise<unknown>;
   putKeys(items: Array<{ to: string; payload: string }>): Promise<unknown>;
-  fetch(): Promise<{ hellos: Array<{ identity: string; payload: string }>; keys: Array<{ from: string; payload: string }> }>;
+  /** Everything, or with `since` (the `at` of an earlier answer) only what changed after it. */
+  fetch(since?: string): Promise<{ at?: string; hellos: Array<{ identity: string; payload: string }>; keys: Array<{ from: string; payload: string }> }>;
 }
 
 export interface KeySink {
@@ -26,9 +33,20 @@ export const SWITCH_DELAY_MS = 2000;
 export const FETCH_BURST_MS = [400, 1200, 2000, 3000, 4500, 7000, 10000];
 export const POLL_MS = 15000;
 const FAILURE_FETCH_MS = 1000;
+/** Every so many polls the whole state is read again, not only what changed. */
+const FULL_EVERY = 4;
+/** People already here hand over the history key within this time; after it one is made anyway (they may have none). */
+export const GROUP_WAIT_MS = 8000;
+/** Up to this many others, a new key follows a leave at once; above it, changes are folded together longer (everyone re-keys for everyone). */
+export const SMALL_ROOM = 10;
+export const rekeyDelay = (others: number, random = Math.random()): number =>
+  others <= SMALL_ROOM ? REKEY_DEBOUNCE_MS : Math.min(30_000, Math.round((REKEY_DEBOUNCE_MS + (others - SMALL_ROOM) * 100) * (1 + random / 2)));
+/** In a big room the others may fetch the new key only at their next poll. */
+export const switchDelay = (others: number): number => (others <= SMALL_ROOM ? SWITCH_DELAY_MS : POLL_MS + 2000);
 
 export interface SenderKeysOptions {
-  meetingKey: string;
+  /** The key from the link, or null in an automatically encrypted meeting. */
+  meetingKey: string | null;
   meetingId: string;
   identity: string;
   transport: RelayTransport;
@@ -37,22 +55,34 @@ export interface SenderKeysOptions {
   onCode(code: string | null): void;
   /** A participant announced itself with a different meeting key (a wrong or old link). */
   onWrongKey(identity: string): void;
+  /** Automatic meetings only: the history keys this tab already has, and every change of them (newest first). */
+  group?: { initial: readonly GroupKey[]; onChange(ring: GroupKey[]): void };
 }
 
 export class SenderKeys {
   private session!: SessionKeys;
   private me!: Peer;
-  private macKey!: CryptoKey;
+  private macKey: CryptoKey | null = null;
+  private ring: GroupKey[] = [];
   private epoch = 0;
   private current = new Uint8Array(0);
   private present = new Set<string>();
   private readonly peers = new Map<string, Peer>();
-  private readonly sent = new Map<string, string>(); // identity -> `${sid}:${epoch}` last handed over
+  private readonly sent = new Map<string, string>(); // identity -> `${sid}:${epoch}:${history keys}` last handed over
   private readonly seen = new Map<string, string>(); // identity -> `${sid}:${epoch}` last applied
   private readonly wrongKey = new Set<string>();
   /** A newcomer gets no sender key older than the one made after they arrived (they must not open what came before). */
   private readonly minEpoch = new Map<string, number>();
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly burstTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** What the relay gave so far (an incremental read brings only changes), and what of it was already worked through. */
+  private readonly hellos = new Map<string, string>();
+  private readonly copies = new Map<string, string>();
+  private readonly helloDone = new Map<string, string>();
+  private readonly copyDone = new Map<string, string>();
+  private since: string | undefined;
+  private polls = 0;
+  private announced = false;
   private rekeyTimer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | null = null;
   private again = false;
@@ -61,13 +91,19 @@ export class SenderKeys {
   private disposed = false;
   private code: string | null | undefined;
 
-  constructor(private readonly o: SenderKeysOptions) {}
+  constructor(private readonly o: SenderKeysOptions) {
+    this.ring = mergeGroupKeys(o.group?.initial ?? [], []);
+  }
+
+  private get auto(): boolean {
+    return this.o.meetingKey === null;
+  }
 
   /** Before connecting: the session key pair and the first sender key, already in use, so no frame leaves unencrypted. */
   async init(): Promise<void> {
     this.session = await newSession();
     this.me = { id: this.o.identity, pub: this.session.pub, sid: this.session.sid };
-    this.macKey = await helloKey(this.o.meetingKey);
+    this.macKey = this.o.meetingKey === null ? null : await helloKey(this.o.meetingKey);
     this.epoch = 1;
     this.current = crypto.getRandomValues(new Uint8Array(SENDER_KEY_BYTES));
     await this.o.sink.setKey(this.me.id, this.current, this.epoch % KEYRING);
@@ -77,7 +113,12 @@ export class SenderKeys {
   async start(presentIdentities: Iterable<string>): Promise<void> {
     this.present = new Set([...presentIdentities].filter((id) => id !== this.me.id));
     this.started = true;
-    await this.o.transport.putHello(JSON.stringify(await makeHello(this.macKey, this.o.meetingId, this.me.id, this.session)));
+    if (this.auto) {
+      if (this.present.size === 0) this.ensureGroup();
+      else this.later(GROUP_WAIT_MS, () => this.ensureGroup());
+    }
+    await this.announce().catch(() => undefined); // tried again with every read until it works
+    if (this.disposed) return;
     this.burst();
     this.poll();
     await this.refresh();
@@ -87,12 +128,15 @@ export class SenderKeys {
   setPresent(presentIdentities: Iterable<string>): void {
     const next = new Set([...presentIdentities].filter((id) => id !== this.me?.id));
     const changed = next.size !== this.present.size || [...next].some((id) => !this.present.has(id));
-    for (const id of next) if (!this.present.has(id) && this.started) this.minEpoch.set(id, this.epoch + 1);
-    for (const id of this.present) if (!next.has(id)) this.minEpoch.delete(id);
+    if (!this.auto) for (const id of next) if (!this.present.has(id) && this.started) this.minEpoch.set(id, this.epoch + 1);
+    const left = [...this.present].filter((id) => !next.has(id));
+    for (const id of left) this.minEpoch.delete(id);
     this.present = next;
     if (!changed || !this.started || this.disposed) return;
-    clearTimeout(this.rekeyTimer);
-    this.rekeyTimer = setTimeout(() => void this.rekey(), REKEY_DEBOUNCE_MS);
+    if (!this.auto || left.length > 0) {
+      clearTimeout(this.rekeyTimer);
+      this.rekeyTimer = setTimeout(() => void this.rekey(), rekeyDelay(next.size));
+    }
     this.burst();
   }
 
@@ -109,6 +153,7 @@ export class SenderKeys {
     clearTimeout(this.rekeyTimer);
     this.timers.forEach(clearTimeout);
     this.timers.clear();
+    this.burstTimers.clear();
   }
 
   /** For tests and diagnostics: the epoch of the sender key in use or about to be. */
@@ -116,20 +161,46 @@ export class SenderKeys {
     return this.epoch;
   }
 
-  private later(ms: number, fn: () => void): void {
+  private later(ms: number, fn: () => void): ReturnType<typeof setTimeout> {
     const t = setTimeout(() => {
       this.timers.delete(t);
       if (!this.disposed) fn();
     }, ms);
     this.timers.add(t);
+    return t;
   }
 
+  /** A few reads in a row; a new change restarts the row instead of adding another one (many people joining at once). */
   private burst(): void {
-    for (const ms of FETCH_BURST_MS) this.later(ms, () => void this.refresh());
+    for (const t of this.burstTimers) {
+      clearTimeout(t);
+      this.timers.delete(t);
+    }
+    this.burstTimers.clear();
+    for (const ms of FETCH_BURST_MS) this.burstTimers.add(this.later(ms, () => void this.refresh()));
+  }
+
+  private async announce(): Promise<void> {
+    await this.o.transport.putHello(JSON.stringify(await makeHello(this.macKey, this.o.meetingId, this.me.id, this.session)));
+    this.announced = true;
+  }
+
+  /** Nobody handed over a history key (this person is alone, or the others have none): make one. */
+  private ensureGroup(): void {
+    if (this.ring.length === 0) this.learnGroup([newGroupKey()]);
+  }
+
+  private learnGroup(more: readonly GroupKey[]): void {
+    const next = mergeGroupKeys(this.ring, more);
+    if (groupMark(next) === groupMark(this.ring)) return;
+    this.ring = next;
+    this.o.group?.onChange([...next]);
+    if (!this.running) void this.refresh(); // whoever has the older set gets the new one (a running read hands it over itself)
   }
 
   private poll(): void {
     this.later(POLL_MS, () => {
+      if (++this.polls % FULL_EVERY === 0) this.since = undefined;
       void this.refresh();
       this.poll();
     });
@@ -140,10 +211,11 @@ export class SenderKeys {
     this.epoch += 1;
     this.current = crypto.getRandomValues(new Uint8Array(SENDER_KEY_BYTES));
     const epoch = this.epoch;
+    const others = this.present.size;
     const key = this.current;
-    await this.handOver();
+    await this.handOver().catch(() => undefined); // handed over again with the next read
     // Switch only if no newer key replaced this one meanwhile.
-    this.later(SWITCH_DELAY_MS, () => {
+    this.later(switchDelay(others), () => {
       if (this.epoch === epoch) void this.o.sink.setKey(this.me.id, key, epoch % KEYRING).catch(() => undefined);
     });
   }
@@ -167,10 +239,16 @@ export class SenderKeys {
 
   private async refreshOnce(): Promise<void> {
     if (this.disposed) return;
-    const state = await this.o.transport.fetch();
-    for (const h of state.hellos) {
-      if (h.identity === this.me.id || !this.present.has(h.identity)) continue;
+    if (!this.announced) await this.announce();
+    const state = await this.o.transport.fetch(this.since);
+    this.since = state.at;
+    for (const h of state.hellos) this.hellos.set(h.identity, h.payload);
+    for (const k of state.keys) this.copies.set(k.from, k.payload);
+    for (const [identity, payload] of this.hellos) {
+      const h = { identity, payload };
+      if (h.identity === this.me.id || !this.present.has(h.identity) || this.helloDone.get(h.identity) === h.payload) continue;
       const hello = await verifyHello(this.macKey, this.o.meetingId, h.identity, h.payload);
+      this.helloDone.set(h.identity, h.payload);
       if (!hello) {
         if (!this.wrongKey.has(h.identity)) {
           this.wrongKey.add(h.identity);
@@ -183,11 +261,14 @@ export class SenderKeys {
       this.peers.set(h.identity, { id: hello.id, pub: hello.pub, sid: hello.sid }); // a new session (rejoin, new tab): start over with it
       this.wrongKey.delete(h.identity);
     }
-    for (const k of state.keys) {
+    for (const [sender, payload] of this.copies) {
+      const k = { from: sender, payload };
       const from = this.peers.get(k.from);
-      if (!from || !this.present.has(k.from)) continue;
+      if (!from || !this.present.has(k.from) || this.copyDone.get(k.from) === `${from.sid}:${k.payload}`) continue;
       const opened = await unwrapSenderKey(this.o.meetingId, this.me, this.session.priv, from, k.payload);
+      this.copyDone.set(k.from, `${from.sid}:${k.payload}`);
       if (!opened) continue;
+      if (this.auto && opened.extra.length > 0) this.learnGroup(unpackGroupKeys(opened.extra));
       const last = this.seen.get(k.from);
       const [lastSid, lastEpoch] = last ? [last.slice(0, last.lastIndexOf(':')), Number(last.slice(last.lastIndexOf(':') + 1))] : ['', 0];
       if (lastSid === from.sid && opened.epoch <= lastEpoch) continue; // an old copy: never go back to an earlier key
@@ -202,12 +283,14 @@ export class SenderKeys {
   private async handOver(): Promise<void> {
     const items: Array<{ to: string; payload: string }> = [];
     const marks: Array<[string, string]> = [];
+    const extra = this.auto ? packGroupKeys(this.ring) : undefined;
+    const group = this.auto ? groupMark(this.ring) : '';
     for (const id of this.present) {
       const peer = this.peers.get(id);
       if (!peer || this.epoch < (this.minEpoch.get(id) ?? 0)) continue;
-      const mark = `${peer.sid}:${this.epoch}`;
+      const mark = `${peer.sid}:${this.epoch}:${group}`;
       if (this.sent.get(id) === mark) continue;
-      const w = await wrapSenderKey(this.o.meetingId, this.me, this.session.priv, peer, this.epoch, this.current);
+      const w = await wrapSenderKey(this.o.meetingId, this.me, this.session.priv, peer, this.epoch, this.current, extra);
       items.push({ to: id, payload: JSON.stringify(w) });
       marks.push([id, mark]);
     }

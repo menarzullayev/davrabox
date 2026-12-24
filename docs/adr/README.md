@@ -13,3 +13,4 @@ is not rewritten.
 | [0006](0006-launch-timeline-and-pre-launch-list.md) | Launch timeline and mandatory pre-launch list | Accepted, 2026-12-20 |
 | [0007](0007-employee-attendance-module.md) | Employee attendance module (HR): geofence and face check-in, in three phases | Accepted, 2026-12-20; phases 1-3 built (#260-#271) |
 | [0008](0008-account-model.md) | Personal accounts by sign-up; organisations opened only by the platform administrator | Accepted, 2026-12-22 |
+| [0009](0009-automatic-e2ee.md) | Every new meeting is end-to-end encrypted, without a key in the link | Accepted, 2026-12-24; built |

@@ -14,7 +14,12 @@ export const E2EE_KEYS_PER_PUT = 300;
 const IDENTITY_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|guest:[A-Za-z0-9_-]{1,64})$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Rows committed a little after their own timestamp are not missed: an incremental read starts this much earlier. */
+const SINCE_OVERLAP = '5 seconds';
+
 export interface RelayState {
+  /** The server's time of this read: the caller passes it back as `since` to get only what changed. */
+  at: string;
   hellos: Array<{ identity: string; payload: string }>;
   keys: Array<{ from: string; payload: string }>;
 }
@@ -35,11 +40,11 @@ export class E2eeRelayService {
   keysForGuest(c: GuestClaims, items: Array<{ to: string; payload: string }>): Promise<{ ok: true }> {
     return this.keys(c.org, c.mid, `guest:${c.sid}`, items);
   }
-  async stateForMember(orgId: string, userId: string, role: string, code: string): Promise<RelayState> {
-    return this.state(orgId, (await this.history.meetingOfMember(orgId, userId, role, code)).id, userId);
+  async stateForMember(orgId: string, userId: string, role: string, code: string, since?: string): Promise<RelayState> {
+    return this.state(orgId, (await this.history.meetingOfMember(orgId, userId, role, code)).id, userId, since);
   }
-  stateForGuest(c: GuestClaims): Promise<RelayState> {
-    return this.state(c.org, c.mid, `guest:${c.sid}`);
+  stateForGuest(c: GuestClaims, since?: string): Promise<RelayState> {
+    return this.state(c.org, c.mid, `guest:${c.sid}`, since);
   }
 
   private async hello(orgId: string, meetingId: string, identity: string, payload: string): Promise<{ ok: true }> {
@@ -78,14 +83,17 @@ export class E2eeRelayService {
     });
   }
 
-  private async state(orgId: string, meetingId: string, identity: string): Promise<RelayState> {
+  private async state(orgId: string, meetingId: string, identity: string, since?: string): Promise<RelayState> {
     this.check(meetingId, identity);
     await this.hit(identity);
     return withTenant(this.pool, orgId, async (c) => {
       await this.assertLive(c, meetingId);
-      const h = await c.query('SELECT identity, payload FROM meeting_e2ee_hellos WHERE meeting_id = $1 ORDER BY identity LIMIT 1000', [meetingId]);
-      const k = await c.query('SELECT from_identity, payload FROM meeting_e2ee_keys WHERE meeting_id = $1 AND to_identity = $2 ORDER BY from_identity LIMIT 1000', [meetingId, identity]);
+      const newer = (n: number) => `AND ($${n}::timestamptz IS NULL OR updated_at > $${n}::timestamptz - interval '${SINCE_OVERLAP}')`;
+      const h = await c.query(`SELECT identity, payload FROM meeting_e2ee_hellos WHERE meeting_id = $1 ${newer(2)} ORDER BY identity LIMIT 1000`, [meetingId, since ?? null]);
+      const k = await c.query(`SELECT from_identity, payload FROM meeting_e2ee_keys WHERE meeting_id = $1 AND to_identity = $2 ${newer(3)} ORDER BY from_identity LIMIT 1000`, [meetingId, identity, since ?? null]);
+      const at = (await c.query('SELECT now() AS at')).rows[0] as { at: Date };
       return {
+        at: at.at.toISOString(),
         hellos: (h.rows as Array<{ identity: string; payload: string }>).map((r) => ({ identity: r.identity, payload: r.payload })),
         keys: (k.rows as Array<{ from_identity: string; payload: string }>).map((r) => ({ from: r.from_identity, payload: r.payload })),
       };

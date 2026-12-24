@@ -31,8 +31,9 @@ export interface CreateMeetingInput {
   passcode?: string;
   scheduledAt?: string;
   waitingRoom?: boolean;
-  /** End-to-end encrypted meeting. Chosen at creation and never changed afterwards. */
-  e2ee?: boolean;
+  /** End-to-end encryption, fixed at creation: 'auto' (the browsers exchange the keys; what the HTTP API makes when the client
+   *  says nothing), true (the key is in the link), false (plain). */
+  e2ee?: boolean | 'auto';
   /** Guests (people without an account): the host's choice, never more than the organization's policy allows. Default off. */
   guests?: GuestMode;
 }
@@ -44,8 +45,10 @@ export interface JoinedResult {
   meetingId: string;
   title: string;
   isHost: boolean;
-  /** The media is end-to-end encrypted with a key the server never sees; the client needs it from the link fragment. */
+  /** The media is end-to-end encrypted with keys the server never sees. */
   e2ee: boolean;
+  /** Present on an automatic one: the browsers exchange the keys themselves. Without it the client needs the key from the link fragment. */
+  e2eeAuto?: true;
   /** When the room was opened (ISO): the call screen's meeting timer counts from here. */
   startedAt?: string;
   /** Trial organizations only: when the room is closed (opened + the time limit). The call screen warns before it. */
@@ -75,6 +78,8 @@ export interface ListedMeeting {
   created_at: Date;
   ended_at: Date | null;
   e2ee: boolean;
+  /** Encrypted without a key in the link (see CreateMeetingInput.e2ee). */
+  e2ee_auto: boolean;
   guest_mode: GuestMode;
   is_host: boolean;
   is_cohost: boolean;
@@ -93,6 +98,7 @@ interface MeetingRow {
   locked: boolean;
   waiting_room: boolean;
   e2ee: boolean;
+  e2ee_auto: boolean;
   guest_mode: GuestMode;
   is_cohost: boolean;
   cancelled_at: Date | null;
@@ -202,7 +208,8 @@ export class MeetingsService {
     // waiting room unless the host lets people straight in.
     if (personal && guests === 'off') guests = 'waiting_room';
     const waitingRoom = input.waitingRoom ?? (typeof mine?.['waitingRoom'] === 'boolean' ? (mine['waitingRoom'] as boolean) : policy.waitingRoomDefault);
-    const e2ee = input.e2ee ?? mine?.['e2ee'] === true;
+    const e2ee = input.e2ee === true || input.e2ee === 'auto';
+    const e2eeAuto = input.e2ee === 'auto';
     if (rank[guests] > rank[policy.guestPolicy]) throw new MeetingError(400, 'this organization does not allow that guest setting');
     const passcodeHash = input.passcode ? await argon2.hash(input.passcode, { type: argon2.argon2id }) : null;
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -212,10 +219,10 @@ export class MeetingsService {
       try {
         return await withTenant(this.pool, user.orgId, async (c) => {
           const r = await c.query(
-            `INSERT INTO meetings (id, org_id, code, title, host_user_id, passcode_hash, passcode_enc, scheduled_at, waiting_room, e2ee, guest_mode)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-             RETURNING id, code, title, waiting_room, locked, scheduled_at, created_at, e2ee, guest_mode, (passcode_hash IS NOT NULL) AS has_passcode`,
-            [id, user.orgId, code, input.title, user.userId, passcodeHash, passcodeEnc, input.scheduledAt ?? null, waitingRoom, e2ee, guests],
+            `INSERT INTO meetings (id, org_id, code, title, host_user_id, passcode_hash, passcode_enc, scheduled_at, waiting_room, e2ee, e2ee_auto, guest_mode)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+             RETURNING id, code, title, waiting_room, locked, scheduled_at, created_at, e2ee, e2ee_auto, guest_mode, (passcode_hash IS NOT NULL) AS has_passcode`,
+            [id, user.orgId, code, input.title, user.userId, passcodeHash, passcodeEnc, input.scheduledAt ?? null, waitingRoom, e2ee, e2eeAuto, guests],
           );
           await this.audit(c, user, 'meeting.create', code);
           meetingsCreated.inc();
@@ -239,7 +246,7 @@ export class MeetingsService {
   async list(user: AuthedUser): Promise<ListedMeeting[]> {
     return withTenant(this.pool, user.orgId, async (c) => {
       const r = await c.query(
-        `SELECT m.id, m.code, m.title, m.waiting_room, m.locked, m.scheduled_at, m.created_at, m.ended_at, m.e2ee, m.guest_mode,
+        `SELECT m.id, m.code, m.title, m.waiting_room, m.locked, m.scheduled_at, m.created_at, m.ended_at, m.e2ee, m.e2ee_auto, m.guest_mode,
                 m.host_user_id = $1 AS is_host, (m.passcode_hash IS NOT NULL) AS has_passcode, m.host_user_id, m.passcode_enc,
                 EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $1) AS is_cohost
          FROM meetings m WHERE m.personal_owner IS NULL AND m.cancelled_at IS NULL ORDER BY m.created_at DESC LIMIT 100`,
@@ -1059,7 +1066,7 @@ export class MeetingsService {
   private async meetingByCode(c: PoolClient, code: string, userId: string): Promise<MeetingRow> {
     if (!CODE_RE.test(code)) throw new MeetingError(404, 'meeting not found');
     const r = await c.query(
-      `SELECT m.id, m.code, m.title, m.host_user_id, m.passcode_hash, m.passcode_enc, m.locked, m.waiting_room, m.e2ee, m.guest_mode, m.cancelled_at, m.ended_at,
+      `SELECT m.id, m.code, m.title, m.host_user_id, m.passcode_hash, m.passcode_enc, m.locked, m.waiting_room, m.e2ee, m.e2ee_auto, m.guest_mode, m.cancelled_at, m.ended_at,
               EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $2) AS is_cohost
        FROM meetings m WHERE m.code = $1`,
       [code, userId],
@@ -1136,6 +1143,6 @@ export class MeetingsService {
     });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
     // The host side also gets the meeting's guest setting, so the call screen can show and change it.
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(startedAt ? { startedAt } : {}), ...(endsAt ? { endsAt } : {}), ...(manages ? { guestMode: meeting.guest_mode, locked: meeting.locked } : {}) };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(meeting.e2ee_auto ? { e2eeAuto: true as const } : {}), ...(startedAt ? { startedAt } : {}), ...(endsAt ? { endsAt } : {}), ...(manages ? { guestMode: meeting.guest_mode, locked: meeting.locked } : {}) };
   }
 }

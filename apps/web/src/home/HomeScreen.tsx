@@ -24,8 +24,6 @@ import { AssistantLauncher } from '../help/AssistantLauncher';
 import { freshToken } from '../auth';
 import { AddToCalendarDialog } from '../calendar/AddToCalendarDialog';
 import { useCalendarReturn } from '../calendar/useCalendarReturn';
-import { E2eeLinkDialog } from '../e2ee/E2eeLinkDialog';
-import { buildShareLink, loadStoredKey } from '../e2ee/keys';
 import { AppShell } from '../shell/AppShell';
 import { navigate, onLinkClick, pathFor, type AppSection } from '../shell/nav';
 import type { HomeApi } from './homeApi';
@@ -157,7 +155,6 @@ function HomeBody(props: HomeScreenProps) {
   const [joiningCode, setJoiningCode] = useState<string | null>(null);
   const [calendarFor, setCalendarFor] = useState<Meeting | null>(null);
   const [guestsFor, setGuestsFor] = useState<Meeting | null>(null);
-  const [e2eeLink, setE2eeLink] = useState<string | null>(null);
   const [reminderClosed, setReminderClosed] = useState(false);
   useCalendarReturn(lang, toast);
   // "New" from the tab bar of another screen (the admin console) lands here as /app#new.
@@ -204,7 +201,6 @@ function HomeBody(props: HomeScreenProps) {
         title: who ? tx(lang, 'hQuickTitleOf', { name: who }) : tx(lang, 'hQuickTitle'),
         ...(passcode ? { passcode } : {}),
         waitingRoom: typeof my['waitingRoom'] === 'boolean' ? (my['waitingRoom'] as boolean) : true,
-        e2ee: my['e2ee'] === true,
         ...(guestMax !== 'off' ? { guests } : {}),
       });
       if (passcode && my['embedPasscode'] !== false) rememberPasscode(m.code, passcode);
@@ -295,7 +291,7 @@ function HomeBody(props: HomeScreenProps) {
 
   const copyRow = useCallback(
     async (m: TimelineMeeting) => {
-      if (keyMissing(m.code, m.e2ee)) {
+      if (keyMissing(m.code, m.e2ee && !m.e2ee_auto)) {
         toast({ tone: 'warning', title: tx(lang, 'hLinkNoKey'), description: tx(lang, 'hLinkNoKeyHint') });
         return false;
       }
@@ -510,7 +506,6 @@ function HomeBody(props: HomeScreenProps) {
         schedule={dialog === 'schedule'}
         defaults={{
           waitingRoom: typeof my['waitingRoom'] === 'boolean' ? (my['waitingRoom'] as boolean) : undefined,
-          e2ee: my['e2ee'] === true,
           guests: typeof my['guestMode'] === 'string' ? (my['guestMode'] as GuestMode) : undefined,
           requirePasscode: my['requirePasscode'] === true,
           embedPasscode: my['embedPasscode'] !== false,
@@ -525,22 +520,16 @@ function HomeBody(props: HomeScreenProps) {
         onCreated={(m, opts) => {
           const scheduled = dialog === 'schedule';
           setDialog(null);
-          // "Start now": straight into the meeting (the call screen has the invite link, the E2EE key included).
+          // "Start now": straight into the meeting (the call screen has the invite link).
           if (opts?.start) {
             setJoiningCode(m.code);
             void onJoin(m.code, opts.passcode).finally(() => setJoiningCode(null));
             return;
           }
-          if (m.e2ee) {
-            // The host's tab holds the key (made at creation): show the full link once so it can be shared.
-            const key = loadStoredKey(m.code);
-            if (key) setE2eeLink(buildShareLink(location.origin, m.code, key));
-          }
           if (opts?.calendar) setCalendarFor(m);
           toast({ tone: 'success', title: tx(lang, scheduled ? 'schedDone' : 'hCreated'), description: opts?.passcode ? tx(lang, 'hCreatedDescPass', { title: m.title, code: formatCode(m.code), pass: opts.passcode }) : tx(lang, 'hCreatedDesc', { title: m.title, code: formatCode(m.code) }) });
         }}
       />
-      <E2eeLinkDialog lang={lang} link={e2eeLink} onClose={() => setE2eeLink(null)} />
       <ConfirmDialog
         open={cancelFor !== null}
         onCancel={() => setCancelFor(null)}

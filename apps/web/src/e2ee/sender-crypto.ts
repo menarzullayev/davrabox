@@ -4,6 +4,9 @@ import { keyToBytes } from './keys';
 // participant wrapped with a pairwise key, so whoever leaves never receives the next one. The meeting key in the link stays
 // the entry ticket: it authenticates the announcements ("hello"), so the media server, which relays them, cannot slip in a
 // public key of its own. Anyone who holds the link could; the security code (all public keys, hashed) is how people check.
+// In an automatically encrypted meeting (owner decision 2026-12-24) the link carries no key, so announcements are not
+// authenticated (`key` is null below): the server reads nothing it relays, but one that swapped public keys on purpose would be
+// noticed only by comparing the security code. The caller decides which of the two applies, never the payload.
 //
 // Primitives (WebCrypto only): ECDH P-256 per call session, HKDF-SHA-256, HMAC-SHA-256, AES-256-GCM.
 
@@ -56,18 +59,23 @@ export interface Hello {
   id: string;
   pub: string;
   sid: string;
+  /** Empty in an automatically encrypted meeting. */
   mac: string;
 }
 
 const helloText = (meetingId: string, h: Omit<Hello, 'mac' | 'v'>) => enc.encode(`hello|${meetingId}|${h.id}|${h.pub}|${h.sid}`);
 
-export async function makeHello(key: CryptoKey, meetingId: string, id: string, s: SessionKeys): Promise<Hello> {
+export async function makeHello(key: CryptoKey | null, meetingId: string, id: string, s: SessionKeys): Promise<Hello> {
+  if (!key) return { v: 2, id, pub: s.pub, sid: s.sid, mac: '' };
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, buf(helloText(meetingId, { id, pub: s.pub, sid: s.sid }))));
   return { v: 2, id, pub: s.pub, sid: s.sid, mac: toB64(mac) };
 }
 
-/** The hello if it is well formed, made with this meeting's key, and announces `identity` (the server-asserted sender); otherwise null. */
-export async function verifyHello(key: CryptoKey, meetingId: string, identity: string, payload: string): Promise<Hello | null> {
+/**
+ * The hello if it is well formed, made with this meeting's key (not checked when `key` is null: an automatically encrypted
+ * meeting), and announces `identity` (the server-asserted sender); otherwise null.
+ */
+export async function verifyHello(key: CryptoKey | null, meetingId: string, identity: string, payload: string): Promise<Hello | null> {
   let h: Partial<Hello>;
   try {
     h = JSON.parse(payload) as Partial<Hello>;
@@ -76,8 +84,10 @@ export async function verifyHello(key: CryptoKey, meetingId: string, identity: s
   }
   if (!h || h.v !== 2 || h.id !== identity || typeof h.pub !== 'string' || typeof h.sid !== 'string') return null;
   const pub = fromB64(h.pub);
+  if (!pub || pub.length !== 65 || pub[0] !== 4 || fromB64(h.sid)?.length !== 16) return null;
+  if (!key) return h as Hello;
   const mac = fromB64(h.mac);
-  if (!pub || pub.length !== 65 || pub[0] !== 4 || !mac || fromB64(h.sid)?.length !== 16) return null;
+  if (!mac) return null;
   const ok = await crypto.subtle.verify('HMAC', key, buf(mac), buf(helloText(meetingId, { id: identity, pub: h.pub, sid: h.sid })));
   return ok ? (h as Hello) : null;
 }
@@ -113,11 +123,14 @@ export interface Wrapped {
 const wrapAad = (meetingId: string, w: Pick<Wrapped, 'from' | 'fromSid' | 'to' | 'toSid' | 'epoch'>) =>
   enc.encode(`wrap|${meetingId}|${w.from}|${w.fromSid}|${w.to}|${w.toSid}|${w.epoch}`);
 
-/** This session's sender key for `epoch`, sealed for one peer's session. */
-export async function wrapSenderKey(meetingId: string, me: Peer, myPriv: CryptoKey, them: Peer, epoch: number, senderKey: Uint8Array): Promise<Wrapped> {
+/** This session's sender key for `epoch`, sealed for one peer's session; `extra` (the packed history keys) goes sealed behind it. */
+export async function wrapSenderKey(meetingId: string, me: Peer, myPriv: CryptoKey, them: Peer, epoch: number, senderKey: Uint8Array, extra: Uint8Array = new Uint8Array(0)): Promise<Wrapped> {
+  const plain = new Uint8Array(senderKey.length + extra.length);
+  plain.set(senderKey, 0);
+  plain.set(extra, senderKey.length);
   const head = { from: me.id, fromSid: me.sid, to: them.id, toSid: them.sid, epoch };
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: buf(iv), additionalData: buf(wrapAad(meetingId, head)) }, await pairwiseKey(meetingId, me, myPriv, them), buf(senderKey)));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: buf(iv), additionalData: buf(wrapAad(meetingId, head)) }, await pairwiseKey(meetingId, me, myPriv, them), buf(plain)));
   return { v: 2, ...head, iv: toB64(iv), ct: toB64(ct) };
 }
 
@@ -125,7 +138,7 @@ export async function wrapSenderKey(meetingId: string, me: Peer, myPriv: CryptoK
  * Opens a sealed sender key addressed to this session. `from` is the announced peer the server says sent it; a payload that
  * names another sender or session, another recipient, or that was altered, does not open.
  */
-export async function unwrapSenderKey(meetingId: string, me: Peer, myPriv: CryptoKey, from: Peer, payload: string): Promise<{ epoch: number; key: Uint8Array } | null> {
+export async function unwrapSenderKey(meetingId: string, me: Peer, myPriv: CryptoKey, from: Peer, payload: string): Promise<{ epoch: number; key: Uint8Array; extra: Uint8Array } | null> {
   let w: Partial<Wrapped>;
   try {
     w = JSON.parse(payload) as Partial<Wrapped>;
@@ -138,8 +151,8 @@ export async function unwrapSenderKey(meetingId: string, me: Peer, myPriv: Crypt
   const ct = fromB64(w.ct);
   if (!iv || iv.length !== 12 || !ct) return null;
   try {
-    const key = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf(iv), additionalData: buf(wrapAad(meetingId, w as Wrapped)) }, await pairwiseKey(meetingId, me, myPriv, from), buf(ct)));
-    return key.length === SENDER_KEY_BYTES ? { epoch: w.epoch as number, key } : null;
+    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf(iv), additionalData: buf(wrapAad(meetingId, w as Wrapped)) }, await pairwiseKey(meetingId, me, myPriv, from), buf(ct)));
+    return plain.length >= SENDER_KEY_BYTES ? { epoch: w.epoch as number, key: plain.slice(0, SENDER_KEY_BYTES), extra: plain.slice(SENDER_KEY_BYTES) } : null;
   } catch {
     return null;
   }

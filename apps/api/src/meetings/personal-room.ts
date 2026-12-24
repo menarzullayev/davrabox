@@ -87,8 +87,8 @@ export class PersonalRoomService {
       try {
         return await withTenant(this.pool, user.orgId, async (c) => {
           await c.query(
-            `INSERT INTO meetings (id, org_id, code, title, host_user_id, passcode_hash, passcode_enc, waiting_room, guest_mode, personal_owner)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8, $5)`,
+            `INSERT INTO meetings (id, org_id, code, title, host_user_id, passcode_hash, passcode_enc, waiting_room, e2ee, e2ee_auto, guest_mode, personal_owner)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, true, true, true, $8, $5)`,
             [id, user.orgId, newCode(), input.title, user.userId, hash, enc, guests],
           );
           await this.audit(c, user, 'meeting.personal.create', '');

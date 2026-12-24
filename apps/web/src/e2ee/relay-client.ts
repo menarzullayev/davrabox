@@ -8,6 +8,6 @@ export function relayFor(a: HistoryAccess): RelayTransport {
   return {
     putHello: (payload) => (g ? api.guestE2eeHello(g, payload) : a.getToken().then((tk) => api.e2eeHello(tk, a.code, payload))),
     putKeys: (items) => (g ? api.guestE2eeKeys(g, items) : a.getToken().then((tk) => api.e2eeKeys(tk, a.code, items))),
-    fetch: () => (g ? api.guestE2eeState(g) : a.getToken().then((tk) => api.e2eeState(tk, a.code))),
+    fetch: (since) => (g ? api.guestE2eeState(g, since) : a.getToken().then((tk) => api.e2eeState(tk, a.code, since))),
   };
 }

@@ -117,7 +117,8 @@ function MeetingRow({ lang, m, group, now, busy, onJoin, onCopy, onCalendar, onG
                 {tx(lang, 'hLocked')}
               </Badge>
             ) : null}
-            {m.e2ee ? (
+            {/* Every new meeting is encrypted: only one that needs its full link says so. */}
+            {m.e2ee && !m.e2ee_auto ? (
               <Badge tone="success">
                 <IconLock size={12} />
                 {tx(lang, 'e2eeRowBadge')}

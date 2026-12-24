@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpException, Inject, Param, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpException, Inject, Param, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { E2EE_KEYS_PER_PUT, E2EE_PAYLOAD_MAX, E2eeRelayService } from './e2ee-relay.service.js';
@@ -12,6 +12,8 @@ const helloSchema = z.object({ payload: z.string().min(1).max(E2EE_PAYLOAD_MAX) 
 const keysSchema = z
   .object({ items: z.array(z.object({ to: z.string().min(1).max(80), payload: z.string().min(1).max(E2EE_PAYLOAD_MAX) }).strict()).min(1).max(E2EE_KEYS_PER_PUT) })
   .strict();
+
+const sinceSchema = z.string().datetime().optional();
 
 type Req = { user: { orgId: string; userId: string; role: string } };
 
@@ -46,8 +48,8 @@ export class E2eeRelayController {
   }
 
   @Get(':code/e2ee')
-  state(@Req() req: Req, @Param('code') code: string) {
-    return wrap(this.svc.stateForMember(req.user.orgId, req.user.userId, req.user.role, code));
+  state(@Req() req: Req, @Param('code') code: string, @Query('since') since?: string) {
+    return wrap(this.svc.stateForMember(req.user.orgId, req.user.userId, req.user.role, code, parse(sinceSchema, since)));
   }
 }
 
@@ -76,7 +78,8 @@ export class GuestE2eeRelayController {
   }
 
   @Get('e2ee')
-  state(@Headers('authorization') authorization?: string) {
-    return wrap(this.guests.sessionFor(this.bearer(authorization)).then((c) => this.svc.stateForGuest(c)));
+  state(@Headers('authorization') authorization?: string, @Query('since') since?: string) {
+    const from = parse(sinceSchema, since);
+    return wrap(this.guests.sessionFor(this.bearer(authorization)).then((c) => this.svc.stateForGuest(c, from)));
   }
 }

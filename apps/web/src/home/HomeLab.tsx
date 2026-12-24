@@ -141,7 +141,7 @@ const LAB_SETTINGS = (() => {
   const c = (key: string, group: I['group'], options: string[], value: string): I => ({ key, group, type: 'choice', options, value, orgValue: value, locked: false });
   const items: I[] = [
     b('waitingRoom', 'security', true), b('requirePasscode', 'security', false), c('guestMode', 'security', ['off', 'waiting_room'], 'off'),
-    b('embedPasscode', 'security', true), b('rejoinAfterRemoval', 'security', false), b('e2ee', 'security', false),
+    b('embedPasscode', 'security', true), b('rejoinAfterRemoval', 'security', false),
     b('hostVideo', 'scheduling', true), b('participantVideo', 'scheduling', true), b('muteOnJoin', 'scheduling', false), b('joinBeforeHost', 'scheduling', true), b('personalRoomInstant', 'scheduling', false),
     c('chat', 'meeting', ['off', 'host', 'everyone'], 'everyone'), b('privateChat', 'meeting', true), b('fileSending', 'meeting', true), c('screenShare', 'meeting', ['host', 'all'], 'host'),
     b('noShareWithGuests', 'meeting', false), b('reactions', 'meeting', true), b('activities', 'meeting', true), b('rename', 'meeting', false), b('joinLeaveSound', 'meeting', false),

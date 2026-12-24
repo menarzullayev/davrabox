@@ -1,9 +1,8 @@
 // End-to-end encryption strings (Uzbek, Russian, English). Merged into the main dictionaries with one spread line per
 // language in ../i18n.ts; key parity is enforced by the shared type and by i18n.test.ts.
 export const e2eeUz = {
-  e2eeToggle: 'Uchidan-uchigacha shifrlash (E2EE)',
-  e2eeToggleHint:
-    'Video, ovoz va chat faqat havoladagi kalit bilan ochiladi; server ularni ko‘ra olmaydi. Fayl almashish o‘chiriladi (yozuvni faqat ishtirokchining o‘z brauzerida qilish mumkin), tashkilot administratori ham mazmunni ko‘ra olmaydi. Keyin o‘zgartirib bo‘lmaydi.',
+  e2eeAuto: 'Shifrlash avtomatik yoqilgan.',
+  e2eeAutoHint: 'Server video, ovoz va xabarlarni o‘qiy olmaydi, shu sababli uchrashuvda fayl yuborib bo‘lmaydi.',
   e2eeBadge: 'E2EE',
   e2eeBadgeHint: 'Uchrashuv uchidan-uchigacha shifrlangan',
   e2eeBadgePending: 'Uchidan-uchigacha shifrlash yoqilmoqda — hali tasdiqlanmagan',
@@ -16,13 +15,6 @@ export const e2eeUz = {
   e2eePlainHint: 'Bu uchrashuv uchidan-uchigacha shifrlanmagan: server video, ovoz va xabarlarni ko‘ra oladi',
   e2eeMismatchHint:
     'Server bu uchrashuvni shifrlanmagan deyapti, lekin havolangizda kalit bor, shuning uchun baribir shifrlanadi. Kalitsiz kirganlar sizni ko‘rmaydi va eshitmaydi. Administratorga xabar bering.',
-  e2eeLinkTitle: 'Shifrlangan uchrashuv havolasi',
-  e2eeLinkLead:
-    'Kalit havolaning # belgisidan keyingi qismida va hech qachon serverga yuborilmaydi. Havolani faqat ishonchli kanal orqali yuboring: havolaga ega har bir kishi uchrashuvni ocha oladi.',
-  e2eeLinkLabel: 'To‘liq havola (kalit bilan)',
-  e2eeLinkCopy: 'Havolani nusxalash',
-  e2eeLinkCopied: 'Nusxalandi',
-  e2eeLinkClose: 'Tayyor',
   e2eeGateTitle: 'Bu uchrashuv shifrlangan',
   e2eeGateBody:
     'Kirish uchun kalitli to‘liq havola kerak. Kalitsiz video va ovozni ochib bo‘lmaydi, shuning uchun hozircha ulanmadik. Uchrashuv egasidan to‘liq havolani so‘rang va uni quyiga qo‘ying.',

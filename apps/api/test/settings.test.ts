@@ -142,12 +142,11 @@ describe('my settings and organization locks', () => {
 
 describe('enforced by the server', () => {
   it('new meetings get the creator\'s defaults; "require a passcode" is enforced', async () => {
-    await settings.setMine(bob, { waitingRoom: false, e2ee: true, requirePasscode: true });
+    await settings.setMine(bob, { waitingRoom: false, requirePasscode: true });
     expect(await status(meetings.create(bob, { title: 'No passcode' }))).toBe(400);
     const m = await meetings.create(bob, { title: 'Defaults', passcode: 'bob-pass-1' });
     expect(m.waiting_room).toBe(false);
-    expect(m.e2ee).toBe(true);
-    await settings.setMine(bob, { requirePasscode: null, e2ee: null, waitingRoom: null });
+    await settings.setMine(bob, { requirePasscode: null, waitingRoom: null });
   });
 
   it('cancel: the meeting cannot be joined, leaves the list, and the host side is told by email', async () => {

@@ -1,6 +1,6 @@
 import { api, type PollView } from '../../api';
-import { openHistory, sealHistory, sealedMessageId } from '../../e2ee/history-crypto';
-import type { HistoryAccess, Sealer } from '../history';
+import { sealHistory, sealedMessageId } from '../../e2ee/history-crypto';
+import { openAny, type HistoryAccess, type Sealer } from '../history';
 import { MAX_POLLS, parsePollDef, type Poll, type PollDef } from './protocol';
 
 // Polls are held by the API: it validates and counts the ballots, the browser only sends choices and reads results. The
@@ -9,6 +9,8 @@ import { MAX_POLLS, parsePollDef, type Poll, type PollDef } from './protocol';
 
 export interface PollsAccess extends HistoryAccess {
   sealer: Sealer;
+  /** Changes when a history key arrives: what could not be opened before is read again. */
+  rev?: string;
 }
 
 // The creator (a host-side member: the API's `by`) is bound in too, so a definition cannot be passed off as another's.
@@ -36,7 +38,7 @@ export async function readPolls(a: PollsAccess): Promise<Poll[]> {
   const out: Poll[] = [];
   for (const v of r.polls.slice(0, MAX_POLLS)) {
     // The poll id is part of the sealed text: a definition moved to another poll fails here.
-    const text = a.sealer.e2ee ? (a.sealer.key && sealedMessageId(v.def) === v.id ? await openHistory(a.sealer.key, ctx(a.sealer, v.id, v.by ?? ''), v.def) : null) : v.def;
+    const text = a.sealer.e2ee ? (a.sealer.key && sealedMessageId(v.def) === v.id ? await openAny(a.sealer, ctx(a.sealer, v.id, v.by ?? ''), v.def) : null) : v.def;
     const def = text === null ? null : fromText(v, text);
     if (!def) continue;
     const votes: Record<string, number[]> = {};

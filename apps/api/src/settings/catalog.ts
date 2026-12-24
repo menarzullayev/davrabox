@@ -28,7 +28,6 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'guestMode', group: 'security', type: 'choice', options: ['off', 'waiting_room', 'open'], def: 'off' },
   { key: 'embedPasscode', group: 'security', type: 'bool', def: true },
   { key: 'rejoinAfterRemoval', group: 'security', type: 'bool', def: false },
-  { key: 'e2ee', group: 'security', type: 'bool', def: false },
   // Scheduling (5)
   { key: 'hostVideo', group: 'scheduling', type: 'bool', def: true },
   { key: 'participantVideo', group: 'scheduling', type: 'bool', def: true },

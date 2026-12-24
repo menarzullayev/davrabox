@@ -152,15 +152,15 @@ describe('new meeting dialog: guests', () => {
   const meeting = { id: 'm', code: '30011112222', title: 'T', waiting_room: true, locked: false, scheduled_at: null, has_passcode: false };
 
   it('keeps what the person switched on when the parent re-renders with a new defaults object (a refetch, the clock)', async () => {
-    const onCreate = vi.fn(async (d: NewMeetingData) => ({ ...meeting, e2ee: d.e2ee }));
+    const onCreate = vi.fn(async (_d: NewMeetingData) => meeting);
     const props = { ...baseProps, onCreate, guestMax: 'off' as const };
-    const { rerender } = render(<NewMeetingDialog {...props} defaults={{ e2ee: false, waitingRoom: true }} />);
+    const { rerender } = render(<NewMeetingDialog {...props} defaults={{ waitingRoom: true }} />);
     await userEvent.type(screen.getByLabelText(/^Title/), 'Secret');
-    await userEvent.click(screen.getByTestId('e2ee-toggle'));
-    rerender(<NewMeetingDialog {...props} defaults={{ e2ee: false, waitingRoom: true }} />); // same values, a new object
+    await userEvent.click(screen.getByTestId('waiting-room'));
+    rerender(<NewMeetingDialog {...props} defaults={{ waitingRoom: true }} />); // same values, a new object
     await userEvent.click(screen.getByRole('button', { name: /^Create$/ }));
     await waitFor(() => expect(onCreate).toHaveBeenCalled());
-    expect(onCreate.mock.calls[0]![0]).toMatchObject({ title: 'Secret', e2ee: true });
+    expect(onCreate.mock.calls[0]![0]).toMatchObject({ title: 'Secret', waitingRoom: false });
   });
 
   it('shows no guest choice while the organization does not allow guests', () => {

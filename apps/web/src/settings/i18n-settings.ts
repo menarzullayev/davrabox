@@ -26,8 +26,6 @@ export const settingsUz = {
   msh_embedPasscode: 'Ulashilgan havola orqali parolsiz kirish mumkin bo‘ladi.',
   ms_rejoinAfterRemoval: 'Chiqarilgan ishtirokchi qayta kira oladi',
   msh_rejoinAfterRemoval: 'O‘chirilsa, odam uchrashuvdan chiqariladi, lekin taqiqlanmaydi.',
-  ms_e2ee: 'Uchidan-uchigacha shifrlash',
-  msh_e2ee: 'Yangi uchrashuvlar uchidan-uchigacha shifrlangan bo‘ladi (fayl almashish o‘chadi).',
   ms_hostVideo: 'Tashkilotchi videosi yoqilgan holda',
   msh_hostVideo: 'O‘chirilsa, siz kamerasiz kirasiz.',
   ms_participantVideo: 'Ishtirokchilar videosi yoqilgan holda',

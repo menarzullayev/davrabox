@@ -26,8 +26,6 @@ export const settingsEn: Record<SettingsKey, string> = {
   msh_embedPasscode: 'People with the shared link join without typing the passcode.',
   ms_rejoinAfterRemoval: 'Removed participants may rejoin',
   msh_rejoinAfterRemoval: 'Removing someone takes them out of the meeting without banning them.',
-  ms_e2ee: 'End-to-end encryption',
-  msh_e2ee: 'New meetings are end-to-end encrypted (file sharing is off).',
   ms_hostVideo: 'Host video on',
   msh_hostVideo: 'When off, you join without your camera.',
   ms_participantVideo: 'Participant video on',

@@ -79,7 +79,8 @@ export class MeetingsController {
   create(@Req() req: Req, @Body() body: unknown) {
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) throw new HttpException('invalid input', 400);
-    return wrap(this.svc.create(req.user, parsed.data));
+    // Every meeting is end-to-end encrypted unless the client says otherwise (owner decision 2026-12-24).
+    return wrap(this.svc.create(req.user, { ...parsed.data, e2ee: parsed.data.e2ee ?? 'auto' }));
   }
 
   /** Only the guest setting (`guests`) can change after creation, within the organization's limit; `e2ee` is an explicit 409. */

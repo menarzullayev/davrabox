@@ -40,7 +40,7 @@ describe('sealed sender keys', () => {
     const c = await party('carol');
     const sk = key32();
     const w = JSON.stringify(await wrapSenderKey(MID, a.peer, a.s.priv, b.peer, 3, sk));
-    expect(await unwrapSenderKey(MID, b.peer, b.s.priv, a.peer, w)).toEqual({ epoch: 3, key: sk });
+    expect(await unwrapSenderKey(MID, b.peer, b.s.priv, a.peer, w)).toEqual({ epoch: 3, key: sk, extra: new Uint8Array(0) });
     // Carol (for example someone who left) holds her own session only: it does not open a copy made for Bob.
     expect(await unwrapSenderKey(MID, { ...b.peer }, c.s.priv, a.peer, w)).toBeNull();
     expect(await unwrapSenderKey(MID, c.peer, c.s.priv, a.peer, w)).toBeNull();

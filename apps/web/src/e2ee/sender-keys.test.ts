@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateMeetingKey } from './keys';
-import { SenderKeys, KEYRING, POLL_MS, type RelayTransport } from './sender-keys';
+import type { GroupKey } from './group-keys';
+import { SenderKeys, GROUP_WAIT_MS, KEYRING, POLL_MS, SMALL_ROOM, rekeyDelay, switchDelay, type RelayTransport } from './sender-keys';
 
 // Three browsers and the API relay in memory. The relay behaves like the real one: it stores the latest hello per identity
 // and the latest sealed copy per sender and recipient, and names the sender itself (callers cannot speak for others).
@@ -24,7 +25,8 @@ function relay() {
 }
 
 type Applied = { identity: string; key: string; index: number };
-function client(r: ReturnType<typeof relay>, meetingKey: string, identity: string) {
+function client(r: ReturnType<typeof relay>, meetingKey: string | null, identity: string, initial: GroupKey[] = [], transport = r.for(identity)) {
+  const rings: GroupKey[][] = [];
   const applied: Applied[] = [];
   const codes: Array<string | null> = [];
   const wrong: string[] = [];
@@ -32,12 +34,13 @@ function client(r: ReturnType<typeof relay>, meetingKey: string, identity: strin
     meetingKey,
     meetingId: 'm1',
     identity,
-    transport: r.for(identity),
+    transport,
     sink: { setKey: async (id, k, index) => void applied.push({ identity: id, key: Array.from(k).join(','), index }) },
     onCode: (c) => void codes.push(c),
     onWrongKey: (id) => void wrong.push(id),
+    ...(meetingKey === null ? { group: { initial, onChange: (ring) => void rings.push(ring) } } : {}),
   });
-  return { identity, keys, applied, codes, wrong, last: (id: string) => applied.filter((a) => a.identity === id).at(-1) };
+  return { identity, keys, applied, codes, wrong, rings, ring: () => rings.at(-1) ?? initial, last: (id: string) => applied.filter((a) => a.identity === id).at(-1) };
 }
 
 // WebCrypto finishes on the real event loop, not on fake timers: after each step of fake time, let the loop run.
@@ -185,5 +188,125 @@ describe('sender keys between three participants', () => {
     b.keys.onDecryptFailure();
     await settle();
     expect(b.last('alice')!.key).toBe(newest);
+  });
+});
+
+describe('automatic meetings: no key in the link', () => {
+  const same = (a: GroupKey[], b: GroupKey[]) => a.length > 0 && JSON.stringify(a) === JSON.stringify(b);
+
+  it('people who came by code alone exchange keys, see one security code and share the history key', async () => {
+    const r = relay();
+    const a = client(r, null, 'alice');
+    await a.keys.init();
+    await a.keys.start([]);
+    expect(a.rings).toHaveLength(1); // alone: makes the history key at once, so the first message can be kept
+    const b = client(r, null, 'bob');
+    await b.keys.init();
+    await b.keys.start(['alice']);
+    expect(b.rings).toHaveLength(0); // someone is here already: waits for theirs
+    a.keys.setPresent(['bob']);
+    await until(() => !!b.last('alice') && a.last('bob')?.key === b.last('bob')?.key && same(a.ring(), b.ring()) && !!b.codes.at(-1));
+    expect(b.last('alice')?.key).toBe(a.last('alice')?.key);
+    expect(b.codes.at(-1)).toBe(a.codes.at(-1));
+    // The relay never saw a history key in the clear.
+    const relayed = JSON.stringify([...r.hellos.values(), ...r.keys.values()]);
+    expect(relayed).not.toContain(a.ring()[0]!.k);
+  });
+
+  it('a newcomer gets the key in use (nobody pauses); whoever leaves gets nothing made after that', async () => {
+    const r = relay();
+    const [a, b, c] = ['alice', 'bob', 'carol'].map((id) => client(r, null, id)) as [ReturnType<typeof client>, ReturnType<typeof client>, ReturnType<typeof client>];
+    for (const x of [a, b, c]) await x.keys.init();
+    await a.keys.start([]);
+    await b.keys.start(['alice']);
+    a.keys.setPresent(['bob']);
+    await c.keys.start(['alice', 'bob']);
+    a.keys.setPresent(['bob', 'carol']);
+    b.keys.setPresent(['alice', 'carol']);
+    await until(() => c.last('alice')?.key === a.last('alice')?.key && c.last('bob')?.key === b.last('bob')?.key);
+    expect(a.keys.currentEpoch).toBe(1); // joins alone change nothing
+    c.keys.dispose();
+    const had = c.applied.length;
+    a.keys.setPresent(['bob']);
+    b.keys.setPresent(['alice']);
+    await until(() => a.keys.currentEpoch === 2 && a.applied.filter((x) => x.identity === 'alice').length === 2 && b.last('alice')?.key === a.last('alice')?.key);
+    expect(c.applied).toHaveLength(had);
+    expect([...r.keys.values()].filter((k) => k.to === 'carol').every((k) => JSON.parse(k.payload).epoch === 1)).toBe(true);
+  });
+
+  it('two history keys made at the same time (or one kept by a reloaded tab) end as one shared set, and a third person gets it', async () => {
+    const r = relay();
+    const old: GroupKey = { k: generateMeetingKey(), t: 1000 };
+    const a = client(r, null, 'alice');
+    const b = client(r, null, 'bob', [old]);
+    await a.keys.init();
+    await b.keys.init();
+    await a.keys.start([]);
+    await b.keys.start([]);
+    expect(b.rings).toHaveLength(0); // already has one
+    a.keys.setPresent(['bob']);
+    b.keys.setPresent(['alice']);
+    await until(() => same(a.ring(), b.ring()) && a.ring().length === 2);
+    expect(a.ring()[1]).toEqual(old); // the newest seals, the older one still opens
+    const c = client(r, null, 'carol');
+    await c.keys.init();
+    await c.keys.start(['alice', 'bob']);
+    a.keys.setPresent(['bob', 'carol']);
+    b.keys.setPresent(['alice', 'carol']);
+    await until(() => same(c.ring(), a.ring()));
+  });
+
+  it('makes a history key after a while when nobody hands one over', async () => {
+    const r = relay();
+    const a = client(r, null, 'alice');
+    await a.keys.init();
+    await a.keys.start(['silent']);
+    expect(a.rings).toHaveLength(0);
+    await advance(GROUP_WAIT_MS + 500);
+    expect(a.rings).toHaveLength(1);
+  });
+
+  it('a failed announcement is tried again, and reads ask only for what changed', async () => {
+    const r = relay();
+    const t = r.for('alice');
+    let fails = 1;
+    const since: Array<string | undefined> = [];
+    const a = client(r, null, 'alice', [], {
+      ...t,
+      putHello: async (p) => {
+        if (fails-- > 0) throw new Error('offline');
+        return t.putHello(p);
+      },
+      fetch: async (s) => {
+        since.push(s);
+        return { at: '2026-12-24T00:00:00.000Z', ...(await t.fetch(s)) };
+      },
+    });
+    await a.keys.init();
+    await a.keys.start([]);
+    await until(() => r.hellos.has('alice') && since.length >= 2);
+    expect(since[0]).toBeUndefined();
+    expect(since[1]).toBe('2026-12-24T00:00:00.000Z');
+  });
+
+  it('in a big room new keys are folded together and used only once everybody had time to fetch them', () => {
+    expect(rekeyDelay(SMALL_ROOM)).toBe(1000);
+    expect(rekeyDelay(100, 0)).toBe(10_000);
+    expect(rekeyDelay(300, 1)).toBe(30_000);
+    expect(switchDelay(SMALL_ROOM)).toBe(2000);
+    expect(switchDelay(100)).toBeGreaterThan(POLL_MS);
+  });
+
+  it('a meeting with a link key never accepts an unauthenticated announcement', async () => {
+    const r = relay();
+    const a = client(r, generateMeetingKey(), 'alice');
+    const x = client(r, null, 'mallory');
+    await a.keys.init();
+    await x.keys.init();
+    await x.keys.start(['alice']);
+    await a.keys.start(['mallory']);
+    await advance(3000);
+    expect(a.wrong).toEqual(['mallory']);
+    expect(r.keys.has('alice>mallory')).toBe(false);
   });
 });

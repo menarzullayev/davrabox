@@ -76,7 +76,18 @@ export interface Sealer {
   me: string;
   e2ee: boolean;
   key: string | null;
+  /** Older keys that still open stored items (an automatic meeting can have had a few). */
+  older?: readonly string[];
   meetingId: string;
+}
+
+/** Opens a stored item with the key in use, else with an older one. */
+export async function openAny(s: Pick<Sealer, 'key' | 'older'>, ctx: Parameters<typeof openHistory>[1], stored: string): Promise<string | null> {
+  for (const k of [s.key, ...(s.older ?? [])]) {
+    const text = k ? await openHistory(k, ctx, stored) : null;
+    if (text !== null) return text;
+  }
+  return null;
 }
 
 /** The item to send to the server: plain text, or in an encrypted meeting ciphertext (never plain text there). Null when it cannot be stored. */
@@ -98,7 +109,7 @@ export async function fromStored(s: Sealer, items: readonly HistoryItem[]): Prom
     if (!s.e2ee) {
       if (!item.enc) out.push({ item, text: item.payload });
     } else if (item.enc && s.key) {
-      const text = await openHistory(s.key, { meetingId: s.meetingId, sender: item.sender, kind: item.kind, to: item.to ?? '' }, item.payload);
+      const text = await openAny(s, { meetingId: s.meetingId, sender: item.sender, kind: item.kind, to: item.to ?? '' }, item.payload);
       if (text !== null) out.push({ item, text });
     }
   }
@@ -124,7 +135,7 @@ export async function latestState(s: Sealer, items: readonly HistoryItem[], kind
     if (item.kind !== kind) continue;
     if (!s.e2ee) return item.enc ? null : item.payload;
     if (!item.enc || !s.key) return null;
-    return openHistory(s.key, { meetingId: s.meetingId, sender: item.sender, kind, to: '' }, item.payload);
+    return openAny(s, { meetingId: s.meetingId, sender: item.sender, kind, to: '' }, item.payload);
   }
   return null;
 }

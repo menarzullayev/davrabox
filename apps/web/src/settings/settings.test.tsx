@@ -88,7 +88,7 @@ describe('My settings page', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
   it('every catalog key has a label and a hint in all three languages', () => {
-    const keys = ['waitingRoom', 'requirePasscode', 'guestMode', 'embedPasscode', 'rejoinAfterRemoval', 'e2ee', 'hostVideo', 'participantVideo', 'muteOnJoin', 'joinBeforeHost', 'personalRoomInstant', 'chat', 'privateChat', 'fileSending', 'screenShare', 'noShareWithGuests', 'reactions', 'activities', 'rename', 'joinLeaveSound', 'emailLobby', 'emailCancelled', 'emailNewDevice', 'style', 'theme', 'density', 'joinDisclaimer', 'countryRule', 'countries', 'whoMayRecord', 'recordingRetentionDays'];
+    const keys = ['waitingRoom', 'requirePasscode', 'guestMode', 'embedPasscode', 'rejoinAfterRemoval', 'hostVideo', 'participantVideo', 'muteOnJoin', 'joinBeforeHost', 'personalRoomInstant', 'chat', 'privateChat', 'fileSending', 'screenShare', 'noShareWithGuests', 'reactions', 'activities', 'rename', 'joinLeaveSound', 'emailLobby', 'emailCancelled', 'emailNewDevice', 'style', 'theme', 'density', 'joinDisclaimer', 'countryRule', 'countries', 'whoMayRecord', 'recordingRetentionDays'];
     for (const l of ['uz', 'ru', 'en'] as const) {
       const d = dictionaries[l] as Record<string, string>;
       for (const k of keys) {

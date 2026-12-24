@@ -80,8 +80,25 @@ afterAll(async () => {
 });
 
 describe('E2EE meetings over HTTP', () => {
-  it('e2ee defaults to false and is returned on create and in the list', async () => {
-    const r = await http('POST', '/v1/meetings', 'host', { title: 'Plain', waitingRoom: false });
+  it('a meeting is encrypted automatically when the client says nothing: create, the list and the join say so', async () => {
+    const r = await http('POST', '/v1/meetings', 'host', { title: 'Auto', waitingRoom: false });
+    expect(r.status).toBe(201);
+    expect(r.json).toMatchObject({ e2ee: true, e2ee_auto: true });
+    const list = await http('GET', '/v1/meetings', 'host');
+    expect(list.json.find((m: unknown) => (m as { code: string }).code === r.json.code)).toMatchObject({ e2ee: true, e2ee_auto: true });
+    const j = await http('POST', `/v1/meetings/${r.json.code}/join`, 'mem', {});
+    expect(j.json).toMatchObject({ status: 'joined', e2ee: true, e2eeAuto: true });
+  });
+
+  it('a personal room is encrypted automatically', async () => {
+    const { PersonalRoomService } = await import('../src/meetings/personal-room.js');
+    const u = await pool.query('SELECT org_id, user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slug, slug, `mem-${sfx}`, `mem-${sfx}@t.local`, 'mem', 'member']);
+    const room = await new PersonalRoomService(pool).ensure({ sub: 'm', email: 'm', name: 'm', orgSlug: slug, role: 'member', orgId: u.rows[0].org_id, userId: u.rows[0].user_id }, { title: 'My room' });
+    expect((await admin.query('SELECT e2ee, e2ee_auto FROM meetings WHERE code = $1', [room.code])).rows[0]).toEqual({ e2ee: true, e2ee_auto: true });
+  });
+
+  it('e2ee: false makes a plain meeting, returned on create and in the list', async () => {
+    const r = await http('POST', '/v1/meetings', 'host', { title: 'Plain', waitingRoom: false, e2ee: false });
     expect(r.status).toBe(201);
     expect(r.json.e2ee).toBe(false);
     const list = await http('GET', '/v1/meetings', 'host');
@@ -91,7 +108,7 @@ describe('E2EE meetings over HTTP', () => {
   it('e2ee: true persists, is listed, and the join result says so', async () => {
     const r = await http('POST', '/v1/meetings', 'host', { title: 'Secret', waitingRoom: false, e2ee: true });
     expect(r.status).toBe(201);
-    expect(r.json.e2ee).toBe(true);
+    expect(r.json).toMatchObject({ e2ee: true, e2ee_auto: false });
     const list = await http('GET', '/v1/meetings', 'host');
     expect(list.json.find((m: unknown) => (m as { code: string }).code === r.json.code)).toMatchObject({ e2ee: true });
     const row = await admin.query('SELECT e2ee FROM meetings WHERE code = $1', [r.json.code]);
@@ -100,7 +117,8 @@ describe('E2EE meetings over HTTP', () => {
     expect(j.status).toBe(200);
     expect(j.json.status).toBe('joined');
     expect(j.json.e2ee).toBe(true);
-    const plain = await http('POST', '/v1/meetings', 'host', { title: 'P2', waitingRoom: false });
+    expect(j.json).not.toHaveProperty('e2eeAuto'); // the key is in the link: the client must ask for it
+    const plain = await http('POST', '/v1/meetings', 'host', { title: 'P2', waitingRoom: false, e2ee: false });
     const jp = await http('POST', `/v1/meetings/${plain.json.code}/join`, 'mem', {});
     expect(jp.json.e2ee).toBe(false);
   });
@@ -113,7 +131,7 @@ describe('E2EE meetings over HTTP', () => {
 
   it('no endpoint changes e2ee after creation: PATCH is 409 whoever asks and whatever the value, and the row stays', async () => {
     const e = await http('POST', '/v1/meetings', 'host', { title: 'Locked in', waitingRoom: false, e2ee: true });
-    const p = await http('POST', '/v1/meetings', 'host', { title: 'Locked out', waitingRoom: false });
+    const p = await http('POST', '/v1/meetings', 'host', { title: 'Locked out', waitingRoom: false, e2ee: false });
     for (const [m, want] of [[e, false], [p, true], [e, true], [p, false]] as const) {
       const r = await http('PATCH', `/v1/meetings/${m.json.code}`, 'host', { e2ee: want });
       expect(r.status).toBe(409);

@@ -44,7 +44,7 @@ describe('the API client never sends a meeting key', () => {
     await api.localRecording(t, CODE, 'recording');
     await api.localRecording(t, CODE, 'off');
     await api.recordings(t, CODE);
-    await api.create(t, { title: 'Secret', e2ee: true });
+    await api.create(t, { title: 'Secret' });
     await api.list(t);
     expect(fetchSpy.mock.calls.length).toBeGreaterThan(15);
     const sent = everythingSent();
@@ -53,11 +53,11 @@ describe('the API client never sends a meeting key', () => {
     for (const [url] of fetchSpy.mock.calls) expect(String(url)).not.toMatch(/[#]/); // no fragment ever goes into a request URL
   });
 
-  it('a create request for an E2EE meeting carries the flag but no key material', async () => {
-    await api.create('tok', { title: 'Secret', e2ee: true });
+  it('a create request carries no key material and no encryption choice', async () => {
+    await api.create('tok', { title: 'Secret' });
     const [url, init] = fetchSpy.mock.calls[0]!;
     expect(url).toBe('/api/v1/meetings');
-    expect(JSON.parse((init as { body: string }).body)).toEqual({ title: 'Secret', e2ee: true });
+    expect(JSON.parse((init as { body: string }).body)).toEqual({ title: 'Secret' });
   });
 
   it('refuses, before fetch is called, anything that carries a held key (URL, header, body) or looks like k=<key>', async () => {

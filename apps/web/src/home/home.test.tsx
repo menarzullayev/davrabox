@@ -400,10 +400,9 @@ describe('new meeting, at once (owner request 2026-12-09)', () => {
     fireEvent.click(screen.getByTestId('start-now'));
     await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog')).toBeNull();
-    const data = (onCreate.mock.calls[0] as unknown as [{ title: string; passcode?: string; waitingRoom: boolean; e2ee: boolean }])[0];
+    const data = (onCreate.mock.calls[0] as unknown as [{ title: string; passcode?: string; waitingRoom: boolean }])[0];
     expect(data.title).toMatch(/meeting/i);
     expect(data.passcode).toBeUndefined();
-    expect(data.e2ee).toBe(false);
     expect(onJoin).not.toHaveBeenCalled();
   });
 
@@ -424,7 +423,7 @@ describe('new meeting dialog', () => {
     fireEvent.change(dlg.querySelector('input[type=password]')!, { target: { value: 'abcdef1' } });
     fireEvent.click(within(dlg).getByTestId('waiting-room'));
     fireEvent.click(within(dlg).getByTestId('new-meeting-submit')); // "Create": made for later, the dialog says so
-    await waitFor(() => expect(onCreate).toHaveBeenCalledWith({ title: 'Planning', passcode: 'abcdef1', waitingRoom: false, e2ee: false }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith({ title: 'Planning', passcode: 'abcdef1', waitingRoom: false }));
     await waitFor(() => expect(screen.getByText('Meeting created')).toBeTruthy());
   });
 
