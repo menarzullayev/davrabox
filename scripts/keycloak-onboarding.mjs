@@ -251,10 +251,11 @@ async function main() {
       if (!check) await must(await api(`/authentication/flows/${FLOW}/executions`, { method: 'PUT', body: JSON.stringify({ ...e, requirement }) }), `set ${e.displayName}`);
     };
     if (ex.length) {
-      const otp = ex.find((e) => e.authenticationFlow && /conditional otp/i.test(e.displayName ?? ''));
+      // "Conditional OTP" until Keycloak 26.2, "Conditional 2FA" since (it also holds steps we leave as they are: disabled).
+      const otp = ex.find((e) => e.authenticationFlow && /conditional (otp|2fa)$/i.test(e.displayName ?? ''));
       if (!otp) throw new Error(`the flow ${FLOW} has no Conditional OTP sub-flow`);
       await set(otp, 'CONDITIONAL');
-      for (const e of childrenOf(otp)) await set(e, 'REQUIRED');
+      for (const e of childrenOf(otp)) if (['conditional-user-configured', 'auth-otp-form'].includes(e.providerId)) await set(e, 'REQUIRED');
       const forms = ex.find((e) => e.authenticationFlow && e.displayName === `${FLOW} forms`);
       const PASSKEY = `${FLOW} Conditional passkey`;
       if (!ex.some((e) => e.displayName === PASSKEY)) {
