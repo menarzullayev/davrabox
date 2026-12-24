@@ -309,6 +309,14 @@ export class PrivacyService {
       );
       await c.query("UPDATE attendance_requests SET reason = '' WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
       await c.query('DELETE FROM attendance_notices WHERE user_id = $1', [userId]);
+      // Closed months keep names: the person leaves them, as they leave the sheets worked out from the current data.
+      await c.query(
+        `UPDATE attendance_closed_months m
+            SET sheet = jsonb_set(m.sheet, '{rows}', coalesce((SELECT jsonb_agg(r) FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' <> ALL (p.ids)), '[]'::jsonb))
+           FROM (SELECT array_agg(id::text) AS ids FROM attendance_employees WHERE user_id = $1) p
+          WHERE p.ids IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' = ANY (p.ids))`,
+        [userId],
+      );
       // The personal room stops being the person's: locked (nobody gets in through the old link) and left to retention.
       await c.query('UPDATE meetings SET personal_owner = NULL, locked = true WHERE personal_owner = $1', [userId]);
       await c.query('SELECT release_personal_mailbox()'); // a personal account: the same address may sign up again

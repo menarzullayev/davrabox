@@ -26,7 +26,7 @@ function relay() {
 }
 
 type Applied = { identity: string; key: string; index: number };
-function client(r: ReturnType<typeof relay>, meetingKey: string | null, identity: string, initial: GroupKey[] = [], transport = r.for(identity)) {
+function client(r: ReturnType<typeof relay>, meetingKey: string | null, identity: string, initial: GroupKey[] = [], transport = r.for(identity), onTrouble?: (why: 'signed-out' | 'network' | null) => void) {
   const rings: GroupKey[][] = [];
   const applied: Applied[] = [];
   const codes: Array<string | null> = [];
@@ -39,6 +39,7 @@ function client(r: ReturnType<typeof relay>, meetingKey: string | null, identity
     sink: { setKey: async (id, k, index) => void applied.push({ identity: id, key: Array.from(k).join(','), index }) },
     onCode: (c) => void codes.push(c),
     onWrongKey: (id) => void wrong.push(id),
+    onTrouble,
     ...(meetingKey === null ? { group: { initial, onChange: (ring) => void rings.push(ring) } } : {}),
   });
   return { identity, keys, applied, codes, wrong, rings, ring: () => rings.at(-1) ?? initial, last: (id: string) => applied.filter((a) => a.identity === id).at(-1) };
@@ -189,6 +190,27 @@ describe('sender keys between three participants', () => {
     b.keys.onDecryptFailure();
     await settle();
     expect(b.last('alice')!.key).toBe(newest);
+  });
+});
+
+describe('a key exchange that stops working', () => {
+  it('is told once after a while, with the reason, and taken back when it works again', async () => {
+    const r = relay();
+    const good = r.for('alice');
+    let down: { status: number } | null = null;
+    const told: Array<string | null> = [];
+    const a = client(r, generateMeetingKey(), 'alice', [], { ...good, fetch: (s) => (down ? Promise.reject(down) : good.fetch(s)) }, (w) => void told.push(w));
+    await a.keys.init();
+    await a.keys.start(['bob']);
+    await settle();
+    expect(told).toEqual([]);
+    down = { status: 401 };
+    for (let i = 0; i < 6; i++) await settle();
+    expect(told).toEqual(['signed-out']);
+    down = null;
+    for (let i = 0; i < 3; i++) await settle();
+    expect(told).toEqual(['signed-out', null]);
+    a.keys.dispose();
   });
 });
 

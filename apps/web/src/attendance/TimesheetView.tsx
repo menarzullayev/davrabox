@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
-import { ActionBar, Alert, Button, DateTimePicker, EmptyState, IconCheck, IconDownload, IconX, Select } from '../ui';
+import { ActionBar, Alert, Button, ConfirmDialog, DateTimePicker, EmptyState, IconCheck, IconDownload, IconX, Select } from '../ui';
 import { dateText } from '../ui/dates';
 import type { HrClient, TimesheetFile, TimesheetRow } from './hrApi';
 import { fill, Loading, thisMonth, useLoad } from './HrViews';
@@ -44,7 +44,10 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
   const [format, setFormat] = useState<TimesheetFile>('xlsx');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
-  const g = useLoad(() => client.timesheet(month, dept || undefined), [client, month, dept]);
+  const [version, setVersion] = useState(0);
+  const [ask, setAsk] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const g = useLoad(() => client.timesheet(month, dept || undefined), [client, month, dept, version]);
   const sheet = g.data;
   /** The absence the admin asked about: whose, which day, what kind. */
   const [note, setNote] = useState('');
@@ -60,6 +63,21 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
       setErr(true);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const closed = Boolean(sheet?.closedAt);
+  const toggleClosed = async () => {
+    setAsk(false);
+    setSaving(true);
+    setErr(false);
+    try {
+      await (closed ? client.reopenMonth(month) : client.closeMonth(month));
+      setVersion((v) => v + 1);
+    } catch {
+      setErr(true);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -83,7 +101,24 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
         <Button variant="secondary" icon={<IconDownload size={18} />} loading={busy} disabled={busy} data-testid="ts-download" onClick={() => void download()}>
           {t(lang, 'tsDownload')}
         </Button>
+        {sheet && sheet.month === month && (closed || month < thisMonth()) ? (
+          <Button variant="secondary" loading={saving} disabled={saving} data-testid="ts-close" onClick={() => setAsk(true)}>
+            {t(lang, closed ? 'tsReopen' : 'tsClose')}
+          </Button>
+        ) : null}
       </ActionBar>
+      <ConfirmDialog
+        open={ask}
+        onCancel={() => setAsk(false)}
+        onConfirm={() => void toggleClosed()}
+        title={t(lang, closed ? 'tsReopenTitle' : 'tsCloseTitle')}
+        message={t(lang, closed ? 'tsReopenAsk' : 'tsCloseAsk')}
+        confirmLabel={t(lang, closed ? 'tsReopen' : 'tsClose')}
+        cancelLabel={t(lang, 'roCancel')}
+        closeLabel={t(lang, 'roClose')}
+        confirmTestId="ts-close-yes"
+      />
+      {sheet?.closedAt ? <Alert tone="info"><span data-testid="ts-closed">{fill(t(lang, 'tsClosedNote'), { date: dateText(lang, new Date(sheet.closedAt)) })}</span></Alert> : null}
       {err && <Alert tone="danger">{t(lang, 'hrError')}</Alert>}
       <Loading lang={lang} failed={g.failed} ready={sheet !== null} />
       {sheet && sheet.rows.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'tsEmpty')} /></div>}

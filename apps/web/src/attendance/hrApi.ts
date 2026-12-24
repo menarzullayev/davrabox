@@ -264,6 +264,8 @@ export interface TimesheetGrid {
   days: number[];
   rows: TimesheetRow[];
   departments: Array<{ id: string; name: string }>;
+  /** When the month was closed: its numbers no longer change. */
+  closedAt?: string | null;
 }
 export type TimesheetFile = 'xlsx' | 'pdf';
 
@@ -321,6 +323,8 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
     importRoster: (month: string, departmentId: string, file: Blob) => json<ImportResult>(`${P}/shifts/roster-import${buildQuery({ month, departmentId })}`, { ...o, method: 'POST', raw: file }),
     // the monthly timesheet (org admins): the grid on screen and the files, headers in the requester's language
     timesheet: (month: string, departmentId?: string) => json<TimesheetGrid>(`/v1/admin/attendance/timesheet${buildQuery({ month, format: 'json', departmentId })}`, o),
+    closeMonth: (month: string) => json<{ closedAt: string }>(`/v1/admin/attendance/timesheet/${month}/close`, { ...o, method: 'POST' }),
+    reopenMonth: (month: string) => json<{ closedAt: null }>(`/v1/admin/attendance/timesheet/${month}/close`, { ...o, method: 'DELETE' }),
     async exportTimesheet(month: string, format: TimesheetFile, lang: string, departmentId?: string): Promise<{ blob: Blob; filename: string }> {
       const res = await request(`/v1/admin/attendance/timesheet${buildQuery({ month, format, lang, departmentId })}`, o);
       return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), `timesheet-${month}.${format}`) };

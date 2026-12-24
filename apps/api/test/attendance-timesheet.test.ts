@@ -480,6 +480,31 @@ describe('approved corrections', () => {
   });
 });
 
+describe('closing a month', () => {
+  const act = async (method: string, month: string, token: string) => {
+    const r = await fetch(`${base}/v1/admin/attendance/timesheet/${month}/close`, { method, headers: { authorization: `Bearer ${token}` } });
+    return r.status;
+  };
+  it('keeps the numbers of a closed month until it is opened again; a month that is not over cannot be closed', async () => {
+    const names = async (q = '') => (JSON.parse((await get(`?month=${MONTH}&format=json${q}`, adminA.token)).text) as { closedAt: string | null; rows: Array<Record<string, unknown>> });
+    const before = await names();
+    expect(await act('POST', MONTH, memberA.token)).toBe(403);
+    expect(await act('POST', '2999-01', adminA.token)).toBe(409);
+    expect(await act('POST', 'x', adminA.token)).toBe(400);
+    expect(await act('POST', MONTH, adminA.token)).toBe(200);
+    expect(await act('POST', MONTH, adminA.token)).toBe(409);
+    await owner.query("DELETE FROM attendance_checkins WHERE employee_id = $1 AND at = $2", [emp1, at('2026-03-04', '09:00')]);
+    const closed = await names();
+    expect(closed.rows).toEqual(before.rows);
+    expect(closed.closedAt).toBeTruthy();
+    expect((await names(`&departmentId=${deptId}`)).rows).toHaveLength(1);
+    expect((await names()).rows[0]).not.toHaveProperty('employeeId');
+    expect(await act('DELETE', MONTH, adminA.token)).toBe(200);
+    expect((await names()).rows).not.toEqual(before.rows);
+    expect(await act('DELETE', MONTH, adminA.token)).toBe(404);
+  });
+});
+
 describe('hire date', () => {
   it('days before users.hired_on are blank and count nothing; from that day on the month counts as before (owner decision 2026-12-22)', async () => {
     const slugD = `tsh-d-${sfx}`;

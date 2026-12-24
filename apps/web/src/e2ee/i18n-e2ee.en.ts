@@ -25,5 +25,7 @@ export const e2eeEn: Record<keyof typeof e2eeUz, string> = {
   e2eeGateLeave: 'Leave',
   e2eeUnsupported: 'Your browser does not support encrypted meetings. Use a current version of Chrome, Edge, Firefox or Safari.',
   e2eeWrongKey: 'Some participants’ video and audio could not be decrypted. The key may be wrong or out of date: ask the host for a new link.',
+  e2eeSignedOut: 'Your session has ended. The meeting goes on, but you may not see people who join now. Leave the meeting and sign in again.',
+  e2eeKeyTrouble: 'The encryption keys are not being updated: you may not see people who join now. Check your internet connection; if it does not help, join the meeting again.',
   e2eeNoFiles: 'File sharing is turned off in an encrypted meeting: files would pass through the server.',
 };

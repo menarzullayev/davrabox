@@ -92,6 +92,12 @@ const mk = (title: string, scheduled_at: string | null): Meeting => ({
 });
 
 describe('groupMeetings (injected clock)', () => {
+  it('a meeting people are in is in progress, however long ago it began and with no time set', () => {
+    const g = groupMeetings([{ ...mk('long', at(-1, 10, 0)), live: true }, { ...mk('instant', null), live: true }, mk('old', at(-1, 10, 0))], NOW);
+    expect(g.now.map((m) => m.title).sort()).toEqual(['instant', 'long']);
+    expect(g.earlier.map((m) => m.title)).toEqual(['old']);
+  });
+
   it('splits into now / later today / upcoming / recent / earlier and sorts each group', () => {
     const list = [
       mk('later b', at(0, 18, 0)),

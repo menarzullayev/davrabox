@@ -7,6 +7,9 @@ import type { AttendanceStore } from './store.js';
 /** Advisory-lock key: one API instance applies the check-in photo retention at a time. */
 export const CROP_RETENTION_LOCK = 'davrabox.attendance_crop_retention';
 
+/** The reference photos (and face templates) of somebody who left are deleted this many days after their last working day. */
+export const LEAVER_PHOTO_DAYS = 90;
+
 const DAY_MS = 86_400_000;
 const BATCH = 200;
 const MAX_ROUNDS = 25;
@@ -50,6 +53,7 @@ export class CropRetentionJob {
         if (this.deps.onlyOrgs && !this.deps.onlyOrgs.includes(orgId)) continue;
         try {
           await this.sweep(orgId, t, rep);
+          await this.sweepLeavers(orgId, t, rep);
         } catch (e) {
           rep.failures++;
           this.log.warn(`check-in photo retention failed for one organization: ${e instanceof Error ? e.message : 'error'}`);
@@ -62,10 +66,39 @@ export class CropRetentionJob {
     }
   }
 
+  /** The reference photos of people who left: the photo is for checking arrivals, and there are none any more. */
+  private async sweepLeavers(orgId: string, t: number, rep: CropRetentionReport): Promise<void> {
+    const cut = new Date(t - LEAVER_PHOTO_DAYS * DAY_MS).toISOString().slice(0, 10);
+    const rows = (await withTenant(this.pool, orgId, (c) =>
+      c.query<{ id: string; key: string }>(
+        'SELECT p.id, p.object_key AS key FROM attendance_photos p JOIN attendance_employees e ON e.id = p.employee_id WHERE e.ended_on < $1::date ORDER BY p.id LIMIT $2',
+        [cut, BATCH],
+      ),
+    )).rows;
+    if (!rows.length) return;
+    if (!this.deps.store) return void (rep.failures += rows.length);
+    const gone: string[] = [];
+    for (const r of rows) {
+      try {
+        await this.deps.store.delete(r.key);
+        gone.push(r.id);
+      } catch {
+        rep.failures++;
+      }
+    }
+    if (!gone.length) return;
+    rep.purged += gone.length;
+    await withTenant(this.pool, orgId, async (c) => {
+      await c.query('DELETE FROM attendance_photos WHERE id = ANY($1::uuid[])', [gone]); // the face template goes with the row
+      await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, NULL, $2, $3)', [orgId, 'attendance.photo.purge', `photos=${gone.length},days=${LEAVER_PHOTO_DAYS}`]);
+    });
+  }
+
   private async sweep(orgId: string, t: number, rep: CropRetentionReport): Promise<void> {
     const s = await withTenant(this.pool, orgId, (c) => c.query<{ days: number | null }>('SELECT photo_retention_days AS days FROM attendance_settings'));
     const days = s.rows[0]?.days ?? DEFAULT_PHOTO_RETENTION_DAYS;
     const cut = new Date(t - days * DAY_MS).toISOString();
+    await withTenant(this.pool, orgId, (c) => c.query('DELETE FROM attendance_frame_hashes WHERE seen_at < $1::timestamptz', [cut]));
     let purged = 0;
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const rows = (await withTenant(this.pool, orgId, (c) =>

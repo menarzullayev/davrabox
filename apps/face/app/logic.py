@@ -109,7 +109,8 @@ def identify_decision(out: dict, best: float, second: float | None, s: Settings)
 
 
 def decide(
-    frames: list[FrameResult], challenge: list[str], dups: list[tuple[int, int]], s: Settings, spoof: dict | None = None
+    frames: list[FrameResult], challenge: list[str], dups: list[tuple[int, int]], s: Settings, spoof: dict | None = None,
+    turned: list[tuple[int, float]] | None = None,
 ) -> dict:
     reasons: list[str] = []
     liveness_reasons: list[str] = []
@@ -127,6 +128,7 @@ def decide(
     front_f = next((f for f, c in zip(frames, challenge) if c == "front"), None)
     if not spoof["live"] and front_f is not None and front_f.face:  # a missing face is already reported as no_face
         liveness_reasons.append("front:antispoof")
+    liveness_reasons += [f"frame{i}:antispoof" for i, v in turned or [] if v < s.antispoof_threshold_turned]
     liveness_ok = not liveness_reasons and all(f.face for f in frames)
     reasons += liveness_reasons
     front = next((f for f, c in zip(frames, challenge) if c == "front"), None)

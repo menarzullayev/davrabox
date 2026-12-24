@@ -31,6 +31,8 @@ export const lrecUz = {
   lrConsentNote: 'Yozuv brauzeringizda tayyorlanadi va kompyuteringizga saqlanadi; SamMeet uni saqlamaydi. Yozayotganingizda hamma belgini ko‘radi.',
   lrAskHost: 'Yozib olishga tashkilotchi ruxsat beradi. Undan so‘rang: u «Ishtirokchilar» ro‘yxatida ismingiz yonidagi menyudan ruxsat bera oladi.',
   lrLockedLabel: 'yozib olish uchun tashkilotchidan ruxsat so‘rang',
+  lrCutOff: 'Aloqa uzilgani uchun yozib olish to‘xtadi. Shu paytgacha yozilgani saqlandi.',
+  lrCutOffGo: 'Yozib olishni davom ettirish',
   lrLeftTitle: 'Yozuv saqlanmay qolgan',
   lrLeftBody: '{name}: {when} da boshlangan yozuv uzilib qolgan ({size}). Shu kompyuterda uning nusxasi bor; 7 kundan keyin o‘chiriladi.',
   lrLeftSave: 'Kompyuterga saqlash',

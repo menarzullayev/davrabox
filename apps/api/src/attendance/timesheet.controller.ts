@@ -1,4 +1,4 @@
-import { Controller, Get, HttpException, Inject, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, HttpException, Inject, Param, Post, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import type { IncomingMessage } from 'node:http';
 import type { Response } from 'express';
 import type { Pool } from 'pg';
@@ -22,6 +22,26 @@ export class TimesheetController {
   private readonly svc: TimesheetService;
   constructor(@Inject(POOL) pool: Pool) {
     this.svc = new TimesheetService(pool);
+  }
+
+  private async wrap<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (e) {
+      if (e instanceof AttendanceError) throw new HttpException(e.extra ? { message: e.message, ...e.extra } : e.message, e.status);
+      throw e;
+    }
+  }
+
+  @Post(':month/close')
+  @HttpCode(200)
+  close(@Req() req: Request, @Param('month') month: string) {
+    return this.wrap(async () => this.svc.close(req.user, month));
+  }
+
+  @Delete(':month/close')
+  reopen(@Req() req: Request, @Param('month') month: string) {
+    return this.wrap(async () => this.svc.reopen(req.user, month));
   }
 
   @Get()

@@ -112,7 +112,13 @@ export interface Timesheet {
   rows: TimesheetRow[];
   /** The organization's departments, for the department filter of the on-screen grid. */
   departments: Array<{ id: string; name: string }>;
+  /** When the month was closed (its numbers no longer change); null while it is open. */
+  closedAt?: string | null;
 }
+
+/** A closed month as it is kept: every employee, with what the department filter and an erasure need to find a row. */
+type StoredRow = TimesheetRow & { employeeId: string; departmentId: string | null };
+type StoredSheet = Omit<Timesheet, 'rows'> & { rows: StoredRow[] };
 
 /** Cell code per day state. A day off and an unscheduled day both show "-". */
 const CODE: Record<DayState, string> = { present: 'P', late: 'L', absent: 'A', day_off: '-', unscheduled: '-' };
@@ -151,6 +157,12 @@ export function parseTimesheetQuery(month: unknown, format: unknown, departmentI
   if (departmentId !== undefined && (typeof departmentId !== 'string' || !UUID_RE.test(departmentId))) throw new AttendanceError(400, 'departmentId must be a UUID');
   if (lang !== undefined && (typeof lang !== 'string' || !(TIMESHEET_LANGS as readonly string[]).includes(lang))) throw new AttendanceError(400, 'lang must be uz, en or ru');
   return { month, format: format as TimesheetFormat, departmentId: (departmentId as string | undefined) ?? null, lang: (lang as TimesheetLang | undefined) ?? 'en' };
+}
+
+/** The month of a path parameter, checked. */
+export function checkMonth(month: string): string {
+  if (!MONTH_RE.test(month)) throw new AttendanceError(400, 'month must be YYYY-MM');
+  return month;
 }
 
 /** The local dates of a month, "YYYY-MM-DD", in order. */
@@ -329,13 +341,48 @@ export class TimesheetService {
   /** Builds the month's sheet and writes the audit entry in the same tenant transaction. */
   export(a: AuthedUser, q: TimesheetQuery): Promise<Timesheet> {
     return withTenant(this.pool, a.orgId, async (c) => {
-      const sheet = await this.build(c, a.orgId, q);
+      const sheet = await this.sheet(c, a.orgId, q);
       await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [a.orgId, a.userId, 'attendance.timesheet.export', `${q.month}:${q.format}`]);
       return sheet;
     });
   }
 
-  private async build(c: PoolClient, orgId: string, q: TimesheetQuery): Promise<Timesheet> {
+  /** Closes a month that is over: from now on its sheet is the one of this moment. */
+  close(a: AuthedUser, month: string): Promise<{ closedAt: string }> {
+    const last = monthDates(checkMonth(month)).at(-1)!;
+    if (localTime(new Date()).date <= last) throw new AttendanceError(409, 'the month is not over yet', { code: 'month_not_over' });
+    return withTenant(this.pool, a.orgId, async (c) => {
+      const sheet = await this.build(c, a.orgId, { month, departmentId: null });
+      const r = await c.query('INSERT INTO attendance_closed_months (org_id, month, closed_by, sheet) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING closed_at', [a.orgId, month, a.userId, JSON.stringify(sheet)]);
+      if (!r.rows[0]) throw new AttendanceError(409, 'the month is already closed', { code: 'month_closed' });
+      await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [a.orgId, a.userId, 'attendance.timesheet.close', month]);
+      return { closedAt: (r.rows[0].closed_at as Date).toISOString() };
+    });
+  }
+
+  /** Opens a closed month again: its sheet is worked out from the current data. */
+  reopen(a: AuthedUser, month: string): Promise<{ closedAt: null }> {
+    checkMonth(month);
+    return withTenant(this.pool, a.orgId, async (c) => {
+      const r = await c.query('DELETE FROM attendance_closed_months WHERE month = $1', [month]);
+      if (!r.rowCount) throw new AttendanceError(404, 'the month is not closed');
+      await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [a.orgId, a.userId, 'attendance.timesheet.reopen', month]);
+      return { closedAt: null };
+    });
+  }
+
+  private async sheet(c: PoolClient, orgId: string, q: Pick<TimesheetQuery, 'month' | 'departmentId'>): Promise<Timesheet> {
+    const kept = (await c.query<{ sheet: StoredSheet; closed_at: Date }>('SELECT sheet, closed_at FROM attendance_closed_months WHERE month = $1', [q.month])).rows[0];
+    const s = kept?.sheet ?? (await this.build(c, orgId, q));
+    return {
+      ...s,
+      departmentName: q.departmentId ? (s.departments.find((d) => d.id === q.departmentId)?.name ?? null) : null,
+      rows: s.rows.filter((r) => !q.departmentId || r.departmentId === q.departmentId).map(({ employeeId: _e, departmentId: _d, ...r }) => r),
+      closedAt: kept ? kept.closed_at.toISOString() : null,
+    };
+  }
+
+  private async build(c: PoolClient, orgId: string, q: Pick<TimesheetQuery, 'month' | 'departmentId'>): Promise<StoredSheet> {
     const dates = monthDates(q.month);
     const from = localDayRange(dates[0]!).from;
     const to = localDayRange(dates[dates.length - 1]!).to;
@@ -386,9 +433,9 @@ export class TimesheetService {
     }
 
     const today = localTime(new Date()).date;
-    const rows: TimesheetRow[] = emps.map((e) => {
+    const rows: StoredRow[] = emps.map((e) => {
       const evs = events.get(e.id) ?? [];
-      const row: TimesheetRow = { employee: e.name, department: e.department ?? '', cells: [], leaves: {}, workedDays: 0, lateMinutes: 0, absentDays: 0, workedHours: 0, plannedHours: 0, nightHours: 0, holidayHours: 0, leaveDays: 0 };
+      const row: StoredRow = { employeeId: e.id, departmentId: e.department_id ?? null, employee: e.name, department: e.department ?? '', cells: [], leaves: {}, workedDays: 0, lateMinutes: 0, absentDays: 0, workedHours: 0, plannedHours: 0, nightHours: 0, holidayHours: 0, leaveDays: 0 };
       const sum = { planned: 0, worked: 0, night: 0, holiday: 0 };
       for (const date of dates) {
         const s = planDayStatus(evs, book.ctx(e.id, date));

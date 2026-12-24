@@ -142,6 +142,10 @@ export function useManageActions(d: ManageDeps): ManageActions | null {
       onLowerAllHands: () => Object.entries(session.state.hands).forEach(([id, up]) => up && lowerHand(id)),
       perms: effectivePerms(policy, livePerm, guestsAllowed),
       onPerms: (patch) => void call((tk, code) => api.setPermissions(tk, code, patch).then((r) => session.store.patch({ livePerm: { ...session.state.livePerm, ...r } })), 'perms'),
+      removed: {
+        list: async () => api.bans(await session.inputs.getToken(), session.inputs.code),
+        allow: (id) => call((tk, code) => api.unban(tk, code, id), `unban:${id}`),
+      },
       onRemove: (id) => {
         const p = session.state.participants.find((x) => x.identity === id);
         askRemove({ id, name: p ? displayName(p, session.inputs.lang) : id });

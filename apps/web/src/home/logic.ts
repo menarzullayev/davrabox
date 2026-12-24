@@ -101,17 +101,18 @@ export function groupMeetings(meetings: readonly Meeting[], now: Date, windowMin
   for (const m of meetings) {
     const start = parseStart(m.scheduled_at);
     const row: TimelineMeeting = { ...m, start, created: parseStart(m.created_at ?? null) };
-    if (m.ended_at) out.earlier.push(row); // ended by the host (decision 62), whether or not it was scheduled
+    if (m.live) out.now.push(row); // people are in it, however long ago it began
+    else if (m.ended_at) out.earlier.push(row); // ended by the host (decision 62), whether or not it was scheduled
     else if (!start) (row.created && now.getTime() - row.created.getTime() > RECENT_UNSCHEDULED_H * 3_600_000 ? out.earlier : out.recent).push(row);
     else if (start.getTime() > now.getTime()) (sameDay(start, now) ? out.later : out.upcoming).push(row);
     else if (now.getTime() - start.getTime() < windowMs) out.now.push(row);
     else out.earlier.push(row);
   }
+  const when = (r: TimelineMeeting) => (r.start ?? r.created)?.getTime() ?? 0;
   const byStart = (a: TimelineMeeting, b: TimelineMeeting) => a.start!.getTime() - b.start!.getTime();
-  out.now.sort(byStart);
+  out.now.sort((a, b) => when(a) - when(b));
   out.later.sort(byStart);
   out.upcoming.sort(byStart);
-  const when = (r: TimelineMeeting) => (r.start ?? r.created)?.getTime() ?? 0;
   out.earlier.sort((a, b) => when(b) - when(a));
   out.recent.sort((a, b) => (b.created?.getTime() ?? 0) - (a.created?.getTime() ?? 0)); // stable: no created_at keeps API order
   return out;

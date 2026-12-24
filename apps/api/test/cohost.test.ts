@@ -86,6 +86,18 @@ describe('co-hosts', () => {
     expect(await status(svc.setLocked(co2, m.code, true))).toBe(403);
   });
 
+  it('the host side sees who was removed and can let them back in', async () => {
+    const m = await meeting();
+    await svc.removeParticipant(host, m.code, member.userId);
+    expect(await status(svc.join(member, m.code))).toBe(403);
+    expect(await svc.listBans(host, m.code)).toMatchObject([{ id: member.userId, guest: false }]);
+    expect(await status(svc.listBans(member, m.code))).toBe(403);
+    expect(await status(svc.unban(member, m.code, member.userId))).toBe(403);
+    await svc.unban(host, m.code, member.userId);
+    expect(await svc.listBans(host, m.code)).toEqual([]);
+    expect(await status(svc.join(member, m.code))).toBe(200);
+  });
+
   it('revoking takes the controls away immediately', async () => {
     const m = await meeting();
     await svc.setCohost(host, m.code, co.userId, true);

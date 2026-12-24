@@ -132,6 +132,14 @@ def create_app(engine, s: Settings) -> Starlette:
             return logic.spoof_verdict(None, s) if face is not None else {"live": False, "score": 0.0}
         return logic.spoof_verdict(engine.antispoof_score(img, face.bbox), s)
 
+    def turned_spoof(items: list, challenge: list) -> list:
+        """The live score of every frame but the front one: [(index, score)]. Logged, and refused only below the set bar."""
+        if not engine.antispoof_available:
+            return []
+        out = [(i, engine.antispoof_score(img, face.bbox)) for i, (img, face, _) in enumerate(items) if face is not None and challenge[i] != "front"]
+        log.info("turned antispoof %s", " ".join(f"{challenge[i]}={v:.3f}" for i, v in out))
+        return out
+
     def check_challenge(frames, challenge) -> None:
         if not isinstance(frames, list) or not 2 <= len(frames) <= 4:
             raise Bad("frames must hold 2 to 4 images")
@@ -167,7 +175,7 @@ def create_app(engine, s: Settings) -> Starlette:
                 yaw, pitch = logic.estimate_pose(face.kps)
                 label = logic.pose_label(yaw, pitch, s)
                 results.append(logic.FrameResult(True, logic.best_score(face.embedding, refs), yaw, pitch, label, face.quality))
-        out = logic.decide(results, challenge, logic.near_duplicates(thumbs, s.dup_mad), s, front_spoof(items, challenge))
+        out = logic.decide(results, challenge, logic.near_duplicates(thumbs, s.dup_mad), s, front_spoof(items, challenge), turned_spoof(items, challenge))
         if out["decision"] == "accept":
             out["photo"] = small_photo(items[challenge.index("front")][0])
         log.info("verify decision=%s frames=%d", out["decision"], len(frames))  # no identifiers, no image data
@@ -223,7 +231,7 @@ def create_app(engine, s: Settings) -> Starlette:
             label = logic.pose_label(yaw, pitch, s)
             score = best[1] if i == fi else (logic.best_score(face.embedding, matrix[rows]) if rows is not None else 0.0)
             results.append(logic.FrameResult(True, score, yaw, pitch, label, face.quality))
-        out = logic.decide(results, challenge, logic.near_duplicates(thumbs, s.dup_mad), s, front_spoof(items, challenge))
+        out = logic.decide(results, challenge, logic.near_duplicates(thumbs, s.dup_mad), s, front_spoof(items, challenge), turned_spoof(items, challenge))
         out["decision"] = logic.identify_decision(out, best[1] if best else 0.0, second[1] if second else None, s)
         hit = best is not None and best[1] >= s.match_threshold
         out["match"] = {"id": ids[best[0]], "score": round(best[1], 4)} if hit else None

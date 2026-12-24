@@ -8,6 +8,7 @@ import { ChatImage, isPreviewable } from './ChatImage';
 import { InviteBlock, type InviteInfo } from './InviteBlock';
 import { PersonMenu } from './PersonMenu';
 import { useLiveView } from './useLive';
+import { RemovedPeople } from './RemovedPeople';
 import type { ChatLineView, JoinRequestView, ManageActions, ParticipantView } from './types';
 
 export function Drawer({ id, label, title, onClose, lang, testId, children }: { id: string; label: string; title: string; onClose(): void; lang: Lang; testId: string; children: ReactNode }) {
@@ -285,6 +286,7 @@ export function PeoplePanel({ lang, participants, invite, manage, onPin, onRenam
           <RosterRow key={p.id} base={p} lang={lang} manage={manage} onPin={onPin} onRenameSelf={onRenameSelf} />
         ))}
       </ul>
+      {manage?.removed ? <RemovedPeople lang={lang} people={participants.length} list={manage.removed.list} onAllow={manage.removed.allow} /> : null}
       </div>
     </Drawer>
   );
