@@ -37,13 +37,14 @@ function pickRun(platform, explicit) {
   return run;
 }
 
+/** The one package to publish. The Windows build also has a portable .exe: the site gives out the installer. */
 function findFile(dir, ext) {
   const out = [];
   const walk = (d) => {
     for (const n of readdirSync(d)) {
       const p = join(d, n);
       if (statSync(p).isDirectory()) walk(p);
-      else if (n.toLowerCase().endsWith(ext) && !n.toLowerCase().includes('uninstall')) out.push(p);
+      else if (n.toLowerCase().endsWith(ext) && !/uninstall|-portable-/i.test(n)) out.push(p);
     }
   };
   walk(dir);

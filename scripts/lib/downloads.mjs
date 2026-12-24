@@ -20,9 +20,9 @@ export function checkRun(run) {
 
 const safe = (s) => String(s).toLowerCase().replace(/[^a-z0-9.+-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'x';
 
-/** Published file name: davrabox-<platform>-<version>-beta-<commit7><ext>, unique per build so caches never serve an old file. */
+/** Published file name: sammeet-<platform>-<version>-beta-<commit7><ext>, unique per build so caches never serve an old file. */
 export function publishedName(platform, version, headSha) {
-  return `davrabox-${platform}-${safe(version)}-beta-${headSha.slice(0, 7)}${SOURCES[platform].ext}`;
+  return `sammeet-${platform}-${safe(version)}-beta-${headSha.slice(0, 7)}${SOURCES[platform].ext}`;
 }
 
 /** Manifest entry in the shape apps/web/src/landing/downloads.ts accepts. */
@@ -63,7 +63,7 @@ export function parseUploadTarget(upload) {
   return { target, dest };
 }
 
-const FILE_RE = /^davrabox-[a-z]+-[a-z0-9.+-]+-beta-[0-9a-f]{7}\.(apk|exe)$/;
+const FILE_RE = /^sammeet-[a-z]+-[a-z0-9.+-]+-beta-[0-9a-f]{7}\.(apk|exe)$/;
 
 /**
  * POSIX sh run on the server for --server-fetch: reads the short-lived signed artifact URL from stdin (it never

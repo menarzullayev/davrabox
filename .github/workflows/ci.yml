@@ -72,6 +72,8 @@ jobs:
           pnpm --filter @davrabox/scripts test
           node scripts/make-prod-realm.mjs --check
           docker compose --env-file deploy/prod/.env.example -f deploy/prod/docker-compose.yml config -q
+          # The files the server really runs (shared host behind the tunnel).
+          TURN_HOST=turn.example.org docker compose --env-file deploy/prod/.env.example -f deploy/prod/docker-compose.yml -f deploy/prod/docker-compose.shared-host.yml config -q
       - name: Helm chart lint and render
         run: |
           curl -sSfL -o helm.tar.gz https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz

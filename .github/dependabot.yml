@@ -25,3 +25,23 @@ updates:
     directory: "/apps/web"
     schedule:
       interval: weekly
+  - package-ecosystem: docker-compose
+    directory: "/deploy/compose"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
+    directory: "/deploy/prod"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/apps/face"
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: "/apps/face"
+    schedule:
+      interval: weekly
+  - package-ecosystem: gradle
+    directory: "/apps/mobile/android"
+    schedule:
+      interval: weekly

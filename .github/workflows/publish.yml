@@ -64,6 +64,7 @@ jobs:
           # Digital Asset Links: the SHA-256 of the key that signs the APK the site gives out (public; repository variable).
           build-args: |
             ANDROID_SHA256_CERT_FINGERPRINT=${{ vars.ANDROID_SHA256_CERT_FINGERPRINT }}
+            VITE_PUBLIC_URL=https://sammeet.uz
           outputs: type=image,name=${{ steps.names.outputs.web }},push-by-digest=true,name-canonical=true,push=true
       - id: face
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

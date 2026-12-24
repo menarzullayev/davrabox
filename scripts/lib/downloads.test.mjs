@@ -23,16 +23,16 @@ describe('publish-downloads helpers', () => {
   });
 
   it('names files per platform, version and commit, safe for a URL', () => {
-    expect(publishedName('android', '0.1.0', run.headSha)).toBe('davrabox-android-0.1.0-beta-e5ac17d.apk');
-    expect(publishedName('windows', '0.1.0 RC/1', run.headSha)).toBe('davrabox-windows-0.1.0-rc-1-beta-e5ac17d.exe');
+    expect(publishedName('android', '0.1.0', run.headSha)).toBe('sammeet-android-0.1.0-beta-e5ac17d.apk');
+    expect(publishedName('windows', '0.1.0 RC/1', run.headSha)).toBe('sammeet-windows-0.1.0-rc-1-beta-e5ac17d.exe');
   });
 
   it('builds the manifest entry the landing page accepts, tied to the CI run', () => {
-    const e = manifestEntry({ platform: 'android', file: 'davrabox-android-0.1.0-beta-e5ac17d.apk', size: 10, sha256: 'a'.repeat(64), version: '0.1.0', run });
+    const e = manifestEntry({ platform: 'android', file: 'sammeet-android-0.1.0-beta-e5ac17d.apk', size: 10, sha256: 'a'.repeat(64), version: '0.1.0', run });
     expect(e).toEqual({
       platform: 'android',
-      file: 'davrabox-android-0.1.0-beta-e5ac17d.apk',
-      url: '/downloads/davrabox-android-0.1.0-beta-e5ac17d.apk',
+      file: 'sammeet-android-0.1.0-beta-e5ac17d.apk',
+      url: '/downloads/sammeet-android-0.1.0-beta-e5ac17d.apk',
       size: 10,
       sha256: 'a'.repeat(64),
       version: '0.1.0-beta',
@@ -40,7 +40,7 @@ describe('publish-downloads helpers', () => {
       runUrl: 'https://github.com/menarzullayev/davrabox/actions/runs/45838432442',
       builtAt: '2026-11-26T14:22:56Z',
     });
-    expect(sha256sums([e])).toBe(`${'a'.repeat(64)}  davrabox-android-0.1.0-beta-e5ac17d.apk\n`);
+    expect(sha256sums([e])).toBe(`${'a'.repeat(64)}  sammeet-android-0.1.0-beta-e5ac17d.apk\n`);
   });
 
   it('picks the one live artifact of a run by name', () => {
@@ -57,7 +57,7 @@ describe('publish-downloads helpers', () => {
     expect(() => parseUploadTarget('-oProxyCommand=x:/d')).toThrow(/must not start/);
   });
 
-  const good = { dest: '/opt/d/downloads', file: 'davrabox-android-0.1.0-beta-e5ac17d.apk', ext: '.apk', sha256: 'a'.repeat(64) };
+  const good = { dest: '/opt/d/downloads', file: 'sammeet-android-0.1.0-beta-e5ac17d.apk', ext: '.apk', sha256: 'a'.repeat(64) };
 
   it('builds a server script that never carries the URL and checks the hash before the file goes live', () => {
     const sh = serverFetchScript(good);
