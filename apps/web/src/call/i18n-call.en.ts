@@ -32,8 +32,6 @@ export const callEn: Record<CallKey, string> = {
   clQLost: 'lost',
   clQUnknown: 'measuring',
   clReconnecting: 'Reconnecting…',
-  clActOff: 'turn off',
-  clActOn: 'turn on',
   clReact: 'React',
   clMore: 'More',
   clMoreTitle: 'More settings',

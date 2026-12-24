@@ -32,8 +32,6 @@ export const callRu: Record<CallKey, string> = {
   clQLost: 'потеряно',
   clQUnknown: 'определяется',
   clReconnecting: 'Повторное подключение…',
-  clActOff: 'выключить',
-  clActOn: 'включить',
   clReact: 'Реакция',
   clMore: 'Ещё',
   clMoreTitle: 'Дополнительные настройки',

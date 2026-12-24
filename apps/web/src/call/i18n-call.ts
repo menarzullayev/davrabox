@@ -31,8 +31,6 @@ export const callUz = {
   clQLost: 'uzilgan',
   clQUnknown: 'aniqlanmoqda',
   clReconnecting: 'Qayta ulanmoqda…',
-  clActOff: 'o‘chirish',
-  clActOn: 'yoqish',
   clReact: 'Reaksiya',
   clMore: 'Qo‘shimcha',
   clMoreTitle: 'Qo‘shimcha sozlamalar',

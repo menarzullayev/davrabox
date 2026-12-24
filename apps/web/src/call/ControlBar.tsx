@@ -147,12 +147,14 @@ interface CtlProps {
   corner?: ReactNode;
   /** The label already names the state ("Stop sharing"): show `pressed` visually only, so screen readers don't hear it twice. */
   stateInLabel?: boolean;
+  /** `pressed` goes to aria-pressed only; the look comes from `off` (microphone and camera: on is their normal state). */
+  quietPressed?: boolean;
   /** A single-key shortcut: announced with aria-keyshortcuts and shown in the tooltip ("Microphone (M)"). */
   shortcut?: string;
 }
 
 /** One control bar button: icon, optional visible text, 44 px minimum target, part of the toolbar's roving tabindex. */
-function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, softDisabled, testId, haspopup, expanded, onClick, buttonRef, extra, corner, stateInLabel, shortcut }: CtlProps) {
+function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, softDisabled, testId, haspopup, expanded, onClick, buttonRef, extra, corner, stateInLabel, quietPressed, shortcut }: CtlProps) {
   const btn = (
     <Button
       ref={buttonRef}
@@ -160,7 +162,7 @@ function Ctl({ label, icon, showText, pressed, off, danger, badge, disabled, sof
       className="dv-ctl"
       data-roving=""
       data-off={off ? '' : undefined}
-      data-active={pressed ? '' : undefined}
+      data-active={pressed && !quietPressed ? '' : undefined}
       aria-pressed={stateInLabel ? undefined : pressed}
       aria-haspopup={haspopup ? 'true' : undefined}
       aria-expanded={haspopup ? !!expanded : undefined}
@@ -303,20 +305,20 @@ export function ControlBar(p: ControlBarProps) {
         }}
       >
         {p.micLocked && !p.mic ? (
-          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, 'micLockedLabel')}${waitExtra}`} icon={<IconMicOff />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} off softDisabled={p.connecting} shortcut={SHORTCUTS.mic} onClick={p.onMic} testId="mic" />
+          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, 'micLockedLabel')}${waitExtra}`} icon={<IconMicOff />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} off pressed={false} softDisabled={p.connecting} shortcut={SHORTCUTS.mic} onClick={p.onMic} testId="mic" />
         ) : (
-          <Ctl label={t(lang, 'mic')} extra={`, ${t(lang, p.mic ? 'clActOff' : 'clActOn')}${waitExtra}`} icon={p.mic ? <IconMic /> : <IconMicOff />} showText={showText} off={!p.mic} softDisabled={p.connecting} shortcut={SHORTCUTS.mic} onClick={p.onMic} testId="mic" />
+          <Ctl label={t(lang, 'mic')} extra={waitExtra || undefined} icon={p.mic ? <IconMic /> : <IconMicOff />} showText={showText} off={!p.mic} pressed={p.mic} quietPressed softDisabled={p.connecting} shortcut={SHORTCUTS.mic} onClick={p.onMic} testId="mic" />
         )}
-        <Ctl label={t(lang, 'camera')} extra={`, ${t(lang, p.cam ? 'clActOff' : 'clActOn')}${waitExtra}`} icon={p.cam ? <IconCamera /> : <IconCameraOff />} showText={showText} off={!p.cam} softDisabled={p.connecting} shortcut={SHORTCUTS.cam} onClick={p.onCam} testId="cam" />
+        <Ctl label={t(lang, 'camera')} extra={waitExtra || undefined} icon={p.cam ? <IconCamera /> : <IconCameraOff />} showText={showText} off={!p.cam} pressed={p.cam} quietPressed softDisabled={p.connecting} shortcut={SHORTCUTS.cam} onClick={p.onCam} testId="cam" />
         <span className="dv-sep" aria-hidden="true" />
         {!compact && p.canShare ? (
           p.shareLocked && !p.sharing ? (
-            <Ctl label={t(lang, 'share')} extra={`, ${t(lang, 'shareLockedLabel')}${waitExtra}`} icon={<IconScreenShare />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} softDisabled={p.connecting} onClick={p.onShare} testId="share" />
+            <Ctl label={t(lang, 'share')} extra={`, ${t(lang, 'shareLockedLabel')}${waitExtra}`} icon={<IconScreenShare />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} pressed={false} softDisabled={p.connecting} onClick={p.onShare} testId="share" />
           ) : (
-            <Ctl label={p.sharing ? t(lang, 'stopShare') : t(lang, 'share')} extra={waitExtra || undefined} icon={<IconScreenShare />} showText={showText} pressed={p.sharing} stateInLabel softDisabled={p.connecting} onClick={p.onShare} testId="share" />
+            <Ctl label={t(lang, 'share')} extra={waitExtra || undefined} icon={<IconScreenShare />} showText={showText} pressed={p.sharing} softDisabled={p.connecting} onClick={p.onShare} testId="share" />
           )
         ) : null}
-        <Ctl label={p.handUp ? t(lang, 'lowerHand') : t(lang, 'raiseHand')} extra={waitExtra || undefined} icon={<IconHand />} showText={showText} pressed={p.handUp} stateInLabel softDisabled={p.connecting} onClick={p.onHand} testId="hand" />
+        <Ctl label={t(lang, 'raiseHand')} extra={waitExtra || undefined} icon={<IconHand />} showText={showText} pressed={p.handUp} softDisabled={p.connecting} onClick={p.onHand} testId="hand" />
         {p.reactionsOff ? (
           // Turned off by the host: unavailable up front, with the reason in the name and the tooltip.
           <Ctl label={t(lang, 'clReact')} extra={`, ${t(lang, 'clReactionsOff')}`} icon={<IconSmile />} corner={<span className="dv-ctl__lock" aria-hidden="true"><IconLock size={12} /></span>} showText={showText} softDisabled buttonRef={reactBtn} testId="reactions" />
