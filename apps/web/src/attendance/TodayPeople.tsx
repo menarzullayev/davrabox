@@ -1,9 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
-import { Badge, Button, EmptyState, IconUsers, IconX, Segmented, TextField, type Tone } from '../ui';
+import { Badge, Button, EmptyState, IconUsers, TextField, type Tone } from '../ui';
 import { timeText } from '../ui/dates';
-import { Panel } from './Board';
-import type { Person, TodayView } from './hrApi';
+import { Panel, share } from './Board';
+import type { Counts, Person, TodayView } from './hrApi';
 
 const TZ = 'Asia/Tashkent';
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
@@ -22,12 +22,12 @@ const STATE: Record<State, { key: Key; tone: Tone }> = {
   away: { key: 'hrOnAbsence', tone: 'accent' },
 };
 export type Filter = 'all' | 'present' | 'late' | 'waiting' | 'absent' | 'onAbsence' | 'remote';
-const FILTERS: Array<{ id: Filter; label: Key }> = [
-  { id: 'all', label: 'hrAll' },
-  { id: 'present', label: 'hrPresent' },
-  { id: 'late', label: 'hrLate' },
+const FILTERS: Array<{ id: Filter; label: Key; tone?: Tone }> = [
+  { id: 'all', label: 'hrAll', tone: 'accent' },
+  { id: 'present', label: 'hrPresent', tone: 'success' },
+  { id: 'late', label: 'hrLate', tone: 'warning' },
   { id: 'waiting', label: 'hrWaiting' },
-  { id: 'absent', label: 'hrAbsent' },
+  { id: 'absent', label: 'hrAbsent', tone: 'danger' },
   { id: 'onAbsence', label: 'hrOnAbsence' },
   { id: 'remote', label: 'hrRemote' },
 ];
@@ -74,39 +74,52 @@ function sourceText(p: Person, lang: Lang): string {
   return t(lang, 'hrViaCorrection');
 }
 
-/** The people behind the numbers: one table with a filter by state, a search, and the department picked above. */
-export function TodayPeople({ rows, lang, department, onClearDepartment, orgs, tools }: { rows: Row[]; lang: Lang; department?: { id: string | null; name: string } | null; onClearDepartment?: () => void; orgs?: boolean; tools?: ReactNode }) {
-  const [filter, setFilter] = useState<Filter>('all');
+/** The day in one line: the bar of arrived, late and absent, the share and "31 / 42 arrived". */
+export function ShareLine({ c, lang }: { c: Counts; lang: Lang }) {
+  // People without a schedule may check in too, so the parts are of whichever is larger.
+  const whole = Math.max(c.expected, c.present + c.absent, 1);
+  const parts = [['success', c.present - c.late], ['warning', c.late], ['danger', c.absent]] as const;
+  return (
+    <p className="day-share" data-testid="hr-share">
+      <span className="day-share__bar" aria-hidden="true">
+        {parts.map(([tone, n]) => (n > 0 ? <span key={tone} data-tone={tone} style={{ inlineSize: `${(n / whole) * 100}%` }} /> : null))}
+      </span>
+      <strong>{share(c.present, c.expected)}%</strong>
+      <span className="muted">{fill(t(lang, 'hrArrivedOf'), { n: c.present, m: c.expected })}</span>
+    </p>
+  );
+}
+
+/** The day's numbers, which are also the filter of the table under them (owner's choice from mockups, 2026-12-24). */
+export function NumberTiles({ rows, lang, value, onChange, testId }: { rows: Row[]; lang: Lang; /** The chosen number; null = none is (another page is shown). */ value: Filter | null; onChange: (f: Filter) => void; testId?: string }) {
+  return (
+    <div className="day-tiles" role="group" aria-label={t(lang, 'hrPeople')} data-testid={testId}>
+      {FILTERS.map((f) => {
+        const n = rows.filter(IN[f.id]).length;
+        return (
+          <Button key={f.id} variant="secondary" className="day-tile" aria-pressed={value === f.id} data-tone={n > 0 ? f.tone : undefined} data-testid={`day-${f.id}`} onClick={() => onChange(f.id)}>
+            <span>{t(lang, f.label)}</span> <strong>{n}</strong>
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The people behind the numbers: one table, a search, and whatever pickers the page adds. The numbers above choose who is in it. */
+export function TodayPeople({ rows, lang, filter, orgs, tools }: { rows: Row[]; lang: Lang; filter: Filter; orgs?: boolean; tools?: ReactNode }) {
   const [q, setQ] = useState('');
   const [max, setMax] = useState(PAGE);
-  const mine = useMemo(() => (department ? rows.filter((r) => r.departmentId === department.id) : rows), [rows, department]);
-  const shown = useMemo(() => mine.filter((r) => IN[filter](r) && matches(r, q)), [mine, filter, q]);
+  useEffect(() => setMax(PAGE), [filter]);
+  const shown = useMemo(() => rows.filter((r) => IN[filter](r) && matches(r, q)), [rows, filter, q]);
   return (
     <Panel
       title={t(lang, 'hrPeople')}
       icon={<IconUsers size={20} />}
+      count={shown.length}
       testId="hr-people"
       tools={<>{tools}<TextField type="search" label={t(lang, 'hrSearchPeople')} placeholder={t(lang, 'hrSearchPeople')} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></>}
     >
-      <div className="board__bar">
-        <Segmented
-          label={t(lang, 'hrPeople')}
-          mode="pressed"
-          variant="pill"
-          className="board-filter"
-          value={filter}
-          onChange={(v) => {
-            setFilter(v);
-            setMax(PAGE);
-          }}
-          options={FILTERS.map((f) => ({ id: f.id, label: t(lang, f.label), count: mine.filter(IN[f.id]).length }))}
-        />
-        {department ? (
-          <Button size="sm" variant="secondary" icon={<IconX size={16} />} onClick={onClearDepartment} data-testid="hr-department-clear">
-            {department.name}
-          </Button>
-        ) : null}
-      </div>
       {shown.length === 0 ? (
         <div role="status">
           <EmptyState compact title={t(lang, q.trim() ? 'hrNoMatch' : 'hrNobody')} />

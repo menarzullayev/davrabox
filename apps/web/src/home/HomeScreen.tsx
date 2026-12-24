@@ -9,6 +9,7 @@ import { EditMeetingDialog } from './EditMeetingDialog';
 import type { MeetingEdit } from '../api';
 import { t, type Key, type Lang } from '../i18n';
 import { Card, Alert, Button, ButtonLink, ConfirmDialog, Dialog, IconCalendar, IconPlus, IconSettings, LoadingState, ToastProvider, useToast, type ThemeChoice } from '../ui';
+import { HomeTiles, type HomePanel } from './HomeTiles';
 import { JoinCard, type JoinCardHandle } from './JoinCard';
 import { NewMeetingDialog, randomPasscode, type NewMeetingData } from './NewMeetingDialog';
 import { defaultGuestMode } from './GuestModeSelect';
@@ -28,7 +29,6 @@ import { buildShareLink, loadStoredKey } from '../e2ee/keys';
 import { AppShell } from '../shell/AppShell';
 import { navigate, onLinkClick, pathFor, type AppSection } from '../shell/nav';
 import type { HomeApi } from './homeApi';
-import { PersonalRoomCard } from './PersonalRoomCard';
 import { RecentActivity } from './RecentActivity';
 import { PRICING_HREF } from './PlanPanel';
 import { PageHead } from '../pages/PageHead';
@@ -74,6 +74,8 @@ export interface HomeScreenProps {
   guestMax?: 'off' | 'waiting_room' | 'open';
   /** The account's personal workspace (migration 049): meetings are always for everyone; no organisation-only choice. */
   personal?: boolean;
+  /** Attendance requests waiting for this person's decision. */
+  pending?: number;
   /** Host side: change an existing meeting's guest setting (the list reloads afterwards). */
   onSetGuests?: (code: string, mode: GuestMode) => Promise<void>;
   /** Injected clock (tests, lab); the real clock ticks every 30 s when omitted. */
@@ -108,6 +110,8 @@ export interface HomeScreenProps {
   initialPasscode?: string;
 }
 
+// Opened from its tile only, so it is not part of the first load.
+const PersonalRoomCard = lazy(() => import('./PersonalRoomCard').then((m) => ({ default: m.PersonalRoomCard })));
 const GREETING: Record<ReturnType<typeof greetingSlot>, Key> = {
   morning: 'hGreetMorning',
   day: 'hGreetDay',
@@ -134,6 +138,22 @@ function HomeBody(props: HomeScreenProps) {
   const clock = useClock(props.now);
   const joinCard = useRef<JoinCardHandle>(null);
   const [dialog, setDialog] = useState<'new' | 'schedule' | null>(null);
+  // Which form is open under the tiles. A join link being opened, or a meeting that wants its passcode, opens the join form itself.
+  const [panel, setPanel] = useState<HomePanel | null>(props.initialCode ? 'join' : null);
+  useEffect(() => {
+    if (props.initialCode || props.error === 'errWrongPasscode') setPanel('join');
+  }, [props.initialCode, props.error]);
+  // On a phone the opened form is under the four tiles: bring it into view.
+  const opened = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (panel && window.matchMedia?.('(max-width: 639px)').matches) opened.current?.scrollIntoView?.({ block: 'start' });
+  }, [panel]);
+  const homeApi = props.homeApi;
+  const onHome = (props.section ?? 'home') === 'home';
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (onHome) homeApi?.personalRoom().then((v) => setRoomCode(v.room?.code ?? null), () => undefined);
+  }, [homeApi, onHome]);
   const [joiningCode, setJoiningCode] = useState<string | null>(null);
   const [calendarFor, setCalendarFor] = useState<Meeting | null>(null);
   const [guestsFor, setGuestsFor] = useState<Meeting | null>(null);
@@ -256,8 +276,9 @@ function HomeBody(props: HomeScreenProps) {
       if (m.has_passcode && !m.is_host && !props.isAdmin) {
         if (joinCard.current) askPasscode(m.code);
         else {
-          // The join form lives on the home screen: go there and ask once it is shown.
+          // The join form lives on the home screen: open it there and ask once it is shown.
           pendingAsk.current = m.code;
+          setPanel('join');
           navigate(pathFor('home'));
         }
         return;
@@ -335,6 +356,7 @@ function HomeBody(props: HomeScreenProps) {
         <section className="hm-timeline hm-timeline--page" aria-labelledby="hm-meetings-h">
           {timelineView}
         </section>
+        {props.homeApi ? <RecentActivity lang={lang} api={props.homeApi} /> : null}
       </main>
     );
   } else if (section === 'recordings' && props.homeApi) {
@@ -364,7 +386,6 @@ function HomeBody(props: HomeScreenProps) {
     page = (
       <main id="hm-main" className="home hm-main hm-main--home" tabIndex={-1}>
         <div className="hm-home">
-        <div className="hm-home__main">
         <section className="hm-hero">
           <p className="hm-date">{formatDay(clock, dayNames(lang))}</p>
           <h1 className="hm-greeting">{name ? `${greeting}, ${name}` : greeting}</h1>
@@ -405,34 +426,39 @@ function HomeBody(props: HomeScreenProps) {
           <VerifyReminder lang={lang} email={props.email ?? ''} canSend={ob.canSendVerification && Boolean(props.onSendVerification)} onSend={props.onSendVerification ?? (async () => undefined)} onDismiss={() => setReminderClosed(true)} />
         ) : null}
 
-        {/* Quick actions (owner decision 2): New meeting, Join with the inline code field, Schedule. */}
-        <div className="hm-actions-box">
-        <div className="hm-actions">
-          <JoinCard ref={joinCard} lang={lang} initialCode={props.initialCode} initialPasscode={props.initialPasscode} onJoin={onJoin} passcodeNeeded={props.error === 'errWrongPasscode'} />
-          <Card as="section" className="hm-new" aria-labelledby="hm-new-h">
-            <h2 className="hm-card__title" id="hm-new-h">
-              {tx(lang, 'hNewTitle')}
-            </h2>
-            <div className="hm-new__buttons">
-              {/* Starts at once, no questions (owner request 2026-12-09); the link is offered inside the meeting. */}
-              <Button variant="primary" size="lg" fullWidth icon={<IconPlus size={18} />} data-testid="start-now" loading={newBusy} onClick={() => void newMeeting()}>
-                {t(lang, 'newMeeting')}
-              </Button>
-              <Button variant="secondary" size="lg" fullWidth icon={<IconCalendar size={18} />} data-testid="schedule-meeting" onClick={() => setDialog('schedule')}>
-                {tx(lang, 'qkSchedule')}
-              </Button>
-            </div>
-            {/* The full form (title, passcode, waiting room, encryption, "create for later") for those who want it. */}
-            <Button variant="ghost" size="sm" className="hm-new__options" icon={<IconSettings size={16} />} data-testid="new-meeting" onClick={() => setDialog('new')}>
-              {tx(lang, 'hNewWithOptions')}
-            </Button>
-          </Card>
+        <HomeTiles
+          lang={lang}
+          busy={newBusy}
+          open={panel}
+          onOpen={setPanel}
+          onNew={() => void newMeeting()}
+          onOptions={() => setDialog('new')}
+          onSchedule={() => setDialog('schedule')}
+          room={props.homeApi ? roomCode : undefined}
+        />
+        <div ref={opened} className="hm-opened">
+          {panel === 'join' ? (
+            <JoinCard ref={joinCard} autoFocus={!props.initialCode} lang={lang} initialCode={props.initialCode} initialPasscode={props.initialPasscode} onJoin={onJoin} passcodeNeeded={props.error === 'errWrongPasscode'} />
+          ) : panel === 'room' && props.homeApi ? (
+            <Suspense fallback={<LoadingState label={t(lang, 'hrLoading')} />}>
+              <PersonalRoomCard lang={lang} api={props.homeApi} name={displayName(props.profile)} onJoin={(c) => onJoin(c)} onCode={setRoomCode} />
+            </Suspense>
+          ) : null}
         </div>
-        </div>
+        {showCard && ob ? (
+          <GetStarted
+            lang={lang}
+            view={ob}
+            onTestDevices={() => navigate(pathFor('devices'))}
+            onNewMeeting={() => void newMeeting()}
+            onSendVerification={props.onSendVerification ?? (async () => undefined)}
+            onDismiss={props.onDismissOnboarding ?? (() => undefined)}
+          />
+        ) : null}
 
         <section className="hm-timeline" aria-labelledby="hm-meetings-h">
           <h2 className="hm-section" id="hm-meetings-h">
-            {t(lang, 'meetings')}
+            {tx(lang, 'hNear')}
           </h2>
           {timelineOf(preview ? preview.timeline : null, true)}
           {preview && preview.total > preview.shown ? (
@@ -441,24 +467,7 @@ function HomeBody(props: HomeScreenProps) {
             </a>
           ) : null}
         </section>
-        </div>
-
-        {/* The side column (wide screens; under the meetings on narrow ones): the personal room, the plan, first steps and recent activity. */}
-        <aside className="hm-home__aside" aria-label={tx(lang, 'hAside')}>
-          {props.homeApi ? <PersonalRoomCard lang={lang} api={props.homeApi} name={displayName(props.profile)} onJoin={(c) => onJoin(c)} /> : null}
-          {plan && props.isAdmin ? <PlanPanel lang={lang} plan={plan} /> : null}
-          {showCard && ob ? (
-            <GetStarted
-              lang={lang}
-              view={ob}
-              onTestDevices={() => navigate(pathFor('devices'))}
-              onNewMeeting={() => void newMeeting()}
-              onSendVerification={props.onSendVerification ?? (async () => undefined)}
-              onDismiss={props.onDismissOnboarding ?? (() => undefined)}
-            />
-          ) : null}
-          {props.homeApi ? <RecentActivity lang={lang} api={props.homeApi} /> : null}
-        </aside>
+        {plan && props.isAdmin ? <PlanPanel lang={lang} plan={plan} /> : null}
         </div>
       </main>
     );
@@ -474,7 +483,9 @@ function HomeBody(props: HomeScreenProps) {
       relay={relay}
       current={section}
       isAdmin={props.isAdmin}
-      hr={Boolean(props.hr?.access && (props.hr.access.isEmployee || props.hr.access.isManager || props.hr.access.isAdmin))}
+      // A personal account has nobody to keep attendance for.
+      access={props.personal ? null : (props.hr?.access ?? null)}
+      pending={props.pending}
       who={displayName(props.profile)}
       whoId={typeof props.profile?.sub === 'string' ? props.profile.sub : undefined}
       whoAvatar={props.avatarUrl ?? undefined}

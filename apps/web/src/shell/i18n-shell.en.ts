@@ -20,6 +20,8 @@ export const shellEn: Record<ShellKey, string> = {
   shRecordings: 'Recordings',
   shWhiteboards: 'Whiteboards',
   shSettings: 'Settings',
+  shOrgSettings: 'Organisation settings',
+  shSetup: 'Attendance setup',
   shAdmin: 'Admin',
   shHelp: 'Help',
   shMore: 'More',

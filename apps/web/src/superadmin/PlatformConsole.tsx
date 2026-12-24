@@ -10,10 +10,10 @@ import { fmt } from '../admin/helpers';
 import { dateText } from '../ui/dates';
 import { setManagedOrg } from '../platform/manage';
 import { hrPath } from '../routes';
-import { TodayNumbers } from '../attendance/HrViews';
+import type { Filter } from '../attendance/TodayPeople';
 import { Accounts, useSetPlan } from './Accounts';
-import { AllPeople } from './AllToday';
-import { OrgsTable, sumCounts } from './OrgsTable';
+import { AllNumbers, AllPeople } from './AllToday';
+import { OrgsTable } from './OrgsTable';
 import './platform.css';
 import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Segmented, Stack, Tabs, TextField, useToast, IconPlus, IconRefresh } from '../ui';
 
@@ -114,6 +114,13 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: async () => (await api.platformOrgs(await getToken())).items, retry: false });
   const today = useQuery({ queryKey: ['platform', 'today'], queryFn: async () => api.platformToday(await getToken()), retry: false, enabled: orgs.isSuccess && orgs.data.length > 0 });
   const [tab, setTab] = useState(() => (['today', 'accounts'].find((x) => location.hash === `#${x}`) ?? 'orgs'));
+  const pickTab = (id: string) => {
+    setTab(id);
+    history.replaceState(history.state, '', id === 'orgs' ? location.pathname : `#${id}`);
+  };
+  // The numbers above the tabs filter the table of people: all organisations, or the one chosen there.
+  const [org, setOrg] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
   const manage = (o: { slug: string; name: string }) => {
     setManagedOrg(o);
     location.assign(hrPath()); // a fresh page, so nothing of another organisation stays in a cache
@@ -130,7 +137,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
     ) : (
       <OrgsTable lang={lang} orgs={orgs.data} today={today.data?.items} onManage={manage} onDetail={setOpenId} />
     );
-  const people = () => (today.data ? <AllPeople lang={lang} items={today.data.items} /> : today.isError ? null : <LoadingState label={t(lang, 'saLoading')} />);
+  const people = () => (today.data ? <AllPeople lang={lang} items={today.data.items} org={org} onOrg={setOrg} filter={filter} /> : today.isError ? null : <LoadingState label={t(lang, 'saLoading')} />);
 
   return (
     <main className="sa" id="main" tabIndex={-1} data-testid="platform-console">
@@ -163,16 +170,25 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
         </Alert>
       ) : null}
       {today.data && orgs.data ? (
-        <TodayNumbers c={sumCounts(today.data.items.map((o) => o.totals))} lang={lang} testId="sa-totals" />
+        <AllNumbers
+          lang={lang}
+          items={today.data.items}
+          org={tab === 'today' ? org : ''}
+          filter={tab === 'today' ? filter : null}
+          onFilter={(f) => {
+            if (tab !== 'today') {
+              setOrg('');
+              pickTab('today');
+            }
+            setFilter(f);
+          }}
+        />
       ) : null}
 
       <Tabs
         label={t(lang, 'saNav')}
         value={tab}
-        onChange={(id) => {
-          setTab(id);
-          history.replaceState(history.state, '', id === 'orgs' ? location.pathname : `#${id}`);
-        }}
+        onChange={pickTab}
         tabs={[
           { id: 'orgs', label: t(lang, 'saTabOrgs'), panel: tab === 'orgs' ? list() : null },
           { id: 'today', label: t(lang, 'saTabToday'), panel: tab === 'today' ? people() : null },

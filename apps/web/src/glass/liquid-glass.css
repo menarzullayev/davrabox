@@ -59,9 +59,9 @@
 :root[data-style='liquid-glass'] :is(
     .dx-card, .hm-row__card, .ln-su__card, .ln-tile, .stat, .menu-list, .table-wrap, .int-block, .hm-wait__code, .dv-more__info
   ) {
-  border-color: transparent;
-  background: var(--glass-sheen), var(--glass-regular);
-  box-shadow: var(--glass-rim), var(--shadow-1);
+  border-color: var(--border);
+  background: var(--surface-1);
+  box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -217,9 +217,7 @@
 :root[data-style='liquid-glass'] .hm-header,
 :root[data-style='liquid-glass'] .ln-header,
 :root[data-style='liquid-glass'] .adm-top { border-bottom: 0; }
-:root[data-style='liquid-glass'] .hm-join::before { display: none; }
-:root[data-style='liquid-glass'] .hm-new { background: var(--glass-sheen), var(--accent-soft); }
-:root[data-style='liquid-glass'] .hm-row[data-group='now'] .hm-row__card { background: var(--glass-sheen), linear-gradient(90deg, var(--gold-soft), var(--glass-regular) 60%); }
+:root[data-style='liquid-glass'] .hm-row[data-group='now'] .hm-row__card { background: linear-gradient(90deg, var(--gold-soft), var(--surface-1) 60%); }
 :root[data-style='liquid-glass'] .hm-row__dot { background: var(--surface-1); }
 :root[data-style='liquid-glass'] .hm-empty { border: 0; }
 :root[data-style='liquid-glass'] :is(.adm, .ln-page) { background: transparent; }

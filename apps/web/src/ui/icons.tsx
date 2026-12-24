@@ -368,6 +368,12 @@ export const IconWhiteboard = /*#__PURE__*/ makeIcon('whiteboard', () => (
   </>
 ));
 
+export const IconEnter = /*#__PURE__*/ makeIcon('enter', () => (
+  <>
+    <path d="M4 12h12M11 7l5 5-5 5" />
+    <path d="M20 5v14" />
+  </>
+));
 export const IconHome = /*#__PURE__*/ makeIcon('home', () => (
   <>
     <path d="M3.5 10.5L12 4l8.5 6.5" />

@@ -86,7 +86,7 @@ describe('left panel', () => {
     expect(names).toEqual(['Home', 'Meetings', 'Library', 'Settings', 'Help']);
     expect(within(nav).getByTestId('nav-meetings').getAttribute('aria-current')).toBe('page');
     rerender(<HomeScreen {...homeProps({ section: 'meetings', isAdmin: true })} />);
-    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Meetings', 'Library', 'Settings', 'Admin', 'Help']);
+    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Meetings', 'Library', 'Organisation settings', 'Dashboard', 'Audit log', 'Integrations', 'Encryption keys', 'Settings', 'Help']);
   });
   it('each section renders its page', async () => {
     const { rerender } = render(<HomeScreen {...homeProps({ section: 'meetings' })} />);
@@ -104,10 +104,15 @@ describe('left panel', () => {
     rerender(<HomeScreen {...homeProps({ section: 'recordings' })} />);
     expect(await screen.findByTestId('rc-local')).toBeTruthy();
   });
-  it('home shows the three quick actions; Schedule opens the date-time form directly', async () => {
+  it('home shows four tiles, Join and the personal room open under them; Schedule opens the date-time form directly', async () => {
     render(<HomeScreen {...homeProps()} />);
     expect(screen.getByTestId('new-meeting')).toBeTruthy();
-    expect(screen.getByTestId('join-form')).toBeTruthy();
+    expect(screen.queryByTestId('join-form')).toBeNull();
+    fireEvent.click(screen.getByTestId('open-join'));
+    expect(document.activeElement).toBe(screen.getByTestId('join-form').querySelector('input'));
+    fireEvent.click(screen.getByTestId('open-room'));
+    expect(await screen.findByTestId('personal-room')).toBeTruthy();
+    expect(screen.queryByTestId('join-form')).toBeNull();
     fireEvent.click(screen.getByTestId('schedule-meeting'));
     const dlg = await screen.findByRole('dialog', { name: 'Schedule a meeting' });
     expect(within(dlg).getByTestId('schedule-when')).toBeTruthy();
@@ -117,6 +122,7 @@ describe('left panel', () => {
 describe('e2e selector compatibility', () => {
   it.each(['en', 'uz', 'ru'] as const)('the new-meeting dialog has the only "Create" button on home (%s)', async (lang) => {
     render(<HomeScreen {...homeProps({ lang })} />);
+    fireEvent.click(screen.getByTestId('open-room'));
     await screen.findByTestId('pr-setup');
     fireEvent.click(screen.getByTestId('new-meeting'));
     await screen.findByTestId('new-meeting-submit');

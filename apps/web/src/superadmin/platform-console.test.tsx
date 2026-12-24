@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
@@ -180,7 +180,7 @@ describe('platform console', () => {
   it("the table has each organisation's attendance today, the total, a search and a filter; the arrow shows the departments", async () => {
     two();
     const totals = await screen.findByTestId('sa-totals');
-    expect(totals.textContent).toContain('Arrived3');
+    expect(within(totals).getByRole('button', { name: 'Arrived 3' })).toBeTruthy();
     const rows = () => screen.queryAllByTestId('sa-org-row').map((r) => r.textContent ?? '');
     expect(rows()[0]).toContain('40%');
     expect(screen.queryByTestId('hr-departments')).toBeNull();
@@ -205,6 +205,18 @@ describe('platform console', () => {
     pickOption('sa-today-org', 'beta');
     await waitFor(() => expect(names()).toHaveLength(1));
     expect(names()[0]).toContain('Gani');
+    // The numbers are of the organisation shown.
+    expect(within(screen.getByTestId('sa-totals')).getByRole('button', { name: 'All 1' })).toBeTruthy();
+  });
+
+  it('a number above the tabs opens its people', async () => {
+    two();
+    const totals = await screen.findByTestId('sa-totals');
+    expect(within(totals).getByTestId('day-all').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(within(totals).getByTestId('day-present'));
+    expect(screen.getByRole('tab', { name: en.saTabToday }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryAllByTestId('hr-person')).toHaveLength(3);
+    expect(within(totals).getByTestId('day-present').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('has every string in all three languages', () => {

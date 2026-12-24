@@ -20,6 +20,8 @@ export const shellUz = {
   shRecordings: 'Yozuvlar',
   shWhiteboards: 'Doskalar',
   shSettings: 'Sozlamalar',
+  shOrgSettings: 'Tashkilot sozlamalari',
+  shSetup: 'Davomatni sozlash',
   shAdmin: 'Boshqaruv',
   shHelp: 'Yordam',
   shMore: 'Yana',

@@ -1,11 +1,10 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { t, type Key, type Lang } from '../i18n';
+import { t, type Lang } from '../i18n';
 import { dateText } from '../profile/display';
 import { hrPath, parseAppRoute } from '../routes';
 import { useShellSlot } from '../shell/AppShell';
 import { navigate, useLocationPath } from '../shell/nav';
-import { Alert, Button, IconActivity, IconCalendar, IconCamera, IconCheckCircle, IconClock, IconLayoutGrid, IconLayoutRing, IconRefresh, IconSend, IconSettings, IconUsers, LoadingState, Select, type IconComponent } from '../ui';
+import { Alert, Button, LoadingState, Select } from '../ui';
 import type { AdminClient } from '../admin/client';
 import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
@@ -13,6 +12,7 @@ import type { HrAccess, HrClient, Notice } from './hrApi';
 import { TeamBalancesView } from './BalancesViews';
 import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrViews';
 import { RecordsView } from './RecordsView';
+import { groupsFor, HR_ITEM as ITEM, type HrGroup as Group, type HrSection } from './sections';
 import { TimesheetView } from './TimesheetView';
 import { RosterSetup } from './ShiftSetup';
 import { MyRoster, RosterView, SwapApprovals, SwapsView } from './RosterViews';
@@ -20,42 +20,6 @@ import { MyRoster, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 // Employees, departments and the attendance settings are the administrator's screens: their own chunk, nobody else downloads it.
 const HrAdmin = lazy(() => import('../admin/HrAdmin').then((m) => ({ default: m.HrAdmin })));
 const SetupGuide = lazy(() => import('./SetupGuide').then((m) => ({ default: m.SetupGuide })));
-
-export type HrSection = 'checkin' | 'history' | 'requests' | 'schedule' | 'today' | 'team' | 'records' | 'timesheet' | 'roster' | 'people' | 'departments' | 'settings' | 'shifts';
-const ITEM: Record<HrSection, { label: Key; icon: IconComponent }> = {
-  checkin: { label: 'hrTabCheckin', icon: IconCamera },
-  history: { label: 'hrTabHistory', icon: IconClock },
-  requests: { label: 'hrTabRequests', icon: IconSend },
-  schedule: { label: 'roTabSchedule', icon: IconCalendar },
-  today: { label: 'hrTabDashboard', icon: IconActivity },
-  team: { label: 'hrTabTeam', icon: IconCheckCircle },
-  records: { label: 'hrTabRecords', icon: IconClock },
-  timesheet: { label: 'hrTabTimesheet', icon: IconLayoutGrid },
-  roster: { label: 'roTabRoster', icon: IconCalendar },
-  people: { label: 'admUsers', icon: IconUsers },
-  departments: { label: 'admDepartments', icon: IconLayoutRing },
-  settings: { label: 'hrTabSettings', icon: IconSettings },
-  shifts: { label: 'roTabSetup', icon: IconRefresh },
-};
-interface Group {
-  label: Key;
-  items: HrSection[];
-}
-
-/**
- * The side panel a person gets in HR: employees check in and see their own days and requests; managers see today, decide on
- * requests and plan shifts; administrators also have the timesheet, the employees and the settings.
- */
-export function groupsFor(a: HrAccess): Group[] {
-  const lead = a.isManager || a.isAdmin;
-  const groups: Group[] = [
-    { label: 'hrGroupMine', items: a.isEmployee ? ['checkin', 'history', 'requests', 'schedule'] : [] },
-    { label: 'hrGroupTeam', items: [...(lead ? (['today', 'team', 'records'] as const) : []), ...(a.isAdmin ? (['timesheet'] as const) : []), ...(lead ? (['roster'] as const) : [])] },
-    { label: 'hrGroupStaff', items: a.isAdmin ? ['people', 'departments'] : [] },
-    { label: 'hrGroupSetup', items: a.isAdmin ? ['settings', 'shifts'] : [] },
-  ];
-  return groups.filter((g) => g.items.length > 0);
-}
 
 /** Roster and swap notices: shown until the person dismisses them. */
 function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
@@ -82,7 +46,7 @@ function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
   );
 }
 
-/** The list of HR sections: in the shell's side panel (wide screens), else above the content. */
+/** The list of HR sections where there is no shell around the page (tests); inside it the side panel has them (shell/SidePanel.tsx). */
 function HrNav({ lang, groups, current, pick }: { lang: Lang; groups: Group[]; current: HrSection; pick: (s: HrSection) => void }) {
   return (
     <nav aria-label={t(lang, 'hrSections')} className="adm-nav">
@@ -183,6 +147,10 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
         );
     }
   };
+  const report = shell.report;
+  useEffect(() => {
+    if (current) report?.(`hr:${current}`);
+  }, [report, current]);
   const nav = current ? <HrNav lang={lang} groups={groups} current={current} pick={(s) => go(s)} /> : null;
   return (
     <main id="hm-main" className="home hm-main hr-page" tabIndex={-1} data-testid="attendance-page">
@@ -195,7 +163,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
         </>
       ) : (
         <>
-          {shell.inShell ? (shell.adminNav ? createPortal(nav, shell.adminNav) : null) : nav}
+          {shell.inShell ? null : nav}
           <div className="adm-picker" data-testid="hr-section-picker">
             <Select label={t(lang, 'hrSections')} value={current} onChange={(e) => go(e.target.value as HrSection)}>
               {groups.map((g) => (

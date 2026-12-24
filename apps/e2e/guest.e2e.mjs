@@ -1,7 +1,7 @@
 // End-to-end: guest mode (join with a code and a name, no account) through the real UI.
 // The admin sets the organization policy, the host picks a mode inside it, a guest waits, is admitted, talks, cannot
 // manage anything, is removed and cannot come back from the same address; with the policy off the guest is refused.
-import { BASE, launchBrowser, newEnglishContext } from './kc.mjs';
+import { BASE, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
 import { listOptions, pickOption } from './pick.mjs';
 
 // A refused join shows the reason under its field (code, name, passcode) or above the buttons (role=alert).
@@ -36,7 +36,7 @@ async function login(username, password, path = '/app') {
 
 async function setGuestPolicy(admin, value) {
   await admin.page.goto(BASE + '/admin');
-  await admin.page.waitForSelector('.adm-nav', { timeout: 20000 });
+  await admin.page.waitForSelector('.adm-content', { timeout: 20000 });
   await admin.page.evaluate(() => { history.pushState({}, '', '/admin/settings/security'); window.dispatchEvent(new PopStateEvent('popstate')); }); // the policies live in Settings > Security
   await admin.page.waitForSelector('[data-testid=guest-policy]', { timeout: 15000 });
   await pickOption(admin.page, '[data-testid=guest-policy]', value);
@@ -63,6 +63,7 @@ try {
   await host.page.getByRole('button', { name: /Create|Yaratish|Создать/ }).click();
   await host.page.waitForSelector(`li:has-text("${title}")`);
   const code = (await host.page.locator(`li:has-text("${title}") .code`).innerText()).replace(/\D/g, '');
+  await openJoin(host.page);
   await host.page.locator('[data-testid=join-form] input[inputmode=numeric]').fill(code);
   await host.page.locator('[data-testid=join-form]').getByRole('button').click();
   await host.page.waitForSelector('.call', { timeout: 20000 });

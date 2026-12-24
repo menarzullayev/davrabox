@@ -7,7 +7,6 @@ import { rememberPasscode, storedPasscode } from './link-passcode';
 import { formatCode } from './logic';
 import { copyJoinLink } from './Timeline';
 import { tx } from './text';
-import { PhoneFold } from './PhoneFold';
 import { PasscodeReveal } from './PasscodeReveal';
 
 export interface PersonalRoomCardProps {
@@ -16,13 +15,15 @@ export interface PersonalRoomCardProps {
   /** The person's name, for the room title shown to the people who join. */
   name: string;
   onJoin: (code: string) => Promise<void>;
+  /** Tells the home tile the room's current number (after it is made or given a new one). */
+  onCode?: (code: string | null) => void;
 }
 
 /**
  * "My personal room" (owner decision 3): a fixed number and link with copy, enter, settings (waiting room, passcode, guests
  * within the organization's policy) and "regenerate link". The server enforces every rule; this card only offers what can be saved.
  */
-export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardProps) {
+export function PersonalRoomCard({ lang, api, name, onJoin, onCode }: PersonalRoomCardProps) {
   const toast = useToast();
   const [view, setView] = useState<PersonalRoomView | null>(null);
   const [failed, setFailed] = useState(false);
@@ -40,6 +41,9 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
     api.personalRoom().then(setView, () => setFailed(true));
   }, [api]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (view) onCode?.(view.room?.code ?? null);
+  }, [view, onCode]);
 
   const setRoom = (room: PersonalRoom) => setView((v) => (v ? { ...v, room } : v));
 
@@ -86,7 +90,6 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
     };
     return (
       <Card as="section" className="hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
-        <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold">
         <h2 className="hm-card__title" id="hm-pr-h">
           {tx(lang, 'prTitle')}
         </h2>
@@ -99,7 +102,6 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
             {tx(lang, 'prSetup')}
           </Button>
         </form>
-        </PhoneFold>
       </Card>
     );
   }
@@ -157,7 +159,6 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
 
   return (
     <Card as="section" className="hm-pr" aria-labelledby="hm-pr-h" data-testid="personal-room">
-      <PhoneFold title={tx(lang, 'prTitle')} testId="pr-fold" extra={<strong className="dx-tabular">{formatCode(room.code)}</strong>}>
       <div className="hm-pr__head">
         <h2 className="hm-card__title" id="hm-pr-h">
           {tx(lang, 'prTitle')}
@@ -194,7 +195,6 @@ export function PersonalRoomCard({ lang, api, name, onJoin }: PersonalRoomCardPr
         </Button>
         <Menu align="end" items={more} trigger={(p) => <IconButton {...p} label={tx(lang, 'prMore')} icon={<IconMore />} data-testid="pr-more" />} />
       </div>
-      </PhoneFold>
 
       <Dialog
         open={askPass}

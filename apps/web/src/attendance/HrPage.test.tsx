@@ -7,7 +7,8 @@ import { labMeetings, LAB_NOW } from '../home/HomeLab';
 import { ToastProvider } from '../ui';
 import type { CheckinClient } from './api';
 import type { HrAccess, HrClient, HrRequest, TodayView } from './hrApi';
-import { HrPage, groupsFor } from './HrPage';
+import { HrPage } from './HrPage';
+import { groupsFor } from './sections';
 import { ApiError } from '../http';
 import { HistoryView } from './HrViews';
 
@@ -95,22 +96,25 @@ describe('the app shell tab', () => {
     </ToastProvider>
   );
   type HomeScreenHr = NonNullable<React.ComponentProps<typeof HomeScreen>['hr']>;
-  it('appears in the left panel only for people with an attendance role, and opens /hr', async () => {
+  it('its sections stand in the one side panel, on every page, only for people with an attendance role', async () => {
     const { rerender } = render(wrapped({ access: none, client: hrClient(), checkin: checkinClient() }));
-    expect(screen.queryByTestId('nav-attendance')).toBeNull();
+    const sections = () => screen.queryAllByTestId(/^hr-nav-/).map((a) => a.getAttribute('href'));
+    expect(sections()).toEqual([]);
     rerender(wrapped({ access: null, client: hrClient(), checkin: checkinClient() }));
-    expect(screen.queryByTestId('nav-attendance')).toBeNull();
+    expect(sections()).toEqual([]);
     rerender(wrapped(undefined));
-    expect(screen.queryByTestId('nav-attendance')).toBeNull();
+    expect(sections()).toEqual([]);
+    expect(screen.getByTestId('tab-settings')).toBeTruthy();
     rerender(wrapped({ access: employee, client: hrClient(), checkin: checkinClient() }));
-    const link = screen.getByTestId('nav-attendance');
-    expect(link.getAttribute('href')).toBe('/hr');
-    expect(link.textContent).toBe('HR and attendance');
+    expect(sections()).toEqual(['/hr/checkin', '/hr/history', '/hr/requests', '/hr/schedule']);
+    // Phones: attendance takes the place of Settings in the tab bar.
+    expect(screen.getByTestId('tab-attendance').getAttribute('href')).toBe('/hr');
+    expect(screen.queryByTestId('tab-settings')).toBeNull();
     rerender(wrapped({ access: employee, client: hrClient(), checkin: checkinClient() }, 'attendance'));
     expect(await screen.findByTestId('attendance-page')).toBeTruthy();
-    // HR brings its own side panel instead of the app's list.
-    expect(screen.queryByTestId('nav-attendance')).toBeNull();
-    expect(screen.getByTestId('admin-back')).toBeTruthy();
+    // The same panel in HR: the meetings are one click away and the open section is marked.
+    expect(screen.getByTestId('nav-meetings')).toBeTruthy();
+    expect(nav('checkin').getAttribute('aria-current')).toBe('page');
     expect(document.title).toBe('HR and attendance - SamMeet');
   });
 });
@@ -279,7 +283,7 @@ describe('team and dashboard', () => {
     expect(hr.requests).toHaveBeenCalledWith('pending');
     fireEvent.click(nav('today'));
     const totals = await screen.findByTestId('hr-totals');
-    expect(within(totals).getByText('Absent').nextSibling?.textContent).toBe('1');
+    expect(within(totals).getByRole('button', { name: 'Absent 1' })).toBeTruthy();
     expect(screen.getByText(/Bobur/)).toBeTruthy();
   });
   it('rejects, and shows a failed decision', async () => {

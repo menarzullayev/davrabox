@@ -39,8 +39,8 @@ const victim = await createUser();
 let exit = 0;
 try {
   const a = await openAdmin('admin.demo', PASSWORD);
-  await a.page.waitForSelector('.adm-nav', { timeout: 20000 });
-  const items = await a.page.locator('.adm-nav button').count();
+  await a.page.waitForSelector('.adm-content', { timeout: 20000 });
+  const items = await a.page.locator('.sh-panel [data-testid^=admin-]').count();
   check('an organization admin sees the five sections (overview, settings, audit, integrations, encryption keys)', items === 5, `sections=${items}`);
 
   await a.page.waitForSelector('.stat', { timeout: 15000 });

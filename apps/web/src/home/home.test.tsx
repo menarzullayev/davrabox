@@ -39,7 +39,11 @@ function props(over: Partial<HomeScreenProps> = {}): HomeScreenProps {
 }
 
 const openTab = (name: RegExp | string) => fireEvent.click(screen.getByRole('tab', { name }));
-const joinForm = () => document.querySelector<HTMLFormElement>('[data-testid=join-form]')!;
+/** The join form, opened from its tile when it is not open yet. */
+const joinForm = () => {
+  if (!screen.queryByTestId('join-form')) fireEvent.click(screen.getByTestId('open-join'));
+  return screen.getByTestId<HTMLFormElement>('join-form');
+};
 const codeInput = () => joinForm().querySelector<HTMLInputElement>('input[inputmode=numeric]')!;
 
 describe('created label on rows without a schedule', () => {
@@ -112,11 +116,10 @@ describe('Plan & Limits panel', () => {
     expect(within(screen.getByTestId('plan-participants')).getByText('10')).toBeTruthy();
     expect(within(screen.getByTestId('plan-minutes')).getByText('30 min')).toBeTruthy();
   });
-  it('sits in the side column next to the meeting list and offers an administrator Upgrade and Contact us (no promo carousel)', () => {
+  it('stands under the meeting list and offers an administrator Upgrade and Contact us (no promo carousel)', () => {
     render(<HomeScreen {...props({ trial: trial(), isAdmin: true })} />);
-    const aside = screen.getByRole('complementary', { name: 'Personal room and activity' });
-    expect(within(aside).getByTestId('plan-panel')).toBeTruthy();
-    expect(aside.contains(screen.getByRole('region', { name: 'Meetings' }))).toBe(false);
+    const list = screen.getByRole('region', { name: 'Upcoming meetings' });
+    expect(list.compareDocumentPosition(screen.getByTestId('plan-panel')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('plan-upgrade').getAttribute('href')).toBe('/#pricing');
     expect(screen.getByTestId('plan-contact').getAttribute('href')).toMatch(/^mailto:/);
   });
@@ -215,7 +218,9 @@ describe('HomeScreen content', () => {
     rerender(<HomeScreen {...props({ isAdmin: true })} />);
     expect(screen.getByTestId('admin-link').getAttribute('href')).toBe('/admin');
     // The label is its own element: the icon rail of mid widths hides it and leaves the icon.
-    expect(screen.getByTestId('admin-link').querySelector('.sh-link__label')?.textContent).toBe('Admin');
+    expect(screen.getByTestId('admin-link').querySelector('.sh-link__label')?.textContent).toBe('Dashboard');
+    // The rare sections of the console stay folded until wanted.
+    expect(screen.getByTestId('admin-link').closest('details')?.open).toBe(false);
   });
 
   it('survives 40% longer text: a very long title stays in its row and keeps its full text for assistive technology', () => {
@@ -573,7 +578,6 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     expect(document.querySelectorAll('.home')).toHaveLength(1);
     // form[data-testid=join-form]: one numeric input, exactly one button; the password input appears only once the
     // server answers that the meeting needs its passcode (no "I have a passcode" checkbox)
-    expect(document.querySelectorAll('[data-testid=join-form]')).toHaveLength(1);
     expect(joinForm().querySelectorAll('input[inputmode=numeric]')).toHaveLength(1);
     expect(joinForm().querySelectorAll('input[type=password]')).toHaveLength(0);
     expect(within(joinForm()).getAllByRole('button')).toHaveLength(1);

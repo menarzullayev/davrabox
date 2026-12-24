@@ -13,6 +13,7 @@ import type { AppSection } from '../shell/nav';
 import type { ThemeChoice } from '../ui';
 import { createCheckinClient } from '../attendance/api';
 import { createHrClient } from '../attendance/hrApi';
+import { usePendingRequests } from '../attendance/usePendingRequests';
 import { homeApiFor } from './homeApi';
 import { HomeScreen } from './HomeScreen';
 import type { NewMeetingData } from './NewMeetingDialog';
@@ -53,9 +54,15 @@ export function HomeContainer(p: {
   const scope = user.profile.sub;
   const homeApi = useMemo(() => homeApiFor(freshToken), []);
   const profileApi = useMemo(() => profileApiFor(freshToken), []);
-  const hr = useMemo(() => ({ client: createHrClient(freshToken), checkin: createCheckinClient(freshToken) }), []);
+  const hr = useMemo(() => {
+    const client = createHrClient(freshToken);
+    // A decided request leaves the number beside "Approvals" at once.
+    const decide: typeof client.decide = (...a) => client.decide(...a).finally(() => void qc.invalidateQueries({ queryKey: ['hr-pending'] }));
+    return { client: { ...client, decide }, checkin: createCheckinClient(freshToken) };
+  }, [qc]);
   // Which HR tab parts the person gets comes from the API (the role in the database), never from the token. When the call fails an administrator still gets the employees and settings.
   const hrQ = useQuery({ queryKey: ['hr-access', scope, p.managed ?? ''], queryFn: () => hr.client.access(), enabled: Boolean(token), ...FRESH.quiet, retry: 2, refetchInterval: (q) => (q.state.status === 'error' ? 30_000 : false) });
+  const pending = usePendingRequests(hr.client, hrQ.data, scope, p.managed);
   const settingsApi = useMemo(() => ({ load: async () => api.mySettings(await freshToken()), save: async (v: Record<string, unknown>) => api.saveMySettings(await freshToken(), v) }), []);
   // The profile's picture and display choices (time zone, formats) apply on every screen.
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -94,6 +101,7 @@ export function HomeContainer(p: {
       profile={user.profile}
       isAdmin={p.isAdmin}
       hr={{ access: hrQ.data ?? (hrQ.isError ? { isEmployee: false, isManager: false, isAdmin: p.isAdmin, managedDepartments: [] } : null), ...hr }}
+      pending={pending}
       meetings={meetings}
       // A list that could not be loaded is shown as such, with Retry, never as "no meetings yet".
       meetingsFailed={meetingsQ.isError && !meetingsQ.data}

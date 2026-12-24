@@ -81,3 +81,9 @@ export async function newEnglishContext(browser, options = {}) {
   });
   return ctx;
 }
+
+/** Opens the join form of the signed-in home screen from its tile (it opens by itself for a join link or a wrong passcode). */
+export async function openJoin(page) {
+  await page.getByTestId('open-join').waitFor({ timeout: 20000 });
+  if ((await page.locator('[data-testid=join-form]').count()) === 0) await page.getByTestId('open-join').click();
+}

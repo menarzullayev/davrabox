@@ -2,7 +2,7 @@
 // again (what the monthly restart or a crash looks like, only longer). Both must come back by themselves, with the microphone
 // as each left it, and see each other again. Needs the throw-away stack: it stops the container davra-e2e-livekit.
 import { execFileSync } from 'node:child_process';
-import { BASE, createUser, launchBrowser, newEnglishContext } from './kc.mjs';
+import { BASE, createUser, launchBrowser, newEnglishContext, openJoin } from './kc.mjs';
 
 const PASSWORD = process.env.DEMO_USER_PASSWORD;
 if (!PASSWORD) throw new Error('DEMO_USER_PASSWORD is required (source scripts/devenv.sh)');
@@ -62,6 +62,7 @@ try {
   await row.waitFor({ timeout: 20000 });
   const code = (await row.locator('.code').innerText()).replace(/\D/g, '');
   const join = async (page) => {
+    await openJoin(page);
     await page.fill('input[inputmode=numeric]', code);
     await page.locator('[data-testid=join-form]').getByRole('button').click();
   };
