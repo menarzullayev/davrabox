@@ -39,6 +39,8 @@
   background: var(--glass-sheen), var(--glass-regular);
   box-shadow: var(--glass-rim), var(--shadow-3);
 }
+/* A menu is read over whatever is under it: nothing may show through its words. */
+:root[data-style='liquid-glass'] .dx-popover { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) 98%, transparent); }
 /* The dialog's glass is on its ::before layer (ui.css): a filter on the box would make it the reference box of the
    position:fixed dropdowns and pickers portaled into it. */
 :root[data-style='liquid-glass'] :is(
@@ -83,6 +85,17 @@
   border-color: color-mix(in srgb, var(--text) 22%, transparent);
   background: var(--surface-1);
   box-shadow: var(--lg-lift);
+}
+/* What the mouse is over: the material above is not in a layer, so ui.css's own hover colours never reached these. */
+@media (hover: hover) {
+  :root[data-style='liquid-glass'] .dx-btn[data-variant='secondary']:hover:not(:disabled, [aria-disabled='true'], [aria-pressed='true'], [data-active], .dv-ctl) {
+    border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-1));
+  }
+  :root[data-style='liquid-glass'] :is(.dx-input, .dx-select__control):hover:where(:not(:disabled, :focus-visible, [aria-invalid='true'])) { box-shadow: inset 0 0 0 var(--border-w) var(--accent); }
+  :root[data-style='liquid-glass'] .dx-switch__input:hover:where(:not(:disabled, :checked)) { box-shadow: inset 0 0 0 var(--border-w) var(--accent); }
+  :root[data-style='liquid-glass'] .dx-switch__input:checked:hover:where(:not(:disabled)) { background: var(--accent-hover); }
+  :root[data-style='liquid-glass'] .dx-check__input:hover:where(:not(:disabled)) { border-color: var(--accent); }
 }
 :root[data-style='liquid-glass'] { --lg-lift: 0 var(--border-w) calc(var(--border-w) * 2) color-mix(in srgb, var(--text) 10%, transparent); }
 /* A toggle that is on (the toolbar's .dv-ctl has its own look in lg-call.css). Same reading as ui.css: accent tint + ring. */

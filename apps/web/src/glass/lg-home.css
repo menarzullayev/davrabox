@@ -11,9 +11,15 @@
     :root[data-style='liquid-glass'] .hm-header {
       animation: lg-bar-in linear both;
       animation-timeline: scroll(root);
-      animation-range: 0 4rem;
+      animation-range: 0 1rem; /* full before the page's title reaches it */
     }
   }
+}
+/* Inside the app the bar hides what scrolls under it: clear glass left the page's title readable through the menu buttons. */
+:root[data-style='liquid-glass'] .hm-page.sh > .hm-header {
+  background: var(--glass-sheen), color-mix(in srgb, var(--bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
 }
 @keyframes lg-bar-in {
   from { background: transparent; box-shadow: none; }

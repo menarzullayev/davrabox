@@ -322,6 +322,8 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
 function ArrivedRing({ c, lang }: { c: Counts; lang: Lang }) {
   // People without a schedule may check in too, so the parts are of whichever is larger.
   const whole = Math.max(c.expected, c.present + c.absent, 1);
+  // Neither in nor missing: their working day has not begun yet.
+  const waiting = c.expected - c.present - c.absent;
   let at = 0;
   const parts = ([['success', c.present - c.late], ['warning', c.late], ['danger', c.absent]] as const).map(([tone, n]) => {
     const p = { tone, start: at, len: (n / whole) * 100 };
@@ -338,6 +340,7 @@ function ArrivedRing({ c, lang }: { c: Counts; lang: Lang }) {
         <strong>{share(c.present, c.expected)}%</strong>
         <span>{t(lang, 'hrArrived')}</span>
         <span className="muted">{fill(t(lang, 'hrArrivedOf'), { n: c.present, m: c.expected })}</span>
+        {waiting > 0 ? <span className="muted">{fill(t(lang, 'hrStillExpected'), { n: waiting })}</span> : null}
       </p>
     </div>
   );

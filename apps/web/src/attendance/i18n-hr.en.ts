@@ -18,6 +18,7 @@ export const hrEn: Record<HrKey, string> = {
   hrGroupSetup: 'Setup',
   hrArrived: 'Checked in',
   hrArrivedOf: '{n} / {m} employees',
+  hrStillExpected: '{n} more still expected',
   hrTabDashboard: 'Today overview',
   hrSections: 'Attendance sections',
   hrDismiss: 'Dismiss',

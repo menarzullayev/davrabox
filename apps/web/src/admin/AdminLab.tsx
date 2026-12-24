@@ -157,7 +157,7 @@ export default function AdminLab() {
       <ToastProvider dismissLabel={t(lang, 'uiDismiss')} regionLabel={t(lang, 'hToasts')}>
         {q.get('shell') === '1' ? (
           // ?shell=1: the console as the signed-in app shows it, inside the shell's side panel.
-          <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current="admin" isAdmin who={NAMES[0]!} whoId="u0" onSignOut={() => undefined} onNew={() => undefined}>
+          <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current="admin" isAdmin who={NAMES[0]!} whoId="u0" whoEmail="alisher@example.test" onSignOut={() => undefined} onNew={() => undefined}>
             <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} settingsApi={fakeSettings} />
           </AppShell>
         ) : (

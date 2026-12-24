@@ -201,6 +201,8 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   // Asked of every signed-in account; the API answers {owner:false} for all but PLATFORM_OWNER_SUBS (the console itself is guarded there).
   const platformQ = useQuery({ queryKey: ['platform', 'me'], queryFn: async () => api.platformMe(await freshToken()), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const platformOwner = platformQ.data?.owner === true;
+  // The header's picture on the admin console and the platform (the home screens load the profile themselves).
+  const photoQ = useQuery({ queryKey: ['photo', scope], queryFn: async () => api.profile(await freshToken()), enabled: Boolean(token) && (route.kind === 'admin' || route.kind === 'platform'), ...FRESH.quiet, retry: false });
   useEffect(() => onPlatformOwner(platformOwner), [platformOwner, onPlatformOwner]);
   const settingsQ = useQuery({ queryKey: keys.settings(scope), queryFn: () => api.settings(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const guestMax: GuestMode = settingsQ.data?.guestPolicy ?? 'off';
@@ -498,6 +500,8 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           hr={isAdmin}
           who={displayName(user.profile)}
           whoId={user.profile.sub}
+          whoAvatar={photoQ.data?.avatarUrl ?? undefined}
+          whoEmail={user.profile.email}
           onSignOut={() => void manager.signoutRedirect()}
           onNew={() => navigate('/#new')}
         >
@@ -529,6 +533,8 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           hr={isAdmin}
           who={displayName(user.profile)}
           whoId={user.profile.sub}
+          whoAvatar={photoQ.data?.avatarUrl ?? undefined}
+          whoEmail={user.profile.email}
           onSignOut={() => void manager.signoutRedirect()}
           onNew={() => navigate('/#new')}
         >

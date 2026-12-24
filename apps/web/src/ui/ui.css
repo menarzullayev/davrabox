@@ -78,7 +78,7 @@
 
   /* border-strong, not border: the control edge must reach 3:1 against its card (WCAG 1.4.11); device test 2026-12-02 measured 1.07:1 with --border in the light theme. */
   .dx-btn[data-variant='secondary'] { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
-  .dx-btn[data-variant='secondary']:is(:hover, [data-demo='hover']):not([aria-disabled='true']):not(:disabled) { border-color: var(--accent); }
+  .dx-btn[data-variant='secondary']:is(:hover, [data-demo='hover']):not([aria-disabled='true']):not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-3)); }
   .dx-btn[data-variant='secondary']:is(:active, [data-demo='active']):not([aria-disabled='true']):not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
 
   /* Ghost hover/press tint the text colour, not a surface: surface-3 on surface-1 measured 1.2:1 and was barely visible. */
@@ -501,8 +501,11 @@
     text-align: start;
     cursor: pointer;
   }
+  .dx-menu__item > svg { flex: none; color: var(--text-muted); }
   .dx-menu__item:hover:not([aria-disabled='true']),
-  .dx-menu__item:focus-visible { background: var(--surface-3); outline-offset: -2px; }
+  .dx-menu__item:focus-visible { background: color-mix(in srgb, var(--text) 10%, transparent); outline-offset: -2px; }
+  .dx-menu__item:is(:hover, :focus-visible):not([aria-disabled='true']) > svg { color: var(--accent); }
+  .dx-menu__head { margin-block-end: var(--space-1); padding: var(--space-2) var(--space-3) var(--space-3); border-bottom: var(--border-w) solid var(--border); }
   .dx-menu__item[data-tone='danger'] { color: var(--danger); }
   .dx-menu__item[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
   .dx-menu__sep { height: 1px; margin: var(--space-1) calc(var(--space-1) * -1); background: var(--border); border: 0; }
@@ -535,6 +538,7 @@
     transition: transform var(--dur-2) var(--ease-out);
   }
   .dx-tab:hover { color: var(--text); }
+  .dx-tab:hover:not([aria-selected='true']) { background: color-mix(in srgb, var(--text) 8%, transparent); }
   .dx-tab[aria-selected='true'] { color: var(--text); }
   .dx-tab[aria-selected='true']::after { transform: scaleX(1); }
   .dx-tab:focus-visible { outline-offset: -2px; border-radius: var(--radius-sm); }
@@ -749,6 +753,7 @@
   .dx-seg[data-variant='pill'] .dx-seg__btn { min-width: var(--control-h); min-height: calc(var(--control-h) - var(--space-1)); padding: 0 var(--space-3); border-radius: var(--radius-pill); }
   @media (pointer: coarse) { .dx-seg[data-variant='pill'] .dx-seg__btn { min-width: var(--target-coarse); min-height: var(--target-coarse); } }
   .dx-seg__btn:hover { color: var(--text); }
+  .dx-seg__btn:hover:not([aria-checked='true'], [aria-pressed='true']) { background: color-mix(in srgb, var(--text) 8%, transparent); }
   .dx-seg__btn[aria-checked='true'], .dx-seg__btn[aria-pressed='true'] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
   /* How many a filter or tab holds: a quiet number after its name. */
   .dx-seg__n { min-width: 1.375rem; padding: 0 0.3125rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text-muted); font-size: var(--text-xs); line-height: 1.375rem; font-variant-numeric: tabular-nums; text-align: center; }

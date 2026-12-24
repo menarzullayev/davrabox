@@ -18,6 +18,7 @@ export const hrRu: Record<HrKey, string> = {
   hrGroupSetup: 'Настройка',
   hrArrived: 'Отметились',
   hrArrivedOf: '{n} / {m} сотрудников',
+  hrStillExpected: 'Ещё ожидаются: {n}',
   hrTabDashboard: 'Сегодня',
   hrSections: 'Разделы посещаемости',
   hrDismiss: 'Закрыть',

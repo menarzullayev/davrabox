@@ -263,7 +263,7 @@ export default function AttendanceLab() {
           <KioskPage client={kiosk} />
         ) : (
           // The signed-in screens inside the shell, as the app shows them.
-          <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current={view === 'platform' ? 'platform' : view === 'gate' ? 'home' : 'attendance'} isAdmin who={NAMES[0]!} whoId="u0" onSignOut={() => undefined} onNew={() => undefined}>
+          <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current={view === 'platform' ? 'platform' : view === 'gate' ? 'home' : 'attendance'} isAdmin who={NAMES[0]!} whoId="u0" whoEmail="alisher@example.test" onSignOut={() => undefined} onNew={() => undefined}>
             {view === 'platform' ? (
               <PlatformConsole lang={lang} getToken={async () => 'lab'} />
             ) : view === 'gate' ? (

@@ -27,6 +27,8 @@ export interface ProfilePageProps {
   api: ProfileApi;
   /** The identity provider's session id of this sign-in (to mark "this device" and to link accounts). */
   sid?: string;
+  /** The account's id: the picture's colour is the same here and in the header. */
+  userId?: string;
   onSignedOutEverywhere: () => void;
   /** Lets tests replace the redirects to the identity provider. */
   kcAction?: (action: KcAction, returnTo: string) => void;
@@ -73,6 +75,7 @@ export function ProfilePage(props: ProfilePageProps) {
               lang={lang}
               api={api}
               profile={profile}
+              userId={props.userId}
               onChange={(avatarUrl) => {
                 setProfile({ ...profile, avatarUrl });
                 props.onAvatarChange?.(avatarUrl);
@@ -97,7 +100,7 @@ export function ProfilePage(props: ProfilePageProps) {
   );
 }
 
-function PhotoCard({ lang, api, profile, onChange }: { lang: Lang; api: ProfileApi; profile: Profile; onChange: (url: string | null) => void }) {
+function PhotoCard({ lang, api, profile, userId, onChange }: { lang: Lang; api: ProfileApi; profile: Profile; userId?: string; onChange: (url: string | null) => void }) {
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,20 +134,14 @@ function PhotoCard({ lang, api, profile, onChange }: { lang: Lang; api: ProfileA
         {tx(lang, 'pfPhoto')}
       </h2>
       <span className="pf-avatar" data-testid="pf-avatar" data-has-photo={profile.avatarUrl ? '' : undefined}>
-        <Avatar name={profile.name || profile.email} size={72} src={profile.avatarUrl ?? undefined} decorative />
+        <Avatar name={profile.name || profile.email} id={userId} size={72} src={profile.avatarUrl ?? undefined} decorative />
       </span>
       <div className="pf-head__body">
         <p className="pf-head__name">{profile.name}</p>
         <p className="pf-head__email">{profile.email}</p>
-        <p className="pg-item__meta">{tx(lang, 'pfManagedName')}</p>
-        {/* Who sees what (owner decision 5): a quiet line in the card it is about, not a banner over the whole page. */}
-        <p className="pg-item__meta pf-visibility" data-testid="pf-visibility">
-          <span>{tx(lang, 'pfVisibility')}</span>{' '}
-          <a href="/privacy#legal-profile" target="_blank" rel="noopener">
-            {tx(lang, 'pfPrivacyLink')}
-          </a>
-        </p>
-        <div className="pg-actions">
+        {profile.jobTitle || profile.department ? <p className="pf-head__job">{[profile.jobTitle, profile.department].filter(Boolean).join(' · ')}</p> : null}
+      </div>
+        <div className="pg-actions pf-head__actions">
           <Button variant="secondary" size="sm" icon={<IconUser size={16} />} data-testid="pf-photo-change" onClick={() => void pickImage().then((f) => f && setFile(f))}>
             {tx(lang, 'pfPhotoChange')}
           </Button>
@@ -154,7 +151,13 @@ function PhotoCard({ lang, api, profile, onChange }: { lang: Lang; api: ProfileA
             </Button>
           ) : null}
         </div>
-      </div>
+      {/* Who sees what (owner decision 5): a quiet line in the card it is about, not a banner over the whole page. */}
+      <p className="pf-visibility" data-testid="pf-visibility">
+        <span>{`${tx(lang, 'pfManagedName')} ${tx(lang, 'pfVisibility')}`}</span>{' '}
+        <a href="/privacy#legal-profile" target="_blank" rel="noopener">
+          {tx(lang, 'pfPrivacyLink')}
+        </a>
+      </p>
       <AvatarEditor lang={lang} file={file} onClose={() => setFile(null)} onSave={save} />
     </Card>
   );
@@ -292,7 +295,7 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
       {view ? (
         <>
           <p className="pg-item__meta">{tx(lang, 'pfIdpNote')}</p>
-          <ul className="pg-list">
+          <ul className="pg-list pf-ways">
             <li className="pg-item" data-testid="pf-password">
               <div className="pg-item__main">
                 <p className="pg-item__title">
@@ -383,7 +386,7 @@ function SecurityCard({ lang, api, sid, onSignedOutEverywhere, kcAction, link }:
             })}
           </ul>
           <div className="pg-actions">
-            <Button variant="danger" size="sm" icon={<IconLogout size={16} />} data-testid="pf-session-end-all" onClick={() => setConfirmAll(true)}>
+            <Button variant="danger-ghost" size="sm" icon={<IconLogout size={16} />} data-testid="pf-session-end-all" onClick={() => setConfirmAll(true)}>
               {tx(lang, 'pfSessionEndAll')}
             </Button>
           </div>

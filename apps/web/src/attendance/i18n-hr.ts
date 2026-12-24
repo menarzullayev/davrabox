@@ -16,6 +16,7 @@ export const hrUz = {
   hrGroupSetup: 'Sozlash',
   hrArrived: 'Davomatdan o‘tganlar',
   hrArrivedOf: '{n} / {m} xodim',
+  hrStillExpected: 'Yana {n} xodim kutilmoqda',
   hrTabDashboard: 'Bugungi holat',
   hrSections: 'Davomat bo‘limlari',
   hrDismiss: 'Yopish',

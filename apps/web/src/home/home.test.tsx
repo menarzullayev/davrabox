@@ -607,6 +607,15 @@ describe.each(['uz', 'ru', 'en'] as Lang[])('e2e selector compatibility (%s)', (
     expect(screen.getAllByRole('menuitem', { name: /Sign out|Chiqish|Выйти/ })).toHaveLength(1);
   });
 
+  it('the account menu says who is signed in (name and email), and arrows still reach only its items', () => {
+    render(<HomeScreen {...props({ lang: 'en', profile: { name: 'Alisher Narzullayev', email: 'alisher@example.test' } })} />);
+    fireEvent.click(screen.getByTestId('account-menu'));
+    const menu = screen.getByRole('menu');
+    expect(menu.textContent).toContain('Alisher Narzullayev');
+    expect(menu.textContent).toContain('alisher@example.test');
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+  });
+
   it('sign out is immediate: no extra "are you sure" step (signing in again is cheap)', async () => {
     const onSignOut = vi.fn();
     render(<HomeScreen {...props({ lang: 'en', onSignOut })} />);
