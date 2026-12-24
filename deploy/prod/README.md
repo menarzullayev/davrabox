@@ -46,8 +46,9 @@ CPUWeight=50
 UNIT
 sudo systemctl daemon-reload && sudo systemctl start davrabox.slice
 ```
-- Start: `docker compose --env-file .env -f docker-compose.yml -f docker-compose.shared-host.yml up -d`. LiveKit restarts until Caddy has the `TURN_HOST` certificate (first start, about a minute).
-- LiveKit reads the TURN certificate only at start, and Caddy renews it 30 days before expiry: restart LiveKit once a month (a systemd timer at a quiet hour; running meetings end).
+- `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.shared-host.yml`. With it every `docker compose --env-file .env ...` command of this page and of the runbooks uses both files; **without it they start LiveKit and Caddy with the wrong ports**.
+- Start: `docker compose --env-file .env up -d`. LiveKit restarts until Caddy has the `TURN_HOST` certificate (first start, about a minute).
+- LiveKit reads the TURN certificate only at start, and Caddy renews it 30 days before expiry: `monitoring/install.sh` installs a systemd timer that restarts LiveKit once a month at a quiet hour (running meetings end). The watchdog warns when the certificate that TURN serves is about to expire.
 
 ## Upgrade: Keycloak gets its own database role (`davra_keycloak`)
 Keycloak no longer connects as `davra_admin`. Its role owns only the `keycloak` database. On an existing host, once:
@@ -68,6 +69,10 @@ docker compose --env-file .env pull api web
 docker compose --env-file .env up -d      # re-runs migrate, then recreates api/web
 ```
 Migrations only move forward. To roll back the code, set the previous tag; a migration that already ran is NOT undone (there are no down migrations).
+
+One command does all of it: `sudo bash deploy/prod/deploy.sh sha-<7 characters>` (images, no meeting running, backup, code,
+migrations, api/web/face, health, public pages). When the release does not become healthy and brought no migration, it puts
+the previous one back by itself. Files mounted into Caddy, Keycloak and LiveKit still need those services restarted by hand.
 
 ## Delete an organization (or reset test data)
 

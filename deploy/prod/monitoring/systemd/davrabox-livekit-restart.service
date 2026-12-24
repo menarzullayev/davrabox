@@ -1,0 +1,8 @@
+# LiveKit reads the TURN certificate only when it starts; Caddy renews the file 30 days before it ends.
+[Unit]
+Description=Restart LiveKit so that it picks up the renewed TURN certificate
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker restart davrabox-livekit-1

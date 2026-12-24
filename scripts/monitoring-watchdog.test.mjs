@@ -75,6 +75,15 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 // Git Bash on Windows starts processes slowly: generous timeout.
 describe.skipIf(isWin)('host watchdog', { timeout: 60_000 }, () => {
+  it('keeps an open container alert while Docker does not answer', () => {
+    setDocker([up('api'), up('face', 'Up 3 hours (unhealthy)'), up('postgres')]);
+    expect(run()).toContain('face');
+    writeFileSync(join(dir, 'docker-down'), '');
+    const out = run({ NOW: String(T0 + 60) });
+    expect(out).toContain('Docker javob bermayapti');
+    expect(out).not.toContain('Tiklandi');
+  });
+
   it('is silent when everything is fine', () => {
     expect(run()).toBe('');
   });

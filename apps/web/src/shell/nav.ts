@@ -33,12 +33,27 @@ export function sectionFromPath(pathname: string): AppSection {
 
 const EVENT = 'davra:navigate';
 
+/** Something unsaved is open: asked before an in-app link leaves it. Returns true when it takes over (and calls `go` itself later). */
+let leaveGuard: ((go: () => void) => boolean) | null = null;
+export function guardLeaving(ask: (go: () => void) => boolean): () => void {
+  leaveGuard = ask;
+  return () => {
+    if (leaveGuard === ask) leaveGuard = null;
+  };
+}
+
 /** Goes to an in-app address without a page load (keeps the query string out: links never carry state). */
 export function navigate(path: string, opts: { replace?: boolean } = {}): void {
   if (typeof window === 'undefined') return;
   const target = path.startsWith('/') ? path : `/${path}`; // may carry a hash ("/#new")
   if (`${location.pathname}${location.hash}` === target && !opts.replace) return;
-  if (opts.replace) history.replaceState({}, '', target);
+  const go = () => move(target, opts.replace);
+  if (!opts.replace && leaveGuard?.(go)) return;
+  go();
+}
+
+function move(target: string, replace?: boolean): void {
+  if (replace) history.replaceState({}, '', target);
   else history.pushState({}, '', target);
   window.dispatchEvent(new Event(EVENT));
   window.scrollTo?.({ top: 0 });

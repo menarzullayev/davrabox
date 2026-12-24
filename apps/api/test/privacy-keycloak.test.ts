@@ -52,6 +52,12 @@ describe('KeycloakAdmin.eraseUser', () => {
     expect(calls.some((c) => c.method === 'DELETE' || c.path.endsWith('/logout'))).toBe(false);
   });
 
+  it('deletes an account with a slug left from another organization once the caller knows nobody else has it', async () => {
+    const calls = script({ status: 200, body: { id: SUB, attributes: { org_slug: ['other'] } } });
+    await kc().eraseUser(SUB, 'acme', true);
+    expect(calls.at(-1)).toEqual({ method: 'DELETE', path: `/users/${SUB}` });
+  });
+
   it('does not touch the provider for a subject that is not a provider id', async () => {
     const calls = script({ status: 200 });
     await expect(kc().eraseUser('placeholder-sub', 'acme')).resolves.toBeUndefined();
@@ -61,5 +67,37 @@ describe('KeycloakAdmin.eraseUser', () => {
   it('a provider failure while deleting is reported (so the erasure stays retryable)', async () => {
     script({ status: 200, body: { id: SUB, attributes: { org_slug: ['acme'] } } }, { delete: 500 });
     await expect(kc().eraseUser(SUB, 'acme')).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+describe('KeycloakAdmin.requireTotpSetup', () => {
+  const account = { id: SUB, email: 'a@acme.uz', requiredActions: ['VERIFY_EMAIL'], attributes: { org_slug: ['acme'] } };
+  function provider(credentials: Array<{ type: string }>, user: object = account) {
+    const puts: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+        if (url.endsWith('/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 60 }), { status: 200 });
+        if (init?.method === 'PUT') {
+          puts.push(JSON.parse(init.body!));
+          return new Response(null, { status: 204 });
+        }
+        return new Response(JSON.stringify(url.endsWith('/credentials') ? credentials : user), { status: 200 });
+      }),
+    );
+    return puts;
+  }
+
+  it('asks an existing account for it and keeps the rest of the account', async () => {
+    const puts = provider([{ type: 'password' }]);
+    expect(await kc().requireTotpSetup(SUB, 'acme')).toBe(true);
+    expect(puts).toEqual([{ ...account, requiredActions: ['VERIFY_EMAIL', 'CONFIGURE_TOTP'] }]);
+  });
+
+  it('leaves alone an account that has it, or that belongs to another organization', async () => {
+    const puts = provider([{ type: 'password' }, { type: 'otp' }]);
+    expect(await kc().requireTotpSetup(SUB, 'acme')).toBe(false);
+    expect(await kc().requireTotpSetup(SUB, 'other')).toBe(false);
+    expect(puts).toEqual([]);
   });
 });

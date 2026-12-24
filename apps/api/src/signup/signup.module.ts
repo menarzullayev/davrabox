@@ -80,7 +80,8 @@ export class SignupModule implements OnApplicationBootstrap, OnApplicationShutdo
 
   onApplicationBootstrap(): void {
     if (process.env['SIGNUP_BACKGROUND_JOBS'] === '0') return;
-    this.retention.start();
+    // Trials are no longer offered (owner decision 2026-12-22): nothing deletes an organisation by itself.
+    if (process.env['TRIAL_RETENTION'] === '1') this.retention.start();
     this.sweeper.start();
   }
 

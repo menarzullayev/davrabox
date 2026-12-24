@@ -71,6 +71,7 @@ services:
     image: clamav/clamav-debian:1.4.7
 
   web: *slice
+  face: *slice
   migrate: *slice
   keycloak: *slice
   postgres: *slice

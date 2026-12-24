@@ -1,6 +1,7 @@
 import { LoadingState, Button, ButtonLink, IconButton, IconEdit, IconPlus, IconSettings, IconShieldCheck, IconUsers, TextField } from '../ui';
 import { OPEN_INVITE } from './helpers';
 import { onLinkClick } from '../shell/nav';
+import { adminPath, canonicalPath } from '../routes';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import type { Overview as OverviewData } from './client';
@@ -10,10 +11,12 @@ import { Alert } from '../ui';
 /** Seats at or above this share of the limit are flagged. */
 const SEATS_WARN = 0.9;
 
-/** Links of the overview go to the section by its hash; AdminApp follows hash changes. */
+/** Links of the overview: a section of the console ("settings/security") or a page of HR ("users"), each at its own address. */
 function Go({ to, children }: { to: string; children: React.ReactNode }) {
+  const [section = '', tab = ''] = to.split('/');
+  const path = canonicalPath(adminPath(section, tab));
   return (
-    <a href={`#${to}`} className="ov-link" data-testid={`ov-go-${to}`}>
+    <a href={path} onClick={(e) => onLinkClick(e, path)} className="ov-link" data-testid={`ov-go-${to}`}>
       {children}
     </a>
   );

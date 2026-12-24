@@ -111,7 +111,7 @@ jobs:
         shell: bash
         working-directory: apps/desktop
         run: |
-          pnpm dlx @electron/fuses read --app "${{ steps.app.outputs.app }}" | tee fuses.txt
+          pnpm exec electron-fuses read --app "${{ steps.app.outputs.app }}" | tee fuses.txt
           grep -q "RunAsNode is Disabled" fuses.txt
           grep -q "EnableNodeCliInspectArguments is Disabled" fuses.txt
           grep -q "OnlyLoadAppFromAsar is Enabled" fuses.txt

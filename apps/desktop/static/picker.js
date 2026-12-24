@@ -37,6 +37,11 @@
         render();
       });
       b.addEventListener('dblclick', () => bridge.choose(s.id));
+      b.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        bridge.choose(s.id);
+      });
       grid.append(b);
     }
     $('share').disabled = chosen === null;
@@ -57,7 +62,7 @@
   $('share').addEventListener('click', () => chosen && bridge.choose(chosen));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') bridge.choose(null);
-    if (e.key === 'Enter' && chosen) bridge.choose(chosen);
+    // Enter belongs to the focused control: on "Cancel" it must never share the screen.
   });
 
   bridge.init().then((d) => {

@@ -103,6 +103,8 @@ export interface IdentityAdmin {
   /** Applies role and/or enabled flag. Returns false when the user does not exist in the provider (nothing to sync). */
   updateUser(sub: string, orgSlug: string, patch: { role?: OrgRole; enabled?: boolean }): Promise<boolean>;
   deleteUser(sub: string): Promise<void>;
+  /** Asks an existing account to set up two-step sign-in at its next sign-in. False: it has it already, or is not this organization's. */
+  requireTotpSetup?(sub: string, orgSlug: string): Promise<boolean>;
 }
 
 /** An employee an organization admin creates with a plain login and a password they choose (owner decision 2026-12-22). */
@@ -336,6 +338,19 @@ export class KeycloakAdmin implements IdentityAdmin, EmployeeIdentity, SignupIde
     return user.attributes?.['org_slug']?.[0] === orgSlug ? user : null;
   }
 
+  async requireTotpSetup(sub: string, orgSlug: string): Promise<boolean> {
+    const u = await this.ownUser(sub, orgSlug);
+    if (!u) return false;
+    const actions = Array.isArray(u['requiredActions']) ? (u['requiredActions'] as string[]) : [];
+    if (actions.includes('CONFIGURE_TOTP')) return false;
+    const creds = await this.call('GET', `/users/${sub}/credentials`);
+    if (!creds.ok) throw new IdentityAdminError(502, 'identity provider could not read the credentials');
+    if (((await creds.json()) as Array<{ type?: string }>).some((c) => c.type === 'otp')) return false;
+    const put = await this.call('PUT', `/users/${sub}`, { ...u, requiredActions: [...actions, 'CONFIGURE_TOTP'] });
+    if (!put.ok) throw await refusal(put, 'identity provider refused the update');
+    return true;
+  }
+
   async readEmployee(sub: string, orgSlug: string): Promise<EmployeeProfile | null> {
     const u = await this.ownUser(sub, orgSlug);
     if (!u) return null;
@@ -438,13 +453,14 @@ export class KeycloakAdmin implements IdentityAdmin, EmployeeIdentity, SignupIde
    * is success). Refuses an account that carries another organization's slug. A subject that is not a provider id has no
    * provider account (a placeholder subject in tests) and is skipped.
    */
-  async eraseUser(sub: string, orgSlug: string): Promise<void> {
+  /** `sole`: the caller made sure that nobody else has this account, so a slug left from an organisation they are no longer in does not stop it. */
+  async eraseUser(sub: string, orgSlug: string, sole = false): Promise<void> {
     if (!/^[0-9a-f-]{36}$/i.test(sub)) return;
     const get = await this.call('GET', `/users/${sub}`);
     if (get.status === 404) return;
     if (!get.ok) throw new IdentityAdminError(502, 'identity provider could not read the user');
     const user = (await get.json()) as KcUser;
-    if (user.attributes?.['org_slug']?.[0] !== orgSlug) throw new IdentityAdminError(502, 'identity provider account belongs to another organization');
+    if (!sole && user.attributes?.['org_slug']?.[0] !== orgSlug) throw new IdentityAdminError(502, 'identity provider account belongs to another organization');
     const out = await this.call('POST', `/users/${sub}/logout`);
     if (!out.ok && out.status !== 404) throw new IdentityAdminError(502, 'identity provider could not end the sessions');
     await this.deleteUser(sub);

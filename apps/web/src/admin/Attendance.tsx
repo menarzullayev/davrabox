@@ -7,7 +7,7 @@ import { SaveBar } from '../settings/SaveBar';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
-import { everyUser } from './helpers';
+import { everyUser, personName } from './helpers';
 import { attendanceToday } from './employee-helpers';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin, useAskDelete } from './ui';
 import { dateText, weekdayShort } from '../ui/dates';
@@ -109,7 +109,7 @@ function Employees() {
         <Select label={t(lang, 'attPickMember')} search={t(lang, 'admSearch')} value={member} onChange={(e) => setMember(e.target.value)}>
           <option value={NONE}>{t(lang, 'attPickMember')}</option>
           {d?.users.filter((u) => !taken.has(u.id) && !u.disabled).map((u) => (
-            <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
+            <option key={u.id} value={u.id}>{personName(u)}</option>
           ))}
         </Select>
         <Button variant="primary" disabled={!member || busy} data-testid="att-add-member" onClick={() => void run(async () => { const e = await a.addMember(member); setMember(NONE); setNotice(tf(lang, 'attAdded', { name: e.displayName })); })}>{t(lang, 'attAddMember')}</Button></>}>
@@ -561,7 +561,7 @@ function Managers() {
                           <Select aria-label={`${t(lang, 'attPickManager')}: ${dep.name}`} search={t(lang, 'admSearch')} value={chosen} onChange={(e) => setPick({ ...pick, [dep.id]: e.target.value })}>
                             <option value={NONE}>{t(lang, 'attChoose')}</option>
                             {d.users.filter((u) => !u.disabled && !mine.some((m) => m.userId === u.id)).map((u) => (
-                              <option key={u.id} value={u.id}>{u.displayName || u.email}</option>
+                              <option key={u.id} value={u.id}>{personName(u)}</option>
                             ))}
                           </Select>
                           <Button size="sm" variant="secondary" disabled={!chosen} data-testid="att-manager-add" onClick={() => void act(async () => { await a.addManager(dep.id, chosen); setPick({ ...pick, [dep.id]: NONE }); })}>{t(lang, 'attAdd')}</Button>

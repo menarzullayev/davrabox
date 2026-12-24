@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import type { Profile, SecurityView } from '../api';
 import { ApiError } from '../api';
 import type { ProviderStatus } from '../calendar/calendarApi';
+import { AppConnectNote } from '../calendar/AppConnectNote';
+import { isInstalledApp } from '../platform/capacitor';
 import type { CalProvider } from '../calendar/logic';
 import { t, type Lang } from '../i18n';
 import { Card, Alert, Avatar, Badge, Button, Combobox, Dialog, IconCalendar, IconKey, IconLink, IconLock, IconLogout, IconMonitor, IconSmartphone, IconTrash, IconUser, Select, Skeleton, TextField, useToast } from '../ui';
@@ -459,6 +461,7 @@ function SecurityCard({ lang, api, onSignedOutEverywhere, kcAction, link }: Prof
 
 function CalendarCard({ lang, api, navigateAway }: { lang: Lang; api: ProfileApi; navigateAway: (url: string) => void }) {
   const toast = useToast();
+  const inApp = isInstalledApp();
   const [list, setList] = useState<ProviderStatus[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const load = useCallback(() => {
@@ -492,6 +495,7 @@ function CalendarCard({ lang, api, navigateAway }: { lang: Lang; api: ProfileApi
         {tx(lang, 'pfCalendar')}
       </h2>
       <p className="hm-card__lead">{tx(lang, 'pfCalendarLead')}</p>
+      {inApp && list?.some((c) => c.configured && !c.connected) ? <AppConnectNote lang={lang} onReturn={load} /> : null}
       {!list ? (
         <Skeleton height="3rem" />
       ) : (
@@ -511,7 +515,7 @@ function CalendarCard({ lang, api, navigateAway }: { lang: Lang; api: ProfileApi
                   <Button variant="ghost" size="sm" loading={busy === c.provider} onClick={() => void disconnect(c.provider)} data-testid={`pf-cal-disconnect-${c.provider}`}>
                     {tx(lang, 'pfCalDisconnect')}
                   </Button>
-                ) : (
+                ) : inApp ? null : (
                   <Button variant="secondary" size="sm" loading={busy === c.provider} disabled={!c.configured} onClick={() => void connect(c.provider)} data-testid={`pf-cal-connect-${c.provider}`}>
                     {tx(lang, 'pfCalConnect')}
                   </Button>

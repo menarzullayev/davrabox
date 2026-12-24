@@ -46,6 +46,7 @@ export interface ShellText {
   tray: { open: string; quit: string; tooltip: string };
   offline: { title: string; body: string; retry: string; waiting: string };
   save: { title: string };
+  leave: { title: string; body: string; stay: string; leave: string };
 }
 
 const uz: ShellText = {
@@ -99,6 +100,7 @@ const uz: ShellText = {
     waiting: 'Ulanish kutilmoqda…',
   },
   save: { title: 'Faylni saqlash' },
+  leave: { title: 'Sahifadan chiqasizmi?', body: 'Yozib olish yoki saqlanmagan o‘zgarish bor. Chiqsangiz, yozuv shu joyida to‘xtaydi, saqlanmagan o‘zgarish esa yo‘qoladi.', stay: 'Qolish', leave: 'Chiqish' },
 };
 
 const ru: ShellText = {
@@ -152,6 +154,7 @@ const ru: ShellText = {
     waiting: 'Ждём подключения…',
   },
   save: { title: 'Сохранить файл' },
+  leave: { title: 'Уйти со страницы?', body: 'Идёт запись или есть несохранённые изменения. Если уйти, запись остановится, а несохранённые изменения пропадут.', stay: 'Остаться', leave: 'Уйти' },
 };
 
 const en: ShellText = {
@@ -205,6 +208,7 @@ const en: ShellText = {
     waiting: 'Waiting for the connection…',
   },
   save: { title: 'Save file' },
+  leave: { title: 'Leave this page?', body: 'A recording is running or there are unsaved changes. If you leave, the recording stops and the unsaved changes are lost.', stay: 'Stay', leave: 'Leave' },
 };
 
 const TEXT: Readonly<Record<Lang, ShellText>> = { uz, ru, en };

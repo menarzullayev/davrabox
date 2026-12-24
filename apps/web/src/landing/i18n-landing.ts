@@ -17,7 +17,7 @@ export const landingUz = {
 
   lnHeroKicker: 'Tashkilotlar uchun elektron tizim',
   lnHeroTitle: 'Video uchrashuvlar va xodimlar davomati tizimi',
-  lnHeroText: 'SamMeet tashkilot ichidagi uchrashuvlarni o‘tkazish va xodimlar davomatini hisobga olishni bitta tizimda birlashtiradi. Hammasi brauzerda ishlaydi, o‘zbek, rus va ingliz tillarida.',
+  lnHeroText: 'SamMeet tashkilot ichidagi uchrashuvlarni o‘tkazish va xodimlar davomatini hisobga olishni bitta tizimda birlashtiradi. Uchrashuvlar brauzerda ishlaydi, davomat esa Android ilovada yoki ofis kioskida belgilanadi. Interfeys o‘zbek, rus va ingliz tillarida.',
   lnHeroNote: 'Shaxsiy hisob bepul: uchrashuv oching va havolani yuboring. Tashkilot hisobini va xodimlar davomatini platforma administratori ulaydi.',
   lnHeroShotAlt: 'SamMeet uchrashuv oynasi: ishtirokchilar bitta davra bo‘ylab joylashgan',
   lnJoinLabel: 'Uchrashuv kodi bormi?',

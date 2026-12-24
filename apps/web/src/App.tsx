@@ -593,6 +593,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           getToken={freshToken}
           lang={lang}
           guestMax={guestMax}
+          account={scope}
           onLeave={(info) => {
             if (flow.rejoin(info?.notice)) return;
             setJoined(null);

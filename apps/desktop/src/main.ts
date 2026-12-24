@@ -6,7 +6,7 @@ import { defaultSaveFolder, safeFileName, RECORDINGS_FOLDER } from './files';
 import { langFromLocale, shellText, type ShellText } from './i18n';
 import { menuTemplate } from './menu';
 import { chosenSource, pickerSources, thumbnailSize, type PickerSource } from './picker';
-import { DEEP_LINK_SCHEME, appOriginFrom, isAllowedAuthNavigation, isAllowedDownload, isAllowedNavigation, isAllowedPermission, isSafeExternalUrl, joinLinkFromArgv, nextAuthFlow, resolveJoinLink, SHELL_SCHEME, shellFileFor, shouldShowOffline } from './security';
+import { DEEP_LINK_SCHEME, appOriginFrom, isAllowedAuthNavigation, isAllowedDownload, isAllowedNavigation, isAllowedPermission, isSafeExternalUrl, joinLinkFromArgv, nextAuthFlow, resolveJoinLink, SHELL_SCHEME, shellFileFor, shouldShowOffline, shouldShowOfflineForStatus } from './security';
 import { startAutoUpdates } from './updater';
 import { WINDOW_BG, initialWindowSize, parseThemeMessage, windowBackground } from './window';
 import { isOffScreen, parseWindowState, restoreBounds, type SavedWindowState } from './window-state';
@@ -153,7 +153,8 @@ function hardenSession(): void {
     (request, callback) => {
       if (!isAllowedNavigation(request.frame?.url ?? '', APP_ORIGIN)) return callback({});
       void pickSource().then(
-        (chosen) => (chosen ? callback({ video: chosen, audio: process.platform === 'win32' ? 'loopback' : undefined }) : callback({})),
+        // Loopback is the sound of the whole computer, so only when the page asked for sound (its own switch in the share dialog).
+        (chosen) => (chosen ? callback({ video: chosen, audio: request.audioRequested && process.platform === 'win32' ? 'loopback' : undefined }) : callback({})),
         () => callback({}),
       );
     },
@@ -275,6 +276,17 @@ function createWindow(): void {
   w.webContents.on('did-fail-load', (_e, code, _desc, url, isMainFrame) => {
     if (shouldShowOffline(code, isMainFrame, url, APP_ORIGIN)) showOffline(url);
   });
+  // The server or the tunnel answered with an error page (a restart, 502-504): the retry screen instead of the raw page.
+  w.webContents.on('did-navigate', (_e, url, status) => {
+    if (shouldShowOfflineForStatus(status, url, APP_ORIGIN)) showOffline(url);
+  });
+  // The page asks before it goes away (a recording, unsaved changes). Without this Electron silently keeps the window open.
+  w.webContents.on('will-prevent-unload', (event) => {
+    const t = text().leave;
+    const stay = dialog.showMessageBoxSync(w, { type: 'question', message: t.title, detail: t.body, buttons: [t.stay, t.leave], defaultId: 0, cancelId: 0, noLink: true }) === 0;
+    if (stay) quitting = false;
+    else event.preventDefault();
+  });
   w.webContents.on('render-process-gone', (_e, details) => {
     if (details.reason !== 'clean-exit') void w.loadURL(START_URL);
   });
@@ -368,7 +380,8 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     handleJoinLink(resolveJoinLink(url, APP_ORIGIN));
   });
-  if (!SMOKE) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+  // The portable build runs from a temporary folder that is gone once it closes: it must not take over the links.
+  if (!SMOKE && !process.env.PORTABLE_EXECUTABLE_DIR) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
   app.on('before-quit', () => {
     quitting = true;
   });

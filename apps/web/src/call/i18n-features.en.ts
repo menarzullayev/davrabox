@@ -137,6 +137,8 @@ export const featEn: Record<FeatKey, string> = {
   shScreenNote: 'Everything is shown, notifications too. Turn on Do Not Disturb first.',
   shMotion: 'I will show a video',
   shMotionNote: 'Motion is smoother. Leave it off for documents and spreadsheets.',
+  shSound: 'Share the computer’s sound too',
+  shSoundNote: 'All sound of the computer is sent, including the meeting itself: others may hear an echo of their own voice.',
   shStart: 'Continue',
   shMonitorWarn: 'You are sharing your entire screen: incoming messages (Telegram and others) are visible to everyone. Turn on Do Not Disturb or share just a window.',
   shSwitch: 'Share a window instead',

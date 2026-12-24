@@ -1,0 +1,51 @@
+name: Image scan
+
+# Weekly: known vulnerabilities in the images the server runs, both the third-party ones of the compose files and our own
+# published ones. A new CVE appears without any commit, so CI alone never sees it. Only fixable critical ones fail the run.
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.images.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: images
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            sed -nE 's/^ +image: +"?([^"$ ]+)"?( .*)?$/\1/p' deploy/prod/docker-compose.yml deploy/prod/docker-compose.shared-host.yml
+            printf 'ghcr.io/%s/davrabox-%s:main\n' "$owner" api "$owner" web "$owner" face
+          } | sort -u | tee images.txt
+          test "$(wc -l < images.txt)" -gt 5
+          echo "list=$(jq -Rsc 'split("\n") | map(select(. != ""))' images.txt)" >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        image: ${{ fromJSON(needs.list.outputs.images) }}
+    steps:
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}

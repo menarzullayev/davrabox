@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { desktopShell } from '../platform/capacitor';
 import { t, type Lang } from '../i18n';
 import { Button, Dialog, IconGlobe, IconMonitor, IconWarning, Switch } from '../ui';
 
@@ -8,17 +9,22 @@ export type ShareChoice = 'browser' | 'window' | 'monitor';
  * Asked before the browser's own picker: a tab or one window is the safe default (incoming Telegram and other
  * notifications are never in the picture); the entire screen is still possible, with the warning said up front.
  */
-export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' }: { lang: Lang; open: boolean; onClose(): void; onStart(c: ShareChoice, motion: boolean): void; initial?: ShareChoice }) {
-  const [choice, setChoice] = useState<ShareChoice>(initial);
+export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' }: { lang: Lang; open: boolean; onClose(): void; onStart(c: ShareChoice, motion: boolean, sound?: boolean): void; initial?: ShareChoice }) {
+  // The desktop app has no browser tabs, and its only sound is that of the whole computer: asked for separately, off by default.
+  const desktop = desktopShell();
+  const first: ShareChoice = desktop && initial === 'browser' ? 'window' : initial;
+  const [choice, setChoice] = useState<ShareChoice>(first);
+  const [sound, setSound] = useState(false);
   const [motion, setMotion] = useState(false);
   const name = useId();
   useEffect(() => {
     if (!open) return;
-    setChoice(initial);
+    setChoice(first);
     setMotion(false);
-  }, [open, initial]);
+    setSound(false);
+  }, [open, first]);
   const opts: Array<{ id: ShareChoice; title: string; note: string; icon: React.ReactNode; warn?: boolean }> = [
-    { id: 'browser', title: t(lang, 'shTab'), note: t(lang, 'shTabNote'), icon: <IconGlobe size={22} /> },
+    ...(desktop ? [] : [{ id: 'browser' as const, title: t(lang, 'shTab'), note: t(lang, 'shTabNote'), icon: <IconGlobe size={22} /> }]),
     { id: 'window', title: t(lang, 'shWindow'), note: t(lang, 'shWindowNote'), icon: <IconMonitor size={22} /> },
     { id: 'monitor', title: t(lang, 'shScreen'), note: t(lang, 'shScreenNote'), icon: <IconWarning size={22} />, warn: true },
   ];
@@ -31,7 +37,7 @@ export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' 
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>{t(lang, 'cancel')}</Button>
-          <Button variant="primary" onClick={() => onStart(choice, motion)} data-testid="share-start">{t(lang, 'shStart')}</Button>
+          <Button variant="primary" onClick={() => (desktop ? onStart(choice, motion, sound) : onStart(choice, motion))} data-testid="share-start">{t(lang, 'shStart')}</Button>
         </>
       }
     >
@@ -49,6 +55,7 @@ export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' 
         ))}
       </div>
       <Switch label={t(lang, 'shMotion')} hint={t(lang, 'shMotionNote')} checked={motion} onChange={(e) => setMotion(e.target.checked)} data-testid="share-motion" />
+      {desktop?.platform === 'win32' ? <Switch label={t(lang, 'shSound')} hint={t(lang, 'shSoundNote')} checked={sound} onChange={(e) => setSound(e.target.checked)} data-testid="share-sound" /> : null}
     </Dialog>
   );
 }
@@ -57,10 +64,10 @@ export function ShareDialog({ lang, open, onClose, onStart, initial = 'browser' 
  * getDisplayMedia options for a choice. For a tab or a window the "Entire screen" option is left out of Chrome's picker
  * (monitorTypeSurfaces), and this tab itself is not offered (it would show the call inside the call).
  */
-export function displayMediaOptions(choice: ShareChoice, motion = false): DisplayMediaStreamOptions & Record<string, unknown> {
+export function displayMediaOptions(choice: ShareChoice, motion = false, sound = choice === 'browser'): DisplayMediaStreamOptions & Record<string, unknown> {
   return {
     video: { displaySurface: choice, frameRate: { ideal: motion ? 30 : 15, max: 30 } },
-    audio: choice === 'browser',
+    audio: sound,
     selfBrowserSurface: 'exclude',
     surfaceSwitching: 'include',
     systemAudio: 'exclude',

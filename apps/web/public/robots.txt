@@ -1,3 +1,5 @@
+Sitemap: https://sammeet.uz/sitemap.xml
+
 # SamMeet: the landing page may be indexed; the application, the admin console and the APIs are not for crawlers.
 User-agent: *
 Allow: /$

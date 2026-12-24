@@ -60,6 +60,25 @@ export interface UpdateWatchDeps {
   minHiddenMs?: number;
 }
 
+const RELOADED = 'davra.chunkReload';
+
+/**
+ * A page opened before a deploy asks for a part (a lazy chunk) that no longer exists: it loads the new build at once instead of
+ * showing "something broke". Not during a call, and at most once a minute, so a server without the file cannot make a loop.
+ */
+export function reloadOnMissingChunk(win: Window = window, reload: () => void = () => location.reload(), now: () => number = Date.now): void {
+  win.addEventListener('vite:preloadError', () => {
+    if (holds > 0) return;
+    try {
+      if (now() - Number(win.sessionStorage.getItem(RELOADED) ?? 0) < 60_000) return;
+      win.sessionStorage.setItem(RELOADED, String(now()));
+    } catch {
+      return; // without storage a loop could not be stopped
+    }
+    reload();
+  });
+}
+
 /** Starts watching; returns a function that stops. Checks when the page becomes visible after being hidden for a while. */
 export function watchForUpdates(deps: UpdateWatchDeps = {}): () => void {
   const doc = deps.doc ?? document;

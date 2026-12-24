@@ -12,7 +12,7 @@ import './admin.css';
 export function HrAdmin({ lang, section, tab, onTab, me, client: injected }: { lang: Lang; section: 'people' | 'departments' | 'settings'; tab: string; onTab: (tab: string) => void; me?: string; client?: AdminClient }) {
   const [forbidden, setForbidden] = useState(false);
   const client = useMemo(() => injected ?? createAdminClient(freshToken), [injected]);
-  const report = useMemo(() => makeReport(() => setForbidden(true)), []);
+  const report = useMemo(() => makeReport(() => setForbidden(true), () => client.overview()), [client]);
   const ctx = useMemo(() => ({ client, lang, report, me: me?.toLowerCase() }), [client, lang, report, me]);
   if (forbidden) {
     return (

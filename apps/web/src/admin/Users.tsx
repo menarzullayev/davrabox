@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { EmptyState, LoadingState, Alert, Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
 import type { AdminUser, Department, Role, UserListFilters } from './client';
-import { OPEN_INVITE, formatTimestamp, isForbidden, mergePage, type PagedState } from './helpers';
+import { OPEN_INVITE, formatTimestamp, isForbidden, mergePage, personName, type PagedState } from './helpers';
 import { EmployeeDialog } from './EmployeeDialog';
 import { saveBlob } from './download';
 import { isErased, privacyErrorKey, ERASED_EMAIL } from './privacy-helpers';
@@ -59,13 +59,13 @@ function EditDialog({ user, depts, self, owner = false, onClose, onSaved }: { us
       setBusy(false);
     }
   };
-  const who = user.displayName || user.email;
+  const who = personName(user);
   // Nothing to save until the role or the group changes: the button says so instead of closing silently (owner report 2026-12-17).
   const changed = role !== user.role || dept !== (user.department?.id ?? '');
   return (
     <Modal title={`${t(lang, 'admEdit')}: ${who}`} onClose={onClose} escape={!busy}>
       <form onSubmit={(e) => void submit(e)} className="form">
-        {user.displayName ? <p className="muted edit-mail">{user.email}</p> : null}
+        {user.displayName ? <p className="muted edit-mail">{user.email || user.login}</p> : null}
         <Select
           label={t(lang, 'admRole')}
           value={role}
@@ -190,7 +190,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   }, [searchInput]);
   const filtered = Object.keys(filters).length > 0;
 
-  const name = (u: AdminUser) => (isErased(u) ? t(lang, 'admPrivErased') : u.displayName || u.email);
+  const name = (u: AdminUser) => (isErased(u) ? t(lang, 'admPrivErased') : personName(u));
   const replaceUser = (u: AdminUser) => setState((s) => ({ ...s, items: s.items.map((x) => (x.id === u.id ? u : x)) }));
 
   // Blocking someone asks first (it signs them out); unblocking only gives access back, so it happens at once.
@@ -280,7 +280,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
           forbidden = true;
           break;
         }
-        failed.push(u.email);
+        failed.push(u.email || name(u));
       }
     }
     setBulkBusy(false);
@@ -430,7 +430,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                   {/* One visible button for the everyday job; the rare and risky ones wait in the "more" menu. */}
                   {!isErased(u) && (
                     <>
-                      <Button size="sm" onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email}`}>{t(lang, 'admEdit')}</Button>
+                      <Button size="sm" onClick={() => setEditing(u)} aria-label={`${t(lang, 'admEdit')}: ${u.email || name(u)}`}>{t(lang, 'admEdit')}</Button>
                       <Menu
                         align="end"
                         items={[
@@ -440,9 +440,9 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                           ...(mayHandOver && !isOwner(u) && u.role === 'org_admin' && !u.disabled
                             ? [{ id: 'owner', label: t(lang, 'admOwnerGive'), icon: <IconKey size={16} />, separatorBefore: true, testId: 'user-owner', onSelect: () => { setHandErr(null); setHanding(u); } }]
                             : []),
-                          ...(isMe(u) || isOwner(u) ? [] : [{ id: 'erase', label: t(lang, 'admPrivErase'), icon: <IconTrash size={16} />, tone: 'danger' as const, separatorBefore: true, testId: 'user-erase', onSelect: () => setErasing(u) }]),
+                          ...(isMe(u) || isOwner(u) || (u.role === 'org_admin' && !mayHandOver) ? [] : [{ id: 'erase', label: t(lang, 'admPrivErase'), icon: <IconTrash size={16} />, tone: 'danger' as const, separatorBefore: true, testId: 'user-erase', onSelect: () => setErasing(u) }]),
                         ]}
-                        trigger={(p) => <IconButton {...p} label={tf(lang, 'admMoreFor', { name: u.displayName || u.email })} icon={<IconMore />} data-testid="user-more" />}
+                        trigger={(p) => <IconButton {...p} label={tf(lang, 'admMoreFor', { name: personName(u) })} icon={<IconMore />} data-testid="user-more" />}
                       />
                     </>
                   )}

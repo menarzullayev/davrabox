@@ -1,6 +1,6 @@
 # SamMeet
 
-> SamMeet is a video meetings and employee attendance system. Meetings run in the browser with a waiting room and host controls, chat and files, screen sharing, local recording and optional end-to-end encryption. Organisations also get employee attendance (face check-in inside the office zone or at an office kiosk), SSO, an admin console, an audit log and a REST API with webhooks.
+> SamMeet is a video meetings and employee attendance system. Meetings run in the browser with a waiting room and host controls, chat and files, screen sharing, local recording and automatic end-to-end encryption. Organisations also get employee attendance (face check-in inside the office zone or at an office kiosk), SSO, an admin console, an audit log and a REST API with webhooks.
 
 The product interface is available in Uzbek, Russian and English.
 
@@ -12,7 +12,7 @@ The product interface is available in Uzbek, Russian and English.
 
 ## Modules
 
-- Meetings: start or schedule a meeting, share the link or code, waiting room, host and co-host controls, chat and files (up to 25 MB), screen sharing, recording saved on the recorder's own device, optional end-to-end encryption, calendar add (Google, Outlook).
+- Meetings: start or schedule a meeting, share the link or code, waiting room, host and co-host controls, chat, screen sharing, recording saved on the recorder's own device, end-to-end encryption that is always on in new meetings, calendar add (Google, Outlook).
 - Employee attendance (organisations only): an employee checks in ("Check in") in the SamMeet Android app with a face photo and their location, which must be inside an office zone (not in a browser, where a location is easily faked; an iPhone app may follow); an organisation can also use an office kiosk where employees check in with their face. Administrators set zones, schedules, absence types and department managers, approve corrections and absences, and export a monthly timesheet.
 
 ## Pages

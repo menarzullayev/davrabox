@@ -5,10 +5,13 @@ import { RecordingEngine, type EngineError } from './engine';
 import { RoomSources } from './room-sources';
 import { MEMORY_WARN_BYTES, bytesPerHour, isLive, pickFormat, pickQuality, recNext, recordingFileName, type Quality, type RecEvent, type RecState } from './pure';
 import { REC_TOPIC, currentRecorders, decodeRec, encodeRec, legacyServerRecording, parseMetaRecorders, type RecWire, type Recorder } from './protocol';
+import { withJournal } from './journal';
 import { openSink, savePicker } from './sink';
+import { isCapacitorShell } from '../../platform/capacitor';
 
 /** What the browser offers for recording: null when it cannot record a meeting at all (the button is hidden, a hint shown). */
 export function recordingSupport(): { mime: string; ext: 'mp4' | 'webm'; toDisk: boolean } | null {
+  if (isCapacitorShell()) return null; // the Android WebView has nowhere to put a file of this size: the hint names a computer
   if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined' || typeof AudioContext === 'undefined') return null;
   if (typeof HTMLCanvasElement === 'undefined' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') return null;
   const fmt = pickFormat((m) => MediaRecorder.isTypeSupported(m));
@@ -26,6 +29,8 @@ export interface LocalRecordingOptions {
   title: string;
   /** The host side, or a participant the host allowed to record. */
   allowed: boolean;
+  /** The signed-in account (its sign-in subject): a recording that is cut off is offered to it on the home screen. */
+  account?: string;
   /** Sets the server's consent flag (absent for guests, who have no account: the data channel alone tells the others). */
   setFlag?: (state: 'recording' | 'paused' | 'off') => Promise<unknown>;
   onError(key: LocalRecError): void;
@@ -124,7 +129,9 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
     const gone = () => gen.current !== myGen || !opts.current.allowed;
     const name = recordingFileName(opts.current.title, new Date(), support.ext);
     // The picker first, while the click still counts as a user gesture.
-    const sink = await openSink(name, support.mime).catch(() => null);
+    const opened = await openSink(name, support.mime).catch(() => null);
+    const { account } = opts.current;
+    const sink = opened && account ? await withJournal(opened, { name: opened.name, mime: support.mime, owner: account, startedAt: Date.now() }) : opened;
     if (!sink || gone()) {
       await sink?.abort();
       dispatch('fail');

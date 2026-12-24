@@ -137,6 +137,8 @@ export const featUz = {
   shScreenNote: 'Hamma narsa ko‘rinadi, bildirishnomalar ham. Avval «Bezovta qilmang» rejimini yoqing.',
   shMotion: 'Video ko‘rsataman',
   shMotionNote: 'Tasvir silliqroq ketadi. Hujjat va jadval uchun yoqmang.',
+  shSound: 'Kompyuter ovozini ham ulashish',
+  shSoundNote: 'Kompyuterdagi hamma ovoz, shu jumladan uchrashuv ovozi ham uzatiladi: boshqalar o‘z ovozini aks-sado bo‘lib eshitishi mumkin.',
   shStart: 'Davom etish',
   shMonitorWarn: 'Butun ekran ulashilmoqda: kelgan xabarlar (Telegram va boshqalar) hammaga ko‘rinadi. «Bezovta qilmang» rejimini yoqing yoki faqat oynani ulashing.',
   shSwitch: 'Faqat oynani ulashish',

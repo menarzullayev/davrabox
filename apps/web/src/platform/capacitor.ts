@@ -19,6 +19,11 @@ export function isInstalledApp(win: unknown = typeof window === 'undefined' ? un
   return isCapacitorShell(w) || w?.davraDesktop !== undefined;
 }
 
+/** The desktop app's window object (apps/desktop/src/preload.ts), or undefined in a browser. */
+export function desktopShell(win: unknown = typeof window === 'undefined' ? undefined : window): { isDesktop?: boolean; platform?: string } | undefined {
+  return (win as { davraDesktop?: { isDesktop?: boolean; platform?: string } } | undefined)?.davraDesktop;
+}
+
 /** Shown when camera or microphone access fails. In the app the user must enable it in Android settings. */
 export function mediaErrorText(lang: Lang, win?: Parameters<typeof isCapacitorShell>[0], err?: unknown): string {
   // NotReadableError / AbortError: the device exists and is allowed but could not start (another app or another open stream

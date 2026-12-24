@@ -10,9 +10,9 @@ export interface ObjectEraser {
 export interface PrivacyIdentity {
   /**
    * Ends every session of the user and deletes the account. Must be repeatable (an already deleted user is success) and must
-   * refuse a user that does not belong to `orgSlug`. Throws IdentityAdminError when the provider cannot be reached.
+   * refuse a user that does not belong to `orgSlug`, unless the caller made sure that nobody else has the account (`sole`). Throws IdentityAdminError when the provider cannot be reached.
    */
-  eraseUser(sub: string, orgSlug: string): Promise<void>;
+  eraseUser(sub: string, orgSlug: string, sole?: boolean): Promise<void>;
 }
 
 /** Revokes the stored calendar grants at the provider where one exists (best effort; the stored copy is deleted regardless). */

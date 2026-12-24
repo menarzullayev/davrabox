@@ -74,6 +74,15 @@ if cmp -s "$TMP/plain" "$TMP/br" && cmp -s "$TMP/plain" "$TMP/gz" && [ -s "$TMP/
 
 h="$(head_of /assets/missing-0000.js 'br')"
 expect 'missing asset: 404' "$h" '^HTTP/[0-9.]+ 404'
+refuse 'missing asset: not cached' "$h" 'immutable'
+h="$(head_of /no-such-page 'br')"
+expect 'unknown address: 404' "$h" '^HTTP/[0-9.]+ 404'
+expect 'unknown address: the page' "$h" '^content-type: text/html'
+h="$(head_of /m/12345678901 'br')"
+expect 'meeting address: 200' "$h" '^HTTP/[0-9.]+ 200'
+h="$(head_of /sitemap.xml 'br')"
+expect 'sitemap: 200' "$h" '^HTTP/[0-9.]+ 200'
+expect 'sitemap: xml' "$h" '^content-type: (text|application)/xml'
 h="$(head_of /missing-0000.js 'br')"
 expect 'missing script: 404' "$h" '^HTTP/[0-9.]+ 404'
 

@@ -9,6 +9,11 @@ export function fmt(template: string, values: Record<string, string | number>): 
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
 }
 
+/** What to call a person: their name, else the login or the address they sign in with (an employee may have no e-mail). */
+export function personName(u: Pick<AdminUser, 'displayName' | 'email'> & { login?: string | null }): string {
+  return u.displayName || u.login || u.email;
+}
+
 /** Everybody in the organisation, page after page (the API gives at most 100 at once): for the lists people are chosen from. */
 export async function everyUser(client: Pick<AdminClient, 'listUsers'>): Promise<AdminUser[]> {
   const out: AdminUser[] = [];
@@ -18,7 +23,7 @@ export async function everyUser(client: Pick<AdminClient, 'listUsers'>): Promise
     out.push(...page.items);
     cursor = page.next;
   } while (cursor);
-  return out.sort((a, b) => (a.displayName || a.email).localeCompare(b.displayName || b.email));
+  return out.sort((a, b) => personName(a).localeCompare(personName(b)));
 }
 
 export interface ErrorContext {

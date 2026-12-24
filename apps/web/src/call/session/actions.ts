@@ -1,6 +1,7 @@
 import { Track } from 'livekit-client';
 import { ApiError, api } from '../../api';
 import { MAX_FILE_BYTES, cleanChatText, type Reaction, type Signal } from '../../signals';
+import { startCallService } from '../../platform/call-service';
 import { mediaErrorText } from '../../platform/capacitor';
 import { fmt } from '../announcer';
 import { fileErrorKey } from '../fileErrors';
@@ -43,9 +44,11 @@ export function createActions(s: CallSession) {
     try {
       if (kind === 'mic') {
         await room.localParticipant.setMicrophoneEnabled(!mic);
+        if (!mic) startCallService(); // Android: the background protection covers a permission given only now
         s.store.patch({ mic: !mic });
       } else {
         await room.localParticipant.setCameraEnabled(!cam);
+        if (!cam) startCallService();
         s.store.patch({ cam: !cam }); // the effects are re-applied to the new camera track by the camera-effects effect
       }
     } catch (e) {
@@ -79,13 +82,13 @@ export function createActions(s: CallSession) {
   };
 
   /** Opens the browser's picker for the chosen kind and publishes the result (replacing a running share). */
-  const startShare = async (choice: ShareChoice, motion = false): Promise<void> => {
+  const startShare = async (choice: ShareChoice, motion = false, sound?: boolean): Promise<void> => {
     const room = s.room;
     if (!room || s.inflight.has('share')) return;
     s.inflight.add('share');
     let stream: MediaStream | null = null;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(choice, motion));
+      stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(choice, motion, sound));
       const video = stream.getVideoTracks()[0];
       const audio = stream.getAudioTracks()[0];
       if (!video) throw new Error('no video');

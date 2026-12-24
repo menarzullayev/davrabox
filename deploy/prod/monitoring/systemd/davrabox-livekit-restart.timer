@@ -1,0 +1,9 @@
+[Unit]
+Description=Monthly LiveKit restart (TURN certificate)
+
+[Timer]
+OnCalendar=*-*-01 04:30:00 Asia/Tashkent
+Persistent=false
+
+[Install]
+WantedBy=timers.target

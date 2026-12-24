@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { t, type Lang } from '../i18n';
 import { Tabs } from '../ui';
 import { OrgSettings } from '../settings/OrgSettings';
 import type { SettingsApi } from '../settings/MySettings';
+import { guardLeaving } from '../shell/nav';
 import { Policies } from './Policies';
 import { ConfirmDialog } from './ui';
 
@@ -26,14 +27,23 @@ const TAB_LABEL = {
 export function AdminSettings({ lang, api, tab, onTab }: { lang: Lang; api: SettingsApi; tab: SettingsTab; onTab: (t: SettingsTab) => void }) {
   const [dirtyPol, setDirtyPol] = useState(false);
   const [dirtyOrg, setDirtyOrg] = useState(false);
-  const [pending, setPending] = useState<SettingsTab | null>(null);
+  // What waits for the answer about unsaved changes: another tab, or another page of the application.
+  const [pending, setPending] = useState<(() => void) | null>(null);
   const onDirtyPol = useCallback((d: boolean) => setDirtyPol(d), []);
   const onDirtyOrg = useCallback((d: boolean) => setDirtyOrg(d), []);
   const switchTo = (next: SettingsTab) => {
     if (next === tab) return;
-    if (dirtyPol || dirtyOrg) setPending(next);
+    if (dirty) setPending(() => () => onTab(next));
     else onTab(next);
   };
+  const dirty = dirtyPol || dirtyOrg;
+  useEffect(() => {
+    if (!dirty) return;
+    return guardLeaving((go) => {
+      setPending(() => go);
+      return true;
+    });
+  }, [dirty]);
   const org = (only: Parameters<typeof OrgSettings>[0]['only']) => <OrgSettings lang={lang} api={api} only={only} embedded onDirty={onDirtyOrg} />;
   const panel = (id: SettingsTab) => {
     switch (id) {
@@ -78,11 +88,11 @@ export function AdminSettings({ lang, api, tab, onTab }: { lang: Lang; api: Sett
           busy={false}
           error={null}
           onConfirm={() => {
-            const next = pending;
+            const go = pending;
             setPending(null);
             setDirtyPol(false);
             setDirtyOrg(false);
-            onTab(next);
+            go();
           }}
           onCancel={() => setPending(null)}
         />

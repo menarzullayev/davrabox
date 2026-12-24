@@ -3,6 +3,7 @@
 # Everything is bound to loopback only (LAN_IP=127.0.0.1) and named davra-e2e-*, so it never collides with the dev stack.
 services:
   postgres:
+    image: postgres:17-alpine # the version production runs
     container_name: davra-e2e-postgres
     restart: "no"
   redis:

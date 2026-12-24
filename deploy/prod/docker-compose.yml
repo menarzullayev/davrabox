@@ -103,9 +103,17 @@ services:
       MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-${IDP_MICROSOFT_CLIENT_SECRET:-}}
       CALENDAR_PUBLIC_URL: https://${PUBLIC_HOST}
       CORS_ORIGINS: https://${PUBLIC_HOST}
+      # Retention in days (docs/privacy-data-inventory.md); the audit log is never deleted.
+      RETENTION_RECORDINGS_DAYS: ${RETENTION_RECORDINGS_DAYS:-90}
+      RETENTION_FILES_DAYS: ${RETENTION_FILES_DAYS:-90}
+      RETENTION_SIGNUP_EVENTS_DAYS: ${RETENTION_SIGNUP_EVENTS_DAYS:-90}
+      RETENTION_MEETINGS_DAYS: ${RETENTION_MEETINGS_DAYS:-365}
       METRICS_HOST: 0.0.0.0 # reachable only on the internal network; the port is never published
       # Server error tracking (GlitchTip, docker-compose.observability.yml): empty = off, nothing is sent anywhere.
       GLITCHTIP_DSN: ${GLITCHTIP_DSN:-}
+      # Audit log forwarding (docs/AUDIT.md); empty = off.
+      AUDIT_WEBHOOK_URL: ${AUDIT_WEBHOOK_URL:-}
+      AUDIT_WEBHOOK_SECRET: ${AUDIT_WEBHOOK_SECRET:-}
       GLITCHTIP_ENVIRONMENT: production
       GLITCHTIP_RELEASE: ${DAVRA_TAG}
       # Monitoring (docs/monitoring.md): the API's own product alerts (check-in failure spikes, face service, 5xx, LiveKit) go to
@@ -157,6 +165,10 @@ services:
     environment:
       FACE_SERVICE_TOKEN: ${FACE_SERVICE_TOKEN:?set FACE_SERVICE_TOKEN}
       FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-0.40}
+      FACE_MATCH_THRESHOLD_TURNED: ${FACE_MATCH_THRESHOLD_TURNED:-0.35}
+      FACE_MIN_QUALITY: ${FACE_MIN_QUALITY:-0.35}
+      FACE_ANTISPOOF_THRESHOLD: ${FACE_ANTISPOOF_THRESHOLD:-0.5}
+      FACE_IDENTIFY_MARGIN: ${FACE_IDENTIFY_MARGIN:-0.08}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

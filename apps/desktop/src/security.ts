@@ -141,6 +141,16 @@ export function shouldShowOffline(errorCode: number, isMainFrame: boolean, url: 
   return isAllowedNavigation(url, appOrigin);
 }
 
+/** Whether the app's address answered with a server or tunnel error (5xx) in the main frame. */
+export function shouldShowOfflineForStatus(status: number, url: string, appOrigin: string): boolean {
+  if (status < 500 || status > 599) return false;
+  try {
+    return new URL(url).origin === appOrigin;
+  } catch {
+    return false;
+  }
+}
+
 /** The shell's own pages (screen picker, offline page) are served from the package under this scheme, never file://. */
 export const SHELL_SCHEME = 'sammeet-shell';
 const SHELL_FILES = new Set(['picker.html', 'picker.js', 'offline.html', 'offline.js', 'shell.css', 'mark.svg']);

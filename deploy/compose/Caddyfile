@@ -38,16 +38,17 @@ https://{$LAN_IP}:8443, https://localhost:8443 {
 http://{$TUNNEL_HOST}:8081 {
 	bind 0.0.0.0
 
-	# The identity provider's admin console/API and master realm must never be reachable from the internet.
-	@keycloak_admin path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/*
-	handle @keycloak_admin {
-		respond 404
-	}
-
+	# The same allow list as production (deploy/prod/Caddyfile): only the product realm and its static files.
 	handle /auth/* {
-		reverse_proxy keycloak:8080 {
-			header_up X-Forwarded-Proto https
-			header_up X-Forwarded-Port 443
+		@kc_odd vars_regexp {http.request.orig_uri.path} `;|\.\.|\\|//|%`
+		@kc_public path /auth/realms/davrabox /auth/realms/davrabox/* /auth/resources/*
+		route {
+			respond @kc_odd 404
+			reverse_proxy @kc_public keycloak:8080 {
+				header_up X-Forwarded-Proto https
+				header_up X-Forwarded-Port 443
+			}
+			respond 404
 		}
 	}
 	handle_path /livekit/* {
