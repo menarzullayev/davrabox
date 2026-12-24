@@ -274,7 +274,6 @@
 .adm .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); background: var(--surface-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
 .adm .bulk-bar > span { margin-right: auto; font-weight: var(--weight-semibold); }
 .adm table.data th.pick, .adm table.data td.pick { min-width: 0; width: 2.5rem; padding-right: 0; }
-.adm .pol-actions { align-items: center; gap: var(--space-2); }
 /* Policies: one column on a phone, two short ones on a wide screen (who gets in | how meetings look). */
 .adm .pol-form { max-width: 60rem; }
 .adm .dept-create { max-width: 40rem; }
@@ -284,8 +283,6 @@
   .adm .pol-form > :not(.pol-col) { grid-column: 1 / -1; }
 }
 /* Unsaved rules: the Save bar stays in view at the bottom of the screen until they are saved or undone. */
-.adm .pol-actions[data-dirty] { position: sticky; bottom: 0; z-index: 2; padding: var(--space-2) var(--space-3); background: var(--surface-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); }
-.adm .pol-actions > span { margin-right: auto; }
 .adm .ov-attention { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
 .adm .ov-attention > .sub-title, .adm .ov-actions > .sub-title { margin: 0; }
 .adm .ov-actions { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
@@ -312,12 +309,12 @@
 /* ---- console redesign (owner request 2026-12-17: "like Zoom", clear and calm) ---------------------------------------- */
 /* Users: the search and the filters share one row; the selects keep a compact width instead of a third of the page each. */
 .adm .users-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin: 0 0 var(--space-4); }
-.adm .users-bar > form { display: flex; flex-wrap: nowrap; gap: var(--space-2); flex: 1 1 18rem; min-width: 0; }
-.adm .users-bar > form input { flex: 1 1 auto; min-width: 0; }
+.adm .users-bar > .users-bar__search { display: flex; flex-wrap: nowrap; gap: var(--space-2); flex: 1 1 18rem; min-width: 0; }
+.adm .users-bar__search > input { flex: 1 1 auto; min-width: 0; }
 .adm .users-bar > .dx-field { flex: 1 1 8rem; min-width: 8rem; max-width: 12rem; }
 @media (max-width: 959px) {
   .adm .users-bar { gap: var(--space-2); }
-  .adm .users-bar > form { flex-basis: 100%; }
+  .adm .users-bar > .users-bar__search { flex-basis: 100%; }
   .adm .users-bar > .dx-field { flex: 1 1 5rem; min-width: 0; max-width: none; }
 }
 @media (max-width: 639px) {

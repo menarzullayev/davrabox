@@ -100,7 +100,6 @@ export const settingsUz = {
   msAdminLead: 'Tashkilot uchun boshlang‘ich sozlamalar. Qulflangan sozlamani a’zolar o‘zgartira olmaydi.',
   msAdminLock: 'Qulflash',
   msAdminFromPolicy: 'Yuqoridagi “Majburiy qoidalar”da yoqilgan',
-  msAdminSave: 'Saqlash',
   jnDisclaimerTitle: 'Tashkilot ogohlantirishi',
   jnAccept: 'Qabul qilaman va kiraman',
   jnHostAbsent: 'Tashkilotchi hali uchrashuvni boshlamadi. U boshlashi bilan avtomatik kirasiz.',

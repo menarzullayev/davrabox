@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, EmptyState, LoadingState, Button, IconButton, IconPlus, IconX, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField } from '../ui';
+import { Alert, Badge, EmptyState, LoadingState, Button, IconButton, IconPlus, IconX, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField, IconLock, IconTrash } from '../ui';
+import { RowMenu } from '../attendance/RowMenu';
+import { SaveBar } from '../settings/SaveBar';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
@@ -144,7 +146,7 @@ function Employees() {
                   <td data-label={t(lang, 'attActive')}><Checkbox label={t(lang, 'attActive')} checked={e.active} onChange={(x) => patch(e, { active: x.target.checked })} /></td>
                   <td className="board-acts">
                     <Button size="sm" onClick={() => setPhotosOf(e)} data-testid="att-photos-open">{t(lang, 'attPhotos')} ({e.photoCount})</Button>
-                    <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attRemoveEmployee')}: ${e.displayName}`} onClick={() => setRemoving(e)}>{t(lang, 'attDelete')}</Button>
+                    <RowMenu lang={lang} name={e.displayName} items={[{ id: 'delete', label: t(lang, 'attRemoveEmployee'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-emp-delete', onSelect: () => setRemoving(e) }]} />
                   </td>
                 </tr>
               ))}
@@ -395,8 +397,8 @@ function Schedules() {
                   <td data-label={t(lang, 'attHoursCol')}>{hoursOf(s.weekly, lang)}</td>
                   <td data-label={t(lang, 'attGrace')}>{s.graceMinutes}</td>
                   <td className="board-acts">
-                    <Button size="sm" onClick={() => setEditing(s)}>{t(lang, 'attEdit')}</Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => ask(s.name, () => act(() => a.deleteSchedule(s.id)))} aria-label={`${t(lang, 'attDelete')}: ${s.name}`}>{t(lang, 'attDelete')}</Button>
+                    <Button size="sm" onClick={() => setEditing(s)} aria-label={`${t(lang, 'attEdit')}: ${s.name}`}>{t(lang, 'attEdit')}</Button>
+                    <RowMenu lang={lang} name={s.name} items={[{ id: 'delete', label: t(lang, 'attDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-sched-delete', onSelect: () => ask(s.name, () => act(() => a.deleteSchedule(s.id))) }]} />
                   </td>
                 </tr>
               ))}
@@ -583,8 +585,15 @@ function Kiosks() {
                   <td data-label={t(lang, 'admStatus')}><Badge tone={k.state === 'paired' ? 'success' : k.state === 'waiting' ? 'warning' : 'neutral'} dot>{t(lang, KIOSK_STATE[k.state])}</Badge></td>
                   <td data-label={t(lang, 'attKioskLastSeen')}>{when(k.lastSeenAt)}</td>
                   <td className="board-acts">
-                    {k.state !== 'revoked' && <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskRevoke')}: ${k.name}`} data-testid="att-kiosk-revoke" onClick={() => setRevoking(k)}>{t(lang, 'attKioskRevoke')}</Button>}
-                    <Button size="sm" variant="danger-ghost" aria-label={`${t(lang, 'attKioskDelete')}: ${k.name}`} data-testid="att-kiosk-delete" onClick={() => ask(k.name, () => act(() => a.deleteKiosk(k.id)))}>{t(lang, 'attDelete')}</Button>
+                    <RowMenu
+                      lang={lang}
+                      name={k.name}
+                      testId="att-kiosk-more"
+                      items={[
+                        ...(k.state !== 'revoked' ? [{ id: 'revoke', label: t(lang, 'attKioskRevoke'), icon: <IconLock size={16} />, testId: 'att-kiosk-revoke', onSelect: () => setRevoking(k) }] : []),
+                        { id: 'delete', label: t(lang, 'attKioskDelete'), icon: <IconTrash size={16} />, tone: 'danger' as const, testId: 'att-kiosk-delete', onSelect: () => ask(k.name, () => act(() => a.deleteKiosk(k.id))) },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}
@@ -690,7 +699,7 @@ function Absence() {
                     <td data-label={t(lang, 'balCap')}>{x.tracksBalance ? (x.carryOverCap ?? t(lang, 'attNoLimit')) : '–'}</td>
                     <td className="board-acts">
                       <Button size="sm" onClick={() => setEditing(x)} aria-label={`${t(lang, 'attEdit')}: ${x.name}`} data-testid="att-absence-edit">{t(lang, 'attEdit')}</Button>
-                      <Button size="sm" variant="danger-ghost" onClick={() => ask(x.name, () => act(() => a.deleteAbsenceType(x.id)))} aria-label={`${t(lang, 'attDelete')}: ${x.name}`}>{t(lang, 'attDelete')}</Button>
+                      <RowMenu lang={lang} name={x.name} items={[{ id: 'delete', label: t(lang, 'attDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-absence-delete', onSelect: () => ask(x.name, () => act(() => a.deleteAbsenceType(x.id))) }]} />
                     </td>
                   </tr>
                 ))}
@@ -898,16 +907,18 @@ function Settings() {
   const { client, lang, report } = useAdmin();
   const s = useLoad(() => client.attendance.getSettings());
   const [draft, setDraft] = useState<AttSettings | null>(null);
+  const [base, setBase] = useState<AttSettings | null>(null); // as stored: the bar below shows while the form differs from it
   const [days, setDays] = useState('');
   const [notice, setNotice] = useState('');
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (s.data) {
       setDraft(s.data);
+      setBase(s.data);
       setDays(String(s.data.photoRetentionDays));
     }
   }, [s.data]);
-  if (!draft) return <><ErrorBox text={s.err} /><LoadingState label={t(lang, 'admLoading')} /></>;
+  if (!draft || !base) return <><ErrorBox text={s.err} /><LoadingState label={t(lang, 'admLoading')} /></>;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const n = Number(days);
@@ -915,6 +926,8 @@ function Settings() {
     try {
       const out = await client.attendance.putSettings({ ...draft, photoRetentionDays: n });
       setDraft(out);
+      setBase(out);
+      setDays(String(out.photoRetentionDays));
       setErr(null);
       setNotice(t(lang, 'attSaved'));
     } catch (x) {
@@ -924,14 +937,21 @@ function Settings() {
   return (
     <Panel title={t(lang, 'attTabSettings')}>
       <form className="board__body" onSubmit={(e) => void save(e)} noValidate>
-        <Checkbox label={t(lang, 'attFaceRequired')} checked={draft.faceRequired} onChange={(e) => setDraft({ ...draft, faceRequired: e.target.checked })} />
+        <Checkbox label={t(lang, 'attFaceRequired')} checked={draft.faceRequired} onChange={(e) => { setNotice(''); setDraft({ ...draft, faceRequired: e.target.checked }); }} />
         <div className="board-form">
-          <TextField label={t(lang, 'attRetentionDays')} type="number" min={1} max={3650} value={days} onChange={(e) => setDays(e.target.value)} data-testid="att-days" />
-          <Button type="submit" variant="primary" data-testid="att-settings-save">{t(lang, 'attSave')}</Button>
+          <TextField label={t(lang, 'attRetentionDays')} type="number" min={1} max={3650} value={days} onChange={(e) => { setNotice(''); setDays(e.target.value); }} data-testid="att-days" />
         </div>
         <p className="muted">{t(lang, 'attRetentionHint')}</p>
-        <Status text={notice} />
         <ErrorBox text={err} />
+        <SaveBar
+          id="att-settings"
+          dirty={draft.faceRequired !== base.faceRequired || days !== String(base.photoRetentionDays)}
+          text={t(lang, 'admPolUnsaved')}
+          saveLabel={t(lang, 'attSave')}
+          cancelLabel={t(lang, 'cancel')}
+          onCancel={() => { setDraft(base); setDays(String(base.photoRetentionDays)); setErr(null); }}
+        />
+        <Status text={notice} />
       </form>
     </Panel>
   );

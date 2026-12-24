@@ -1,5 +1,6 @@
 import { Panel } from '../attendance/Board';
-import { EmptyState, IconPlus, LoadingState, Button, TextField } from '../ui';
+import { EmptyState, IconPlus, LoadingState, Button, TextField, IconTrash } from '../ui';
+import { RowMenu } from '../attendance/RowMenu';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import type { Department } from './client';
@@ -106,7 +107,7 @@ export function Departments() {
                   <td data-label={t(lang, 'admDeptUsers')}>{d.userCount}</td>
                   <td className="board-acts">
                     <Button size="sm" onClick={() => setRenaming(d)} aria-label={`${t(lang, 'admDeptRename')}: ${d.name}`}>{t(lang, 'admDeptRename')}</Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => { setDelErr(null); setDeleting(d); }} aria-label={`${t(lang, 'admDeptDelete')}: ${d.name}`}>{t(lang, 'admDeptDelete')}</Button>
+                    <RowMenu lang={lang} name={d.name} items={[{ id: 'delete', label: t(lang, 'admDeptDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'dept-delete', onSelect: () => { setDelErr(null); setDeleting(d); } }]} />
                   </td>
                 </tr>
               ))}

@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { FRESH, keys } from '../data/freshness';
 import { t } from '../i18n';
-import { Alert, Badge, Button, Checkbox, TextArea, TextField } from '../ui';
+import { Alert, Badge, Button, Checkbox, TextArea, TextField, IconTrash } from '../ui';
+import { RowMenu } from '../attendance/RowMenu';
 import type { Invitation, IssuedInvitation } from './client';
 import { adminErrorKey } from './helpers';
 import { ConfirmDialog, ErrorBox, Modal, Status, tf, useAdmin } from './ui';
@@ -249,7 +250,7 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
             <span className="inv-meta">{i.expired ? <Badge tone="neutral">{t(lang, 'admPendingExpired')}</Badge> : tf(lang, 'admPendingExpires', { date: fmtDate(i.expiresAt, lang) })}</span>
             <span className="inv-actions">
               <Button size="sm" onClick={() => { setErr(null); if (i.expired) void renew(i); else setRenewing(i); }} loading={busy === i.id && !revoking} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>
-              <Button size="sm" variant="danger-ghost" onClick={() => { setErr(null); setRevoking(i); }} aria-label={`${t(lang, 'admPendingRevoke')}: ${i.email}`}>{t(lang, 'admPendingRevoke')}</Button>
+              <RowMenu lang={lang} name={i.email} items={[{ id: 'revoke', label: t(lang, 'admPendingRevoke'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'inv-revoke', onSelect: () => { setErr(null); setRevoking(i); } }]} />
             </span>
           </li>
         ))}

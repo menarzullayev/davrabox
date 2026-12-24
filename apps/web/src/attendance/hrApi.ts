@@ -255,7 +255,7 @@ export interface TimesheetGrid {
   rows: TimesheetRow[];
   departments: Array<{ id: string; name: string }>;
 }
-export type TimesheetFile = 'xlsx' | 'csv' | 'pdf';
+export type TimesheetFile = 'xlsx' | 'pdf';
 
 /** The HR tab's calls (everything under /v1/attendance except check-in). */
 export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOptions['fetchFn']) {

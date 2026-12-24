@@ -308,9 +308,12 @@ function OrgDetailDialog({ lang, id, onClose, getToken }: { lang: Lang; id: stri
             }}
           >
             <TextField label={t(lang, 'saFormName')} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} data-testid="sa-rename" />
-            <Button type="submit" disabled={name.trim().length < 2 || name.trim() === o.name} loading={update.isPending && update.variables?.name !== undefined}>
-              {t(lang, 'saRename')}
-            </Button>
+            {/* Nothing to save until the name differs. */}
+            {name.trim() !== o.name && (
+              <Button type="submit" variant="primary" disabled={name.trim().length < 2} loading={update.isPending && update.variables?.name !== undefined} data-testid="sa-rename-save">
+                {t(lang, 'saRename')}
+              </Button>
+            )}
           </form>
           <div className="sa__plan">
             <h3 className="sa__sub">{t(lang, 'saPlan')}</h3>

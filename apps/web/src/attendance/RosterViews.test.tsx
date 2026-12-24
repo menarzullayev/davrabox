@@ -309,7 +309,8 @@ describe('setup', () => {
     const c = client({ deleteShiftType: vi.fn(async () => { throw new Error('409'); }) });
     mount(<RosterSetup client={c} lang="en" />);
     const li = (await screen.findAllByTestId('shift-type'))[0]!;
-    await act(async () => fireEvent.click(within(li).getByRole('button', { name: /^Delete/ })));
+    fireEvent.click(within(li).getByTestId('row-more'));
+    await act(async () => fireEvent.click(await screen.findByTestId('row-delete')));
     expect(c.deleteShiftType).not.toHaveBeenCalled(); // asked first
     await act(async () => fireEvent.click(await screen.findByTestId('confirm-delete')));
     expect(c.deleteShiftType).toHaveBeenCalledWith('t1');
@@ -320,12 +321,14 @@ describe('setup', () => {
     const c = client();
     mount(<RosterSetup client={c} lang="en" />);
     const pat = (await screen.findAllByTestId('shift-pattern'))[0]!;
-    fireEvent.click(within(pat).getByRole('button', { name: /^Delete/ }));
+    fireEvent.click(within(pat).getByTestId('row-more'));
+    fireEvent.click(await screen.findByTestId('row-delete'));
     expect(await screen.findByText(/Delete “2\/2”\? This cannot be undone/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId('confirm-delete')).toBeNull();
     expect(c.deletePattern).not.toHaveBeenCalled();
-    fireEvent.click(within(await screen.findByTestId('holiday')).getByRole('button', { name: /^Delete/ }));
+    fireEvent.click(within(await screen.findByTestId('holiday')).getByTestId('row-more'));
+    fireEvent.click(await screen.findByTestId('row-delete'));
     await act(async () => fireEvent.click(await screen.findByTestId('confirm-delete')));
     await waitFor(() => expect(c.deleteHoliday).toHaveBeenCalledWith('h1'));
   });

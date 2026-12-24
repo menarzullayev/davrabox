@@ -324,7 +324,7 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
         ))}
       </Select>
       <DateTimePicker label={t(lang, 'roStartDate')} mode="date" lang={lang} required value={start} onChange={(e) => setStart(e.target.value)} data-testid="roster-assign-start" />
-      <Button type="submit" variant="primary" loading={busy} disabled={busy || !emp || !pattern || !start} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
+      <Button type="submit" variant="secondary" loading={busy} disabled={busy || !emp || !pattern || !start} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
     </form>
       <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roAssigned" failKey="roAssignFailed" />
     </div>

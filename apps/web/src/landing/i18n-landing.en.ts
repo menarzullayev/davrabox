@@ -37,7 +37,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnModAtt2: 'An office kiosk recognises employees by face',
   lnModAtt3: 'Shifts, work schedules and public holidays',
   lnModAtt4: 'Leave and absence requests, approved by the manager',
-  lnModAtt5: 'Monthly timesheet: Excel, CSV and PDF',
+  lnModAtt5: 'Monthly timesheet: Excel and PDF',
 
   lnFootPrivacy: 'Privacy policy',
   lnFootTerms: 'Terms of use',

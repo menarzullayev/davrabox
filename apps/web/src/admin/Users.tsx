@@ -180,6 +180,14 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
       else next[k] = v as UserListFilters[K];
       return next;
     });
+  // The list follows the typing: a short pause applies it (Enter at once), so there is no search button.
+  useEffect(() => {
+    const q = searchInput.trim();
+    if (q === (filters.search ?? '')) return;
+    const id = setTimeout(() => setFilter('search', q), 300);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
   const filtered = Object.keys(filters).length > 0;
 
   const name = (u: AdminUser) => (isErased(u) ? t(lang, 'admPrivErased') : u.displayName || u.email);
@@ -308,16 +316,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
         />
       </div>
       <div className="users-bar" data-testid="user-filters">
-        <form
-          role="search"
-          className="row grow"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = searchInput.trim();
-            if (q === (filters.search ?? '')) void load(filters, null);
-            else setFilter('search', q);
-          }}
-        >
+        <div role="search" className="users-bar__search">
           <input
             className="dx-input"
             type="search"
@@ -325,14 +324,10 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
             placeholder={t(lang, 'admSearchPh')}
             maxLength={100}
             value={searchInput}
-            onChange={(e) => {
-              setSearchInput(e.target.value);
-              // Clearing the box (or its × button) shows everyone again without another press of Search.
-              if (e.target.value.trim() === '' && filters.search) setFilter('search', '');
-            }}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && setFilter('search', searchInput.trim())}
           />
-          <Button type="submit">{t(lang, 'admSearch')}</Button>
-        </form>
+        </div>
         <Select label={t(lang, 'admRole')} value={filters.role ?? ''} onChange={(e) => setFilter('role', e.target.value as Role | '')} data-testid="filter-role">
           <option value="">{t(lang, 'admAll')}</option>
           <option value="org_admin">{roleLabel(lang, 'org_admin')}</option>

@@ -20,7 +20,7 @@ export function saveViaApp(blob: Blob, filename: string, win: FileSaveWindow | u
   return true;
 }
 
-/** Saves a blob made in the browser (CSV, PNG, SVG) as a file; nothing goes to the server. */
+/** Saves a blob made in the browser (Excel, PNG, SVG) as a file; nothing goes to the server. */
 export function saveBlob(blob: Blob, filename: string): void {
   if (saveViaApp(blob, filename)) return;
   const url = URL.createObjectURL(blob);

@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
-import { Alert, Badge, Button, ConfirmDialog, DateTimePicker, Dialog, EmptyState, IconButton, IconCalendar, IconChevronLeft, IconChevronRight, IconClock, IconPlus, IconRefresh, IconSettings, Select, TextField } from '../ui';
+import { Alert, Badge, Button, ConfirmDialog, DateTimePicker, Dialog, EmptyState, IconButton, IconCalendar, IconChevronLeft, IconChevronRight, IconClock, IconPlus, IconRefresh, IconSettings, IconTrash, Select, TextField } from '../ui';
 import { Panel } from './Board';
 import type { HolidayKind, HrClient, ShiftSettings, ShiftType } from './hrApi';
 import { day, fill, Loading, useLoad } from './HrViews';
+import { RowMenu } from './RowMenu';
+import { SaveBar } from '../settings/SaveBar';
 import './roster.css';
 
 // Shift settings (administrators). Every list is a table in a panel: "Add" stands in the panel's head, a row's own buttons at
@@ -12,8 +14,9 @@ import './roster.css';
 export const HOLIDAY: Record<HolidayKind, Key> = { holiday: 'roKindHoliday', transferred_day_off: 'roKindTransferred', working_day: 'roKindWorking' };
 const num = (v: string) => (v === '' ? NaN : Number(v));
 
-function AddButton({ lang, onClick, testId }: { lang: Lang; onClick: () => void; testId: string }) {
-  return <Button size="sm" variant="primary" icon={<IconPlus size={16} />} onClick={onClick} data-testid={testId}>{t(lang, 'roAdd')}</Button>;
+/** Says what it adds; `main` is the page's one green button. */
+function AddButton({ lang, label, main, onClick, testId }: { lang: Lang; label: Key; main?: boolean; onClick: () => void; testId: string }) {
+  return <Button size="sm" variant={main ? 'primary' : 'secondary'} icon={<IconPlus size={16} />} onClick={onClick} data-testid={testId}>{t(lang, label)}</Button>;
 }
 
 interface Row {
@@ -78,7 +81,7 @@ function EditorDialogs<T extends Row>({ ed, lang, title, testId, ready, children
         footer={
           <>
             <Button variant="secondary" onClick={() => ed.edit(null)} data-testid={`${testId}-cancel`}>{t(lang, 'roCancel')}</Button>
-            <Button type="submit" form={`${testId}-f`} variant="primary" loading={ed.busy} disabled={!ready} data-testid={`${testId}-save`}>{t(lang, isNew ? 'roAdd' : 'roSave')}</Button>
+            <Button type="submit" form={`${testId}-f`} variant="primary" loading={ed.busy} disabled={!ready} data-testid={`${testId}-save`}>{t(lang, isNew ? 'attAdd' : 'roSave')}</Button>
           </>
         }
       >
@@ -109,7 +112,7 @@ function RowActions<T extends Row>({ ed, lang, row, name = row.name }: { ed: Edi
   return (
     <td className="board-acts">
       <Button variant="secondary" size="sm" onClick={() => ed.edit(row)}>{t(lang, 'roEdit')}<span className="dx-sr-only">{`: ${name}`}</span></Button>
-      <Button variant="danger-ghost" size="sm" onClick={() => ed.setDoomed({ id: row.id, name })}>{t(lang, 'roDelete')}<span className="dx-sr-only">{`: ${name}`}</span></Button>
+      <RowMenu lang={lang} name={name} items={[{ id: 'delete', label: t(lang, 'roDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'row-delete', onSelect: () => ed.setDoomed({ id: row.id, name }) }]} />
     </td>
   );
 }
@@ -141,15 +144,21 @@ function EditorTable<T extends Row>({ ed, lang, cols, empty, row }: { ed: Editor
 function Windows({ client, lang }: { client: HrClient; lang: Lang }) {
   const s = useLoad(() => client.shiftSettings(), [client]);
   const [v, setV] = useState<ShiftSettings | null>(null);
+  const [base, setBase] = useState<ShiftSettings | null>(null); // as stored
   const [res, setRes] = useState<'ok' | 'failed' | null>(null);
   useEffect(() => {
-    if (s.data) setV(s.data);
+    if (s.data) {
+      setV(s.data);
+      setBase(s.data);
+    }
   }, [s.data]);
+  const dirty = v !== null && base !== null && (Object.keys(v) as Array<keyof ShiftSettings>).some((k) => !Object.is(v[k], base[k]));
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!v) return;
     try {
       await client.putShiftSettings(v);
+      setBase(v);
       setRes('ok');
     } catch {
       setRes('failed');
@@ -165,11 +174,11 @@ function Windows({ client, lang }: { client: HrClient; lang: Lang }) {
             <DateTimePicker label={t(lang, 'roNightEnd')} mode="time" lang={lang} required value={v.nightEnd} onChange={(e) => setV({ ...v, nightEnd: e.target.value })} />
             <TextField label={t(lang, 'roBefore')} type="number" min={0} max={720} required value={String(v.checkinBeforeMin)} onChange={(e) => setV({ ...v, checkinBeforeMin: num(e.target.value) })} />
             <TextField label={t(lang, 'roAfter')} type="number" min={0} max={720} required value={String(v.checkinAfterMin)} onChange={(e) => setV({ ...v, checkinAfterMin: num(e.target.value) })} />
-            <Button type="submit" variant="primary" data-testid="shift-settings-save">{t(lang, 'roSave')}</Button>
+            <SaveBar id="shift-settings" dirty={dirty} text={t(lang, 'admPolUnsaved')} saveLabel={t(lang, 'roSave')} cancelLabel={t(lang, 'cancel')} onCancel={() => { setV(base); setRes(null); }} />
           </form>
         )}
         <div role="status">
-          {res === 'ok' && <Alert tone="success">{t(lang, 'roSaved')}</Alert>}
+          {res === 'ok' && !dirty && <Alert tone="success">{t(lang, 'roSaved')}</Alert>}
           {res === 'failed' && <Alert tone="danger">{t(lang, 'roSetupFailed')}</Alert>}
         </div>
       </div>
@@ -192,7 +201,7 @@ function Types({ client, lang, onChange }: { client: HrClient; lang: Lang; onCha
   });
   const f = ed.form;
   return (
-    <Panel title={t(lang, 'roTypes')} icon={<IconClock size={20} />} tools={<AddButton lang={lang} onClick={() => ed.edit(NEW_TYPE)} testId="shift-type-add" />}>
+    <Panel title={t(lang, 'roTypes')} icon={<IconClock size={20} />} tools={<AddButton lang={lang} label="roAddType" main onClick={() => ed.edit(NEW_TYPE)} testId="shift-type-add" />}>
       <EditorTable
         ed={ed}
         lang={lang}
@@ -232,7 +241,7 @@ function Patterns({ client, lang, version }: { client: HrClient; lang: Lang; ver
   const typeName = (id: string | null) => (id ? (types.data?.items.find((x) => x.id === id)?.name ?? '?') : t(lang, 'roOff'));
   const f = ed.form;
   return (
-    <Panel title={t(lang, 'roPatterns')} icon={<IconRefresh size={20} />} tools={<AddButton lang={lang} onClick={() => ed.edit({ id: '', name: '', days: [null, null] })} testId="shift-pattern-add" />}>
+    <Panel title={t(lang, 'roPatterns')} icon={<IconRefresh size={20} />} tools={<AddButton lang={lang} label="roAddPattern" onClick={() => ed.edit({ id: '', name: '', days: [null, null] })} testId="shift-pattern-add" />}>
       <EditorTable
         ed={ed}
         lang={lang}
@@ -287,7 +296,7 @@ function Holidays({ client, lang }: { client: HrClient; lang: Lang }) {
             <output data-testid="holiday-year">{year}</output>
             <IconButton size="sm" variant="ghost" label={String(year + 1)} icon={<IconChevronRight size={16} />} disabled={year >= 2100} onClick={() => setYear(year + 1)} data-testid="holiday-next" />
           </span>
-          <AddButton lang={lang} onClick={() => ed.edit({ id: '', day: '', name: '', kind: 'holiday' })} testId="holiday-add" />
+          <AddButton lang={lang} label="roAddHoliday" onClick={() => ed.edit({ id: '', day: '', name: '', kind: 'holiday' })} testId="holiday-add" />
         </>
       }
     >

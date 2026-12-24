@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canDraw, mergeInto, newer, ordered, parseBoard, sanitizeElement, type BoardElement } from '../board/protocol';
 import { PollsPanel, QaPanel } from './ActivityPanels';
-import { EMPTY_ACT, csvCell, leadManager, parseAct, parsePollDef, pollsCsv, qaCsv, reduceAct, snapshot, visibleQuestions, type ActMsg, type ActState, type Poll, type Sender } from './protocol';
+import { EMPTY_ACT, leadManager, parseAct, parsePollDef, pollsTable, qaTable, reduceAct, snapshot, visibleQuestions, type ActMsg, type ActState, type Poll, type Sender } from './protocol';
 
 afterEach(cleanup);
 
@@ -48,18 +48,16 @@ describe('polls', () => {
     expect(run([[{ t: 'poll.poke' }, ann]], s)).toBe(s);
     expect(run([[{ t: 'poll.poke' }, host]], s)).toBe(s);
   });
-  it('the CSV has the counts, named ballots only for non-anonymous polls, and defuses formulas', () => {
+  it('the Excel table has the counts, and names only for polls that are not anonymous', () => {
     const polls = [
       mkPoll({ q: '=HYPERLINK("x")', counts: [1, 0], voters: 1, votes: { a: [0] } }),
       mkPoll({ id: 'poll-000002', anon: true, counts: [0, 1], voters: 1, votes: { a: [1] } }),
     ];
-    const csv = pollsCsv(polls, (id) => (id === 'a' ? 'Ann' : id));
-    expect(csv.startsWith('﻿poll,question')).toBe(true);
-    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
-    const named = csv.split('\r\n').filter((l) => l.includes('Ann'));
-    expect(named).toHaveLength(1); // the anonymous poll's ballot is not named
-    expect(csvCell('+1')).toBe("'+1");
-    expect(csvCell('a,b')).toBe('"a,b"');
+    const { rows } = pollsTable(polls, (id) => (id === 'a' ? 'Ann' : id), { header: ['h'], open: 'live', closed: 'done' });
+    expect(rows).toHaveLength(4);
+    expect(rows[0]!.slice(0, 2)).toEqual([1, '=HYPERLINK("x")']);
+    expect(rows.map((r) => r[4])).toEqual([1, 0, 0, 1]);
+    expect(rows.map((r) => r[6])).toEqual(['Ann', null, null, null]); // the anonymous poll's ballot is not named
   });
 });
 
@@ -92,7 +90,7 @@ describe('Q&A', () => {
     expect(visibleQuestions(s.qa, true, 'top')).toHaveLength(2);
     s = run([[{ t: 'qa.mod', id: 'q-0000001', op: 'delete' }, host]], s);
     expect(s.qa.map((q) => q.id)).toEqual(['q-0000002']);
-    expect(qaCsv(s.qa, 'Anonymous')).toContain('question q-0000002,Bob,2,false,true');
+    expect(qaTable(s.qa, { header: ['h'], yes: 'Yes', no: 'No', anon: 'Anonymous', time: () => 'now' }).rows).toEqual([['question q-0000002', 'Bob', 2, 'No', 'Yes', 'now']]);
   });
   it('a late joiner gets a snapshot from a manager only; it carries no poll and no ballot', () => {
     let s = run([[ask('q-0000001'), ann]], { ...EMPTY_ACT, polls: [mkPoll({ counts: [0, 1], voters: 1, votes: { a: [1] } })] });
@@ -158,7 +156,7 @@ describe('whiteboard sync', () => {
 });
 
 describe('panels', () => {
-  const base = { lang: 'en' as const, onClose: () => {}, onCsv: () => {} };
+  const base = { lang: 'en' as const, onClose: () => {}, onExcel: () => {} };
   it('a member votes once and then sees the results; the host creates and ends polls', () => {
     const s = { polls: [mkPoll()] };
     const onVote = vi.fn();
@@ -184,7 +182,7 @@ describe('panels', () => {
     fireEvent.change(opts[1]!, { target: { value: 'No' } });
     fireEvent.click(screen.getByTestId('poll-launch'));
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ q: 'Coffee?', options: ['Yes', 'No'], multi: false, anon: false }));
-    expect(screen.getByTestId('polls-csv')).toBeTruthy();
+    expect(screen.getByTestId('polls-excel')).toBeTruthy();
   });
   it('a voter who already voted (mine, from the API) sees no ballot, only the result; a failed call shows a note', () => {
     render(<PollsPanel {...base} polls={[mkPoll({ mine: [1], counts: [0, 1], voters: 1 })]} manager={false} error onCreate={() => {}} onEnd={() => {}} onVote={() => {}} />);

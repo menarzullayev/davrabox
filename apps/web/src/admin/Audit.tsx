@@ -1,6 +1,6 @@
-import { EmptyState, LoadingState, Alert, Button, Combobox, DateTimePicker, Select, TextField } from '../ui';
+import { EmptyState, IconX, LoadingState, Alert, Button, Combobox, DateTimePicker, Select, TextField } from '../ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { t } from '../i18n';
+import { t, type Lang } from '../i18n';
 import type { AuditEntry, AuditFilters, ExportFormat } from './client';
 import { AUDIT_PRESETS, EMPTY_AUDIT_FORM, formatTimestamp, mergePage, presetRange, toAuditFilters, type AuditForm, type PagedState } from './helpers';
 import { auditActionLabel, auditIsProblem } from './audit-labels';
@@ -9,15 +9,22 @@ import { ErrorBox, TableWrap, tf, useAdmin } from './ui';
 
 const PAGE = 50;
 const ACTION_HINTS = ['auth.', 'user.', 'department.', 'policy.', 'meeting.', 'audit.'];
-const FORMATS: Array<{ id: ExportFormat; label: string }> = [
-  { id: 'csv', label: 'CSV' },
+/** Excel is made here from the JSON export, so it has the plain-language action names; the other two are for log systems. */
+const FORMATS: Array<{ id: 'xlsx' | ExportFormat; label: string }> = [
+  { id: 'xlsx', label: 'Excel (.xlsx)' },
   { id: 'json', label: 'JSON Lines' },
   { id: 'cef', label: 'CEF' },
 ];
 
+/** More rows than this would make a very heavy file in the browser: the period has to be narrowed. */
+const EXCEL_ROWS = 100_000;
+
+const actorText = (r: AuditEntry, lang: Lang) => (r.actorEmail === 'platform administrator' ? t(lang, 'admActorPlatform') : (r.actorEmail ?? r.actorId ?? t(lang, 'admSystem')));
+
 export function Audit() {
   const { client, lang, report } = useAdmin();
   const [form, setForm] = useState<AuditForm>(EMPTY_AUDIT_FORM);
+  const [range, setRange] = useState<string | null>(null); // the quick range in use
   const [applied, setApplied] = useState<AuditFilters>({});
   const [state, setState] = useState<PagedState<AuditEntry>>({ items: [], next: null });
   const [loading, setLoading] = useState(true);
@@ -27,7 +34,7 @@ export function Audit() {
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [format, setFormat] = useState<ExportFormat>('csv');
+  const [format, setFormat] = useState<'xlsx' | ExportFormat>('xlsx');
   const reqId = useRef(0);
 
   const load = useCallback(
@@ -53,32 +60,34 @@ export function Audit() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applied, client]);
 
-  const apply = (e: React.FormEvent) => {
-    e.preventDefault();
-    const { filters, error } = toAuditFilters(form);
-    if (error) {
-      setFormErr(t(lang, error));
-      return;
-    }
-    setFormErr(null);
+  // The table follows the filters by itself: a short pause after typing applies them, a quick range at once.
+  const apply = (next: AuditForm) => {
+    const { filters, error } = toAuditFilters(next);
+    setFormErr(error ? t(lang, error) : null);
+    if (error || JSON.stringify(filters) === JSON.stringify(applied)) return;
     setVerifyMsg(null);
     setApplied(filters);
   };
+  useEffect(() => {
+    const id = setTimeout(() => apply(form), 300);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form]);
 
-  const reset = () => {
-    setForm(EMPTY_AUDIT_FORM);
-    setFormErr(null);
-    setApplied({});
-  };
-
-  // A quick range fills the form and applies at once (the other filters stay as typed).
-  const preset = (hours: number) => {
-    const next = { ...form, ...presetRange(hours) };
+  const update = (next: AuditForm, preset: string | null) => {
     setForm(next);
-    const { filters } = toAuditFilters(next);
-    setFormErr(null);
-    setVerifyMsg(null);
-    setApplied(filters);
+    setRange(preset);
+  };
+  const reset = () => {
+    update(EMPTY_AUDIT_FORM, null);
+    apply(EMPTY_AUDIT_FORM);
+  };
+  /** A quick range; pressing the chosen one again takes it off. The other filters stay as typed. */
+  const preset = (id: string, hours: number) => {
+    const off = range === id;
+    const next = { ...form, ...(off ? { from: '', to: '' } : presetRange(hours)) };
+    update(next, off ? null : id);
+    apply(next);
   };
 
   const doExport = async () => {
@@ -86,7 +95,15 @@ export function Audit() {
     setErr(null);
     setNotice('');
     try {
-      const { blob, filename } = await client.exportAudit(format, applied);
+      const file = await client.exportAudit(format === 'xlsx' ? 'json' : format, applied);
+      let { blob, filename } = file;
+      if (format === 'xlsx') {
+        const rows = (await blob.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l) as AuditEntry);
+        if (rows.length > EXCEL_ROWS) return setErr(tf(lang, 'admExcelTooMany', { n: EXCEL_ROWS }));
+        const { xlsxFile } = await import('../xlsx');
+        blob = xlsxFile(t(lang, 'admAudit'), [t(lang, 'admTime'), t(lang, 'admActor'), t(lang, 'admAction'), t(lang, 'admTarget')], rows.map((r) => [formatTimestamp(r.at, lang), actorText(r, lang), auditActionLabel(r.action, lang), r.target]));
+        filename = filename.replace(/\.[^.]*$/, '') + '.xlsx';
+      }
       saveBlob(blob, filename);
       setNotice(tf(lang, 'admExported', { name: filename }));
     } catch (e) {
@@ -114,7 +131,7 @@ export function Audit() {
     }
   };
 
-  const set = (k: keyof AuditForm) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof AuditForm) => (e: { target: { value: string } }) => update({ ...form, [k]: e.target.value }, k === 'from' || k === 'to' ? null : range);
 
   return (
     <section aria-labelledby="sec-audit">
@@ -123,7 +140,7 @@ export function Audit() {
         <h2 id="sec-audit" className="sec-title">{t(lang, 'admAudit')}</h2>
         <div className="toolbar">
           <div className="row export-row">
-            <Select aria-label={t(lang, 'admExportFormat')} value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)} data-testid="audit-export-format">
+            <Select aria-label={t(lang, 'admExportFormat')} value={format} onChange={(e) => setFormat(e.target.value as typeof format)} data-testid="audit-export-format">
               {FORMATS.map((f) => (
                 <option key={f.id} value={f.id}>{f.label}</option>
               ))}
@@ -134,18 +151,15 @@ export function Audit() {
         </div>
       </div>
       {/* The common questions first (a period, a person); the exact dates, action and object wait under "More filters". */}
-      <form onSubmit={apply} className="filters audit-filters" role="search">
+      <form onSubmit={(e) => { e.preventDefault(); apply(form); }} className="filters audit-filters" role="search">
         <TextField label={t(lang, 'admActor')} maxLength={254} value={form.actor} onChange={set('actor')} autoComplete="off" />
-        <div className="row filter-actions">
-          <Button type="submit" variant="primary">{t(lang, 'admApply')}</Button>
-          <Button type="button" onClick={reset}>{t(lang, 'admReset')}</Button>
-        </div>
         <div className="row audit-presets" role="group" aria-label={t(lang, 'admPresetsLabel')}>
           {AUDIT_PRESETS.map((p) => (
-            <Button key={p.id} type="button" size="sm" variant="secondary" onClick={() => preset(p.hours)} data-testid={`audit-${p.id}`}>{t(lang, p.id)}</Button>
+            <Button key={p.id} type="button" variant="secondary" aria-pressed={range === p.id} onClick={() => preset(p.id, p.hours)} data-testid={`audit-${p.id}`}>{t(lang, p.id)}</Button>
           ))}
+          {Object.values(form).some(Boolean) && <Button type="button" variant="ghost" icon={<IconX size={16} />} onClick={reset} data-testid="audit-reset">{t(lang, 'admReset')}</Button>}
         </div>
-        <details className="adm-more audit-more" open={Boolean(form.from || form.to || form.action || form.target) || undefined}>
+        <details className="adm-more audit-more" open={Boolean((!range && (form.from || form.to)) || form.action || form.target) || undefined}>
           <summary>{t(lang, 'admMoreFilters')}</summary>
           <div className="audit-more__grid">
             <DateTimePicker label={t(lang, 'admFrom')} lang={lang} value={form.from} onChange={set('from')} />
@@ -177,7 +191,7 @@ export function Audit() {
             {state.items.map((r) => (
               <tr key={r.id}>
                 <td data-label={t(lang, 'admTime')}><time dateTime={r.at}>{formatTimestamp(r.at, lang)}</time></td>
-                <td data-label={t(lang, 'admActor')}>{(r.actorEmail === 'platform administrator' ? t(lang, 'admActorPlatform') : r.actorEmail) ?? (r.actorId ? <span className="code">{r.actorId}</span> : <span className="muted">{t(lang, 'admSystem')}</span>)}</td>
+                <td data-label={t(lang, 'admActor')}>{r.actorEmail ? actorText(r, lang) : <span className={r.actorId ? 'code' : 'muted'}>{actorText(r, lang)}</span>}</td>
                 <td data-label={t(lang, 'admAction')}>
                   {/* The plain-language name; the technical code stays in the tooltip and the export. */}
                   <span className={auditIsProblem(r.action) ? 'bad' : undefined} title={r.action}>{auditActionLabel(r.action, lang)}</span>

@@ -37,6 +37,7 @@ export const profileUz = {
   pfDateAuto: 'Til bo‘yicha',
   pfTime24: '24 soatlik (14:30)',
   pfTime12: '12 soatlik (2:30 PM)',
+  pfUnsaved: 'Saqlanmagan o‘zgarishlar bor',
   pfSave: 'Saqlash',
   pfSaved: 'Profil saqlandi',
   pfSaveFailed: 'Saqlab bo‘lmadi. Qaytadan urinib ko‘ring.',

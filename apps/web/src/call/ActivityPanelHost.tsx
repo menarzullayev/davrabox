@@ -1,7 +1,9 @@
 import type { Participant } from 'livekit-client';
 import { t, type Lang } from '../i18n';
 import { PollsPanel, QaPanel } from './activity/ActivityPanels';
-import { isManagerRole, pollsCsv, qaCsv, visibleQuestions } from './activity/protocol';
+import { isManagerRole, pollsTable, qaTable, visibleQuestions } from './activity/protocol';
+import type { Table } from './activity/protocol';
+import { dateText } from '../ui/dates';
 import type { ActivityApi } from './activity/useActivity';
 import { BoardPanel } from './board/BoardPanel';
 import type { BoardApi } from './board/useBoard';
@@ -28,7 +30,10 @@ export function ActivityPanelHost({ lang, panel, activity, board, participants, 
     const p = participants.find((x) => x.identity === id);
     return p ? p.name || p.identity : id;
   };
-  const csv = (text: string, kind: 'polls' | 'qa') => saveBlob(new Blob([text], { type: 'text/csv;charset=utf-8' }), `${fileBase(title, 'meeting')}-${kind}-${stamp()}.csv`);
+  const excel = async ({ header, rows }: Table, sheet: string, kind: 'polls' | 'qa') => {
+    const { xlsxFile } = await import('../xlsx');
+    saveBlob(xlsxFile(sheet, header, rows), `${fileBase(title, 'meeting')}-${kind}-${stamp()}.xlsx`);
+  };
   if (panel === 'polls') {
     return (
       <PollsPanel
@@ -39,7 +44,7 @@ export function ActivityPanelHost({ lang, panel, activity, board, participants, 
         onCreate={activity.createPoll}
         onEnd={activity.endPoll}
         onVote={activity.votePoll}
-        onCsv={() => csv(pollsCsv(activity.state.polls, nameOf), 'polls')}
+        onExcel={() => void excel(pollsTable(activity.state.polls, nameOf, { header: t(lang, 'xlPollCols').split('|'), open: t(lang, 'pollLive'), closed: t(lang, 'pollClosed') }), t(lang, 'pollTitle'), 'polls')}
         onClose={onClose}
       />
     );
@@ -58,7 +63,7 @@ export function ActivityPanelHost({ lang, panel, activity, board, participants, 
         onVote={(id, up) => activity.send({ t: 'qa.vote', id, up })}
         onMod={(id, op) => activity.send({ t: 'qa.mod', id, op })}
         onAnonAllowed={(on) => activity.send({ t: 'qa.cfg', anon: on })}
-        onCsv={() => csv(qaCsv(activity.state.qa, t(lang, 'qaAnonName')), 'qa')}
+        onExcel={() => void excel(qaTable(activity.state.qa, { header: t(lang, 'xlQaCols').split('|'), yes: t(lang, 'xlYes'), no: t(lang, 'xlNo'), anon: t(lang, 'qaAnonName'), time: (ts) => dateText(lang, new Date(ts), { time: true }) }), t(lang, 'qaTitle'), 'qa')}
         onClose={onClose}
       />
     );

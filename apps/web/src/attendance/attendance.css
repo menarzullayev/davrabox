@@ -124,7 +124,7 @@
   .hr-stats--cards [data-tone='danger'] dd:not(.hr-stats__sub), .board-table td[data-tone='danger'] { color: var(--danger-fg); }
 
   /* A titled panel holding a table: the heading with its icon on the left, search or buttons on the right. */
-  .board { min-width: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); overflow: hidden; }
+  .board { min-width: 0; border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); overflow: clip; }
   .board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--border); background: var(--surface-1); }
   .board__icon { display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem; border-radius: var(--radius-lg); background: var(--surface-1); color: var(--accent); }
   .board .board__title { color: var(--text); flex: 1 1 5rem; min-inline-size: 0; margin: 0; font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--weight-semibold); }
@@ -148,7 +148,7 @@
   .board td.board-acts { white-space: nowrap; }
   .board td.board-acts > .dx-btn + .dx-btn { margin-inline-start: var(--space-2); }
   .hr-page table.data td.actions { text-align: end; }
-  .hr-page table.data td.actions > * { vertical-align: middle; }
+  .hr-page table.data td.actions > *, .board td.board-acts > * { vertical-align: middle; }
   .board__body > .muted { margin: 0; font-size: var(--text-sm); }
   .board-note .dx-field__label { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The administrator's tables inside a panel: the panel is their frame. */

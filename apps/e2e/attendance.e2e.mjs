@@ -6,7 +6,7 @@
 //      check-in is refused with the distance; inside it, with the fake camera, the arrival is recorded. After that
 //      nothing more is asked that day (only arrivals are recorded).
 //   3. The admin, as HR, opens the timesheet grid: the employee's day is "P" (present), the days before the start date are blank,
-//      and the CSV export downloads.
+//      and the Excel export downloads.
 //   4. The employee asks for a day off next week; the admin approves it; the employee sees the answer and the timesheet shows the
 //      absence instead of an empty (later: absent) day.
 import { randomBytes } from 'node:crypto';
@@ -236,13 +236,14 @@ try {
     const next = (await row.locator('td').nth(ahead - 1).innerText()).trim();
     check('the same working day next week is not counted as absent yet', next === '', `day ${ahead} = "${next}"`);
   }
-  await a.getByTestId('ts-format').click();
-  await a.locator('[role=option][data-value=csv]').click();
   const [download] = await Promise.all([a.waitForEvent('download', { timeout: 20000 }), a.getByTestId('ts-download').click()]);
-  const csv = await readFile(await download.path(), 'utf8');
+  const file = await readFile(await download.path());
+  check('the Excel timesheet downloads', /\.xlsx$/i.test(download.suggestedFilename()) && file.length > 1000 && file.subarray(0, 2).toString() === 'PK', download.suggestedFilename());
+  // The same sheet as text (the API still has it for other systems), to read the employee's row.
+  const month = /\d{4}-\d{2}/.exec(download.suggestedFilename())?.[0] ?? '';
+  const csv = await (await api('GET', `/timesheet?month=${month}&format=csv&lang=en`)).text();
   const line = csv.split(/\r?\n/).find((l) => l.includes(emp.last)) ?? '';
-  check('the CSV export downloads', /\.csv$/i.test(download.suggestedFilename()) && csv.length > 0, download.suggestedFilename());
-  check("the CSV has the employee's row with the present day", line.split(/[;,]/).map((x) => x.replace(/"/g, '').trim()).includes('P'), line.slice(0, 160));
+  check("the timesheet file has the employee's row with the present day", line.split(/[;,]/).map((x) => x.replace(/"/g, '').trim()).includes('P'), line.slice(0, 160));
 
   // ---------- 4. a request for a day off: employee asks, admin approves, the timesheet follows ----------
   const type = await api('POST', '/absence-types', { name: `Vacation ${tag}`, paid: true });

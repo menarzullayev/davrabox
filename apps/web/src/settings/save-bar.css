@@ -1,0 +1,17 @@
+@layer dx {
+  /* A field reached with the keyboard stops above the bar, not under it. */
+  html:has(.save-bar[data-dirty]) { scroll-padding-block-end: 12rem; }
+  .save-bar { grid-column: 1 / -1; outline: none; }
+  .save-bar:not([data-dirty]) { block-size: 0; margin-block-start: calc(var(--space-4) * -1); }
+  .save-bar[data-dirty] {
+    position: sticky; bottom: var(--space-3); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+    padding: var(--space-2) var(--space-3); border: var(--border-w) solid var(--accent); border-radius: var(--radius-lg); background: var(--surface-1); box-shadow: var(--shadow-2);
+  }
+  .save-bar__text { flex: 1 1 10rem; color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+  @media (max-width: 639px) {
+    /* Above the tab bar; the two buttons share the line under the text. */
+    .save-bar[data-dirty] { bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    .save-bar__text { flex-basis: 100%; }
+    .save-bar > .dx-btn { flex: 1 1 0; }
+  }
+}

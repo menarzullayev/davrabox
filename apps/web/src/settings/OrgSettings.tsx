@@ -3,6 +3,7 @@ import type { SettingItem, SettingsView } from '../api';
 import { t, type Key, type Lang } from '../i18n';
 import { Alert, Button, IconRefresh, Select, Skeleton, Switch, TextField, useToast } from '../ui';
 import { GROUPS, SettingControl, labelOf, hintOf, matches, optionLabel } from './MySettings';
+import { SaveBar } from './SaveBar';
 import type { SettingsApi, SettingsGroup } from './MySettings';
 
 export type OrgGroup = SettingsGroup | 'organization';
@@ -122,11 +123,7 @@ export function OrgSettings({ lang, api, only, embedded = false, onDirty }: { la
           })}
         </fieldset>
       ))}
-      <div className="pg-actions">
-        <Button variant="primary" loading={busy} disabled={!Object.keys(draft).length} onClick={() => void save()} data-testid="os-save">
-          {t(lang, 'msAdminSave')}
-        </Button>
-      </div>
+      <SaveBar id="os" dirty={dirty} busy={busy} text={t(lang, 'admPolUnsaved')} saveLabel={t(lang, 'admSave')} cancelLabel={t(lang, 'cancel')} onCancel={() => view && load(view)} onSave={() => void save()} />
     </section>
   );
 }
