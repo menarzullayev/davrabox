@@ -37,7 +37,8 @@ export function signIn(opts: { lang?: Lang; loginHint?: string; idpHint?: 'googl
     ...(opts.urlState ? { url_state: opts.urlState } : {}),
     ...(opts.loginHint ? { login_hint: opts.loginHint } : {}),
     // kc_idp_hint skips Keycloak's own form and goes straight to Google / Microsoft (sign-up page buttons, decision 4).
-    extraQueryParams: { ui_locales: opts.lang ?? detectLang(), ...(opts.idpHint ? { kc_idp_hint: opts.idpHint } : {}) },
+    // Not in the Android app: they refuse embedded pages, and the form's own buttons go through the phone's browser (platform/app-return.ts).
+    extraQueryParams: { ui_locales: opts.lang ?? detectLang(), ...(opts.idpHint && !isCapacitorShell() ? { kc_idp_hint: opts.idpHint } : {}) },
   });
 }
 
@@ -73,6 +74,11 @@ async function sha256b64url(text: string): Promise<string> {
  * bound to this session by a hash of a nonce, the session id, the client and the provider).
  */
 export async function linkProvider(provider: string, sid: string, returnTo: string): Promise<void> {
+  // The Android app: Google and Microsoft open only in the phone's browser, so the linking is done on the site there.
+  if (isCapacitorShell()) {
+    location.assign(`https://www.${location.host}${returnTo}`);
+    return;
+  }
   const nonce = crypto.randomUUID();
   const clientId = 'davrabox-web';
   const hash = await sha256b64url(nonce + sid + clientId + provider);

@@ -136,3 +136,41 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// Inside the Android app Google and Microsoft do not open: they refuse embedded pages, so the shell sent only their page to the
+// phone's browser, and the way back ended there without this page's cookie ("page has expired"). The whole sign-in now happens in
+// the browser: the same request (state and PKCE challenge of the app) is opened there through the www name, which the shell hands to
+// the browser and the server redirects here. The app page the browser ends on hands the answer back to the app (app-return.ts).
+(function () {
+  if (!window.Capacitor && !window.androidBridge) return;
+  var KEY = 'dx.signin.request';
+  try {
+    if (/\/protocol\/openid-connect\/auth$/.test(location.pathname) && /[?&]code_challenge=/.test(location.search)) {
+      sessionStorage.setItem(KEY, location.pathname + location.search);
+    }
+  } catch (e) {
+    /* storage unavailable: the provider's own link applies */
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[id^="social-"]') : null;
+    if (!a) return;
+    var request = null;
+    try {
+      request = sessionStorage.getItem(KEY);
+    } catch (x) {
+      /* as above */
+    }
+    if (!request) return;
+    e.preventDefault();
+    location.assign('https://www.' + location.host + request + '&kc_idp_hint=' + encodeURIComponent(a.id.slice(7)));
+  });
+  // The app got a link (the finished sign-in, or a meeting link) while this page is showing: open it.
+  window.addEventListener('sammeet:join', function (e) {
+    try {
+      var u = new URL(e.detail.url);
+      if (u.origin === location.origin) location.assign(u.href);
+    } catch (x) {
+      /* not an address: ignored */
+    }
+  });
+})();
