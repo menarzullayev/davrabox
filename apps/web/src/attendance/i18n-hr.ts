@@ -1,7 +1,5 @@
 // The HR (attendance) tab. Spread into the main dictionaries at the end of ../i18n.ts; Russian and English must have the same keys.
 export const hrUz = {
-  shAttendance: 'Davomat',
-  hrTitle: 'Davomat',
   hrNoAccess: 'Davomat sizga ulanmagan. Administratorga murojaat qiling.',
   hrLoading: 'Yuklanmoqda…',
   hrError: 'Yuklab bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.',
@@ -85,9 +83,6 @@ export const hrUz = {
   hrNoDepartment: 'Bo‘limsiz',
   hrNobody: 'Hech kim.',
   hrDepartment: 'Bo‘lim',
-  hrCameAt: 'Keldi: {t}',
-  hrStartsAt: 'Ish boshlanishi: {t}',
-  hrLateBy: 'Kechikdi: {d}',
   hrViaKiosk: 'Kiosk: {name}',
   hrViaZone: 'Hudud: {name}',
   hrViaCorrection: 'Tuzatish orqali',

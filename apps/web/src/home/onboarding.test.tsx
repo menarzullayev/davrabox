@@ -200,7 +200,7 @@ describe('personal workspace set-up after a first Google/Microsoft sign-in', () 
 
 describe('device check mode of the pre-join screen', () => {
   it('has its own title and "Done", and no "do not show again" choice', () => {
-    render(<PreJoin lang="en" mode="test" title={en.obDeviceTestLead} onJoin={vi.fn()} onCancel={vi.fn()} />);
+    render(<PreJoin lang="en" mode="test" title="Can you see yourself?" onJoin={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en.obDeviceTestTitle);
     expect(screen.getByTestId('prejoin-join').textContent).toBe(en.obDeviceTestDone);
     expect(screen.queryByTestId('prejoin-skip')).toBeNull();

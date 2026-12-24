@@ -36,7 +36,6 @@ export const balEn: Record<keyof typeof balUz, string> = {
   balAccrualUpfront: 'Whole year on 1 January',
   balCap: 'Carry-over cap (days)',
   balCapUnlimited: 'Carry over without a limit',
-  balRuleSave: 'Save rule',
   balRuleBad: 'Quota and cap: 0 to 366, at most two decimals.',
   balAdjustDays: 'Days (+ or −)',
   balAdjustNote: 'Note (required)',

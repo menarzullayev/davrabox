@@ -64,7 +64,6 @@ export const rosterEn: Record<RosterKey, string> = {
   roMySwaps: 'My swaps',
   roIncomingSwaps: 'Asked of you',
   roNoSwaps: 'No swaps.',
-  roSwapLine: '{a}: {ad} ⇄ {b}: {bd}',
   roStPendingPartner: 'waiting for the colleague',
   roStPendingManager: 'waiting for the manager',
   roStApproved: 'approved',

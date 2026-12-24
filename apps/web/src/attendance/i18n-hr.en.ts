@@ -2,8 +2,6 @@
 import type { HrKey } from './i18n-hr';
 
 export const hrEn: Record<HrKey, string> = {
-  shAttendance: 'Attendance',
-  hrTitle: 'Attendance',
   hrNoAccess: 'Attendance is not set up for you. Contact your administrator.',
   hrLoading: 'Loading…',
   hrError: 'Could not load. Try again in a moment.',
@@ -87,9 +85,6 @@ export const hrEn: Record<HrKey, string> = {
   hrNoDepartment: 'No department',
   hrNobody: 'Nobody.',
   hrDepartment: 'Department',
-  hrCameAt: 'In: {t}',
-  hrStartsAt: 'Starts: {t}',
-  hrLateBy: 'Late: {d}',
   hrViaKiosk: 'Kiosk: {name}',
   hrViaZone: 'Zone: {name}',
   hrViaCorrection: 'By correction',

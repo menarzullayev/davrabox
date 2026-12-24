@@ -197,7 +197,6 @@ export const homeUz = {
   acSeats: 'Tashkilotda bo‘sh o‘rin qolmagan. Tashkilot administratoriga murojaat qiling.',
   obErrNotAllowed: 'Bu hisob bilan davom etib bo‘lmaydi. Boshqa hisob bilan kiring.',
   obDeviceTestTitle: 'Kamera va mikrofon tekshiruvi',
-  obDeviceTestLead: 'O‘zingizni ko‘ryapsizmi? Tayyor bo‘lsa, “Tayyor” tugmasini bosing.',
   obDeviceTestDone: 'Tayyor',
   hQuickTitle: 'Tezkor uchrashuv',
   hQuickTitleOf: '{name} bilan uchrashuv',

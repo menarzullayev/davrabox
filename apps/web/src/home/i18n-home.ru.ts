@@ -196,7 +196,6 @@ export const homeRu: Record<HomeKey, string> = {
   acSeats: 'В организации не осталось свободных мест. Обратитесь к администратору организации.',
   obErrNotAllowed: 'С этим аккаунтом продолжить нельзя. Войдите с другим аккаунтом.',
   obDeviceTestTitle: 'Проверка камеры и микрофона',
-  obDeviceTestLead: 'Видите себя? Если всё в порядке, нажмите «Готово».',
   obDeviceTestDone: 'Готово',
   hQuickTitle: 'Быстрая встреча',
   hQuickTitleOf: 'Встреча с {name}',

@@ -62,7 +62,6 @@ export const rosterUz = {
   roMySwaps: 'Mening almashtirishlarim',
   roIncomingSwaps: 'Sizdan so‘ralgan almashtirishlar',
   roNoSwaps: 'Almashtirishlar yo‘q.',
-  roSwapLine: '{a}: {ad} ⇄ {b}: {bd}',
   roStPendingPartner: 'hamkasb javobi kutilmoqda',
   roStPendingManager: 'rahbar tasdig‘i kutilmoqda',
   roStApproved: 'tasdiqlandi',

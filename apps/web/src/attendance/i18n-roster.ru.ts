@@ -64,7 +64,6 @@ export const rosterRu: Record<RosterKey, string> = {
   roMySwaps: 'Мои обмены',
   roIncomingSwaps: 'Запросы к вам',
   roNoSwaps: 'Обменов нет.',
-  roSwapLine: '{a}: {ad} ⇄ {b}: {bd}',
   roStPendingPartner: 'ждёт ответа коллеги',
   roStPendingManager: 'ждёт руководителя',
   roStApproved: 'одобрено',
