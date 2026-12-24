@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Track, type Participant, type RemoteTrack } from 'livekit-client';
 import { readMirror, shouldMirror } from '../platform/camera';
 
@@ -14,6 +14,9 @@ export function crossOrientation(videoW: number, videoH: number, boxW: number, b
   return (b > 1.15 && v < 0.87) || (b < 0.87 && v > 1.15);
 }
 
+/** What changes which track a tile shows or plays. A tile is not re-rendered for speaking changes, so it listens itself. */
+const TRACK_EVENTS = ['trackPublished', 'trackUnpublished', 'trackSubscribed', 'trackUnsubscribed', 'trackMuted', 'trackUnmuted', 'localTrackPublished', 'localTrackUnpublished'] as const;
+
 /**
  * The only place where a LiveKit track meets a DOM element. It renders the `<video>` of a participant's camera or
  * screen (when there is something to show) and, for remote participants, the `<audio>` that plays their microphone (or the sound shared with a screen).
@@ -22,12 +25,27 @@ export function crossOrientation(videoW: number, videoH: number, boxW: number, b
 export function LiveMedia({ p, kind, local }: { p: Participant; kind: 'camera' | 'share'; local: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  // Re-reads the participant's tracks when they change (the call screen above is memoised and may not re-render then).
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (typeof p.on !== 'function') return undefined;
+    for (const e of TRACK_EVENTS) p.on(e, bump);
+    return () => {
+      for (const e of TRACK_EVENTS) p.off(e, bump);
+    };
+  }, [p]);
 
   const pub = p.getTrackPublication(kind === 'camera' ? Track.Source.Camera : Track.Source.ScreenShare);
   const track = pub?.track;
   const showVideo = !!track && (kind === 'share' || !pub?.isMuted);
   // Your own camera is shown like a mirror when the saved preference says so, the back camera never (decision 49); others see it unmirrored.
   const mirrored = kind === 'camera' && local && shouldMirror(track?.mediaStreamTrack?.getSettings?.().facingMode, readMirror());
+  // A switched camera keeps its track object but may face the other way: the mirror follows.
+  useEffect(() => {
+    if (!local || kind !== 'camera' || !track || typeof track.on !== 'function') return undefined;
+    track.on('restarted', bump);
+    return () => void track.off('restarted', bump);
+  }, [local, kind, track]);
 
   useEffect(() => {
     const el = videoRef.current;

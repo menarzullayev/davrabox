@@ -2,10 +2,11 @@
  * One video processor for the local camera that chains the two effects: low-light correction first (so segmentation sees a
  * brighter picture), then the background (blur or image) from @livekit/track-processors. A LiveKit track holds only one
  * processor, so both effects live in this single transformer and switching between them never restarts the camera.
+ * Loaded on demand through camera-fx-support.ts (the support probe and applyCameraFx live there).
  */
-import { BackgroundTransformer, ProcessorWrapper, supportsBackgroundProcessors } from '@livekit/track-processors';
+import { BackgroundTransformer, ProcessorWrapper } from '@livekit/track-processors';
 import type { LocalVideoTrack } from 'livekit-client';
-import { LowLightFilter, lowLightSupported } from './lowlight';
+import { LowLightFilter } from './lowlight';
 
 type InitOpts = Parameters<BackgroundTransformer['init']>[0];
 
@@ -96,8 +97,6 @@ export class CameraFxTransformer {
     controller.enqueue(f);
   }
 }
-
-export const cameraFxSupport = () => ({ background: supportsBackgroundProcessors(), lowLight: lowLightSupported() && ProcessorWrapper.isSupported });
 
 const NAME = 'davra-camfx';
 let current: { track: LocalVideoTrack; proc: ProcessorWrapper<FxOptions>; fx: CameraFxTransformer } | null = null;

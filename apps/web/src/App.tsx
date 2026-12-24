@@ -13,9 +13,8 @@ import { HostWait, JoinNotice } from './settings/JoinRules';
 import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
 import { ApiError } from './api';
 import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
-import { Call } from './Call';
 import { t, type Key, type Lang } from './i18n';
-import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
+import { CallLoadingScreen, LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
 import { FRESH, keys } from './data/freshness';
 import { activeOrg, bindOrgToUser, setActiveOrg } from './platform/org';
 import { bindBoardsToUser } from './pages/boards-store';
@@ -40,6 +39,10 @@ const LINK_PASSCODE = typeof location === 'undefined' ? null : passcodeFromLocat
 
 // Loaded on demand so the home/call bundle does not grow for non-admins.
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
+// The call screen (LiveKit SDK, camera effects) is a chunk of its own: the home screen does not download it. It is fetched in
+// advance as soon as a join is under way (pre-join check, waiting room, a reload back into a call), so entering is not delayed.
+const loadCall = () => import('./Call');
+const Call = lazy(() => loadCall().then((m) => ({ default: m.Call })));
 
 /** Skips the pre-join screen for someone who ticked "do not show this next time"; they join with what they last left switched on or off (decision 42). */
 function withMedia(v: { result: JoinedResult; code: string; media?: MediaChoice }): { result: JoinedResult; code: string; media?: MediaChoice } {
@@ -451,6 +454,11 @@ export function App() {
     else clearActiveCall();
   }, [joined, waiting, guestJoined, guestWaiting, restoring]);
 
+  const joining = !!(joined || waiting || guestJoined || guestWaiting || restoring);
+  useEffect(() => {
+    if (joining) void loadCall().catch(() => undefined); // a failed prefetch only means the call screen loads on entry
+  }, [joining]);
+
   const doCreate = async (d: NewMeetingData): Promise<Meeting> => {
     setErr(null);
     const m = await createMeetingWithKey((body) => api.create(token, body), d); // E2EE: the key is made here and never sent
@@ -483,7 +491,11 @@ export function App() {
     return <PreJoin lang={lang} title={guestJoined.result.title} onJoin={(media) => setGuestJoined({ ...guestJoined, media })} onCancel={() => setGuestJoined(null)} />;
   }
   if (guestJoined) {
-    return <Call join={guestJoined.result} code={guestJoined.code} guest initialMedia={guestJoined.media} getToken={guestGetToken} lang={lang} onLeave={(info) => { setGuestJoined(null); setEnded(info?.notice ?? null); }} />;
+    return (
+      <Suspense fallback={<CallLoadingScreen lang={lang} />}>
+        <Call join={guestJoined.result} code={guestJoined.code} guest initialMedia={guestJoined.media} getToken={guestGetToken} lang={lang} onLeave={(info) => { setGuestJoined(null); setEnded(info?.notice ?? null); }} />
+      </Suspense>
+    );
   }
   if (guestWaiting) {
     return (
@@ -594,19 +606,21 @@ export function App() {
 
   if (joined) {
     return (
-      <Call
-        join={joined.result}
-        initialMedia={joined.media}
-        code={joined.code}
-        getToken={freshToken}
-        lang={lang}
-        guestMax={guestMax}
-        onLeave={(info) => {
-          setJoined(null);
-          setEnded(info?.notice ?? null);
-          void refresh();
-        }}
-      />
+      <Suspense fallback={<CallLoadingScreen lang={lang} />}>
+        <Call
+          join={joined.result}
+          initialMedia={joined.media}
+          code={joined.code}
+          getToken={freshToken}
+          lang={lang}
+          guestMax={guestMax}
+          onLeave={(info) => {
+            setJoined(null);
+            setEnded(info?.notice ?? null);
+            void refresh();
+          }}
+        />
+      </Suspense>
     );
   }
 

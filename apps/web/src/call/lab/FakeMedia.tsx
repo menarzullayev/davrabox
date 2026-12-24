@@ -75,6 +75,7 @@ export function screenStream() {
 }
 
 export function FakeVideo({ id, kind }: { id: string; kind: 'camera' | 'share' }) {
+  /*PERFTMP*/ { const w = window as unknown as { __rc?: Record<string, number> }; (w.__rc ??= {})['FakeVideo'] = (w.__rc['FakeVideo'] ?? 0) + 1; }
   const ref = useRef<HTMLVideoElement>(null);
   const stream = kind === 'share' ? screenStream() : cameraStream();
   useEffect(() => {

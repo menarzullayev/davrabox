@@ -91,6 +91,7 @@ export function tileDescription(p: ParticipantView, lang: Lang): string {
 }
 
 export function ParticipantTile({ p, manage, onPin, ...c }: Common & { p: ParticipantView; manage: ManageActions | null; onPin?: (id: string) => void }) {
+  /*PERFTMP*/ { const w = window as unknown as { __rc?: Record<string, number> }; (w.__rc ??= {})['ParticipantTile'] = (w.__rc['ParticipantTile'] ?? 0) + 1; }
   const { tile, media } = useGlide(c.rect, c.shape, c.animate, c.reduced);
   const size = tileSize(c.rect.w, c.rect.h);
   const avatarPx = Math.round(Math.min(c.rect.w, c.rect.h) * (c.shape === 'circle' ? 0.56 : 0.36));

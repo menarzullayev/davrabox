@@ -45,6 +45,7 @@ export interface TopBarProps {
 }
 
 export function TopBar({ lang, title, count, role, locked, onLock, quality, recording, recordingBy, e2ee, clock }: TopBarProps) {
+  /*PERFTMP*/ { const w = window as unknown as { __rc?: Record<string, number> }; (w.__rc ??= {})['TopBar'] = (w.__rc['TopBar'] ?? 0) + 1; }
   const manages = role !== 'member';
   return (
     <header className="callbar dv-topbar">

@@ -263,6 +263,16 @@ export function ReconnectingScreen({ lang }: { lang: Lang }) {
   );
 }
 
+/** Shown for the moment the call screen's code (the LiveKit SDK) is still downloading; usually it was fetched in advance. */
+export function CallLoadingScreen({ lang }: { lang: Lang }) {
+  return (
+    <main className="hm-center" data-testid="call-loading">
+      <h1 className="dx-sr-only">{t(lang, 'appName')}</h1>
+      <ConnectingRing label={t(lang, 'uiConnecting')} size={112} />
+    </main>
+  );
+}
+
 export interface WaitingViewProps {
   lang: Lang;
   code: string;

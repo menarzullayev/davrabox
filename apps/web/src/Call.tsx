@@ -13,7 +13,8 @@ import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, VideoPrese
 import { t, type Key, type Lang } from './i18n';
 import { ApiError, api, type GuestMode, type JoinedResult } from './api';
 import { MAX_FILE_BYTES, cleanChatText, decode, encode, parseRoomSpotlight, type Reaction, type Signal } from './signals';
-import { applyCameraFx, cameraFxSupport, type BgMode } from './call/effects/camera-fx';
+import type { BgMode } from './call/effects/camera-fx';
+import { applyCameraFx, cameraFxSupport } from './call/effects/camera-fx-support';
 import { addCustom, builtInUrl, listCustom, loadFx, removeCustom, saveFx, type BgChoice, type BuiltInBackground, type CamFx } from './call/effects/backgrounds';
 import { BackgroundPicker, pickImageFile } from './call/effects/BackgroundPicker';
 import { PipWindow, openDocumentPip, pipKind, toggleVideoPip } from './call/Pip';
@@ -968,6 +969,15 @@ export function Call({
     ...(avatarOf(p.attributes) ? { avatarUrl: avatarOf(p.attributes)! } : {}),
     ...(cards[p.identity] ? { subtitle: cards[p.identity] } : {}),
   }));
+  // Stable while nobody joins or leaves: the stage then redraws only the tiles whose state changed (LiveMedia follows the
+  // participant's tracks by itself).
+  const renderMedia = useCallback(
+    (kind: 'camera' | 'share', pv: ParticipantView) => {
+      const p = participants.find((x) => x.identity === pv.id);
+      return p ? <LiveMedia p={p} kind={kind} local={pv.local} /> : null;
+    },
+    [participants],
+  );
   const sharerLk = participants.find((p) => p.getTrackPublication(Track.Source.ScreenShare)?.track);
   const sharer = sharerLk ? (views.find((v) => v.id === sharerLk.identity) ?? null) : null;
   const manage: ManageActions | null = manages
@@ -1045,10 +1055,7 @@ export function Call({
       participants={views}
       speakerId={speakerId}
       sharer={sharer}
-      renderMedia={(kind, pv) => {
-        const p = participants.find((x) => x.identity === pv.id);
-        return p ? <LiveMedia p={p} kind={kind} local={pv.local} /> : null;
-      }}
+      renderMedia={renderMedia}
       role={role}
       manage={manage}
       locked={locked}

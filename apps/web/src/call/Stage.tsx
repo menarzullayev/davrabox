@@ -1,10 +1,48 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, type Lang } from '../i18n';
 import { fmt } from './announcer';
-import { SHARE_KEY, computeLayout, resolveMode, type FallbackReason, type LayoutMode, type Size } from './layout';
+import { SHARE_KEY, computeLayout, resolveMode, type FallbackReason, type LayoutMode, type Rect, type Size, type TileShape, type TileSlot } from './layout';
 import { useReducedMotion } from './motion';
 import { ParticipantTile, ShareTile } from './Tile';
+import { sameRectFields, sameView, useStableCallback, useStableManage } from './stable';
 import type { ManageActions, ParticipantView } from './types';
+
+type RenderMedia = StageProps['renderMedia'];
+interface Seat {
+  rect: Rect;
+  shape: TileShape;
+  slot: TileSlot;
+  hidden: boolean;
+  featured: boolean;
+  lang: Lang;
+  animate: boolean;
+  reduced: boolean;
+  renderMedia: RenderMedia;
+}
+function sameSeat(a: Seat, b: Seat): boolean {
+  return (
+    sameRectFields(a.rect, b.rect) && a.shape === b.shape && a.slot === b.slot && a.hidden === b.hidden && a.featured === b.featured &&
+    a.lang === b.lang && a.animate === b.animate && a.reduced === b.reduced && a.renderMedia === b.renderMedia
+  );
+}
+
+/**
+ * A tile that is drawn again only when what it shows changed (its person, its box, the media renderer): the call screen
+ * re-renders on every speaking change, and a 30-person stage must not redraw 30 tiles and videos for it.
+ */
+const StageTile = memo(
+  function StageTile({ p, renderMedia, manage, onPin, ...seat }: Omit<Seat, 'renderMedia'> & { p: ParticipantView; renderMedia: RenderMedia; manage: ManageActions | null; onPin?: (id: string) => void }) {
+    return <ParticipantTile p={p} manage={manage} onPin={onPin} {...seat} media={renderMedia('camera', p)} />;
+  },
+  (a, b) => sameSeat(a, b) && sameView(a.p, b.p) && a.manage === b.manage && a.onPin === b.onPin,
+);
+
+const StageShare = memo(
+  function StageShare({ owner, renderMedia, ...seat }: Omit<Seat, 'renderMedia'> & { owner: ParticipantView; renderMedia: RenderMedia }) {
+    return <ShareTile owner={owner} {...seat} media={renderMedia('share', owner)} />;
+  },
+  (a, b) => sameSeat(a, b) && sameView(a.owner, b.owner),
+);
 
 export interface StageProps {
   lang: Lang;
@@ -48,8 +86,11 @@ function useSize<T extends HTMLElement>(): [React.RefObject<T>, Size] {
   return [ref as React.RefObject<T>, size];
 }
 
-export function Stage({ lang, requested, participants, featuredId, sharer, renderMedia, manage, onPin, onResolved }: StageProps) {
+export function Stage({ lang, requested, participants, featuredId, sharer, renderMedia, manage: manageIn, onPin: onPinIn, onResolved }: StageProps) {
   const [ref, size] = useSize<HTMLDivElement>();
+  // Stable identities, so the memoised tiles are not redrawn because the caller made new functions this render.
+  const manage = useStableManage(manageIn);
+  const onPin = useStableCallback(onPinIn);
   const reduced = useReducedMotion();
   // Stable identity while nobody joins or leaves: the layout is recomputed for the people, not for every re-render.
   const idKey = participants.map((p) => p.id).join('\u0000');
@@ -95,7 +136,7 @@ export function Stage({ lang, requested, participants, featuredId, sharer, rende
         participants.length > 2 ? <span key={`seat${i}`} className="dv-seat" aria-hidden="true" style={{ width: s.w, height: s.h, transform: `translate3d(${s.x}px, ${s.y}px, 0)` }} /> : null,
       )}
       {sharer && place.get(SHARE_KEY) ? (
-        <ShareTile
+        <StageShare
           key="share"
           owner={sharer}
           rect={place.get(SHARE_KEY)!.rect}
@@ -106,14 +147,14 @@ export function Stage({ lang, requested, participants, featuredId, sharer, rende
           lang={lang}
           animate={animate}
           reduced={reduced}
-          media={renderMedia('share', sharer)}
+          renderMedia={renderMedia}
         />
       ) : null}
       {participants.map((p) => {
         const pl = place.get(p.id);
         if (!pl) return null; // the featured participant's seat while empty never reaches here; no size yet
         return (
-          <ParticipantTile
+          <StageTile
             key={p.id}
             p={p}
             rect={pl.rect}
@@ -126,7 +167,7 @@ export function Stage({ lang, requested, participants, featuredId, sharer, rende
             reduced={reduced}
             manage={manage}
             onPin={onPin}
-            media={renderMedia('camera', p)}
+            renderMedia={renderMedia}
           />
         );
       })}

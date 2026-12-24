@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ConnectionCheck } from 'livekit-client';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
 import { Alert, Badge, Button, IconCamera, IconMic, IconRefresh, IconVolume, IconGlobe, Select, Switch, type Tone } from '../ui';
@@ -272,6 +271,8 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
       return;
     }
     try {
+      // The LiveKit SDK is fetched only for this test: the home screen does not ship it (the call screen loads it too).
+      const { ConnectionCheck } = await import('livekit-client');
       const cc = new ConnectionCheck(ticket.url, ticket.token);
       for (const c of CHECKS) {
         setChecks((s) => ({ ...s, [c.id]: 'running' }));

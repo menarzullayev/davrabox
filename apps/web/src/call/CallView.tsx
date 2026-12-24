@@ -117,6 +117,7 @@ export const ERROR_MS = 8000;
 
 /** The whole call screen as a pure function of its props: no LiveKit, no network. Call.tsx and the lab feed it. */
 export function CallView(p: CallViewProps) {
+  /*PERFTMP*/ { const w = window as unknown as { __rc?: Record<string, number> }; (w.__rc ??= {})['CallView'] = (w.__rc['CallView'] ?? 0) + 1; }
   const { lang } = p;
   const [resolved, setResolved] = useState<{ mode: LayoutMode; reason: FallbackReason; overflow: number }>({ mode: p.layout, reason: null, overflow: 0 });
   const [dismissed, setDismissed] = useState<FallbackReason>(null);

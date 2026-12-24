@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Lang } from '../../i18n';
 import { REACTIONS, type Reaction } from '../../signals';
 import { isLang, isTheme, setPref, usePrefs } from '../../prefs';
@@ -96,6 +96,7 @@ export default function CallLab() {
     return () => clearInterval(id);
   }, [sim, tick, n]);
 
+  const renderMedia = useCallback((kind: 'camera' | 'share', p: ParticipantView) => (kind === 'share' || p.camOn ? <FakeVideo id={p.id} kind={kind} /> : null), []);
   const speakerId = n > 1 ? `p${Math.min(speakerIdx, n - 1)}` : 'p0';
   const participants: ParticipantView[] = useMemo(
     () =>
@@ -169,7 +170,7 @@ export default function CallLab() {
         participants={participants}
         speakerId={speakerId}
         sharer={sharer}
-        renderMedia={(kind, p) => (kind === 'share' || p.camOn ? <FakeVideo id={p.id} kind={kind} /> : null)}
+        renderMedia={renderMedia}
         role={role}
         manage={manage}
         locked={locked}

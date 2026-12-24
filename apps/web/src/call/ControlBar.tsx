@@ -251,6 +251,7 @@ function RecordCtl({ p, showText }: { p: ControlBarProps; showText: boolean }) {
 }
 
 export function ControlBar(p: ControlBarProps) {
+  /*PERFTMP*/ { const w = window as unknown as { __rc?: Record<string, number> }; (w.__rc ??= {})['ControlBar'] = (w.__rc['ControlBar'] ?? 0) + 1; }
   const { lang } = p;
   const root = useRef<HTMLDivElement>(null);
   const active = useRef<HTMLElement | null>(null);
