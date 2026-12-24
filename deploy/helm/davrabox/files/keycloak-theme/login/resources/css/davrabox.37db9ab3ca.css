@@ -59,8 +59,8 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
    and "Back to sign in" as a quiet text link instead of a second outlined button. */
 .pf-v5-c-form__actions { display: flex; flex-direction: column; gap: 0.5rem; }
 .pf-v5-c-form__actions > .pf-v5-c-button { margin: 0; width: 100%; }
-.pf-v5-c-form__actions > a.pf-v5-c-button.pf-m-secondary { min-height: 0; padding: 0.25rem; border: 0; background: none; font-size: 0.875rem; font-weight: 500; }
-.pf-v5-c-form__actions > a.pf-v5-c-button.pf-m-secondary::after { display: none; }
+.pf-v5-c-form__actions > .pf-v5-c-button.pf-m-secondary { min-height: 0; padding: 0.25rem; border: 0; background: none; font-size: 0.875rem; font-weight: 500; }
+.pf-v5-c-form__actions > .pf-v5-c-button.pf-m-secondary::after { display: none; }
 /* The instruction under the reset form ("we will send you a link") reads first: it moves above the field as a short lead. */
 .pf-v5-c-login__main-body:has(> #kc-reset-password-form) { display: flex; flex-direction: column; }
 .pf-v5-c-login__main-body > #kc-reset-password-form ~ .pf-v5-c-login__main-footer { order: -1; margin: 0 0 1rem; font-size: 0.9375rem; line-height: 1.5; }

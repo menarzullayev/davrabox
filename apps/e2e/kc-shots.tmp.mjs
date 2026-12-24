@@ -19,12 +19,7 @@ for (const [vn, w, h] of [['pc', 1366, 768], ['tel', 375, 740]])
     const v = `${vn}-${theme}`;
     const lang = theme === 'light' ? 'uz' : 'ru';
     await step(v, async () => {
-      await p.goto(auth(lang)); await shot(p, `${v}-1login`);
-      if (v === 'pc-light') writeFileSync(`${OUT}/login.html`, await p.content());
-      await p.click('a[href*=reset-credentials]'); await shot(p, `${v}-2reset`);
-      await p.goto(auth(lang)); await p.fill('#username', U.username); await p.fill('#password', 'wrong-one'); await p.click('#kc-login'); await shot(p, `${v}-3wrong`);
-      await p.goto(auth(lang, '&kc_action=idp_link:google')); await p.fill('#username', U.username); await p.fill('#password', PW); await p.click('#kc-login'); await p.waitForSelector('#kc-continue'); await shot(p, `${v}-4link`);
-      await p.click('#kc-continue'); await p.waitForTimeout(800); log.push(`AFTER LINK ${p.url().split('?')[0]}`);
+      await p.goto(auth(lang)); await p.fill('#username', U.username); await p.fill('#password', PW); await p.click('#kc-login'); await p.waitForTimeout(1500); await p.goto(auth(lang, '&kc_action=idp_link:google')); await shot(p, `${v}-4link`);
       await p.goto(auth(lang, '&kc_action=CONFIGURE_TOTP')); await shot(p, `${v}-5totp`);
       await p.goto(auth(lang, '&kc_action=UPDATE_PASSWORD')); await shot(p, `${v}-6password`);
       await p.goto(auth(lang, '&kc_action=webauthn-register-passwordless')); await shot(p, `${v}-7passkey`);
