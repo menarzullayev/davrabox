@@ -154,7 +154,7 @@ services:
   # Web, worker and scheduler in one process (SERVER_ROLE all_in_one), as the GlitchTip install guide recommends. Migrations run on start.
   glitchtip:
     <<: [*restart, *logging]
-    image: glitchtip/glitchtip:6.2.6
+    image: glitchtip/glitchtip:7.0.2
     environment:
       SERVER_ROLE: all_in_one
       SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?set GLITCHTIP_SECRET_KEY}
