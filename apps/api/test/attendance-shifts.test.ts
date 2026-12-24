@@ -323,23 +323,23 @@ describe('effect on status, timesheet and the check-in window', () => {
     const mid = (await call('POST', '/types', adminA.token, { name: `Mid ${uniq()}`, start: '00:00', end: '08:00' })).body.id;
     const pat = (await call('POST', '/patterns', adminA.token, { name: `Mid ${uniq()}`, days: [mid] })).body.id;
     const e = await mkEmp(deptX);
-    await call('POST', '/assignments', adminA.token, { employeeId: e.empId, patternId: pat, startDate: '2026-11-01' });
-    await call('POST', `/roster/2026-11/publish?departmentId=all`, adminA.token);
+    await call('POST', '/assignments', adminA.token, { employeeId: e.empId, patternId: pat, startDate: '2026-08-01' });
+    await call('POST', `/roster/2026-08/publish?departmentId=all`, adminA.token);
     const ref = { id: e.empId, scheduleId: null, departmentId: deptX };
     const look = (at: string) => withTenant(pool, adminA.orgId, async (c) => {
       const a = await planAround(c, ref, local(at));
       return { date: a.plan?.date, refused: arrivalOutsideWindow(local(at), a), already: (await recordedArrival(c, e.empId, local(at), a)) !== null };
     });
-    expect(await look('2026-11-09T23:50')).toEqual({ date: '2026-11-10', refused: false, already: false });
-    await ev(e, 'in', '2026-11-09T23:50');
-    expect((await look('2026-11-10T00:05')).already).toBe(true); // not twice
-    expect((await look('2026-11-10T23:50')).already).toBe(false); // the next night is a new day
-    await ev(e, 'in', '2026-10-31T23:50');
-    const by = Object.fromEntries((await hr.history(e.actor.user, '2026-11')).days.map((d) => [d.date, d]));
-    expect(by['2026-11-10']).toMatchObject({ state: 'present', lateMinutes: 0 });
-    expect(by['2026-11-09']!.state).toBe('absent');
-    expect(by['2026-11-01']!.state).toBe('present');
-    const row = (await sheets.export(adminA.user, { month: '2026-11', format: 'csv', departmentId: null, lang: 'en' })).rows.find((r) => r.employee === e.actor.user.name)!;
+    expect(await look('2026-08-09T23:50')).toEqual({ date: '2026-08-10', refused: false, already: false });
+    await ev(e, 'in', '2026-08-09T23:50');
+    expect((await look('2026-08-10T00:05')).already).toBe(true); // not twice
+    expect((await look('2026-08-10T23:50')).already).toBe(false); // the next night is a new day
+    await ev(e, 'in', '2026-07-31T23:50');
+    const by = Object.fromEntries((await hr.history(e.actor.user, '2026-08')).days.map((d) => [d.date, d]));
+    expect(by['2026-08-10']).toMatchObject({ state: 'present', lateMinutes: 0 });
+    expect(by['2026-08-09']!.state).toBe('absent');
+    expect(by['2026-08-01']!.state).toBe('present');
+    const row = (await sheets.export(adminA.user, { month: '2026-08', format: 'csv', departmentId: null, lang: 'en' })).rows.find((r) => r.employee === e.actor.user.name)!;
     expect([row.cells[0], row.cells[8], row.cells[9]]).toEqual(['P', 'A', 'P']);
   });
 
