@@ -1,9 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { RoomServiceClient } from 'livekit-server-sdk';
-import { livekitClientOptions } from '../common/timeouts.js';
 import { withTenant } from '../db/tenant.js';
-import type { Config } from '../config.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AdminError, decodeCursor, encodeCursor } from '../admin/admin.service.js';
 import { MeetingError, type MeetingsService } from '../meetings/meetings.service.js';
@@ -77,18 +74,14 @@ export interface CreateResult {
 }
 
 export class ExtMeetingsService {
-  private readonly rooms: RoomServiceClient;
-
-  constructor(private readonly pool: Pool, private readonly meetings: MeetingsService, cfg: Config) {
-    this.rooms = new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET, livekitClientOptions());
-  }
+  constructor(private readonly pool: Pool, private readonly meetings: MeetingsService) {}
 
   async list(p: ApiPrincipal, q: ListQuery): Promise<{ items: MeetingItem[]; next: string | null }> {
     const cur = q.cursor ? decodeExtCursor(q.cursor) : null;
     return withTenant(this.pool, p.orgId, async (c) => {
       const r = await c.query(
         `${MEETING_SELECT}
-         WHERE ($1::timestamptz IS NULL OR (m.created_at, m.id) < ($1::timestamptz, $2::uuid))
+         WHERE m.personal_owner IS NULL AND ($1::timestamptz IS NULL OR (m.created_at, m.id) < ($1::timestamptz, $2::uuid))
          ORDER BY m.created_at DESC, m.id DESC
          LIMIT $3`,
         [cur?.ts ?? null, cur?.id ?? null, q.limit + 1],
@@ -108,7 +101,7 @@ export class ExtMeetingsService {
   private async byRef(c: PoolClient, ref: string): Promise<MeetingItem> {
     const col = UUID_RE.test(ref) ? 'm.id = $1::uuid' : CODE_RE.test(ref) ? 'm.code = $1' : null;
     if (!col) throw new ExtError(404, 'meeting not found');
-    const r = await c.query(`${MEETING_SELECT} WHERE ${col}`, [ref]); // RLS: own organization only
+    const r = await c.query(`${MEETING_SELECT} WHERE ${col} AND m.personal_owner IS NULL`, [ref]); // RLS: own organization only; a member's own room is theirs
     if (!r.rows[0]) throw new ExtError(404, 'meeting not found');
     return toItem(r.rows[0] as MeetingRow);
   }
@@ -159,14 +152,7 @@ export class ExtMeetingsService {
       if (claim.kind === 'retry') continue;
 
       try {
-        const body = await this.createNow(p, input);
-        await withTenant(this.pool, p.orgId, (c) =>
-          c.query(
-            `UPDATE ext_idempotency SET response = jsonb_build_object('state', 'done', 'body', $3::jsonb) WHERE key_id = $1 AND idem_key = $2`,
-            [p.keyId, idemKey, JSON.stringify(body)],
-          ),
-        );
-        return { body, replay: false };
+        return { body: await this.createNow(p, input, idemKey), replay: false };
       } catch (e) {
         await withTenant(this.pool, p.orgId, (c) => c.query('DELETE FROM ext_idempotency WHERE key_id = $1 AND idem_key = $2', [p.keyId, idemKey])).catch(() => undefined);
         throw e;
@@ -183,37 +169,42 @@ export class ExtMeetingsService {
     return { sub: row.id, email: row.email, name: row.display_name, orgSlug: org.rows[0].slug as string, role: row.role, orgId: p.orgId, userId: row.id };
   }
 
-  private async createNow(p: ApiPrincipal, input: MeetingCreateInput): Promise<MeetingItem> {
+  /** The meeting, its audit row and the remembered answer are one transaction: a repeated request never makes a second meeting. */
+  private async createNow(p: ApiPrincipal, input: MeetingCreateInput, idemKey?: string): Promise<MeetingItem> {
     const host = await this.hostFor(p);
-    let created: { id: string; code: string };
+    let body: MeetingItem | undefined;
     try {
-      created = await this.meetings.create(host, input);
+      await this.meetings.create(host, input, async (c, created) => {
+        await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [p.orgId, host.userId, 'ext.meeting.create', `${created.code} via ${p.prefix}`]);
+        body = await this.byRef(c, created.id);
+        if (idemKey) {
+          await c.query(`UPDATE ext_idempotency SET response = jsonb_build_object('state', 'done', 'body', $3::jsonb) WHERE key_id = $1 AND idem_key = $2`, [p.keyId, idemKey, JSON.stringify(body)]);
+        }
+      });
     } catch (e) {
       if (e instanceof MeetingError) throw new ExtError(e.status, e.message);
       throw e;
     }
-    return withTenant(this.pool, p.orgId, async (c) => {
-      await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [p.orgId, host.userId, 'ext.meeting.create', `${created.code} via ${p.prefix}`]);
-      return this.byRef(c, created.id);
-    });
+    return body!;
   }
 
-  /** Deletes a meeting and closes its room. Meetings with shared files or recordings are refused: their stored objects would be orphaned. */
+  /** Closes the room and deletes the meeting. Meetings with shared files or recordings are refused: their stored objects would be orphaned. */
   async remove(p: ApiPrincipal, ref: string): Promise<void> {
-    const meeting = await withTenant(this.pool, p.orgId, async (c) => {
+    const check = async (c: PoolClient): Promise<MeetingItem> => {
       const m = await this.byRef(c, ref);
       const files = await c.query('SELECT 1 FROM meeting_files WHERE meeting_id = $1 LIMIT 1', [m.id]);
       if (files.rowCount) throw new ExtError(409, 'the meeting has shared files and cannot be deleted through the API');
       const recordings = await c.query('SELECT 1 FROM recordings WHERE meeting_id = $1 LIMIT 1', [m.id]);
       if (recordings.rowCount) throw new ExtError(409, 'the meeting has recordings and cannot be deleted through the API');
+      return m;
+    };
+    // The room first: a deleted meeting whose people still talk could not be closed by anybody.
+    const { id } = await withTenant(this.pool, p.orgId, check);
+    if (!(await this.meetings.closeRoom(id))) throw new ExtError(503, 'the meeting room could not be closed, try again');
+    await withTenant(this.pool, p.orgId, async (c) => {
+      const m = await check(c);
       await c.query('DELETE FROM meetings WHERE id = $1', [m.id]);
       await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, $2, $3, $4)', [p.orgId, p.createdBy, 'ext.meeting.delete', `${m.code} via ${p.prefix}`]);
-      return m;
     });
-    try {
-      await this.rooms.deleteRoom(meeting.id);
-    } catch {
-      /* no active room: nothing to close */
-    }
   }
 }

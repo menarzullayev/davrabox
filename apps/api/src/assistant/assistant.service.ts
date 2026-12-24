@@ -169,7 +169,7 @@ export class AssistantService {
     }
 
     const llm = this.llmFor(ctx);
-    if (llm && (await this.underCaps())) {
+    if (llm) {
       try {
         const answered = await this.askModel(llm, conv, input.lang);
         if (answered) {
@@ -192,9 +192,22 @@ export class AssistantService {
     const turns: LlmTurn[] = hist.rows.map((m) => ({ role: m.role, content: m.text.slice(0, TURN_CHARS) }));
     while (turns.length && turns[0]!.role !== 'user') turns.shift();
     if (!turns.length) return null;
-    const res = await llm.ask({ system: systemPrompt(this.content, lang), messages: turns, maxTokens: this.settings.maxOutputTokens });
+    const system = systemPrompt(this.content, lang);
+    // A place under today's caps is taken before the model is asked, with the most the answer may cost: questions asked at the
+    // same moment cannot all pass the check. What was not used is given back.
+    const chars = system.length + turns.reduce((n, m) => n + m.content.length, 0);
+    const most = llm.kind === 'anthropic' ? costMicroUsd(this.settings, Math.ceil(chars / 2), this.settings.maxOutputTokens) : 0;
+    const day = this.today();
+    const got = await this.pool.query<{ ok: boolean }>('SELECT assistant_usage_reserve($1, $2, $3, $4) AS ok', [day, this.settings.dailyLlmRequests, Math.round(this.settings.dailyUsdCap * 1_000_000), most]);
+    if (!got.rows[0]?.ok) return null;
+    const settle = (requests: number, input: number, output: number, cost: number) =>
+      this.pool.query('SELECT assistant_usage_settle($1, $2, $3, $4, $5)', [day, requests, input, output, cost - most]);
+    const res = await llm.ask({ system, messages: turns, maxTokens: this.settings.maxOutputTokens }).catch(async (e: unknown) => {
+      await settle(-1, 0, 0, 0).catch(() => undefined);
+      throw e;
+    });
     const cost = llm.kind === 'anthropic' ? costMicroUsd(this.settings, res.inputTokens, res.outputTokens) : 0;
-    await this.pool.query('SELECT * FROM assistant_usage_add($1, $2, $3, $4)', [this.today(), res.inputTokens, res.outputTokens, cost]);
+    await settle(0, res.inputTokens, res.outputTokens, cost);
     const out = res.text.trim();
     if (res.refused || !out || out.includes(OFF_TOPIC)) return { answer: REPLIES[lang].offTopic, source: 'refusal' };
     return { answer: out.slice(0, 3000), source: 'llm' };

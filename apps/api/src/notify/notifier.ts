@@ -26,8 +26,16 @@ const TEXT: Record<Kind, Record<Lang, { subject: string; body: string }>> = {
 };
 
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
-/** Nothing a person typed may turn into a header or a link-like line: control characters out, length capped. */
-const clean = (s: string, max = 120) => s.replace(/[\u0000-\u001F\u007F]/g, ' ').slice(0, max);
+/**
+ * Nothing a person typed may turn into a header or into something a mail program shows as a link: control characters and `//`
+ * out, a space after a dot inside a word ("evil.example" is no address any more, "A.Karimov" still reads), length capped.
+ */
+export const clean = (s: string, max = 120) =>
+  s
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/:?[/\\]{2,}/g, ' ')
+    .replace(/([.\u3002\uFF0E\uFF61])(?=\p{L})/gu, '$1 ')
+    .slice(0, max);
 
 interface Recipient {
   id: string;

@@ -201,7 +201,7 @@ export class PlatformService {
         const u = await c.query(`INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'org_admin') RETURNING id`, [id, kcId, email, name]);
         // An organisation without an owner gets its first administrator as the owner.
         await c.query('UPDATE organizations SET owner_user_id = $1 WHERE id = $2 AND owner_user_id IS NULL', [u.rows[0].id, id]);
-        await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, NULL, $2, $3)', [id, 'platform.org.admin', `${email}:by:${actorSub}`.slice(0, 200)]);
+        await c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, NULL, $2, $3)', [id, 'platform.org.admin', `${u.rows[0].id}:by:${actorSub}`.slice(0, 200)]);
       });
     } catch {
       await this.identity.deleteUser(kcId).catch(() => undefined);

@@ -1,4 +1,5 @@
 import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { s3ClientOptions } from '../common/timeouts.js';
 import type { Config } from '../config.js';
 import type { ObjectEraser } from './ports.js';
 
@@ -9,8 +10,8 @@ export class S3ObjectEraser implements ObjectEraser {
 
   constructor(private readonly cfg: Pick<Config, 'S3_BUCKET' | 'RECORDING_BUCKET'> & { endpoint: string; accessKey: string; secretKey: string; fileRegion?: string; recordingRegion: string }) {
     const credentials = { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey };
-    this.files = new S3Client({ endpoint: cfg.endpoint, region: cfg.fileRegion ?? 'us-east-1', forcePathStyle: true, credentials });
-    this.recordings = new S3Client({ endpoint: cfg.endpoint, region: cfg.recordingRegion, forcePathStyle: true, credentials });
+    this.files = new S3Client({ endpoint: cfg.endpoint, region: cfg.fileRegion ?? 'us-east-1', forcePathStyle: true, credentials, ...s3ClientOptions() });
+    this.recordings = new S3Client({ endpoint: cfg.endpoint, region: cfg.recordingRegion, forcePathStyle: true, credentials, ...s3ClientOptions() });
   }
 
   async deleteFileObject(key: string): Promise<void> {

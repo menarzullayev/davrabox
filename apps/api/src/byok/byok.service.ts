@@ -117,6 +117,17 @@ export class ByokService {
     });
   }
 
+  /** One stored data key that the customer key wraps, with the id it is bound to. */
+  private async wrappedSample(orgId: string): Promise<{ id: string; key: string } | null> {
+    return withTenant(this.pool, orgId, async (c) => {
+      for (const p of PLACES) {
+        const r = await c.query(`SELECT id, ${p.key} AS key FROM ${p.table} WHERE ${p.kek} IS NOT NULL AND ${p.where} ORDER BY id DESC LIMIT 1`);
+        if (r.rows[0]) return r.rows[0] as { id: string; key: string };
+      }
+      return null;
+    });
+  }
+
   // --- configuration ---------------------------------------------------------------------------------------------
 
   async get(user: AuthedUser): Promise<KmsView> {
@@ -181,6 +192,16 @@ export class ByokService {
       if (total(n) > 0) {
         await this.audit(user, 'kms.configure.failed', 'objects_wrapped');
         throw new ByokError(409, 'objects are wrapped by the current key: move them to the platform key (re-wrap) before switching to another key');
+      }
+    }
+    // The key id does not name the server: another address (or namespace) with a key of the same name is another key, unless it
+    // opens what is stored already (the same Vault moved to a new address).
+    if (existing && provider && (existing.config.addr !== origin || (existing.config.namespace ?? '') !== (cfg.namespace ?? ''))) {
+      const sample = await this.wrappedSample(user.orgId);
+      const opens = !sample || (await provider.unwrap(Buffer.from(sample.key, 'base64'), sample.id).then((k) => (k.fill(0), true), () => false));
+      if (!opens) {
+        await this.audit(user, 'kms.configure.failed', 'objects_wrapped');
+        throw new ByokError(409, 'objects are wrapped by the key on the current Vault server and the new one cannot open them: move them to the platform key (re-wrap) first');
       }
     }
     await withTenant(this.pool, user.orgId, async (c) => {

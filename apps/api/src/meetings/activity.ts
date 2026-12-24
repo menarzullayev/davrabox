@@ -63,6 +63,9 @@ export class ActivityTracker {
   /** Set by the application module: a person seen in a run for the first time (start state of "My settings"). */
   onFirstSeen: ((orgId: string, meetingId: string, identity: string) => Promise<unknown>) | null = null;
 
+  /** Set by the application module: the people connected to a meeting now (every pass), or the one who just joined. */
+  onPresent: ((orgId: string, meetingId: string, identities: string[]) => Promise<unknown>) | null = null;
+
   constructor(
     private readonly pool: Pool,
     private readonly rooms: ActivityRooms,
@@ -94,6 +97,7 @@ export class ActivityTracker {
         } catch {
           continue;
         }
+        void this.onPresent?.(orgId, room.name, people.map((p) => p.identity)).catch(() => undefined);
         if (people.length === 0) continue; // an empty room (created by a join token nobody used yet, or waiting to close)
         const now = this.now();
         const first = people.reduce((min, p) => Math.min(min, toDate(p.joinedAt, now).getTime()), now.getTime());
@@ -131,6 +135,7 @@ export class ActivityTracker {
       const r = await this.pool.query('SELECT meeting_id, org_id FROM activity_room_lookup($1::uuid[])', [[ev.room]]);
       const orgId = (r.rows[0] as { org_id: string } | undefined)?.org_id;
       if (!orgId) return;
+      if (ev.name === 'participant_joined' && ev.identity) void this.onPresent?.(orgId, ev.room, [ev.identity]).catch(() => undefined);
       await withTenant(this.pool, orgId, async (c) => {
         if (ev.name === 'participant_joined' && ev.identity && countedIdentity(ev.identity)) {
           const s = await this.ensureSession(c, orgId, ev.room, ev.roomSid!, at);

@@ -84,6 +84,8 @@ function mapIdp(e: unknown): unknown {
  * audit_log is never modified: the tombstone keeps the user id, so actor references stay valid and the hash chain keeps verifying.
  */
 export class PrivacyService {
+  /** Set by the application module: takes the person out of every live meeting (their media token outlives the account). */
+  onErased: ((userId: string) => Promise<unknown>) | null = null;
   private readonly exportLimiter: RateLimiter;
   private readonly eraseLimiter: RateLimiter;
 
@@ -249,6 +251,7 @@ export class PrivacyService {
 
     if (target.erased_at) return { status: 'erased', userId: targetId, alreadyErased: true, removed: { ...NO_REMOVED } };
     const removed = await this.perform(actor.orgId, actor.orgSlug, target.id, target.external_sub, actor.userId);
+    await this.onErased?.(target.id).catch(() => undefined);
     return { status: 'erased', userId: targetId, alreadyErased: false, removed };
   }
 
@@ -264,6 +267,7 @@ export class PrivacyService {
     if (!info || info.erased_at || !info.erasure_requested_at) return false;
     if (!this.deps.idp) throw new PrivacyError(503, 'identity provider admin access is not configured');
     await this.perform(orgId, info.slug, info.id, info.external_sub, null);
+    await this.onErased?.(info.id).catch(() => undefined);
     return true;
   }
 

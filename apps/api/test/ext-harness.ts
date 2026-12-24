@@ -103,7 +103,7 @@ export class ProbeController {
     { provide: VERIFIER, useValue: fakeVerifier },
     { provide: EXT_CONFIG, useValue: extCfg },
     { provide: EXT_KEYS, useFactory: () => new ApiKeysService(pool, extCfg) },
-    { provide: EXT_MEETINGS, useFactory: () => new ExtMeetingsService(pool, new MeetingsService(pool, cfg), cfg) },
+    { provide: EXT_MEETINGS, useFactory: () => new ExtMeetingsService(pool, new MeetingsService(pool, cfg)) },
     { provide: EXT_USERS, useFactory: () => new ExtUsersService(pool) },
     { provide: EXT_WEBHOOKS, useValue: webhooksSvc },
     { provide: EXT_CORE_CONFIG, useValue: cfg },
