@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CONTACT_EMAIL } from '../brand/contact';
 import { tx } from '../home/text';
 import type { Lang } from '../i18n';
-import { IconSearch, TextField } from '../ui';
+import { IconBook, IconCamera, IconPlay, IconQuestion, IconSearch, IconShieldCheck, IconSmartphone, IconTag, IconUsers, TextField } from '../ui';
 import '../landing/landing.css';
 import '../landing/landing-more.css';
 import { Footer } from '../landing/sections/Footer';
@@ -12,8 +12,18 @@ import { AssistantLauncher } from './AssistantLauncher';
 import { HELP, faqById, searchHelp } from './content';
 import './help.css';
 
-/** Opens the FAQ entry or guide named by the address fragment (#faq-<id> / #guide-<id>) and scrolls to it. */
-function useHashTarget(): string {
+const GUIDES = 'guides';
+const ICONS: Record<string, typeof IconBook> = { [GUIDES]: IconBook, start: IconPlay, meetings: IconCamera, security: IconShieldCheck, admin: IconUsers, apps: IconSmartphone, account: IconTag };
+
+/** The topic an address fragment belongs to: #guides, #hp-cat-<id>, #guide-<id> or #faq-<id>; the guides otherwise. */
+function topicOf(hash: string): string {
+  if (hash.startsWith('faq-')) return faqById(hash.slice(4))?.cat ?? GUIDES;
+  const cat = hash.startsWith('hp-cat-') ? hash.slice(7) : '';
+  return HELP.categories.some((c) => c.id === cat) ? cat : GUIDES;
+}
+
+/** The address fragment. It chooses the topic; a link to one question or guide also opens and shows that entry. */
+function useHash(): string {
   const [hash, setHash] = useState(() => location.hash.slice(1));
   useEffect(() => {
     const on = () => setHash(location.hash.slice(1));
@@ -21,10 +31,10 @@ function useHashTarget(): string {
     return () => removeEventListener('hashchange', on);
   }, []);
   useEffect(() => {
-    if (!hash) return;
-    const el = document.getElementById(hash);
-    if (el instanceof HTMLDetailsElement) el.open = true;
-    el?.scrollIntoView?.({ block: 'start' });
+    const el = hash ? document.getElementById(hash) : null;
+    if (!(el instanceof HTMLDetailsElement)) return;
+    el.open = true;
+    el.scrollIntoView?.({ block: 'nearest' });
   }, [hash]);
   return hash;
 }
@@ -33,7 +43,15 @@ function useHashTarget(): string {
 export default function HelpPage() {
   const { lang, setLang, theme, setTheme } = usePrefs('hpPageTitle', 'hpPageDesc');
   const [q, setQ] = useState('');
-  const hash = useHashTarget();
+  const hash = useHash();
+  const topic = topicOf(hash);
+  // Phones: the chosen topic may be past the end of the line of chips; only that line moves, not the page.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = nav.current?.querySelector<HTMLElement>('[aria-current]');
+    if (nav.current && on) nav.current.scrollLeft = on.offsetLeft - (nav.current.clientWidth - on.offsetWidth) / 2;
+  }, [topic, lang]);
+  const topics = [{ id: GUIDES, href: '#guides', title: tx(lang, 'hpGuidesTitle') }, ...HELP.categories.map((c) => ({ id: c.id, href: `#hp-cat-${c.id}`, title: c[lang] }))];
   const results = useMemo(() => (q.trim().length >= 2 ? searchHelp(lang, q, 6) : null), [q, lang]);
 
   return (
@@ -48,7 +66,7 @@ export default function HelpPage() {
             {tx(lang, 'hpTitle')}
           </h1>
           <p className="ln-lead">{tx(lang, 'hpLead')}</p>
-          <form className="hp-search" role="search" onSubmit={(e) => e.preventDefault()}>
+          <form className="hp-search" role="search" onSubmit={(e) => e.preventDefault()} onKeyDown={(e) => e.key === 'Escape' && setQ('')}>
             <TextField
               label={tx(lang, 'hpSearchLabel')}
               type="search"
@@ -59,70 +77,54 @@ export default function HelpPage() {
               data-testid="help-search"
             />
             <IconSearch size={20} className="hp-search__icon" />
+            {results ? <SearchResults lang={lang} hits={results.map((h) => h.id)} onPick={() => setQ('')} /> : null}
           </form>
-          {results ? <SearchResults lang={lang} hits={results.map((h) => h.id)} /> : null}
-          {/* Every topic one tap away, so the guides and the question groups need no scrolling to find. */}
-          <nav className="hp-jump" aria-label={tx(lang, 'hpJump')} data-testid="help-jump">
-            <a href="#guides">{tx(lang, 'hpGuidesTitle')}</a>
-            {HELP.categories.map((c) => (
-              <a key={c.id} href={`#hp-cat-${c.id}`}>
-                {c[lang]}
-              </a>
-            ))}
+        </section>
+
+        <div className="hp-body">
+          {/* Topics on the left (a line of chips on phones), the chosen one's answers beside them: nothing to scroll for. */}
+          <nav ref={nav} className="hp-topics" aria-label={tx(lang, 'hpJump')} data-testid="help-topics">
+            {topics.map((x) => {
+              const Icon = ICONS[x.id] ?? IconQuestion;
+              return (
+                <a key={x.id} href={x.href} aria-current={topic === x.id ? 'true' : undefined}>
+                  <Icon size={18} />
+                  {x.title}
+                </a>
+              );
+            })}
           </nav>
-        </section>
-
-        <section className="ln-section" id="guides" aria-labelledby="hp-guides-h">
-          <h2 className="ln-h2" id="hp-guides-h">
-            {tx(lang, 'hpGuidesTitle')}
-          </h2>
-          <ul className="ln-grid ln-grid--caps hp-guides">
-            {HELP.guides.map((g) => (
-              <li key={g.id} className="ln-tile hp-guide" id={`guide-${g.id}`} data-target={hash === `guide-${g.id}` ? '' : undefined}>
-                <h3 className="ln-tile__title">{g[lang].title}</h3>
-                <ol className="hp-steps">
-                  {g[lang].steps.map((s, i) => (
-                    <li key={i}>
-                      <span className="ln-sr">{tx(lang, 'hpStep', { n: i + 1 })}: </span>
-                      {s}
-                    </li>
-                  ))}
-                </ol>
-              </li>
+          <div className="hp-card">
+            {topics.map((x) => (
+              <section key={x.id} hidden={topic !== x.id} aria-labelledby={`hp-h-${x.id}`} data-testid="help-topic">
+                <h2 className="hp-card__title" id={`hp-h-${x.id}`}>
+                  {x.title}
+                </h2>
+                {x.id === GUIDES
+                  ? HELP.guides.map((g, n) => (
+                      <Entry key={g.id} id={`guide-${g.id}`} title={g[lang].title} hash={hash} first={n === 0}>
+                        <Steps steps={g[lang].steps} />
+                      </Entry>
+                    ))
+                  : HELP.faq
+                      .filter((e) => e.cat === x.id)
+                      .map((e) => (
+                        <Entry key={e.id} id={`faq-${e.id}`} title={e[lang].q} hash={hash} testId="faq">
+                          <Answer text={e[lang].a} />
+                        </Entry>
+                      ))}
+              </section>
             ))}
-          </ul>
-        </section>
-
-        <section className="ln-section" id="faq" aria-labelledby="hp-faq-h">
-          <h2 className="ln-h2" id="hp-faq-h">
-            {tx(lang, 'hpFaqTitle')}
-          </h2>
-          <div className="hp-cats">
-          {HELP.categories.map((c) => (
-            <section key={c.id} className="hp-cat" aria-labelledby={`hp-cat-${c.id}`}>
-              <h3 className="hp-cat__title" id={`hp-cat-${c.id}`}>
-                {c[lang]}
-              </h3>
-              <div className="hp-faq">
-                {HELP.faq
-                  .filter((e) => e.cat === c.id)
-                  .map((e) => (
-                    <details key={e.id} className="hp-qa" id={`faq-${e.id}`} open={hash === `faq-${e.id}` || undefined} data-testid="faq">
-                      <summary className="hp-qa__q">{e[lang].q}</summary>
-                      <p className="hp-qa__a">{e[lang].a}</p>
-                    </details>
-                  ))}
-              </div>
-            </section>
-          ))}
           </div>
-        </section>
+        </div>
 
         <section className="ln-cta hp-contact" aria-labelledby="hp-contact-h">
-          <h2 className="ln-cta__title" id="hp-contact-h">
-            {tx(lang, 'hpContactTitle')}
-          </h2>
-          <p className="ln-cta__text">{tx(lang, 'hpContactText')}</p>
+          <div>
+            <h2 className="ln-cta__title" id="hp-contact-h">
+              {tx(lang, 'hpContactTitle')}
+            </h2>
+            <p className="ln-cta__text">{tx(lang, 'hpContactText')}</p>
+          </div>
           <a className="hp-contact__mail" href={`mailto:${CONTACT_EMAIL}`}>
             {tx(lang, 'hpContactMail', { email: CONTACT_EMAIL })}
           </a>
@@ -134,7 +136,33 @@ export default function HelpPage() {
   );
 }
 
-function SearchResults({ lang, hits }: { lang: Lang; hits: string[] }) {
+/** One question or guide: its title is the button that opens it, and opening one closes the last (native `name` group). */
+function Entry({ id, title, hash, first = false, testId, children }: { id: string; title: string; hash: string; /** Open when no entry is named in the address. */ first?: boolean; testId?: string; children: ReactNode }) {
+  const [initial] = useState(() => hash === id || (first && !/^(faq|guide)-/.test(hash)));
+  return (
+    <details className="hp-qa" name="help" id={id} open={initial} data-testid={testId}>
+      <summary className="hp-qa__q">{title}</summary>
+      {children}
+    </details>
+  );
+}
+
+function Steps({ steps }: { steps: string[] }) {
+  return (
+    <ol className="hp-steps">
+      {steps.map((s, i) => (
+        <li key={i}>{s}</li>
+      ))}
+    </ol>
+  );
+}
+
+/** An answer written as "1) … 2) …" reads as numbered steps, like the guides; any other is a paragraph. */
+function Answer({ text }: { text: string }) {
+  return text.startsWith('1) ') ? <Steps steps={text.slice(3).split(/\s\d\)\s/)} /> : <p className="hp-qa__a">{text}</p>;
+}
+
+function SearchResults({ lang, hits, onPick }: { lang: Lang; hits: string[]; onPick: () => void }) {
   const entries = hits.map(faqById).filter((e): e is NonNullable<typeof e> => !!e);
   return (
     <div className="hp-results" aria-live="polite" data-testid="help-results">
@@ -143,7 +171,7 @@ function SearchResults({ lang, hits }: { lang: Lang; hits: string[] }) {
         <ul className="hp-results__list">
           {entries.map((e) => (
             <li key={e.id}>
-              <a href={`#faq-${e.id}`}>{e[lang].q}</a>
+              <a href={`#faq-${e.id}`} onClick={onPick}>{e[lang].q}</a>
             </li>
           ))}
         </ul>

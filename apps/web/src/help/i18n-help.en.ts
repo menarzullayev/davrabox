@@ -12,11 +12,9 @@ export const helpEn: Record<HelpKey, string> = {
   hpSearchResults: 'Search results',
   hpGuidesTitle: 'Short guides',
   hpJump: 'Topics',
-  hpFaqTitle: 'Frequently asked questions',
   hpContactTitle: 'Did not find the answer?',
   hpContactText: 'Ask the help assistant or write to us. If you use an organisation account, ask your administrator first.',
   hpContactMail: 'Write to {email}',
-  hpStep: 'Step {n}',
 
   asOpen: 'Ask the assistant',
   asTitle: 'SamMeet assistant',

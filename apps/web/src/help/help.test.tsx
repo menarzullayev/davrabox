@@ -86,6 +86,19 @@ describe('help page', () => {
     expect((document.getElementById('faq-trial') as HTMLDetailsElement).open).toBe(false);
   });
 
+  it('shows one topic at a time and follows the address', async () => {
+    const { container } = render(<HelpPage />);
+    const shown = () => [...container.querySelectorAll('[data-testid=help-topic]')].filter((s) => !(s as HTMLElement).hidden).map((s) => s.getAttribute('aria-labelledby'));
+    expect(shown()).toEqual(['hp-h-guides']);
+    expect((document.getElementById(`guide-${HELP.guides[0]!.id}`) as HTMLDetailsElement).open).toBe(true);
+    location.hash = '#hp-cat-security';
+    await waitFor(() => expect(shown()).toEqual(['hp-h-security']));
+    expect(within(screen.getByTestId('help-topics')).getAllByRole('link').filter((x) => x.getAttribute('aria-current')).map((x) => x.getAttribute('href'))).toEqual(['#hp-cat-security']);
+    location.hash = '#faq-camera-mic';
+    await waitFor(() => expect((document.getElementById('faq-camera-mic') as HTMLDetailsElement).open).toBe(true));
+    expect(shown()).toEqual([`hp-h-${HELP.faq.find((e) => e.id === 'camera-mic')!.cat}`]);
+  });
+
   it('has the help assistant button', () => {
     render(<HelpPage />);
     expect(screen.getByTestId('assistant-open')).toBeTruthy();
