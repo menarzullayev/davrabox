@@ -39,7 +39,7 @@ configs:
 services:
   prometheus:
     <<: [*restart, *logging]
-    image: prom/prometheus:v3.15.1
+    image: prom/prometheus:v3.17.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=30d
