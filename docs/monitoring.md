@@ -60,6 +60,7 @@ Bu tekshiruv bosh holati xatosini **aniqlay olmaydi** (buning uchun haqiqiy yuz 
 | Qayta-qayta ishga tushish (restart loop) | 🔴 | 15 daqiqada 3+ qayta ishga tushish |
 | Docker javob bermayapti | 🔴 | darhol |
 | `cloudflared-sammeet.service` ishlamayapti | 🔴 | darhol |
+| Sayt internet orqali ochilmayapti (bosh sahifa, API tayyorligi, kirish sahifasi; Cloudflare va tunnel orqali) | 🔴 | 3 daqiqa ketma-ket |
 | Disk | 🟠 | `/` yoki `/var/lib/docker` 80 % dan ko‘p |
 | RAM | 🟠 | 90 % dan ko‘p, 3 daqiqa ketma-ket |
 | CPU | 🟠 | yadro boshiga load > 2, 5 daqiqa ketma-ket |
@@ -123,6 +124,14 @@ o‘chiradi. Ikkinchi, mustaqil tekshiruvchi kerak bo‘lsa (2026-yil holati, ta
 | healthchecks.io | 20 ta "dead-man" tekshiruv | bor | watchdogning `HEARTBEAT_URL`i: server har daqiqada ping yuboradi, to‘xtasa xabar keladi |
 
 Hammasiga faqat ochiq manzil beriladi; foydalanuvchi ma’lumoti ketmaydi.
+
+**Yoqish (tavsiya: healthchecks.io, egasi bajaradi).** Yangi tekshiruv: davri 1 daqiqa, kutish (grace) 5 daqiqa, integratsiya Telegram. Keyin serverda:
+```
+sudo bash /opt/davrabox/repo/deploy/prod/monitoring/setup-heartbeat.sh
+```
+Skript ping manzilini yashirin so‘raydi, sinaydi, `/etc/sammeet-monitor.env` ga yozadi va watchdogni yangilaydi. Server o‘chsa, xabar taxminan 6 daqiqada keladi.
+Telegramga xabar yetmay qolsa (internet uzildi, token bekor qilindi), xabar `/var/lib/sammeet-monitor/outbox` da kutadi, keyingi daqiqada qayta yuboriladi va shu
+vaqtda ping yuborilmaydi: tashqi xizmat buni ham o‘z yo‘li bilan bildiradi.
 
 ## 5. Egasi nimani berishi kerak
 

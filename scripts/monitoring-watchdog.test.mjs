@@ -1,7 +1,7 @@
 // Runs deploy/prod/monitoring/watchdog.sh (the host watchdog, docs/monitoring.md) with a fake `docker`, a fake /proc and a
 // temporary state folder, in DRY_RUN mode (messages are printed instead of sent), and checks what it would send.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -174,6 +174,67 @@ describe.skipIf(isWin)('host watchdog', { timeout: 60_000 }, () => {
     expect(run({}, ['notify', 'Zaxira nusxa xato'])).toContain('Zaxira nusxa xato');
     expect(run({ BACKUP_STAGE: 'offsite', BACKUP_MESSAGE: 'restic: repository not found' }, ['backup-failed'])).toMatch(/Bosqich: offsite\. restic: repository not found/);
     expect(run({}, ['test'])).toContain('Sinov xabari');
+  });
+
+  // Fake curl: the site answers $FAKE_DIR/site (default 200), Telegram answers $FAKE_DIR/tg (default 200); pings and texts are logged.
+  const fakeCurl = () => {
+    writeFileSync(
+      join(bin, 'curl'),
+      `#!/usr/bin/env bash
+case "$*" in
+  *'-K -'*) cfg=$(cat); case "$cfg" in
+    *api.telegram.org*) printf '%s\\n' "$*" >>"$FAKE_DIR/sent.log"; cat "$FAKE_DIR/tg" 2>/dev/null || printf 200 ;;
+    *) printf '%s\\n' "$cfg" >>"$FAKE_DIR/pings.log" ;;
+  esac ;;
+  *) cat "$FAKE_DIR/site" 2>/dev/null || printf 200 ;;
+esac
+`,
+    );
+    chmodSync(join(bin, 'curl'), 0o755);
+  };
+  const log = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '');
+
+  it('reports a site that does not open from the internet after three bad minutes, then the recovery', () => {
+    fakeCurl();
+    const at = (min) => run({ CHECKS: 'site', SITE_URLS: 'https://site.test/', NOW: String(T0 + min * 60) });
+    expect(at(0)).toBe('');
+    writeFileSync(join(dir, 'site'), '502');
+    expect(at(1) + at(2)).toBe('');
+    expect(at(3)).toContain('Sayt internet orqali ochilmayapti, 3+ daqiqa: https://site.test/ (HTTP 502)');
+    expect(at(4)).toBe('');
+    writeFileSync(join(dir, 'site'), '200');
+    expect(at(5)).toContain('✅ Tiklandi');
+    writeFileSync(join(dir, 'site'), '000');
+    expect(at(6) + at(7)).toBe(''); // the count starts again
+    expect(at(8)).toContain('javob yo‘q');
+  });
+
+  it('keeps an undelivered message, holds the heartbeat meanwhile, and delivers it once later', () => {
+    fakeCurl();
+    const at = (min) => run({ CHECKS: 'containers', DRY_RUN: '0', TELEGRAM_BOT_TOKEN: '1:T', TELEGRAM_CHAT_ID: '5', HEARTBEAT_URL: 'https://hc.test/ping', NOW: String(T0 + min * 60) });
+    at(0);
+    expect(log('pings.log')).toContain('https://hc.test/ping');
+    rmSync(join(dir, 'pings.log'));
+    writeFileSync(join(dir, 'tg'), '000');
+    setDocker(['api|exited|Exited (1)|davrabox-api-1', up('face'), up('postgres')]);
+    at(1);
+    expect(log('pings.log')).toBe('');
+    rmSync(join(dir, 'tg'));
+    rmSync(join(dir, 'sent.log'));
+    at(2);
+    expect(log('sent.log')).toContain('"api" ishlamayapti');
+    expect(log('pings.log')).toContain('https://hc.test/ping');
+    rmSync(join(dir, 'sent.log'));
+    at(3);
+    expect(log('sent.log')).toBe('');
+  });
+
+  it('does not repeat a message Telegram refuses for good', () => {
+    fakeCurl();
+    writeFileSync(join(dir, 'tg'), '400');
+    setDocker(['api|exited|Exited (1)|davrabox-api-1', up('face'), up('postgres')]);
+    run({ DRY_RUN: '0', TELEGRAM_BOT_TOKEN: '1:T', TELEGRAM_CHAT_ID: '5' });
+    expect(existsSync(join(state, 'outbox'))).toBe(false);
   });
 
   it('sends through the Telegram API with the token kept off the command line', () => {
