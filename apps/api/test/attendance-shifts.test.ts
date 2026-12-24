@@ -8,7 +8,7 @@ import { AuthGuard, POOL, VERIFIER, type AuthedUser } from '../src/auth/auth.gua
 import type { Identity } from '../src/auth/jwt.js';
 import { SHIFTS, ShiftsController } from '../src/attendance/shifts.controller.js';
 import { ShiftsService } from '../src/attendance/shifts.service.js';
-import { arrivalOutsideWindow, planAround } from '../src/attendance/shifts.store.js';
+import { arrivalOutsideWindow, planAround, recordedArrival } from '../src/attendance/shifts.store.js';
 import { HrService } from '../src/attendance/hr.service.js';
 import { TimesheetService } from '../src/attendance/timesheet.service.js';
 import { withTenant } from '../src/db/tenant.js';
@@ -317,6 +317,62 @@ describe('effect on status, timesheet and the check-in window', () => {
     expect(nrow.cells[8]).toBe('P'); // the 9th
     expect(nrow.cells[10]).toBe('A'); // the 11th: a night shift with no arrival
     expect(nrow.workedHours).toBe(22); // two nights of 11 h by the schedule
+  });
+
+  it('a shift from midnight: 23:50 the evening before is accepted, once, and counts for the shift\u2019s day, across months too', async () => {
+    const mid = (await call('POST', '/types', adminA.token, { name: `Mid ${uniq()}`, start: '00:00', end: '08:00' })).body.id;
+    const pat = (await call('POST', '/patterns', adminA.token, { name: `Mid ${uniq()}`, days: [mid] })).body.id;
+    const e = await mkEmp(deptX);
+    await call('POST', '/assignments', adminA.token, { employeeId: e.empId, patternId: pat, startDate: '2026-08-01' });
+    await call('POST', `/roster/2026-08/publish?departmentId=all`, adminA.token);
+    const ref = { id: e.empId, scheduleId: null, departmentId: deptX };
+    const look = (at: string) => withTenant(pool, adminA.orgId, async (c) => {
+      const a = await planAround(c, ref, local(at));
+      return { date: a.plan?.date, refused: arrivalOutsideWindow(local(at), a), already: (await recordedArrival(c, e.empId, local(at), a)) !== null };
+    });
+    expect(await look('2026-08-09T23:50')).toEqual({ date: '2026-08-10', refused: false, already: false });
+    await ev(e, 'in', '2026-08-09T23:50');
+    expect((await look('2026-08-10T00:05')).already).toBe(true); // not twice
+    expect((await look('2026-08-10T23:50')).already).toBe(false); // the next night is a new day
+    await ev(e, 'in', '2026-07-31T23:50');
+    const by = Object.fromEntries((await hr.history(e.actor.user, '2026-08')).days.map((d) => [d.date, d]));
+    expect(by['2026-08-10']).toMatchObject({ state: 'present', lateMinutes: 0 });
+    expect(by['2026-08-09']!.state).toBe('absent');
+    expect(by['2026-08-01']!.state).toBe('present');
+    const row = (await sheets.export(adminA.user, { month: '2026-08', format: 'csv', departmentId: null, lang: 'en' })).rows.find((r) => r.employee === e.actor.user.name)!;
+    expect([row.cells[0], row.cells[8], row.cells[9]]).toEqual(['P', 'A', 'P']);
+  });
+
+  it('the night shift of the month\u2019s last day: an arrival after midnight still counts in that month', async () => {
+    const e = await mkEmp(deptX);
+    await call('PUT', '/overrides', adminA.token, { employeeId: e.empId, day: '2026-09-30', shiftTypeId: nightType });
+    await call('POST', `/roster/${MONTH}/publish?departmentId=all`, adminA.token);
+    await ev(e, 'in', '2026-10-01T00:30');
+    const row = (await sheets.export(adminA.user, { month: MONTH, format: 'csv', departmentId: null, lang: 'en' })).rows.find((r) => r.employee === e.actor.user.name)!;
+    expect(row.cells[29]).toBe('L');
+  });
+
+  it('somebody who left stays in the months they worked and is not absent afterwards', async () => {
+    const left = await mkEmp(deptX, { schedule: true });
+    const blocked = await mkEmp(deptX, { schedule: true });
+    const row = async (e: Emp, month: string) => (await sheets.export(adminA.user, { month, format: 'csv', departmentId: null, lang: 'en' })).rows.find((r) => r.employee === e.actor.user.name);
+    const endedOn = async (e: Emp) => (await owner.query('SELECT ended_on::text AS d FROM attendance_employees WHERE id = $1', [e.empId])).rows[0].d as string | null;
+    await ev(left, 'in', '2026-09-02T08:55');
+    await owner.query("UPDATE attendance_employees SET active = false, ended_on = '2026-09-15' WHERE id = $1", [left.empId]);
+    expect(await row(left, '2026-08')).toBeDefined();
+    const r = (await row(left, MONTH))!;
+    expect([r.cells[1], r.cells[14], r.cells[15], r.cells[28]]).toEqual(['P', 'A', '', '']);
+    expect(await row(left, '2026-10')).toBeUndefined();
+
+    await owner.query('UPDATE users SET disabled = true WHERE id = $1', [blocked.actor.userId]);
+    const today = (await owner.query("SELECT (now() AT TIME ZONE 'Asia/Tashkent')::date::text AS d")).rows[0].d;
+    expect(await endedOn(blocked)).toBe(today); // a blocked account: the day it happened
+    await owner.query("UPDATE attendance_employees SET ended_on = '2026-09-10' WHERE id = $1", [blocked.empId]);
+    expect((await row(blocked, MONTH))!.cells.slice(9, 12)).toEqual(['A', '', '']);
+    await owner.query('UPDATE users SET disabled = false WHERE id = $1', [blocked.actor.userId]);
+    expect(await endedOn(blocked)).toBeNull(); // back at work
+    await owner.query('UPDATE attendance_employees SET active = true WHERE id = $1', [left.empId]);
+    expect(await endedOn(left)).toBeNull();
   });
 
   it('the check-in window applies to shifts only: refused before start - 2 h, allowed inside; office staff unaffected', async () => {

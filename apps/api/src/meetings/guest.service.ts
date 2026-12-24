@@ -87,6 +87,7 @@ export class GuestService {
   private readonly misses: RateLimiter;
   private readonly passcodeFails: RateLimiter;
   private readonly polls: RateLimiter;
+  private readonly hostPolls: RateLimiter;
   private readonly signingKey: Uint8Array;
   private readonly ipSecret: string;
 
@@ -98,6 +99,8 @@ export class GuestService {
     this.misses = rate.limiter({ name: 'guest-miss', max: 10, windowMs: 15 * 60_000 });
     this.passcodeFails = rate.limiter({ name: 'guest-pass', max: 5, windowMs: 15 * 60_000 });
     this.polls = rate.limiter({ name: 'guest-poll', max: 240, windowMs: 60_000 });
+    // Guests of one office share an address, and each asks every five seconds.
+    this.hostPolls = rate.limiter({ name: 'guest-host-poll', max: 600, windowMs: 60_000 });
     this.signingKey = createHmac('sha256', cfg.LIVEKIT_API_SECRET).update('davrabox guest session v1').digest();
     this.ipSecret = createHmac('sha256', cfg.LIVEKIT_API_SECRET).update('davrabox guest ip hash v1').digest('hex');
   }
@@ -195,6 +198,26 @@ export class GuestService {
     return this.issue(session, name, loc.org_id, meeting, guestToken, ctx.requestHost);
   }
 
+  /**
+   * Whether the host side is still absent, for a guest who was refused with host_absent: asked every few seconds, so it does not
+   * count as a join attempt (sixty of those ended the wait after five minutes). It answers "no longer" for everything else too;
+   * the join that follows gives the real answer.
+   */
+  async hostWait(code: string, ctx: GuestRequestContext): Promise<{ waiting: boolean }> {
+    if (!(await this.hostPolls.hit(ctx.ipKey)).allowed) throw new MeetingError(429, 'too many requests');
+    if (await this.misses.isBlocked(ctx.ipKey)) throw new MeetingError(429, 'too many attempts, try again later');
+    const found = CODE_RE.test(code) ? await this.pool.query('SELECT org_id, meeting_id FROM guest_meeting_lookup($1)', [code]) : null;
+    const loc = found?.rows[0] as { org_id: string; meeting_id: string } | undefined;
+    const meeting = loc ? await withTenant(this.pool, loc.org_id, (c) => this.meetingRow(c, loc.meeting_id)) : null;
+    if (!loc || !meeting || effectiveGuestMode(meeting.guest_mode, meeting.policy) === 'off') {
+      await this.misses.hit(ctx.ipKey); // probing codes here is as slow as through join
+      throw new MeetingError(404, NOT_FOUND);
+    }
+    if (meeting.cancelled_at || meeting.ended_at || meeting.locked) return { waiting: false };
+    const hs = this.hooks ? await this.hooks.hostSettings(loc.org_id, meeting.host_user_id) : null;
+    return { waiting: hs?.['joinBeforeHost'] === false && !(await this.hostPresent(loc.org_id, meeting)) };
+  }
+
   /** A waiting guest polls this until a host decides. Re-checks the policy: lowering it ends the guest's chance at once. */
   async requestStatus(guestToken: string, requestId: string, ctx: GuestRequestContext): Promise<{ status: 'waiting' } | GuestJoined> {
     if (!UUID_RE.test(requestId)) throw new MeetingError(404, 'not found');
@@ -208,7 +231,8 @@ export class GuestService {
       const banned = await c.query('SELECT 1 FROM meeting_guest_bans WHERE meeting_id = $1 AND ip_hash = $2', [claims.mid, (s.rows[0] as { ip_hash: string }).ip_hash]);
       return { row: s.rows[0] as { status: string; display_name: string }, meeting, banned: (banned.rowCount ?? 0) > 0 };
     });
-    if (res.banned) throw new MeetingError(403, 'removed from this meeting');
+    // A ban is on the address, which a whole office shares: it stops new guests, never somebody who was already let in.
+    if (res.banned && res.row.status === 'pending') throw new MeetingError(403, 'removed from this meeting');
     if (res.row.status === 'denied') throw new MeetingError(403, 'the host declined your request');
     // Cancelled or ended while the guest waited: the waiting screen closes instead of polling forever.
     if (res.meeting.cancelled_at) throw new MeetingError(410, 'this meeting was cancelled', { code: 'cancelled' });
@@ -307,12 +331,12 @@ export class GuestService {
   async sessionFor(token: string): Promise<{ sid: string; mid: string; org: string }> {
     const claims = await this.verifySession(token);
     const ok = await withTenant(this.pool, claims.org, async (c) => {
-      const s = await c.query('SELECT status, ip_hash FROM guest_sessions WHERE id = $1 AND meeting_id = $2', [claims.sid, claims.mid]);
-      const row = s.rows[0] as { status: string; ip_hash: string } | undefined;
+      const s = await c.query('SELECT status FROM guest_sessions WHERE id = $1 AND meeting_id = $2', [claims.sid, claims.mid]);
+      const row = s.rows[0] as { status: string } | undefined;
       // 'joined': came straight in (open mode); 'admitted': let in from the waiting room. Both are in the call (BUG-001).
-      if (!row || (row.status !== 'admitted' && row.status !== 'joined')) return false;
-      const banned = await c.query('SELECT 1 FROM meeting_guest_bans WHERE meeting_id = $1 AND ip_hash = $2', [claims.mid, row.ip_hash]);
-      return (banned.rowCount ?? 0) === 0;
+      // A removed guest's own session is closed ('denied'); the ban on their address is not asked here, because colleagues in the
+      // same office share it and would lose the encryption keys, and with them sound and picture.
+      return row?.status === 'admitted' || row?.status === 'joined';
     });
     if (!ok) throw new MeetingError(403, 'not admitted');
     return claims;

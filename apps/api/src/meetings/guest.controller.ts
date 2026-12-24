@@ -54,6 +54,12 @@ export class GuestController {
     );
   }
 
+  /** Asked every few seconds by a guest whose meeting has no host yet ("join before host" is off). */
+  @Get('meetings/:code/host')
+  hostWait(@Req() req: Req, @Param('code') code: string) {
+    return wrap(this.svc.hostWait(code, { ipKey: this.rate.clientKey(req) }));
+  }
+
   /** The waiting guest polls this with the guest session token it was given; an admission answers with the join token. */
   @Get('requests/:id')
   requestStatus(@Req() req: Req, @Param('id') id: string, @Headers('authorization') authorization?: string) {

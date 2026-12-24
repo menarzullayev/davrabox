@@ -443,6 +443,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
           void carryPasscode(pendingPwd).then((urlState) => signIn({ lang, urlState }).catch(() => setAuthNotice('authSignInFailed')));
         }}
         initialCode={pendingCode}
+        initialPasscode={pendingPwd}
         onGuestJoin={flow.doGuestJoin}
         onSignInToJoin={(code) => {
           try {

@@ -7,6 +7,7 @@ import { SaveBar } from '../settings/SaveBar';
 import { days as dayText, LedgerList } from '../attendance/BalancesViews';
 import type { TeamBalances } from '../attendance/hrApi';
 import type { AdminUser, AttAbsenceRule, AttAbsenceType, AttEmployee, AttKiosk, AttKioskCreated, AttPhoto, AttSchedule, AttSettings, AttZone, Department } from './client';
+import { attendanceToday } from './employee-helpers';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin, useAskDelete } from './ui';
 import { dateText, weekdayShort } from '../ui/dates';
 import { Panel } from '../attendance/Board';
@@ -181,7 +182,14 @@ function EmployeeDialog({ employee: e, departments, schedules, onClose, onSaved 
   const [f, setF] = useState({ departmentId: e.departmentId, scheduleId: e.scheduleId, remoteAllowed: e.remoteAllowed, active: e.active });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const changed = Object.fromEntries((Object.keys(f) as Array<keyof typeof f>).filter((k) => f[k] !== e[k]).map((k) => [k, f[k]])) as Partial<typeof f>;
+  // The last working day: for somebody made inactive here, inactive already, or whose account is blocked. Today unless changed.
+  const left = !f.active || (e.active && Boolean(e.endedOn));
+  const endedBefore = e.endedOn ?? attendanceToday();
+  const [endedOn, setEndedOn] = useState(endedBefore);
+  const changed = {
+    ...(Object.fromEntries((Object.keys(f) as Array<keyof typeof f>).filter((k) => f[k] !== e[k]).map((k) => [k, f[k]])) as Partial<typeof f>),
+    ...(left && endedOn && endedOn !== endedBefore ? { endedOn } : {}),
+  };
   const dirty = Object.keys(changed).length > 0;
   const submit = async (x: React.FormEvent) => {
     x.preventDefault();
@@ -209,6 +217,7 @@ function EmployeeDialog({ employee: e, departments, schedules, onClose, onSaved 
         </Select>
         <Checkbox label={t(lang, 'attRemoteAllow')} checked={f.remoteAllowed} onChange={(x) => setF({ ...f, remoteAllowed: x.target.checked })} data-testid="att-emp-remote" />
         <Checkbox label={t(lang, 'attActiveAllow')} checked={f.active} onChange={(x) => setF({ ...f, active: x.target.checked })} data-testid="att-emp-active" />
+        {left ? <DateTimePicker label={t(lang, 'attEndedOn')} hint={t(lang, 'attEndedOnHint')} mode="date" lang={lang} value={endedOn} onChange={(x) => setEndedOn(x.target.value)} data-testid="att-emp-ended" /> : null}
         <ErrorBox text={err} />
         <div className="modal-actions">
           <Button type="button" onClick={onClose} disabled={busy}>{t(lang, 'cancel')}</Button>

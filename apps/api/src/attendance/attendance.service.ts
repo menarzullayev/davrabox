@@ -55,7 +55,7 @@ const embeddingBytes = (v: number[]): Buffer => Buffer.from(new Float32Array(v).
 
 const EMPLOYEE_SELECT = `
   SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS display_name, u.email, e.department_id, d.name AS department_name,
-         e.schedule_id, e.remote_allowed, e.active, e.created_at,
+         e.schedule_id, e.remote_allowed, e.active, e.ended_on::text AS ended_on, e.created_at,
          (SELECT count(*)::int FROM attendance_photos p WHERE p.employee_id = e.id) AS photo_count
   FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id LEFT JOIN departments d ON d.id = e.department_id`;
 
@@ -70,6 +70,8 @@ const toEmployee = (r: Row) => ({
   scheduleId: r.schedule_id as string | null,
   remoteAllowed: r.remote_allowed as boolean,
   active: r.active as boolean,
+  /** The last working day of somebody who left; null = still working. */
+  endedOn: (r.ended_on ?? null) as string | null,
   photoCount: r.photo_count as number,
   createdAt: (r.created_at as Date).toISOString(),
 });
@@ -169,7 +171,7 @@ export class AttendanceService {
     });
   }
 
-  updateEmployee(a: AuthedUser, id: string, p: { departmentId?: string | null; scheduleId?: string | null; remoteAllowed?: boolean; active?: boolean }) {
+  updateEmployee(a: AuthedUser, id: string, p: { departmentId?: string | null; scheduleId?: string | null; remoteAllowed?: boolean; active?: boolean; endedOn?: string }) {
     this.uuid(id, 'employee');
     return withTenant(this.pool, a.orgId, async (c) => {
       const cur = await c.query('SELECT user_id FROM attendance_employees WHERE id = $1 FOR UPDATE', [id]);
@@ -183,6 +185,7 @@ export class AttendanceService {
         ['schedule_id', p.scheduleId],
         ['remote_allowed', p.remoteAllowed],
         ['active', p.active],
+        ['ended_on', p.endedOn], // the database drops it for somebody who still works (migration 060)
       ];
       const set = cols.filter(([, v]) => v !== undefined);
       await c.query(`UPDATE attendance_employees SET ${set.map(([k], n) => `${k} = $${n + 2}`).join(', ')} WHERE id = $1`, [id, ...set.map(([, v]) => v)]);

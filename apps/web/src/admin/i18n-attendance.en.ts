@@ -27,6 +27,8 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attNoPhoto: 'No photo',
   attRemoteAllow: 'May check in outside the office',
   attActiveAllow: 'Active (counted in attendance)',
+  attEndedOn: 'Last working day',
+  attEndedOnHint: 'Days up to this date stay in the timesheet; later ones are not counted.',
   attPhotos: 'Photos',
   attAddMember: 'Add to attendance',
   attPickMember: 'Employee',

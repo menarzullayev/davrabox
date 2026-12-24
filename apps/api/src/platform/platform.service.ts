@@ -144,6 +144,7 @@ export class PlatformService {
     let kcId: string | null = null;
     let slug: string | null = null;
     let ambiguous = false;
+    const since = new Date();
     try {
       await client.query('BEGIN');
       const org = (await client.query('SELECT org_id, slug FROM create_platform_org($1, $2)', [slugify(name), name])).rows[0] as { org_id: string; slug: string };
@@ -163,7 +164,7 @@ export class PlatformService {
     } catch (e) {
       await client.query('ROLLBACK').catch(() => undefined);
       if (kcId) await this.identity.deleteUser(kcId).catch(() => undefined);
-      else if (ambiguous && slug) await this.identity.deleteOrgAdminByEmail(email, slug).catch(() => undefined);
+      else if (ambiguous && slug) await this.identity.deleteOrgAdminByEmail(email, slug, since).catch(() => undefined);
       if (e instanceof PlatformError) throw e;
       if ((e as { code?: string }).code === '22023') throw new PlatformError(400, 'invalid_input', 'the organisation name is not valid');
       throw new PlatformError(503, 'create_failed', 'the organisation could not be created, please try again');
@@ -180,6 +181,10 @@ export class PlatformService {
     const org = await this.detail(id);
     const email = input.adminEmail.trim().toLowerCase();
     const name = input.adminName.trim();
+    // Somebody of this organisation already: refused before the sign-in service is asked for anything.
+    const known = await withTenant(this.pool, id, (c) => c.query('SELECT 1 FROM users WHERE lower(email) = $1', [email]));
+    if (known.rowCount) throw new PlatformError(409, 'email_taken', 'an account with this email already exists');
+    const since = new Date();
     let kcId: string;
     try {
       kcId = (
@@ -188,7 +193,7 @@ export class PlatformService {
     } catch (e) {
       if (e instanceof IdentityAdminError && e.status === 409) throw new PlatformError(409, 'email_taken', 'an account with this email already exists');
       if (e instanceof IdentityAdminError && e.status === 400) throw new PlatformError(422, 'identity_rejected', 'the email or password was rejected');
-      await this.identity.deleteOrgAdminByEmail(email, org.slug).catch(() => undefined);
+      await this.identity.deleteOrgAdminByEmail(email, org.slug, since).catch(() => undefined);
       throw new PlatformError(503, 'identity_unavailable', 'the sign-in service is not reachable, please try again');
     }
     try {

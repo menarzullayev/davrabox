@@ -73,13 +73,16 @@ describe.skipIf(!enabled)('sign-up identity calls (real Keycloak)', () => {
     expect((await get(`/users/${other.id}`)).status).toBe(200);
   });
 
-  it('deleteOrgAdminByEmail removes only a user that carries the given org slug', async () => {
+  it('deleteOrgAdminByEmail removes only a user this attempt made, with the given org slug', async () => {
     const email = `su4-${sfx}@signup-test.example.org`;
+    const since = new Date(Date.now() - 60_000); // the test's clock is not the provider's
     const { id } = await kc.createOrgAdmin({ email, name: 'Cleanup Me', orgSlug: `su4-${sfx}`, password: `Pw-${sfx}-correct-horse` });
     created.push(id);
-    await kc.deleteOrgAdminByEmail(email, `someone-else-${sfx}`);
+    await kc.deleteOrgAdminByEmail(email, `someone-else-${sfx}`, since);
     expect((await get(`/users/${id}`)).status).toBe(200); // different slug: untouched
-    await kc.deleteOrgAdminByEmail(email, `su4-${sfx}`);
+    await kc.deleteOrgAdminByEmail(email, `su4-${sfx}`, new Date(Date.now() + 60_000));
+    expect((await get(`/users/${id}`)).status).toBe(200); // older than the attempt: somebody's real account
+    await kc.deleteOrgAdminByEmail(email, `su4-${sfx}`, since);
     expect((await get(`/users/${id}`)).status).toBe(404);
   });
 });

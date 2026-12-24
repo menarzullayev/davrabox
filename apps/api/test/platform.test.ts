@@ -33,7 +33,10 @@ class FakeIdp implements SignupIdentity {
   async deleteUser(sub: string) {
     this.deleted.push(sub);
   }
-  async deleteOrgAdminByEmail() {}
+  cleanups: Array<{ email: string; since: Date }> = [];
+  async deleteOrgAdminByEmail(email: string, _slug: string, since: Date) {
+    this.cleanups.push({ email, since });
+  }
 }
 const idp = new FakeIdp();
 const service = new PlatformService(pool, idp, platformOwners({ PLATFORM_OWNER_SUBS: ` ${OWNER_SUB} , other-owner ` }));
@@ -195,6 +198,23 @@ describe('platform console: organisations', () => {
     expect([taken.status, taken.body.code]).toEqual([409, 'email_taken']);
     const personal = (await owner.query("SELECT id FROM organizations WHERE kind = 'personal' AND slug = ANY($1)", [slugs])).rows[0];
     if (personal) expect((await call('POST', `/v1/platform/orgs/${personal.id}/admins`, body)).status).toBe(404);
+  });
+
+  it('an administrator who is already there is refused before the sign-in service is touched; an unclear failure cleans up only its own attempt', async () => {
+    const made = await newOrg();
+    const email = idp.created.at(-1)!.email;
+    const path = `/v1/platform/orgs/${made.body.id}/admins`;
+    const before = [idp.created.length, idp.cleanups.length];
+    idp.fail = new IdentityAdminError(502, 'down'); // what used to end in deleting the existing administrator's sign-in
+    const again = await call('POST', path, { adminName: 'Dilnoza Karimova', adminEmail: email.toUpperCase(), adminPassword: PASSWORD });
+    expect([again.status, again.body.code]).toEqual([409, 'email_taken']);
+    expect([idp.created.length, idp.cleanups.length]).toEqual(before);
+    const t0 = Date.now();
+    const other = `third-${sfx}@acme.example`;
+    expect((await call('POST', path, { adminName: 'Yangi Admin', adminEmail: other, adminPassword: PASSWORD })).status).toBe(503);
+    idp.fail = null;
+    expect(idp.cleanups.at(-1)!.email).toBe(other);
+    expect(idp.cleanups.at(-1)!.since.getTime()).toBeGreaterThanOrEqual(t0);
   });
 
   it('an old self-opened trial nobody used as an organisation is a personal account (migration 057)', async () => {

@@ -240,6 +240,28 @@ describe('guests admitted', () => {
     expect(policy?.screenShare).toBe('host');
   });
 
+  it('waiting for the host is not a join attempt: far more than sixty questions, then the join still works', async () => {
+    await setPolicy(orgAdmin, 'open');
+    const m = await meetings.create(host, { title: 'Host late', guests: 'open' });
+    let before = false;
+    const svc = new GuestService(pool, cfg);
+    svc.hooks = {
+      hostSettings: async () => ({ joinBeforeHost: before }),
+      orgRules: async () => ({ joinDisclaimer: '', countryRule: 'off', countries: [] }),
+      lobby: async () => undefined,
+    };
+    const ctx = { ipKey: ip() };
+    expect(await status(svc.join({ code: m.code, name: 'Early' }, ctx))).toBe(409);
+    for (let i = 0; i < 70; i++) expect(await svc.hostWait(m.code, ctx)).toEqual({ waiting: true });
+    before = true; // stands for "the host is there"
+    expect(await svc.hostWait(m.code, ctx)).toEqual({ waiting: false });
+    expect((await svc.join({ code: m.code, name: 'Early' }, ctx)).status).toBe('joined');
+    // Unknown codes count as misses, as through join.
+    const probe = { ipKey: ip() };
+    for (let i = 0; i < 10; i++) expect(await status(svc.hostWait('99999999999', probe))).toBe(404);
+    expect(await status(svc.hostWait('99999999999', probe))).toBe(429);
+  });
+
   it('waiting room: the host sees the guest, admits, and the guest then gets a token; denial is final', async () => {
     await setPolicy(orgAdmin, 'waiting_room');
     const m = await meetings.create(host, { title: 'WR', guests: 'waiting_room' });
@@ -331,6 +353,20 @@ describe('removing a guest', () => {
     expect(await status(join(m.code, 'Troll again', undefined, addr))).toBe(403);
     expect((await join(m.code, 'Someone else', undefined, ip())).status).toBe('joined'); // another address
     expect((await join(other.code, 'Troll', undefined, addr)).status).toBe('joined'); // another meeting
+  });
+
+  it('colleagues behind the same address stay in the call when one of them is removed', async () => {
+    await setPolicy(orgAdmin, 'open');
+    const m = await meetings.create(host, { title: 'Office', guests: 'open' });
+    const addr = ip();
+    const bad = (await join(m.code, 'Bad', undefined, addr)) as GuestJoined;
+    const good = (await join(m.code, 'Good', undefined, addr)) as GuestJoined;
+    await meetings.removeParticipant(host, m.code, `guest:${bad.requestId}`);
+    expect(await guests.sessionFor(good.guestToken)).toMatchObject({ sid: good.requestId }); // encryption keys, history, polls
+    expect((await guests.requestStatus(good.guestToken, good.requestId, { ipKey: addr })).status).toBe('joined'); // a lost connection
+    expect(await status(guests.sessionFor(bad.guestToken))).toBe(403);
+    expect(await status(guests.requestStatus(bad.guestToken, bad.requestId, { ipKey: addr }))).toBe(403);
+    expect(await status(join(m.code, 'New face', undefined, addr))).toBe(403); // the ban still stops new ones
   });
 
   it('a guest identity that does not exist, or a malformed one, is a 404', async () => {

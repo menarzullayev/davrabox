@@ -29,11 +29,11 @@ export interface LocalRecordingOptions {
   /** Sets the server's consent flag (absent for guests, who have no account: the data channel alone tells the others). */
   setFlag?: (state: 'recording' | 'paused' | 'off') => Promise<unknown>;
   onError(key: LocalRecError): void;
-  /** Said once the file is closed (saved to disk or downloaded). */
+  /** Said once the file is closed (saved to disk or downloaded); never when it was lost. */
   onSaved(name: string, toDisk: boolean): void;
 }
 
-export type LocalRecError = 'disk' | 'write' | 'start' | 'notAllowed' | 'revoked';
+export type LocalRecError = 'disk' | 'write' | 'start' | 'notAllowed' | 'revoked' | 'lost';
 
 export interface LocalRecording {
   supported: boolean;
@@ -98,14 +98,16 @@ export function useLocalRecording(o: LocalRecordingOptions): LocalRecording {
       stateRef.current = 'stopping';
       send('off');
       void Promise.resolve(flag('off')).catch(() => undefined);
+      let saved = true;
       try {
         await e.stop();
       } catch {
-        why ??= 'write'; // closing the file or offering the download failed; everything else is freed by stop()
+        saved = false; // closing the file or offering the download failed: there is no file; everything else is freed by stop()
       }
       engine.current = null;
       dispatch('stopped');
       stateRef.current = 'idle';
+      if (!saved) return opts.current.onError('lost'); // the other messages say that the recording so far is saved
       if (why) opts.current.onError(why === 'recorder' ? 'write' : why);
       opts.current.onSaved(fileName || '', toDisk);
     },

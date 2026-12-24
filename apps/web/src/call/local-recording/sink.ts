@@ -12,7 +12,7 @@ export interface Sink {
   /** Bytes accepted so far. */
   readonly bytes: number;
   write(chunk: Blob): Promise<void>;
-  /** Writes what is pending and closes (FileSink) or downloads the file (MemorySink). Safe to call twice. */
+  /** Writes what is pending and closes (FileSink) or downloads the file (MemorySink). Rejects when no file was kept. Safe to call twice. */
   close(): Promise<void>;
   /** Gives up without saving more (the file keeps what was written). */
   abort(): Promise<void>;
@@ -75,12 +75,13 @@ export class FileSink implements Sink {
     if (this.closed) return;
     this.closed = true;
     await this.chain.catch(() => undefined);
-    await this.out.close().catch(() => undefined);
+    // The browser puts the file in place only now: a failure here means there is no recording at all, so it is passed on.
+    await this.out.close();
   }
 
   async abort(): Promise<void> {
     // Closing (not aborting) keeps what was written: half a meeting is better than none.
-    await this.close();
+    await this.close().catch(() => undefined);
   }
 }
 

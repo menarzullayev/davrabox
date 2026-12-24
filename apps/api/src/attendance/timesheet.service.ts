@@ -7,7 +7,7 @@ import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { employedOn, localDayRange, localTime, type DayEvent, type DayState } from './schedule.js';
-import { planDayStatus } from './shifts.js';
+import { addDays, planDayStatus } from './shifts.js';
 import { dayHours } from './timesheet.hours.js';
 import { loadPlans } from './shifts.store.js';
 
@@ -121,8 +121,8 @@ const CODE: Record<DayState, string> = { present: 'P', late: 'L', absent: 'A', d
  * ahead (after `today`, the attendance zone's date) with no arrival is not an absence yet, and a day before the hire date is not
  * a working day of this person at all: both are an empty cell, not counted (`counted` false: no hours, no late minutes either).
  */
-export function dayCell(state: DayState, date: string, today: string, absence: string | undefined, hiredOn: string | null = null): { code: string; absent: boolean; leave: boolean; counted: boolean } {
-  if (!employedOn(hiredOn, date)) return { code: '', absent: false, leave: false, counted: false };
+export function dayCell(state: DayState, date: string, today: string, absence: string | undefined, hiredOn: string | null = null, endedOn: string | null = null): { code: string; absent: boolean; leave: boolean; counted: boolean } {
+  if (!employedOn(hiredOn, date, endedOn)) return { code: '', absent: false, leave: false, counted: false };
   if (state === 'absent' && absence) return { code: absence, absent: false, leave: true, counted: true };
   if (state === 'absent' && date > today) return { code: '', absent: false, leave: false, counted: true };
   return { code: CODE[state], absent: state === 'absent', leave: false, counted: true };
@@ -344,22 +344,25 @@ export class TimesheetService {
 
     const emps = (
       await c.query(
-        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on
+        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id, to_char(u.hired_on, 'YYYY-MM-DD') AS hired_on, e.ended_on::text AS ended_on
          FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id LEFT JOIN departments d ON d.id = e.department_id
-         WHERE e.active AND ($1::uuid IS NULL OR e.department_id = $1::uuid)
+         -- A person who left stays in the months they worked; an erased one is in none.
+         WHERE (CASE WHEN e.ended_on IS NULL THEN e.active ELSE e.ended_on >= $2::date END) AND u.erased_at IS NULL AND ($1::uuid IS NULL OR e.department_id = $1::uuid)
          ORDER BY lower(COALESCE(NULLIF(u.display_name, ''), e.display_name)), e.id`,
-        [q.departmentId],
+        [q.departmentId, dates[0]!],
       )
     ).rows;
 
     const book = await loadPlans(c, emps.map((e) => ({ id: e.id, scheduleId: e.schedule_id, departmentId: e.department_id })), dates[0]!, dates[dates.length - 1]!);
-    const eventsTo = localDayRange(nextDate(dates[dates.length - 1]!)).from; // a late arrival to a night shift can fall on the next date
+    // An arrival can fall on the next date (late to a night shift) or on the previous one (early to a shift that starts at midnight).
+    const eventsFrom = localDayRange(addDays(dates[0]!, -1)).from;
+    const eventsTo = localDayRange(nextDate(dates[dates.length - 1]!)).to;
     const events = new Map<string, DayEvent[]>();
     for (const r of (
       await c.query(
         // Approved corrections are separate records (originals stay untouched); they count like check-ins.
         "SELECT employee_id, at FROM attendance_checkins WHERE kind = 'in' AND at >= $1 AND at < $2 AND status <> 'rejected' UNION ALL SELECT employee_id, at FROM attendance_corrections WHERE kind = 'in' AND at >= $1 AND at < $2 ORDER BY at",
-        [from, eventsTo],
+        [eventsFrom, eventsTo],
       )
     ).rows) {
       const list = events.get(r.employee_id) ?? [];
@@ -389,10 +392,10 @@ export class TimesheetService {
       for (const date of dates) {
         const s = planDayStatus(evs, book.ctx(e.id, date));
         const absence = absences.get(`${e.id}|${date}`);
-        const cell = dayCell(s.state, date, today, absence?.code, e.hired_on ?? null);
+        const cell = dayCell(s.state, date, today, absence?.code, e.hired_on ?? null, e.ended_on ?? null);
         row.cells.push(cell.code);
         if (cell.leave && absence?.name) row.leaves[Number(date.slice(8))] = absence.name;
-        if (!cell.counted) continue; // before the hire date: nothing of this day counts
+        if (!cell.counted) continue; // before the hire date or after the last working day: nothing of this day counts
         if (s.firstIn) row.workedDays += 1;
         if (cell.absent) row.absentDays += 1;
         if (cell.leave) row.leaveDays += 1;

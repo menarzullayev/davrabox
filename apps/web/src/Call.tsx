@@ -38,7 +38,7 @@ import { loadActiveCall, patchActiveCall, type ActiveCall } from './session/acti
 
 export { avatarOf } from './call/useCallViews';
 
-const LREC_ERROR: Record<LocalRecError, Key> = { disk: 'lrErrDisk', write: 'lrErrWrite', start: 'lrErrStart', notAllowed: 'lrErrNotAllowed', revoked: 'lrRevoked' };
+const LREC_ERROR: Record<LocalRecError, Key> = { disk: 'lrErrDisk', write: 'lrErrWrite', start: 'lrErrStart', notAllowed: 'lrErrNotAllowed', revoked: 'lrRevoked', lost: 'lrErrLost' };
 
 /**
  * The call screen as a composition: the session (call/session) owns the connection and its state, the hooks here own what is

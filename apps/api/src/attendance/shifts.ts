@@ -161,10 +161,25 @@ export function inCheckinWindow(plan: DayPlan, at: Date, beforeMin: number, afte
   return at.getTime() >= plan.start.getTime() - beforeMin * MIN && at.getTime() <= plan.end.getTime() + afterMin * MIN;
 }
 
+/**
+ * When a shift that starts at or soon after midnight begins to take arrivals, if that is on the evening before its date; null for
+ * every other plan. The evening is shared with the previous day's plan: until the middle between its end and this start (or the end
+ * of its window) an arrival belongs to that one, the way planForInstant picks the nearest.
+ */
+export function eveningOpening(plan: DayPlan, prev: DayPlan | null, beforeMin: number, afterMin: number, tz: string = ATTENDANCE_TIME_ZONE): Date | null {
+  if (plan.off || !plan.start || (plan.source !== 'override' && plan.source !== 'pattern')) return null;
+  const start = plan.start.getTime();
+  let open = start - beforeMin * MIN;
+  if (prev && !prev.off && prev.end) open = Math.max(open, Math.min((prev.end.getTime() + start) / 2, prev.end.getTime() + afterMin * MIN));
+  return open < localDayRange(plan.date, tz).from.getTime() ? new Date(open) : null;
+}
+
 export interface PlanCtx {
   plan: DayPlan;
   /** The previous calendar day's plan: a night shift that started then owns the early hours of this date. */
   prev: DayPlan | null;
+  /** The next calendar day's plan: a shift that starts at midnight opens on this date's evening. */
+  next?: DayPlan | null;
   beforeMin: number;
   afterMin: number;
 }
@@ -174,16 +189,25 @@ export interface PlanCtx {
  * midnight still belongs to a night shift that began the evening before, and a day off by calendar (holiday) is never "absent".
  */
 export function planDayStatus(events: DayEvent[], ctx: PlanCtx, tz: string = ATTENDANCE_TIME_ZONE): DaySummary & { plan: DayPlan } {
-  const { plan, prev } = ctx;
+  const { plan, prev, next } = ctx;
   const range = localDayRange(plan.date, tz);
   let from = range.from.getTime();
   let to = range.to.getTime();
-  if (prev && !prev.off && prev.isNight && prev.end) {
+  const early = eveningOpening(plan, prev, ctx.beforeMin, ctx.afterMin, tz);
+  if (early) from = early.getTime();
+  else if (prev && !prev.off && prev.isNight && prev.end) {
     let cut = prev.end.getTime() + ctx.afterMin * MIN;
     if (plan.start) cut = Math.min(cut, plan.start.getTime() - ctx.beforeMin * MIN);
     from = Math.max(from, cut);
   }
-  if (plan.isNight && plan.end) to = Math.max(to, plan.end.getTime() + ctx.afterMin * MIN);
+  if (plan.isNight && plan.end) {
+    // The same cut the next day uses for its beginning, so one arrival never counts for both days.
+    let cut = plan.end.getTime() + ctx.afterMin * MIN;
+    if (next?.start) cut = Math.min(cut, next.start.getTime() - ctx.beforeMin * MIN);
+    to = Math.max(to, cut);
+  }
+  const nextOpens = next ? eveningOpening(next, plan, ctx.beforeMin, ctx.afterMin, tz) : null;
+  if (nextOpens) to = Math.min(to, nextOpens.getTime());
   const todays = events.filter((e) => e.at.getTime() >= from && e.at.getTime() < to).sort((a, b) => a.at.getTime() - b.at.getTime());
   const firstIn = todays[0]?.at ?? null;
   const res = (state: DayState, lateMinutes = 0) => ({ state, firstIn, lateMinutes, plan });

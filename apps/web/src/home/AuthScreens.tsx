@@ -25,6 +25,8 @@ export interface SignInScreenProps {
   onGuestJoin?: (code: string, name: string, passcode?: string) => Promise<void>;
   /** A code from a meeting link (?join=): the field starts filled. */
   initialCode?: string;
+  /** The passcode that came in the same link: the guest is not asked for it again. */
+  initialPasscode?: string;
 }
 
 /**
@@ -35,13 +37,13 @@ export interface SignInScreenProps {
  * Since 2026-12-21 /app opens the identity provider's sign-in page directly (App.tsx, autoSignIn), so step one shows only when
  * there is something to say first: a failed sign-in, an ended session or meeting, or Back from the join view.
  */
-export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, onSignInToJoin, onGuestJoin, initialCode = '' }: SignInScreenProps) {
+export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, onSignInToJoin, onGuestJoin, initialCode = '', initialPasscode = '' }: SignInScreenProps) {
   const canJoin = Boolean(onSignInToJoin || onGuestJoin);
   const [view, setView] = useState<'start' | 'join'>(() => (initialCode && canJoin ? 'join' : 'start'));
   const [value, setValue] = useState(() => (initialCode ? formatCode(initialCode) : ''));
   const [touched, setTouched] = useState(false);
   const [guestName, setGuestName] = useState('');
-  const [guestPass, setGuestPass] = useState('');
+  const [guestPass, setGuestPass] = useState(initialPasscode);
   /** A failed join, tied to the field it is about so it shows under that field, like the validation errors do. */
   const [guestErr, setGuestErr] = useState<{ field: 'code' | 'name' | 'pass' | 'form'; msg: string } | undefined>();
   const clearErr = (f: 'code' | 'name' | 'pass') => setGuestErr((e) => (e?.field === f ? undefined : e));
