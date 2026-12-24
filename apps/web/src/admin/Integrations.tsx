@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '../i18n';
-import { EmptyState, LoadingState, Alert, Badge, Button, TextField, Checkbox, Select } from '../ui';
+import { EmptyState, LoadingState, Alert, Badge, Button, TextField, Checkbox, Select, IconTrash } from '../ui';
+import { RowMenu } from '../attendance/RowMenu';
 import type { ApiKeyItem, DeliveryItem, WebhookItem } from './client';
 import { formatTimestamp, mergePage, type PagedState } from './helpers';
 import {
@@ -466,7 +467,7 @@ function Webhooks() {
       <div className="sec-head">
         <h3 id="sec-int-hooks" className="sub-title">{t(lang, 'admIntHooksTitle')}</h3>
         <div className="toolbar">
-          <Button type="button" variant="primary" onClick={() => setCreating(true)}>{t(lang, 'admIntHookCreate')}</Button>
+          <Button type="button" variant="secondary" onClick={() => setCreating(true)}>{t(lang, 'admIntHookCreate')}</Button>
         </div>
       </div>
       <p className="muted sec-lead">{t(lang, 'admIntHooksHint')}</p>
@@ -496,11 +497,18 @@ function Webhooks() {
                   </td>
                   <td>{formatTimestamp(h.createdAt, lang)}</td>
                   <td className="actions">
-                    <Button size="sm" loading={rowBusy === `test:${h.id}`} disabled={h.paused} onClick={() => void sendTest(h)} aria-label={`${t(lang, 'admIntHookTest')}: ${host(h.url)}`} data-testid="hook-test">{t(lang, 'admIntHookTest')}</Button>
-                    <Button size="sm" loading={rowBusy === `pause:${h.id}`} onClick={() => void togglePause(h)} aria-label={`${t(lang, h.paused ? 'admIntHookResume' : 'admIntHookPause')}: ${host(h.url)}`} data-testid="hook-pause">{t(lang, h.paused ? 'admIntHookResume' : 'admIntHookPause')}</Button>
-                    <Button size="sm" onClick={() => setEditing(h)} aria-label={`${t(lang, 'admEdit')}: ${host(h.url)}`} data-testid="hook-edit">{t(lang, 'admEdit')}</Button>
-                    <Button size="sm" onClick={() => setViewing(h)} aria-label={`${t(lang, 'admIntHookDeliveries')}: ${host(h.url)}`}>{t(lang, 'admIntHookDeliveries')}</Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => { setDelErr(null); setDeleting(h); }} aria-label={`${t(lang, 'admIntHookDelete')}: ${host(h.url)}`}>{t(lang, 'admIntHookDelete')}</Button>
+                    <Button size="sm" loading={rowBusy === `test:${h.id}` || rowBusy === `pause:${h.id}`} onClick={() => setEditing(h)} aria-label={`${t(lang, 'admEdit')}: ${host(h.url)}`} data-testid="hook-edit">{t(lang, 'admEdit')}</Button>
+                    <RowMenu
+                      lang={lang}
+                      name={host(h.url)}
+                      testId="hook-more"
+                      items={[
+                        { id: 'deliveries', label: t(lang, 'admIntHookDeliveries'), testId: 'hook-deliveries', onSelect: () => setViewing(h) },
+                        { id: 'test', label: t(lang, 'admIntHookTest'), disabled: h.paused, testId: 'hook-test', onSelect: () => void sendTest(h) },
+                        { id: 'pause', label: t(lang, h.paused ? 'admIntHookResume' : 'admIntHookPause'), testId: 'hook-pause', onSelect: () => void togglePause(h) },
+                        { id: 'delete', label: t(lang, 'admIntHookDelete'), icon: <IconTrash size={16} />, tone: 'danger', separatorBefore: true, testId: 'hook-delete', onSelect: () => { setDelErr(null); setDeleting(h); } },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

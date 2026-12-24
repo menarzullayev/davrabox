@@ -190,7 +190,13 @@ describe('kiosks tab', () => {
     expect(screen.getAllByTestId('att-kiosk')).toHaveLength(3);
     expect(screen.getByText('Waiting to be paired')).toBeTruthy();
     expect(screen.getByText('Revoked')).toBeTruthy();
-    expect(screen.getAllByTestId('att-kiosk-revoke')).toHaveLength(2); // a revoked kiosk has nothing left to revoke
+    const revocable: boolean[] = [];
+    for (const more of screen.getAllByTestId('att-kiosk-more')) {
+      fireEvent.click(more);
+      revocable.push(screen.queryByTestId('att-kiosk-revoke') !== null);
+      fireEvent.click(more);
+    }
+    expect(revocable.filter(Boolean)).toHaveLength(2); // a revoked kiosk has nothing left to revoke
     fireEvent.click(screen.getByTestId('att-kiosk-add'));
     fireEvent.change(screen.getByTestId('att-kiosk-name'), { target: { value: ' Front door ' } });
     expect(screen.getByRole('combobox', { name: /Zone/ }).textContent).toContain('HQ'); // the only zone is already chosen
@@ -203,11 +209,13 @@ describe('kiosks tab', () => {
   it('revoking asks first, then revokes; deleting asks too', async () => {
     const a = setup();
     fireEvent.click(await screen.findByRole('tab', { name: 'Kiosks' }));
+    fireEvent.click(await screen.findByTestId('att-kiosk-more'));
     fireEvent.click(await screen.findByTestId('att-kiosk-revoke'));
     expect(a.revokeKiosk).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke access' }));
     await waitFor(() => expect(a.revokeKiosk).toHaveBeenCalledWith('k1'));
-    fireEvent.click(screen.getByTestId('att-kiosk-delete'));
+    fireEvent.click(screen.getByTestId('att-kiosk-more'));
+    fireEvent.click(await screen.findByTestId('att-kiosk-delete'));
     expect(a.deleteKiosk).not.toHaveBeenCalled();
     const sure = await screen.findByRole('dialog');
     fireEvent.click(within(sure).getByRole('button', { name: 'Delete' }));

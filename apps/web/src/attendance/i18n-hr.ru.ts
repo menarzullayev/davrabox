@@ -2,8 +2,6 @@
 import type { HrKey } from './i18n-hr';
 
 export const hrRu: Record<HrKey, string> = {
-  shAttendance: 'Посещаемость',
-  hrTitle: 'Посещаемость',
   hrNoAccess: 'Посещаемость для вас не подключена. Обратитесь к администратору.',
   hrLoading: 'Загрузка…',
   hrError: 'Не удалось загрузить. Попробуйте позже.',
@@ -87,9 +85,6 @@ export const hrRu: Record<HrKey, string> = {
   hrNoDepartment: 'Без отдела',
   hrNobody: 'Никого.',
   hrDepartment: 'Отдел',
-  hrCameAt: 'Приход: {t}',
-  hrStartsAt: 'Начало: {t}',
-  hrLateBy: 'Опоздание: {d}',
   hrViaKiosk: 'Киоск: {name}',
   hrViaZone: 'Зона: {name}',
   hrViaCorrection: 'По исправлению',

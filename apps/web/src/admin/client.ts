@@ -103,7 +103,7 @@ export interface AuditFilters {
   actor?: string;
   target?: string;
 }
-export type ExportFormat = 'csv' | 'json' | 'cef';
+export type ExportFormat = 'json' | 'cef';
 export interface VerifyResult {
   ok: boolean;
   checked: number;
@@ -215,7 +215,7 @@ function safeName(name: string, fallback: string): string {
   return base && base !== '.' && base !== '..' ? base : fallback;
 }
 
-const EXPORT_EXT: Record<ExportFormat, string> = { csv: 'csv', json: 'jsonl', cef: 'cef' };
+const EXPORT_EXT: Record<ExportFormat, string> = { json: 'jsonl', cef: 'cef' };
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 

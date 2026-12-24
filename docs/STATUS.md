@@ -32,7 +32,7 @@ staging. The feature-by-feature audit with evidence is [`docs/audit/FEATURE_GAP.
 - **Integrations:** Outlook/Exchange and Google Calendar; REST API with scoped keys and signed webhooks.
 - **Employee attendance** ([ADR 0007](adr/0007-employee-attendance-module.md), [`docs/attendance.md`](attendance.md)): face
   and geofence check-in with passive anti-spoof, office kiosk, check-in only from the Android app, HR tab, shifts and rosters,
-  swaps, leave balances, timesheets (CSV, Excel, PDF).
+  swaps, leave balances, timesheets (Excel, PDF).
 - **Clients:** web; Windows, macOS and Linux desktop (unsigned builds); Android (Capacitor, debug APK); Uzbek (Latin),
   Russian and English interface.
 - **Deployment:** on-premise package in the Compose form.

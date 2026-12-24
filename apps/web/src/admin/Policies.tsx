@@ -1,4 +1,5 @@
 import { LoadingState, Alert, Button, TextField, Checkbox, Select } from '../ui';
+import { SaveBar } from '../settings/SaveBar';
 import { DENSITIES, STYLES, densityLabelKey, styleLabelKey } from '../prefs';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
@@ -173,11 +174,7 @@ export function Policies({ part, onDirty }: { part?: 'security' | 'appearance'; 
             )}
           </div>}
           <ErrorBox text={saveErr} />
-          <div className="row pol-actions" data-dirty={dirty ? '' : undefined}>
-            {dirty && <span className="muted" role="status" data-testid="pol-unsaved">{t(lang, 'admPolUnsaved')}</span>}
-            <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={() => { setForm(base); setFieldErr(null); setSaveErr(null); }} data-testid="pol-revert">{t(lang, 'admPolRevert')}</Button>
-            <Button type="submit" variant="primary" loading={busy} disabled={!dirty} data-testid="pol-save">{t(lang, 'admPolSave')}</Button>
-          </div>
+          <SaveBar id="pol" dirty={dirty} busy={busy} text={t(lang, 'admPolUnsaved')} saveLabel={t(lang, 'admSave')} cancelLabel={t(lang, 'cancel')} onCancel={() => { setForm(base); setFieldErr(null); setSaveErr(null); }} />
         </form>
       )}
       <Status text={saved} />

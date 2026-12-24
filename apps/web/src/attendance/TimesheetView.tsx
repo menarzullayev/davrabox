@@ -19,7 +19,7 @@ export function isWeekend(month: string, d: number): boolean {
 }
 
 /** The month's timesheet on screen for org admins: employees by days with the status codes and the totals, the department filter
- * and the same files as before (Excel, CSV, PDF), with headers in the admin's language. */
+ * and the same files as before (Excel, PDF), with headers in the admin's language. */
 export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }) {
   const [month, setMonth] = useState(thisMonth());
   const [dept, setDept] = useState('');
@@ -55,7 +55,6 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
         </Select>
         <Select label={t(lang, 'tsFormat')} value={format} onChange={(e) => setFormat(e.target.value as TimesheetFile)} data-testid="ts-format">
           <option value="xlsx">Excel (.xlsx)</option>
-          <option value="csv">CSV</option>
           <option value="pdf">PDF</option>
         </Select>
         <Button variant="secondary" icon={<IconDownload size={18} />} loading={busy} disabled={busy} data-testid="ts-download" onClick={() => void download()}>

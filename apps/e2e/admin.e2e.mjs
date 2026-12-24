@@ -113,12 +113,14 @@ try {
   await a.page.waitForFunction(() => !document.querySelector('[data-testid=int-secret]'), null, { timeout: 5000 });
   const hooksText = await a.page.locator('[data-testid=int-hooks]').innerText();
   check('the webhook list shows the URL and never the secret', hooksText.includes(hookUrl) && !hooksText.includes(hookSecret.slice(6)));
-  await a.page.getByRole('button', { name: /(Deliveries|Yetkazib berishlar|Доставки): example\.com/ }).first().click();
+  await a.page.getByTestId('hook-more').first().click();
+  await a.page.getByTestId('hook-deliveries').click();
   await a.page.waitForSelector('dialog.dx-dialog[open]', { timeout: 5000 });
   check('the delivery log dialog opens', (await a.page.locator('dialog.dx-dialog[open] [role=combobox]').count()) === 1);
   await a.page.keyboard.press('Escape');
   await a.page.waitForFunction(() => !document.querySelector('dialog.dx-dialog[open]'), null, { timeout: 5000 });
-  await a.page.getByRole('button', { name: /(Delete|O‘chirish|Удалить): example\.com/ }).first().click();
+  await a.page.getByTestId('hook-more').first().click();
+  await a.page.getByTestId('hook-delete').click();
   await a.page.waitForSelector('dialog.dx-dialog[open]', { timeout: 5000 });
   await a.page.locator('dialog.dx-dialog[open] button[data-variant="danger"]').click();
   await a.page.waitForFunction(() => !document.querySelector('dialog.dx-dialog[open]'), null, { timeout: 10000 });
@@ -155,7 +157,6 @@ try {
   await a.page.waitForSelector('#sec-users', { timeout: 15000 });
   check('the users section opens (export and erasure live in each row\'s menu)', true);
   await a.page.fill('section[aria-labelledby="sec-users"] input[type=search]', victim.username);
-  await a.page.locator('section[aria-labelledby="sec-users"] form[role=search] button[type=submit]').click();
   await a.page.waitForSelector(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${victimEmail}")`, { timeout: 15000 });
   const [download] = await Promise.all([
     a.page.waitForEvent('download', { timeout: 15000 }),

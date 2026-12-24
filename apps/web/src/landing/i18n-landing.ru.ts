@@ -37,7 +37,7 @@ export const landingRu: Record<LandingKey, string> = {
   lnModAtt2: 'Киоск в офисе узнаёт сотрудника по лицу',
   lnModAtt3: 'Смены, графики работы и праздничные дни',
   lnModAtt4: 'Заявки на отпуск и отсутствие с согласованием руководителя',
-  lnModAtt5: 'Табель за месяц: Excel, CSV и PDF',
+  lnModAtt5: 'Табель за месяц: Excel и PDF',
 
   lnFootPrivacy: 'Политика конфиденциальности',
   lnFootTerms: 'Условия использования',

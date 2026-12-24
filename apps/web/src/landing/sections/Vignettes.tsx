@@ -115,7 +115,6 @@ export function KioskVignette({ lang }: { lang: Lang }) {
         </span>
         <span className="ln-vgcard__chips">
           <code>Excel</code>
-          <code>CSV</code>
           <code>PDF</code>
         </span>
       </div>

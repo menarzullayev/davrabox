@@ -40,7 +40,7 @@ export const landingUz = {
   lnModAtt2: 'Ofisdagi kiosk xodimni yuzidan taniydi',
   lnModAtt3: 'Smenalar, ish jadvali va bayram kunlari',
   lnModAtt4: 'Ta’til va sababli kelmaslik so‘rovlari, rahbar tasdig‘i bilan',
-  lnModAtt5: 'Oylik tabel: Excel, CSV va PDF',
+  lnModAtt5: 'Oylik tabel: Excel va PDF',
 
   lnFootPrivacy: 'Maxfiylik siyosati',
   lnFootTerms: 'Foydalanish shartlari',

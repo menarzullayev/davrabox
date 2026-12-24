@@ -140,11 +140,11 @@ describe('admin client', () => {
   });
 
   it('exports through fetch with the bearer header and a blob', async () => {
-    const f = fakeFetch([{ blob: new Blob(['a,b']), headers: { 'Content-Disposition': 'attachment; filename="audit-2026.csv"' } }]);
-    const r = await createAdminClient(token, f.fn).exportAudit('csv', { from: '2026-01-01T00:00:00.000Z', action: ' user. ' });
-    expect(f.calls[0]!.url).toBe('/api/v1/admin/audit/export?format=csv&from=2026-01-01T00%3A00%3A00.000Z&action=user.');
+    const f = fakeFetch([{ blob: new Blob(['a,b']), headers: { 'Content-Disposition': 'attachment; filename="audit-2026.jsonl"' } }]);
+    const r = await createAdminClient(token, f.fn).exportAudit('json', { from: '2026-01-01T00:00:00.000Z', action: ' user. ' });
+    expect(f.calls[0]!.url).toBe('/api/v1/admin/audit/export?format=json&from=2026-01-01T00%3A00%3A00.000Z&action=user.');
     expect((f.calls[0]!.init!.headers as Record<string, string>).Authorization).toBe('Bearer tok');
-    expect(r.filename).toBe('audit-2026.csv');
+    expect(r.filename).toBe('audit-2026.jsonl');
     expect(await r.blob.text()).toBe('a,b');
   });
 

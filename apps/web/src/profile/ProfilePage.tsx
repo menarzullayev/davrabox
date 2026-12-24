@@ -5,6 +5,7 @@ import type { ProviderStatus } from '../calendar/calendarApi';
 import type { CalProvider } from '../calendar/logic';
 import { t, type Lang } from '../i18n';
 import { Card, Alert, Avatar, Badge, Button, Combobox, Dialog, IconCalendar, IconKey, IconLink, IconLock, IconLogout, IconMonitor, IconSmartphone, IconTrash, IconUser, Select, Skeleton, TextField, useToast } from '../ui';
+import { SaveBar } from '../settings/SaveBar';
 import { tx } from '../home/text';
 import { linkProvider, startKcAction, type KcAction } from '../auth';
 import { pathFor } from '../shell/nav';
@@ -89,6 +90,7 @@ export function ProfilePage(props: ProfilePageProps) {
                 setProfile(p);
                 setDisplay({ timeZone: p.timeZone, dateFormat: p.dateFormat, timeFormat: p.timeFormat });
                 toast({ tone: 'success', title: tx(lang, 'pfSaved') });
+                return p;
               }}
             />
           </>
@@ -163,7 +165,7 @@ function PhotoCard({ lang, api, profile, userId, onChange }: { lang: Lang; api: 
   );
 }
 
-function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onSave: (patch: Parameters<ProfileApi['save']>[0]) => Promise<void> }) {
+function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onSave: (patch: Parameters<ProfileApi['save']>[0]) => Promise<Profile> }) {
   const all = useMemo(zones, []);
   const [title, setTitle] = useState(profile.jobTitle ?? '');
   const [dep, setDep] = useState(profile.departmentId ?? '');
@@ -177,32 +179,43 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
   const tzOk = all.includes(tz) || tz === 'UTC';
   const now = new Date();
 
+  // Only what the person changed is sent (the API takes a partial body): an untouched department or time zone is never
+  // rewritten with what this form happened to load, e.g. after an admin moved the person meanwhile.
+  const next: Parameters<ProfileApi['save']>[0] = {
+    jobTitle: title.trim() || null,
+    departmentId: dep || null,
+    phone: phone.trim() || null,
+    timeZone: tz,
+    dateFormat: (df || null) as 'dmy' | 'mdy' | 'ymd' | null,
+    timeFormat: tf as '24h' | '12h',
+  };
+  const loaded: typeof next = {
+    jobTitle: profile.jobTitle?.trim() || null,
+    departmentId: profile.departmentId ?? null,
+    phone: profile.phone?.trim() || null,
+    timeZone: profile.timeZone ?? deviceTimeZone(),
+    dateFormat: profile.dateFormat ?? null,
+    timeFormat: profile.timeFormat ?? '24h',
+  };
+  const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => loaded[k as keyof typeof next] !== v)) as typeof next;
+  const dirty = Object.keys(patch).length > 0;
+  const show = (p: Profile) => {
+    setTitle(p.jobTitle ?? '');
+    setDep(p.departmentId ?? '');
+    setPhone(p.phone ?? '');
+    setTz(p.timeZone ?? deviceTimeZone());
+    setDf(p.dateFormat ?? '');
+    setTf(p.timeFormat ?? '24h');
+    setErr(null);
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy || !phoneOk || !tzOk) return;
-    // Only what the person changed is sent (the API takes a partial body): an untouched department or time zone is never
-    // rewritten with what this form happened to load, e.g. after an admin moved the person meanwhile.
-    const next: Parameters<ProfileApi['save']>[0] = {
-      jobTitle: title.trim() || null,
-      departmentId: dep || null,
-      phone: phone.trim() || null,
-      timeZone: tz,
-      dateFormat: (df || null) as 'dmy' | 'mdy' | 'ymd' | null,
-      timeFormat: tf as '24h' | '12h',
-    };
-    const loaded: typeof next = {
-      jobTitle: profile.jobTitle?.trim() || null,
-      departmentId: profile.departmentId ?? null,
-      phone: profile.phone?.trim() || null,
-      timeZone: profile.timeZone ?? deviceTimeZone(),
-      dateFormat: profile.dateFormat ?? null,
-      timeFormat: profile.timeFormat ?? '24h',
-    };
-    const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => loaded[k as keyof typeof next] !== v)) as typeof next;
     setBusy(true);
     setErr(null);
     try {
-      await onSave(patch);
+      show(await onSave(patch));
     } catch (x) {
       setErr(tx(lang, x instanceof ApiError && x.code === 'invalid_time_zone' ? 'pfTimeZoneBad' : 'pfSaveFailed'));
     } finally {
@@ -238,11 +251,7 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
           <option value="24h">{tx(lang, 'pfTime24')}</option>
           <option value="12h">{tx(lang, 'pfTime12')}</option>
         </Select>
-        <div className="pg-actions">
-          <Button type="submit" variant="primary" loading={busy} disabled={!phoneOk || !tzOk} data-testid="pf-save">
-            {tx(lang, 'pfSave')}
-          </Button>
-        </div>
+        <SaveBar id="pf" dirty={dirty} busy={busy} invalid={!phoneOk || !tzOk} text={tx(lang, 'pfUnsaved')} saveLabel={tx(lang, 'pfSave')} cancelLabel={tx(lang, 'cancel')} onCancel={() => show(profile)} />
       </form>
     </Card>
   );

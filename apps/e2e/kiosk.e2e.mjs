@@ -247,13 +247,15 @@ try {
   await go(admin.page, '/hr/settings');
   await admin.page.waitForSelector('[data-testid=admin-attendance]', { timeout: 15000 });
   await tab(admin.page, 'Kiosks');
-  await admin.page.locator(`[data-testid=att-kiosk]:has-text("${kioskName}")`).getByTestId('att-kiosk-revoke').click();
+  await admin.page.locator(`[data-testid=att-kiosk]:has-text("${kioskName}")`).getByTestId('att-kiosk-more').click();
+  await admin.page.getByTestId('att-kiosk-revoke').click();
   await admin.page.locator('dialog[open] button[data-variant="danger"]').click();
   await admin.page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10000 });
   await kiosk.getByTestId('kiosk-in').click();
   await kiosk.getByTestId('kiosk-code').waitFor({ timeout: 20000 });
   check('a revoked kiosk goes back to pairing and says it was revoked', /revoked/i.test(await kiosk.locator('.ks-main').innerText()));
-  await admin.page.locator(`[data-testid=att-kiosk]:has-text("${kioskName}")`).getByTestId('att-kiosk-delete').click();
+  await admin.page.locator(`[data-testid=att-kiosk]:has-text("${kioskName}")`).getByTestId('att-kiosk-more').click();
+  await admin.page.getByTestId('att-kiosk-delete').click();
   await kctx.close();
 } catch (e) {
   console.log('FAILED  unexpected error :: ' + String(e).split('\n')[0]);

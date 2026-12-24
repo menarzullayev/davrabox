@@ -15,7 +15,7 @@ export interface PollsPanelProps {
   onCreate(def: PollDef): void;
   onEnd(id: string): void;
   onVote(id: string, choices: number[]): void;
-  onCsv(): void;
+  onExcel(): void;
   onClose(): void;
 }
 
@@ -186,8 +186,8 @@ export function PollsPanel(p: PollsPanelProps) {
         <div className="dv-act__foot">
           <p className="dv-act__note">{t(lang, 'ephemeral')}</p>
           {p.manager && p.polls.length ? (
-            <Button variant="secondary" icon={<IconDownload size={18} />} onClick={p.onCsv} data-testid="polls-csv">
-              {t(lang, 'csvDownload')}
+            <Button variant="secondary" icon={<IconDownload size={18} />} onClick={p.onExcel} data-testid="polls-excel">
+              {t(lang, 'xlDownload')}
             </Button>
           ) : null}
         </div>
@@ -209,7 +209,7 @@ export interface QaPanelProps {
   onVote(id: string, up: boolean): void;
   onMod(id: string, op: QaOp): void;
   onAnonAllowed(on: boolean): void;
-  onCsv(): void;
+  onExcel(): void;
   onClose(): void;
 }
 
@@ -292,8 +292,8 @@ export function QaPanel(p: QaPanelProps) {
           </form>
           <p className="dv-act__note">{t(lang, 'ephemeral')}</p>
           {p.manager && p.questions.length ? (
-            <Button variant="secondary" icon={<IconDownload size={18} />} onClick={p.onCsv} data-testid="qa-csv">
-              {t(lang, 'csvDownload')}
+            <Button variant="secondary" icon={<IconDownload size={18} />} onClick={p.onExcel} data-testid="qa-excel">
+              {t(lang, 'xlDownload')}
             </Button>
           ) : null}
         </div>

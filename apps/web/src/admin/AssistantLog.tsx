@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t, type Key } from '../i18n';
-import { LoadingState, Button } from '../ui';
+import { LoadingState, Button, IconTrash } from '../ui';
+import { RowMenu } from '../attendance/RowMenu';
 import type { AssistantConversation, AssistantMessage, AssistantUsage } from './client';
 import { ConfirmDialog, ErrorBox, Modal, TableWrap, tf, useAdmin } from './ui';
 import { dateText } from '../ui/dates';
@@ -111,7 +112,7 @@ export function AssistantLog() {
                   <td className="as-first">{c.firstQuestion}</td>
                   <td className="as-actions">
                     <Button size="sm" onClick={() => void show(c)}>{t(lang, 'admAsOpen')}</Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => setDel(c)}>{t(lang, 'admAsDelete')}</Button>
+                    <RowMenu lang={lang} name={when(c.lastAt, lang)} items={[{ id: 'delete', label: t(lang, 'admAsDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'as-delete', onSelect: () => setDel(c) }]} />
                   </td>
                 </tr>
               ))}

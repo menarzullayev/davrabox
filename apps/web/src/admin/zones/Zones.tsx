@@ -2,7 +2,8 @@
 // The map itself (Leaflet + OpenStreetMap tiles) is a lazy chunk: see ZoneMap.tsx.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
-import { EmptyState, ActionBar, Button, IconPlus, TextField } from '../../ui';
+import { EmptyState, ActionBar, Button, IconPlus, TextField, IconTrash } from '../../ui';
+import { RowMenu } from '../../attendance/RowMenu';
 import { Panel } from '../../attendance/Board';
 import type { AttZone } from '../client';
 import { ErrorBox, Modal, TableWrap, useAdmin, useAskDelete } from '../ui';
@@ -239,8 +240,8 @@ export function Zones() {
                     <td data-label={t(lang, 'attCoords')}>{z.lat}, {z.lng}</td>
                     <td data-label={t(lang, 'attRadius')}>{z.radiusM}</td>
                     <td className="board-acts">
-                      <Button size="sm" onClick={() => setEditing(z)}>{t(lang, 'attEdit')}</Button>
-                      <Button size="sm" variant="danger-ghost" onClick={() => ask(z.name, () => del(z))} aria-label={`${t(lang, 'attDelete')}: ${z.name}`}>{t(lang, 'attDelete')}</Button>
+                      <Button size="sm" onClick={() => setEditing(z)} aria-label={`${t(lang, 'attEdit')}: ${z.name}`}>{t(lang, 'attEdit')}</Button>
+                      <RowMenu lang={lang} name={z.name} items={[{ id: 'delete', label: t(lang, 'attDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-zone-delete', onSelect: () => ask(z.name, () => del(z)) }]} />
                     </td>
                   </tr>
                 ))}

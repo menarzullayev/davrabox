@@ -100,7 +100,6 @@ export const settingsEn: Record<SettingsKey, string> = {
   msAdminLead: 'Defaults for the organisation. Members cannot change a locked setting.',
   msAdminLock: 'Lock',
   msAdminFromPolicy: 'Turned on in “Mandatory rules” above',
-  msAdminSave: 'Save',
   jnDisclaimerTitle: 'Notice from the organisation',
   jnAccept: 'I accept, join',
   jnHostAbsent: 'The host has not started this meeting yet. You will join automatically once they do.',

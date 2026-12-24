@@ -26,7 +26,7 @@ describe('audit export (A1)', () => {
   it('sends every list filter, actor and target included', async () => {
     const fetchFn = vi.fn(async () => new Response('x', { status: 200 }));
     const c = createAdminClient(async () => 'tok', fetchFn);
-    await c.exportAudit('csv', { action: 'user.', actor: 'ali@x.uz', target: 'abc' });
+    await c.exportAudit('json', { action: 'user.', actor: 'ali@x.uz', target: 'abc' });
     const url = (fetchFn.mock.calls[0] as unknown as [string])[0];
     expect(url).toContain('actor=ali%40x.uz');
     expect(url).toContain('target=abc');

@@ -339,11 +339,11 @@ function HomeBody(props: HomeScreenProps) {
           titleId="hm-meetings-h"
           actions={
             <div className="pg-actions">
-              <Button variant="primary" icon={<IconPlus size={18} />} data-testid="meetings-new" loading={newBusy} onClick={() => void newMeeting()}>
-                {t(lang, 'newMeeting')}
-              </Button>
               <Button variant="secondary" icon={<IconCalendar size={18} />} data-testid="meetings-schedule" onClick={() => setDialog('schedule')}>
                 {tx(lang, 'qkSchedule')}
+              </Button>
+              <Button variant="primary" icon={<IconPlus size={18} />} data-testid="meetings-new" loading={newBusy} onClick={() => void newMeeting()}>
+                {t(lang, 'newMeeting')}
               </Button>
             </div>
           }

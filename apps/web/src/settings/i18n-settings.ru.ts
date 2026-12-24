@@ -100,7 +100,6 @@ export const settingsRu: Record<SettingsKey, string> = {
   msAdminLead: 'Значения по умолчанию для организации. Заблокированную настройку сотрудники изменить не могут.',
   msAdminLock: 'Заблокировать',
   msAdminFromPolicy: 'Включено в «Обязательных правилах» выше',
-  msAdminSave: 'Сохранить',
   jnDisclaimerTitle: 'Уведомление организации',
   jnAccept: 'Принимаю и вхожу',
   jnHostAbsent: 'Организатор ещё не начал встречу. Вы войдёте автоматически, как только он начнёт.',

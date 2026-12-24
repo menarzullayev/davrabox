@@ -160,3 +160,11 @@ Done in the second pass (`ui/consistency-2`): FAQ, guides and `llms.txt` describ
 - **Keycloak email** security notices come from the stock theme and have no Uzbek.
 - **Technical names** that people can see: desktop Linux binary and deep-link scheme `davrabox://`, Android package `uz.davrabox.app`, API key prefix `dbx_`, webhook headers `X-Davra-*` / `X-DavraBox-*`. Renaming them breaks installs and integrations: owner decision.
 - English API error messages mix "organization" and "organisation"; they reach only API-key integrators.
+
+## Buttons (owner decisions 2026-12-24)
+
+- A table row shows only its everyday button; delete, revoke and other rare actions are behind "…" (`RowMenu`).
+- "Save" appears only when something changed, together with "Cancel" (`SaveBar`).
+- Search and filters apply at once; "Clear" is there only while a filter is on.
+- An add button says what it adds ("Smena turi qo‘shish"); only the page's main action is green.
+- Downloads are Excel (or PDF). The interface never says CSV.

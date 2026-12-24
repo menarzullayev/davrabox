@@ -214,37 +214,31 @@ export function visibleQuestions(qa: Question[], manager: boolean, sort: 'top' |
   return [...list].sort((a, b) => (sort === 'top' ? b.voters.length - a.voters.length || a.ts - b.ts : b.ts - a.ts));
 }
 
-// ---- CSV (host download during the meeting) --------------------------------------------------------------------------
-/** One CSV cell; formula-looking text is prefixed with an apostrophe so spreadsheets never execute it (CSV injection). */
-export function csvCell(v: string | number | boolean | null): string {
-  let s = v === null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-const row = (cells: Array<string | number | boolean | null>) => cells.map(csvCell).join(',');
-
-export function pollsCsv(polls: Poll[], names: (id: string) => string): string {
-  const out = [row(['poll', 'question', 'status', 'option', 'votes', 'voters_total'])];
-  polls.forEach((p, i) => {
-    p.options.forEach((o, k) => out.push(row([i + 1, p.q, p.open ? 'open' : 'closed', o, p.counts[k] ?? 0, p.voters])));
-  });
-  // Named ballots only for polls that were not anonymous (the API sends none for an anonymous poll).
-  const named = polls.filter((p) => !p.anon && Object.keys(p.votes).length > 0);
-  if (named.length) {
-    out.push('');
-    out.push(row(['poll', 'question', 'participant', 'choice']));
-    named.forEach((p) => {
-      const i = polls.indexOf(p) + 1;
-      for (const [id, ch] of Object.entries(p.votes)) out.push(row([i, p.q, names(id), ch.map((c) => p.options[c] ?? '').join(' | ')]));
-    });
-  }
-  return '﻿' + out.join('\r\n') + '\r\n';
+// ---- Excel tables (host download during the meeting) -------------------------------------------------------------------
+export interface Table {
+  header: string[];
+  rows: Array<Array<string | number | null>>;
 }
 
-export function qaCsv(qa: Question[], anonLabel: string): string {
-  const out = [row(['question', 'asked_by', 'upvotes', 'answered', 'hidden', 'time'])];
-  for (const q of [...qa].sort((a, b) => a.ts - b.ts)) {
-    out.push(row([q.text, q.authorName ?? anonLabel, q.voters.length, q.answered, q.hidden, new Date(q.ts).toISOString()]));
-  }
-  return '﻿' + out.join('\r\n') + '\r\n';
+/** One row per option, then who chose it: names only for polls that were not anonymous (the API sends none for those). */
+export function pollsTable(polls: Poll[], names: (id: string) => string, l: { header: string[]; open: string; closed: string }): Table {
+  return {
+    header: l.header,
+    rows: polls.flatMap((p, i) =>
+      p.options.map((o, k) => [
+        i + 1,
+        p.q,
+        p.open ? l.open : l.closed,
+        o,
+        p.counts[k] ?? 0,
+        p.voters,
+        p.anon ? null : Object.entries(p.votes).filter(([, ch]) => ch.includes(k)).map(([id]) => names(id)).join(', ') || null,
+      ]),
+    ),
+  };
+}
+
+export function qaTable(qa: Question[], l: { header: string[]; yes: string; no: string; anon: string; time: (ts: number) => string }): Table {
+  const yes = (v: boolean) => (v ? l.yes : l.no);
+  return { header: l.header, rows: [...qa].sort((a, b) => a.ts - b.ts).map((q) => [q.text, q.authorName ?? l.anon, q.voters.length, yes(q.answered), yes(q.hidden), l.time(q.ts)]) };
 }

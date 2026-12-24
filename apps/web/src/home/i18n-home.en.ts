@@ -196,7 +196,6 @@ export const homeEn: Record<HomeKey, string> = {
   acSeats: 'Your organisation has no free seats left. Contact your organisation’s administrator.',
   obErrNotAllowed: 'This account cannot continue. Please sign in with another account.',
   obDeviceTestTitle: 'Camera and microphone check',
-  obDeviceTestLead: 'Can you see yourself? When everything is fine, press “Done”.',
   obDeviceTestDone: 'Done',
   hQuickTitle: 'Quick meeting',
   hQuickTitleOf: 'Meeting with {name}',

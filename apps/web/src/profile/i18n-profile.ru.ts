@@ -38,6 +38,7 @@ export const profileRu: Record<ProfileKey, string> = {
   pfDateAuto: 'По языку',
   pfTime24: '24-часовой (14:30)',
   pfTime12: '12-часовой (2:30 PM)',
+  pfUnsaved: 'Есть несохранённые изменения',
   pfSave: 'Сохранить',
   pfSaved: 'Профиль сохранён',
   pfSaveFailed: 'Не удалось сохранить. Попробуйте ещё раз.',
