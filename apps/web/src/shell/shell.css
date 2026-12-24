@@ -114,6 +114,9 @@
   @media (max-width: 639px) {
     .adm-picker { display: block; margin-bottom: var(--space-4); }
     .adm-picker .dx-field__label, .adm-picker ~ .hr-page__title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* The picker already names the section: the administrator's screens do not repeat it. */
+    .adm-picker ~ div :is(#sec-users, #sec-att) { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .adm-picker ~ div .sec-head:has(> #sec-users) > .dx-btn, .adm-picker ~ div .sec-head:has(> #sec-users) > :not(#sec-users) { flex: 1 1 auto; }
     .adm-picker .dx-select__control { font-weight: var(--weight-semibold); }
   }
   .sh .adm--embedded { min-height: 0; padding: var(--sh-top) 0 0; }

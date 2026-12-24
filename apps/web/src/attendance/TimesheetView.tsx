@@ -5,6 +5,7 @@ import { ActionBar, Alert, Button, DateTimePicker, EmptyState, IconCheck, IconDo
 import { dateText } from '../ui/dates';
 import type { HrClient, TimesheetFile, TimesheetRow } from './hrApi';
 import { fill, Loading, thisMonth, useLoad } from './HrViews';
+import { useShowToday, zoneToday } from './useShowToday';
 import './attendance.css';
 import './timesheet.css';
 
@@ -62,6 +63,8 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
     }
   };
 
+  const box = useShowToday<HTMLDivElement>(sheet && sheet.rows.length > 0 ? sheet.month : '');
+  const today = zoneToday();
   return (
     <section aria-labelledby="ts-h" className="adm-stack hr-view" data-testid="hr-timesheet">
       <h3 id="ts-h" className="dx-sr-only">{t(lang, 'hrTabTimesheet')}</h3>
@@ -94,14 +97,14 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
             ))}
           </ul>
           <p className="ts-note" role="status" data-testid="ts-note">{note}</p>
-          <div className="hr-scroll ts-scroll" role="region" aria-label={fill(t(lang, 'tsCaption'), { month: sheet.month })} tabIndex={0}>
+          <div ref={box} className="hr-scroll ts-scroll" role="region" aria-label={fill(t(lang, 'tsCaption'), { month: sheet.month })} tabIndex={0}>
             <table className="ts-grid" data-testid="ts-grid">
               <caption className="dx-sr-only">{fill(t(lang, 'tsCaption'), { month: sheet.month })}</caption>
               <thead>
                 <tr>
                   <th scope="col">{t(lang, 'tsEmployee')}</th>
                   {sheet.days.map((d) => (
-                    <th key={d} scope="col" className={isWeekend(sheet.month, d) ? 'ts-day ts-we' : 'ts-day'}>{d}</th>
+                    <th key={d} scope="col" className={isWeekend(sheet.month, d) ? 'ts-day ts-we' : 'ts-day'} data-today={`${sheet.month}-${String(d).padStart(2, '0')}` === today ? '' : undefined}>{d}</th>
                   ))}
                   <th scope="col">{t(lang, 'tsColDays')}</th>
                   <th scope="col">{t(lang, 'tsColLate')}</th>

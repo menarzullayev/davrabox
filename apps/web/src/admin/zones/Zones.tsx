@@ -239,7 +239,7 @@ export function Zones() {
                     <th scope="row">{z.name}</th>
                     <td data-label={t(lang, 'attCoords')}>{z.lat}, {z.lng}</td>
                     <td data-label={t(lang, 'attRadius')}>{z.radiusM}</td>
-                    <td className="board-acts">
+                    <td className="board-acts board-acts--row">
                       <Button size="sm" onClick={() => setEditing(z)} aria-label={`${t(lang, 'attEdit')}: ${z.name}`}>{t(lang, 'attEdit')}</Button>
                       <RowMenu lang={lang} name={z.name} items={[{ id: 'delete', label: t(lang, 'attDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-zone-delete', onSelect: () => ask(z.name, () => del(z)) }]} />
                     </td>

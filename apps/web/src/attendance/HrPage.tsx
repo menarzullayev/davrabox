@@ -177,9 +177,9 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
               ))}
             </Select>
           </div>
+          {access.isEmployee && <Notices client={hr} lang={lang} />}
           {/* The administrator's screens bring their own heading and buttons. */}
           <h1 className={current === 'people' || current === 'settings' ? 'dx-sr-only' : 'sec-title hr-page__title'}>{t(lang, ITEM[current].label)}</h1>
-          {access.isEmployee && <Notices client={hr} lang={lang} />}
           <div key={current}>{panel(current)}</div>
         </>
       )}

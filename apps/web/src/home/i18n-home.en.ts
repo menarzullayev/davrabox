@@ -139,7 +139,7 @@ export const homeEn: Record<HomeKey, string> = {
   hGuestName: 'Your name',
   hGuestPass: 'Meeting passcode (if any)',
   hGuestErrName: 'Enter a name (1 to 60 characters)',
-  hGuestNote: 'As a guest you get video, audio, chat, raised hand and reactions. Files and controls need an account.',
+  hGuestNote: 'As a guest you get video, audio, chat, raised hand and reactions. Controls need an account.',
   hGuestLabel: 'guest',
   hGuestNoFiles: 'Guests cannot share files.',
   hNewGuests: 'Who can join',

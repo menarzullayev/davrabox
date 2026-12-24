@@ -23,11 +23,14 @@
   @media (max-width: 479px) { table.ro-grid th[scope="row"] { max-inline-size: 8.5rem; } }
 
   /* The state of the month stands level with the fields beside it. */
-  .dx-actions > .dx-badge { align-self: end; margin-block-end: var(--space-2); }
+  .dx-actions > .dx-badge { align-self: end; margin-block-end: 0.625rem; }
+  table.ro-grid thead th[data-today] { color: var(--accent); background: var(--accent-soft); }
   /* Narrow screens: the pickers above a grid fill their line and share it with the button. */
   @media (max-width: 959px) {
     .hr-page .dx-actions:has(> .dx-field) { gap: var(--space-3) var(--space-2); }
     .hr-page .dx-actions:has(> .dx-field) > :is(.dx-field, .dx-btn) { flex: 1 1 calc(50% - var(--space-2)); max-inline-size: calc(50% - var(--space-1)); min-inline-size: 0; }
+    .hr-page .dx-actions:has(> .dx-field) > .dx-badge { align-self: center; margin: 0; }
+    .hr-page .dx-actions:has(> .dx-field) > .dx-badge + .dx-btn { flex: 1 1 auto; max-inline-size: none; }
   }
 
   .ro-pair { display: grid; gap: var(--space-4); }

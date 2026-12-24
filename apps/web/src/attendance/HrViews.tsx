@@ -230,7 +230,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
                   <th scope="col">{t(lang, 'hrColRequest')}</th>
                   <th scope="col">{t(lang, 'hrColStatus')}</th>
                   <th scope="col">{t(lang, 'roSwapReason')}</th>
-                  <th scope="col">{t(lang, 'hrNote')}</th>
+                  <th scope="col">{t(lang, 'hrNoteGiven')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -239,7 +239,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
                     <th scope="row">{requestText(r, lang)}</th>
                     <td data-label={t(lang, 'hrColStatus')}><Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge></td>
                     <td data-label={r.reason ? t(lang, 'roSwapReason') : undefined}>{r.reason}</td>
-                    <td data-label={r.note ? t(lang, 'hrNote') : undefined}>{r.note}</td>
+                    <td data-label={r.note ? t(lang, 'hrNoteGiven') : undefined}>{r.note}</td>
                   </tr>
                 ))}
               </tbody>
@@ -303,7 +303,7 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
                   <th scope="row">{r.employee.name}</th>
                   <td className="board-wide"><span>{requestText(r, lang)}</span>{r.type === 'absence' && <RequestBalanceNote r={r} lang={lang} />}</td>
                   <td data-label={r.reason ? t(lang, 'roSwapReason') : undefined}>{r.reason}</td>
-                  <td className="board-note"><TextField label={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} /></td>
+                  <td className="board-note"><TextField label={t(lang, 'hrNote')} placeholder={t(lang, 'hrNote')} maxLength={500} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} /></td>
                   <td className="board-acts">
                     <Button size="sm" variant="danger-ghost" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'reject')} data-testid="hr-reject">{t(lang, 'hrReject')}</Button>
                     <Button size="sm" variant="primary" disabled={busyId !== null} loading={busyId === r.id} onClick={() => void decide(r, 'approve')} data-testid="hr-approve">{t(lang, 'hrApprove')}</Button>

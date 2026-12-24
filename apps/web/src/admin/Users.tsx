@@ -374,7 +374,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
       )}
 
       <TableWrap label={t(lang, 'admTableScroll')}>
-        <table className="data data--cards">
+        <table className="data data--cards users-table">
           <thead>
             <tr>
               <th scope="col" className="pick">
@@ -423,7 +423,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
                     <Badge tone={u.disabled ? 'neutral' : 'success'} dot>{u.disabled ? t(lang, 'admDisabled') : t(lang, 'admActive')}</Badge>
                   )}
                 </td>
-                <td data-label={t(lang, 'admLastActive')}>
+                <td className="users-table__last" data-label={t(lang, 'admLastActive')}>
                   {u.lastActiveAt ? <time dateTime={u.lastActiveAt}>{formatTimestamp(u.lastActiveAt, lang)}</time> : <span className="muted">{t(lang, 'admNever')}</span>}
                 </td>
                 <td className="actions">

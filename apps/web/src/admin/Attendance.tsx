@@ -139,7 +139,7 @@ function Employees() {
                       {e.photoCount === 0 && e.active && <Badge tone="warning">{t(lang, 'attNoPhoto')}</Badge>}
                     </span>
                   </td>
-                  <td className="board-acts">
+                  <td className="board-acts board-acts--row">
                     <Button size="sm" onClick={() => setEditing(e)} data-testid="att-emp-edit">{t(lang, 'attEdit')}</Button>
                     <RowMenu
                       lang={lang}
@@ -443,7 +443,7 @@ function Schedules() {
                   <th scope="row">{s.name} {s.id === d.defaultScheduleId && <Badge tone="accent">{t(lang, 'attHoursDefault')}</Badge>}</th>
                   <td data-label={t(lang, 'attHoursCol')}>{hoursOf(s.weekly, lang)}</td>
                   <td data-label={t(lang, 'attGrace')}>{s.graceMinutes}</td>
-                  <td className="board-acts">
+                  <td className="board-acts board-acts--row">
                     <Button size="sm" onClick={() => setEditing(s)} aria-label={`${t(lang, 'attEdit')}: ${s.name}`}>{t(lang, 'attEdit')}</Button>
                     <RowMenu lang={lang} name={s.name} items={[{ id: 'delete', label: t(lang, 'attDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-sched-delete', onSelect: () => ask(s.name, () => act(() => a.deleteSchedule(s.id))) }]} />
                   </td>
@@ -631,7 +631,7 @@ function Kiosks() {
                   <td data-label={t(lang, 'attKioskZone')}>{k.zoneName}</td>
                   <td data-label={t(lang, 'admStatus')}><Badge tone={k.state === 'paired' ? 'success' : k.state === 'waiting' ? 'warning' : 'neutral'} dot>{t(lang, KIOSK_STATE[k.state])}</Badge></td>
                   <td data-label={t(lang, 'attKioskLastSeen')}>{when(k.lastSeenAt)}</td>
-                  <td className="board-acts">
+                  <td className="board-acts board-acts--row">
                     <RowMenu
                       lang={lang}
                       name={k.name}
@@ -744,7 +744,7 @@ function Absence() {
                     <td data-label={t(lang, 'balUnit')}>{x.tracksBalance ? t(lang, x.unit === 'working' ? 'balUnitWorking' : 'balUnitCalendar') : '–'}</td>
                     <td data-label={t(lang, 'balAccrual')}>{x.tracksBalance ? t(lang, x.accrual === 'upfront' ? 'balAccrualUpfront' : 'balAccrualMonthly') : '–'}</td>
                     <td data-label={t(lang, 'balCap')}>{x.tracksBalance ? (x.carryOverCap ?? t(lang, 'attNoLimit')) : '–'}</td>
-                    <td className="board-acts">
+                    <td className="board-acts board-acts--row">
                       <Button size="sm" onClick={() => setEditing(x)} aria-label={`${t(lang, 'attEdit')}: ${x.name}`} data-testid="att-absence-edit">{t(lang, 'attEdit')}</Button>
                       <RowMenu lang={lang} name={x.name} items={[{ id: 'delete', label: t(lang, 'attDelete'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'att-absence-delete', onSelect: () => ask(x.name, () => act(() => a.deleteAbsenceType(x.id))) }]} />
                     </td>
@@ -916,7 +916,7 @@ function Balances() {
                       <td data-label={t(lang, 'balAvailable')}>{dayText(l?.balance ?? 0, lang)}</td>
                       <td data-label={t(lang, 'balUsed')}>{dayText(l?.used ?? 0, lang)}</td>
                       <td data-label={t(lang, 'balPending')}>{dayText(l?.pending ?? 0, lang)}</td>
-                      <td className="board-acts"><Button size="sm" variant="secondary" onClick={() => void openLedger({ id: e.employeeId, name: e.name, hiredOn: e.hiredOn })} data-testid="att-bal-open">{t(lang, 'balHistory')}</Button></td>
+                      <td className="board-acts board-acts--row"><Button size="sm" variant="secondary" onClick={() => void openLedger({ id: e.employeeId, name: e.name, hiredOn: e.hiredOn })} data-testid="att-bal-open">{t(lang, 'balHistory')}</Button></td>
                     </tr>
                   );
                 })}

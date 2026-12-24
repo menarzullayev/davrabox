@@ -187,6 +187,15 @@
   .adm table.data--cards td.who:first-child, .adm table.data--cards td.pick:empty + td.who { grid-column: 1 / -1; }
   .adm table.data--cards td.who::before { display: none; }
   .adm table.data--cards td:empty { display: none; } /* an empty field is not a line in a card */
+  /* A person is three short lines: who, then role, department and state side by side, then the last visit and the buttons. */
+  .adm table.users-table tr { display: flex; flex-wrap: wrap; align-items: center; }
+  .adm table.users-table td.who, .adm table.users-table td.who:first-child, .adm table.users-table td.pick:empty + td.who { flex: 1 1 calc(100% - 4rem); }
+  .adm table.users-table td.pick:empty + td.who { flex-basis: 100%; }
+  .adm table.users-table td:not(.pick, .who, .actions) { flex: none; font-size: var(--text-sm); }
+  .adm table.users-table td:not(.pick, .who, .actions, .users-table__last)::before { display: none; }
+  .adm table.users-table td.users-table__last { flex: 1 1 0; justify-content: flex-start; order: 2; }
+  .adm table.users-table td.actions { flex: none; order: 2; }
+  .adm table.users-table tr::before { content: ''; flex: 0 0 100%; order: 1; margin-block-start: calc(var(--space-1) * -1); }
 }
 @container adm-content (min-width: 32rem) and (max-width: 46rem) {
   .adm table.data--cards tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: var(--space-3); }

@@ -56,7 +56,7 @@ export const settingsUz = {
   ms_privateChat: 'Shaxsiy xabarlar',
   msh_privateChat: 'Ishtirokchilar bir-biriga shaxsiy yozishi mumkin.',
   ms_fileSending: 'Fayl yuborish',
-  msh_fileSending: 'O‘chirilsa, faqat tashkilotchi tomoni fayl ulashadi.',
+  msh_fileSending: 'Faqat shifrlanmagan eski uchrashuvlarga tegishli. O‘chirilsa, faqat tashkilotchi tomoni fayl ulashadi.',
   ms_screenShare: 'Ekran ulashish',
   msh_screenShare: 'Kim ekranini ulasha oladi.',
   ms_noShareWithGuests: 'Mehmonlar bor uchrashuvda ekran ulashish yo‘q',
