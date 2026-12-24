@@ -139,7 +139,7 @@ services:
 
   glitchtip-valkey:
     <<: [*restart, *logging]
-    image: valkey/valkey:9.2.0-alpine
+    image: valkey/valkey:9.2.1-alpine
     command: ["valkey-server", "--save", "60", "1", "--appendonly", "no"]
     volumes:
       - glitchtip-valkey:/data
