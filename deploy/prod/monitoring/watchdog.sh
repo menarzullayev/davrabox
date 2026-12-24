@@ -28,6 +28,9 @@ LOAD_RUNS=${LOAD_RUNS:-5}
 RESTARTS_CRIT=${RESTARTS_CRIT:-3}
 RESTART_WINDOW_MIN=${RESTART_WINDOW_MIN:-15}
 VIRUS_DB_DAYS=${VIRUS_DB_DAYS:-4}
+# Public addresses opened the way a visitor does (DNS, Cloudflare, tunnel, Caddy); each must answer 200. Empty = off.
+SITE_URLS=${SITE_URLS-"https://${PUBLIC_HOST}/ https://${PUBLIC_HOST}/api/readyz https://${PUBLIC_HOST}/auth/realms/davrabox/.well-known/openid-configuration"}
+SITE_RUNS=${SITE_RUNS:-3}
 CERT_DAYS=${CERT_DAYS:-14}
 CERT_EVERY_MIN=${CERT_EVERY_MIN:-360}
 BACKUP_DIR=${BACKUP_DIR:-/opt/davrabox/backups}
@@ -42,7 +45,7 @@ PROC_DIR=${PROC_DIR:-/proc}
 HEARTBEAT_URL=${HEARTBEAT_URL:-}
 TELEGRAM_API=${TELEGRAM_API:-https://api.telegram.org}
 DRY_RUN=${DRY_RUN:-0}
-# CHECKS: which checks run (default all): containers units disk memory cpu cert backup antivirus
+# CHECKS: which checks run (default all): containers units site disk memory cpu cert backup antivirus
 NOW=${NOW:-$(date +%s)}
 
 mkdir -p "$STATE_DIR" 2>/dev/null || true
@@ -66,7 +69,11 @@ send() {
       --data-urlencode "disable_web_page_preview=true" >"$STATE_DIR/.last_send" 2>/dev/null
   local code
   code=$(cat "$STATE_DIR/.last_send" 2>/dev/null)
-  [ "$code" = "200" ] || logger -t sammeet-monitor "telegram delivery failed (HTTP ${code:-0})" 2>/dev/null || true
+  [ "$code" = "200" ] && return 0
+  logger -t sammeet-monitor "telegram delivery failed (HTTP ${code:-0})" 2>/dev/null || true
+  # 400 = Telegram will never take this text or chat: sending the same again cannot help.
+  [ "$code" = "400" ] && return 2
+  return 1
 }
 
 # --- state: one file per check key holding "since lastSent text" --------------------------------------------------------
@@ -106,11 +113,18 @@ resolve_rest() {
   done
 }
 
+# A message that could not be delivered (no internet for a minute) waits in $STATE_DIR/outbox and goes out with the next run.
 flush() {
-  [ "${#PENDING[@]}" -eq 0 ] && return 0
-  local body="" item
-  for item in "${PENDING[@]}"; do body+="${item}"$'\n\n'; done
-  send "$(printf '%s — server\n\n%s' "$SITE" "${body%$'\n\n'}")"
+  local body="" item waiting="" outbox="$STATE_DIR/outbox"
+  [ -s "$outbox" ] && waiting=$(cat "$outbox")
+  [ "${#PENDING[@]}" -eq 0 ] && [ -z "$waiting" ] && return 0
+  for item in "${PENDING[@]:+${PENDING[@]}}"; do body+="${item}"$'\n\n'; done
+  body=${body%$'\n\n'}
+  # Telegram takes 4096 characters: when too much waits, the newest news is what matters.
+  if [ -n "$waiting" ] && [ $(( ${#waiting} + ${#body} )) -le 3500 ]; then body="$waiting${body:+$'\n\n'$body}"; fi
+  [ -n "$body" ] || body=$waiting
+  send "$(printf '%s — server\n\n%s' "$SITE" "$body")"
+  if [ $? -eq 1 ]; then printf '%s' "$body" >"$outbox"; else rm -f "$outbox"; fi
 }
 
 # counter KEY: consecutive bad runs (for noisy signals such as load); "counter_reset KEY" when fine.
@@ -265,6 +279,21 @@ check_units() {
   done
 }
 
+check_site() {
+  local url code failed="" n
+  for url in $SITE_URLS; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "$url" 2>/dev/null)
+    [ "$code" = "200" ] && continue
+    [ "${code:-000}" = "000" ] && code="javob yo‘q" || code="HTTP $code"
+    failed+=" ${url} (${code})"
+  done
+  if [ -z "$failed" ]; then counter_reset site; return; fi
+  n=$(counter site)
+  # Several minutes in a row: a deploy restarts a service for a few seconds and must not page anybody.
+  [ "$n" -ge "$SITE_RUNS" ] && bad site critical "Sayt internet orqali ochilmayapti, ${SITE_RUNS}+ daqiqa:${failed}."
+  return 0
+}
+
 # --- main ---------------------------------------------------------------------------------------------------------------
 case "${1:-run}" in
   notify)
@@ -284,10 +313,13 @@ case "${1:-run}" in
     SEEN=()
     exec 9>"$STATE_DIR/.lock"
     if command -v flock >/dev/null 2>&1; then flock -n 9 || exit 0; fi # one run at a time
-    for c in ${CHECKS:-containers units disk memory cpu cert backup antivirus}; do "check_$c"; done
+    for c in ${CHECKS:-containers units site disk memory cpu cert backup antivirus}; do "check_$c"; done
     resolve_rest
     flush
-    if [ -n "$HEARTBEAT_URL" ] && [ "$DRY_RUN" != "1" ]; then curl -fsS -o /dev/null --max-time 10 "$HEARTBEAT_URL" || true; fi
+    # No ping while a message is stuck: the outside service then reports by its own route (it also covers a revoked bot token).
+    if [ -n "$HEARTBEAT_URL" ] && [ "$DRY_RUN" != "1" ] && [ ! -s "$STATE_DIR/outbox" ]; then
+      printf 'url = "%s"\n' "$HEARTBEAT_URL" | curl -fsS -o /dev/null --max-time 10 -K - || true
+    fi
     ;;
   *)
     echo "usage: $0 [run|notify TEXT|backup-failed|test]" >&2
