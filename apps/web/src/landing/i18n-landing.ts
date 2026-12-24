@@ -13,7 +13,7 @@ export const landingUz = {
   lnSkip: 'Asosiy qismga o‘tish',
   lnSignIn: 'Kirish',
   lnStartFree: 'Bepul boshlash',
-  lnOpenApp: 'Asosiy qismga o‘tish',
+  lnOpenApp: 'SamMeet’ga o‘tish',
 
   lnHeroKicker: 'Tashkilotlar uchun elektron tizim',
   lnHeroTitle: 'Video uchrashuvlar va xodimlar davomati tizimi',
@@ -45,6 +45,11 @@ export const landingUz = {
   lnFootPrivacy: 'Maxfiylik siyosati',
   lnFootTerms: 'Foydalanish shartlari',
   lnFootContact: 'Bog‘lanish',
+  lnCtTitle: 'Biz bilan bog‘lanish',
+  lnCtCopy: 'Manzilni nusxalash',
+  lnCtCopied: 'Nusxalandi',
+  lnCtGmail: 'Gmail orqali yozish',
+  lnCtApp: 'Pochta dasturida ochish',
   lnFootRights: '© SamMeet',
 
   lnTrialEnds: 'Bepul sinov muddati {n} kundan kamroq vaqtda tugaydi.',

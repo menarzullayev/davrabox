@@ -5,7 +5,7 @@
   .hp-main > section { box-sizing: border-box; width: min(100% - 2 * var(--ln-gutter), var(--ln-max)); margin-inline: auto; }
   /* The hero lines up with the sections below (it was a narrower box centred on its own); only its text keeps a measure. */
   .hp-hero { display: grid; gap: var(--space-4); padding-block: var(--space-10) 0; justify-items: start; }
-  .hp-hero > :is(.hp-title, .ln-lead) { max-width: 48rem; }
+  .hp-hero > :is(.hp-title, .ln-lead) { max-width: 60rem; }
   .hp-main .ln-section { padding-block: var(--space-12) 0; }
   .hp-main .ln-section > .ln-h2 { margin-bottom: var(--space-5); font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.625rem); }
   .hp-jump { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -26,16 +26,27 @@
   .hp-steps { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .hp-guide[data-target] { border-color: var(--accent); }
   /* Question groups side by side where there is room, each one card with its questions as divided rows. */
-  .hp-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--space-4); align-items: start; }
+  /* Columns, not rows: cards of different heights leave no holes under the short ones. */
+  .hp-cats { columns: 26rem 3; column-gap: var(--space-4); }
+  .hp-cats > * { break-inside: avoid; margin-block-end: var(--space-4); }
+  .hp-guides.ln-grid { display: block; columns: 30rem 2; column-gap: var(--space-5); }
+  .hp-guides > * { break-inside: avoid; margin-block-end: var(--space-5); }
   .hp-cat { padding: var(--space-4) var(--space-2) var(--space-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); scroll-margin-top: 6rem; }
   .hp-cat__title { margin: 0 var(--space-2) var(--space-2); color: var(--text); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
   .hp-faq { display: grid; }
   .hp-qa { border-top: var(--border-w) solid var(--border); scroll-margin-top: 6rem; }
   .hp-guide { scroll-margin-top: 6rem; }
-  .hp-qa__q { cursor: pointer; padding: var(--space-3) var(--space-2); color: var(--text); font-weight: var(--weight-semibold); font-size: var(--text-base); line-height: var(--leading-md); border-radius: var(--radius-md); }
+  .hp-qa__q { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); list-style: none; cursor: pointer; padding: var(--space-3) var(--space-2); color: var(--text); font-weight: var(--weight-semibold); font-size: var(--text-sm); line-height: var(--leading-sm); border-radius: var(--radius-md); }
+  .hp-qa__q::-webkit-details-marker { display: none; }
+  .hp-qa__q::after { content: ''; flex: none; inline-size: 0.5rem; block-size: 0.5rem; margin-inline-end: var(--space-1); border: solid var(--text-muted); border-width: 0 0.125rem 0.125rem 0; transform: translateY(-25%) rotate(45deg); }
+  .hp-qa[open] > .hp-qa__q::after { transform: translateY(25%) rotate(225deg); }
+  .hp-qa__q:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
   .hp-qa__q:focus-visible, .hp-results__list a:focus-visible, .hp-contact__mail:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   .hp-qa__a { margin: 0; padding: 0 var(--space-2) var(--space-3); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-md); white-space: pre-line; }
-  .hp-contact { width: min(100% - 2 * var(--ln-gutter), var(--ln-max)); margin-inline: auto; }
+  .hp-main > .hp-contact { display: grid; justify-items: start; gap: var(--space-2); margin-block: var(--space-10); padding: var(--space-6); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); }
+  .hp-contact > * { margin: 0; }
+  .hp-contact .ln-cta__title { color: var(--text); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+  .hp-contact .ln-cta__text { color: var(--text-muted); font-size: var(--text-sm); }
 }
 
 :root[data-style='liquid-glass'] .hp-cat { border-color: transparent; background: var(--glass-sheen), var(--glass-regular); box-shadow: var(--glass-rim), var(--shadow-1); }

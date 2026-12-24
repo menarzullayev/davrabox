@@ -1,19 +1,19 @@
 // End-to-end encryption strings (Uzbek, Russian, English). Merged into the main dictionaries with one spread line per
 // language in ../i18n.ts; key parity is enforced by the shared type and by i18n.test.ts.
 export const e2eeUz = {
-  e2eeToggle: 'Uchidan-uchiga shifrlash (E2EE)',
+  e2eeToggle: 'Uchidan-uchigacha shifrlash (E2EE)',
   e2eeToggleHint:
     'Video, ovoz va chat faqat havoladagi kalit bilan ochiladi; server ularni ko‘ra olmaydi. Fayl almashish o‘chiriladi (yozuvni faqat ishtirokchining o‘z brauzerida qilish mumkin), tashkilot administratori ham mazmunni ko‘ra olmaydi. Keyin o‘zgartirib bo‘lmaydi.',
   e2eeBadge: 'E2EE',
-  e2eeBadgeHint: 'Uchrashuv uchidan-uchiga shifrlangan',
-  e2eeBadgePending: 'Uchidan-uchiga shifrlash yoqilmoqda — hali tasdiqlanmagan',
+  e2eeBadgeHint: 'Uchrashuv uchidan-uchigacha shifrlangan',
+  e2eeBadgePending: 'Uchidan-uchigacha shifrlash yoqilmoqda — hali tasdiqlanmagan',
   e2eeRowBadge: 'Shifrlangan',
-  e2eeAnnOn: 'Uchidan-uchiga shifrlash yoqilgan',
+  e2eeAnnOn: 'Uchidan-uchigacha shifrlash yoqilgan',
   e2eeCodeTitle: 'Xavfsizlik kodi',
   e2eeCodeWait: 'Hisoblanmoqda…',
   e2eeCodeHint: 'Bu kod uchrashuvdagi hammada bir xil bo‘lishi kerak. Ovoz chiqarib solishtiring; kimdadir boshqacha bo‘lsa, o‘rtada begona bor: uchrashuvni to‘xtating. Kimdir kirsa yoki chiqsa, kod o‘zgaradi.',
   e2eePlain: 'Shifrlanmagan',
-  e2eePlainHint: 'Bu uchrashuv uchidan-uchiga shifrlanmagan: server video, ovoz va xabarlarni ko‘ra oladi',
+  e2eePlainHint: 'Bu uchrashuv uchidan-uchigacha shifrlanmagan: server video, ovoz va xabarlarni ko‘ra oladi',
   e2eeMismatchHint:
     'Server bu uchrashuvni shifrlanmagan deyapti, lekin havolangizda kalit bor, shuning uchun baribir shifrlanadi. Kalitsiz kirganlar sizni ko‘rmaydi va eshitmaydi. Administratorga xabar bering.',
   e2eeLinkTitle: 'Shifrlangan uchrashuv havolasi',

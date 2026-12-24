@@ -10,7 +10,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnSkip: 'Skip to main content',
   lnSignIn: 'Sign in',
   lnStartFree: 'Start free',
-  lnOpenApp: 'Go to my workspace',
+  lnOpenApp: 'Open SamMeet',
 
   lnHeroKicker: 'An electronic system for organisations',
   lnHeroTitle: 'Video meetings and employee attendance system',
@@ -42,6 +42,11 @@ export const landingEn: Record<LandingKey, string> = {
   lnFootPrivacy: 'Privacy policy',
   lnFootTerms: 'Terms of use',
   lnFootContact: 'Contact',
+  lnCtTitle: 'Contact us',
+  lnCtCopy: 'Copy the address',
+  lnCtCopied: 'Copied',
+  lnCtGmail: 'Write in Gmail',
+  lnCtApp: 'Open in a mail app',
   lnFootRights: '© SamMeet',
 
   lnTrialEnds: 'Your free trial ends in less than {n} days.',
