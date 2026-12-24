@@ -377,8 +377,8 @@ importers:
         specifier: ^0.9.1
         version: 0.9.1(@types/dom-mediacapture-transform@0.1.12)(livekit-client@2.26.3(patch_hash=078fb367210ee4829c48cda52732ac55b291cc1de0732f48629024d95bccee0a)(@types/dom-mediacapture-record@1.0.22))
       '@mediapipe/tasks-vision':
-        specifier: 0.10.14
-        version: 0.10.14
+        specifier: 1.5.0
+        version: 1.5.0
       '@sentry/browser':
         specifier: 11.28.0
         version: 11.28.0
@@ -1003,6 +1003,9 @@ packages:
 
   '@mediapipe/tasks-vision@0.10.14':
     resolution: {integrity: sha512-vOifgZhkndgybdvoRITzRkIueWWSiCKuEUXXK6Q4FaJsFvRJuwgg++vqFUMlL0Uox62U5aEXFhHxlhV7Ja5e3Q==}
+
+  '@mediapipe/tasks-vision@1.5.0':
+    resolution: {integrity: sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ==}
 
   '@mermaid-js/parser@0.6.3':
     resolution: {integrity: sha512-lnjOhe7zyHjc+If7yT4zoedx2vo4sHaTmtkl1+or8BRTnCtDmcTpAjpzDSfCZrshM5bCoz0GyidzadJAH1xobA==}
@@ -5478,6 +5481,8 @@ snapshots:
       - supports-color
 
   '@mediapipe/tasks-vision@0.10.14': {}
+
+  '@mediapipe/tasks-vision@1.5.0': {}
 
   '@mermaid-js/parser@0.6.3':
     dependencies:
