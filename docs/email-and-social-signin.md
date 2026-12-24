@@ -113,3 +113,11 @@ Google / Microsoft buttons on `/app/signup` once the apps exist.
 - Emails: remove `KC_SMTP_*` from `.env` does NOT remove the realm setting; to stop sending, clear the SMTP host in the
   Keycloak admin console (Realm settings, Email) or set `resetPasswordAllowed` off there.
 - A provider: Identity providers, disable or delete `google` / `microsoft`; the sign-up page drops the button within a minute.
+
+## Google and Microsoft in the Android app
+
+They refuse embedded pages (WebView), so the app runs this sign-in in the phone's browser:
+
+1. The button on the sign-in page (theme script `davrabox.js`) opens the app's own request at `https://www.<host>/auth/...`. The shell gives any host other than `<host>` to the browser, and Caddy redirects `www` back. **The `www` name and its redirect must keep working.**
+2. The browser ends on `/app?state&code`. It never started that sign-in, so it shows "Back to the app" and opens the app (`apps/web/src/platform/app-return.ts`).
+3. The app finishes with its own PKCE verifier; the code is useless to anyone else. It is valid for one minute.

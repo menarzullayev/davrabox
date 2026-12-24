@@ -12,7 +12,7 @@ import { HostWait, JoinNotice } from './settings/JoinRules';
 import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
 import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
 import { t, type Key } from './i18n';
-import { LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
+import { AppReturnScreen, LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
 import { FRESH, keys } from './data/freshness';
 import { managedOrg, onOrgScreens, setManagedOrg } from './platform/manage';
 import { activeOrg, bindOrgToUser, setActiveOrg } from './platform/org';
@@ -29,6 +29,7 @@ import { PreJoin } from './home/PreJoin';
 import { takeKeyFromLocation, storeKey } from './e2ee/keys';
 import { joinLinkAction, watchJoinLinks, type JoinLink } from './platform/join-links';
 import { isEntryPath, isLandingPath, meetingPath, parseAppRoute } from './routes';
+import { appReturnUrl, watchSignInAnswer } from './platform/app-return';
 import { isInstalledApp } from './platform/capacitor';
 import { startPrefsSync, usePrefs } from './prefs';
 import { AppearanceControls } from './home/AppearanceControls';
@@ -114,11 +115,20 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   // Why the sign-in screen is shown, when it is not a plain first visit: the session ended, or signing in failed.
   const [authNotice, setAuthNotice] = useState<Key | null>(() => (takeSessionEnded(sessionStorage) ? 'authSessionEnded' : null));
 
+  // A sign-in the Android app started and this browser finished: nothing here can use the answer, the app can.
+  const [appReturn, setAppReturn] = useState(() => appReturnUrl());
+  useEffect(() => watchSignInAnswer(), []);
+
   const loc = useLocationPath();
   const route = parseAppRoute(loc.path);
   const section = sectionFromPath(loc.path);
 
   useEffect(() => {
+    if (appReturn) {
+      history.replaceState({}, '', location.pathname); // the answer leaves the address bar
+      setLoading(false);
+      return undefined;
+    }
     // A link's passcode crosses the sign-in round trip as a split secret: sealed in this tab, its key in the OIDC state (a
     // query parameter the servers see, useless without the tab's ciphertext).
     currentUser({
@@ -328,7 +338,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   const guestUsed = useRef(false);
   if (guestJoined || guestWaiting) guestUsed.current = true;
   const autoSignIn =
-    !loading && !user && !guestUsed.current && !flow.restoring && !flow.hostWait && !flow.notice && !guestJoined && !guestWaiting && !pendingCode && !ended && !authNotice && !linkPrompt;
+    !loading && !user && !appReturn && !guestUsed.current && !flow.restoring && !flow.hostWait && !flow.notice && !guestJoined && !guestWaiting && !pendingCode && !ended && !authNotice && !linkPrompt;
   const autoSignInStarted = useRef(false);
   // Back from the identity provider through the back-forward cache: the page comes back frozen on the spinner, so load it anew.
   useEffect(() => {
@@ -345,6 +355,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
     void carryPasscode(pendingPwd).then((urlState) => signIn({ lang, urlState }).catch(() => setAuthNotice('authSignInFailed')));
   }, [autoSignIn, lang, pendingPwd]);
 
+  if (appReturn) return <AppReturnScreen lang={lang} url={appReturn} onStay={() => setAppReturn(null)} />;
   if (loading || autoSignIn) return <LoadingScreen lang={lang} />;
   if (flow.restoring) return <ReconnectingScreen lang={lang} onCancel={flow.cancelRejoin} />;
 

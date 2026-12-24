@@ -272,6 +272,21 @@ export function ReconnectingScreen({ lang, onCancel }: { lang: Lang; onCancel: (
   );
 }
 
+/** The phone's browser after a Google sign-in of the Android app: back to the app at once, or by the button where the browser asks for a tap. */
+export function AppReturnScreen({ lang, url, onStay }: { lang: Lang; url: string; onStay: () => void }) {
+  useEffect(() => {
+    location.assign(url);
+  }, [url]);
+  return (
+    <main className="hm-center" data-testid="app-return">
+      <h1 className="hm-wait__title">{t(lang, 'appReturnTitle')}</h1>
+      <p className="hm-wait__text">{t(lang, 'appReturnText')}</p>
+      <ButtonLink variant="primary" size="lg" href={url} data-testid="app-return-open">{t(lang, 'appReturnOpen')}</ButtonLink>
+      <Button variant="ghost" onClick={onStay} data-testid="app-return-stay">{t(lang, 'appReturnStay')}</Button>
+    </main>
+  );
+}
+
 export interface WaitingViewProps {
   lang: Lang;
   code: string;
