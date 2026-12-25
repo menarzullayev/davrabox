@@ -36,7 +36,7 @@ import { NavLink } from './NavLink';
 import { OrgGroups } from './SidePanel';
 import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
 import { ButtonLink } from '../ui/ButtonLink';
-import { PLATFORM_PATH, PlatformOwner } from './platform-owner';
+import { PLATFORM_PATH, PanelGuess, PlatformOwner } from './platform-owner';
 
 /** Inside the shell, HR and the admin console tell the side panel which of their sections is shown ("hr:today", "admin:audit"). */
 export const ShellSlot = createContext<{ inShell: boolean; report?: (here: string) => void }>({ inShell: false });
@@ -101,7 +101,9 @@ export function sectionTitle(lang: Lang, current: AppSection | 'admin' | 'platfo
  */
 export function AppShell(props: AppShellProps) {
   const { lang, current } = props;
-  const platform = useContext(PlatformOwner);
+  const guess = useContext(PanelGuess);
+  const platform = useContext(PlatformOwner) || guess?.platform === true;
+  const isAdmin = props.isAdmin || guess?.isAdmin === true;
   const [here, setHere] = useState('');
   const slot = useMemo(() => ({ inShell: true, report: setHere }), []);
   const [more, setMore] = useState(false);
@@ -121,9 +123,9 @@ export function AppShell(props: AppShellProps) {
   }, [current]);
   // The parts with a side panel of their own.
   const ownPanel = current === 'admin' || current === 'attendance';
-  const access = props.access ?? null;
+  const access = props.access ?? guess?.access ?? null;
   const hr = access !== null && (access.isEmployee || access.isManager || access.isAdmin);
-  const grouped = hr || props.isAdmin || platform;
+  const grouped = hr || isAdmin || platform;
   const tabs = [MAIN[0]!, MAIN[1]!, hr ? HR : SETTINGS];
   const isCurrent = (id: AppSection) => current === id || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
 
@@ -183,7 +185,7 @@ export function AppShell(props: AppShellProps) {
                   </li>
                 ))}
               </ul>
-              {grouped ? <OrgGroups lang={lang} access={access} isAdmin={props.isAdmin} platform={platform} here={ownPanel ? here : ''} onPlatform={current === 'platform'} pending={props.pending} /> : null}
+              {grouped ? <OrgGroups lang={lang} access={access} isAdmin={isAdmin} platform={platform} here={ownPanel ? here : ''} onPlatform={current === 'platform'} pending={props.pending} /> : null}
               <ul className="sh-list sh-list--foot">
                 <li>
                   <NavLink href={pathFor('settings')} label={t(lang, 'shSettings')} icon={IconSettings} current={isCurrent('settings')} testId="nav-settings" />

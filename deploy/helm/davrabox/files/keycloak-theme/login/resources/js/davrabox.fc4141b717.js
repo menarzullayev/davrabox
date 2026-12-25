@@ -61,7 +61,7 @@
   else init();
 })();
 
-// Social sign-in: the stock button says "Sign in with Google" beside its logo. The divider above already says "Or sign in with",
+// Social sign-in: the stock button says "Sign in with Google" beside its logo. The divider above says "or",
 // so the visible label is the name alone and the full translated phrase ("Continue with Google") the accessible name: the two
 // buttons fit side by side; without script the stock text stays.
 (function () {
@@ -93,9 +93,9 @@
 // their employees are created by the platform and organisation administrators, so there is no self-registration in this realm) and the way back to the home page. Same origin as the app, so plain relative links.
 (function () {
   var T = {
-    uz: { ask: 'Hisobingiz yo‘qmi?', signup: 'Ro‘yxatdan o‘tish', hint: 'Shaxsiy hisob ochiladi. Tashkilot xodimlarini ularning administratori qo‘shadi.', agree: 'Google yoki Microsoft orqali birinchi marta kirsangiz, {terms} va {privacy}ga rozilik bildirasiz.', terms: 'foydalanish shartlari', privacy: 'maxfiylik siyosati', home: 'Bosh sahifa' },
-    ru: { ask: 'Нет аккаунта?', signup: 'Зарегистрироваться', hint: 'Создаётся личный аккаунт. Сотрудников организации добавляет её администратор.', agree: 'Входя впервые через Google или Microsoft, вы принимаете {terms} и {privacy}.', terms: 'условия использования', privacy: 'политику конфиденциальности', home: 'Главная' },
-    en: { ask: 'No account yet?', signup: 'Sign up', hint: 'This creates a personal account. Employees of an organisation are added by its administrator.', agree: 'By signing in with Google or Microsoft for the first time you agree to the {terms} and the {privacy}.', terms: 'terms of use', privacy: 'privacy notice', home: 'Home page' }
+    uz: { ask: 'Hisobingiz yo‘qmi?', signup: 'Ro‘yxatdan o‘tish', agree: 'Kirish bilan {terms} va {privacy}ga rozi bo‘lasiz.', terms: 'foydalanish shartlari', privacy: 'maxfiylik siyosati', home: 'Bosh sahifa' },
+    ru: { ask: 'Нет аккаунта?', signup: 'Зарегистрироваться', agree: 'Входя, вы принимаете {terms} и {privacy}.', terms: 'условия использования', privacy: 'политику конфиденциальности', home: 'Главная' },
+    en: { ask: 'No account yet?', signup: 'Sign up', agree: 'By signing in you agree to the {terms} and the {privacy}.', terms: 'terms of use', privacy: 'privacy notice', home: 'Home page' }
   };
   function init() {
     if (document.querySelector('.dx-kc-home')) return;
@@ -123,14 +123,8 @@
     a.href = '/app/signup';
     a.id = 'dx-kc-signup-link';
     a.textContent = t.signup;
-    a.setAttribute('aria-describedby', 'dx-kc-signup-hint');
     p.appendChild(a);
-    var hint = document.createElement('p');
-    hint.className = 'dx-kc-signup__hint';
-    hint.id = 'dx-kc-signup-hint';
-    hint.textContent = t.hint;
     box.appendChild(p);
-    box.appendChild(hint);
     // A first sign-in through Google or Microsoft opens a personal account: say what the person agrees to by it (there is no form).
     if (document.getElementById('kc-social-providers')) {
       var agree = document.createElement('p');

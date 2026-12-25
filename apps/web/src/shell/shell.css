@@ -27,9 +27,11 @@
     padding-inline-end: var(--hm-gutter);
   }
   /* The logo stands above the panel's icons, the account at the page's right edge. */
-  @media (min-width: 640px) { .sh .hm-header__in { width: 100%; padding-inline: calc(var(--space-2) + var(--space-3)) var(--hm-gutter); } }
+  @media (min-width: 640px) { .sh .hm-header__in { width: 100%; padding-inline: calc(2 * var(--space-3)) var(--hm-gutter); } }
   /* Room under the last card for the floating help button (48px + its 16px offset), so it never sits on the end of a page. */
   .sh-content { min-width: 0; max-width: var(--hm-max); }
+  /* A part that is still loading stays within the window: a scrollbar that comes and goes would move the page sideways. */
+  .sh-content > .hm-center { min-height: calc(100dvh - 8rem); }
   /* Whose HR and administration this is: the platform administrator's picker above the page; the name under the panel's title. */
   /* Where the platform administrator is: the table of organisations, then the one that is open. */
   .sh-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--sh-top) 0 calc(-1 * var(--space-3)); color: var(--text-muted); font-size: var(--text-sm); }
@@ -57,23 +59,24 @@
     position: sticky;
     top: calc(var(--sh-header) + var(--border-w)); /* right under the header, before and after scrolling */
     align-self: start;
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-2);
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-4) var(--space-3) var(--space-3);
     border-inline-end: var(--border-w) solid var(--border);
     background: var(--surface-1);
     /* Always down to the bottom of the window, also with few rows (owner, 2026-12-25). */
     height: calc(100dvh - var(--sh-header) - var(--border-w));
-    align-content: start;
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
     overflow: hidden auto; /* rows clip at the edge; glass rims and shadows must not add a sideways scrollbar */
   }
   .sh-list, .sh-more { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
   .sh-nav, .sh-g, .sh-list { grid-template-columns: minmax(0, 1fr); min-width: 0; }
-  .sh-nav { display: grid; gap: var(--space-2); }
+  /* The panel's rows fill its height: Settings and Help stand at its foot, whatever is above them. */
+  .sh-nav { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--space-3); }
+  .sh-nav > .sh-list--foot { margin-top: auto; }
   .sh-new.dx-btn { justify-content: flex-start; width: 100%; min-height: 2.5rem; padding-inline: var(--space-3); }
-  .sh-list--foot { padding-top: var(--space-2); border-top: var(--border-w) solid var(--border); }
+  .sh-list--foot { padding-top: var(--space-3); border-top: var(--border-w) solid var(--border); }
   .sh-group { margin: var(--space-2) var(--space-3) var(--space-1); color: var(--text-subtle); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-semibold); }
   .sh-link {
     display: flex;
@@ -92,6 +95,12 @@
   .sh-link:is([aria-current='page'], [aria-current='true']) { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
   .sh-link:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   .sh-link > svg { flex: none; }
+  /* In the panel the current row also has a short bar at the window's edge, so it is not told by colour alone. */
+  .sh-panel .sh-link { position: relative; }
+  .sh-panel .sh-link:not([aria-current]) > svg { color: var(--text-subtle); }
+  .sh-panel .sh-link:not([aria-current]):hover > svg { color: inherit; }
+  .sh-panel .sh-link[aria-current]::before { content: ''; position: absolute; inset-block: 0.5rem; inset-inline-start: calc(-1 * var(--space-3)); width: 0.1875rem; border-start-end-radius: var(--radius-pill); border-end-end-radius: var(--radius-pill); background: currentColor; }
+  .sh-panel .sh-moreitems .sh-list .sh-link[aria-current]::before { inset-inline-start: calc(-2 * var(--space-3)); }
   .sh-link__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 40px rows with a mouse; touch screens keep 44px targets. */
   @media (pointer: coarse) {
@@ -102,7 +111,7 @@
   .sh[data-console] { --sh-panel-w: 16rem; }
   .sh[data-console] .sh-panel { scrollbar-width: thin; }
   .sh[data-console] .sh-panel .sh-list { gap: 0.125rem; }
-  .sh[data-console] .sh-panel .sh-link { min-height: 2.125rem; }
+  .sh[data-console] .sh-panel .sh-link { min-height: 2.25rem; }
   @media (pointer: coarse) { .sh[data-console] .sh-panel .sh-link { min-height: var(--target-coarse); } }
   .sh-link > .dx-badge { flex: none; margin-inline-start: auto; }
   .sh-moreitems > summary { cursor: pointer; list-style: none; }

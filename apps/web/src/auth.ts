@@ -4,6 +4,7 @@ import { setRenewer } from './http';
 import { LOCK_NAME, browserLock, createRenewer, isNewer } from './renewLock';
 import { isCapacitorShell } from './platform/capacitor';
 import { SSO_HINT } from './landing/session';
+import { forgetLastKnown } from './data/last-known';
 
 /**
  * Where the signed-in user (tokens) is kept. A browser tab keeps it for the tab's life only. The Android app keeps it in
@@ -150,7 +151,10 @@ function safeLocal(): Store | undefined {
 export function rememberSignedIn(on: boolean, store: Store | undefined = safeLocal()): void {
   try {
     if (on) store?.setItem(SSO_HINT, '1');
-    else store?.removeItem(SSO_HINT);
+    else {
+      store?.removeItem(SSO_HINT);
+      if (store) forgetLastKnown(store);
+    }
   } catch {
     /* storage unavailable: the sign-in button still works */
   }

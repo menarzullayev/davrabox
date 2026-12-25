@@ -1,6 +1,6 @@
-import { PlatformOwner } from './shell/platform-owner';
+import { PanelGuess, PlatformOwner, type PanelRights } from './shell/platform-owner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'oidc-client-ts';
 import { api, onSessionLost, type GuestMode } from './api';
 import { appErrorKey as errorKey } from './errors';
@@ -13,6 +13,8 @@ import { HostWait, JoinNotice } from './settings/JoinRules';
 import { carryPasscode, passcodeFromLocation, takeCarriedPasscode } from './home/link-passcode';
 import { markSessionEnded, recoverSession, takeSessionEnded } from './session-recovery';
 import { t, type Key } from './i18n';
+import { BootScreen } from './ui/BootScreen';
+import { useLastKnown } from './data/last-known';
 import { AppReturnScreen, LoadingScreen, ReconnectingScreen, SignInScreen } from './home/AuthScreens';
 import { FRESH, keys } from './data/freshness';
 import { managedOrg, onOrgScreens, setManagedOrg } from './platform/manage';
@@ -66,14 +68,17 @@ function takeFromRoot(): boolean {
 export function App() {
   // Whether this account is the platform administrator: every AppShell reads it to show the "Platform" link.
   const [owner, setOwner] = useState(false);
+  const [guess, setGuess] = useState<PanelRights | null>(null);
   return (
     <PlatformOwner.Provider value={owner}>
-      <AppScreens onPlatformOwner={setOwner} />
+      <PanelGuess.Provider value={guess}>
+        <AppScreens onPlatformOwner={setOwner} onPanelGuess={setGuess} />
+      </PanelGuess.Provider>
     </PlatformOwner.Provider>
   );
 }
 
-function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => void }) {
+function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner: boolean) => void; onPanelGuess: (g: PanelRights | null) => void }) {
   const { lang, theme, setLang: changeLang, setTheme: changeTheme } = usePrefs();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -235,7 +240,17 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   const hrPending = usePendingRequests(hrClient, hrAccess ?? undefined, scope, managed?.slug);
   // The header's picture on the admin console and the platform (the home screens load the profile themselves).
   const photoQ = useQuery({ queryKey: ['photo', scope], queryFn: async () => api.profile(await freshToken()), enabled: Boolean(token) && (route.kind === 'admin' || route.kind === 'platform'), ...FRESH.quiet, retry: false });
-  useEffect(() => onPlatformOwner(platformOwner), [platformOwner, onPlatformOwner]);
+  // Before the paint: the first drawn panel is already the right one, and an answer replaces the guess in the same frame.
+  useLayoutEffect(() => onPlatformOwner(platformOwner), [platformOwner, onPlatformOwner]);
+  // The panel as it was last time stands in for the answers that are not here yet (display only).
+  const orgsWait = orgsQ.isPending;
+  const platformWait = platformQ.isPending;
+  const hrWait = !personal && hrQ.isPending;
+  const settled = Boolean(token) && !orgsWait && !platformWait && !hrWait && !orgsQ.isError && !platformQ.isError && !hrQ.isError;
+  const last = useLastKnown<PanelRights>('panel', scope && `${scope}|${managed?.slug ?? ''}`, settled ? { platform: platformOwner, isAdmin, access: hrAccess } : undefined);
+  useLayoutEffect(() => {
+    onPanelGuess(last && (orgsWait || platformWait || hrWait) ? { platform: platformWait && last.platform, isAdmin: orgsWait && last.isAdmin, access: hrWait ? last.access : null } : null);
+  }, [last, orgsWait, platformWait, hrWait, onPanelGuess]);
   const settingsQ = useQuery({ queryKey: keys.settings(scope), queryFn: () => api.settings(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const guestMax: GuestMode = settingsQ.data?.guestPolicy ?? 'off';
 
@@ -378,7 +393,7 @@ function AppScreens({ onPlatformOwner }: { onPlatformOwner: (owner: boolean) => 
   }, [autoSignIn, lang, pendingPwd]);
 
   if (appReturn) return <AppReturnScreen lang={lang} url={appReturn} onStay={() => setAppReturn(null)} />;
-  if (loading || autoSignIn) return <LoadingScreen lang={lang} />;
+  if (loading || autoSignIn) return <BootScreen label={t(lang, 'signingIn')} />; // the very screen index.html shows, so nothing changes until the page is there
   if (flow.restoring) return <ReconnectingScreen lang={lang} onCancel={flow.cancelRejoin} />;
 
   if (flow.hostWait && !joined && !guestJoined) return <HostWait lang={lang} title={flow.hostWait.title} onRetry={flow.hostWait.retry} onCancel={flow.cancelPending} />;

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { api, type OnboardingView } from '../api';
 import { keys } from '../data/freshness';
+import { useLastKnown } from '../data/last-known';
 
 type Patch = { devicesTested?: true; meetingJoined?: true; dismissed?: true };
 
@@ -21,6 +22,8 @@ export function useOnboarding(token: string, scope: string) {
     [token, m.mutate],
   );
   const reload = useCallback(() => void qc.invalidateQueries({ queryKey: keys.onboarding(scope) }), [qc, scope]);
-  const view: OnboardingView | null = q.data ?? null;
+  // Until the answer comes the card stands as it was last time, so the list under it does not move.
+  const last = useLastKnown<OnboardingView>('checklist', scope, q.data);
+  const view: OnboardingView | null = q.data ?? (q.isPending ? last : null) ?? null;
   return { onboarding: view, mark, reload };
 }
