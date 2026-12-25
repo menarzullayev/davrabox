@@ -2,7 +2,8 @@
 // Every text is written as text (never as a formula), so a value like "=1+1" stays harmless. No dependency: an .xlsx is a
 // ZIP of a few XML files, stored without compression.
 
-export type Cell = string | number | null;
+/** A Date becomes a real date cell (local time), so Excel can sort and filter by it. */
+export type Cell = string | number | Date | null;
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const enc = new TextEncoder();
@@ -68,12 +69,16 @@ function zip(files: Array<[string, string]>): Uint8Array {
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const NS = 'http://schemas.openxmlformats.org';
 
+/** Excel's day number: days since 1899-12-30, in local time. */
+const serial = (d: Date) => (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()) - Date.UTC(1899, 11, 30)) / 86_400_000;
+const DATE_FORMAT = 'dd.mm.yyyy hh:mm:ss';
+
 /** The bytes of a workbook with one sheet: `header` is the bold first row, which stays in view while scrolling. */
 export function xlsxBytes(sheet: string, header: string[], rows: Cell[][]): Uint8Array {
-  const widths = header.map((h, i) => Math.min(60, Math.max(10, h.length + 2, ...rows.slice(0, 500).map((r) => String(r[i] ?? '').length + 2))));
+  const widths = header.map((h, i) => Math.min(60, Math.max(10, h.length + 2, ...rows.slice(0, 500).map((r) => (r[i] instanceof Date ? DATE_FORMAT : String(r[i] ?? '')).length + 2))));
   const line = (r: Cell[], n: number, bold = false) =>
     `<row r="${n}">${r
-      .map((v, i) => (v === null || v === '' ? '' : typeof v === 'number' && Number.isFinite(v) ? `<c r="${columnName(i)}${n}"><v>${v}</v></c>` : `<c r="${columnName(i)}${n}" t="inlineStr"${bold ? ' s="1"' : ''}><is><t xml:space="preserve">${xml(String(v))}</t></is></c>`))
+      .map((v, i) => (v === null || v === '' ? '' : v instanceof Date ? `<c r="${columnName(i)}${n}" s="2"><v>${serial(v)}</v></c>` : typeof v === 'number' && Number.isFinite(v) ? `<c r="${columnName(i)}${n}"><v>${v}</v></c>` : `<c r="${columnName(i)}${n}" t="inlineStr"${bold ? ' s="1"' : ''}><is><t xml:space="preserve">${xml(String(v))}</t></is></c>`))
       .join('')}</row>`;
   // Excel's limits for a sheet name: 31 characters, none of []:*?/\
   const name = xml(sheet.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31).trim() || 'Sheet1');
@@ -82,7 +87,7 @@ export function xlsxBytes(sheet: string, header: string[], rows: Cell[][]): Uint
     ['_rels/.rels', `${HEAD}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ['xl/workbook.xml', `${HEAD}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${HEAD}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${NS}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-    ['xl/styles.xml', `${HEAD}<styleSheet xmlns="${NS}/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>`],
+    ['xl/styles.xml', `${HEAD}<styleSheet xmlns="${NS}/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="${DATE_FORMAT}"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`],
     ['xl/worksheets/sheet1.xml', `${HEAD}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${line(header, 1, true)}${rows.map((r, i) => line(r, i + 2)).join('')}</sheetData></worksheet>`],
   ]);
 }

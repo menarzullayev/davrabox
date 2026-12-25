@@ -89,7 +89,7 @@ export const featUz = {
   wbSvg: 'SVG yuklab olish',
   wbLoading: 'Doska yuklanmoqda…',
   wbError: 'Doskani ochib bo‘lmadi',
-  wbEncrypted: 'Doska uchdan-uchgacha shifrlangan',
+  wbEncrypted: 'Doska uchidan-uchigacha shifrlangan',
   hcMenu: '{name} uchun amallar',
   hcMute: 'Ovozini o‘chirish',
   hcAskUnmute: 'Ovozini yoqishni so‘rash',

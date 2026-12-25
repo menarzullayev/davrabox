@@ -18,7 +18,7 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'accounts',
         heading: 'Accounts and organisations',
         items: [
-          'Anyone can open a free personal account on the sign-up page. An organisation account is opened only by the SamMeet platform administrator; its employees are added by the organisation\'s administrators. An account of an organisation belongs to that organisation: its administrators decide who has an account, their role and the organisation\'s settings, and can see the security log and export or erase the data of their members.',
+          'Anyone can open a free personal account on the sign-up page. An organisation account is opened only by the SamMeet platform administrator; its employees are added by the organisation’s administrators. An account of an organisation belongs to that organisation: its administrators decide who has an account, their role and the organisation’s settings, and can see the security log and export or erase the data of their members.',
           'Keep your sign-in details to yourself. You are responsible for what happens under your account.',
           'A personal account is free and has no end date. Its meetings have the limits shown on the home page (up to 100 participants and 60 minutes per meeting). One email address can open one personal account.',
         ],
@@ -28,7 +28,7 @@ export const TERMS_TEXT: LegalTexts = {
         heading: 'Acceptable use',
         items: [
           'Do not use SamMeet for anything unlawful, to harass people, to send malware, or to attack or overload the service.',
-          'Do not try to get into other organisations\' data or to get around limits or security.',
+          'Do not try to get into other organisations’ data or to get around limits or security.',
           'Files (only in older meetings without encryption) are scanned for malware; a file that is rejected is not stored.',
         ],
       },

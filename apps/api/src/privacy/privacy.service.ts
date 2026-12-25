@@ -5,6 +5,8 @@ import { RateLimitService } from '../rate-limit/service.js';
 import { IdentityAdminError } from '../admin/identity-admin.js';
 import { isSharedAccount } from '../admin/shared-account.js';
 import { withTenant } from '../db/tenant.js';
+import { KeyUnavailableError, type KeyResolver } from '../byok/key-resolver.js';
+import { Opener } from '../attendance/people-files.service.js';
 import type { CalendarRevoker, ObjectEraser, PrivacyIdentity } from './ports.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,6 +31,8 @@ export interface PrivacyDeps {
   /** Null = no object storage configured: erasure/retention refuse to drop rows whose objects might exist. */
   objects: ObjectEraser | null;
   calendar?: CalendarRevoker | null;
+  /** Opens the sealed personal details and document names for an export. Null = no master key configured. */
+  keys?: KeyResolver | null;
   now?: () => number;
   /** Shared limiter store (Redis-backed when configured); defaults to an in-process one. */
   rate?: RateLimitService;
@@ -112,7 +116,7 @@ export class PrivacyService {
     this.authorize(actor, targetId);
     await this.limit(this.exportLimiter, actor, 'export');
     const now = this.deps.now?.() ?? Date.now();
-    return withTenant(this.pool, actor.orgId, async (c) => {
+    const { doc, sealed } = await withTenant(this.pool, actor.orgId, async (c) => {
       const u = await c.query(
         `SELECT u.id, u.email, u.display_name, u.role, u.disabled, u.created_at, u.external_sub, u.erased_at, u.terms_version, u.terms_accepted_at, d.name AS department, u.login, u.hired_on::text AS hired_on
            FROM users u LEFT JOIN departments d ON d.id = u.department_id WHERE u.id = $1`,
@@ -155,7 +159,7 @@ export class PrivacyService {
         `SELECT r.type, r.from_at, r.to_at, r.reason, r.state, r.decision_note, r.created_at FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE e.user_id = $1 ORDER BY r.created_at`,
       );
       const orders = await q(
-        `SELECT o.number, o.order_date::text AS order_date, o.kind, o.starts_on::text AS starts_on, o.ends_on::text AS ends_on, o.body, o.cancelled_at FROM hr_orders o WHERE o.employee_user_id = $1 ORDER BY o.order_date, o.created_at`,
+        `SELECT o.number, o.order_date::text AS order_date, o.kind, o.starts_on::text AS starts_on, o.ends_on::text AS ends_on, o.title, o.body, o.cancelled_at FROM hr_orders o WHERE o.employee_user_id = $1 ORDER BY o.order_date, o.created_at`,
       );
       const corrections = await q(`SELECT k.at, k.created_at FROM attendance_corrections k JOIN attendance_employees e ON e.id = k.employee_id WHERE e.user_id = $1 ORDER BY k.at`);
       const leave = await q(
@@ -165,16 +169,20 @@ export class PrivacyService {
         `SELECT CASE WHEN w.requester_id = e.id THEN w.requester_day ELSE w.partner_day END::text AS day, w.requester_id = e.id AS asked, CASE WHEN w.requester_id = e.id THEN w.reason END AS reason, w.state, w.created_at
            FROM attendance_shift_swaps w JOIN attendance_employees e ON e.id IN (w.requester_id, w.partner_id) WHERE e.user_id = $1 ORDER BY w.created_at`,
       );
+      const details = await q(`SELECT p.id, p.data_enc, p.wrapped_key, p.kek_id, p.updated_at FROM hr_person_details p JOIN attendance_employees e ON e.id = p.employee_id WHERE e.user_id = $1`);
+      const documents = await q(
+        `SELECT f.id, f.kind, f.mime, f.size_bytes, f.issued_on::text AS issued_on, f.expires_on::text AS expires_on, f.created_at, f.meta_enc, f.meta_wrapped_key, f.kek_id
+           FROM hr_documents f JOIN attendance_employees e ON e.id = f.employee_id WHERE e.user_id = $1 ORDER BY f.created_at, f.id`,
+      );
       const trail = await c.query(
         `SELECT created_at, action, target FROM audit_log WHERE actor_id = $1 ORDER BY id LIMIT ${EXPORT_AUDIT_CAP + 1}`,
         [targetId],
       );
       await audit(c, actor.orgId, actor.userId, 'privacy.export', targetId);
-      const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d);
-      return {
+      const doc = {
         format: EXPORT_FORMAT,
         exportedAt: new Date(now).toISOString(),
-        scope: 'Data held about this person only. Other people are not included; secrets (tokens, key hashes, wrapped keys, storage keys) are never exported.',
+        scope: 'Data held about this person only. Other people are not included, except relatives named in the personal details; secrets (tokens, key hashes, wrapped keys, storage keys) are never exported.',
         profile: {
           id: p.id,
           email: p.email,
@@ -207,7 +215,7 @@ export class PrivacyService {
           checkIns: checkins.map((k) => ({ kind: k.kind, at: iso(k.at), zone: k.zone, latitude: k.lat, longitude: k.lng, outsideZone: k.outside_zone, device: k.device, hasPhoto: k.has_photo })),
           facePhotos: facePhotos.map((f) => ({ addedAt: iso(f.created_at), consentAt: iso(f.consent_at), consentVersion: f.consent_version })),
           requests: absences.map((r) => ({ type: r.type, from: iso(r.from_at), to: iso(r.to_at), reason: r.reason, state: r.state, note: r.decision_note, createdAt: iso(r.created_at) })),
-          orders: orders.map((o) => ({ number: o.number, date: o.order_date, kind: o.kind, from: o.starts_on, to: o.ends_on, text: o.body, cancelledAt: iso(o.cancelled_at) })),
+          orders: orders.map((o) => ({ number: o.number, date: o.order_date, kind: o.kind, from: o.starts_on, to: o.ends_on, title: o.title, text: o.body, cancelledAt: iso(o.cancelled_at) })),
           corrections: corrections.map((k) => ({ at: iso(k.at), approvedAt: iso(k.created_at) })),
           leaveBalance: leave.map((l) => ({ type: l.type, kind: l.kind, days: Number(l.days), year: l.year, note: l.note, at: iso(l.created_at) })),
           shiftSwaps: swaps.map((w) => ({ day: w.day, askedByMe: w.asked, reason: w.reason, state: w.state, createdAt: iso(w.created_at) })),
@@ -215,7 +223,26 @@ export class PrivacyService {
         auditAsActor: trail.rows.slice(0, EXPORT_AUDIT_CAP).map((a) => ({ at: iso(a.created_at), action: a.action, target: a.target })),
         auditAsActorTruncated: trail.rows.length > EXPORT_AUDIT_CAP,
       };
+      return { doc, sealed: { details: details[0], documents } };
     });
+    return { ...doc, employment: await this.openEmployment(actor.orgId, sealed.details, sealed.documents) };
+  }
+
+  /** The person's sealed details and the list of their documents (not the files). A key that cannot be used fails the export: a part left out silently would look complete. */
+  private async openEmployment(orgId: string, details: Record<string, any> | undefined, documents: Array<Record<string, any>>) {
+    if (!details && !documents.length) return { personalDetails: null, documents: [] };
+    if (!this.deps.keys) throw new PrivacyError(503, 'file storage is not configured');
+    const open = new Opener(this.deps.keys, orgId);
+    try {
+      const metas = await open.metas(documents);
+      return {
+        personalDetails: details ? { ...(await open.json<Record<string, unknown>>(details.id, details.data_enc, details.wrapped_key, details.kek_id)), updatedAt: iso(details.updated_at) } : null,
+        documents: documents.map((d, i) => ({ kind: d.kind, title: metas[i]!.title, name: metas[i]!.name, number: metas[i]!.number, type: d.mime, sizeBytes: d.size_bytes, issuedOn: d.issued_on, expiresOn: d.expires_on, addedAt: iso(d.created_at) })),
+      };
+    } catch (e) {
+      if (e instanceof KeyUnavailableError) throw new PrivacyError(e.status, e.message);
+      throw new PrivacyError(500, 'stored data failed its integrity check');
+    }
   }
 
   // --- erasure -----------------------------------------------------------------------------------------------------
@@ -328,7 +355,8 @@ export class PrivacyService {
       await c.query("UPDATE attendance_requests SET reason = '', decision_note = NULL WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
       await c.query("UPDATE attendance_shift_swaps SET reason = '', decision_note = '' WHERE requester_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
       await c.query("UPDATE attendance_balance_entries SET note = '-' WHERE kind = 'adjustment' AND created_by IS NOT NULL AND employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
-      await c.query("UPDATE hr_orders SET body = '', employee_name = NULL WHERE employee_user_id = $1", [userId]); // the number and the dates stay in the register
+      await c.query("UPDATE hr_orders SET title = '', body = '', employee_name = NULL WHERE employee_user_id = $1", [userId]); // the number and the dates stay in the register
+      await c.query('DELETE FROM hr_person_details WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)', [userId]);
       await c.query('DELETE FROM org_invitations i USING users u WHERE u.id = $1 AND (i.account_sub = u.external_sub OR lower(i.email) IN (lower(u.email), u.login))', [userId]);
       await c.query('DELETE FROM attendance_notices WHERE user_id = $1', [userId]);
       // Closed months keep names: the person leaves them, as they leave the sheets worked out from the current data.
@@ -368,7 +396,7 @@ export class PrivacyService {
 
   /** Objects first, rows after: a row is dropped only once its objects are gone, so a failure can always be retried. */
   private async removeStored(orgId: string, userId: string): Promise<{ files: number; recordings: number }> {
-    const { files, recs, avatar, faces, crops } = await withTenant(this.pool, orgId, async (c) => ({
+    const { files, recs, avatar, faces, crops, docs } = await withTenant(this.pool, orgId, async (c) => ({
       files: (await c.query<{ id: string; object_key: string }>('SELECT id, object_key FROM meeting_files WHERE uploader_id = $1', [userId])).rows,
       recs: (await c.query<{ id: string; object_key: string; staging_key: string }>('SELECT id, object_key, staging_key FROM recordings WHERE started_by = $1', [userId])).rows,
       avatar: (await c.query<{ avatar_object: string | null }>('SELECT avatar_object FROM user_profiles WHERE user_id = $1', [userId])).rows[0]?.avatar_object ?? null,
@@ -379,8 +407,9 @@ export class PrivacyService {
           [userId],
         )
       ).rows,
+      docs: (await c.query<{ id: string; object_key: string }>('SELECT f.id, f.object_key FROM hr_documents f JOIN attendance_employees e ON e.id = f.employee_id WHERE e.user_id = $1', [userId])).rows,
     }));
-    if ((files.length || recs.length || avatar || faces.length || crops.length) && !this.deps.objects) throw new PrivacyError(503, 'object storage is not configured');
+    if ((files.length || recs.length || avatar || faces.length || crops.length || docs.length) && !this.deps.objects) throw new PrivacyError(503, 'object storage is not configured');
     const objects = this.deps.objects;
     const goneFiles: string[] = [];
     const goneRecs: string[] = [];
@@ -402,7 +431,7 @@ export class PrivacyService {
         failed = true;
       }
     }
-    // Reference photos and check-in photos (attendance) live in the file bucket too.
+    // Reference photos, check-in photos and the documents of an employee live in the file bucket too.
     const goneOf = async (rows: Array<{ id: string; object_key: string }>): Promise<string[]> => {
       const gone: string[] = [];
       for (let i = 0; i < rows.length; i += 10) {
@@ -419,6 +448,7 @@ export class PrivacyService {
     };
     const goneFaces = await goneOf(faces);
     const goneCrops = await goneOf(crops);
+    const goneDocs = await goneOf(docs);
     let avatarGone = false;
     if (avatar) {
       try {
@@ -433,12 +463,15 @@ export class PrivacyService {
       if (goneFiles.length) await c.query('DELETE FROM meeting_files WHERE id = ANY($1::uuid[])', [goneFiles]);
       if (goneFaces.length) await c.query('DELETE FROM attendance_photos WHERE id = ANY($1::uuid[])', [goneFaces]); // the face template goes with the row
       if (goneCrops.length) await c.query('UPDATE attendance_checkins SET crop_object_key = NULL, crop_wrapped_key = NULL, crop_kek_id = NULL WHERE id = ANY($1::uuid[])', [goneCrops]);
+      if (goneDocs.length) await c.query('DELETE FROM hr_documents WHERE id = ANY($1::uuid[])', [goneDocs]);
       if (goneRecs.length) await c.query('DELETE FROM recordings WHERE id = ANY($1::uuid[])', [goneRecs]);
     });
     if (failed) throw new PrivacyError(502, 'object storage could not delete every file, try again');
     return { files: goneFiles.length, recordings: goneRecs.length };
   }
 }
+
+const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d);
 
 function safeHost(url: unknown): string | null {
   try {

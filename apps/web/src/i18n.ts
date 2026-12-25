@@ -62,7 +62,7 @@ const uz = {
   errOrgOnly: 'Bu uchrashuv faqat tashkilot a’zolari uchun. Shu tashkilot hisobi bilan kiring.',
   errLocked: 'Uchrashuv qulflangan',
   errTooMany: 'Urinishlar ko‘p, keyinroq qayta urining',
-  errGeneric: 'Xatolik yuz berdi',
+  errGeneric: 'Xatolik yuz berdi. Qayta urinib ko‘ring.',
   errNewMeeting: 'Uchrashuv ochilmadi',
   errTryAgain: 'Internetni tekshirib, qayta urinib ko‘ring.',
   errMedia: 'Kamera yoki mikrofonga ruxsat berilmadi',

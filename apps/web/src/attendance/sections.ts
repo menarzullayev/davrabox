@@ -1,9 +1,9 @@
 import type { Key } from '../i18n';
-import { IconActivity, IconCalendar, IconCamera, IconCheckCircle, IconClock, IconFile, IconLayoutGrid, IconLayoutRing, IconRefresh, IconSend, IconSettings, IconUsers, type IconComponent } from '../ui';
+import { IconActivity, IconCalendar, IconCamera, IconCheckCircle, IconClock, IconFile, IconLayoutGrid, IconLayoutRing, IconRefresh, IconSend, IconSettings, IconPaperclip, IconUsers, type IconComponent } from '../ui';
 import type { HrAccess } from './hrApi';
 
 // The sections of HR, their names and who has them: the HR page and the side panel (shell/SidePanel.tsx) read the same list.
-export type HrSection = 'checkin' | 'history' | 'requests' | 'schedule' | 'today' | 'team' | 'records' | 'timesheet' | 'roster' | 'orders' | 'people' | 'departments' | 'settings' | 'shifts';
+export type HrSection = 'checkin' | 'history' | 'requests' | 'schedule' | 'today' | 'team' | 'records' | 'timesheet' | 'roster' | 'orders' | 'files' | 'people' | 'departments' | 'settings' | 'shifts';
 export const HR_ITEM: Record<HrSection, { label: Key; icon: IconComponent }> = {
   checkin: { label: 'hrTabCheckin', icon: IconCamera },
   history: { label: 'hrTabHistory', icon: IconClock },
@@ -15,6 +15,7 @@ export const HR_ITEM: Record<HrSection, { label: Key; icon: IconComponent }> = {
   timesheet: { label: 'hrTabTimesheet', icon: IconLayoutGrid },
   roster: { label: 'roTabRoster', icon: IconCalendar },
   orders: { label: 'hrTabOrders', icon: IconFile },
+  files: { label: 'hrTabFiles', icon: IconPaperclip },
   people: { label: 'admUsers', icon: IconUsers },
   departments: { label: 'admDepartments', icon: IconLayoutRing },
   settings: { label: 'hrTabSettings', icon: IconSettings },
@@ -36,7 +37,7 @@ export function groupsFor(a: HrAccess): HrGroup[] {
   const groups: HrGroup[] = [
     { label: 'hrGroupMine', items: a.isEmployee ? ['checkin', 'history', 'requests', 'schedule'] : [] },
     { label: 'hrGroupTeam', items: [...(lead ? (['today', 'team', 'records'] as const) : []), ...(a.isAdmin ? (['timesheet'] as const) : []), ...(lead ? (['roster'] as const) : [])] },
-    { label: 'hrGroupStaff', items: a.isAdmin ? ['orders', 'people', 'departments'] : [] },
+    { label: 'hrGroupStaff', items: a.isAdmin ? ['orders', 'files', 'people', 'departments'] : [] },
     { label: 'hrGroupSetup', items: a.isAdmin ? ['settings', 'shifts'] : [] },
   ];
   return groups.filter((g) => g.items.length > 0);

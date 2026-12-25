@@ -118,7 +118,7 @@ export const attEn: Record<keyof typeof attUz, string> = {
   attKioskLastSeen: 'Last seen',
   attKioskNever: 'never',
   attKioskRevoke: 'Revoke access',
-  attKioskRevokeConfirm: 'The access of kiosk "{name}" will be revoked: it stops working at once and pairing it again needs a new kiosk.',
+  attKioskRevokeConfirm: 'The access of kiosk “{name}” will be revoked: it stops working at once and pairing it again needs a new kiosk.',
   attKioskDelete: 'Delete kiosk',
   attMapHint: 'Click the map or drag the pin to mark the office. The circle is the area where check-in is accepted.',
   attMapLabel: 'Office zone map',

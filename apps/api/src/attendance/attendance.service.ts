@@ -195,10 +195,11 @@ export class AttendanceService {
     });
   }
 
-  /** Removes the employee, their photo rows and (best effort) the stored photo objects. */
+  /** Removes the employee, their photos, personal details and documents, and (best effort) the stored objects. */
   async deleteEmployee(a: AuthedUser, id: string): Promise<{ ok: true }> {
     this.uuid(id, 'employee');
     const keys = await withTenant(this.pool, a.orgId, async (c) => {
+      await c.query('SELECT 1 FROM attendance_employees WHERE id = $1 FOR UPDATE', [id]); // an upload that is being written is waited for and found below
       // The check-in rows go with the employee (cascade), so their photos must go too: nothing else would ever find them.
       const ph = await c.query('SELECT object_key FROM attendance_photos WHERE employee_id = $1 UNION ALL SELECT crop_object_key FROM attendance_checkins WHERE employee_id = $1 AND crop_object_key IS NOT NULL', [id]);
       // Closed months keep the row; it now names the account, or erasing the person later would not find it.
@@ -209,10 +210,11 @@ export class AttendanceService {
           WHERE e.id = $1::uuid AND e.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' = $1::text)`,
         [id],
       );
+      const docs = await c.query('SELECT object_key FROM hr_documents WHERE employee_id = $1', [id]);
       const r = await c.query('DELETE FROM attendance_employees WHERE id = $1', [id]);
       if (!r.rowCount) throw new AttendanceError(404, 'employee not found');
-      await this.audit(c, a, 'attendance.employee.delete', `${id}:photos=${ph.rowCount}`);
-      return ph.rows.map((x) => x.object_key as string);
+      await this.audit(c, a, 'attendance.employee.delete', `${id}:photos=${ph.rowCount},documents=${docs.rowCount}`);
+      return [...ph.rows, ...docs.rows].map((x) => x.object_key as string);
     });
     await Promise.all(keys.map((k) => this.deps.storage?.store.delete(k).catch(() => undefined)));
     return { ok: true };

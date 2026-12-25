@@ -94,7 +94,7 @@ export const rosterUz = {
   roEdit: 'Tahrirlash',
   roDelete: 'O‘chirish',
   roDeleteTitle: 'O‘chirishni tasdiqlang',
-  roDeleteConfirm: '“{name}” o‘chirilsinmi? Buni qaytarib bo‘lmaydi.',
+  roDeleteConfirm: '«{name}» o‘chirilsinmi? Buni qaytarib bo‘lmaydi.',
   roPatterns: 'Smena tartiblari',
   roCycleDay: 'Sikl kuni {n}',
   roAddDay: 'Kun qo‘shish',

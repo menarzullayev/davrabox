@@ -143,6 +143,22 @@ without a plan counts as a day at work with no hours. Codes: P present, L late, 
   (own, a manager's department, any for an admin; others 403), `POST /v1/admin/attendance/balances/adjustments` and `PUT /v1/admin/attendance/balances/employees/:id/hired-on` (admin);
   the rule is edited with the existing `POST/PUT /v1/admin/attendance/absence-types`. Not built: a CSV export of balances.
 
+## Employees' details and documents
+
+- **Who:** administrators only. The list shows everyone the orders page offers (active, or left within a year), and those who left earlier
+  while something of theirs is stored. Only people with a row in `attendance_employees` can have details, documents or orders.
+- **Details** (`hr_person_details`): one form per employee, the source of the obyektivka and of the places in an order. Sealed as one JSON
+  with the organisation's key; only the position also stands in the open. Every save sends the version it was opened with; a
+  save in between answers `409 changed`.
+- **Documents** (`hr_documents`): at most 100 per employee, 15 MB each: PDF, JPEG, PNG, WEBP, HEIC, DOC, DOCX, XLSX, recognised by the bytes
+  (`people-files.type.ts`); Office files with macros are refused. The antivirus must answer, or nothing is stored. The title, the
+  file name and the number are sealed in the row under a data key of their own (bound to `<id>:meta`).
+- **Which documents are asked for** is the organisation's own setting (`hr_settings.required_docs`). Form 086 is issued by a clinic: it is stored, never generated.
+- **Signed orders:** a document with `order_id`; the order must be of the same employee. The register shows the newest one.
+- **Audit:** opening, saving and downloading are logged with ids and kinds, never a name, a number or a file name.
+- **Removal:** the objects of deleted rows are deleted at once; a database trigger keeps their keys in `hr_deleted_objects`, so what storage
+  could not delete, or what went with a deleted organisation, is removed by the hourly job. A change of the organisation's key moves both tables (`docs/byok.md`).
+
 ## Data stored and why
 
 | Data | Why | Protection |
@@ -153,6 +169,7 @@ without a plan counts as a day at work with no hours. Codes: P present, L late, 
 | Front photo per check-in (about 320 px, 15 kB) | Evidence for disputes and review | Encrypted; deleted after the administrator's period, 365 days by default; shown in the check-in log, each view audited |
 | Location (coordinates, accuracy) per check-in | Geofence proof | Access by role |
 | Check-in events and corrections (with originals) | Timesheet and audit | Append-only history; every change audited |
+| Personal details and documents of employees | The personal file, obyektivka and orders | Encrypted with the organisation's key; administrators only, each opening audited |
 | Consent record per employee | Legal basis for face data | Kept with the reference photos |
 
 ## Devices

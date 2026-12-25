@@ -17,8 +17,10 @@ import { CheckinFirst } from './CheckinGate';
 import { realDeps } from './CheckInPanel';
 import type { CheckinDevice } from './location';
 import { fakeClient } from '../admin/AdminLab';
+import { fakeFiles } from './filesLab';
 import { HrPage } from './HrPage';
-import type { HrAccess, HrClient, HistoryDay, PlanDay, RosterGrid, TimesheetGrid, TodayView } from './hrApi';
+import { samplesFor } from './order-samples';
+import type { HrAccess, HrClient, HistoryDay, Letterhead, NewTemplate, OrderPerson, OrderTemplate, PlanDay, RosterGrid, TimesheetGrid, TodayView } from './hrApi';
 
 // /lab/hr: the attendance (HR) tabs, the check-in-first screen, the platform console and the kiosk with fake data (no backend,
 // no sign-in), for checking their layout at every width. Development builds (or VITE_HOME_LAB=1) only: main.tsx drops it from a
@@ -128,6 +130,9 @@ const annual = { typeId: 'a2', name: 'Mehnat taʼtili', unit: 'calendar' as cons
 const sick = { typeId: 'a1', name: 'Kasallik', unit: 'working' as const, accrual: 'upfront' as const, quotaDays: 10, carryOverCap: 0 };
 const line = (typeId: string, balance: number) => ({ typeId, balance, carriedIn: 2, accrued: 17.5, adjusted: 0, used: 17.5 - balance + 2, pending: 1 });
 
+let labHead: Letterhead = { fullName: '«Namuna» masʼuliyati cheklangan jamiyati', city: 'Namuna shahri', address: 'Namuna shahri, Mustaqillik koʻchasi, 1-uy', tin: '000000000', headName: 'A. Narzullayev', headPosition: 'Bosh direktor' };
+let labTemplates: OrderTemplate[] = samplesFor('uz').slice(0, 6).map((x, i) => ({ ...x, id: `t${i}`, updatedAt: iso(20 - i, 10) }));
+
 function fakeHr(empty: boolean, fail: boolean): HrClient {
   const refuse = new URLSearchParams(location.search).get('refuse');
   const refused = () => Promise.reject(new ApiError(409, '', refuse ?? undefined, { month: '2026-11' }));
@@ -154,11 +159,28 @@ function fakeHr(empty: boolean, fail: boolean): HrClient {
     timesheet: async (m: string) => (empty ? { ...timesheet(m), rows: [] } : timesheet(m)),
     orders: async (y: number) => ({
       organization: 'Namuna MChJ',
+      letterhead: labHead,
       nextNumber: '5',
       employees: NAMES.map((name, i) => ({ id: `e${i}`, name })),
       absenceTypes: [{ id: 'a1', name: 'Kasallik' }, { id: 'a2', name: 'Mehnat taʼtili' }],
-      items: empty || y !== 2026 ? [] : ([['4', '2026-12-22', 'leave', 1, '2026-12-28', '2027-01-10', true], ['3', '2026-12-15', 'trip', 2, '2026-12-16', '2026-12-18', true], ['2-K', '2026-12-03', 'hire', 5, '2026-12-04', null, false], ['1', '2026-11-20', 'other', null, null, null, false]] as const).map(([number, date, kind, who, from, to, inTimesheet], i) => ({ id: `o${i}`, number, date, kind, employeeId: who === null ? null : `e${who}`, employee: who === null ? null : NAMES[who]!, department: who === null ? null : DEPTS[who % 3]!.name, from, to, inTimesheet, absence: inTimesheet ? 'Mehnat taʼtili' : null, body: 'Asos: xodimning arizasi.\nXodimga yillik asosiy mehnat taʼtili berilsin.', by: NAMES[0]!, cancelledAt: i === 1 ? iso(17, 10) : null })),
+      items: empty || y !== 2026 ? [] : ([['4', '2026-12-22', 'leave', 1, '2026-12-28', '2027-01-10', true], ['3', '2026-12-15', 'trip', 2, '2026-12-16', '2026-12-18', true], ['2-K', '2026-12-03', 'hire', 5, '2026-12-04', null, false], ['1', '2026-11-20', 'other', null, null, null, false]] as const).map(([number, date, kind, who, from, to, inTimesheet], i) => ({ id: `o${i}`, number, date, kind, employeeId: who === null ? null : `e${who}`, employee: who === null ? null : NAMES[who]!, department: who === null ? null : DEPTS[who % 3]!.name, from, to, inTimesheet, absence: inTimesheet ? 'Mehnat taʼtili' : null, body: 'Asos: xodimning arizasi.\nXodimga yillik asosiy mehnat taʼtili berilsin.', by: NAMES[0]!, title: i === 0 ? 'Yillik mehnat ta’tili berish to‘g‘risida' : '', templateId: null, signedDocumentId: i === 2 ? 'doc1' : null, cancelledAt: i === 1 ? iso(17, 10) : null })),
     }),
+    // The first two employees have their details; the third answers late, the fourth not at all.
+    orderTemplates: async () => ({ items: empty ? [] : labTemplates.slice() }),
+    createTemplate: async (b: NewTemplate) => { const id = `t${Date.now()}${Math.random()}`; labTemplates.push({ ...b, id, updatedAt: iso(25, 10) }); return { id }; },
+    updateTemplate: async (id: string, b: NewTemplate) => { labTemplates = labTemplates.map((x) => (x.id === id ? { ...x, ...b } : x)); return { id }; },
+    deleteTemplate: async (id: string) => { labTemplates = labTemplates.filter((x) => x.id !== id); return { id }; },
+    hrSettings: async () => ({ ...labHead, requiredDocs: ['passport', 'workbook'] }),
+    putHrSettings: async (b: Letterhead) => { labHead = b; return b; },
+    orderPerson: async (id: string): Promise<OrderPerson> => {
+      const i = Number(id.slice(1));
+      if (i === 2) await new Promise((r) => setTimeout(r, 3000));
+      if (i === 3) throw new ApiError(500, '');
+      const [firstName = '', lastName = ''] = NAMES[i]!.split(' ');
+      return { employee: { id, name: NAMES[i]!, department: DEPTS[i % 3]!.name, hiredOn: '2024-03-01' }, details: i < 3 ? { lastName, firstName, middleName: '', birthDate: '1992-05-14', position: 'Yetakchi mutaxassis', passportNumber: 'AA 0000000', pinfl: '00000000000000', address: 'Namuna shahri, Namuna koʻchasi, 1-uy' } : null };
+    },
+    addSignedOrder: async () => 'doc2',
+    signedOrder: async () => ({ blob: new Blob(['lab'], { type: 'text/plain' }), filename: 'buyruq.txt' }),
     swaps: async () => list([{ id: 'w1', requester: { id: 'e1', name: NAMES[1] }, partner: { id: 'e2', name: NAMES[2] }, requesterDay: '2026-12-24', partnerDay: '2026-12-27', reason: 'Toʻy', state: 'pending_manager', note: null, createdAt: iso(20, 10), mine: false, incoming: false, canDecide: true }]),
     records: async () => ({
       summary: empty ? { total: 0, onTime: 0, late: 0, outside: 0 } : { total: 412, onTime: 351, late: 61, outside: 18 },
@@ -254,6 +276,8 @@ export default function AttendanceLab() {
   const empty = q.get('empty') === '1';
   const fail = q.get('fail') === '1';
   const hr = useMemo(() => fakeHr(empty, fail), [empty, fail]);
+  // ?section=files&tab=e1 (complete), e2 (missing and expired), e3 (empty); a tab of the file: &tab=e1%23details, &tab=e1%23sheet.
+  const files = useMemo(() => fakeFiles(NAMES, DEPTS.map((d) => d.name), empty, fail), [empty, fail]);
   const checkin = useMemo(() => fakeCheckin(q.get('came') === '1'), [q]);
   const admin = useMemo(() => {
     const c = fakeClient();
@@ -294,7 +318,7 @@ export default function AttendanceLab() {
                 <CheckinFirst client={checkin} lang={lang} layout={gateLayout} deps={deps} />
               </main>
             ) : (
-              <HrPage lang={lang} access={role} hr={hr} checkin={checkin} adminClient={admin} start={{ section: q.get('section') ?? '', tab: q.get('tab') ?? '' }} />
+              <HrPage lang={lang} access={role} hr={hr} checkin={checkin} adminClient={admin} filesClient={files} start={{ section: q.get('section') ?? '', tab: q.get('tab') ?? '' }} />
             )}
           </AppShell>
         )}

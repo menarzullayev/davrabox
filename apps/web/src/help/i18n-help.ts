@@ -20,7 +20,7 @@ export const helpUz = {
   asTitle: 'SamMeet yordamchisi',
   asClose: 'Yordamchini yopish',
   asIntro: 'Salom! SamMeet’dan foydalanish bo‘yicha savol bering: uchrashuvlar, ilovalar, xavfsizlik yoki tariflar.',
-  asStored: 'Suhbatlar FAQ’ni yaxshilash uchun 30 kun saqlanadi; telefon, pochta va karta raqamlari yashiriladi. Parol yoki shaxsiy ma’lumot yozmang.',
+  asStored: 'Suhbatlar FAQ’ni yaxshilash uchun 30 kun saqlanadi; telefon va karta raqamlari hamda email manzillari yashiriladi. Parol yoki shaxsiy ma’lumot yozmang.',
   asPrivacyLink: 'Batafsil',
   asModeFaq: 'Hozir faqat tez-tez beriladigan savollar bo‘yicha javob beraman.',
   asInputLabel: 'Savolingiz',

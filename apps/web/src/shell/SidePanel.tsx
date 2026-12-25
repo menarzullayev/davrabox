@@ -42,7 +42,7 @@ export function adminGroups(platform: boolean): RowGroup[] {
   return [
     { id: 'home', rows: [platform ? { ...platformRow('orgs', 'admOverview', IconLayoutGrid), href: PLATFORM_PATH, testId: 'platform-link' } : { ...admin('overview', 'admOverview', IconLayoutGrid, ''), testId: 'admin-link' }] },
     { id: 'team', title: 'hrGroupTeam', rows: (['today', 'team', 'records', 'timesheet', 'roster'] as const).map(hr) },
-    { id: 'staff', title: 'hrGroupStaff', rows: (['orders', 'people', 'departments'] as const).map(hr) },
+    { id: 'staff', title: 'hrGroupStaff', rows: (['orders', 'files', 'people', 'departments'] as const).map(hr) },
     {
       id: 'setup',
       title: 'hrGroupSetup',

@@ -4,7 +4,7 @@
  * Lives in the `dx` layer; only design tokens are used.
  */
 @layer dx {
-  .ro-scroll { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
+  .ro-scroll { min-inline-size: 0; max-inline-size: 100%; max-block-size: 70vh; overflow: auto; }
   .ro-scroll { background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
   .ro-scroll:focus-visible { outline: var(--space-1) solid var(--accent); outline-offset: var(--space-1); }
   table.ro-grid { min-inline-size: 0; inline-size: max-content; border-collapse: collapse; font-size: var(--text-sm); }
@@ -16,8 +16,8 @@
   .ro-grid .ro-cell.ro-night { background: var(--surface-3); }
   .ro-holiday { background: color-mix(in srgb, var(--accent) 12%, transparent); }
   /* The top-left header stays with the employee column; weekend columns are shaded in the header. */
-  table.ro-grid thead th { background: var(--surface-2); font-size: var(--text-xs); }
-  table.ro-grid thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 2; text-align: start; }
+  table.ro-grid thead th { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface-2); font-size: var(--text-xs); }
+  table.ro-grid thead th:first-child { inset-inline-start: 0; z-index: 3; text-align: start; }
   table.ro-grid thead th.ro-we { color: var(--text-muted); background: var(--surface-3); }
   table.ro-grid th[scope="row"] { max-inline-size: 16rem; white-space: normal; }
   @media (max-width: 479px) { table.ro-grid th[scope="row"] { max-inline-size: 8.5rem; } }

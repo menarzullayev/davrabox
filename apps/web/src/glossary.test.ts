@@ -76,6 +76,7 @@ const BANNED: Record<Lang, Array<[RegExp, string]>> = {
     [/nusxa ol(ish|indi)/i, 'Nusxalash / Nusxalandi'],
     [/sessiya/i, 'seans'],
     [/karnay/i, 'dinamik'],
+    [/[“”]/, '«…»'],
     [/cheklovsiz|cheklanmagan/i, 'cheksiz'],
     [/kelishni belgila/i, 'Davomatdan o‘tish'],
     [/\bguruh/i, 'bo‘lim'],

@@ -17,7 +17,7 @@ export const profileEn: Record<ProfileKey, string> = {
   pfEraseBlocked: 'The account cannot be deleted now. If you own the organisation or are its only administrator, hand that role over to someone else first.',
   pfEraseFailed: 'Could not delete the account. Try again.',
   pfVisibility: 'Meeting participants (guests too) see your name and picture. Members of your organisation also see your job title and department. Only organisation admins also see your email and phone.',
-  pfPrivacyLink: 'Privacy policy',
+  pfPrivacyLink: 'Privacy notice',
   pfManagedName: 'Your name and email come from your sign-in account.',
   pfPhoto: 'Picture',
   pfPhotoChange: 'Change picture',

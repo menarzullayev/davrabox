@@ -75,7 +75,8 @@ export type AppRoute =
   | { kind: 'platform' };
 
 const MEETING_RE = /^\/m\/(\d{11,12})(?:\/(wait|call))?$/;
-const HR_RE = /^\/hr(?:\/([a-z-]+))?(?:\/([a-z-]+))?$/;
+// The second part is a tab or, in the employees' files, the id of an employee.
+const HR_RE = /^\/hr(?:\/([a-z-]+))?(?:\/([a-z0-9-]+))?$/;
 const ADMIN_RE = /^\/admin(?:\/([a-z-]+))?(?:\/([a-z-]+))?$/;
 
 export function parseAppRoute(pathname: string): AppRoute {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { employedOn } from '../src/attendance/schedule.js';
-import { dayCell, daySign, parseTimesheetQuery, TIMESHEET_LABELS, TIMESHEET_LANGS, toCsv, toXlsx, type Timesheet } from '../src/attendance/timesheet.service.js';
+import { dayCell, daySign, parseTimesheetQuery, TIMESHEET_LABELS, TIMESHEET_LANGS, toCsv, toPdf, toXlsx, type Timesheet } from '../src/attendance/timesheet.service.js';
 
 // Unit (no database): the export files speak the requester's language; the data and the day codes do not change.
 const sheet: Timesheet = {
@@ -44,6 +44,18 @@ describe('timesheet labels', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await toXlsx(sheet, 'uz')) as unknown as ArrayBuffer);
     expect(wb.worksheets[0]!.name).toBe('Tabel');
+  });
+
+  it('the Excel file: local time, whole names and headings, one landscape page across', async () => {
+    const name = 'Константин Владимирович Белоусов-Кравченко';
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await toXlsx({ ...sheet, rows: [{ ...sheet.rows[0]!, employee: name }] }, 'uz')) as unknown as ArrayBuffer);
+    const ws = wb.worksheets[0]!;
+    expect(ws.getCell('B3').value).toBe('01.04.2026 05:00'); // Tashkent, not the server's UTC
+    expect(ws.getColumn(1).width).toBeGreaterThan(name.length);
+    TIMESHEET_LABELS.uz.totals.forEach((label, i) => expect(ws.getColumn(5 + i).width).toBeGreaterThan(label.length));
+    expect(ws.pageSetup).toMatchObject({ orientation: 'landscape', fitToWidth: 1, fitToHeight: 0, printTitlesRow: '5:5' });
+    expect((await toPdf(sheet, 'uz')).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 
   it('the Excel file has signs instead of codes, the colours, and the kind of absence as a note', async () => {

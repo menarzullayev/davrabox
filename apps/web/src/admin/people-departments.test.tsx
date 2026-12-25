@@ -44,6 +44,6 @@ describe('employees and departments', () => {
     show(<Users />);
     fireEvent.click(await screen.findByTestId('user-more'));
     fireEvent.click(await screen.findByTestId('user-toggle'));
-    await waitFor(() => expect(screen.getByText(/Disable employee Dilnoza Karimova\?/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Block Dilnoza Karimova\?/)).toBeTruthy());
   });
 });

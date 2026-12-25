@@ -4,7 +4,7 @@ import type { byokUz } from './i18n-byok';
 export const byokRu: Record<keyof typeof byokUz, string> = {
   admEncryption: 'Ключи шифрования',
   admEncIntro:
-    'Файлы и записи уже зашифрованы: делать ничего не нужно. IT-отдел может оборачивать ключи файлов своим ключом HashiCorp Vault (Transit). Если ключ в Vault отключить или отозвать доступ, эти файлы перестанут читаться.',
+    'Файлы уже зашифрованы: делать ничего не нужно. IT-отдел может оборачивать ключи файлов своим ключом HashiCorp Vault (Transit). Если ключ в Vault отключить или отозвать доступ, эти файлы перестанут читаться.',
   admEncPlatform: 'Сейчас используется ключ SamMeet: всё защищено. Собственный ключ не подключён.',
   admEncConfigure: 'Подключить ключ Vault',
   admEncReplace: 'Заменить подключение',

@@ -2,6 +2,7 @@ import { Inject, type OnApplicationBootstrap, type OnApplicationShutdown, type P
 import type { Pool } from 'pg';
 import { POOL } from '../auth/auth.guard.js';
 import { loadConfig, type Config } from '../config.js';
+import { scanBuffer } from '../files/clamav.js';
 import { masterKeyFrom } from '../files/crypto.js';
 import { KeyResolver } from '../byok/key-resolver.js';
 import { RateLimitService } from '../rate-limit/service.js';
@@ -17,8 +18,14 @@ import { KioskService } from './kiosk.service.js';
 import { S3AttendanceStore } from './store.js';
 import { HR, HrController } from './hr.controller.js';
 import { HrService } from './hr.service.js';
+import { HR_SETTINGS, HrSettingsController } from './hr-settings.controller.js';
+import { HrSettingsService } from './hr-settings.service.js';
+import { ORDER_TEMPLATES, OrderTemplatesController } from './order-templates.controller.js';
+import { OrderTemplatesService } from './order-templates.service.js';
 import { ORDERS, OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
+import { PEOPLE_FILES, PeopleFilesController } from './people-files.controller.js';
+import { PeopleFilesService } from './people-files.service.js';
 import { RECORDS, RecordsController } from './records.controller.js';
 import { RecordsService } from './records.service.js';
 import { SHIFTS, ShiftsController } from './shifts.controller.js';
@@ -63,6 +70,12 @@ export function createKioskService(pool: Pool, cfg: Config, rate: RateLimitServi
   });
 }
 
+/** Personal details and documents: the same storage and keys as the photos, the same antivirus as files shared in a meeting. */
+export function createPeopleFilesService(pool: Pool, cfg: Config): PeopleFilesService {
+  const { CLAMAV_HOST: host, CLAMAV_PORT: port } = cfg;
+  return new PeopleFilesService(pool, { storage: storageFrom(pool, cfg), scan: host ? (data) => scanBuffer(data, host, port) : null });
+}
+
 export const ROSTER_NOTICES_JOB = Symbol('ROSTER_NOTICES_JOB');
 
 /** Starts the turning of roster changes into employee notices with the application (off when background jobs are off). */
@@ -91,7 +104,7 @@ export class CropRetentionLifecycle implements OnApplicationBootstrap, OnApplica
   }
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, OrdersController, RecordsController, TimesheetController, ShiftsController, SwapsController, BalancesController];
+export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, HrSettingsController, OrderTemplatesController, OrdersController, PeopleFilesController, RecordsController, TimesheetController, ShiftsController, SwapsController, BalancesController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
@@ -100,7 +113,10 @@ export const attendanceProviders: Provider[] = [
   { provide: BALANCES, useFactory: (pool: Pool) => new BalancesService(pool), inject: [POOL] },
   { provide: RECORDS, useFactory: (pool: Pool) => new RecordsService(pool, storageFrom(pool, loadConfig())), inject: [POOL] },
   { provide: HR, useFactory: (pool: Pool) => new HrService(pool), inject: [POOL] },
+  { provide: HR_SETTINGS, useFactory: (pool: Pool) => new HrSettingsService(pool), inject: [POOL] },
+  { provide: ORDER_TEMPLATES, useFactory: (pool: Pool) => new OrderTemplatesService(pool), inject: [POOL] },
   { provide: ORDERS, useFactory: (pool: Pool) => new OrdersService(pool), inject: [POOL] },
+  { provide: PEOPLE_FILES, useFactory: (pool: Pool) => createPeopleFilesService(pool, loadConfig()), inject: [POOL] },
   { provide: SWAPS, useFactory: (pool: Pool) => new SwapsService(pool), inject: [POOL] },
   { provide: ROSTER_NOTICES_JOB, useFactory: (pool: Pool) => new RosterNoticesJob(pool), inject: [POOL] },
   RosterNoticesLifecycle,

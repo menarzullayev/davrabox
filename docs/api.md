@@ -197,3 +197,23 @@ GET   /v1/recordings                       -> { enabled, items: [{ id, meetingCo
 ## 9. My settings and organization locks
 
 See `docs/settings.md`: `GET/PUT /v1/me/settings`, `GET/PUT /v1/admin/settings`, `DELETE /v1/meetings/:code` (cancel), `POST /v1/meetings/:code/rename`, and the join refusals 428 `disclaimer` (with the notice text), 403 `country_blocked`, 409 `host_absent`, 410 `cancelled`.
+
+## 10. HR orders, employees' details and documents (administrators)
+
+Used by the web app with the signed-in administrator's token; API keys do not reach these routes. JSON in camelCase, dates `YYYY-MM-DD`, refusals carry `code`. `X` = `/v1/admin/attendance`.
+
+| Method and path | Purpose |
+|---|---|
+| `GET X/order-templates`, `POST X/order-templates`, `PUT X/order-templates/:id`, `DELETE X/order-templates/:id` | templates of orders `{kind,name,body}`; at most 200 (`409 too_many`), a name once (`409 name_taken`) |
+| `GET X/orders?year=` | the register of a year with the letterhead; items carry `title`, `templateId`, `signedDocumentId` (the newest document linked to the order) |
+| `POST X/orders`, `POST X/orders/:id/cancel` | a new order (its final text, `title`, `templateId`), and cancelling one |
+| `GET X/hr-settings`, `PUT X/hr-settings` | letterhead `{fullName,city,address,tin,headName,headPosition}` and `requiredDocs` |
+| `GET X/people-files` | the employees: position, whether details are filled in, the kinds and expiry dates of their documents |
+| `GET X/people-files/:employeeId` | one employee with `details`, `version` and `documents` |
+| `PUT X/people-files/:employeeId/details` | `{version, details}` -> `{version}`; `409 changed` when somebody saved in between |
+| `PUT X/people-files/:employeeId/documents?kind=` | the raw bytes, header `X-File-Name: encodeURIComponent(name)`. `400 bad_name`/`empty`, `409 too_many` (100), `413 too_large` (15 MB), `415 bad_type`, `422 infected`, `503 scan_unavailable` |
+| `PATCH X/people-files/:employeeId/documents/:id` | any of `{title,number,issuedOn,expiresOn,orderId,kind}`; `400 bad_order` when the order is not this employee's |
+| `GET X/people-files/:employeeId/documents/:id`, `DELETE ...` | the file as an attachment; removal |
+| `POST /v1/attendance/requests/:id/withdraw` | withdraws a correction or absence request: the employee while nobody has answered it, an administrator also an approved absence |
+
+With an organisation-held key (`docs/byok.md`) that cannot be used these routes answer `423` or `503` with `key_unavailable`.

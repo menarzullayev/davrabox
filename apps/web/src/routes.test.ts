@@ -38,6 +38,7 @@ describe('the site has one address (owner decision 2026-12-23)', () => {
     expect(hrPath()).toBe('/hr');
     expect(parseAppRoute(hrPath('settings', 'zones'))).toEqual({ kind: 'hr', section: 'settings', tab: 'zones' });
     expect(isKnownPath('/hr/people')).toBe(true);
+    expect(parseAppRoute(hrPath('files', '0f8fad5b-d9cb-469f-a165-70867728950e'))).toEqual({ kind: 'hr', section: 'files', tab: '0f8fad5b-d9cb-469f-a165-70867728950e' });
   });
 });
 

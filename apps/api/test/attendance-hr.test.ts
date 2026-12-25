@@ -296,16 +296,18 @@ describe('GET /attendance/today', () => {
     await owner.query("INSERT INTO attendance_requests (org_id, employee_id, type, absence_type_id, from_at, to_at, state) VALUES ($1,$2,'absence',$3,$4,$5,'approved')", [away.actor.orgId, away.empId, absenceTypeId, local('2026-12-16T00:00'), local('2026-12-16T23:59')]);
     void absent;
     void dayOff;
+    const extra = await mkEmp(dep, { schedule: false }); // no schedule but came: arrived, so also one of the expected
+    await ev(extra, 'in', '2026-12-16T09:10');
     const r = await call('GET', `/attendance/today?departmentId=${dep}`, ox.token);
     expect(r.status).toBe(200);
     expect(r.body.date).toBe('2026-12-16');
-    expect(r.body.totals).toEqual({ expected: 4, present: 3, late: 1, absent: 1, onAbsence: 1, remote: 1 });
+    expect(r.body.totals).toEqual({ expected: 5, present: 4, late: 1, absent: 1, onAbsence: 1, remote: 1 });
     expect(r.body.lists.absent.map((p: any) => p.employeeId)).toEqual([absent.empId]);
     expect(r.body.lists.late[0]).toMatchObject({ employeeId: late.empId, lateMinutes: 35 });
     expect(r.body.departments).toHaveLength(1);
     // the people behind the numbers: who came, expected and not in yet, with department, times and source
     const ids = (k: string) => r.body.lists[k].map((p: any) => p.employeeId).sort();
-    expect(ids('present')).toEqual([onTime.empId, late.empId, remote.empId].sort());
+    expect(ids('present')).toEqual([onTime.empId, late.empId, remote.empId, extra.empId].sort());
     expect(ids('notArrived')).toEqual([absent.empId]);
     expect(ids('onAbsence')).toHaveLength(1);
     const lateOne = r.body.lists.present.find((p: any) => p.employeeId === late.empId);
@@ -315,7 +317,7 @@ describe('GET /attendance/today', () => {
     expect(r.body.lists.notArrived[0].expectedAt).toEqual(expect.any(String));
     // zone filter keeps people who checked in at that zone; a departure recorded before 2026-12-23 changes nothing
     await ev(onTime, 'out', '2026-12-16T12:00');
-    expect((await call('GET', `/attendance/today?departmentId=${dep}`, ox.token)).body.totals.present).toBe(3);
+    expect((await call('GET', `/attendance/today?departmentId=${dep}`, ox.token)).body.totals.present).toBe(4);
     await ev(onTime, 'in', '2026-12-16T09:01', { zone: zoneId });
     expect((await call('GET', `/attendance/today?departmentId=${dep}&zoneId=${zoneId}`, ox.token)).body.totals.present).toBe(1);
     // scope: another department's manager, a plain employee and no role are refused; the manager's whole view is only their departments

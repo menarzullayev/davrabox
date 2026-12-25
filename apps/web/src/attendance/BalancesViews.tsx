@@ -9,8 +9,10 @@ import type { BalanceType, HrClient, HrRequest, LedgerEntry, MyBalances, TeamBal
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
 const TZ = 'Asia/Tashkent';
 export const KIND: Record<LedgerEntry['kind'], Key> = { accrual: 'balKindAccrual', deduction: 'balKindDeduction', adjustment: 'balKindAdjustment', expiry: 'balKindExpiry' };
+/** At most two decimals, with the decimal comma of Uzbek and Russian. */
+export const num = (n: number, lang: Lang) => (lang === 'en' ? String : (x: number) => String(x).replace('.', ','))(Number(n.toFixed(2)));
 /** Days with at most two decimals, a trailing ",00" never shown. */
-export const days = (n: number, lang: Lang) => fill(t(lang, 'balDaysN'), { n: Number(n.toFixed(2)) });
+export const days = (n: number, lang: Lang) => fill(t(lang, 'balDaysN'), { n: num(n, lang) });
 
 /**
  * Loads once per key; a failure is reported as text by the caller (failed = true). `version` or retry() loads the same thing again:
@@ -80,9 +82,9 @@ export function RequestBalanceHint({ client, lang, absenceTypeId, from, to, vers
   if (!r.data || !r.data.tracked) return null;
   const p = r.data;
   return p.over > 0 ? (
-    <Alert tone="warning"><span data-testid="bal-over">{fill(t(lang, 'balOver'), { n: Number(p.over.toFixed(2)) })}</span> {fill(t(lang, 'balPreview'), { days: p.days, balance: Number(p.balance.toFixed(2)) })}</Alert>
+    <Alert tone="warning"><span data-testid="bal-over">{fill(t(lang, 'balOver'), { n: num(p.over, lang) })}</span> {fill(t(lang, 'balPreview'), { days: num(p.days, lang), balance: num(p.balance, lang) })}</Alert>
   ) : (
-    <p className="muted" data-testid="bal-fits">{fill(t(lang, 'balPreview'), { days: p.days, balance: Number(p.balance.toFixed(2)) })}</p>
+    <p className="muted" data-testid="bal-fits">{fill(t(lang, 'balPreview'), { days: num(p.days, lang), balance: num(p.balance, lang) })}</p>
   );
 }
 
@@ -90,7 +92,7 @@ export function RequestBalanceHint({ client, lang, absenceTypeId, from, to, vers
 export function RequestBalanceNote({ r, lang }: { r: HrRequest; lang: Lang }) {
   const b = r.balance;
   if (!b) return null;
-  const text = fill(t(lang, b.over > 0 ? 'balRequestOver' : 'balRequestFits'), { balance: Number(b.balance.toFixed(2)), days: b.days, n: Number(b.over.toFixed(2)) });
+  const text = fill(t(lang, b.over > 0 ? 'balRequestOver' : 'balRequestFits'), { balance: num(b.balance, lang), days: num(b.days, lang), n: num(b.over, lang) });
   return b.over > 0 ? <Alert tone="warning"><span data-testid="bal-request-over">{text}</span></Alert> : <p className="muted">{text}</p>;
 }
 
@@ -100,7 +102,7 @@ export function LedgerList({ items, lang }: { items: LedgerEntry[]; lang: Lang }
     <ul data-testid="bal-ledger">
       {items.map((e) => (
         <li key={e.id}>
-          {dateText(lang, new Date(e.createdAt), { timeZone: TZ })}: {t(lang, e.kind === 'adjustment' && !e.by && /^\d{4}$/u.test(e.note ?? '') ? 'balKindReturned' : KIND[e.kind])} <strong>{e.days > 0 ? '+' : ''}{Number(e.days.toFixed(2))}</strong>
+          {dateText(lang, new Date(e.createdAt), { timeZone: TZ })}: {t(lang, e.kind === 'adjustment' && !e.by && /^\d{4}$/u.test(e.note ?? '') ? 'balKindReturned' : KIND[e.kind])} <strong>{e.days > 0 ? '+' : ''}{num(e.days, lang)}</strong>
           {e.period ? ` (${e.period})` : ''}
           {e.note ? ` ${e.note}` : ''}
           {e.by ? ` - ${e.by}` : ''}

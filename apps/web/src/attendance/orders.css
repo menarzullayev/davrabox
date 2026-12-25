@@ -1,21 +1,60 @@
 @layer dx {
   @media (min-width: 640px) { .ord-table td:nth-child(2), .ord-table th[scope='row'] { white-space: nowrap; } }
   .ord-state { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
-  .ord-form__two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); }
+  .ord-form__two { display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); }
+  .ord-form__set { display: grid; gap: var(--space-3); min-inline-size: 0; margin: 0; padding: var(--space-3) 0 0; border: 0; border-block-start: var(--border-w) solid var(--border); }
+  .ord-form__set > legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--text); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+  .ord-form__act { justify-self: start; }
+  .ord-known { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .ord-known > span { min-inline-size: 0; color: var(--text); overflow-wrap: anywhere; }
+  .ord-known > .dx-btn { flex: none; }
+  .ord-left { margin: 0; overflow-wrap: anywhere; }
+  .ord-stale { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+  .ord-brace { display: block; overflow-wrap: anywhere; }
+  .ord-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .ord-chips > .muted { flex: 1 1 100%; }
+  .ord-sub { display: block; color: var(--text-muted); font-size: var(--text-sm); }
+  .ord-head { display: grid; gap: var(--space-2); margin: 0; }
+  .ord-head > div { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr); gap: var(--space-1) var(--space-3); }
+  .ord-head dt { color: var(--text-muted); }
+  .ord-head dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+  @media (max-width: 479px) { .ord-head > div { grid-template-columns: minmax(0, 1fr); } }
+  .ord-signed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-start: var(--space-4); padding-block-start: var(--space-4); border-block-start: var(--border-w) solid var(--border); }
+  .ord-signed > .dx-alert, .ord-signed__up { flex: 1 1 100%; min-inline-size: 0; }
+  /* A new order: the form and the sheet beside each other; on narrow screens the sheet is under the form. */
+  .dx-dialog[data-size='wide']:has(.ord-compose) { width: min(72rem, calc(100vw - 2rem)); }
+  .ord-compose { display: grid; gap: var(--space-5); }
+  .ord-compose > * { min-inline-size: 0; }
+  @media (min-width: 960px) {
+    .ord-compose { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
+    .ord-preview { position: sticky; inset-block-start: 0; }
+    .ord-preview__sheet { max-block-size: min(55dvh, 32rem); overflow: auto; }
+  }
+  .ord-preview__name { margin: 0 0 var(--space-2); color: var(--text); font-weight: var(--weight-semibold); }
+  .ord-preview__sheet { padding: var(--space-5) var(--space-4); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: var(--surface-1); }
+  .ord-preview mark { padding-inline: var(--space-1); border-radius: var(--radius-sm); background: var(--warning-soft, var(--surface-2)); color: var(--warning); }
   /* One order as a sheet: the same markup is read in the dialog and printed. */
-  .ord-doc { display: grid; gap: var(--space-3); }
+  .ord-doc { display: grid; gap: var(--space-3); color: var(--text); }
   .ord-app { margin: 0; }
   .ord-doc p, .ord-doc dl, .ord-doc dd { margin: 0; }
-  .ord-doc__org, .ord-doc__title, .ord-doc__date, .ord-doc__kind, .ord-doc__void { text-align: center; }
+  .ord-doc__head, .ord-doc__title, .ord-doc__kind, .ord-doc__void { text-align: center; overflow-wrap: anywhere; }
+  .ord-doc__head { padding-block-end: var(--space-2); border-block-end: var(--border-w) solid currentColor; }
   .ord-doc__org, .ord-doc__kind { font-weight: var(--weight-semibold); }
+  .ord-doc__org { font-size: var(--text-base); }
   .ord-doc__title { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
-  .ord-doc__date, .ord-doc dt { color: var(--text-muted); }
+  .ord-doc__row { display: flex; justify-content: space-between; gap: var(--space-4); }
+  .ord-doc dt { color: var(--text-muted); }
   .ord-doc dl { display: grid; gap: var(--space-2); }
   .ord-doc dl > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-3); }
-  .ord-doc__body { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .ord-doc__sign { display: grid; gap: var(--space-6); margin-top: var(--space-6); }
-  .ord-doc__sign > span { display: flex; align-items: end; gap: var(--space-3); }
-  .ord-doc__sign > span::after { content: ''; flex: 1; border-bottom: var(--border-w) solid currentColor; }
+  .ord-doc__body { overflow-wrap: anywhere; }
+  .ord-doc__body > p { min-block-size: 1lh; text-align: justify; white-space: pre-wrap; }
+  .ord-doc__body > [data-verb] { margin-block: var(--space-2); text-align: center; font-weight: var(--weight-semibold); }
+  .ord-doc__sign { display: grid; gap: var(--space-6); margin-block-start: var(--space-6); }
+  .ord-doc__seen { display: grid; gap: var(--space-4); }
+  /* Whose signature, the line to sign on, the name. */
+  .ord-doc__line { display: flex; align-items: end; gap: var(--space-3); }
+  .ord-doc__line > i { flex: 1 1 3rem; border-block-end: var(--border-w) solid currentColor; }
+  .ord-doc__line > span { flex: 0 1 auto; min-inline-size: 0; }
   /* What is printed is a copy at the end of the page body: the dialog is one screen tall, so a long order lost its end there. */
   .ord-print { display: none; }
   @media print {
@@ -25,6 +64,8 @@
     .ord-print .ord-doc { display: block; }
     .ord-print .ord-doc > * + * { margin-top: var(--space-3); }
     .ord-print .ord-doc, .ord-print .ord-doc * { color: CanvasText; }
+    .ord-print .ord-doc__body > p { orphans: 2; widows: 2; }
+    .ord-print .ord-doc__kind { break-after: avoid; }
     .ord-print .ord-doc__sign { margin-top: var(--space-8); break-inside: avoid; }
   }
 }

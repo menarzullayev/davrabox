@@ -1,0 +1,103 @@
+@layer dx {
+  /* Phones hide a page's title because the picker says it; here the title is the employee's name. */
+  .hr-page .ef-head .pg-head .pg-title { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; white-space: normal; overflow-wrap: anywhere; }
+  .ef-head > .pg-head { margin-bottom: 0; }
+  .ef-page > *, .ef-page .adm-stack > * { min-inline-size: 0; } /* the wide table of relatives scrolls in its box */
+  .ef-note { margin: 0; font-size: var(--text-sm); }
+  .ef-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); }
+  .ef-badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .board-table .ef-badges .dx-badge { white-space: normal; text-align: start; }
+  .board table.data td.board-wide > .ef-badges { display: flex; }
+  .ef-badges > .muted, .ef-sub { color: var(--text-muted); font-size: var(--text-xs); font-weight: var(--weight-regular); }
+  .ef-sub { display: block; }
+  /* Four numbers, not the seven of "today". */
+  @media (min-width: 640px) { .ef-tiles.day-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 640px) { .ef-tiles > .day-tile.dx-btn { grid-column: auto; } }
+  @media (min-width: 960px) { .ef-tiles.day-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  /* Documents */
+  .ef-drop { border-radius: var(--radius-xl); }
+  .ef-drop[data-over] { outline: 0.125rem dashed var(--accent); outline-offset: var(--space-2); background: var(--accent-soft); }
+  .ef-up { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+  .ef-up > p { flex: 1 1 16rem; margin: 0; font-size: var(--text-sm); }
+  .ef-list, .ef-docs { margin: 0; padding: 0; list-style: none; }
+  .ef-list > li { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+  .ef-list > li + li, .ef-docs--own > li + li { border-block-start: var(--border-w) solid var(--border); }
+  .ef-need { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+  .ef-need > strong { font-weight: var(--weight-semibold); }
+  .ef-need > .dx-btn { margin-inline-start: auto; }
+  .ef-list .ef-docs { display: grid; gap: var(--space-2); }
+  .ef-list .ef-doc { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); }
+  .ef-docs--own > .ef-doc { padding: var(--space-3) var(--space-4); }
+  .ef-doc { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+  .ef-doc__text { display: grid; flex: 1 1 14rem; gap: calc(var(--space-1) / 2); min-inline-size: 0; overflow-wrap: anywhere; }
+  .ef-doc__name { font-weight: var(--weight-semibold); }
+  .ef-doc__facts { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); color: var(--text-muted); font-size: var(--text-sm); }
+  .ef-doc__facts [data-tone='warning'] { color: var(--warning); }
+  .ef-doc__facts [data-tone='danger'] { color: var(--danger-fg); }
+  .ef-doc__acts { display: flex; align-items: center; gap: var(--space-2); }
+  .ef-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; overflow-wrap: anywhere; }
+  .ef-file > span { min-inline-size: 0; }
+
+  /* Details */
+  .ef-set { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+  .ef-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); align-items: start; gap: var(--space-4); padding: var(--space-4); }
+  .ef-fields--bare { padding: 0; }
+  .ef-rows { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  .ef-rows > li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); }
+  .ef-rows__fields { display: grid; flex: 1 1 16rem; gap: var(--space-3); min-inline-size: 0; }
+  .ef-rows__acts { display: flex; gap: var(--space-1); margin-inline-start: auto; }
+  .ef-clash { display: block; overflow-wrap: anywhere; }
+
+  /* The sheet: the same markup is read on the page and printed. */
+  .ef-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+  .ef-bar > .dx-field { flex: 0 1 12rem; min-inline-size: 0; }
+  .oby-view { padding: var(--space-4); }
+  .oby { max-inline-size: 48rem; margin-inline: auto; overflow-wrap: anywhere; }
+  .oby p { margin: 0; }
+  .oby__title, .oby__name, .oby__head { text-align: center; font-weight: var(--weight-bold); }
+  .oby__title { font-size: var(--text-lg); }
+  .oby__name { font-size: var(--text-md); }
+  .oby__top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-block: var(--space-4); }
+  .oby__now { display: grid; gap: var(--space-1); min-inline-size: 0; }
+  .oby__photo { display: grid; flex: none; place-items: center; inline-size: 30mm; block-size: 40mm; border: var(--border-w) solid currentColor; overflow: hidden; color: inherit; font-size: var(--text-sm); text-align: center; }
+  .oby__photo:has(img) { border: 0; }
+  .oby__photo img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+  .oby__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-5); margin: 0 0 var(--space-5); }
+  .oby__facts > [data-wide] { grid-column: 1 / -1; }
+  .oby__facts dt { font-weight: var(--weight-semibold); }
+  .oby__facts dd { margin: 0; white-space: pre-line; }
+  .oby__work { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+  .oby__work > li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-3); }
+  .oby__kin { margin-block-start: var(--space-6); }
+  .oby__kin table { inline-size: 100%; margin-block-start: var(--space-3); border-collapse: collapse; font-size: var(--text-sm); }
+  .oby__kin :is(th, td) { min-inline-size: 6rem; padding: var(--space-1) var(--space-2); border: var(--border-w) solid currentColor; text-align: start; vertical-align: top; }
+  .oby__kin thead th { text-align: center; }
+  .oby__kin thead th:first-child { white-space: nowrap; }
+  @media (max-width: 479px) { .oby__facts { grid-template-columns: minmax(0, 1fr); } .oby__work > li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+  /* What is printed is a copy at the end of the page body, as with the orders (orders.css). */
+  .oby-print { display: none; }
+  @media print {
+    body:has(> .oby-print) > :not(.oby-print), body:has(> .oby-print)::before { display: none; }
+    body:has(> .oby-print) { background: none; }
+    .oby-print { display: block; page: person; font-size: 12pt; line-height: 1.35; }
+    .oby-print .oby { max-inline-size: none; }
+    .oby-print .oby, .oby-print .oby * { color: CanvasText; }
+    .oby-print .oby__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .oby-print .oby__facts > div, .oby-print .oby__work > li, .oby-print .oby__kin tr { break-inside: avoid; }
+    .oby-print .oby__work > li { grid-template-columns: 34mm minmax(0, 1fr); gap: 4mm; }
+    .oby-print .oby__work { display: block; }
+    .oby-print .oby__work > li + li { margin-top: 2mm; }
+    .oby-print .oby__kin { break-before: page; margin-block-start: 0; }
+    .oby-print .hr-scroll { overflow: visible; }
+    .oby-print .oby__kin table { font-size: 10pt; }
+    .oby-print .oby__kin :is(th, td) { min-inline-size: 0; }
+    .oby-print .oby__kin thead { display: table-header-group; }
+  }
+}
+@media print {
+  @page person { size: A4; margin: 15mm 15mm 15mm 20mm; }
+  /* The dark theme's page would print as a black sheet. */
+  :root:has(> body > .oby-print) { color-scheme: light; background: none; }
+}

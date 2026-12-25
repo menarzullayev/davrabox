@@ -62,7 +62,7 @@ export const en: Record<Key, string> = {
   errOrgOnly: 'This meeting is only for members of its organisation. Sign in with that organisation’s account.',
   errLocked: 'Meeting is locked',
   errTooMany: 'Too many attempts, try again later',
-  errGeneric: 'Something went wrong',
+  errGeneric: 'Something went wrong. Try again.',
   errNewMeeting: 'The meeting could not be started',
   errTryAgain: 'Check your connection and try again.',
   errMedia: 'Camera or microphone access was denied',

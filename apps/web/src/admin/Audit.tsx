@@ -102,7 +102,7 @@ export function Audit() {
         const rows = (await blob.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l) as AuditEntry);
         if (rows.length > EXCEL_ROWS) return setErr(tf(lang, 'admExcelTooMany', { n: EXCEL_ROWS }));
         const { xlsxFile } = await import('../xlsx');
-        blob = xlsxFile(t(lang, 'admAudit'), [t(lang, 'admTime'), t(lang, 'admActor'), t(lang, 'admAction'), t(lang, 'admTarget')], rows.map((r) => [formatTimestamp(r.at, lang), actorText(r, lang), auditActionLabel(r.action, lang), r.target]));
+        blob = xlsxFile(t(lang, 'admAudit'), [t(lang, 'admTime'), t(lang, 'admActor'), t(lang, 'admAction'), t(lang, 'admTarget')], rows.map((r) => [new Date(r.at), actorText(r, lang), auditActionLabel(r.action, lang), r.target]));
         filename = filename.replace(/\.[^.]*$/, '') + '.xlsx';
       }
       saveBlob(blob, filename);

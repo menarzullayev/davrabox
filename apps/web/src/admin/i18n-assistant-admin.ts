@@ -3,7 +3,7 @@
 
 export const admAsUz = {
   admAssistant: 'Yordamchi suhbatlari',
-  admAsLead: 'Ochiq yordamchi botga berilgan savollar. 30 kundan keyin avtomatik o‘chiriladi; telefon, pochta va karta raqamlari saqlashdan oldin yashirilgan. Faqat platforma egasi ko‘radi.',
+  admAsLead: 'Ochiq yordamchi botga berilgan savollar. 30 kundan keyin avtomatik o‘chiriladi; telefon va karta raqamlari hamda email manzillari saqlashdan oldin yashirilgan. Faqat platforma egasi ko‘radi.',
   admAsToday: 'Bugun (UTC)',
   admAsLlm: 'Til modeli',
   admAsLlmNone: 'yo‘q (faqat FAQ)',

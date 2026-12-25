@@ -59,10 +59,30 @@ export class CropRetentionJob {
           this.log.warn(`check-in photo retention failed for one organization: ${e instanceof Error ? e.message : 'error'}`);
         }
       }
+      await this.sweepDeleted(rep);
       return rep;
     } finally {
       if (locked) await lock.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [CROP_RETENTION_LOCK]).catch(() => undefined);
       lock.release();
+    }
+  }
+
+  /** The objects of deleted employee documents that nobody removed at the time: the organisation was deleted, or the storage was down (migration 073). */
+  private async sweepDeleted(rep: CropRetentionReport): Promise<void> {
+    if (!this.deps.store) return;
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      const keys = (await this.pool.query<{ object_key: string }>('SELECT object_key FROM hr_deleted_objects_list($1::uuid[], $2)', [this.deps.onlyOrgs ?? null, BATCH])).rows.map((r) => r.object_key);
+      const gone: string[] = [];
+      for (const k of keys) {
+        try {
+          await this.deps.store.delete(k); // a missing object is a success
+          gone.push(k);
+        } catch {
+          rep.failures++;
+        }
+      }
+      if (gone.length) await this.pool.query('SELECT hr_deleted_objects_done($1::text[])', [gone]);
+      if (keys.length < BATCH || gone.length < keys.length) return;
     }
   }
 

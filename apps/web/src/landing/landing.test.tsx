@@ -188,7 +188,7 @@ describe('landing page', () => {
     const mail = within(footer).getByRole('link', { name: 'Contact' });
     expect(mail.getAttribute('href')).toMatch(/^mailto:[^@\s]+@[^@\s]+$/);
     expect(within(footer).getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
-    expect(within(footer).getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe('/privacy');
+    expect(within(footer).getByRole('link', { name: 'Privacy notice' }).getAttribute('href')).toBe('/privacy');
     expect(within(footer).getByRole('link', { name: 'Terms of use' }).getAttribute('href')).toBe('/terms');
   });
 });

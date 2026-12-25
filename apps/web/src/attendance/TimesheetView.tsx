@@ -3,6 +3,7 @@ import { saveBlob } from '../admin/download';
 import { t, type Key, type Lang } from '../i18n';
 import { ActionBar, Alert, Button, ConfirmDialog, DateTimePicker, EmptyState, IconCheck, IconDownload, IconX, Select } from '../ui';
 import { dateText } from '../ui/dates';
+import { num } from './BalancesViews';
 import type { HrClient, TimesheetFile, TimesheetRow } from './hrApi';
 import { fill, Loading, thisMonth, useLoad } from './HrViews';
 import { useShowToday, zoneToday } from './useShowToday';
@@ -186,7 +187,7 @@ function GridRow({ r, month, lang, onNote }: { r: TimesheetRow; month: string; l
       <td>{r.lateMinutes}</td>
       <td>{r.absentDays}</td>
       <td>{r.leaveDays}</td>
-      <td>{r.workedHours}</td>
+      <td>{num(r.workedHours, lang)}</td>
     </tr>
   );
 }

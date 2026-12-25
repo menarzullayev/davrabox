@@ -41,11 +41,13 @@ export async function buildRosterXlsx(dates: string[], rows: Array<{ id: string;
   const ws = wb.addWorksheet('Roster');
   ws.addRow(['employee_id', 'name', ...dates]);
   for (const r of rows) ws.addRow([r.id, guardText(r.name), ...r.cells]);
-  ws.getRow(1).font = { bold: true };
+  ws.getRow(1).font = { name: 'Calibri', size: 11, bold: true };
   ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 1 }];
   ws.getColumn(1).width = 38;
-  ws.getColumn(2).width = 24;
-  for (let i = 0; i < dates.length; i++) ws.getColumn(3 + i).width = 12;
+  // Wide enough for the longest name and shift, so a filled neighbour cuts neither.
+  const fit = (texts: string[], min: number, max: number) => Math.min(max, texts.reduce((n, x) => Math.max(n, x.length + 2), min));
+  ws.getColumn(2).width = fit(rows.map((r) => r.name), 24, 60);
+  for (let i = 0; i < dates.length; i++) ws.getColumn(3 + i).width = fit(rows.map((r) => r.cells[i] ?? ''), 12, 40);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 

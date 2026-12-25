@@ -24,7 +24,7 @@ function panel(path: string, current: 'home' | 'attendance' | 'admin' | 'platfor
   return within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('link').map((a) => a.textContent);
 }
 
-const ADMIN = ['Back to meetings', 'Dashboard', 'Today overview', 'Approvals', 'Check-in log', 'Timesheet', 'Shift roster', 'Orders', 'Employees', 'Departments', 'Attendance settings', 'Organisation settings', 'Shift setup'];
+const ADMIN = ['Back to meetings', 'Dashboard', 'Today overview', 'Approvals', 'Check-in log', 'Timesheet', 'Shift roster', 'Orders', 'Employee documents', 'Employees', 'Departments', 'Attendance settings', 'Organisation settings', 'Shift setup'];
 
 describe('the admin panel is a place of its own', () => {
   it('has administration only, the same on each of its pages', () => {

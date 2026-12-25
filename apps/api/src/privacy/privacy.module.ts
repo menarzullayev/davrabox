@@ -5,7 +5,9 @@ import { KeycloakAdmin } from '../admin/identity-admin.js';
 import { POOL, type AuthedUser } from '../auth/auth.guard.js';
 import { CALENDAR_OAUTH } from '../calendar/calendar.controller.js';
 import type { CalendarOAuthService } from '../calendar/oauth.service.js';
+import { KeyResolver } from '../byok/key-resolver.js';
 import { loadConfig, type Config } from '../config.js';
+import { masterKeyFrom } from '../files/crypto.js';
 import { AdminPrivacyController, MePrivacyController, PRIVACY } from './privacy.controller.js';
 import type { CalendarRevoker, ObjectEraser } from './ports.js';
 import { PrivacyService } from './privacy.service.js';
@@ -64,6 +66,7 @@ export const privacyProviders: Provider[] = [
             : null,
         objects,
         calendar: new CalendarOAuthRevoker(oauth),
+        keys: cfg.FILE_MASTER_KEY ? new KeyResolver(pool, masterKeyFrom(cfg.FILE_MASTER_KEY), { allowPrivate: cfg.BYOK_ALLOW_PRIVATE_VAULT }) : null,
       }),
     inject: [POOL, PRIVACY_CONFIG, PRIVACY_OBJECTS, CALENDAR_OAUTH, RateLimitService],
   },

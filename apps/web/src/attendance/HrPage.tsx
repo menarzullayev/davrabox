@@ -9,6 +9,7 @@ import { Alert, Button, LoadingState, Select } from '../ui';
 import type { AdminClient } from '../admin/client';
 import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
+import type { FilesClient } from './filesApi';
 import type { HrAccess, HrClient, Notice } from './hrApi';
 import { TeamBalancesView } from './BalancesViews';
 import { ApprovalsView, ApprovedAbsences, HistoryView, RequestsView, TodayOverview } from './HrViews';
@@ -21,6 +22,7 @@ import { MyRoster, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 // Employees, departments and the attendance settings are the administrator's screens: their own chunk, nobody else downloads it.
 const HrAdmin = lazy(() => import('../admin/HrAdmin').then((m) => ({ default: m.HrAdmin })));
 const OrdersView = lazy(() => import('./OrdersView').then((m) => ({ default: m.OrdersView })));
+const PeopleFiles = lazy(() => import('./PeopleFiles').then((m) => ({ default: m.PeopleFiles })));
 const SetupGuide = lazy(() => import('./SetupGuide').then((m) => ({ default: m.SetupGuide })));
 
 const NOTICE: Record<Notice['kind'], Key> = { roster_change: 'hrNoticeRoster', swap: 'hrNoticeSwap', swap_request: 'hrNoticeSwapAsked', swap_refused: 'hrNoticeSwapRefused' };
@@ -96,7 +98,7 @@ function HrNav({ lang, groups, current, pick }: { lang: Lang; groups: Group[]; c
  * HR: /hr and /hr/<section>, a part of the site with its own side panel (owner decision 2026-12-23): attendance, the timesheet
  * and the employees. `access` comes from the API (the database's role), never from the token.
  */
-export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { lang: Lang; access: HrAccess | null; hr: HrClient; checkin: CheckinClient; me?: string; adminClient?: AdminClient; start?: { section: string; tab: string } }) {
+export function HrPage({ lang, access, hr, checkin, me, adminClient, filesClient, start }: { lang: Lang; access: HrAccess | null; hr: HrClient; checkin: CheckinClient; me?: string; adminClient?: AdminClient; filesClient?: FilesClient; start?: { section: string; tab: string } }) {
   const shell = useShellSlot();
   const loc = useLocationPath();
   const groups = access ? groupsFor(access) : [];
@@ -154,6 +156,15 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
             <OrdersView client={hr} lang={lang} />
           </Suspense>
         );
+      case 'files': {
+        // Whose file is open, and its tab: /hr/files/<employee>#details.
+        const [person = '', tab = ''] = route.kind === 'hr' ? [route.tab, loc.hash.slice(1)] : local.tab.split('#');
+        return (
+          <Suspense fallback={<LoadingState label={t(lang, 'hrLoading')} />}>
+            <PeopleFiles lang={lang} person={person} tab={tab} onOpen={(id, part, replace) => go('files', part ? `${id}#${part}` : id, replace)} client={filesClient} />
+          </Suspense>
+        );
+      }
       case 'shifts':
         return <RosterSetup client={hr} lang={lang} />;
       default:
@@ -197,7 +208,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
           </div>}
           {access.isEmployee && <Notices client={hr} lang={lang} />}
           {/* These bring the same head with their own buttons. */}
-          {current === 'today' || current === 'orders' || current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} />}
+          {current === 'today' || current === 'orders' || current === 'files' || current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} />}
           <div key={current}>{panel(current)}</div>
         </>
       )}

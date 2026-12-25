@@ -191,6 +191,10 @@ describe('panels', () => {
     expect(screen.getAllByTestId('poll-count').map((e) => e.textContent)).toEqual(['0 · 0%', '1 · 100%']);
     expect(screen.getByTestId('poll-error')).toBeTruthy();
   });
+  it('several choices: the share is of the voters, not of the ticks', () => {
+    render(<PollsPanel {...base} polls={[mkPoll({ multi: true, mine: [0], counts: [3, 3], voters: 3 })]} manager={false} onCreate={() => {}} onEnd={() => {}} onVote={() => {}} />);
+    expect(screen.getAllByTestId('poll-count').map((e) => e.textContent)).toEqual(['3 · 100%', '3 · 100%']);
+  });
   it('Q&A: the anonymous option appears only when allowed; moderation tools only for managers', () => {
     const s = run([[{ t: 'qa.ask', id: 'q-0000001', text: 'Why?', anon: false }, ann]]);
     const onAsk = vi.fn();

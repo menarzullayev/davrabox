@@ -66,7 +66,7 @@ describe('tab visibility by role', () => {
   it('maps the API role to the side panel: employees check in and see their own; managers get today, approvals and the roster; administrators everything about staff', () => {
     expect(tabsFor(employee)).toEqual(['checkin', 'history', 'requests', 'schedule']);
     expect(tabsFor(manager)).toEqual(['today', 'team', 'records', 'roster']);
-    expect(tabsFor(admin)).toEqual(['today', 'team', 'records', 'timesheet', 'roster', 'orders', 'people', 'departments', 'settings', 'shifts']);
+    expect(tabsFor(admin)).toEqual(['today', 'team', 'records', 'timesheet', 'roster', 'orders', 'files', 'people', 'departments', 'settings', 'shifts']);
     expect(tabsFor({ ...employee, isManager: true })).toEqual(['checkin', 'history', 'requests', 'schedule', 'today', 'team', 'records', 'roster']);
     expect(tabsFor(none)).toEqual([]);
   });

@@ -192,11 +192,18 @@ function csvField(v: string | number): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/** "26.12.2026 02:30" in the attendance zone: the time the file was made, as its reader's clock shows it. */
+export function madeAt(iso: string): string {
+  const { date, minutes } = localTime(new Date(iso));
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${date.split('-').reverse().join('.')} ${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
+
 function headerRows(t: Timesheet, l: TimesheetLabels): Array<Array<string | number>> {
   return [
     [l.organization, t.organization],
     [l.month, t.month],
-    [l.generatedAt, t.generatedAt],
+    [l.generatedAt, madeAt(t.generatedAt)],
     [],
   ];
 }
@@ -238,14 +245,26 @@ export async function toXlsx(t: Timesheet, lang: TimesheetLang = 'en'): Promise<
       if (leave) cell.note = leave; // the kind of absence, shown when the cell is pointed at
     });
   });
-  t.days.forEach((_, d) => (ws.getColumn(3 + d).width = 4));
+  t.days.forEach((_, d) => {
+    ws.getColumn(3 + d).width = 4;
+    ws.getCell(first, 3 + d).alignment = { horizontal: 'center' };
+  });
   // The grid's colours and signs need their key in the file too.
   ws.addRow([]);
   ws.addRow([l.legend]);
-  ws.getRow(first).font = { bold: true };
+  // The font is named: a font with only "bold" loses its face and size in some programs.
+  ws.getRow(first).font = { name: 'Calibri', size: 11, bold: true };
   ws.views = [{ state: 'frozen', xSplit: 2, ySplit: first }];
-  ws.getColumn(1).width = 28;
-  ws.getColumn(2).width = 18;
+  // Every name and heading is read whole: a filled neighbour cuts a text that is wider than its column.
+  const fit = (texts: string[], min: number, max: number) => Math.min(max, Math.max(min, ...texts.map((x) => x.length + 2)));
+  ws.getColumn(1).width = fit(t.rows.map((r) => r.employee), 28, 60);
+  ws.getColumn(2).width = fit(t.rows.map((r) => r.department), 18, 60);
+  l.totals.forEach((label, i) => {
+    ws.getColumn(3 + t.days.length + i).width = fit([label], 10, 24);
+    ws.getCell(first, 3 + t.days.length + i).alignment = { horizontal: 'right' }; // over its numbers
+  });
+  // On paper: the whole month across one landscape page, the heading on each page.
+  ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${first}:${first}` };
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -257,7 +276,7 @@ const PDF_NAME_W = 110;
 const PDF_DEPT_W = 62;
 const PDF_TOTAL_W = 33;
 const PDF_HEAD_H = 26;
-const PDF_ROW_H = 15;
+const PDF_ROW_H = 17;
 const PDF_FOOT_H = 24;
 
 /** A4 landscape PDF of the same sheet the CSV and XLSX use. Text is drawn by pdfkit, so no HTML or layout engine is involved. */
@@ -282,6 +301,13 @@ export function toPdf(t: Timesheet, lang: TimesheetLang = 'en'): Promise<Buffer>
     const cell = (text: string, i: number, y: number, h: number, align: 'left' | 'center' | 'right', size: number, pad = 2) =>
       doc.fontSize(size).text(text, xs[i]! + pad, y + 2, { width: widths[i]! - 2 * pad, height: h - 4, align, ellipsis: true });
 
+    /** A name or a department: one line, or two smaller ones when it is long, so that two people never look the same. */
+    const nameCell = (text: string, i: number, y: number) => {
+      const w = widths[i]! - 4;
+      const long = doc.fontSize(7).widthOfString(text) > w;
+      doc.fontSize(long ? 5.8 : 7).text(text, xs[i]! + 2, y + (long ? 1.5 : 4), { width: w, height: PDF_ROW_H - 2, align: 'left', ellipsis: true });
+    };
+
     const headerRow = (y: number) => {
       doc.rect(PDF_MARGIN, y, width - 2 * PDF_MARGIN, PDF_HEAD_H).fill('#e5e7eb').fillColor('#000');
       const labels = [l.employee, l.department, ...t.days.map(String), ...l.totals];
@@ -293,13 +319,13 @@ export function toPdf(t: Timesheet, lang: TimesheetLang = 'en'): Promise<Buffer>
         const fill = dayFill(code);
         if (fill) doc.rect(xs[2 + d]!, y, dayW, PDF_ROW_H).fill(`#${fill}`).fillColor('#000');
       });
-      values.forEach((v, i) => (i >= 2 && i < 2 + t.days.length ? cell(v, i, y, PDF_ROW_H, 'center', v.length > 1 ? 5 : 6.5, 0.2) : cell(v, i, y, PDF_ROW_H, i < 2 ? 'left' : 'center', 7)));
+      values.forEach((v, i) => (i < 2 ? nameCell(v, i, y) : i < 2 + t.days.length ? cell(v, i, y + 2, PDF_ROW_H, 'center', v.length > 1 ? 5 : 6.5, 0.2) : cell(v, i, y + 2, PDF_ROW_H, 'center', 7)));
       doc.moveTo(PDF_MARGIN, y + PDF_ROW_H).lineTo(width - PDF_MARGIN, y + PDF_ROW_H).lineWidth(0.3).stroke('#9ca3af');
     };
 
     // Title block on the first page only; the table header repeats on every page.
     doc.fontSize(11).text(l.title, PDF_MARGIN, PDF_MARGIN, { lineBreak: false });
-    const info = [`${l.organization}: ${t.organization}`, `${l.month}: ${t.month}`, `${l.generatedAt}: ${t.generatedAt}`, ...(t.departmentName ? [`${l.department}: ${t.departmentName}`] : [])];
+    const info = [`${l.organization}: ${t.organization}`, `${l.month}: ${t.month}`, `${l.generatedAt}: ${madeAt(t.generatedAt)}`, ...(t.departmentName ? [`${l.department}: ${t.departmentName}`] : [])];
     doc.fontSize(8);
     info.forEach((line, i) => doc.text(line, PDF_MARGIN, PDF_MARGIN + 18 + i * 11, { lineBreak: false }));
     const legendY = PDF_MARGIN + 18 + info.length * 11;
@@ -320,7 +346,7 @@ export function toPdf(t: Timesheet, lang: TimesheetLang = 'en'): Promise<Buffer>
         headerRow(y);
         y += PDF_HEAD_H;
       }
-      bodyRow([r.employee, r.department, ...r.cells.map((c) => daySign(c, lang)), ...totalValues(r).map(String)], y, r.cells);
+      bodyRow([r.employee, r.department, ...r.cells.map((c) => daySign(c, lang)), ...totalValues(r).map((v) => (lang === 'en' ? String(v) : String(v).replace('.', ',')))], y, r.cells);
       y += PDF_ROW_H;
     }
 

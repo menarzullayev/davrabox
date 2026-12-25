@@ -12,6 +12,7 @@ export const hrUz = {
   hrGroupTeam: 'Davomat',
   hrGroupStaff: 'Kadrlar',
   hrTabOrders: 'Buyruqlar',
+  hrTabFiles: 'Xodim hujjatlari',
   hrGroupSetup: 'Sozlash',
   hrArrivedOf: '{n} / {m} keldi',
   hrTabDashboard: 'Bugungi holat',

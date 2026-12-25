@@ -199,6 +199,7 @@
   box-shadow: var(--glass-rim);
 }
 :root[data-style='liquid-glass'][data-theme='light'] .dv-stage .label .mk-muted { color: var(--danger); }
+:root[data-style='liquid-glass'][data-theme='light'] .dv-stage .label :is(.mk-speaking, .mk-cohost) { color: var(--gold-fg); }
 :root[data-style='liquid-glass'] .tile-media { box-shadow: var(--glass-rim), var(--shadow-2); }
 :root[data-style='liquid-glass'] .tile-avatar { background: radial-gradient(circle at 50% 38%, var(--surface-3), var(--surface-1) 72%); }
 :root[data-style='liquid-glass'] .dv-drawer__head,

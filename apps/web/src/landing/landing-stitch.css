@@ -46,8 +46,8 @@
     .ln-meet__enc { display: none; }
     .ln-meet__stage { min-block-size: 21rem; margin-inline: 0; aspect-ratio: 0.85; }
     .ln-meet__screen { inline-size: 58%; padding: var(--space-2); }
-    /* The phone shows two of the three agenda lines, (SSO and the timesheet), as the Stitch mobile screen does. */
-    .ln-meet__agenda-title, .ln-meet__row:nth-of-type(4) { display: none; }
+    /* The phone shows the first two of the three numbered agenda lines, so the numbers do not skip. */
+    .ln-meet__agenda-title, .ln-meet__row:nth-of-type(5) { display: none; }
     .ln-meet__row, .ln-meet__screen-title { font-size: 0.6875rem; }
     .ln-meet__name { font-size: 0.625rem; }
   }
@@ -59,7 +59,7 @@
   .ln-sec__grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5) var(--space-6); grid-template-columns: minmax(0, 1fr); }
   @media (min-width: 640px) { .ln-sec__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 1280px) { .ln-sec__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .ln-sec__item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); row-gap: var(--space-1); align-items: start; }
+  .ln-sec__item { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: var(--space-3); row-gap: var(--space-1); align-items: start; }
   .ln-sec__item .ln-tile__icon { grid-row: 1 / span 2; }
   .ln-sec__title { margin: 0; color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); font-weight: var(--weight-semibold); }
   .ln-sec__item .ln-tile__text { font-size: var(--text-xs); }

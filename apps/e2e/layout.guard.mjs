@@ -45,7 +45,7 @@ const VARIANTS = FULL
   : [{ lang: 'uz', theme: 'light' }, { lang: 'ru', theme: 'dark' }];
 
 /** Every section of the HR side panel (apps/web/src/attendance/HrPage.tsx). */
-const HR = ['checkin', 'history', 'requests', 'schedule', 'today', 'team', 'records', 'timesheet', 'roster', 'orders', 'people', 'departments', 'settings', 'shifts'];
+const HR = ['checkin', 'history', 'requests', 'schedule', 'today', 'team', 'records', 'timesheet', 'roster', 'orders', 'files', 'people', 'departments', 'settings', 'shifts'];
 const ADMIN = ['overview', 'settings', 'settings/security', 'settings/recording', 'audit', 'integrations', 'encryption'];
 const HOME = ['few', 'many', 'long', 'empty', 'error', 'passcode', 'onboard', 'trial', 'expired'];
 /** Screens: a lab address, and optionally the tabs to click through on it (each tab is checked). */
@@ -68,6 +68,9 @@ const SCREENS = [
   // Dialogs: opened by clicks (Playwright selectors, in order); each open dialog or sheet must fit the screen.
   { name: 'dlg-order', path: '/lab/hr?view=hr&role=admin&section=orders', click: ['[data-testid=order-add]'] },
   { name: 'dlg-order-doc', path: '/lab/hr?view=hr&role=admin&section=orders', click: ['[data-testid=order-open] >> nth=0'] },
+  ...['e1', 'e2', 'e3', 'e1%23details', 'e2%23details', 'e1%23sheet'].map((x) => ({ name: `hr-file-${x.replace('%23', '-')}`, path: `/lab/hr?view=hr&role=admin&section=files&tab=${x}` })),
+  { name: 'dlg-required-docs', path: '/lab/hr?view=hr&role=admin&section=files', click: ['[data-testid=files-required]'] },
+  { name: 'dlg-doc', path: '/lab/hr?view=hr&role=admin&section=files&tab=e1', click: ['[data-testid=doc-more] >> nth=0', '[data-testid=doc-edit]'] },
   { name: 'dlg-zone', path: '/lab/hr?view=hr&role=admin&section=settings', click: ['role=tab >> nth=1', '[data-testid=att-zone-add]'] },
   { name: 'dlg-add-user', path: '/lab/hr?view=hr&role=admin&section=people', click: ['[data-testid=add-user]', 'role=menuitem >> nth=0'] },
   { name: 'dlg-more', path: '/lab/home?screen=home&state=few', click: ['[data-testid=tab-more]'], phoneOnly: true },

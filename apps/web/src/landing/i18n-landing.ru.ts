@@ -43,7 +43,7 @@ export const landingRu: Record<LandingKey, string> = {
   lnFootTerms: 'Условия использования',
   lnFootContact: 'Связаться с нами',
   lnCtTitle: 'Связаться с нами',
-  lnCtCopy: 'Скопировать адрес',
+  lnCtCopy: 'Копировать адрес',
   lnCtCopied: 'Скопировано',
   lnCtGmail: 'Написать в Gmail',
   lnCtApp: 'Открыть в почтовой программе',

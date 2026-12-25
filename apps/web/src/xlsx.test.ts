@@ -27,6 +27,12 @@ describe('xlsx', () => {
     expect([0, 25, 26, 51, 52, 701, 702].map(columnName)).toEqual(['A', 'Z', 'AA', 'AZ', 'BA', 'ZZ', 'AAA']);
   });
 
+  it('writes a Date as a date cell in local time', () => {
+    const files = unzip(xlsxBytes('A', ['Vaqt'], [[new Date(2026, 11, 31, 12, 0, 0)]]));
+    expect(files['xl/worksheets/sheet1.xml']).toContain('<c r="A2" s="2"><v>46387.5</v></c>');
+    expect(files['xl/styles.xml']).toContain('formatCode="dd.mm.yyyy hh:mm:ss"');
+  });
+
   it('writes text as text and numbers as numbers', () => {
     const files = unzip(xlsxBytes('So‘rovnoma: [1]', ['Ism', 'Son'], [['=1+1 <b> & "Дилноза"', 7], [null, 0], ['a\u0000b', 1]]));
     const sheet = files['xl/worksheets/sheet1.xml']!;

@@ -1,0 +1,422 @@
+import type { Lang } from '../i18n';
+import type { NewTemplate } from './hrApi';
+
+// Ready texts an organisation starts from and changes as it needs. They name the Labour Code only in general: the grounds are a
+// place to fill ({Asos}), because an article number has to be checked by the organisation itself.
+const text = (...lines: string[]) => lines.join('\n');
+
+const uz: NewTemplate[] = [
+  {
+    kind: 'hire',
+    name: 'Ishga qabul qilish to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq hamda tomonlar o‘rtasida tuzilgan mehnat shartnomasi asosida',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} {Boshlanish} kunidan boshlab ishga qabul qilinsin.',
+      '2. Lavozimi: {Lavozim}. Bo‘limi: {Bo‘lim}.',
+      '3. Oylik maoshi: {Oylik maosh}.',
+      '4. Sinov muddati: {Sinov muddati}.',
+      '5. Kadrlar xizmati xodimni ichki mehnat tartibi qoidalari, lavozim yo‘riqnomasi va mehnat xavfsizligi talablari bilan imzo qo‘ydirib tanishtirsin.',
+      '6. Buxgalteriya mazkur buyruq asosida ish haqi hisoblanishini ta’minlasin.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'dismiss',
+    name: 'Mehnat shartnomasini bekor qilish to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} (lavozimi: {Lavozim}, bo‘limi: {Bo‘lim}) bilan tuzilgan mehnat shartnomasi bekor qilinsin. Oxirgi ish kuni: {Boshlanish}.',
+      '2. Mehnat shartnomasini bekor qilish sababi: {Bekor qilish sababi}.',
+      '3. Buxgalteriya xodim bilan to‘liq hisob-kitob qilsin. Foydalanilmagan mehnat ta’tili kunlari: {Foydalanilmagan ta’til kunlari}.',
+      '4. Kadrlar xizmati mehnat faoliyatiga oid yozuvlarni rasmiylashtirsin va xodimga tegishli hujjatlarni topshirsin.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'transfer',
+    name: 'Boshqa ishga o‘tkazish to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq hamda tomonlarning kelishuviga asosan',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} {Boshlanish} kunidan boshlab boshqa ishga o‘tkazilsin.',
+      '2. Avvalgi lavozimi va bo‘limi: {Avvalgi lavozim va bo‘lim}.',
+      '3. Yangi lavozimi: {Yangi lavozim}. Yangi bo‘limi: {Yangi bo‘lim}.',
+      '4. Oylik maoshi: {Oylik maosh}.',
+      '5. Kadrlar xizmati mehnat shartnomasiga tegishli o‘zgartirishlar kiritilishini ta’minlasin.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'Yillik mehnat ta’tili berish to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq hamda ta’tillar jadvaliga asosan',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} (lavozimi: {Lavozim}, bo‘limi: {Bo‘lim}) uchun yillik haq to‘lanadigan mehnat ta’tili berilsin.',
+      '2. Ta’til muddati: {Boshlanish} kunidan {Tugash} kunigacha, jami {Kunlar soni} kun.',
+      '3. Ta’til qaysi ish davri uchun beriladi: {Ish davri}.',
+      '4. Buxgalteriya ta’til uchun haq hisoblanishi va o‘z vaqtida to‘lanishini ta’minlasin.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'Ish haqi saqlanmaydigan ta’til berish to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq hamda xodimning yozma arizasiga asosan',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} (lavozimi: {Lavozim}, bo‘limi: {Bo‘lim}) uchun ish haqi saqlanmaydigan ta’til berilsin.',
+      '2. Ta’til muddati: {Boshlanish} kunidan {Tugash} kunigacha, jami {Kunlar soni} kun.',
+      '3. Ta’til sababi: {Ta’til sababi}.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'Homiladorlik va tug‘ish ta’tili berish to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} (lavozimi: {Lavozim}, bo‘limi: {Bo‘lim}) uchun homiladorlik va tug‘ish ta’tili berilsin.',
+      '2. Ta’til muddati: {Boshlanish} kunidan {Tugash} kunigacha, jami {Kunlar soni} kun.',
+      '3. Buxgalteriya belgilangan tartibda nafaqa hisoblanishi va to‘lanishini ta’minlasin.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'Bola parvarishlash ta’tili berish to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq hamda xodimning yozma arizasiga asosan',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} (lavozimi: {Lavozim}, bo‘limi: {Bo‘lim}) uchun bolani parvarishlash ta’tili berilsin.',
+      '2. Farzandining F.I.SH. va tug‘ilgan sanasi: {Farzandi haqida ma’lumot}.',
+      '3. Ta’til muddati: {Boshlanish} kunidan {Tugash} kunigacha.',
+      '4. Ta’til davrida xodimning ish joyi (lavozimi) saqlanadi.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'trip',
+    name: 'Xizmat safariga yuborish to‘g‘risida',
+    body: text(
+      'Xizmat zarurati munosabati bilan hamda O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} (lavozimi: {Lavozim}, bo‘limi: {Bo‘lim}) xizmat safariga yuborilsin.',
+      '2. Borish joyi: {Borish joyi}.',
+      '3. Safar muddati: {Boshlanish} kunidan {Tugash} kunigacha, jami {Kunlar soni} kun.',
+      '4. Safar maqsadi: {Safar maqsadi}.',
+      '5. Buxgalteriya safar xarajatlari belgilangan tartibda to‘lanishini ta’minlasin.',
+      '6. Xodim safardan qaytgach, belgilangan muddatda safar hisobotini topshirsin.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'reward',
+    name: 'Rag‘batlantirish to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq hamda erishilgan mehnat natijalarini inobatga olib',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} (lavozimi: {Lavozim}, bo‘limi: {Bo‘lim}) rag‘batlantirilsin.',
+      '2. Rag‘batlantirish sababi: {Rag‘batlantirish sababi}.',
+      '3. Rag‘batlantirish turi va miqdori: {Rag‘batlantirish turi va miqdori}.',
+      '4. Buxgalteriya mazkur buyruqdan kelib chiqadigan to‘lovlarni amalga oshirsin.',
+      'Asos: {Asos}.',
+    ),
+  },
+  {
+    kind: 'reprimand',
+    name: 'Intizomiy jazo qo‘llash to‘g‘risida',
+    body: text(
+      'O‘zbekiston Respublikasi Mehnat kodeksiga muvofiq',
+      'BUYURAMAN:',
+      '1. {F.I.SH.} (lavozimi: {Lavozim}, bo‘limi: {Bo‘lim}) tomonidan mehnat intizomi buzilgani qayd etilsin.',
+      '2. Buzilish mazmuni: {Buzilish mazmuni}. Sodir etilgan sana: {Buzilish sanasi}.',
+      '3. Xodimga nisbatan intizomiy jazo qo‘llanilsin: {Jazo turi}.',
+      '4. Kadrlar xizmati xodimni mazkur buyruq bilan imzo qo‘ydirib tanishtirsin.',
+      'Asos: {Asos}.',
+    ),
+  },
+];
+
+const ru: NewTemplate[] = [
+  {
+    kind: 'hire',
+    name: 'О приёме на работу',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан и на основании заключённого сторонами трудового договора',
+      'ПРИКАЗЫВАЮ:',
+      '1. Принять на работу: {Ф.И.О.}. Первый рабочий день: {Начало}.',
+      '2. Должность: {Должность}. Отдел: {Отдел}.',
+      '3. Месячная заработная плата: {Месячная заработная плата}.',
+      '4. Испытательный срок: {Испытательный срок}.',
+      '5. Кадровой службе ознакомить работника под подпись с правилами внутреннего трудового распорядка, должностной инструкцией и требованиями охраны труда.',
+      '6. Бухгалтерии обеспечить начисление заработной платы на основании настоящего приказа.',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'dismiss',
+    name: 'О прекращении трудового договора',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан',
+      'ПРИКАЗЫВАЮ:',
+      '1. Прекратить трудовой договор с работником: {Ф.И.О.} (должность: {Должность}, отдел: {Отдел}). Последний рабочий день: {Начало}.',
+      '2. Причина прекращения трудового договора: {Причина прекращения}.',
+      '3. Бухгалтерии произвести полный расчёт с работником. Дни неиспользованного трудового отпуска: {Дни неиспользованного отпуска}.',
+      '4. Кадровой службе оформить записи о трудовой деятельности и выдать работнику причитающиеся документы.',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'transfer',
+    name: 'О переводе на другую работу',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан и по соглашению сторон',
+      'ПРИКАЗЫВАЮ:',
+      '1. Перевести на другую работу: {Ф.И.О.}. Дата перевода: {Начало}.',
+      '2. Прежняя должность и отдел: {Прежняя должность и отдел}.',
+      '3. Новая должность: {Новая должность}. Новый отдел: {Новый отдел}.',
+      '4. Месячная заработная плата: {Месячная заработная плата}.',
+      '5. Кадровой службе обеспечить внесение соответствующих изменений в трудовой договор.',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'О предоставлении ежегодного трудового отпуска',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан и согласно графику отпусков',
+      'ПРИКАЗЫВАЮ:',
+      '1. Предоставить ежегодный оплачиваемый трудовой отпуск работнику: {Ф.И.О.} (должность: {Должность}, отдел: {Отдел}).',
+      '2. Срок отпуска: с {Начало} по {Окончание}, количество дней: {Количество дней}.',
+      '3. Отпуск предоставляется за рабочий период: {Рабочий период}.',
+      '4. Бухгалтерии обеспечить начисление и своевременную выплату отпускных.',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'О предоставлении отпуска без сохранения заработной платы',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан и на основании письменного заявления работника',
+      'ПРИКАЗЫВАЮ:',
+      '1. Предоставить отпуск без сохранения заработной платы работнику: {Ф.И.О.} (должность: {Должность}, отдел: {Отдел}).',
+      '2. Срок отпуска: с {Начало} по {Окончание}, количество дней: {Количество дней}.',
+      '3. Причина отпуска: {Причина отпуска}.',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'О предоставлении отпуска по беременности и родам',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан',
+      'ПРИКАЗЫВАЮ:',
+      '1. Предоставить отпуск по беременности и родам работнице: {Ф.И.О.} (должность: {Должность}, отдел: {Отдел}).',
+      '2. Срок отпуска: с {Начало} по {Окончание}, количество дней: {Количество дней}.',
+      '3. Бухгалтерии обеспечить начисление и выплату пособия в установленном порядке.',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'О предоставлении отпуска по уходу за ребёнком',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан и на основании письменного заявления работника',
+      'ПРИКАЗЫВАЮ:',
+      '1. Предоставить отпуск по уходу за ребёнком работнику: {Ф.И.О.} (должность: {Должность}, отдел: {Отдел}).',
+      '2. Ф.И.О. и дата рождения ребёнка: {Сведения о ребёнке}.',
+      '3. Срок отпуска: с {Начало} по {Окончание}.',
+      '4. На период отпуска за работником сохраняется место работы (должность).',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'trip',
+    name: 'О направлении в служебную командировку',
+    body: text(
+      'В связи со служебной необходимостью и в соответствии с Трудовым кодексом Республики Узбекистан',
+      'ПРИКАЗЫВАЮ:',
+      '1. Направить в служебную командировку: {Ф.И.О.} (должность: {Должность}, отдел: {Отдел}).',
+      '2. Место назначения: {Место назначения}.',
+      '3. Срок командировки: с {Начало} по {Окончание}, количество дней: {Количество дней}.',
+      '4. Цель командировки: {Цель командировки}.',
+      '5. Бухгалтерии обеспечить оплату командировочных расходов в установленном порядке.',
+      '6. Работнику по возвращении представить отчёт о командировке в установленный срок.',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'reward',
+    name: 'О поощрении',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан и с учётом достигнутых результатов труда',
+      'ПРИКАЗЫВАЮ:',
+      '1. Поощрить работника: {Ф.И.О.} (должность: {Должность}, отдел: {Отдел}).',
+      '2. Причина поощрения: {Причина поощрения}.',
+      '3. Вид и размер поощрения: {Вид и размер поощрения}.',
+      '4. Бухгалтерии произвести выплаты, вытекающие из настоящего приказа.',
+      'Основание: {Основание}.',
+    ),
+  },
+  {
+    kind: 'reprimand',
+    name: 'О применении дисциплинарного взыскания',
+    body: text(
+      'В соответствии с Трудовым кодексом Республики Узбекистан',
+      'ПРИКАЗЫВАЮ:',
+      '1. Признать факт нарушения трудовой дисциплины работником: {Ф.И.О.} (должность: {Должность}, отдел: {Отдел}).',
+      '2. Содержание нарушения: {Содержание нарушения}. Дата нарушения: {Дата нарушения}.',
+      '3. Применить к работнику дисциплинарное взыскание: {Вид взыскания}.',
+      '4. Кадровой службе ознакомить работника с настоящим приказом под подпись.',
+      'Основание: {Основание}.',
+    ),
+  },
+];
+
+const en: NewTemplate[] = [
+  {
+    kind: 'hire',
+    name: 'On hiring',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan and the employment contract concluded by the parties,',
+      'I HEREBY ORDER:',
+      '1. To hire {Full name} with effect from {From}.',
+      '2. Position: {Position}. Department: {Department}.',
+      '3. Monthly salary: {Monthly salary}.',
+      '4. Probation period: {Probation period}.',
+      '5. The HR department shall acquaint the employee, against signature, with the internal labour regulations, the job description and the occupational safety requirements.',
+      '6. The accounting department shall ensure that the salary is calculated on the basis of this order.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'dismiss',
+    name: 'On termination of the employment contract',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan,',
+      'I HEREBY ORDER:',
+      '1. To terminate the employment contract with {Full name} (position: {Position}, department: {Department}). Last working day: {From}.',
+      '2. Reason for termination: {Reason for termination}.',
+      '3. The accounting department shall settle all payments due to the employee. Days of unused annual leave: {Days of unused leave}.',
+      '4. The HR department shall complete the employment records and hand over the documents due to the employee.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'transfer',
+    name: 'On transfer to another position',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan and by agreement of the parties,',
+      'I HEREBY ORDER:',
+      '1. To transfer {Full name} to another position with effect from {From}.',
+      '2. Previous position and department: {Previous position and department}.',
+      '3. New position: {New position}. New department: {New department}.',
+      '4. Monthly salary: {Monthly salary}.',
+      '5. The HR department shall ensure that the employment contract is amended accordingly.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'On granting annual leave',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan and the leave schedule,',
+      'I HEREBY ORDER:',
+      '1. To grant annual paid leave to {Full name} (position: {Position}, department: {Department}).',
+      '2. Period of leave: from {From} to {To}, number of days: {Number of days}.',
+      '3. The leave is granted for the working period: {Working period}.',
+      '4. The accounting department shall ensure that the leave pay is calculated and paid on time.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'On granting unpaid leave',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan and the written application of the employee,',
+      'I HEREBY ORDER:',
+      '1. To grant unpaid leave to {Full name} (position: {Position}, department: {Department}).',
+      '2. Period of leave: from {From} to {To}, number of days: {Number of days}.',
+      '3. Reason for the leave: {Reason for the leave}.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'On granting maternity leave',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan,',
+      'I HEREBY ORDER:',
+      '1. To grant maternity leave to {Full name} (position: {Position}, department: {Department}).',
+      '2. Period of leave: from {From} to {To}, number of days: {Number of days}.',
+      '3. The accounting department shall ensure that the benefit is calculated and paid in the established manner.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'leave',
+    name: 'On granting child-care leave',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan and the written application of the employee,',
+      'I HEREBY ORDER:',
+      '1. To grant child-care leave to {Full name} (position: {Position}, department: {Department}).',
+      '2. Full name and date of birth of the child: {Details of the child}.',
+      '3. Period of leave: from {From} to {To}.',
+      '4. The employee keeps the place of work (position) during the leave.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'trip',
+    name: 'On sending on a business trip',
+    body: text(
+      'Due to business needs and in accordance with the Labour Code of the Republic of Uzbekistan,',
+      'I HEREBY ORDER:',
+      '1. To send {Full name} (position: {Position}, department: {Department}) on a business trip.',
+      '2. Destination: {Destination}.',
+      '3. Period of the trip: from {From} to {To}, number of days: {Number of days}.',
+      '4. Purpose of the trip: {Purpose of the trip}.',
+      '5. The accounting department shall ensure that the travel expenses are paid in the established manner.',
+      '6. On return the employee shall submit a trip report within the established period.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'reward',
+    name: 'On rewarding an employee',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan and in view of the results achieved at work,',
+      'I HEREBY ORDER:',
+      '1. To reward {Full name} (position: {Position}, department: {Department}).',
+      '2. Reason for the reward: {Reason for the reward}.',
+      '3. Type and amount of the reward: {Type and amount of the reward}.',
+      '4. The accounting department shall make the payments that follow from this order.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+  {
+    kind: 'reprimand',
+    name: 'On disciplinary action',
+    body: text(
+      'In accordance with the Labour Code of the Republic of Uzbekistan,',
+      'I HEREBY ORDER:',
+      '1. To record a breach of labour discipline by {Full name} (position: {Position}, department: {Department}).',
+      '2. Description of the breach: {Description of the breach}. Date of the breach: {Date of the breach}.',
+      '3. To apply the following disciplinary action to the employee: {Type of disciplinary action}.',
+      '4. The HR department shall acquaint the employee with this order against signature.',
+      'Grounds: {Grounds}.',
+    ),
+  },
+];
+
+const SAMPLES: Record<Lang, NewTemplate[]> = { uz, ru, en };
+export const samplesFor = (lang: Lang) => SAMPLES[lang];
+/** The samples of this language the organisation has no template named like. */
+export function missingSamples(lang: Lang, have: ReadonlyArray<{ name: string }>): NewTemplate[] {
+  const names = new Set(have.map((x) => x.name.trim().toLowerCase()));
+  return SAMPLES[lang].filter((s) => !names.has(s.name.toLowerCase()));
+}
