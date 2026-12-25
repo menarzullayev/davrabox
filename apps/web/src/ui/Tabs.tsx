@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 export interface TabItem {
   id: string;
   label: ReactNode;
+  /** How many the tab holds, shown after its name. */
+  count?: number;
   panel: ReactNode;
   disabled?: boolean;
 }
@@ -74,6 +76,8 @@ export function Tabs({ tabs, value, defaultValue, onChange, label }: TabsProps) 
             onClick={() => select(t.id, false)}
           >
             {t.label}
+            {t.count === undefined ? null : ' '}
+            {t.count === undefined ? null : <span className="dx-seg__n">{t.count}</span>}
           </button>
         ))}
       </div>

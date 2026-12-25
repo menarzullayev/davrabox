@@ -75,7 +75,7 @@ describe('meeting tabs', () => {
   const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent);
   it('has Ongoing / Upcoming / Ended with counts and opens the first one that has meetings', () => {
     render(<HomeScreen {...props({ section: 'meetings', meetings: labMeetings('many') })} />);
-    expect(tabNames()).toEqual(['Ongoing4', 'Upcoming6', 'Ended4']);
+    expect(tabNames()).toEqual(['Ongoing 4', 'Upcoming 6', 'Ended 4']);
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Ongoing/);
   });
   it('opens Upcoming when nothing is ongoing and Ended when only past meetings exist', () => {
@@ -99,9 +99,9 @@ describe('meeting tabs', () => {
     fireEvent.keyDown(screen.getByRole('tab', { selected: true }), { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/^Upcoming/);
     rerender(<HomeScreen {...props({ section: 'meetings', lang: 'uz', meetings: labMeetings('many') })} />);
-    expect(tabNames()).toEqual(['Davom etayotgan4', 'Kutilayotgan6', 'Tugagan4']);
+    expect(tabNames()).toEqual(['Davom etayotgan 4', 'Kutilayotgan 6', 'Tugagan 4']);
     rerender(<HomeScreen {...props({ section: 'meetings', lang: 'ru', meetings: labMeetings('many') })} />);
-    expect(tabNames()).toEqual(['Идущие4', 'Предстоящие6', 'Завершённые4']);
+    expect(tabNames()).toEqual(['Идущие 4', 'Предстоящие 6', 'Завершённые 4']);
   });
 });
 

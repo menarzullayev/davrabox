@@ -74,7 +74,6 @@
   :root[data-style='liquid-glass'] .hm-greeting { font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem); line-height: 1.12; }
   /* Meeting tabs: three equal segments that fit the narrow capsule. */
   :root[data-style='liquid-glass'] .hm-tabs .dx-tab { min-width: 0; padding-inline: var(--space-1); font-size: var(--text-xs); white-space: normal; flex-wrap: wrap; justify-content: center; text-align: center; line-height: 1.2; }
-  :root[data-style='liquid-glass'] .hm-tabs .hm-tab__count { padding: 0 var(--space-1); }
   :root[data-style='liquid-glass'] .dx-toasts { bottom: calc(env(safe-area-inset-bottom, 0rem) + 5.5rem); }
 }
 

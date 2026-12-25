@@ -174,19 +174,17 @@
   .hm-all:hover { text-decoration: underline; }
   .hm-all:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; border-radius: var(--radius-sm); }
   @media (pointer: coarse) { .hm-all { min-height: var(--target-coarse); } }
-  .hm-tabs .dx-tabpanel { padding-top: var(--space-5); }
+  .hm-tabs .dx-tabpanel:has(> .hm-days) { padding-top: var(--space-4); }
   /* Phones: three equal tabs that fit the width (the last count was cut at the edge). */
   @media (max-width: 479px) {
-    .hm-tabs .dx-tablist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+    .hm-tabs .dx-tablist { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
     /* Long labels ("Davom etayotgan") wrap inside their third instead of running into the next tab. */
     /* The count always sits under its label: wrapping only where the label was long gave tabs of different shapes ("Идущие 4" on one line, "Предстоящие / 6" on two). */
     .hm-tabs .dx-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; row-gap: calc(var(--space-1) / 2); padding-inline: var(--space-1); font-size: var(--text-sm); line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }
-    .hm-tabs .hm-tab__count { margin-inline-start: 0; }
   }
   /* Edit meeting: the passcode field with a "make a new one" button under it. */
   .hm-edit__pass { display: grid; gap: var(--space-1); justify-items: start; }
   .hm-edit__pass > :first-child { justify-self: stretch; }
-  .hm-tab__count { margin-inline-start: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text-muted); font-size: var(--text-xs); }
   .hm-tab-empty { margin: 0; padding: var(--space-6) 0; color: var(--text-muted); font-size: var(--text-base); line-height: var(--leading-base); text-align: center; }
   .hm-days { display: grid; gap: var(--space-5); }
   .hm-group__title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-bold); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -451,8 +449,6 @@
     .hm-fold[open] .hm-fold__chev { transform: rotate(180deg); }
     .hm-fold__body { margin-top: var(--space-3); }
     .hm-fold__body .hm-card__title { position: absolute; inline-size: var(--border-w); block-size: var(--border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    /* A new account has no ended meetings: the card only said "will appear here" (185px). It shows up with its first entry. */
-    .hm-ra:has([data-testid='ra-empty']) { display: none; }
   }
   .hm-verify { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
   @media (prefers-reduced-motion: reduce) { .hm-gs__bar > span { transition: none; } }

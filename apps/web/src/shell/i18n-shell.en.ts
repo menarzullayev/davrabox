@@ -84,7 +84,6 @@ export const shellEn: Record<ShellKey, string> = {
   raFiles: 'Files: {n}',
   raRecordings: 'Recordings: {n}',
   raPersonal: 'Personal room',
-  raHost: 'You hosted',
   raLoadFailed: 'Could not load the activity.',
   raMinutes: '{n} min',
   raHours: '{h} h {m} min',

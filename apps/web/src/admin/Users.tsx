@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHead } from '../pages/PageHead';
 import { t } from '../i18n';
 import { EmptyState, LoadingState, Alert, Avatar, Badge, Button, Checkbox, IconButton, IconDownload, IconKey, IconLock, IconMore, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
 import type { AdminUser, Department, Role, UserListFilters } from './client';
@@ -294,9 +295,10 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
 
   return (
     <section aria-labelledby="sec-users">
-      <div className="sec-head">
-        <h2 id="sec-users" className="sec-title">{t(lang, 'admUsers')}</h2>
-        <AddPerson
+      <PageHead
+        title={t(lang, 'admUsers')}
+        titleId="sec-users"
+        actions={<AddPerson
           depts={depts}
           startInvite={startInvite}
           onCreated={(u) => {
@@ -307,8 +309,8 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
             setInvitesVersion((v) => v + 1);
             if (said) setNotice(said);
           }}
-        />
-      </div>
+        />}
+      />
       <div className="users-bar" data-testid="user-filters">
         <div role="search" className="users-bar__search">
           <input

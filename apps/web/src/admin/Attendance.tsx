@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHead } from '../pages/PageHead';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, EmptyState, LoadingState, Button, IconButton, IconPlus, IconX, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField, IconImage, IconLock, IconTrash } from '../ui';
@@ -42,7 +43,7 @@ export function Attendance({ tab: named, onTab }: { tab?: string; onTab?: (tab: 
   const setTab = (x: Tab) => (onTab ? onTab(x) : setLocal(x));
   return (
     <section aria-labelledby="sec-att" data-testid="admin-attendance">
-      <h2 id="sec-att" className="sec-title">{t(lang, 'hrTabSettings')}</h2>
+      <PageHead title={t(lang, 'hrTabSettings')} titleId="sec-att" />
       <Tabs label={t(lang, 'hrTabSettings')} value={tab} onChange={(id) => setTab(id as Tab)} tabs={TABS.map((id) => ({ id, label: t(lang, TAB_LABEL[id]), panel: tab === id ? panelOf(id) : null }))} />
     </section>
   );

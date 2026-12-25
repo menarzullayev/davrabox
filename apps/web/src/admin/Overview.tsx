@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { PageHead } from '../pages/PageHead';
 import { DepartmentTable, Panel } from '../attendance/Board';
 import type { TodayView } from '../attendance/hrApi';
 import { NumberTiles, rowsOf, ShareLine, TodayPeople, type Filter } from '../attendance/TodayPeople';
@@ -138,10 +139,11 @@ export function Overview() {
 
   return (
     <section className="sa" aria-labelledby="sec-overview">
-      <header className="sa__head">
-        <div>
-          <h1 id="sec-overview" className="sa__title">{t(lang, 'shAdmin')}</h1>
-          <p className="ov-org">
+      <PageHead
+        title={t(lang, 'shAdmin')}
+        titleId="sec-overview"
+        lead={
+          <span className="ov-org">
             {data ? (
               <>
                 <span data-testid="ov-org">{data.org.name}</span>
@@ -149,9 +151,9 @@ export function Overview() {
               </>
             ) : null}
             {today ? <span className="muted">{dateText(lang, new Date(`${today.date}T00:00:00Z`), { timeZone: 'UTC' })}</span> : null}
-          </p>
-        </div>
-        <ActionBar context="header">
+          </span>
+        }
+        actions={<ActionBar context="header">
           <Button variant="secondary" icon={<IconRefresh size={18} />} loading={busy} onClick={() => void load()}>{t(lang, 'hrRefresh')}</Button>
           <AddPerson
             depts={depts}
@@ -161,8 +163,8 @@ export function Overview() {
               changed(said);
             }}
           />
-        </ActionBar>
-      </header>
+        </ActionBar>}
+      />
       <Status text={msg} />
       {renaming && data && (
         <OrgRenameDialog
@@ -209,7 +211,7 @@ export function Overview() {
                   tools={picked ? <Button size="sm" onClick={() => setDep(undefined)}>{t(lang, 'tsAllDepartments')}</Button> : undefined}
                 />
               ) },
-              { id: 'invites', label: waiting ? `${t(lang, 'admPendingTitle')} (${waiting})` : t(lang, 'admPendingTitle'), panel: tab !== 'invites' ? null : waiting ? <PendingInvitations refreshKey={invited} /> : <EmptyState compact title={t(lang, 'admNoItems')} /> },
+              { id: 'invites', label: t(lang, 'admPendingTitle'), count: waiting || undefined, panel: tab !== 'invites' ? null : waiting ? <PendingInvitations refreshKey={invited} /> : <EmptyState compact title={t(lang, 'admNoItems')} /> },
               { id: 'org', label: t(lang, 'shGroupOrg'), panel: tab !== 'org' ? null : (
                 <dl className="stats">
                   <div className="stat"><dt>{t(lang, 'admUserCount')}</dt><dd>{data.users}</dd></div>

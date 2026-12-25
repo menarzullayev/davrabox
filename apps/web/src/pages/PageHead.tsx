@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
-import { Button, IconChevronLeft, type IconComponent } from '../ui';
+import { Button, IconChevronLeft } from '../ui';
 import { onLinkClick } from '../shell/nav';
 
 export interface PageHeadTab {
   id: string;
   label: string;
   href: string;
-  icon?: IconComponent;
   testId?: string;
 }
 
@@ -24,9 +23,9 @@ export interface PageHeadProps {
 }
 
 /**
- * The one head of every page inside the app (Meetings, Library, Settings, an open whiteboard): title, optional lead,
- * actions, a way back and link tabs, always in the same places. The home greeting, landing, sign-in and legal pages keep
- * their own heads.
+ * The one head of every page inside the app (meetings, library, settings, attendance, administration, the platform): title,
+ * optional lead, actions, a way back and link tabs, always in the same places and sizes (owner request 2026-12-25). The home
+ * greeting, landing, sign-in and legal pages keep their own heads.
  */
 export function PageHead({ title, titleId, lead, actions, back, tabs }: PageHeadProps) {
   return (
@@ -43,16 +42,15 @@ export function PageHead({ title, titleId, lead, actions, back, tabs }: PageHead
           <h1 className="pg-title" id={titleId}>
             {title}
           </h1>
-          {lead ? <p className="pg-lead">{lead}</p> : null}
+          {lead ? <div className="pg-lead">{lead}</div> : null}
         </div>
         {actions ? <div className="lb-head__action">{actions}</div> : null}
       </div>
       {tabs ? (
-        <nav className="lb-tabs" aria-label={tabs.label}>
-          {tabs.items.map(({ id, label, href, icon: Icon, testId }) => (
-            <a key={id} className="lb-tab" href={href} aria-current={tabs.current === id ? 'page' : undefined} data-testid={testId} onClick={(e) => onLinkClick(e, href)}>
-              {Icon ? <Icon size={18} /> : null}
-              <span>{label}</span>
+        <nav className="dx-tablist lb-tabs" aria-label={tabs.label}>
+          {tabs.items.map(({ id, label, href, testId }) => (
+            <a key={id} className="dx-tab" href={href} aria-current={tabs.current === id ? 'page' : undefined} data-testid={testId} onClick={(e) => onLinkClick(e, href)}>
+              {label}
             </a>
           ))}
         </nav>

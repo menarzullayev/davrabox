@@ -84,7 +84,6 @@ export const shellRu: Record<ShellKey, string> = {
   raFiles: 'Файлов: {n}',
   raRecordings: 'Записей: {n}',
   raPersonal: 'Личная комната',
-  raHost: 'Вы организатор',
   raLoadFailed: 'Не удалось загрузить активность.',
   raMinutes: '{n} мин',
   raHours: '{h} ч {m} мин',

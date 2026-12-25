@@ -52,7 +52,6 @@
   /* The stacks bring the gaps: headings add none of their own. */
   .hr-page :is(h3, h4):not(.dx-sr-only) { margin: 0; }
   .hr-page > .dx-alert { margin-bottom: var(--space-4); }
-  .hr-page__title { margin-bottom: var(--space-4); }
   .sh .hr-page .adm--embedded.hr-admin { width: auto; margin: 0; padding: 0; }
   .hr-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-3); margin: 0; }
   .hr-stats > div { padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }

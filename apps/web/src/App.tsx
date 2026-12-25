@@ -552,6 +552,7 @@ function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner
           theme={theme}
           onTheme={changeTheme}
           relay={{ value: relayMode, onChange: changeRelay }}
+          assistant
           current="admin"
           isAdmin={isAdmin}
           access={hrAccess}
@@ -586,6 +587,7 @@ function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner
           theme={theme}
           onTheme={changeTheme}
           relay={{ value: relayMode, onChange: changeRelay }}
+          assistant
           current="platform"
           isAdmin={isAdmin}
           access={hrAccess}

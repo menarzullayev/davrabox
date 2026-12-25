@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type PlatformOrgRequest } from '../api';
 import { Panel } from '../attendance/Board';
 import { t, type Lang } from '../i18n';
-import { Alert, Button, EmptyState, IconUsers, LoadingState, useToast } from '../ui';
+import { Alert, Button, EmptyState, IconMail, LoadingState, useToast } from '../ui';
 import { dateText } from '../ui/dates';
 
 export const REQUESTS_KEY = ['platform', 'org-requests'];
@@ -39,7 +39,7 @@ export function Requests({ lang, getToken }: { lang: Lang; getToken: () => Promi
     </tr>
   );
   return (
-    <Panel title={t(lang, 'saTabRequests')} count={list.data?.items.length} icon={<IconUsers size={20} />}>
+    <Panel title={t(lang, 'saTabRequests')} count={list.data?.items.length} icon={<IconMail size={20} />}>
       {list.isPending ? (
         <LoadingState label={t(lang, 'saLoading')} />
       ) : list.isError ? (
@@ -47,7 +47,7 @@ export function Requests({ lang, getToken }: { lang: Lang; getToken: () => Promi
           <Button onClick={() => void list.refetch()}>{t(lang, 'saRetry')}</Button>
         </Alert>
       ) : list.data.items.length === 0 ? (
-        <EmptyState compact title={t(lang, 'saNoRequests')} />
+        <EmptyState compact title={t(lang, 'saNoRequests')} description={t(lang, 'saNoRequestsHint')} />
       ) : (
         <div className="hr-scroll">
           <table className="data board-table" data-testid="sa-requests">
