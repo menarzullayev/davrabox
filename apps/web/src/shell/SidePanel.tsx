@@ -121,7 +121,10 @@ function More({ label, open, children }: { label: string; open: boolean; childre
 /** The side panel of the admin panel: administration only, with the way back to the meetings on top. */
 export function AdminNav({ lang, platform, here, pending }: { lang: Lang; platform: boolean; here: string; pending?: number }) {
   // The panel scrolls on its own: the lit row of a page opened by a link or a reload can be below its edge.
-  useEffect(() => document.querySelector('.sh-panel [aria-current]')?.scrollIntoView?.({ block: 'nearest' }), [here]);
+  // The braces matter: newer browsers return a promise here, and React would take it for the effect's cleanup and fail on the next page.
+  useEffect(() => {
+    document.querySelector('.sh-panel [aria-current]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [here]);
   return (
     <>
       <div className="sh-area">

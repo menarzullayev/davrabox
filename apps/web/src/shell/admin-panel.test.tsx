@@ -57,13 +57,15 @@ describe('the admin panel is a place of its own', () => {
   });
 
   it('names the open page from the address, also when no page is there to report it', () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+    const scroll = vi.fn(() => Promise.resolve()); // what newer browsers return: it must not reach React as the effect's cleanup
+    Element.prototype.scrollIntoView = scroll as unknown as typeof Element.prototype.scrollIntoView;
     panel('/hr/orders', 'attendance', { owner: true });
     expect(screen.getByTestId('hr-nav-orders').getAttribute('aria-current')).toBe('page');
     expect(within(screen.getByTestId('admin-picker')).getByRole('combobox').textContent).toBe('Orders');
     expect(document.title).toBe('Orders - SamMeet');
     expect(scroll).toHaveBeenCalled(); // the lit row may be below the edge of the panel
+    fireEvent.click(screen.getByTestId('hr-nav-people'));
+    expect(screen.getByTestId('hr-nav-people').getAttribute('aria-current')).toBe('page');
     cleanup();
     panel('/admin/audit', 'admin', { isAdmin: true });
     expect(document.title).toBe('Audit log - SamMeet');
