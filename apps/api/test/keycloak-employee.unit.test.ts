@@ -33,7 +33,7 @@ describe('KeycloakAdmin.createEmployee', () => {
     expect('email' in post.body).toBe(false);
   });
 
-  it('asks for a new password at first sign-in when the admin ticked it, and for 2FA of an admin', async () => {
+  it('asks for a new password at first sign-in when the admin ticked it; 2FA only when the organization requires it, admins included', async () => {
     const calls = fakeFetch((c) => {
       if (c.method === 'POST' && c.url === '/users') return new Response(null, { status: 201, headers: { location: `http://kc.test/users/${SUB}` } });
       if (c.url.startsWith('/roles/')) return Response.json({ id: c.url, name: c.url.split('/').pop() });
@@ -41,7 +41,9 @@ describe('KeycloakAdmin.createEmployee', () => {
     });
     await kc().createEmployee({ ...base, email: 'ali@t.local', role: 'org_admin', mustChangePassword: true });
     const post = calls.find((c) => c.method === 'POST' && c.url === '/users')!;
-    expect(post.body).toMatchObject({ email: 'ali@t.local', requiredActions: ['UPDATE_PASSWORD', 'CONFIGURE_TOTP'], credentials: [{ temporary: true }] });
+    expect(post.body).toMatchObject({ email: 'ali@t.local', requiredActions: ['UPDATE_PASSWORD'], credentials: [{ temporary: true }] });
+    await kc().createEmployee({ ...base, role: 'org_admin', requireTotp: true });
+    expect(calls.filter((c) => c.method === 'POST' && c.url === '/users')[1]!.body).toMatchObject({ requiredActions: ['CONFIGURE_TOTP'] });
   });
 
   it.each([

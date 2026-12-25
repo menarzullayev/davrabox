@@ -54,7 +54,7 @@ describe.skipIf(!enabled)('Keycloak admin (real identity provider)', () => {
     await owner.end();
   });
 
-  it('creates an admin user with org attribute, both realm roles, UPDATE_PASSWORD + CONFIGURE_TOTP and a temporary password', async () => {
+  it('creates an admin user with org attribute, both realm roles, only UPDATE_PASSWORD (2FA is optional) and a temporary password', async () => {
     const email = `kc-a-${sfx}@t.local`;
     const out = await svc.createUser(actor, { email, firstName: 'Kc', lastName: 'Admin', role: 'org_admin' });
     const row = (await owner.query('SELECT external_sub, org_id, role FROM users WHERE id = $1', [out.user.id])).rows[0];
@@ -64,7 +64,7 @@ describe.skipIf(!enabled)('Keycloak admin (real identity provider)', () => {
     const u = (await kcGet(`/users/${row.external_sub}`)).body;
     expect(u).toMatchObject({ email, firstName: 'Kc', lastName: 'Admin', enabled: true });
     expect(u.attributes.org_slug).toEqual([slug]);
-    expect([...u.requiredActions].sort()).toEqual(['CONFIGURE_TOTP', 'UPDATE_PASSWORD']);
+    expect(u.requiredActions).toEqual(['UPDATE_PASSWORD']);
     expect(await roleNames(row.external_sub)).toEqual(expect.arrayContaining(['member', 'org_admin']));
     const creds = (await kcGet(`/users/${row.external_sub}/credentials`)).body as Array<{ type: string }>;
     expect(creds.map((c) => c.type)).toEqual(['password']);
