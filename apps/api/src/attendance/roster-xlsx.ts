@@ -47,7 +47,9 @@ export async function buildRosterXlsx(dates: string[], rows: Array<{ id: string;
   // Wide enough for the longest name and shift, so a filled neighbour cuts neither.
   const fit = (texts: string[], min: number, max: number) => Math.min(max, texts.reduce((n, x) => Math.max(n, x.length + 2), min));
   ws.getColumn(2).width = fit(rows.map((r) => r.name), 24, 60);
-  for (let i = 0; i < dates.length; i++) ws.getColumn(3 + i).width = fit(rows.map((r) => r.cells[i] ?? ''), 12, 40);
+  dates.forEach((_, i) => {
+    ws.getColumn(3 + i).width = fit(rows.map((r) => r.cells[i] ?? ''), 12, 40);
+  });
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 

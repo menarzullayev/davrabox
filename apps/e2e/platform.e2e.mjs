@@ -150,7 +150,8 @@ try {
   await owner.getByTestId('org-bar-back').click();
   await owner.waitForURL(/\/platform/, { timeout: 20000 });
   await owner.getByTestId('sa-totals').waitFor({ timeout: 20000 });
-  check("the organisations table has the organisation's attendance today", /\d+%/.test(await text(row)), await text(row));
+  // Four counts, then the share: a dash when nobody is due today (a day off).
+  check("the organisations table has the organisation's attendance today", /( \d+){4} (\d+%|–)( |$)/.test(await text(row)), await text(row));
   const [mine] = await Promise.all([admin.waitForRequest((r) => r.url().includes('/api/v1/admin/users'), { timeout: 20000 }), admin.goto(BASE + '/hr/people')]);
   const cross = await admin.request.get(`${BASE}/api/v1/admin/users`, { headers: { Authorization: mine.headers()['authorization'], 'X-Manage-Org': 'demo' } });
   const crossOrg = await admin.request.get(`${BASE}/api/v1/admin/users`, { headers: { Authorization: mine.headers()['authorization'], 'X-Org': 'demo' } });
