@@ -30,7 +30,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Security log: a record of important actions (who created a meeting, uploaded or downloaded a file, changed a setting). It exists for security and accountability and is visible to your organisation\'s administrators.',
           'Organisation request: if you ask us to contact your organisation, we keep its name, your name, the phone number or Telegram name you gave and the number of employees. Purpose: to contact you.',
           'Sign-up protection: when a personal account is opened, we keep a keyed hash of the email address and of the network address and the email domain, to limit abuse.',
-          'We do not use advertising or analytics cookies and we load no third-party scripts. The browser stores your language and theme choice, and your sign-in session for the open tab.',
+          'We do not use advertising or analytics cookies and we load no third-party scripts. The browser stores your language and theme choice, how your menu looked last, and your sign-in session for the open tab.',
         ],
       },
       {
@@ -158,7 +158,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Журнал безопасности: запись важных действий (кто создал встречу, загрузил или скачал файл, изменил настройку). Нужен для безопасности и подотчётности, виден администраторам вашей организации.',
           'Заявка от организации: если вы просите связаться с вашей организацией, мы храним её название, ваше имя, указанный телефон или имя в Telegram и число сотрудников. Цель: связаться с вами.',
           'Защита регистрации: при открытии личного аккаунта мы храним ключевую свёртку email и сетевого адреса, а также домен почты, чтобы ограничить злоупотребления.',
-          'Мы не используем рекламные и аналитические cookie и не подключаем сторонние скрипты. Браузер хранит выбранный язык и тему, а также сеанс входа в открытой вкладке.',
+          'Мы не используем рекламные и аналитические cookie и не подключаем сторонние скрипты. Браузер хранит выбранный язык и тему, последний вид вашего меню, а также сеанс входа в открытой вкладке.',
         ],
       },
       {
@@ -286,7 +286,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Xavfsizlik jurnali: muhim amallar yozuvi (kim uchrashuv yaratdi, fayl yukladi yoki yuklab oldi, sozlamani o‘zgartirdi). U xavfsizlik va hisobdorlik uchun mavjud va tashkilotingiz administratorlariga ko‘rinadi.',
           'Tashkilot arizasi: tashkilotingiz bilan bog‘lanishimizni so‘rasangiz, uning nomi, ismingiz, ko‘rsatgan telefon raqamingiz yoki Telegram nomingiz va xodimlar sonini saqlaymiz. Maqsad: siz bilan bog‘lanish.',
           'Ro‘yxatdan o‘tishni himoya qilish: shaxsiy hisob ochilganda suiiste’molni cheklash uchun email va tarmoq manzilining kalitli xeshi hamda pochta domenini saqlaymiz.',
-          'Biz reklama va analitika cookie fayllaridan foydalanmaymiz va uchinchi tomon skriptlarini yuklamaymiz. Brauzer til va mavzu tanlovingizni hamda ochiq varaqdagi kirish seansini saqlaydi.',
+          'Biz reklama va analitika cookie fayllaridan foydalanmaymiz va uchinchi tomon skriptlarini yuklamaymiz. Brauzer til va mavzu tanlovingizni, menyuning oxirgi ko‘rinishini hamda ochiq varaqdagi kirish seansini saqlaydi.',
         ],
       },
       {
