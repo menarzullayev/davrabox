@@ -1,0 +1,5 @@
+# Found a security problem in SamMeet? Please write to us before telling others.
+Contact: mailto:sammeeet.uz@gmail.com
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: uz, ru, en
+Canonical: https://sammeet.uz/.well-known/security.txt
