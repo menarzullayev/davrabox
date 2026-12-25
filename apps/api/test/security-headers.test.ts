@@ -9,6 +9,7 @@ import { applyApiHardening } from '../src/security-headers.js';
 class C {
   @Get('ok') ok() { return { ok: true }; }
   @Post('echo') echo(@Body() b: unknown) { return { got: b }; }
+  @Post('v1/meetings/:code/history') history(@Body() b: { payload: string }) { return { length: b.payload.length }; }
   @Get('missing') missing() { throw new NotFoundException(); }
 }
 @Module({ controllers: [C] })
@@ -64,6 +65,29 @@ describe('request bodies are never decompressed (Brotli decoder is not reachable
     const { app, base } = await start(false);
     const r = await post(base, 'br', brotliCompressSync(Buffer.from('{"a":1}')));
     expect(r.status).toBe(201);
+    await app.close();
+  });
+});
+
+// The JSON body cap is explicit and fits the largest body the API accepts: a call-history snapshot of 131 072 characters
+// (whiteboard JSON, quotes escaped inside the payload string). With body-parser's implicit 100 KB it was refused with 413.
+describe('JSON request body size limit', () => {
+  const send = (base: string, body: string, path = '/v1/meetings/abc/history') => fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  const snapshot = (chars: number) => JSON.stringify({ kind: 'board', payload: '{"s":"'.concat('"'.repeat(chars - 8), '"}').slice(0, chars) });
+
+  it('accepts the largest history snapshot the schema allows and refuses bodies above the cap with 413', async () => {
+    const app = await NestFactory.create(M, { logger: false });
+    applyApiHardening(app);
+    await app.listen(0, '127.0.0.1');
+    const base = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+    const big = snapshot(131_072);
+    expect(Buffer.byteLength(big)).toBeGreaterThan(200 * 1024); // well past the old implicit 100 KB
+    const saved = await send(base, big);
+    expect(saved.status).toBe(201);
+    expect(await saved.json()).toEqual({ length: 131_072 }); // read as JSON, whole
+    expect((await send(base, big, '/echo')).status).toBe(413); // every other route keeps the small limit
+    expect((await send(base, big, '/echo?x=/v1/a/history')).status).toBe(413);
+    expect((await send(base, JSON.stringify({ x: 'a'.repeat(600 * 1024) }))).status).toBe(413);
     await app.close();
   });
 });
