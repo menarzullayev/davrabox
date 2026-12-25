@@ -65,18 +65,15 @@ describe('legal texts', () => {
       }
     }
   });
-  it('the privacy notice is honest about where the servers run, the assistant and the retention periods, in every language', () => {
+  it('the privacy notice is honest about the assistant and the retention periods, and does not say where the servers or backups are, in every language', () => {
     for (const l of LANGS) {
       const text = JSON.stringify(PRIVACY_TEXT[l]);
-      // production runs on Oracle Cloud in Frankfurt with its own media server (moved from LiveKit Cloud on 2026-11-26)
-      expect(text, l).toContain('Oracle Cloud Infrastructure');
-      expect(text, l).toMatch(/Frankfurt|Франкфурт/);
+      // owner decision 2026-12-25: no server location or hosting provider in public texts
+      expect(text, l).not.toMatch(/Oracle|Frankfurt|Франкфурт|Germaniya|Германи|Germany|Hosting:|Хостинг:|Xosting:|serverimizda|нашем сервере|our server|same server|том же сервере|shu server|o‘sha server/);
       expect(text, l).toContain('Anthropic');
       expect(PRIVACY_TEXT[l].sections.some((s) => s.id === 'assistant'), l).toBe(true);
       for (const n of ['90', '365', '30']) expect(text, `${l} ${n}`).toContain(n);
     }
-    // the statement must not claim there is no third party
-    expect(JSON.stringify(PRIVACY_TEXT.en)).toMatch(/outside Uzbekistan/);
   });
   it('shows the real contact address, without the old "to be confirmed" note', () => {
     expect(PRIVACY_CONTACT).toBe('sammeeet.uz@gmail.com');

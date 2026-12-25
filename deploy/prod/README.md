@@ -113,7 +113,7 @@ Without run ids the newest successful `android.yml` / `desktop.yml` runs on main
 before the new `manifest.json` goes live; older packages are then removed.
 
 When the uplink of the machine running the script is slow, add `--server-fetch`: the server downloads the packages
-itself from the same CI artifacts (about a minute for both on the Oracle host, against hours over a slow home uplink):
+itself from the same CI artifacts (about a minute for both on the server, against hours over a slow home uplink):
 
 ```sh
 node scripts/publish-downloads.mjs --upload <user>@<host>:<repo dir>/deploy/prod/downloads --ssh-key <key file> --server-fetch

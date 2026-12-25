@@ -68,7 +68,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Identity-provider sign-in events: 90 days.',
           'Security log: kept. When a person is erased, the log keeps the actions but they no longer point to a name or an email address.',
           'Employee attendance: see “Employee attendance” above.',
-          'Backups: a copy of the databases and stored files is made every day and kept for 14 days on our server, so data that was deleted can remain in a backup for up to 14 days.',
+          'Backups: a copy of the databases and stored files is made every day and kept for 14 days, so data that was deleted can remain in a backup for up to 14 days.',
         ],
       },
       {
@@ -107,20 +107,18 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'subprocessors',
         heading: 'Who else processes data',
         paragraphs: [
-          'Hosting: the SamMeet servers, including the media server that carries audio, video and screen sharing, run on rented virtual machines at Oracle Cloud Infrastructure in a data centre in Frankfurt, Germany, that is outside Uzbekistan. Oracle provides the machines; SamMeet runs and controls the software and the data on them.',
           'Anthropic (only for the help assistant, and only when it is switched on): a question the FAQ could not answer, after phone numbers, email addresses and card-like numbers are masked, together with the last few turns of that conversation, is sent to Anthropic\'s Claude API to write an answer. Anthropic processes it under its commercial terms. No account, meeting or organisation data is sent.',
           'Google or Microsoft: if you sign in with their account, they learn that you sign in to SamMeet and send us your name and email address; if you connect your calendar, they receive the calendar event SamMeet creates.',
           'Cloudflare: every visit to the site and every request of the app passes through its network, which protects the site from attacks. It sees your network address and the requests, and decrypts them on the way. Meeting audio, video and screen sharing do not pass through it. It also tells us the city and country of a sign-in.',
           'Brevo: sends the emails SamMeet writes to you (address confirmation, a new password, notifications). It receives your email address, your name and the text of the email.',
           'OpenStreetMap: only for administrators who set an office zone. The map and the address search are loaded from its servers, which see the administrator\'s network address and the address searched for. Employees\' locations are not sent there.',
-          'Our sign-in service (Keycloak), the face check service for attendance, the file scanner and the object storage run on SamMeet\'s own servers, not at a third party.',
         ],
       },
       {
         id: 'security',
         heading: 'How we protect it',
         paragraphs: [
-          'Connections use TLS. Files, recordings and attendance face photos are encrypted before they are stored, with a key per object. An organisation can bring its own encryption key (HashiCorp Vault). New meetings are end-to-end encrypted automatically: the participants\' browsers exchange the keys through the server in sealed form. A server that deliberately substituted keys can be noticed by comparing the security code shown in the meeting. Each organisation\'s data is separated in the database. Daily backups are kept on the same server, so they protect against mistakes but not against losing that server.',
+          'Connections use TLS. Files, recordings and attendance face photos are encrypted before they are stored, with a key per object. An organisation can bring its own encryption key (HashiCorp Vault). New meetings are end-to-end encrypted automatically: the participants\' browsers exchange the keys through the server in sealed form. A server that deliberately substituted keys can be noticed by comparing the security code shown in the meeting. Each organisation\'s data is separated in the database.',
         ],
       },
       {
@@ -196,7 +194,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'События входа в службе идентификации: 90 дней.',
           'Журнал безопасности: сохраняется. Когда человека удаляют, журнал сохраняет действия, но они больше не указывают на имя или email.',
           'Учёт посещаемости: см. раздел «Учёт посещаемости сотрудников» выше.',
-          'Резервные копии: копия баз данных и сохранённых файлов делается каждый день и хранится 14 дней на нашем сервере, поэтому удалённые данные могут оставаться в резервной копии до 14 дней.',
+          'Резервные копии: копия баз данных и сохранённых файлов делается каждый день и хранится 14 дней, поэтому удалённые данные могут оставаться в резервной копии до 14 дней.',
         ],
       },
       {
@@ -235,20 +233,18 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'subprocessors',
         heading: 'Кто ещё обрабатывает данные',
         paragraphs: [
-          'Хостинг: серверы SamMeet, включая медиасервер, через который идут звук, видео и демонстрация экрана, работают на арендованных виртуальных машинах Oracle Cloud Infrastructure в дата-центре во Франкфурте, Германия, то есть за пределами Узбекистана. Oracle предоставляет машины; программы и данные на них запускает и контролирует SamMeet.',
           'Anthropic (только для чат-помощника и только когда он включён): вопрос, на который не нашлось ответа в FAQ, после скрытия номеров телефонов, адресов email и номеров карт вместе с несколькими последними репликами этого разговора отправляется в Claude API компании Anthropic, чтобы составить ответ. Anthropic обрабатывает его по своим коммерческим условиям. Данные аккаунтов, встреч и организаций не передаются.',
           'Google или Microsoft: если вы входите через их аккаунт, они узнают о входе в SamMeet и передают нам ваше имя и адрес почты; если вы подключили календарь, они получают событие календаря, которое создаёт SamMeet.',
           'Cloudflare: через её сеть проходит каждое посещение сайта и каждый запрос приложения, она защищает сайт от атак. Она видит ваш сетевой адрес и запросы и расшифровывает их по пути. Звук, видео и демонстрация экрана встреч через неё не идут. Она же сообщает нам город и страну входа.',
           'Brevo: отправляет письма, которые вам пишет SamMeet (подтверждение адреса, новый пароль, уведомления). Она получает ваш адрес почты, имя и текст письма.',
           'OpenStreetMap: только для администраторов, которые задают зону офиса. Карта и поиск адреса загружаются с её серверов, и те видят сетевой адрес администратора и искомый адрес. Местоположение сотрудников туда не передаётся.',
-          'Служба входа (Keycloak), служба проверки лица для учёта посещаемости, сканер файлов и объектное хранилище работают на серверах самого SamMeet, а не у третьей стороны.',
         ],
       },
       {
         id: 'security',
         heading: 'Как мы это защищаем',
         paragraphs: [
-          'Соединения защищены TLS. Файлы, записи и фото лиц для учёта посещаемости шифруются до сохранения, на каждый объект свой ключ. Организация может использовать собственный ключ шифрования (HashiCorp Vault). Новые встречи автоматически защищены сквозным шифрованием: браузеры участников обмениваются ключами через сервер в запечатанном виде. Намеренную подмену ключей сервером можно заметить, сверив код безопасности, который показан во встрече. Данные каждой организации разделены в базе данных. Ежедневные резервные копии хранятся на том же сервере, поэтому защищают от ошибок, но не от потери самого сервера.',
+          'Соединения защищены TLS. Файлы, записи и фото лиц для учёта посещаемости шифруются до сохранения, на каждый объект свой ключ. Организация может использовать собственный ключ шифрования (HashiCorp Vault). Новые встречи автоматически защищены сквозным шифрованием: браузеры участников обмениваются ключами через сервер в запечатанном виде. Намеренную подмену ключей сервером можно заметить, сверив код безопасности, который показан во встрече. Данные каждой организации разделены в базе данных.',
         ],
       },
       {
@@ -324,7 +320,7 @@ export const PRIVACY_TEXT: LegalTexts = {
           'Identifikatsiya xizmatidagi kirish hodisalari: 90 kun.',
           'Xavfsizlik jurnali: saqlanadi. Shaxs o‘chirilganda jurnal amallarni saqlaydi, lekin ular endi ism yoki emailga ishora qilmaydi.',
           'Xodimlar davomati: yuqoridagi «Xodimlar davomati» bo‘limiga qarang.',
-          'Zaxira nusxalar: ma’lumotlar bazasi va saqlangan fayllarning nusxasi har kuni olinadi va serverimizda 14 kun saqlanadi, shuning uchun o‘chirilgan ma’lumot zaxira nusxada 14 kungacha qolishi mumkin.',
+          'Zaxira nusxalar: ma’lumotlar bazasi va saqlangan fayllarning nusxasi har kuni olinadi va 14 kun saqlanadi, shuning uchun o‘chirilgan ma’lumot zaxira nusxada 14 kungacha qolishi mumkin.',
         ],
       },
       {
@@ -363,20 +359,18 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'subprocessors',
         heading: 'Ma’lumotlarni yana kim qayta ishlaydi',
         paragraphs: [
-          'Xosting: SamMeet serverlari, jumladan ovoz, video va ekran ulashish o‘tadigan media-server, Oracle Cloud Infrastructure’ning Germaniya, Frankfurt shahridagi, ya’ni O‘zbekistondan tashqaridagi ma’lumotlar markazida ijaraga olingan virtual mashinalarda ishlaydi. Mashinalarni Oracle beradi; ulardagi dasturlar va ma’lumotlarni SamMeet ishga tushiradi va nazorat qiladi.',
           'Anthropic (faqat yordamchi bot uchun va u yoqilgandagina): FAQ’dan javob topilmagan savol telefon raqamlari, email manzillari va karta raqamlari yashirilgandan keyin, shu suhbatning oxirgi bir necha xabari bilan birga javob yozish uchun Anthropic kompaniyasining Claude API’siga yuboriladi. Anthropic uni o‘zining tijorat shartlari asosida qayta ishlaydi. Hisob, uchrashuv va tashkilot ma’lumotlari yuborilmaydi.',
           'Google yoki Microsoft: ularning hisobi orqali kirsangiz, ular SamMeet’ga kirganingizni biladi va bizga ism va email manzilingizni beradi; kalendarni ulasangiz, SamMeet yaratgan kalendar tadbirini oladi.',
           'Cloudflare: saytga har bir tashrif va ilovaning har bir so‘rovi uning tarmog‘idan o‘tadi, u saytni hujumlardan himoya qiladi. U tarmoq manzilingizni va so‘rovlarni ko‘radi, ularni yo‘lda ochib, qayta shifrlaydi. Uchrashuvdagi ovoz, video va ekran ulashish u orqali o‘tmaydi. Kirish qaysi shahar va davlatdan bo‘lganini ham u bildiradi.',
           'Brevo: SamMeet sizga yozadigan xatlarni yuboradi (manzilni tasdiqlash, yangi parol, bildirishnomalar). U email manzilingiz, ismingiz va xat matnini oladi.',
           'OpenStreetMap: faqat ofis hududini belgilaydigan administratorlar uchun. Xarita va manzil qidiruvi uning serverlaridan yuklanadi, ular administratorning tarmoq manzilini va qidirilgan manzilni ko‘radi. Xodimlarning joylashuvi u yerga yuborilmaydi.',
-          'Kirish xizmati (Keycloak), davomat uchun yuz tekshiruvi xizmati, fayl skaneri va obyekt ombori uchinchi tomonda emas, SamMeet’ning o‘z serverlarida ishlaydi.',
         ],
       },
       {
         id: 'security',
         heading: 'Qanday himoya qilamiz',
         paragraphs: [
-          'Ulanishlar TLS bilan himoyalangan. Fayllar, yozuvlar va davomat uchun yuz rasmlari saqlashdan oldin, har bir obyekt uchun alohida kalit bilan shifrlanadi. Tashkilot o‘z shifrlash kalitini (HashiCorp Vault) ishlatishi mumkin. Yangi uchrashuvlar avtomatik uchidan-uchigacha shifrlanadi (E2EE): ishtirokchilarning brauzerlari kalitlarni server orqali yopiq holda almashadi. Server kalitni ataylab almashtirsa, buni uchrashuvda ko‘rinadigan xavfsizlik kodini solishtirib bilish mumkin. Har bir tashkilotning ma’lumotlari bazada ajratilgan. Kunlik zaxira nusxalar o‘sha serverda saqlanadi, shuning uchun ular xatolardan himoya qiladi, lekin serverning o‘zi yo‘qolishidan himoya qilmaydi.',
+          'Ulanishlar TLS bilan himoyalangan. Fayllar, yozuvlar va davomat uchun yuz rasmlari saqlashdan oldin, har bir obyekt uchun alohida kalit bilan shifrlanadi. Tashkilot o‘z shifrlash kalitini (HashiCorp Vault) ishlatishi mumkin. Yangi uchrashuvlar avtomatik uchidan-uchigacha shifrlanadi (E2EE): ishtirokchilarning brauzerlari kalitlarni server orqali yopiq holda almashadi. Server kalitni ataylab almashtirsa, buni uchrashuvda ko‘rinadigan xavfsizlik kodini solishtirib bilish mumkin. Har bir tashkilotning ma’lumotlari bazada ajratilgan.',
         ],
       },
       {
