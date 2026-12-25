@@ -80,6 +80,18 @@ expect 'unknown address: 404' "$h" '^HTTP/[0-9.]+ 404'
 expect 'unknown address: the page' "$h" '^content-type: text/html'
 h="$(head_of /m/12345678901 'br')"
 expect 'meeting address: 200' "$h" '^HTTP/[0-9.]+ 200'
+for page in help privacy terms; do
+  h="$(head_of "/$page" 'br')"
+  expect "$page: 200" "$h" '^HTTP/[0-9.]+ 200'
+  expect "$page: brotli" "$h" '^content-encoding: br$'
+  expect "$page: text/html" "$h" '^content-type: text/html'
+  secure "$page" "$h"
+  if curl -sS -H 'Accept-Encoding: identity' "$BASE/$page" | grep -q '<noscript>.*<h2>'; then ok "$page: text without JavaScript"; else bad "$page: no text without JavaScript"; fi
+done
+expect 'CSP: this host only' "$h" "connect-src 'self' wss://127\.0\.0\.1:$PORT https://nominatim"
+h="$(head_of /.well-known/security.txt 'br')"
+expect 'security.txt: 200' "$h" '^HTTP/[0-9.]+ 200'
+expect 'security.txt: text' "$h" '^content-type: text/plain'
 h="$(head_of /sitemap.xml 'br')"
 expect 'sitemap: 200' "$h" '^HTTP/[0-9.]+ 200'
 expect 'sitemap: xml' "$h" '^content-type: (text|application)/xml'

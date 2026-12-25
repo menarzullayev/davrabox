@@ -16,6 +16,9 @@ import { weakPassword } from './password-rules.js';
 
 const noControl = (s: string) => !/[\u0000-\u001f\u007f]/.test(s);
 
+/** The date of the terms and privacy text the person agreed to (the web page sends the one it showed). */
+const termsVersion = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 const signupSchema = z
   .object({
     // Ignored since migration 049 (a sign-up opens a personal account); still accepted so an old cached page keeps working.
@@ -24,6 +27,7 @@ const signupSchema = z
     email: z.string().trim().max(254).pipe(z.email()),
     password: z.string().min(12).max(128),
     altcha: z.string().min(1).max(2000),
+    terms: termsVersion,
     lang: z.enum(['uz', 'ru', 'en']).optional(),
   })
   .strict()
@@ -84,7 +88,10 @@ export class SignupController {
     const d = await this.requestLimiter.hit(ip);
     if (!d.allowed) fail(res, 429, 'rate_limited', 'too many requests, please try again later', d.retryAfterSec);
     const parsed = signupSchema.safeParse(body);
-    if (!parsed.success) fail(res, 400, 'invalid_input', 'the form data is not valid');
+    if (!parsed.success) {
+      if (parsed.error.issues.every((i) => i.path[0] === 'terms')) fail(res, 400, 'terms_required', 'the terms of use and the privacy notice must be accepted');
+      fail(res, 400, 'invalid_input', 'the form data is not valid');
+    }
     if (weakPassword(parsed.data.password)) fail(res, 400, 'weak_password', 'the password is too simple'); // before a captcha is spent
     try {
       return await this.svc.signup(parsed.data, ip, appUrlFor(hostOf(req), this.svc.settings.appOrigins));
@@ -95,7 +102,7 @@ export class SignupController {
   }
 }
 
-const setupSchema = z.object({ orgName: z.string().trim().max(80).refine(noControl).optional(), lang: z.enum(['uz', 'ru', 'en']).optional() }).strict();
+const setupSchema = z.object({ orgName: z.string().trim().max(80).refine(noControl).optional(), lang: z.enum(['uz', 'ru', 'en']).optional(), terms: termsVersion.optional() }).strict();
 
 /**
  * The personal workspace of an account that has none (first sign-in through Google or Microsoft, or an account that only
@@ -148,7 +155,7 @@ export class OrgSetupController {
     const parsed = setupSchema.safeParse(body ?? {});
     if (!parsed.success) fail(res, 400, 'invalid_input', 'the form data is not valid');
     try {
-      const out = await this.svc.ensurePersonal(who, ip, parsed.data.lang);
+      const out = await this.svc.ensurePersonal(who, ip, parsed.data.lang, parsed.data.terms);
       res.status(out.created ? 201 : 200);
       return out;
     } catch (e) {

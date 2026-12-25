@@ -1,21 +1,18 @@
 Sitemap: https://sammeet.uz/sitemap.xml
 
-# SamMeet: the landing page may be indexed; the application, the admin console and the APIs are not for crawlers.
+# SamMeet: the public pages and what they are drawn with may be read; everything else needs a sign-in and is not for crawlers.
 User-agent: *
 Allow: /$
-Disallow: /app
-Disallow: /admin
-Disallow: /api/
-Disallow: /auth/
-Disallow: /lab/
-Disallow: /styleguide
-Disallow: /meetings
-Disallow: /recordings
-Disallow: /whiteboards
-Disallow: /settings
-Disallow: /devices
-Disallow: /profile
-Disallow: /appearance
-Disallow: /hr
-Disallow: /platform
-Disallow: /m/
+Allow: /?lang=
+Allow: /help
+Allow: /signup
+Allow: /privacy
+Allow: /terms
+Allow: /assets/
+Allow: /brand/
+Allow: /fonts/
+Allow: /landing/
+Allow: /theme-init.js
+Allow: /llms.txt
+Allow: /sitemap.xml
+Disallow: /

@@ -138,6 +138,7 @@ async function signup(o: Over = {}) {
       email: o.email ?? `u${n}@${domain}`,
       password: o.password ?? PASSWORD,
       altcha,
+      terms: '2026-12-25',
       ...o.extra,
     }),
   });
@@ -451,7 +452,7 @@ describe('POST /v1/public/signup', () => {
   it('answers 503 when no identity provider is configured, without touching the database', async () => {
     const off = new SignupService(pool, settings, null);
     const before = await count('SELECT count(*) c FROM organizations');
-    await expect(off.signup({ orgName: 'X Y', name: 'Z', email: `off@${domain}`, password: PASSWORD, altcha: 'x' }, '203.0.113.9')).rejects.toMatchObject({ status: 503, code: 'signup_unavailable' });
+    await expect(off.signup({ orgName: 'X Y', name: 'Z', email: `off@${domain}`, password: PASSWORD, altcha: 'x', terms: '2026-12-25' }, '203.0.113.9')).rejects.toMatchObject({ status: 503, code: 'signup_unavailable' });
     expect(await count('SELECT count(*) c FROM organizations')).toBe(before);
   });
 
@@ -511,6 +512,20 @@ describe('POST /v1/onboarding/personal (an account without a workspace)', () => 
     expect(lic).toEqual({ max_participants: PERSONAL.participants, trial_ends_at: null });
     const audit = (await owner.query('SELECT action, target FROM audit_log WHERE org_id = $1', [org.id])).rows;
     expect(audit).toEqual([{ action: 'signup.personal', target: `${slug}:google` }]);
+  });
+
+  it('keeps which terms the person agreed to and when; nothing is claimed for an old page that did not say', async () => {
+    const terms = async (slug: string) =>
+      (await owner.query('SELECT u.terms_version, u.terms_accepted_at FROM users u JOIN organizations o ON o.id = u.org_id WHERE o.slug = $1', [slug])).rows[0];
+    const form = await signup();
+    expect(form.status).toBe(201);
+    expect(await terms(form.body.slug)).toEqual({ terms_version: '2026-12-25', terms_accepted_at: expect.any(Date) });
+    const social = await setup(person('socialterms'), { terms: '2026-12-25' });
+    expect(await terms(social.body.slug)).toEqual({ terms_version: '2026-12-25', terms_accepted_at: expect.any(Date) });
+    const old = await setup(person('socialnoterms'));
+    expect(await terms(old.body.slug)).toEqual({ terms_version: null, terms_accepted_at: null });
+    const refused = await signup({ extra: { terms: undefined } });
+    expect([refused.status, refused.body.code]).toEqual([400, 'terms_required']);
   });
 
   it('self-serve organisation creation is gone: /v1/onboarding/organization answers 410 and creates nothing', async () => {

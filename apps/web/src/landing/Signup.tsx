@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { send } from '../http';
 import { tx } from '../home/text';
 import type { Key, Lang } from '../i18n';
-import { Alert, Button, Logo, Segmented, Spinner, TextField } from '../ui';
+import { TERMS_VERSION } from '../privacy/version';
+import { Alert, Button, Checkbox, Logo, Segmented, Spinner, TextField } from '../ui';
 import { solveInWorker, solveWithTimeout, SolveTimeoutError, type AltchaChallenge, type Solver } from './altcha';
 import { usePrefs } from './usePrefs';
 import { weakPassword } from './passwordRules';
@@ -59,6 +60,7 @@ const defaultDeps: SignupDeps = {
 /** Maps an API answer (status and stable `code`) to the message shown to the user. */
 export function signupErrorKey(status: number, code?: string): Key {
   if (status === 400 && code === 'invalid_input') return 'lnSuErrInvalid';
+  if (status === 400 && code === 'terms_required') return 'lnSuErrTerms';
   if (status === 400 && code === 'weak_password') return 'lnSuPasswordWeak';
   if (status === 400 && code?.startsWith('captcha_')) return 'lnSuErrCaptcha';
   if (status === 409) return 'lnSuErrTaken';
@@ -74,7 +76,7 @@ export function signupErrorKey(status: number, code?: string): Key {
 const LANGS: Lang[] = ['uz', 'en', 'ru'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type Phase = 'idle' | 'solving' | 'sending' | 'done';
-type FieldErrors = Partial<Record<'name' | 'email' | 'password', Key>>;
+type FieldErrors = Partial<Record<'name' | 'email' | 'password' | 'terms', Key>>;
 
 /**
  * Sign-up of a personal account (owner decision 2026-12-22, "like Zoom"): one page, name / email / password, plus Google and
@@ -88,6 +90,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
   const [error, setError] = useState<Key | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [values, setValues] = useState({ name: '', email: '', password: '' });
+  const [agreed, setAgreed] = useState(false);
   const [providers, setProviders] = useState<SocialProvider[]>([]);
   const busy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
@@ -123,6 +126,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
     else if (v.password.length > 128) errs.password = 'lnSuPasswordMax';
     else if (v.password.toLowerCase() === v.email.toLowerCase()) errs.password = 'lnSuPasswordNotEmail';
     else if (weakPassword(v.password)) errs.password = 'lnSuPasswordWeak';
+    if (!agreed) errs.terms = 'lnSuErrTerms';
     setFieldErrors(errs);
     if (Object.keys(errs).length) {
       setError(null);
@@ -137,7 +141,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
       if (challenge.status !== 200) throw new HttpFailure(challenge.status, codeOf(challenge.body));
       const altcha = await solveWithTimeout(challenge.body as AltchaChallenge, deps.solve);
       setPhase('sending');
-      const res = await deps.post('/v1/public/signup', { name: v.name, email: v.email, password: v.password, altcha, lang });
+      const res = await deps.post('/v1/public/signup', { name: v.name, email: v.email, password: v.password, altcha, terms: TERMS_VERSION, lang });
       if (res.status !== 201) throw new HttpFailure(res.status, codeOf(res.body));
       setPhase('done');
       deps.signIn(v.email);
@@ -202,6 +206,26 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
               error={fe('password')}
               data-testid="su-password"
             />
+            <div className="ln-su__terms">
+              <Checkbox
+                label={<TermsText lang={lang} text="lnSuTerms" />}
+                checked={agreed}
+                onChange={(e) => {
+                  setAgreed(e.target.checked);
+                  setFieldErrors((f) => ({ ...f, terms: undefined }));
+                }}
+                required
+                disabled={working}
+                aria-invalid={fieldErrors.terms ? true : undefined}
+                aria-describedby={fieldErrors.terms ? 'su-terms-err' : undefined}
+                data-testid="su-terms"
+              />
+              {fieldErrors.terms ? (
+                <p className="dx-field__error" id="su-terms-err" role="alert">
+                  {fe('terms')}
+                </p>
+              ) : null}
+            </div>
             <div className="ln-su__actions">
               {error ? (
                 <Alert tone="danger">
@@ -255,6 +279,9 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
                   {p === 'google' ? 'Google' : 'Microsoft'}
                 </Button>
               ))}
+              <p className="ln-su__note">
+                <TermsText lang={lang} text="lnSuTermsSocial" />
+              </p>
             </div>
           ) : null}
           <p className="ln-su__foot">
@@ -267,6 +294,22 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
       </main>
     </div>
   );
+}
+
+/** A sentence that names the terms and the privacy notice, with both as links that open beside the half-filled form. */
+function TermsText({ lang, text }: { lang: Lang; text: 'lnSuTerms' | 'lnSuTermsSocial' }) {
+  const link = { terms: ['/terms', 'lnSuTermsLink'], privacy: ['/privacy', 'lnSuPrivacyLink'] } as const;
+  return tx(lang, text)
+    .split(/\{(terms|privacy)\}/)
+    .map((part, i) => {
+      if (i % 2 === 0) return part;
+      const [href, key] = link[part as keyof typeof link];
+      return (
+        <a key={part} href={href} target="_blank" rel="noopener">
+          {tx(lang, key)}
+        </a>
+      );
+    });
 }
 
 class HttpFailure extends Error {

@@ -6,6 +6,7 @@ export const privacyRu: Record<keyof typeof privacyUz, string> = {
   privLinkPrivacy: 'Конфиденциальность',
   privLinkTerms: 'Условия',
   privBackHome: 'На главную SamMeet',
+  privToc: 'Содержание',
   admPrivacy: 'Конфиденциальность',
   admPrivIntro:
     'Выгрузка персональных данных файлом или безвозвратное удаление аккаунта. Те же действия есть в разделе «HR → Сотрудники».',

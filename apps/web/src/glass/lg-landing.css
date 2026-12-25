@@ -19,7 +19,7 @@
   :root[data-style='liquid-glass'] .ln-header__in > a[href='/signup'] { display: none; }
   :root[data-style='liquid-glass'] .ln-hero__cta > a[href='/signup'] {
     position: fixed;
-    inset: auto var(--space-3) calc(env(safe-area-inset-bottom, 0rem) + var(--space-3));
+    inset: auto calc(var(--space-3) + 3.5rem) calc(env(safe-area-inset-bottom, 0rem) + var(--space-3)) var(--space-3);
     z-index: var(--z-sticky);
     /* The insets set the width (the hero's width:100% for phone buttons made it 1.5rem wider than the screen). */
     width: auto;
@@ -32,6 +32,6 @@
   /* A focused join field scrolls clear of the help launcher in the corner. */
   :root[data-style='liquid-glass'] .ln-join { scroll-margin-bottom: 5rem; }
   :root[data-style='liquid-glass'] .ln-page { padding-bottom: calc(env(safe-area-inset-bottom, 0rem) + 5rem); }
-  /* The help launcher sits above the floating "Start free" instead of on top of it (or of the join field). */
-  :root[data-style='liquid-glass'] body:has(.ln-page:not([data-cta-hidden])) .as-launch { bottom: calc(env(safe-area-inset-bottom, 0rem) + var(--space-3) + 4rem); }
+  /* The help launcher stands beside the floating "Start free", in the same row: above it, it covered the text. It stays there while scrolling. */
+  :root[data-style='liquid-glass'] body:has(.ln-page:not([data-cta-hidden])) .as-launch { inset: auto var(--space-3) calc(env(safe-area-inset-bottom, 0rem) + var(--space-3) + 0.125rem) auto; opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
 }

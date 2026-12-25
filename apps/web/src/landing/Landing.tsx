@@ -23,7 +23,7 @@ export interface LandingProps {
 const go = (url: string) => location.assign(url);
 
 /**
- * The public page at "/". One page, no ad trackers (only the cookie-free Cloudflare beacon the proxy adds), in uz / ru / en.
+ * The public page at "/". One page, no trackers and no third-party scripts, in uz / ru / en.
  * It says what the system is and does (owner decision 2026-12-20: video meetings and employee attendance for organisations,
  * nothing else): hero with the join form, the two modules, pricing with the real trial limits, beta downloads and the help
  * assistant. It invents no statistics, customers or logos.

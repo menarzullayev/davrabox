@@ -12,6 +12,7 @@ import { confirmMatches, ERASED_EMAIL, isErased, privacyErrorKey } from '../admi
 import { PrivacyPage } from './PrivacyPage';
 import { PRIVACY_TEXT } from './legal-privacy';
 import { TERMS_TEXT } from './legal-terms';
+import { TERMS_VERSION } from './version';
 import { PRIVACY_CONTACT } from './legal-types';
 import { pickOption } from '../ui/testing';
 
@@ -46,6 +47,9 @@ describe('routes', () => {
 });
 
 describe('legal texts', () => {
+  it('the version stored with a consent is the date both texts carry', () => {
+    for (const doc of [PRIVACY_TEXT.en, TERMS_TEXT.en]) expect(new Date(`${doc.updated.replace('Updated ', '')} UTC`).toISOString().slice(0, 10)).toBe(TERMS_VERSION);
+  });
   const docs = [['privacy', PRIVACY_TEXT], ['terms', TERMS_TEXT]] as const;
   it.each(docs)('%s: all three languages have the same sections in the same order', (_n, texts) => {
     const ids = texts.en.sections.map((s) => s.id);
@@ -105,6 +109,9 @@ describe('PrivacyPage', () => {
     expect(document.title).toContain(doc.title);
     const main = screen.getByRole('main');
     expect(within(main).getAllByRole('region').length).toBe(doc.sections.length);
+    const toc = within(main).getByRole('navigation', { name: dictionaries[lang].privToc });
+    for (const a of within(toc).getAllByRole('link')) expect(document.getElementById(a.getAttribute('href')!.slice(1))?.textContent).toBe(a.textContent);
+    expect(within(toc).getAllByRole('link').length).toBe(doc.sections.length);
   });
   it('renders the terms and links to the privacy notice and back to the start page', () => {
     render(<PrivacyPage kind="terms" initialLang="en" />);
@@ -115,8 +122,8 @@ describe('PrivacyPage', () => {
   });
   it('switches the language without leaving the page and remembers it', () => {
     render(<PrivacyPage kind="privacy" initialLang="en" />);
-    fireEvent.click(screen.getByTestId('settings'));
-    pickOption('Language', 'ru');
+    fireEvent.click(screen.getByTestId('lang-menu'));
+    fireEvent.click(screen.getByTestId('lang-ru'));
     expect(screen.getByRole('heading', { level: 1, name: PRIVACY_TEXT.ru.title })).toBeTruthy();
     expect(localStorage.getItem('lang')).toBe('ru');
   });

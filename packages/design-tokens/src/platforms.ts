@@ -40,6 +40,7 @@ function keycloakCss(): string {
   --pf-v5-global--BorderColor--100: ${c.borderStrong};
   --pf-v5-global--danger-color--100: ${c.danger};
 }
+${selector} { color-scheme: ${mode}; }
 ${selector} body, ${selector} .pf-v5-c-login { background: ${c.bg}; color: ${c.text}; }
 ${selector} .pf-v5-c-login__main { background: ${c.surface1}; color: ${c.text}; border: 1px solid ${c.border}; border-radius: 14px; }
 ${selector} .pf-v5-c-login__main-header h1, ${selector} .pf-v5-c-title, ${selector} .pf-v5-c-form__label-text { color: ${c.text}; }
@@ -71,8 +72,6 @@ ${selector} .pf-v5-c-check__input { accent-color: ${c.accent}; }
 ${selector} .pf-v5-c-check__input:focus-visible { outline: 2px solid ${c.focusRing}; outline-offset: 2px; }
 ${selector} .pf-v5-c-form-control:focus-within { border-color: ${c.focusRing}; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, ${c.focusRing} 28%, transparent); }
 ${selector} .pf-v5-c-form-control input:focus-visible { outline: none; }
-${selector} .pf-v5-c-input-group .pf-v5-c-form-control { border-radius: 10px 0 0 10px; border-inline-end-width: 0; }
-${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { border-radius: 0 10px 10px 0; }
 ${selector} .pf-v5-c-input-group:focus-within { border-radius: 10px; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, ${c.focusRing} 28%, transparent); }
 ${selector} .pf-v5-c-input-group:focus-within .pf-v5-c-form-control, ${selector} .pf-v5-c-input-group:focus-within .pf-v5-c-button.pf-m-control { border-color: ${c.focusRing}; }
 ${selector} .pf-v5-c-input-group .pf-v5-c-form-control:focus-within { outline: none; box-shadow: none; }
@@ -80,7 +79,8 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 `;
   };
   const shared = `/* Layout shared by both modes: card margins, one border per field, the eye button joined to its field, tighter action spacing, language pills. */
-.pf-v5-c-login__container { max-width: 30rem; margin-inline: auto; padding-inline: 1rem; }
+/* The card is as wide as the sign-up page's (30rem); the stock theme lays the page out as a 34rem grid column on wide screens. */
+.pf-v5-c-login .pf-v5-c-login__container { grid-template-columns: minmax(0, 30rem); justify-content: center; max-width: none; margin-inline: auto; padding-inline: 1rem; }
 .pf-v5-c-login__main { width: 100%; }
 .pf-v5-c-form-control::before, .pf-v5-c-form-control::after { display: none; }
 .pf-v5-c-form-control { min-height: 2.5rem; }
@@ -94,9 +94,11 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 /* PatternFly shifts the box with translateY for its own size; our 1.25rem box is centred on the label instead. */
 .pf-v5-c-check__input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; transform: none; align-self: center; cursor: pointer; }
 .pf-v5-c-check__label { line-height: 1.25rem; align-self: center; cursor: pointer; }
-.pf-v5-c-input-group .pf-v5-c-form-control { border-start-end-radius: 0; border-end-end-radius: 0; }
-.pf-v5-c-input-group .pf-v5-c-button.pf-m-control { min-width: 2.75rem; min-height: 2.5rem; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start: 0; border-radius: 0 10px 10px 0; }
 .pf-v5-c-form__group.pf-m-action, .pf-v5-c-form__actions, #kc-login { margin: 0; }
+/* The eye button stands inside the password field, as in the app's own fields. */
+.pf-v5-c-input-group:has([data-password-toggle]) { position: relative; }
+.pf-v5-c-input-group:has([data-password-toggle]) input { padding-inline-end: 3rem; }
+.pf-v5-c-login .pf-v5-c-input-group .pf-v5-c-button.pf-m-control[data-password-toggle] { position: absolute; inset-block: 0; inset-inline-end: 0; width: 2.75rem; min-width: 2.75rem; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; }
 /* The product's typeface: the web client serves it on the same origin (apps/web/public/fonts); elsewhere the system font stays. */
 @font-face { font-family: 'Onest'; font-weight: 400 700; font-display: swap; src: url('/fonts/onest-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+011E-011F, U+0130-0131, U+02BB-02BC, U+2000-206F, U+2190-2193; }
 @font-face { font-family: 'Onest'; font-weight: 400 700; font-display: swap; src: url('/fonts/onest-cyrillic.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0493, U+049A-049B, U+04B2-04B3, U+04B6-04B7; }
@@ -109,7 +111,7 @@ body, button, input { font-family: 'Onest', system-ui, sans-serif; }
 #kc-header { align-self: start; height: auto; margin-block: 0 clamp(0.75rem, 2vh, 1.25rem); }
 /* The stock brand block keeps a 48px bottom margin under the logo: the header margin above is the only gap. */
 #kc-header-wrapper { margin: 0; }
-.pf-v5-c-login__main-body { padding: 1.25rem 2rem; }
+.pf-v5-c-login__main-body { padding: 1.25rem 1.5rem; }
 .pf-v5-c-form { gap: 0.875rem; }
 .pf-v5-c-form__group-label { padding-block-end: 0.5rem !important; }
 .pf-v5-c-form__label-text { font-weight: 600; }
@@ -130,9 +132,10 @@ body, button, input { font-family: 'Onest', system-ui, sans-serif; }
 #kc-social-providers li { width: 100%; margin: 0; padding: 0 !important; }
 #kc-social-providers a.dx-kc-social { display: flex; align-items: center; justify-content: center; gap: 0.625rem; width: 100%; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid; border-radius: 10px; font-weight: 600; text-decoration: none; }
 /* The stock ".pf-v5-c-login__main > :last-child" rule adds a 4rem bottom padding to the sign-up block: the longer selector wins. */
-.dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { margin: 0; padding: 1rem 2rem 1.25rem; text-align: center; }
+.dx-kc-signup, .pf-v5-c-login .pf-v5-c-login__main > .dx-kc-signup:last-child { margin: 0; padding: 1rem 1.5rem 1.25rem; text-align: center; }
 .dx-kc-signup__ask { margin: 0; font-size: 0.9375rem; }
 .dx-kc-signup__ask a { font-weight: 600; }
+.dx-kc-signup__hint a { text-decoration: underline; }
 .dx-kc-signup__hint { margin: 0.375rem 0 0; font-size: 0.8125rem; line-height: 1.4; }
 a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font-size: 0.875rem; text-decoration: none; }
 /* Buttons under a form (reset password, new password, verify email): full width like the fields, one small gap between them,
@@ -149,7 +152,7 @@ a.dx-kc-home { display: block; margin: 0.875rem auto 0; width: max-content; font
 /* Messages (an email was sent, a link expired) as a compact note in the card instead of a tall banner. */
 .pf-v5-c-login__main-body .pf-v5-c-alert { margin-block-end: 1rem; padding: 0.75rem 1rem; border-radius: 10px; }
 #kc-social-providers a.dx-kc-social img { flex: none; width: 1.25rem; height: 1.25rem; }
-.pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 2rem 0; border-top: 0; }
+.pf-v5-c-login__main-header { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 1.5rem 0; border-top: 0; }
 /* "Remember me" and "Forgot password?" share the row under the password field. */
 .pf-v5-c-form__helper-text .pf-v5-c-helper-text { align-items: center; }
 .pf-v5-c-login__main-header h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: normal; word-break: normal; hyphens: none; }
@@ -217,8 +220,6 @@ ${sel} body { font-family: ${r('fontSans', "'Onest', system-ui, sans-serif")}; }
 ${sel} .pf-v5-c-login__main { background: ${tint(g.regular)}; border: 0; border-radius: ${r('radiusXl', '28px')}; box-shadow: ${rim}, ${mv['glassShadow'] ?? 'none'}; -webkit-backdrop-filter: ${frost}; backdrop-filter: var(--dx-refract, ${frost}); }
 ${sel} .pf-v5-c-login__main-header h1, ${sel} .pf-v5-c-title { font-family: ${r('fontHeading', 'inherit').replace('var(--font-sans)', 'inherit')}; font-weight: 700; letter-spacing: -0.02em; }
 ${sel} .pf-v5-c-form-control { border-radius: 12px; }
-${sel} .pf-v5-c-input-group .pf-v5-c-form-control { border-radius: 12px 0 0 12px; }
-${sel} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control { border-radius: 0 12px 12px 0; }
 ${sel} .pf-v5-c-input-group:focus-within { border-radius: 12px; }
 ${sel} .pf-v5-c-form-control input { padding-inline: 0.875rem; }
 ${sel} #kc-social-providers a.dx-kc-social { border-radius: 12px; }

@@ -6,6 +6,7 @@ export const privacyEn: Record<keyof typeof privacyUz, string> = {
   privLinkPrivacy: 'Privacy',
   privLinkTerms: 'Terms',
   privBackHome: 'SamMeet home',
+  privToc: 'Contents',
   admPrivacy: 'Privacy',
   admPrivIntro:
     'Download a person’s data as a file, or erase their account for good. The same actions are in HR → Employees.',

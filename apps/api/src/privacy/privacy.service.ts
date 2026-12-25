@@ -114,7 +114,7 @@ export class PrivacyService {
     const now = this.deps.now?.() ?? Date.now();
     return withTenant(this.pool, actor.orgId, async (c) => {
       const u = await c.query(
-        `SELECT u.id, u.email, u.display_name, u.role, u.disabled, u.created_at, u.external_sub, u.erased_at, d.name AS department
+        `SELECT u.id, u.email, u.display_name, u.role, u.disabled, u.created_at, u.external_sub, u.erased_at, u.terms_version, u.terms_accepted_at, d.name AS department
            FROM users u LEFT JOIN departments d ON d.id = u.department_id WHERE u.id = $1`,
         [targetId],
       );
@@ -173,6 +173,7 @@ export class PrivacyService {
           disabled: p.disabled,
           createdAt: iso(p.created_at),
           identityProviderSubject: p.external_sub,
+          termsAccepted: p.terms_accepted_at ? { version: p.terms_version, at: iso(p.terms_accepted_at) } : null,
         },
         meetingsHosted: hosted.map((m) => ({ code: m.code, title: m.title, scheduledAt: iso(m.scheduled_at), createdAt: iso(m.created_at), waitingRoom: m.waiting_room, locked: m.locked, e2ee: m.e2ee })),
         meetingsJoined: joined.map((m) => ({ code: m.code, title: m.title, firstJoinedAt: iso(m.first_at) })),

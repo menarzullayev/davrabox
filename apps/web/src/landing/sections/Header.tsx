@@ -1,5 +1,5 @@
 import { tx } from '../../home/text';
-import { AppearanceControls } from '../../home/AppearanceControls';
+import { ThemeToggle } from '../../home/AppearanceControls';
 import type { Lang } from '../../i18n';
 import { LanguageMenu, Logo, type ThemeChoice } from '../../ui';
 import { ButtonLink } from '../../ui/ButtonLink';
@@ -26,7 +26,8 @@ export function Header({ lang, onLang, theme, onTheme }: HeaderProps) {
         <MegaMenu lang={lang} />
         <span className="ln-spacer" />
         <LanguageMenu lang={lang} onLang={onLang} />
-        <AppearanceControls lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} />
+        {/* Language and light/dark are the only choices here, so there is no settings button that would repeat them. */}
+        <ThemeToggle lang={lang} theme={theme} onTheme={onTheme} />
         {signedIn ? (
           <ButtonLink href="/" variant="primary" data-testid="open-app">
             {tx(lang, 'lnOpenApp')}

@@ -48,6 +48,7 @@ async function signUp(name) {
   await page.getByTestId('su-name').fill(name);
   await page.getByTestId('su-email').fill(email);
   await page.getByTestId('su-password').fill(password);
+  await page.getByTestId('su-terms').check();
   await page.getByTestId('su-submit').click();
   // The proof of work runs in the browser, the account is made, then the sign-in page opens with the address filled in.
   await page.waitForSelector('#password', { timeout: 60000 });

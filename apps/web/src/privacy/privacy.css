@@ -13,10 +13,22 @@
   .legal__home { display: inline-flex; align-items: center; color: var(--text); border-radius: var(--radius-sm); }
   /* Touch screens: the logo link gets a finger-sized hit area, like the landing header's. */
   @media (pointer: coarse) { .legal__home { min-height: var(--target-coarse); } }
-  .legal__home:focus-visible, .legal__foot a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .legal__home:focus-visible, .legal__toc a:focus-visible, .legal__foot a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   .legal__main { max-width: 46rem; margin: 0 auto; padding: var(--space-8) var(--space-5) var(--space-12); font-size: var(--text-base); line-height: var(--leading-base); }
   .legal__title { font-size: var(--text-xl); font-weight: var(--weight-bold); margin: 0 0 var(--space-2); }
   .legal__updated { color: var(--text-muted); font-size: var(--text-sm); margin: 0 0 var(--space-5); }
+  .legal__toc { padding: var(--space-4) var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+  .legal__toc p { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+  .legal__toc ol { margin: 0; padding-left: var(--space-5); columns: 16rem 2; column-gap: var(--space-6); font-size: var(--text-sm); }
+  .legal__toc li { break-inside: avoid; padding-block: var(--space-1); color: var(--text-muted); }
+  .legal__toc a { color: var(--text); text-decoration: none; }
+  .legal__toc a:hover { text-decoration: underline; }
+  /* Wide screens: the contents stand beside the text and stay in view. */
+  @media (min-width: 72rem) {
+    .legal__main { position: relative; }
+    .legal__toc { position: fixed; inset-block-start: 6rem; inset-inline-start: calc(50% + 24rem); width: min(15rem, calc(50vw - 26rem)); box-sizing: border-box; max-height: calc(100dvh - 8rem); overflow-y: auto; padding: 0 0 0 var(--space-4); border-width: 0 0 0 var(--border-w); border-radius: 0; background: none; }
+    .legal__toc ol { columns: auto; }
+  }
   .legal__section { margin-top: var(--space-6); }
   .legal__section h2 { font-size: var(--text-lg); font-weight: var(--weight-semibold); margin: 0 0 var(--space-2); }
   .legal__section p { margin: 0 0 var(--space-3); }

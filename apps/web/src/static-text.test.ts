@@ -1,0 +1,46 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { staticPages } from '../vite.static-text';
+import { HELP } from './help/content';
+import { PRIVACY_TEXT } from './privacy/legal-privacy';
+
+const read = (p: string) => readFileSync(resolve(__dirname, '..', p), 'utf8');
+const pages = staticPages(read('index.html'), HELP as never);
+const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+
+describe('the public pages without JavaScript', () => {
+  it('each has its own title and its text', () => {
+    expect(parse(pages['privacy.html']!).title).toBe(`${PRIVACY_TEXT.uz.title} - SamMeet`);
+    expect(pages['privacy.html']).toContain(PRIVACY_TEXT.uz.sections.at(-1)!.heading);
+    expect(pages['terms.html']!.length).toBeGreaterThan(3000);
+    expect(pages['help.html']).toContain(HELP.faq[0]!.uz.q);
+    expect(pages['index.html']).toMatch(/<noscript>.*video uchrashuvlar.*<\/noscript>/s);
+  });
+  it('the text is escaped and the application still starts on every page', () => {
+    for (const [name, html] of Object.entries(pages)) {
+      expect(html, name).toContain('id="root"');
+      expect(html.match(/<script/g)!.length, name).toBe(read('index.html').match(/<script/g)!.length);
+    }
+  });
+});
+
+describe('what the site tells crawlers and security researchers', () => {
+  it('robots.txt names the open pages only, never the closed sections', () => {
+    const robots = read('public/robots.txt');
+    expect(robots).not.toMatch(/admin|platform|\/hr|\/lab|styleguide/);
+    for (const page of ['help', 'privacy', 'terms', 'signup']) expect(robots).toContain(`Allow: /${page}`);
+    expect(robots).toMatch(/^Disallow: \/$/m);
+  });
+  it('security.txt has the two required fields', () => {
+    const txt = read('public/.well-known/security.txt');
+    expect(txt).toMatch(/^Contact: mailto:\S+@\S+$/m);
+    expect(new Date(/^Expires: (.+)$/m.exec(txt)![1]!).getTime()).toBeGreaterThan(Date.UTC(2027, 0, 1));
+  });
+  it('the browser may talk to this site and the address search only', () => {
+    const csp = /Content-Security-Policy "([^"]+)"/.exec(read('nginx/security-headers.conf'))![1]!;
+    expect(csp).toContain("connect-src 'self' wss://$http_host https://nominatim.openstreetmap.org;");
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval';");
+  });
+});
