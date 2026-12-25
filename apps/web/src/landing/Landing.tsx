@@ -36,11 +36,30 @@ export default function Landing({ navigate = go }: LandingProps) {
   useEffect(() => {
     const url = new URL(location.href);
     const inUrl = url.searchParams.get('lang');
-    if (inUrl === null || inUrl === lang) return;
+    if (inUrl === null) return;
+    // The language of the link is a choice like the language button: the next page keeps it.
+    if (inUrl === lang) return setLang(lang);
     url.searchParams.set('lang', lang);
     history.replaceState(history.state, '', url);
   }, [lang]);
   const page = useRef<HTMLDivElement>(null);
+  // Opened as "/#pricing": the browser looked for the section before React drew it. Again once the fonts are in, because the
+  // text above changes its height; not when the person has already scrolled.
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    const target = id ? document.getElementById(id) : null;
+    if (!target || !page.current?.contains(target)) return;
+    let live = true;
+    const jump = () => target.scrollIntoView?.({ behavior: 'instant' });
+    const stop = () => (live = false);
+    jump();
+    void document.fonts?.ready.then(() => live && jump());
+    for (const e of ['wheel', 'touchstart', 'keydown'] as const) window.addEventListener(e, stop, { once: true, passive: true });
+    return () => {
+      live = false;
+      for (const e of ['wheel', 'touchstart', 'keydown'] as const) window.removeEventListener(e, stop);
+    };
+  }, []);
   // Phones: the floating "Start free" steps aside while the join form or the footer is on
   // screen: a guest who came with a link must always reach Join (audit 2, U22).
   useEffect(() => {

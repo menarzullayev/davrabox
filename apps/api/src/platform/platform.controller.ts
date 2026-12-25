@@ -47,6 +47,7 @@ export const updateOrgSchema = z
   .refine((v) => v.name !== undefined || v.suspended !== undefined);
 
 const planSchema = z.object({ plan: z.enum(['standard', 'max']) }).strict();
+const handledSchema = z.object({ handled: z.boolean() }).strict();
 const accountsQuery = z.object({ q: z.string().trim().max(100).default(''), offset: z.coerce.number().int().min(0).max(100_000).default(0) });
 
 function fail(e: unknown): never {
@@ -98,6 +99,23 @@ export class PlatformController {
     const parsed = accountsQuery.safeParse(query);
     if (!parsed.success) invalid();
     return this.svc.accounts(parsed.data!.q, parsed.data!.offset);
+  }
+
+  /** What organisations asked for through the public form (migration 068), the waiting ones first. */
+  @Get('org-requests')
+  @UseGuards(PlatformGuard)
+  @Header('Cache-Control', 'no-store')
+  orgRequests() {
+    return this.svc.orgRequests();
+  }
+
+  @Put('org-requests/:id')
+  @UseGuards(PlatformGuard)
+  @Header('Cache-Control', 'no-store')
+  async orgRequestHandled(@Param('id') id: string, @Body() body: unknown) {
+    const parsed = handledSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    return this.svc.setRequestHandled(id, parsed.data!.handled).catch(fail);
   }
 
   /** The plan of an organisation or a personal account. */

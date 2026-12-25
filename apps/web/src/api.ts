@@ -85,6 +85,17 @@ export interface PlatformAccount {
   createdAt: string;
   plan: Plan;
 }
+/** A request of the public "Contact us" form for organisations. */
+export interface PlatformOrgRequest {
+  id: string;
+  orgName: string;
+  name: string;
+  contact: string;
+  employees: number;
+  plan: 'business' | 'enterprise' | null;
+  createdAt: string;
+  handled: boolean;
+}
 /** Today's attendance of every active organisation. */
 export interface PlatformToday {
   date: string;
@@ -373,6 +384,8 @@ export const api = {
   platformToday: (token: string) => call<PlatformToday>(token, '/v1/platform/attendance/today'),
   platformOrg: (token: string, id: string) => call<PlatformOrgDetail>(token, `/v1/platform/orgs/${enc(id)}`),
   platformAccounts: (token: string, q: string, offset: number) => call<{ items: PlatformAccount[]; total: number }>(token, `/v1/platform/accounts?q=${enc(q)}&offset=${offset}`),
+  platformOrgRequests: (token: string) => call<{ items: PlatformOrgRequest[]; waiting: number }>(token, '/v1/platform/org-requests'),
+  platformSetRequestHandled: (token: string, id: string, handled: boolean) => call<{ id: string; handled: boolean }>(token, `/v1/platform/org-requests/${enc(id)}`, { method: 'PUT', body: { handled } }),
   platformSetPlan: (token: string, id: string, plan: Plan) => call<{ id: string; plan: Plan }>(token, `/v1/platform/orgs/${enc(id)}/plan`, { method: 'PUT', body: { plan } }),
   platformCreateOrg: (token: string, body: NewPlatformOrg) => call<PlatformOrg>(token, '/v1/platform/orgs', { method: 'POST', body }),
   platformAddAdmin: (token: string, id: string, body: Omit<NewPlatformOrg, 'name'>) => call<PlatformOrgDetail>(token, `/v1/platform/orgs/${enc(id)}/admins`, { method: 'POST', body }),

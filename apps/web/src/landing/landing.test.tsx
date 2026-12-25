@@ -19,6 +19,24 @@ function renderLanding(lang: Lang = 'en', navigate = vi.fn()) {
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
+describe('landing address', () => {
+  afterEach(() => history.replaceState(null, '', '/'));
+  it('opens at the section named in the address', () => {
+    const jumped: string[] = [];
+    const real = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { jumped.push(this.id); };
+    history.replaceState(null, '', '/#pricing');
+    renderLanding();
+    Element.prototype.scrollIntoView = real;
+    expect(jumped).toContain('pricing');
+  });
+  it('remembers the language of the link', () => {
+    history.replaceState(null, '', '/?lang=ru');
+    render(<Landing navigate={vi.fn()} />);
+    expect(localStorage.getItem('lang')).toBe('ru');
+  });
+});
+
 describe('landing dictionaries', () => {
   it('has the same ln* keys in uz, ru and en, all non-empty, and the main dictionaries contain them', () => {
     const keys = Object.keys(landingUz).sort();

@@ -88,6 +88,9 @@ for page in help privacy terms; do
   secure "$page" "$h"
   if curl -sS -H 'Accept-Encoding: identity' "$BASE/$page" | grep -q '<noscript>.*<h2>'; then ok "$page: text without JavaScript"; else bad "$page: no text without JavaScript"; fi
 done
+for page in '' help privacy terms; do
+  if curl -sS -H 'Accept-Encoding: identity' "$BASE/$page?lang=ru" | grep -q '<html lang="ru"'; then ok "/$page?lang=ru: the Russian page"; else bad "/$page?lang=ru: not the Russian page"; fi
+done
 expect 'CSP: this host only' "$h" "connect-src 'self' wss://127\.0\.0\.1:$PORT https://nominatim"
 h="$(head_of /.well-known/security.txt 'br')"
 expect 'security.txt: 200' "$h" '^HTTP/[0-9.]+ 200'

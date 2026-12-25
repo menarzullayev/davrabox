@@ -195,6 +195,14 @@ function patchPlatformApi(empty: boolean, fail: boolean) {
     const items = (empty ? [] : NAMES).map((name, i) => ({ id: `p${i}`, name, email: `account${i + 1}@example.test`, createdAt: new Date(Date.UTC(2026, 11, 22 - i)).toISOString(), plan: i === 1 ? 'max' as const : 'standard' as const })).filter((x) => x.name.toLowerCase().includes(q.toLowerCase()));
     return { items, total: items.length };
   };
+  a.platformOrgRequests = fail ? no : async () => ({
+    waiting: empty ? 0 : 1,
+    items: empty ? [] : [
+      { id: 'q1', orgName: 'Namuna Savdo MChJ', name: NAMES[0]!, contact: '+998 90 123 45 67', employees: 45, plan: 'business' as const, createdAt: new Date(Date.UTC(2026, 11, 24)).toISOString(), handled: false },
+      { id: 'q2', orgName: 'Konsalting guruhi', name: NAMES[1]!, contact: '@namuna_konsalting', employees: 320, plan: 'enterprise' as const, createdAt: new Date(Date.UTC(2026, 11, 20)).toISOString(), handled: true },
+    ],
+  });
+  a.platformSetRequestHandled = async (_t: string, id: string, handled: boolean) => ({ id, handled });
   a.platformSetPlan = async (_t: string, id: string, plan: 'standard' | 'max') => ({ id, plan });
   a.platformCreateOrg = async () => ORGS[0];
   a.platformUpdateOrg = async (_t: string, id: string) => ORGS.find((o) => o.id === id);

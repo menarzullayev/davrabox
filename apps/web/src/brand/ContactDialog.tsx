@@ -3,6 +3,7 @@ import type { Lang } from '../i18n';
 import { CONTACT_EMAIL } from './contact';
 
 const ContactWindow = lazy(() => import('./ContactWindow'));
+const OrgRequestWindow = lazy(() => import('../landing/OrgRequestWindow'));
 
 /** The subject of a click on one of our own mail links; null for any other click. */
 export function contactSubject(target: EventTarget | null): string | null {
@@ -19,19 +20,26 @@ export function contactSubject(target: EventTarget | null): string | null {
  */
 export function ContactDialog({ lang }: { lang: Lang }) {
   const [subject, setSubject] = useState<string | null>(null);
+  // A link with data-org-request ("Contact us" of the organisation plans) opens the short request form instead of the address.
+  const [request, setRequest] = useState<string | null>(null);
   useEffect(() => {
     const on = (e: MouseEvent) => {
       const s = contactSubject(e.target);
       if (s === null) return;
       e.preventDefault();
       setSubject(s);
+      setRequest((e.target as Element).closest('a')?.getAttribute('data-org-request') ?? null);
     };
     document.addEventListener('click', on);
     return () => document.removeEventListener('click', on);
   }, []);
   return subject === null ? null : (
     <Suspense fallback={null}>
-      <ContactWindow lang={lang} subject={subject} onClose={() => setSubject(null)} />
+      {request === null ? (
+        <ContactWindow lang={lang} subject={subject} onClose={() => setSubject(null)} />
+      ) : (
+        <OrgRequestWindow lang={lang} plan={request === 'business' || request === 'enterprise' ? request : undefined} subject={subject} onClose={() => setSubject(null)} />
+      )}
     </Suspense>
   );
 }
