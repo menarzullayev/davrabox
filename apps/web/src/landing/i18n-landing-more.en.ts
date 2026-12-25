@@ -14,15 +14,14 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnMenuHelpD: 'Short guides and answers',
   lnMenuPricingD: 'Personal account, Business and Enterprise',
 
-  lnTrustExternal: 'opens on GitHub',
 
   lnPriceTitle: 'Pricing',
   lnPriceLead: 'Open a personal account now. For organisations we agree Business and Enterprise terms together.',
   lnPriceTrialName: 'Personal account',
   lnPriceTrialPrice: 'Free',
-  lnPriceTrialNote: 'No time limit, no bank card',
+  lnPriceTrialNote: 'No end date, no bank card',
   lnPriceTrial1: 'Up to 100 participants',
-  lnPriceTrial2: 'Meetings of any length',
+  lnPriceTrial2: 'Meetings up to 60 minutes',
   lnPriceTrial3: 'Waiting room, chat and screen sharing',
   lnPriceTrial4: 'End-to-end encryption',
   lnPriceTrial5: 'Anyone joins with the link or code',
@@ -68,7 +67,6 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnDlLoading: 'Loading the file list…',
 
   lnFootHelp: 'Help',
-  lnFootSource: 'Source code',
 
   lnVgE2ee: 'End-to-end encryption',
   lnVgDavra: 'Davra layout',
@@ -88,7 +86,6 @@ export const lnMoreEn: Record<keyof typeof lnMoreUz, string> = {
   lnVgSheetNote: 'Leave requests included',
   lnSecTitle: 'Secure. Simple. In your control.',
   lnSecLead: 'Full control over your organisation’s data and meeting recordings.',
-  lnSecOpen: 'GitHub · Open source',
   lnSec1T: 'End-to-end encryption',
   lnSec1D: 'A separate key for each participant and a security code to compare.',
   lnSec2T: 'Recordings stay with you',

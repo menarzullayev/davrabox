@@ -17,5 +17,5 @@ All rights reserved. See `docs/GOAL.md` for scope and rules.
 
 ## Staging flow
 A green CI run on `main` publishes `ghcr.io/menarzullayev/davrabox-{api,web}:sha-<commit>` (multi-arch, plus `:main`). Nothing is
-committed back to `main` (it is protected). The compose deployment picks a tag through `DAVRA_TAG` in `deploy/prod/.env`. The Helm
-chart, Terraform and ArgoCD files are frozen and not production-ready (`docs/adr/0001-compose-is-the-deployment.md`).
+committed back to `main` (it is protected). The compose deployment picks a tag through `DAVRA_TAG` in `deploy/prod/.env`. Compose is
+the only deployment (`docs/adr/0001-compose-is-the-deployment.md`).

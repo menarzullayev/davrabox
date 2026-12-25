@@ -26,7 +26,7 @@ const svc = new MeetingsService(pool, cfg);
 const trial = new TrialLimits(pool);
 const lk = new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET);
 const sfx = Math.random().toString(36).slice(2, 8);
-const slugs = { trial: `tr-t-${sfx}`, paid: `tr-p-${sfx}`, old: `tr-o-${sfx}`, fresh: `tr-f-${sfx}`, keep: `tr-k-${sfx}`, late: `tr-l-${sfx}` };
+const slugs = { trial: `tr-t-${sfx}`, paid: `tr-p-${sfx}`, standard: `tr-s-${sfx}`, old: `tr-o-${sfx}`, fresh: `tr-f-${sfx}`, keep: `tr-k-${sfx}`, late: `tr-l-${sfx}` };
 
 async function mkUser(slug: string, sub: string, role: 'org_admin' | 'member'): Promise<AuthedUser> {
   const r = await pool.query('SELECT org_id, user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slug, slug, sub, `${sub}@t.local`, sub, role]);
@@ -55,13 +55,15 @@ const fakeParticipants = (s: MeetingsService, ids: string[]) => {
   (s as unknown as { rooms: { listParticipants: () => Promise<Array<{ identity: string }>> } }).rooms.listParticipants = async () => ids.map((identity) => ({ identity }));
 };
 
-let tAdmin: AuthedUser, tMember: AuthedUser, pAdmin: AuthedUser;
+let tAdmin: AuthedUser, tMember: AuthedUser, pAdmin: AuthedUser, sAdmin: AuthedUser;
 
 beforeAll(async () => {
   tAdmin = await mkUser(slugs.trial, `ta-${sfx}`, 'org_admin');
   tMember = await mkUser(slugs.trial, `tm-${sfx}`, 'member');
   pAdmin = await mkUser(slugs.paid, `pa-${sfx}`, 'org_admin');
   await setLicence(tAdmin.orgId, 7, 10, 30);
+  sAdmin = await mkUser(slugs.standard, `sa-${sfx}`, 'org_admin');
+  await pool.query("SELECT * FROM platform_set_plan($1, 'max')", [pAdmin.orgId]); // the paid organisation
 });
 afterAll(async () => {
   await owner.query('DELETE FROM organizations WHERE slug LIKE $1', [`tr-_-${sfx}`]);
@@ -81,6 +83,10 @@ describe('trial status and limits', () => {
   it('effective limits are the trial limits for a trial and the organization policy otherwise', async () => {
     expect(await trial.effectiveLimits(tAdmin.orgId)).toEqual({ trial: true, maxParticipants: 10, maxMinutes: 30 });
     expect(await trial.effectiveLimits(pAdmin.orgId)).toEqual({ trial: false, maxParticipants: 300, maxMinutes: null });
+  });
+  it('on the standard plan a meeting lasts an hour, also without a licence row', async () => {
+    expect(await trial.status(sAdmin.orgId)).toEqual({ trial: false, expired: false, endsAt: null, maxParticipants: null, maxMinutes: 60 });
+    expect(await trial.effectiveLimits(sAdmin.orgId)).toEqual({ trial: false, maxParticipants: 300, maxMinutes: 60 });
   });
   it('the trial can only lower the organization policy, never raise it', async () => {
     await owner.query('INSERT INTO org_policies (org_id, max_participants) VALUES ($1, 4) ON CONFLICT (org_id) DO UPDATE SET max_participants = 4', [tAdmin.orgId]);
@@ -213,7 +219,7 @@ describe('room time limit (watchdog)', () => {
         deleted.push(name);
       },
     };
-    const sweeper = new TrialRoomSweeper(pool, rooms as never);
+    const sweeper = new TrialRoomSweeper(pool, rooms as never, Date.now, 0);
     expect(await sweeper.sweepOnce()).toEqual([old.id]);
     expect(deleted).toEqual([old.id]);
     const audit = await owner.query(`SELECT action, target FROM audit_log WHERE org_id = $1 AND action = 'meeting.time_limit'`, [tAdmin.orgId]);
@@ -235,8 +241,42 @@ describe('room time limit (watchdog)', () => {
     } finally {
       await owner.query("UPDATE org_licenses SET plan = 'standard' WHERE org_id = $1", [tAdmin.orgId]);
     }
-    expect(await new TrialRoomSweeper(pool, rooms as never).sweepOnce()).toEqual([m.id]); // the same meeting on the standard plan
+    expect(await new TrialRoomSweeper(pool, rooms as never, Date.now, 0).sweepOnce()).toEqual([m.id]); // the same meeting on the standard plan
     expect(deleted).toEqual([m.id]);
+  });
+  it('closes a standard meeting after an hour and every meeting of a suspended organisation, and says why first', async () => {
+    const long = await svc.create(sAdmin, { title: 'Hour', waitingRoom: false });
+    const short = await svc.create(sAdmin, { title: 'Short', waitingRoom: false });
+    const paid = await svc.create(pAdmin, { title: 'Paid', waitingRoom: false });
+    const nowS = Math.floor(Date.now() / 1000);
+    let live = [{ name: long.id, creationTime: BigInt(nowS - 61 * 60), metadata: '{"locked":true}' }, { name: short.id, creationTime: BigInt(nowS - 59 * 60), metadata: '' }, { name: paid.id, creationTime: BigInt(nowS - 61 * 60), metadata: '' }];
+    const said: Array<[string, unknown]> = [];
+    const rooms = {
+      listRooms: async (names?: string[]) => live.filter((r) => !names || names.includes(r.name)),
+      deleteRoom: async (name: string) => void (live = live.filter((r) => r.name !== name)),
+      updateRoomMetadata: async (name: string, md: string) => void said.push([name, JSON.parse(md)]),
+    };
+    const sweeper = new TrialRoomSweeper(pool, rooms as never, Date.now, 0);
+    expect(await sweeper.sweepOnce()).toEqual([long.id]);
+    await owner.query('UPDATE organizations SET suspended_at = now() WHERE id = ANY($1::uuid[])', [[sAdmin.orgId, pAdmin.orgId]]);
+    try {
+      expect((await sweeper.sweepOnce()).sort()).toEqual([short.id, paid.id].sort()); // the max plan does not save a suspended organisation
+    } finally {
+      await owner.query('UPDATE organizations SET suspended_at = NULL WHERE id = ANY($1::uuid[])', [[sAdmin.orgId, pAdmin.orgId]]);
+    }
+    expect(said).toContainEqual([long.id, { locked: true, closing: 'time_limit' }]);
+    expect(said).toContainEqual([paid.id, { closing: 'suspended' }]);
+    const audit = await owner.query("SELECT action, target FROM audit_log WHERE org_id = $1 AND action IN ('meeting.time_limit', 'meeting.suspended') ORDER BY id", [sAdmin.orgId]);
+    expect(audit.rows).toEqual([{ action: 'meeting.time_limit', target: long.code }, { action: 'meeting.suspended', target: short.code }]);
+  });
+  it('one room that cannot be closed does not keep the others open', async () => {
+    const a = await svc.create(sAdmin, { title: 'A', waitingRoom: false });
+    const b = await svc.create(sAdmin, { title: 'B', waitingRoom: false });
+    const rooms = {
+      listRooms: async () => [a, b].map((m) => ({ name: m.id, creationTime: BigInt(Math.floor(Date.now() / 1000) - 90 * 60) })),
+      deleteRoom: async (name: string) => { if (name === a.id) throw new Error('refused'); },
+    };
+    expect(await new TrialRoomSweeper(pool, rooms as never, Date.now, 0).sweepOnce()).toEqual([b.id]);
   });
   it('survives a media-server failure without throwing', async () => {
     const sweeper = new TrialRoomSweeper(pool, { listRooms: async () => { throw new Error('down'); }, deleteRoom: async () => undefined } as never);

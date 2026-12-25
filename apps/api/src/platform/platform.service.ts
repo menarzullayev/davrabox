@@ -87,6 +87,8 @@ export class PlatformService {
     private readonly pool: Pool,
     private readonly identity: SignupIdentity | null,
     readonly owners: ReadonlySet<string>,
+    /** Called right after an organisation was suspended: its running calls end now, not at the watchdog's next pass. */
+    private readonly onSuspended: () => Promise<unknown> = async () => undefined,
   ) {}
 
   isOwner(sub: string): boolean {
@@ -225,6 +227,7 @@ export class PlatformService {
     await withTenant(this.pool, id, (c) =>
       c.query('INSERT INTO audit_log (org_id, actor_id, action, target) VALUES ($1, NULL, $2, $3)', [id, 'platform.org.update', `${what}:by:${actorSub}`.slice(0, 200)]),
     );
+    if (patch.suspended === true) void this.onSuspended().catch(() => undefined);
     const out = await this.pool.query(`${ORGS} WHERE o.id = $1`, [id]);
     return view(out.rows[0] as Row);
   }

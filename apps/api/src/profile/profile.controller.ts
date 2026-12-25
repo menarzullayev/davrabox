@@ -16,7 +16,6 @@ const text = (max: number) => z.string().trim().max(max).refine(noControl).nulla
 export const profilePatchSchema = z
   .object({
     jobTitle: text(100),
-    departmentId: z.string().uuid().nullable(),
     phone: z.string().trim().regex(/^(\+?[0-9 ()-]{5,24})?$/).nullable(),
     timeZone: z.string().max(64).regex(/^[A-Za-z_+-]+(\/[A-Za-z0-9_+-]+){0,2}$/).nullable(),
     dateFormat: z.enum(['dmy', 'mdy', 'ymd']).nullable(),

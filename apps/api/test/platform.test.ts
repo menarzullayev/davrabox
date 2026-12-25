@@ -39,7 +39,8 @@ class FakeIdp implements SignupIdentity {
   }
 }
 const idp = new FakeIdp();
-const service = new PlatformService(pool, idp, platformOwners({ PLATFORM_OWNER_SUBS: ` ${OWNER_SUB} , other-owner ` }));
+let suspensions = 0;
+const service = new PlatformService(pool, idp, platformOwners({ PLATFORM_OWNER_SUBS: ` ${OWNER_SUB} , other-owner ` }), async () => void suspensions++);
 
 // "tok:<sub>": the real verifier is tested elsewhere; any role or organisation, the platform guard looks only at the subject.
 const verify = async (t: string): Promise<Identity> => {
@@ -299,6 +300,7 @@ describe('platform console: organisations', () => {
 
     const s = await call('PATCH', `/v1/platform/orgs/${orgId}`, { suspended: true });
     expect(s.body.suspended).toBe(true);
+    expect(suspensions).toBe(1); // the running calls are closed at once
     await expect(pool.query('SELECT * FROM member_lookup($1, $2, $3, $4)', [slug, adminSub, 'a@acme.example', 'A'])).rejects.toMatchObject({ code: 'DB002' });
     expect((await pool.query('SELECT * FROM user_membership($1, $2)', [adminSub, slug])).rowCount).toBe(0);
     expect((await pool.query('SELECT org_id FROM guest_meeting_lookup($1)', [code])).rowCount).toBe(0);
@@ -312,6 +314,7 @@ describe('platform console: organisations', () => {
 
     const back = await call('PATCH', `/v1/platform/orgs/${orgId}`, { suspended: false });
     expect(back.body.suspended).toBe(false);
+    expect(suspensions).toBe(1);
     expect((await pool.query('SELECT * FROM member_lookup($1, $2, $3, $4)', [slug, adminSub, 'a@acme.example', 'A'])).rowCount).toBe(1);
     const audit = (await owner.query("SELECT target FROM audit_log WHERE org_id = $1 AND action = 'platform.org.update' ORDER BY id", [orgId])).rows.map((r) => r.target);
     expect(audit).toEqual([`suspended:by:${OWNER_SUB}`, `resumed:by:${OWNER_SUB}`]);

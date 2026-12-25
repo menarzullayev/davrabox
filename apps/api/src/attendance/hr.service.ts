@@ -4,7 +4,7 @@ import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { employedOn, localDayRange, localTime, type DayEvent } from './schedule.js';
-import { addDays, planDayStatus, type PlanCtx } from './shifts.js';
+import { addDays, dayStatusAt, planDayStatus, stillAwaited, type PlanCtx } from './shifts.js';
 import { loadPlans } from './shifts.store.js';
 import { deductForApproval, pendingWarnings } from './balances.store.js';
 
@@ -159,7 +159,7 @@ export class HrService {
       for (let d = first; d < end; d = nextDate(d)) {
         if (d > today) break;
         if (!employedOn(emp.hiredOn, d, emp.endedOn)) continue; // not employed yet: no day to show
-        const sum = planDayStatus(data.events, data.ctx(d));
+        const sum = dayStatusAt(data.events, data.ctx(d), this.now());
         const abs = data.absences.find((x) => covers(x, d));
         days.push({
           date: d,
@@ -366,7 +366,6 @@ export class HrService {
         if (f.zoneId && !todays.some((x) => x.zoneId === f.zoneId)) continue; // a zone filter keeps the people who checked in at that zone
         const plan = ctx.plan;
         const working = !plan.off && plan.start !== null && plan.end !== null;
-        const grace = plan.graceMinutes * 60_000;
         const key = e.departmentId ?? '';
         const dep = per.get(key) ?? { ...empty(), departmentId: e.departmentId, name: e.departmentId ? (names.get(e.departmentId) ?? null) : null };
         per.set(key, dep);
@@ -394,7 +393,7 @@ export class HrService {
         } else if (away) hit('onAbsence', 'onAbsence');
         else if (working) {
           add('notArrived', person); // expected today and not in yet, before or after the start
-          if (now.getTime() > plan.start!.getTime() + grace) hit('absent', 'absent'); // scheduled, past start + grace, nobody has checked in
+          if (!stillAwaited(plan, now)) hit('absent', 'absent'); // scheduled, past start + grace, nobody has checked in
         }
       }
       return { date, totals: total, departments: [...per.values()], lists };

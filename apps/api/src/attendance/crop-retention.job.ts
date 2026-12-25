@@ -7,8 +7,8 @@ import type { AttendanceStore } from './store.js';
 /** Advisory-lock key: one API instance applies the check-in photo retention at a time. */
 export const CROP_RETENTION_LOCK = 'davrabox.attendance_crop_retention';
 
-/** The reference photos (and face templates) of somebody who left are deleted this many days after their last working day. */
-export const LEAVER_PHOTO_DAYS = 90;
+/** The reference photos (and face templates) of somebody who left are deleted this many days after their last working day (owner decision 2026-12-25). */
+export const LEAVER_PHOTO_DAYS = 30;
 
 const DAY_MS = 86_400_000;
 const BATCH = 200;

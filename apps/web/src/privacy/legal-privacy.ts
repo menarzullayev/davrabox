@@ -4,7 +4,7 @@ import { PRIVACY_CONTACT, type LegalTexts } from './legal-types';
 export const PRIVACY_TEXT: LegalTexts = {
   en: {
     title: 'Privacy notice',
-    updated: 'Updated 22 December 2026',
+    updated: 'Updated 25 December 2026',
     sections: [
       {
         id: 'who',
@@ -47,7 +47,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         heading: 'Employee attendance',
         paragraphs: [
           'This applies only to employees of an organisation that uses SamMeet attendance; personal accounts do not have it. The organisation decides to use it, and its administrators see the records.',
-          'Face photos: the organisation\'s administrator adds one or more photos of the employee for the face check and records the employee\'s consent (who recorded it, when and which consent text). A face template is made from each photo for matching. Photos and templates are stored encrypted (with the organisation\'s own key if it brings one), and the template is never shown to anyone. They are kept until the administrator deletes the photo or the employee.',
+          'Face photos: the organisation\'s administrator adds one or more photos of the employee for the face check and records the employee\'s consent (who recorded it, when and which consent text). A face template is made from each photo for matching. Photos and templates are stored encrypted (with the organisation\'s own key if it brings one), and the template is never shown to anyone. They are kept until the administrator deletes the photo or the employee, and at most 30 days after the last working day of somebody who left.',
           'Check-in (“Check in”): the SamMeet app on an Android phone sends its location, how accurate it is and whether the phone reports it as faked, and the server checks that it is inside one of the organisation\'s office zones; outside a zone the check-in is refused unless the organisation allows that employee to work remotely. When the face check is on (it is by default), the camera takes a few frames while the employee follows random head movements, and they are compared with the employee\'s photos on SamMeet\'s own server. Employees cannot check in from a browser or a computer.',
           'Office kiosk: a tablet or computer in the office, bound to one zone, where employees check in with their face without signing in. It compares the face with the photos of the organisation\'s employees; the zone\'s location is recorded instead of a device location.',
           'What a check-in stores: the time, the location and its accuracy, the zone and the distance to it, the face match score and liveness result, the device, the network address and one small face photo, stored encrypted. Correction and absence requests and the manager\'s decisions are kept too.',
@@ -129,7 +129,7 @@ export const PRIVACY_TEXT: LegalTexts = {
   },
   ru: {
     title: 'Уведомление о конфиденциальности',
-    updated: 'Обновлено 22 декабря 2026 г.',
+    updated: 'Обновлено 25 декабря 2026 г.',
     sections: [
       {
         id: 'who',
@@ -172,7 +172,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         heading: 'Учёт посещаемости сотрудников',
         paragraphs: [
           'Это касается только сотрудников организации, которая использует учёт посещаемости SamMeet; в личном аккаунте его нет. Решение использовать его принимает организация, а записи видят её администраторы.',
-          'Фото лица: администратор организации добавляет одно или несколько фото сотрудника для проверки лица и отмечает согласие сотрудника (кто отметил, когда и какой текст согласия). Из каждого фото создаётся шаблон лица для сравнения. Фото и шаблоны хранятся в зашифрованном виде (ключом организации, если она использует свой), шаблон никому не показывается. Они хранятся, пока администратор не удалит фото или сотрудника.',
+          'Фото лица: администратор организации добавляет одно или несколько фото сотрудника для проверки лица и отмечает согласие сотрудника (кто отметил, когда и какой текст согласия). Из каждого фото создаётся шаблон лица для сравнения. Фото и шаблоны хранятся в зашифрованном виде (ключом организации, если она использует свой), шаблон никому не показывается. Они хранятся, пока администратор не удалит фото или сотрудника, но не дольше 30 дней после последнего рабочего дня уволившегося.',
           'Отметка («Отметиться»): приложение SamMeet на телефоне с Android передаёт местоположение, его точность и признак подмены, если его сообщает телефон, а сервер проверяет, что оно внутри одной из зон офиса организации; вне зоны отметка отклоняется, если организация не разрешила этому сотруднику работать удалённо. Когда проверка лица включена (по умолчанию включена), камера делает несколько кадров, пока сотрудник выполняет случайные движения головой, и они сравниваются с фото сотрудника на собственном сервере SamMeet. Из браузера и с компьютера сотрудник отметиться не может.',
           'Офисный киоск: планшет или компьютер в офисе, привязанный к одной зоне, где сотрудники отмечаются по лицу без входа в аккаунт. Он сравнивает лицо с фото сотрудников организации; вместо местоположения устройства записывается местоположение зоны.',
           'Что хранится при отметке: время, местоположение и его точность, зона и расстояние до неё, оценка совпадения лица и результат проверки живого присутствия, устройство, сетевой адрес и одно небольшое фото лица в зашифрованном виде. Хранятся также запросы на исправление и отсутствие и решения руководителя.',
@@ -254,7 +254,7 @@ export const PRIVACY_TEXT: LegalTexts = {
   },
   uz: {
     title: 'Maxfiylik to‘g‘risida xabarnoma',
-    updated: '2026-yil 22-dekabrda yangilangan',
+    updated: '2026-yil 25-dekabrda yangilangan',
     sections: [
       {
         id: 'who',
@@ -297,7 +297,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         heading: 'Xodimlar davomati',
         paragraphs: [
           'Bu faqat SamMeet davomatidan foydalanadigan tashkilot xodimlariga tegishli; shaxsiy hisobda davomat yo‘q. Undan foydalanishni tashkilot hal qiladi, yozuvlarni esa uning administratorlari ko‘radi.',
-          'Yuz rasmlari: tashkilot administratori yuz tekshiruvi uchun xodimning bir yoki bir nechta rasmini qo‘shadi va xodimning roziligini qayd etadi (kim qayd etgani, qachon va qaysi rozilik matni). Har bir rasmdan solishtirish uchun yuz shabloni olinadi. Rasmlar va shablonlar shifrlangan holda saqlanadi (tashkilot o‘z kalitini ishlatsa, shu kalit bilan), shablon hech kimga ko‘rsatilmaydi. Ular administrator rasmni yoki xodimni o‘chirguncha saqlanadi.',
+          'Yuz rasmlari: tashkilot administratori yuz tekshiruvi uchun xodimning bir yoki bir nechta rasmini qo‘shadi va xodimning roziligini qayd etadi (kim qayd etgani, qachon va qaysi rozilik matni). Har bir rasmdan solishtirish uchun yuz shabloni olinadi. Rasmlar va shablonlar shifrlangan holda saqlanadi (tashkilot o‘z kalitini ishlatsa, shu kalit bilan), shablon hech kimga ko‘rsatilmaydi. Ular administrator rasmni yoki xodimni o‘chirguncha, ishdan ketgan xodimniki esa oxirgi ish kunidan keyin ko‘pi bilan 30 kun saqlanadi.',
           'Davomatdan o‘tish («Davomatdan o‘tish»): Android telefondagi SamMeet ilovasi joylashuvni, uning aniqligini va telefon soxta deb bildirgan-bildirmaganini yuboradi, server esa u tashkilotning ofis hududlaridan biri ichida ekanini tekshiradi; hududdan tashqarida davomatdan o‘tish rad etiladi, agar tashkilot shu xodimga masofadan ishlashga ruxsat bermagan bo‘lsa. Yuz tekshiruvi yoqilgan bo‘lsa (standart holatda yoqilgan), xodim boshini tasodifiy tartibda burayotganda kamera bir necha kadr oladi va ular SamMeet’ning o‘z serverida xodim rasmlari bilan solishtiriladi. Xodim brauzerdan yoki kompyuterdan davomatdan o‘ta olmaydi.',
           'Ofis kioski: ofisdagi bitta hududga bog‘langan planshet yoki kompyuter, unda xodimlar hisobga kirmasdan yuz orqali davomatdan o‘tadi. Kiosk yuzni tashkilot xodimlarining rasmlari bilan solishtiradi; qurilma joylashuvi o‘rniga hudud joylashuvi yoziladi.',
           'Davomatdan o‘tishda nima saqlanadi: vaqt, joylashuv va uning aniqligi, hudud va ungacha masofa, yuz mosligi bahosi va jonli ekanlik tekshiruvi natijasi, qurilma, tarmoq manzili va shifrlangan bitta kichik yuz rasmi. Tuzatish va yo‘qlik so‘rovlari hamda rahbar qarorlari ham saqlanadi.',

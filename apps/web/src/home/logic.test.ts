@@ -253,6 +253,7 @@ describe('planSummary', () => {
   });
   it('an organization without a trial is unlimited: no days, no limits, never expired', () => {
     const none = { trial: false, endsAt: null, maxParticipants: null, maxMinutes: null };
+    expect(planSummary({ ...none, maxMinutes: 60 }, NOW)).toMatchObject({ kind: 'standard', maxMinutes: 60 });
     expect(planSummary(none, NOW)).toEqual({ kind: 'unlimited', daysLeft: null, expired: false, maxParticipants: null, maxMinutes: null });
   });
   it('treats a NULL, 0 or broken limit as "no limit", never as 0', () => {

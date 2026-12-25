@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { loadPolicies } from '../admin/policies.js';
 import { withTenant } from '../db/tenant.js';
 import { MeetingError } from '../meetings/meetings.service.js';
+import { STANDARD_MINUTES } from './limits.js';
 
 export interface TrialStatus {
   trial: boolean;
@@ -20,7 +21,7 @@ export interface EffectiveLimits {
 
 /**
  * Trial rules of an organization, read from org_licenses (trial_ends_at, max_participants, max_meeting_minutes).
- * An organization without trial fields (a paid or hand-made one) or on the "max" plan is never limited by anything in here.
+ * The "max" plan is never limited by anything in here; on the standard plan a meeting lasts STANDARD_MINUTES unless the licence says otherwise.
  */
 export class TrialLimits {
   constructor(private readonly pool: Pool) {}
@@ -29,19 +30,20 @@ export class TrialLimits {
     return withTenant(this.pool, orgId, async (c) => {
       const r = await c.query('SELECT plan, trial_ends_at, max_participants, max_meeting_minutes FROM org_licenses');
       const row = r.rows[0] as { plan: string; trial_ends_at: Date | null; max_participants: number | null; max_meeting_minutes: number | null } | undefined;
-      return row?.plan === 'max' ? undefined : row; // the "max" plan has no licence limits of any kind (migration 058)
+      if (row?.plan === 'max') return { trialEndsAt: null, participants: null, minutes: null }; // no licence limits of any kind (migration 058)
+      return { trialEndsAt: row?.trial_ends_at ?? null, participants: row?.max_participants ?? null, minutes: row?.max_meeting_minutes ?? STANDARD_MINUTES };
     });
   }
 
   async status(orgId: string): Promise<TrialStatus> {
-    const row = await this.license(orgId);
-    if (!row || !row.trial_ends_at) return { trial: false, expired: false, endsAt: null, maxParticipants: null, maxMinutes: null };
+    const lic = await this.license(orgId);
+    if (!lic.trialEndsAt) return { trial: false, expired: false, endsAt: null, maxParticipants: null, maxMinutes: lic.minutes };
     return {
       trial: true,
-      expired: row.trial_ends_at.getTime() <= Date.now(),
-      endsAt: row.trial_ends_at.toISOString(),
-      maxParticipants: row.max_participants,
-      maxMinutes: row.max_meeting_minutes,
+      expired: lic.trialEndsAt.getTime() <= Date.now(),
+      endsAt: lic.trialEndsAt.toISOString(),
+      maxParticipants: lic.participants,
+      maxMinutes: lic.minutes,
     };
   }
 
@@ -52,15 +54,15 @@ export class TrialLimits {
 
   /**
    * The participant cap is the lower of the organization policy and the licence cap; the time limit is the licence's.
-   * Trials carry both caps; so does a personal workspace (migration 049), which never expires. Other organizations have none.
+   * Trials carry both caps; so does a personal workspace (migration 049), which never expires. Other organizations have only the time limit.
    */
   async effectiveLimits(orgId: string): Promise<EffectiveLimits> {
     const [policy, lic] = await Promise.all([withTenant(this.pool, orgId, (c) => loadPolicies(c)), this.license(orgId)]);
-    const cap = lic?.max_participants ?? null;
+    const cap = lic.participants;
     return {
-      trial: Boolean(lic?.trial_ends_at),
+      trial: Boolean(lic.trialEndsAt),
       maxParticipants: cap ? Math.min(policy.maxParticipants, cap) : policy.maxParticipants,
-      maxMinutes: lic?.max_meeting_minutes ?? null,
+      maxMinutes: lic.minutes,
     };
   }
 }

@@ -409,7 +409,7 @@ export class CallSession {
       .on(RoomEvent.Reconnecting, on(() => this.store.patch({ reconnecting: true })))
       .on(RoomEvent.Reconnected, on(() => this.store.patch({ reconnecting: false })))
       .on(RoomEvent.AudioPlaybackStatusChanged, on(() => this.store.patch({ audioBlocked: !room.canPlaybackAudio })))
-      .on(RoomEvent.Disconnected, on((reason?: DisconnectReason) => this.inputs.onLeave({ notice: leaveNotice(reason) })));
+      .on(RoomEvent.Disconnected, on((reason?: DisconnectReason) => this.inputs.onLeave({ notice: leaveNotice(reason, room.metadata) })));
   }
 
   private async connect(room: Room, e2ee: ReturnType<E2eeModule['createE2eeRoomOptions']> | null): Promise<void> {

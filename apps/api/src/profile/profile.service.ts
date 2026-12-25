@@ -32,13 +32,10 @@ export interface ProfileView {
   dateFormat: 'dmy' | 'mdy' | 'ymd' | null;
   timeFormat: '24h' | '12h' | null;
   avatarUrl: string | null;
-  /** The organization's departments to choose from. */
-  departments: Array<{ id: string; name: string }>;
 }
 
 export interface ProfilePatch {
   jobTitle?: string | null;
-  departmentId?: string | null;
   phone?: string | null;
   timeZone?: string | null;
   dateFormat?: 'dmy' | 'mdy' | 'ymd' | null;
@@ -105,7 +102,6 @@ export class ProfileService {
         [user.userId],
       );
       const x = r.rows[0] as Record<string, string | null>;
-      const deps = await c.query('SELECT id, name FROM departments ORDER BY lower(name)');
       return {
         name: x['display_name'] || user.name,
         email: x['email'] ?? user.email,
@@ -117,7 +113,6 @@ export class ProfileService {
         dateFormat: (x['date_format'] as ProfileView['dateFormat']) ?? null,
         timeFormat: (x['time_format'] as ProfileView['timeFormat']) ?? null,
         avatarUrl: avatarUrl(x['avatar_id'] ?? null),
-        departments: deps.rows as Array<{ id: string; name: string }>,
       };
     });
   }
@@ -125,13 +120,6 @@ export class ProfileService {
   async update(user: AuthedUser, patch: ProfilePatch): Promise<ProfileView> {
     if (patch.timeZone && !isTimeZone(patch.timeZone)) throw new ProfileError(400, 'invalid_time_zone', 'unknown time zone');
     await withTenant(this.pool, user.orgId, async (c) => {
-      if (patch.departmentId !== undefined) {
-        if (patch.departmentId !== null) {
-          const d = await c.query('SELECT 1 FROM departments WHERE id = $1', [patch.departmentId]); // RLS: own organization only
-          if (!d.rowCount) throw new ProfileError(400, 'invalid_department', 'unknown department');
-        }
-        await c.query('UPDATE users SET department_id = $2 WHERE id = $1', [user.userId, patch.departmentId]);
-      }
       const cols: Array<[keyof ProfilePatch, string]> = [
         ['jobTitle', 'job_title'],
         ['phone', 'phone'],
@@ -147,7 +135,7 @@ export class ProfileService {
           [user.userId, ...set.map(([k]) => (typeof patch[k] === 'string' && (patch[k] as string).trim() === '' ? null : patch[k]))],
         );
       }
-      const changed = [...set.map(([k]) => k), ...(patch.departmentId !== undefined ? ['departmentId'] : [])];
+      const changed = set.map(([k]) => k);
       if (changed.length) await this.audit(c, user, 'profile.update', changed.join(','));
     });
     return this.get(user);

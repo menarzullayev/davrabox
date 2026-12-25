@@ -42,7 +42,7 @@ export const profileRu: Record<ProfileKey, string> = {
   pfInfo: 'Личные данные',
   pfJobTitle: 'Должность',
   pfDepartment: 'Отдел',
-  pfNoDepartment: 'Не выбран',
+  pfDepartmentHint: 'Отдел назначает администратор организации.',
   pfPhone: 'Телефон',
   pfPhoneHint: 'Необязательно. Другим участникам никогда не показывается.',
   pfTimeZone: 'Часовой пояс',

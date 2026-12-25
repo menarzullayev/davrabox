@@ -1,7 +1,6 @@
 import { tx } from '../../home/text';
 import type { Lang } from '../../i18n';
 import { ContactDialog } from '../../brand/ContactDialog';
-import { REPO_URL } from '../menu';
 import '../landing-stitch.css'; // the footer's own rules: /help showed bare links without them
 
 /** Contact address of the operator. TO CONFIRM before publication (see the PR description): it is the only mailto on the page. */
@@ -25,12 +24,6 @@ export function Footer({ lang }: { lang: Lang }) {
           </li>
           <li>
             <a href={`mailto:${CONTACT_EMAIL}`}>{tx(lang, 'lnFootContact')}</a>
-          </li>
-          <li>
-            <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-              {tx(lang, 'lnFootSource')}
-              <span className="ln-sr"> ({tx(lang, 'lnTrustExternal')})</span>
-            </a>
           </li>
         </ul>
       </div>

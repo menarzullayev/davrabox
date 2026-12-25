@@ -81,6 +81,8 @@ const uz = {
   leaveHostBody: 'Siz chiqsangiz, boshqalar suhbatni davom ettiradi. Uchrashuvni hamma uchun tugatsangiz, barcha ishtirokchilar chiqariladi.',
   endForAll: 'Hamma uchun tugatish',
   meetingEndedByHost: 'Tashkilotchi uchrashuvni hamma uchun tugatdi.',
+  callTimeLimit: 'Bepul tarifdagi uchrashuv vaqti tugadi. Tashkilotchi uni qayta boshlashi mumkin.',
+  callSuspended: 'Tashkilotingiz SamMeet’da to‘xtatildi, shuning uchun uchrashuv yakunlandi.',
   callRemoved: 'Sizni uchrashuvdan tashkilotchi chiqardi.',
   callDuplicate: 'Siz shu hisob bilan boshqa qurilma yoki oynadan kirdingiz, shuning uchun bu yerdagi ulanish yopildi.',
   callLost: 'Uchrashuv bilan aloqa uzildi. Qayta kirib ko‘ring.',

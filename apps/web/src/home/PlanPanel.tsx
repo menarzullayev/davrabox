@@ -9,8 +9,8 @@ import { CONTACT_EMAIL } from '../brand/contact';
 export const PRICING_HREF = '/#pricing';
 
 function PlanBadge({ lang, plan }: { lang: Lang; plan: PlanSummary }) {
-  const tone = plan.kind === 'expired' ? 'danger' : plan.kind === 'unlimited' ? 'success' : 'gold';
-  const key = plan.kind === 'expired' ? 'hPlanEnded' : plan.kind === 'unlimited' ? 'hPlanNoTrial' : 'hPlanTrial';
+  const tone = plan.kind === 'expired' ? 'danger' : plan.kind === 'unlimited' ? 'success' : plan.kind === 'standard' ? 'neutral' : 'gold';
+  const key = plan.kind === 'expired' ? 'hPlanEnded' : plan.kind === 'unlimited' ? 'hPlanNoTrial' : plan.kind === 'standard' ? 'hPlanStandard' : 'hPlanTrial';
   return (
     <Badge tone={tone} data-testid="plan-badge">
       <IconShieldCheck size={12} />

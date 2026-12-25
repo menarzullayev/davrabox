@@ -61,7 +61,7 @@ const SWEEPER = Symbol('TRIAL_SWEEPER');
     AuthGuard,
     IdentityGuard,
     // The platform console (migration 050) shares this module's pool and identity-provider client.
-    { provide: PLATFORM, useFactory: (pool: Pool, kc: KeycloakAdmin | null) => new PlatformService(pool, kc, platformOwners(process.env)), inject: [SIGNUP_POOL, KEYCLOAK] },
+    { provide: PLATFORM, useFactory: (pool: Pool, kc: KeycloakAdmin | null, sweeper: TrialRoomSweeper) => new PlatformService(pool, kc, platformOwners(process.env), () => sweeper.sweepOnce()), inject: [SIGNUP_POOL, KEYCLOAK, SWEEPER] },
     PlatformGuard,
     { provide: RETENTION, useFactory: (pool: Pool, kc: KeycloakAdmin | null) => new TrialRetentionJob(pool, kc), inject: [SIGNUP_POOL, KEYCLOAK] },
     {

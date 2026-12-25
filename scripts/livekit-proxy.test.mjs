@@ -35,10 +35,4 @@ describe('LiveKit is published for signalling only', () => {
       }
     });
   }
-
-  it('the Helm ingress routes only /livekit/rtc to LiveKit', () => {
-    const ingress = read('deploy/helm/davrabox/templates/ingress.yaml');
-    const routes = [...ingress.matchAll(/path:\s*(\S+?),.*name:\s*livekit/g)].map((m) => m[1]);
-    expect(routes).toEqual(['/livekit/rtc']);
-  });
 });

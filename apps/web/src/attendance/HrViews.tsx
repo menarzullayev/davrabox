@@ -21,6 +21,7 @@ export const thisMonth = (now = new Date()) => now.toLocaleDateString('en-CA', {
 const STATE: Record<DayState, { key: Key; tone: Tone }> = {
   present: { key: 'hrStPresent', tone: 'success' },
   late: { key: 'hrStLate', tone: 'warning' },
+  waiting: { key: 'hrWaiting', tone: 'neutral' },
   absent: { key: 'hrStAbsent', tone: 'danger' },
   day_off: { key: 'hrStDayOff', tone: 'neutral' },
   unscheduled: { key: 'hrStUnscheduled', tone: 'neutral' },

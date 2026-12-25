@@ -81,6 +81,8 @@ export const en: Record<Key, string> = {
   leaveHostBody: 'If you leave, the others can carry on. If you end the meeting for everyone, all participants are disconnected.',
   endForAll: 'End for everyone',
   meetingEndedByHost: 'The host ended the meeting for everyone.',
+  callTimeLimit: 'The meeting time of the free plan is over. The host can start the meeting again.',
+  callSuspended: 'Your organisation was suspended on SamMeet, so the meeting has ended.',
   callRemoved: 'The host removed you from the meeting.',
   callDuplicate: 'You joined with this account on another device or tab, so this connection was closed.',
   callLost: 'The connection to the meeting was lost. Try joining again.',

@@ -10,7 +10,7 @@ export function formatClock(ms: number): string {
 
 export type LimitState = 'ok' | 'warn' | 'urgent' | 'over';
 
-/** How close a trial meeting is to its time limit: 5 minutes = warning, 1 minute = urgent, 0 = over. */
+/** How close a meeting is to its time limit: 5 minutes = warning, 1 minute = urgent, 0 = over. */
 export function limitState(remainingMs: number): LimitState {
   if (remainingMs <= 0) return 'over';
   if (remainingMs <= 60_000) return 'urgent';

@@ -41,7 +41,7 @@ export const profileUz = {
   pfInfo: 'Shaxsiy ma’lumotlar',
   pfJobTitle: 'Lavozim',
   pfDepartment: 'Bo‘lim',
-  pfNoDepartment: 'Tanlanmagan',
+  pfDepartmentHint: 'Bo‘limni tashkilot administratori belgilaydi.',
   pfPhone: 'Telefon',
   pfPhoneHint: 'Ixtiyoriy. Boshqa ishtirokchilarga hech qachon ko‘rsatilmaydi.',
   pfTimeZone: 'Vaqt mintaqasi',

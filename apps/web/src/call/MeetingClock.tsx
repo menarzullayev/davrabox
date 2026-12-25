@@ -8,7 +8,7 @@ export interface MeetingClockProps {
   lang: Lang;
   /** When the room opened (ISO); without it the clock counts from when this screen opened. */
   startedAt?: string;
-  /** Trial meetings: when the room is closed (ISO). */
+  /** Standard plan: when the room is closed (ISO). */
   endsAt?: string;
 }
 

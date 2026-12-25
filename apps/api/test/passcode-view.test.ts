@@ -63,17 +63,19 @@ describe('meeting passcode for the host', () => {
 
   it('a co-host sees it once promoted, and no longer after the grant is revoked', async () => {
     const m = await svc.create(host, { title: 'PV', passcode: 'cohost-too-1' });
-    expect((await listed(co, m.code))?.passcode).toBeNull();
+    expect(await listed(co, m.code)).toBeUndefined(); // not theirs, never entered: the code is not shown
     await svc.setCohost(host, m.code, co.userId, true);
     expect((await listed(co, m.code))?.passcode).toBe('cohost-too-1');
     expect(await svc.myRole(co, m.code)).toMatchObject({ role: 'cohost', passcode: 'cohost-too-1' });
     await svc.setCohost(host, m.code, co.userId, false);
-    expect((await listed(co, m.code))?.passcode).toBeNull();
+    expect(await listed(co, m.code)).toBeUndefined();
     expect(await svc.myRole(co, m.code)).toEqual({ role: 'member' });
   });
 
   it('other members and org admins never get it (they still see that there is one)', async () => {
     const m = await svc.create(host, { title: 'PV', passcode: 'not-for-you' });
+    expect(await listed(member, m.code)).toBeUndefined();
+    await owner.query('INSERT INTO meeting_access (meeting_id, user_id, org_id) VALUES ($1, $2, $3)', [m.id, member.userId, member.orgId]); // they were let in once
     for (const u of [member, orgAdmin]) {
       const row = await listed(u, m.code);
       expect(row?.has_passcode).toBe(true);

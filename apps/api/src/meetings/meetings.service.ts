@@ -51,7 +51,7 @@ export interface JoinedResult {
   e2eeAuto?: true;
   /** When the room was opened (ISO): the call screen's meeting timer counts from here. */
   startedAt?: string;
-  /** Trial organizations only: when the room is closed (opened + the time limit). The call screen warns before it. */
+  /** Standard plan only: when the room is closed (opened + the time limit). The call screen warns before it. */
   endsAt?: string;
   /** Host side only: whether the meeting is locked now (the lock button shows the real state after a reload). */
   locked?: boolean;
@@ -246,22 +246,26 @@ export class MeetingsService {
   }
 
   /**
-   * The newest 100 of the organisation, and with them always the caller's own newest 100 and everything still to come (or
-   * started in the last day): in a busy organisation those used to fall off the end of the list.
+   * The newest 100 the caller may see, and with them always their own newest 100 and everything still to come (or started in the
+   * last day): in a busy organisation those used to fall off the end of the list. A meeting's code lets anybody in the
+   * organisation join it, so a member sees only the meetings they host, co-host or have entered (by an invitation link or a
+   * code); administrators see all of them (owner decision 2026-12-25).
    */
   async list(user: AuthedUser): Promise<ListedMeeting[]> {
     return withTenant(this.pool, user.orgId, async (c) => {
+      const mine = `($2 OR x.host_user_id = $1 OR EXISTS (SELECT 1 FROM meeting_cohosts h WHERE h.meeting_id = x.id AND h.user_id = $1)
+                    OR EXISTS (SELECT 1 FROM meeting_access a WHERE a.meeting_id = x.id AND a.user_id = $1))`;
       const r = await c.query(
         `SELECT m.id, m.code, m.title, m.waiting_room, m.locked, m.scheduled_at, m.created_at, m.ended_at, m.e2ee, m.e2ee_auto, m.guest_mode,
                 m.host_user_id = $1 AS is_host, (m.passcode_hash IS NOT NULL) AS has_passcode, m.host_user_id, m.passcode_enc,
                 EXISTS (SELECT 1 FROM meeting_cohosts ch WHERE ch.meeting_id = m.id AND ch.user_id = $1) AS is_cohost,
                 EXISTS (SELECT 1 FROM meeting_sessions s WHERE s.meeting_id = m.id AND s.ended_at IS NULL) AS live
          FROM meetings m WHERE m.id IN (
-           (SELECT id FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 100)
+           (SELECT x.id FROM meetings x WHERE x.personal_owner IS NULL AND x.cancelled_at IS NULL AND ${mine} ORDER BY x.created_at DESC LIMIT 100)
            UNION (SELECT id FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL AND host_user_id = $1 ORDER BY created_at DESC LIMIT 100)
-           UNION (SELECT id FROM meetings WHERE personal_owner IS NULL AND cancelled_at IS NULL AND ended_at IS NULL AND scheduled_at > now() - interval '1 day' ORDER BY scheduled_at LIMIT 200))
+           UNION (SELECT x.id FROM meetings x WHERE x.personal_owner IS NULL AND x.cancelled_at IS NULL AND x.ended_at IS NULL AND x.scheduled_at > now() - interval '1 day' AND ${mine} ORDER BY x.scheduled_at LIMIT 200))
          ORDER BY m.created_at DESC`,
-        [user.userId],
+        [user.userId, user.role === 'org_admin'],
       );
       // `passcode`: the plain passcode, only on meetings the caller hosts or co-hosts (null elsewhere, and for meetings
       // created before it was stored). The stored ciphertext and the host id never leave the API.

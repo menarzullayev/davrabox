@@ -6,7 +6,7 @@ function buildQuery(params: Record<string, string | undefined>): string {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-export type DayState = 'day_off' | 'unscheduled' | 'absent' | 'late' | 'present';
+export type DayState = 'day_off' | 'unscheduled' | 'waiting' | 'absent' | 'late' | 'present';
 export type RequestState = 'pending' | 'approved' | 'rejected';
 
 export interface HrAccess {

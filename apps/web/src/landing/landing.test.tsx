@@ -144,7 +144,7 @@ describe('landing page', () => {
     const band = container.querySelector('#ln-security')!;
     expect(band.querySelector('h2')?.textContent).toBe('Secure. Simple. In your control.');
     expect(band.querySelectorAll('li')).toHaveLength(4);
-    expect(band.querySelector('a[href="https://github.com/menarzullayev/davrabox"]')?.getAttribute('rel')).toContain('noopener');
+    expect(container.querySelector('a[href*="github.com"]')).toBeNull(); // the code is not open source: nothing says so (owner decision 2026-12-25)
     // The hero shows a vignette with a text alternative, not a picture; the vignettes inside the cards are decorative.
     expect(container.querySelector('.ln-hero img')).toBeNull();
     expect(container.querySelector('.ln-hero [role="img"]')?.getAttribute('aria-label')).toMatch(/A SamMeet meeting window/);
@@ -163,7 +163,7 @@ describe('landing page', () => {
     expect(localStorage.getItem('lang')).toBe('ru');
   });
 
-  it('the footer links the help centre, the published legal pages, the contact address and the source code', () => {
+  it('the footer links the help centre, the published legal pages, and the contact address', () => {
     renderLanding('en');
     const footer = document.querySelector('footer')!;
     const mail = within(footer).getByRole('link', { name: 'Contact' });
@@ -171,7 +171,6 @@ describe('landing page', () => {
     expect(within(footer).getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
     expect(within(footer).getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe('/privacy');
     expect(within(footer).getByRole('link', { name: 'Terms of use' }).getAttribute('href')).toBe('/terms');
-    expect(within(footer).getByRole('link', { name: /Source code/ }).getAttribute('href')).toBe('https://github.com/menarzullayev/davrabox');
   });
 });
 

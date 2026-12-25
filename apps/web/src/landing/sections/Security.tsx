@@ -1,7 +1,6 @@
 import { tx } from '../../home/text';
 import type { Key, Lang } from '../../i18n';
 import { IconDownload, IconKey, IconLock, IconShieldCheck, type IconComponent } from '../../ui';
-import { REPO_URL } from '../menu';
 
 const ITEMS: ReadonlyArray<{ icon: IconComponent; title: Key; text: Key }> = [
   { icon: IconLock, title: 'lnSec1T', text: 'lnSec1D' },
@@ -19,10 +18,6 @@ export function Security({ lang }: { lang: Lang }) {
           <h2 className="ln-h2" id="ln-sec-h">{tx(lang, 'lnSecTitle')}</h2>
           <p className="ln-lead">{tx(lang, 'lnSecLead')}</p>
         </div>
-        <a className="ln-sec__chip" href={REPO_URL} target="_blank" rel="noopener noreferrer">
-          {tx(lang, 'lnSecOpen')}
-          <span className="ln-sr"> ({tx(lang, 'lnTrustExternal')})</span>
-        </a>
       </div>
       <ul className="ln-sec__grid">
         {ITEMS.map(({ icon: Icon, title, text }) => (

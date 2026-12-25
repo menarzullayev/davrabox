@@ -95,6 +95,7 @@ export const homeUz = {
   hPlanMinutes: 'Maks. vaqt',
   hPlanUnlimited: 'Cheksiz',
   hPlanNoTrial: 'Cheksiz reja',
+  hPlanStandard: 'Standart reja',
   hPlanMin: '{n} daqiqa',
   hCreatedJustNow: 'Hozirgina yaratildi',
   hCreatedAt: 'Yaratilgan: {time}',
