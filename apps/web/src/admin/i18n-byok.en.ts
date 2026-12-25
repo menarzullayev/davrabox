@@ -4,7 +4,7 @@ import type { byokUz } from './i18n-byok';
 export const byokEn: Record<keyof typeof byokUz, string> = {
   admEncryption: 'Encryption keys',
   admEncIntro:
-    'Files and recordings are already encrypted: nothing to do here. An IT team can have the file keys wrapped by its own HashiCorp Vault (Transit) key. If that key is disabled or access is revoked in Vault, those files can no longer be read.',
+    'Files are already encrypted: nothing to do here. An IT team can have the file keys wrapped by its own HashiCorp Vault (Transit) key. If that key is disabled or access is revoked in Vault, those files can no longer be read.',
   admEncPlatform: 'The SamMeet key is in use: everything is protected. No key of your own is connected.',
   admEncConfigure: 'Connect a Vault key',
   admEncReplace: 'Replace the connection',

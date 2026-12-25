@@ -39,7 +39,10 @@ export interface KmsView {
   wrapped?: WrappedCounts;
 }
 
-/** `photos`: attendance reference photos (with their face templates) and check-in photos. */
+/**
+ * `files`: files shared in meetings, and the documents and personal details of employees. `photos`: attendance reference photos (with
+ * their face templates) and check-in photos.
+ */
 export interface WrappedCounts {
   files: number;
   recordings: number;
@@ -57,16 +60,18 @@ export interface RewrapResult {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CURSOR_RE = /^([frpc]):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const CURSOR_RE = /^([frpcdh]):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const MAX_REWRAP_BATCH = 500;
 
-type Phase = 'f' | 'r' | 'p' | 'c';
-/** Where wrapped data keys live, in the order the re-wrap walks. `second`: another key of the same row, bound to `<id>:emb`. */
-const PLACES: ReadonlyArray<{ phase: Phase; table: string; key: string; kek: string; where: string; second?: string }> = [
+type Phase = 'f' | 'r' | 'p' | 'c' | 'd' | 'h';
+/** Where wrapped data keys live, in the order the re-wrap walks. `second`: another key of the same row, bound to `<id>:<suffix>`. */
+const PLACES: ReadonlyArray<{ phase: Phase; table: string; key: string; kek: string; where: string; second?: { key: string; suffix: string } }> = [
   { phase: 'f', table: 'meeting_files', key: 'wrapped_key', kek: 'kek_id', where: 'true' },
   { phase: 'r', table: 'recordings', key: 'wrapped_key', kek: 'kek_id', where: "status = 'ready' AND wrapped_key IS NOT NULL" },
-  { phase: 'p', table: 'attendance_photos', key: 'wrapped_key', kek: 'kek_id', where: 'true', second: 'embedding_wrapped_key' },
+  { phase: 'p', table: 'attendance_photos', key: 'wrapped_key', kek: 'kek_id', where: 'true', second: { key: 'embedding_wrapped_key', suffix: 'emb' } },
   { phase: 'c', table: 'attendance_checkins', key: 'crop_wrapped_key', kek: 'crop_kek_id', where: 'crop_object_key IS NOT NULL AND crop_wrapped_key IS NOT NULL' },
+  { phase: 'd', table: 'hr_person_details', key: 'wrapped_key', kek: 'kek_id', where: 'true' },
+  { phase: 'h', table: 'hr_documents', key: 'wrapped_key', kek: 'kek_id', where: 'true', second: { key: 'meta_wrapped_key', suffix: 'meta' } },
 ];
 
 /**
@@ -108,7 +113,9 @@ export class ByokService {
 
   private async wrappedCounts(orgId: string): Promise<WrappedCounts> {
     return withTenant(this.pool, orgId, async (c) => {
-      const f = await c.query('SELECT count(*)::int AS n FROM meeting_files WHERE kek_id IS NOT NULL');
+      const f = await c.query(
+        'SELECT (SELECT count(*) FROM meeting_files WHERE kek_id IS NOT NULL)::int + (SELECT count(*) FROM hr_documents WHERE kek_id IS NOT NULL)::int + (SELECT count(*) FROM hr_person_details WHERE kek_id IS NOT NULL)::int AS n',
+      );
       const r = await c.query('SELECT count(*)::int AS n FROM recordings WHERE kek_id IS NOT NULL');
       const p = await c.query(
         'SELECT (SELECT count(*) FROM attendance_photos WHERE kek_id IS NOT NULL)::int + (SELECT count(*) FROM attendance_checkins WHERE crop_kek_id IS NOT NULL AND crop_object_key IS NOT NULL)::int AS n',
@@ -285,7 +292,7 @@ export class ByokService {
         const rows = await withTenant(this.pool, user.orgId, async (c) =>
           (
             await c.query(
-              `SELECT id, ${key} AS wrapped_key, ${kek} AS kek_id${second ? `, ${second} AS second_key` : ''} FROM ${table} WHERE ${kek} IS DISTINCT FROM $1::text AND ${where} AND ($2::uuid IS NULL OR id > $2::uuid) ORDER BY id LIMIT $3`,
+              `SELECT id, ${key} AS wrapped_key, ${kek} AS kek_id${second ? `, ${second.key} AS second_key` : ''} FROM ${table} WHERE ${kek} IS DISTINCT FROM $1::text AND ${where} AND ($2::uuid IS NULL OR id > $2::uuid) ORDER BY id LIMIT $3`,
               [targetKek, after, budget],
             )
           ).rows as Array<{ id: string; wrapped_key: string; kek_id: string | null; second_key?: string }>,
@@ -308,10 +315,10 @@ export class ByokService {
               }
             };
             const rewrapped = await move(row.id, row.wrapped_key);
-            const moved2 = second && row.second_key ? await move(`${row.id}:emb`, row.second_key) : null;
+            const moved2 = second && row.second_key ? await move(`${row.id}:${second.suffix}`, row.second_key) : null;
             // Only if the row still has the key we read: a concurrent change wins and is picked up by the next call.
             await withTenant(this.pool, user.orgId, (c) =>
-              c.query(`UPDATE ${table} SET ${key} = $2, ${kek} = $3${moved2 ? `, ${second} = $5` : ''} WHERE id = $1 AND ${key} = $4`, [row.id, rewrapped, targetKek, row.wrapped_key, ...(moved2 ? [moved2] : [])]),
+              c.query(`UPDATE ${table} SET ${key} = $2, ${kek} = $3${moved2 ? `, ${second!.key} = $5` : ''} WHERE id = $1 AND ${key} = $4`, [row.id, rewrapped, targetKek, row.wrapped_key, ...(moved2 ? [moved2] : [])]),
             );
             processed++;
           } catch (e) {

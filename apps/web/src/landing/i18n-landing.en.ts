@@ -39,7 +39,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnModAtt4: 'Leave and absence requests, approved by the manager',
   lnModAtt5: 'Monthly timesheet: Excel and PDF',
 
-  lnFootPrivacy: 'Privacy policy',
+  lnFootPrivacy: 'Privacy notice',
   lnFootTerms: 'Terms of use',
   lnFootContact: 'Contact',
   lnCtTitle: 'Contact us',

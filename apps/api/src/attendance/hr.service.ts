@@ -14,7 +14,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const refuse = (status: number, code: string) => new AttendanceError(status, code, { code });
 const DAY_MS = 86_400_000;
 export const MAX_PENDING_REQUESTS = 50;
-const LIST_CAP = 500;
+/** Far above a real organisation: the page counts the people of these lists, so a cut list would disagree with the totals. */
+const LIST_CAP = 5000;
 /** Requests (alias r) without the corrections of a departure that people sent before 2026-12-23: departures are not recorded any more. */
 const ARRIVALS_ONLY = "r.correction_kind IS DISTINCT FROM 'out'";
 
@@ -415,7 +416,8 @@ export class HrService {
           if (list) add(list, person);
         };
         const away = d.absences.some((x) => covers(x, date));
-        if (working && !away) hit('expected');
+        // Who came without being due (a day off, no schedule, on leave) is counted too, so "arrived of expected" never hides an absence.
+        if ((working && !away) || sum.firstIn) hit('expected');
         if (sum.firstIn) {
           hit('present', 'present');
           if (sum.lateMinutes > 0) hit('late', 'late');

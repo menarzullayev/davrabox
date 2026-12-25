@@ -66,7 +66,7 @@
 // buttons fit side by side; without script the stock text stays.
 (function () {
   var TEXT = { en: 'Continue with ', ru: 'Продолжить через ', uz: '' };
-  var SUFFIX = { en: '', ru: '', uz: ' bilan davom etish' };
+  var SUFFIX = { en: '', ru: '', uz: ' orqali davom etish' };
   var NAME = { google: 'Google', microsoft: 'Microsoft' };
   function init() {
     var links = document.querySelectorAll('#kc-social-providers a[id^="social-"]');

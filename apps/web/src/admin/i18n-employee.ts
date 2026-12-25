@@ -61,7 +61,7 @@ export const empUz = {
   empErrPhotoLowQuality: '{n}-rasm sifati past (xira yoki qorong‘i). Yorug‘roq, aniqroq rasm tanlang.',
   empErrPhotoInvalid: '{n}-rasmni o‘qib bo‘lmadi: JPEG yoki PNG, 5 MB gacha bo‘lsin.',
   empErrFace: 'Yuzni tanish xizmati hozir ishlamayapti. Xodim qo‘shilmadi — birozdan so‘ng qayta urinib ko‘ring.',
-  empErrPartialIdentity: 'Xodim saqlanmadi, lekin “{login}” kirish hisobi qolib ketdi. Uni qayta yaratib bo‘lmaydi: tizim administratoriga murojaat qiling.',
+  empErrPartialIdentity: 'Xodim saqlanmadi, lekin «{login}» kirish hisobi qolib ketdi. Uni qayta yaratib bo‘lmaydi: tizim administratoriga murojaat qiling.',
   empErrPartialPassword: 'Yangi parol o‘rnatildi, ammo boshqa o‘zgarishlar saqlanmadi. Ularni qayta saqlang.',
   empErrOwner: 'Tashkilot egasining hisobini faqat egasining o‘zi o‘zgartira oladi.',
   empErrAdmin: 'Boshqa administratorning login, email yoki parolini faqat tashkilot egasi o‘zgartira oladi.',

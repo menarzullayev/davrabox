@@ -283,6 +283,11 @@ export interface HrOrder {
   department: string | null;
   from: string | null;
   to: string | null;
+  /** '' in orders written before titles, or without a template: the kind is the title then. */
+  title: string;
+  templateId: string | null;
+  /** The newest signed scan kept for this order. */
+  signedDocumentId: string | null;
   body: string;
   /** Its days are in the timesheet as this absence. */
   inTimesheet: boolean;
@@ -290,8 +295,33 @@ export interface HrOrder {
   by: string | null;
   cancelledAt: string | null;
 }
+/** A text with places in braces that an order is composed from (order-places.ts). */
+export interface OrderTemplate {
+  id: string;
+  kind: OrderKind;
+  name: string;
+  body: string;
+  updatedAt: string;
+}
+export type NewTemplate = Pick<OrderTemplate, 'kind' | 'name' | 'body'>;
+/** What stands at the head and the foot of an order; '' = not set. */
+export interface Letterhead {
+  fullName: string;
+  city: string;
+  address: string;
+  tin: string;
+  headName: string;
+  headPosition: string;
+}
+export type HrSettings = Letterhead & { requiredDocs: string[] };
+/** The part of an employee's file that fills an order (GET X/people-files/:id); the whole of it is in filesApi.ts. */
+export interface OrderPerson {
+  employee: { id: string; name: string; department: string | null; hiredOn: string | null };
+  details: { lastName: string; firstName: string; middleName: string; birthDate: string; position: string; passportNumber: string; pinfl: string; address: string } | null;
+}
 export interface OrdersPage {
   organization: string;
+  letterhead: Letterhead;
   nextNumber: string;
   employees: Array<{ id: string; name: string }>;
   absenceTypes: Array<{ id: string; name: string }>;
@@ -304,6 +334,8 @@ export interface NewOrder {
   employeeId: string | null;
   from: string | null;
   to: string | null;
+  title: string;
+  templateId: string | null;
   body: string;
   absenceTypeId: string | null;
 }
@@ -312,6 +344,7 @@ export interface NewOrder {
 export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOptions['fetchFn']) {
   const o = { token: getToken, fetchFn };
   const P = '/v1/attendance';
+  const X = '/v1/admin/attendance'; // administrators only
   return {
     access: () => json<HrAccess>(`${P}/access`, o),
     history: (month: string, employeeId?: string) => json<{ month: string; days: HistoryDay[] }>(`${P}/history${buildQuery({ month, employeeId })}`, o),
@@ -372,6 +405,31 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
     orders: (year: number) => json<OrdersPage>(`/v1/admin/attendance/orders${buildQuery({ year: String(year) })}`, o),
     createOrder: (body: NewOrder) => json<{ id: string }>('/v1/admin/attendance/orders', { ...o, method: 'POST', body }),
     cancelOrder: (id: string) => json<{ id: string }>(`/v1/admin/attendance/orders/${encodeURIComponent(id)}/cancel`, { ...o, method: 'POST' }),
+    orderTemplates: () => json<{ items: OrderTemplate[] }>(`${X}/order-templates`, o),
+    createTemplate: (body: NewTemplate) => json<{ id: string }>(`${X}/order-templates`, { ...o, method: 'POST', body }),
+    updateTemplate: (id: string, body: NewTemplate) => json<{ id: string }>(`${X}/order-templates/${encodeURIComponent(id)}`, { ...o, method: 'PUT', body }),
+    deleteTemplate: (id: string) => json<{ id: string }>(`${X}/order-templates/${encodeURIComponent(id)}`, { ...o, method: 'DELETE' }),
+    hrSettings: () => json<HrSettings>(`${X}/hr-settings`, o),
+    putHrSettings: (body: HrSettings) => json<unknown>(`${X}/hr-settings`, { ...o, method: 'PUT', body }),
+    /** An order can be written without these details, so a slow answer is given up. */
+    orderPerson: (employeeId: string) => json<OrderPerson>(`${X}/people-files/${encodeURIComponent(employeeId)}`, { ...o, timeoutMs: 10_000 }),
+    /** Keeps a scan of the signed order with the employee's documents. One that could not be tied to the order is taken away again. */
+    async addSignedOrder(employeeId: string, orderId: string, file: File): Promise<string> {
+      const docs = `${X}/people-files/${encodeURIComponent(employeeId)}/documents`;
+      const { id } = await json<{ id: string }>(`${docs}?kind=signedOrder`, { ...o, method: 'PUT', raw: file, headers: { 'X-File-Name': encodeURIComponent(file.name) } });
+      const one = `${docs}/${encodeURIComponent(id)}`;
+      try {
+        await json<unknown>(one, { ...o, method: 'PATCH', body: { orderId } });
+      } catch (e) {
+        await json<unknown>(one, { ...o, method: 'DELETE' }).catch(() => undefined);
+        throw e;
+      }
+      return id;
+    },
+    async signedOrder(employeeId: string, documentId: string, fallback: string): Promise<{ blob: Blob; filename: string }> {
+      const res = await request(`${X}/people-files/${encodeURIComponent(employeeId)}/documents/${encodeURIComponent(documentId)}`, o);
+      return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), fallback) };
+    },
     swaps: () => json<{ items: Swap[] }>(`${P}/swaps`, o),
     swapColleagues: () => json<{ items: Array<{ id: string; name: string }> }>(`${P}/swaps/colleagues`, o),
     createSwap: (b: { partnerId: string; requesterDay: string; partnerDay: string; reason: string }) => json<{ id: string }>(`${P}/swaps`, { ...o, method: 'POST', body: b }),

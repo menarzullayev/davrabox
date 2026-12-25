@@ -4,6 +4,7 @@ import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
 import { assertMonthsOpen, withdrawAbsence } from './absences.js';
 import { deductForApproval } from './balances.store.js';
+import { readHrSettings } from './hr-settings.service.js';
 import { nextDate } from './hr.service.js';
 import { localDayRange, localTime } from './schedule.js';
 
@@ -24,6 +25,9 @@ export interface NewOrder {
   employeeId: string | null;
   from: string | null;
   to: string | null;
+  title: string;
+  /** The template the text was made from; only remembered, the text is the order's own. */
+  templateId: string | null;
   body: string;
   /** Leave and business trips: the absence type the days get in the timesheet; null keeps the order on paper only. */
   absenceTypeId: string | null;
@@ -46,7 +50,8 @@ export class OrdersService {
   list(a: AuthedUser, year: number) {
     return withTenant(this.pool, a.orgId, async (c) => {
       const r = await c.query(
-        `SELECT o.id, o.number, o.order_date::text AS date, o.kind, o.employee_id, o.employee_name AS employee, o.department_name AS department, o.starts_on::text AS starts_on, o.ends_on::text AS ends_on, o.body,
+        `SELECT o.id, o.number, o.order_date::text AS date, o.kind, o.employee_id, o.employee_name AS employee, o.department_name AS department, o.starts_on::text AS starts_on, o.ends_on::text AS ends_on, o.title, o.template_id, o.body,
+                (SELECT f.id FROM hr_documents f WHERE f.org_id = o.org_id AND f.order_id = o.id ORDER BY f.created_at DESC, f.id LIMIT 1) AS signed_document_id,
                 o.request_id IS NOT NULL AS in_timesheet, t.name AS absence, o.cancelled_at, COALESCE(NULLIF(b.display_name, ''), b.email) AS by
            FROM hr_orders o LEFT JOIN attendance_absence_types t ON t.id = o.absence_type_id LEFT JOIN users b ON b.id = o.created_by
           WHERE o.year = $1 ORDER BY o.order_date DESC, o.created_at DESC, o.id LIMIT ${LIST_CAP}`,
@@ -60,6 +65,7 @@ export class OrdersService {
       const org = (await c.query('SELECT name FROM organizations WHERE id = $1', [a.orgId])).rows[0];
       return {
         organization: (org?.name ?? '') as string,
+        letterhead: await readHrSettings(c),
         nextNumber: String(next),
         employees: people.rows.map((x: Row) => ({ id: x.id as string, name: x.name as string })),
         absenceTypes: types.rows.map((x: Row) => ({ id: x.id as string, name: x.name as string })),
@@ -73,6 +79,9 @@ export class OrdersService {
           department: x.department as string | null,
           from: x.starts_on as string | null,
           to: x.ends_on as string | null,
+          title: x.title as string,
+          templateId: x.template_id as string | null,
+          signedDocumentId: x.signed_document_id as string | null,
           body: x.body as string,
           inTimesheet: x.in_timesheet as boolean,
           absence: x.absence as string | null,
@@ -94,9 +103,10 @@ export class OrdersService {
       }
       const away = i.absenceTypeId ? await this.addAbsence(c, a, i, who.user_id ?? null) : { requestId: null, balance: 0 };
       const r = await c.query(
-        `INSERT INTO hr_orders (org_id, number, order_date, kind, employee_id, starts_on, ends_on, body, absence_type_id, request_id, balance_days, created_by, employee_name, department_name, employee_user_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) ON CONFLICT (org_id, year, lower(number)) DO NOTHING RETURNING id`,
-        [a.orgId, i.number, i.date, i.kind, i.employeeId, i.from, i.to, i.body, i.absenceTypeId, away.requestId, away.balance, a.userId, who.name ?? null, who.department ?? null, who.user_id ?? null], // as they are today: an old order does not follow a later transfer
+        `INSERT INTO hr_orders (org_id, number, order_date, kind, employee_id, starts_on, ends_on, body, absence_type_id, request_id, balance_days, created_by, employee_name, department_name, employee_user_id, title, template_id)
+         -- A template deleted while the order was being filled in must not lose the order.
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, (SELECT t.id FROM hr_order_templates t WHERE t.id = $17)) ON CONFLICT (org_id, year, lower(number)) DO NOTHING RETURNING id`,
+        [a.orgId, i.number, i.date, i.kind, i.employeeId, i.from, i.to, i.body, i.absenceTypeId, away.requestId, away.balance, a.userId, who.name ?? null, who.department ?? null, who.user_id ?? null, i.title, i.templateId], // as they are today: an old order does not follow a later transfer
       );
       if (!r.rowCount) throw refuse(409, 'number_taken'); // the transaction takes the absence back too
       const id = r.rows[0].id as string;

@@ -1,36 +1,26 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ApiError } from '../http';
+import { saveBlob } from '../admin/download';
 import { t, type Lang } from '../i18n';
 import { PageHead } from '../pages/PageHead';
 import { isCapacitorShell } from '../platform/capacitor';
-import { Alert, Badge, Button, ConfirmDialog, DateTimePicker, Dialog, EmptyState, IconFile, IconPlus, LoadingState, Select, TextArea, TextField } from '../ui';
-import { monthYearText } from '../ui/dates';
+import { Alert, Badge, Button, ConfirmDialog, Dialog, EmptyState, FileField, IconDownload, IconFile, IconPlus, LoadingState, Select, Tabs, TextField } from '../ui';
 import { Panel } from './Board';
-import type { HrClient, HrOrder, NewOrder, OrderKind, OrdersPage } from './hrApi';
+import type { HrClient, HrOrder, OrderKind, OrderTemplate, OrdersPage } from './hrApi';
 import { day, thisMonth } from './HrViews';
-import { kindName, ot, type OrdKey } from './i18n-orders';
+import { kindName, ot } from './i18n-orders';
+import { errorText, uploadErrorText } from './order-errors';
+import { ORDER_KINDS } from './order-places';
+import { OrderDoc, period } from './OrderDoc';
+import { OrderForm } from './OrderForm';
+import { OrderTemplates } from './OrderTemplates';
 import { norm } from './TodayPeople';
 import './attendance.css';
 import './orders.css';
 
-const KINDS: OrderKind[] = ['hire', 'dismiss', 'transfer', 'leave', 'trip', 'reward', 'reprimand', 'other'];
-/** Which dates an order of a kind has: a period, one day (its label), or none. */
-const START: Partial<Record<OrderKind, OrdKey>> = { hire: 'startHire', dismiss: 'startDismiss', transfer: 'startTransfer' };
-const isAway = (k: OrderKind) => k === 'leave' || k === 'trip';
-const todayYmd = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
+const MAX_SCAN = 15 * 1024 * 1024;
 
-const ERRORS: Record<string, OrdKey> = { number_taken: 'errTaken', absence_overlap: 'errOverlap', own_request: 'errOwn', bad_dates: 'errDates' };
-function errorText(lang: Lang, e: unknown): string {
-  const code = e instanceof ApiError ? e.code : undefined;
-  const month = e instanceof ApiError ? /^(\d{4})-(\d{2})$/u.exec(String(e.extra?.month)) : null;
-  if (code === 'month_closed' && month) return ot(lang, 'errClosed', { m: monthYearText(lang, new Date(Number(month[1]), Number(month[2]) - 1, 1)) });
-  return ot(lang, (code && ERRORS[code]) || 'errFailed');
-}
-
-const period = (o: HrOrder, lang: Lang) => (o.from ? (o.to && o.to !== o.from ? `${day(o.from, lang)} – ${day(o.to, lang)}` : day(o.from, lang)) : '–');
-
-/** The organisation's register of HR orders: a year's list, a new order, one order to read and print, cancelling one. */
+/** The organisation's HR orders: the register of a year (new, read, print, cancel) and the templates they are composed from. */
 export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
   const thisYear = Number(thisMonth().slice(0, 4));
   const [year, setYear] = useState(thisYear);
@@ -38,7 +28,11 @@ export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState<OrderKind | ''>('');
   const [q, setQ] = useState('');
+  const [tab, setTab] = useState<'orders' | 'templates'>('orders');
+  const [templates, setTemplates] = useState<OrderTemplate[] | null>(null);
+  const [noTemplates, setNoTemplates] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [newTemplate, setNewTemplate] = useState(false);
   const [open, setOpen] = useState<HrOrder | null>(null);
   const [doomed, setDoomed] = useState<HrOrder | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,6 +57,16 @@ export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
     };
   }, [load]);
 
+  const loadTemplates = useCallback(async () => {
+    setNoTemplates(false);
+    try {
+      setTemplates((await client.orderTemplates()).items);
+    } catch {
+      setNoTemplates(true);
+    }
+  }, [client]);
+  useEffect(() => void loadTemplates(), [loadTemplates]);
+
   const revoke = async () => {
     if (!doomed) return;
     setBusy(true);
@@ -77,23 +81,18 @@ export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
       setBusy(false);
     }
   };
-  const shown = page?.items.filter((o) => (!kind || o.kind === kind) && norm(`${o.number} ${o.employee ?? ''}`).includes(norm(q.trim()))) ?? [];
+  const shown = page?.items.filter((o) => (!kind || o.kind === kind) && norm(`${o.number} ${o.employee ?? ''} ${o.title ?? ''}`).includes(norm(q.trim()))) ?? [];
+  const organization = page?.organization ?? '';
 
-  return (
-    <section aria-labelledby="hr-orders" className="adm-stack hr-view">
-      <PageHead
-        title={t(lang, 'hrTabOrders')}
-        titleId="hr-orders"
-        lead={ot(lang, 'lead')}
-        actions={<Button variant="primary" icon={<IconPlus size={18} />} disabled={!page} onClick={() => setAdding(true)} data-testid="order-add">{ot(lang, 'add')}</Button>}
-      />
+  const register = () => (
+    <div className="adm-stack">
       <div className="hr-filters">
         <Select label={ot(lang, 'year')} value={String(year)} onChange={(e) => setYear(Number(e.target.value))} data-testid="order-year">
           {Array.from({ length: 6 }, (_, i) => thisYear + 1 - i).map((y) => <option key={y} value={y}>{y}</option>)}
         </Select>
         <Select label={ot(lang, 'kind')} value={kind} onChange={(e) => setKind(e.target.value as OrderKind | '')} data-testid="order-filter">
           <option value="">{ot(lang, 'all')}</option>
-          {KINDS.map((k) => <option key={k} value={k}>{kindName(lang, k)}</option>)}
+          {ORDER_KINDS.map((k) => <option key={k} value={k}>{kindName(lang, k)}</option>)}
         </Select>
         <TextField type="search" label={ot(lang, 'search')} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
       </div>
@@ -121,7 +120,7 @@ export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
                     <tr key={o.id} data-testid="order-row">
                       <th scope="row">№ {o.number}</th>
                       <td data-label={ot(lang, 'date')}>{day(o.date, lang)}</td>
-                      <td data-label={ot(lang, 'kind')}>{kindName(lang, o.kind)}</td>
+                      <td data-label={ot(lang, 'kind')}><span>{kindName(lang, o.kind)}{o.title ? <span className="ord-sub">{o.title}</span> : null}</span></td>
                       <td data-label={ot(lang, 'employee')}>{o.employee ?? '–'}</td>
                       <td data-label={ot(lang, 'period')}>{period(o, lang)}</td>
                       <td data-label={ot(lang, 'state')}>
@@ -141,12 +140,31 @@ export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
           )}
         </Panel>
       )}
+    </div>
+  );
+
+  return (
+    <section aria-labelledby="hr-orders" className="adm-stack hr-view">
+      <PageHead
+        title={t(lang, 'hrTabOrders')}
+        titleId="hr-orders"
+        lead={ot(lang, 'lead')}
+        actions={
+          tab === 'orders' ? (
+            <Button key="order" variant="primary" icon={<IconPlus size={18} />} disabled={!page} onClick={() => setAdding(true)} data-testid="order-add">{ot(lang, 'add')}</Button>
+          ) : (
+            <Button key="template" variant="primary" icon={<IconPlus size={18} />} disabled={!templates} onClick={() => setNewTemplate(true)} data-testid="order-tpl-add">{ot(lang, 'tplAdd')}</Button>
+          )
+        }
+      />
+      <Tabs label={ot(lang, 'tabs')} value={tab} onChange={(id) => setTab(id as typeof tab)} tabs={[{ id: 'orders', label: t(lang, 'hrTabOrders'), panel: register() }, { id: 'templates', label: ot(lang, 'tabTemplates'), count: templates?.length || undefined, panel: <OrderTemplates client={client} lang={lang} items={templates} failed={noTemplates} reload={loadTemplates} letterhead={page?.letterhead} onLetterhead={() => void load()} adding={newTemplate} onAdded={() => setNewTemplate(false)} /> }]} />
       {adding && page ? (
         <OrderForm
           client={client}
           lang={lang}
           page={page}
           year={year}
+          templates={templates}
           onClose={() => setAdding(false)}
           onSaved={(y) => {
             setAdding(false);
@@ -171,9 +189,14 @@ export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
           </>
         }
       >
-        {open ? <div data-testid="order-doc"><OrderDoc o={open} organization={page?.organization ?? ''} lang={lang} /></div> : null}
+        {open ? (
+          <>
+            <div data-testid="order-doc"><OrderDoc o={open} organization={organization} letterhead={page?.letterhead} lang={lang} /></div>
+            {open.employeeId ? <SignedCopy key={open.id} client={client} lang={lang} o={open} employeeId={open.employeeId} onUploaded={(id) => { setOpen((x) => (x?.id === open.id ? { ...x, signedDocumentId: id } : x)); void load(); }} /> : null}
+          </>
+        ) : null}
       </Dialog>
-      {open ? createPortal(<div className="ord-print" data-testid="order-paper"><OrderDoc o={open} organization={page?.organization ?? ''} lang={lang} /></div>, document.body) : null}
+      {open ? createPortal(<div className="ord-print" data-testid="order-paper"><OrderDoc o={open} organization={organization} letterhead={page?.letterhead} lang={lang} /></div>, document.body) : null}
       <ConfirmDialog
         open={doomed !== null}
         title={ot(lang, 'revokeTitle')}
@@ -192,117 +215,44 @@ export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
   );
 }
 
-/** The order as a sheet of paper: read in the dialog, and once more at the end of the page for the printer (orders.css). */
-function OrderDoc({ o, organization, lang }: { o: HrOrder; organization: string; lang: Lang }) {
-  const lines: Array<[OrdKey, string | null]> = [['employee', o.employee], ['department', o.department], ['period', o.from ? period(o, lang) : null]];
-  return (
-    <article className="ord-doc">
-      <p className="ord-doc__org">{organization}</p>
-      <p className="ord-doc__title">{ot(lang, 'docTitle', { n: o.number })}</p>
-      <p className="ord-doc__date">{day(o.date, lang)}</p>
-      {o.cancelledAt ? <p className="ord-doc__void">{ot(lang, 'cancelled')}: {day(o.cancelledAt, lang)}</p> : null}
-      <p className="ord-doc__kind">{kindName(lang, o.kind)}</p>
-      <dl>
-        {lines.map(([k, v]) => (v ? <div key={k}><dt>{ot(lang, k)}</dt><dd>{v}</dd></div> : null))}
-      </dl>
-      {o.body ? <p className="ord-doc__body">{o.body}</p> : null}
-      <div className="ord-doc__sign">
-        <span>{ot(lang, 'docHead')}</span>
-        {o.employee ? <span>{ot(lang, 'docSeen')}</span> : null}
-      </div>
-    </article>
-  );
-}
-
-function OrderForm({ client, lang, page, year, onClose, onSaved }: { client: HrClient; lang: Lang; page: OrdersPage; year: number; onClose: () => void; onSaved: (year: number) => void }) {
-  const today = todayYmd();
-  const [first] = useState<NewOrder>({ number: page.nextNumber, date: today.startsWith(String(year)) ? today : '', kind: 'leave', employeeId: null, from: null, to: null, body: '', absenceTypeId: null });
-  const [f, setF] = useState(first);
-  const [numbered, setNumbered] = useState({ year, own: false }); // the year the suggested number is of; own: typed by the person
-  const [leaving, setLeaving] = useState(false);
-  const asked = useRef(0);
+/** The scan of the order with its signatures: it is kept with the employee's documents. */
+function SignedCopy({ client, lang, o, employeeId, onUploaded }: { client: HrClient; lang: Lang; o: HrOrder; employeeId: string; onUploaded: (documentId: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const change = (p: Partial<NewOrder>) => setF((x) => ({ ...x, ...p }));
-  const away = isAway(f.kind);
-  const start = START[f.kind];
-  const backwards = Boolean(away && f.from && f.to && f.to < f.from);
-  // Numbers start again every year: a date in another year gets that year's next number, unless the person typed one.
-  const pickDate = async (date: string) => {
-    const y = Number(date.slice(0, 4));
-    change({ date });
-    if (!y || numbered.own || y === numbered.year) return;
-    const n = ++asked.current;
-    setNumbered({ year: y, own: false });
-    change({ number: '' });
-    const next = await client.orders(y).then((r) => r.nextNumber, () => ''); // unknown: the person writes it
-    if (n === asked.current) change({ number: next });
-  };
-  const typed = numbered.own || (Object.keys(first) as Array<keyof NewOrder>).some((k) => k !== 'number' && f[k] !== first[k]);
-  const close = () => (typed ? setLeaving(true) : onClose());
-  const ready = Boolean(f.number.trim() && f.date && (f.employeeId || f.kind === 'other') && (!away || (f.from && f.to && f.to >= f.from)));
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!ready || busy) return;
+  const run = async (work: () => Promise<void>, why: (e: unknown) => string) => {
     setBusy(true);
     setErr(null);
     try {
-      await client.createOrder({ ...f, number: f.number.trim(), from: away || start ? f.from : null, to: away ? f.to : null, absenceTypeId: away ? f.absenceTypeId : null });
-      onSaved(Number(f.date.slice(0, 4)));
-    } catch (x) {
-      setErr(errorText(lang, x));
+      await work();
+    } catch (e) {
+      setErr(why(e));
+    } finally {
       setBusy(false);
     }
   };
+  const upload = (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > MAX_SCAN) return setErr(ot(lang, 'signedBig'));
+    void run(async () => onUploaded(await client.addSignedOrder(employeeId, o.id, file)), (e) => uploadErrorText(lang, e));
+  };
+  const download = (id: string) =>
+    run(async () => {
+      const f = await client.signedOrder(employeeId, id, `${o.date}_${o.number.replace(/[^\p{L}\p{N}-]+/gu, '_')}`);
+      saveBlob(f.blob, f.filename);
+    }, () => ot(lang, 'signedGetErr'));
   return (
-    <>
-    <Dialog
-      open
-      onClose={close}
-      dismissible={!busy}
-      dismissOnBackdrop={false}
-      title={ot(lang, 'add')}
-      closeLabel={ot(lang, 'close')}
-      footer={
+    <section className="ord-signed" aria-label={ot(lang, 'signed')} data-testid="order-signed">
+      {o.signedDocumentId ? (
         <>
-          <Button variant="secondary" onClick={close} disabled={busy}>{ot(lang, 'cancel')}</Button>
-          <Button type="submit" form="order-f" variant="primary" loading={busy} disabled={!ready} data-testid="order-save">{ot(lang, 'save')}</Button>
+          <strong>{ot(lang, 'signed')}</strong>
+          <Button size="sm" variant="secondary" icon={<IconDownload size={16} />} loading={busy} onClick={() => void download(o.signedDocumentId!)} data-testid="order-signed-get">{ot(lang, 'signedGet')}</Button>
         </>
-      }
-    >
-      <form id="order-f" className="form ord-form" onSubmit={(e) => void submit(e)} data-testid="order-form">
-        <Select label={ot(lang, 'kind')} value={f.kind} onChange={(e) => change({ kind: e.target.value as OrderKind })} data-testid="order-kind">
-          {KINDS.map((k) => <option key={k} value={k}>{kindName(lang, k)}</option>)}
-        </Select>
-        <Select label={ot(lang, 'employee')} value={f.employeeId ?? ''} onChange={(e) => change({ employeeId: e.target.value || null })} data-testid="order-employee">
-          <option value="">{ot(lang, f.kind === 'other' ? 'noEmployee' : 'pick')}</option>
-          {page.employees.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </Select>
-        <div className="ord-form__two">
-          <TextField label={ot(lang, 'number')} required maxLength={30} value={f.number} onChange={(e) => { asked.current++; setNumbered({ ...numbered, own: true }); change({ number: e.target.value }); }} autoComplete="off" data-testid="order-number" />
-          <DateTimePicker label={ot(lang, 'date')} mode="date" lang={lang} required value={f.date} onChange={(e) => void pickDate(e.target.value)} data-testid="order-date" />
+      ) : (
+        <div className="ord-signed__up">
+          <FileField label={ot(lang, 'signedAdd')} hint={busy ? ot(lang, 'signedSending') : ot(lang, 'signedHint')} accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.doc,.docx" disabled={busy} lang={lang} onFile={upload} clearAfterPick data-testid="order-signed-file" />
         </div>
-        {away ? (
-          <>
-            <div className="ord-form__two">
-              <DateTimePicker label={ot(lang, 'from')} mode="date" lang={lang} required value={f.from ?? ''} onChange={(e) => change({ from: e.target.value || null })} data-testid="order-from" />
-              <DateTimePicker label={ot(lang, 'to')} mode="date" lang={lang} required min={f.from ?? undefined} error={backwards ? ot(lang, 'errEnd') : undefined} value={f.to ?? ''} onChange={(e) => change({ to: e.target.value || null })} data-testid="order-to" />
-            </div>
-            {page.absenceTypes.length ? (
-              <Select label={ot(lang, 'timesheet')} hint={ot(lang, f.absenceTypeId ? 'timesheetHint' : 'timesheetPaper')} value={f.absenceTypeId ?? ''} onChange={(e) => change({ absenceTypeId: e.target.value || null })} data-testid="order-absence">
-                <option value="">{ot(lang, 'timesheetNone')}</option>
-                {page.absenceTypes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </Select>
-            ) : null}
-          </>
-        ) : start ? (
-          <DateTimePicker label={ot(lang, start)} mode="date" lang={lang} value={f.from ?? ''} onChange={(e) => change({ from: e.target.value || null })} data-testid="order-from" />
-        ) : null}
-        <TextArea label={ot(lang, 'text')} hint={ot(lang, 'textHint')} rows={5} maxLength={4000} value={f.body} onChange={(e) => change({ body: e.target.value })} data-testid="order-text" />
-        {err ? <Alert tone="danger">{err}</Alert> : null}
-      </form>
-    </Dialog>
-    <ConfirmDialog open={leaving} title={ot(lang, 'add')} message={ot(lang, 'leaveAsk')} confirmLabel={ot(lang, 'close')} cancelLabel={ot(lang, 'leaveStay')} closeLabel={ot(lang, 'close')} danger onConfirm={onClose} onCancel={() => setLeaving(false)} confirmTestId="order-leave" />
-    </>
+      )}
+      {err ? <Alert tone="danger">{err}</Alert> : null}
+    </section>
   );
 }

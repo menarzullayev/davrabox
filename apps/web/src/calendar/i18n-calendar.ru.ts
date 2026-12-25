@@ -13,7 +13,7 @@ export const calRu: Record<CalKey, string> = {
   calConnect: 'Подключить: {provider}',
   calAppNote: 'Календарь подключается в браузере: откройте {address}, войдите в этот же аккаунт и нажмите «Подключить». Затем вернитесь в приложение.',
   calAppOpen: 'Открыть в браузере',
-  calAppCopy: 'Скопировать адрес',
+  calAppCopy: 'Копировать адрес',
   calAppCopied: 'Скопировано',
   calConnectLead: 'Сначала подключите календарь. SamMeet только создаёт события и больше ничего не читает.',
   calDisconnect: 'Отключить',

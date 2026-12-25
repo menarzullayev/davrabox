@@ -15,7 +15,8 @@ export interface Stat {
   sub?: string;
   tone?: StatTone;
 }
-export const share = (n: number, of: number) => (of > 0 ? Math.min(100, Math.round((n / of) * 100)) : 0);
+/** Whole percent; 100 only when it is everybody and 0 only when it is nobody (199 of 200 is 99%). */
+export const share = (n: number, of: number) => (of <= 0 || n <= 0 ? 0 : n >= of ? 100 : Math.min(99, Math.max(1, Math.round((n / of) * 100))));
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
 
 export function StatCards({ items, testId }: { items: Stat[]; testId?: string }) {
@@ -47,6 +48,7 @@ export function Panel({ title, icon, count, tools, children, testId }: { title: 
 
 /** The share of the expected people who arrived, as a bar and a number. */
 export function ShareBar({ n, of }: { n: number; of: number }) {
+  if (of <= 0) return <>–</>; // nobody was due (a day off): not "0%"
   const p = share(n, of);
   return (
     <span className="board-share">

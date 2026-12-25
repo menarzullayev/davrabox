@@ -452,7 +452,7 @@
   /* Form and Stack, also by their older class names (form, adm-stack) so the HR screens get them without the admin root. */
   :is(.dx-form, .form) { display: grid; gap: var(--space-4); }
   :is(.dx-form--narrow, .form.narrow) { max-inline-size: 30rem; }
-  :is(.dx-form, .form) label { display: grid; gap: var(--space-1); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+  :is(.dx-form, .form) label:where(:not(.dx-check, .dx-switch)) { display: grid; gap: var(--space-1); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
   :is(.dx-form, .form) label.check { display: inline-flex; align-items: center; gap: var(--space-2); }
   :is(.dx-stack, .adm-stack) { display: grid; gap: var(--space-5); }
   .toolbar { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin: 0 0 var(--space-4); }
@@ -468,7 +468,12 @@
   table:where(.data) :is(th, td) { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: var(--border-w) solid var(--border); vertical-align: middle; overflow-wrap: anywhere; min-width: 6rem; }
   table:where(.data) th:not([scope='row']) { color: var(--text-muted); font-weight: var(--weight-semibold); background: var(--surface-2); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; overflow-wrap: normal; hyphens: auto; }
   table:where(.data) tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
-  table:where(.data) tr:last-child td { border-bottom: 0; }
+  table:where(.data) tr:last-child :is(td, th[scope='row']) { border-bottom: 0; }
+  /* A long table on a wide screen scrolls in its own box, so its headings stay in view (narrower screens show cards). */
+  @media (min-width: 1280px) {
+    :is(.hr-scroll, .table-wrap):has(> table.data > tbody > tr:nth-child(20)) { max-block-size: 80vh; overflow: auto; }
+    :is(.hr-scroll, .table-wrap):has(> table.data > tbody > tr:nth-child(20)) > table.data > thead th { position: sticky; inset-block-start: 0; z-index: 2; }
+  }
   table:where(.data) tr.is-disabled td { color: var(--text-muted); }
   table:where(.data) td.actions { white-space: nowrap; min-width: 0; }
   table:where(.data) td .dx-badge { white-space: normal; overflow-wrap: normal; text-align: left; }

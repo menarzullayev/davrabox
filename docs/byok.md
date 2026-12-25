@@ -1,6 +1,6 @@
 # Customer-held encryption keys (BYOK) with HashiCorp Vault Transit
 
-Files shared in meetings (and server recordings made before the server recorder was removed in December 2026) are encrypted with a random data key per object. By default that data
+Files shared in meetings, face and check-in photos, and the personal details and documents of employees (and server recordings made before the server recorder was removed in December 2026) are encrypted with a random data key per object. By default that data
 key is wrapped with the platform master key (`FILE_MASTER_KEY`). With BYOK an organization can have its data keys wrapped
 by a key that lives in its own HashiCorp Vault (Transit secrets engine). The platform never sees that key: it sends a
 32-byte data key to Vault to be encrypted and sends the result back to decrypt it.

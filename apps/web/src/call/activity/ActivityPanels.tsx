@@ -20,12 +20,13 @@ export interface PollsPanelProps {
 }
 
 function PollResults({ lang, p }: { lang: Lang; p: Poll }) {
-  const total = Math.max(1, p.counts.reduce((a, b) => a + b, 0));
+  // Several choices allowed: the share is of the people who voted, not of the ticks they gave.
+  const total = Math.max(1, p.multi ? p.voters : p.counts.reduce((a, b) => a + b, 0));
   return (
     <ul className="dv-poll__opts" data-testid="poll-results">
       {p.options.map((o, i) => {
         const n = p.counts[i] ?? 0;
-        const pct = Math.round((n / total) * 100);
+        const pct = Math.min(100, Math.round((n / total) * 100));
         const mine = p.mine?.includes(i);
         return (
           <li key={i} className="dv-poll__opt" data-testid="poll-result">

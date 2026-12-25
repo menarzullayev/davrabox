@@ -149,7 +149,7 @@
   .board-table > tbody > tr:last-child > th, .board-table > :last-child > tr:last-child > :is(td, th) { border-bottom: 0; }
   .board-table .dx-badge { white-space: nowrap; }
   .board-table > tbody > tr:not(.sa-orgs__in):hover > :is(td, th) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-  .board-table tfoot :is(td, th) { border-bottom: 0; background: var(--surface-2); text-align: start; font-weight: var(--weight-semibold); }
+  .board-table tfoot :is(td, th) { border-top: var(--border-w) solid var(--border); border-bottom: 0; background: var(--surface-2); text-align: start; font-weight: var(--weight-semibold); }
   .board-table tfoot td.num { text-align: center; }
   /* A name that opens something: a text link inside the cell, not a round button. */
   .board-table .board-link.dx-btn { justify-content: flex-start; min-block-size: 0; block-size: auto; padding: var(--space-1) 0; border: 0; border-radius: var(--radius-sm); background: none; box-shadow: none; color: var(--accent); font-size: inherit; font-weight: inherit; line-height: inherit; text-align: start; white-space: normal; }
@@ -191,6 +191,8 @@
     .board-table > :is(tbody, tfoot) > tr > :is(td, th):not(.num) { grid-column: 1 / -1; }
     .board-table > :is(tbody, tfoot) > tr > th { justify-content: flex-start; font-size: var(--text-base); text-align: start; }
     .board-table > :is(tbody, tfoot) > tr > td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-regular); text-align: start; flex: none; }
+    /* Two numbers share a line: a long label wraps instead of running over the number beside it. */
+    .board-table > :is(tbody, tfoot) > tr > td.num[data-label]::before { flex: 0 1 auto; min-inline-size: 0; white-space: normal; }
     .board-table > :is(tbody, tfoot) > tr > :is(.board-table__n, td:empty) { display: none; }
     /* The everyday button and "…" stand beside the name: no line of their own. */
     .board-table > tbody > tr:has(> .board-acts--row) { grid-template-columns: minmax(0, 1fr) auto; }
@@ -259,6 +261,7 @@
   .hr-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
   .hr-filters > .dx-field { flex: 0 1 15rem; min-inline-size: min(100%, 11rem); }
   @media (max-width: 959px) { .hr-filters > .dx-field { flex: 1 1 8rem; min-inline-size: 0; } }
+  .hr-days .dx-badge + .dx-badge { margin-inline-start: var(--space-1); }
   .hr-recs__time { font-variant-numeric: tabular-nums; }
   @media (min-width: 640px) { .hr-recs__kind { white-space: nowrap; } }
   .hr-photo { display: grid; gap: var(--space-3); justify-items: center; margin: 0; }

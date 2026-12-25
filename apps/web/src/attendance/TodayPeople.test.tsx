@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Person, TodayView } from './hrApi';
 import { useState } from 'react';
+import { days } from './BalancesViews';
+import { share } from './Board';
 import { matches, NumberTiles, PAGE, rowsOf, ShareLine, TodayPeople, type Filter } from './TodayPeople';
 
 afterEach(cleanup);
@@ -73,6 +75,17 @@ describe('TodayPeople', () => {
     expect(screen.getByRole('button', { name: 'All 4' }).getAttribute('aria-pressed')).toBe('true');
     filter(/^Late 1$/);
     expect(screen.getByRole('button', { name: 'All 4' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('the share is 100% only when everybody came, and a dash when nobody was due', () => {
+    expect([share(199, 200), share(1, 300), share(200, 200), share(0, 5)]).toEqual([99, 1, 100, 0]);
+    render(<ShareLine c={{ expected: 0, present: 0, late: 0, absent: 0, onAbsence: 0, remote: 0 }} lang="en" />);
+    expect(screen.getByTestId('hr-share').textContent).toContain('–');
+    expect(screen.getByTestId('hr-share').textContent).not.toContain('%');
+  });
+
+  it('days have a decimal comma in Uzbek and Russian', () => {
+    expect([days(10.5, 'uz'), days(1.255, 'en'), days(3, 'ru')].map((x) => x.match(/[\d.,]*\d/)?.[0])).toEqual(['10,5', '1.25', '3']);
   });
 
   it('a filter shows its people and their number; nobody says so', () => {

@@ -86,7 +86,7 @@ export function ShareLine({ c, lang }: { c: Counts; lang: Lang }) {
       <span className="day-share__bar" aria-hidden="true">
         {parts.map(([tone, n]) => (n > 0 ? <span key={tone} data-tone={tone} style={{ inlineSize: `${(n / whole) * 100}%` }} /> : null))}
       </span>
-      <strong>{share(c.present, c.expected)}%</strong>
+      <strong>{c.expected > 0 ? `${share(c.present, c.expected)}%` : '–'}</strong>
       <span className="muted">{fill(t(lang, 'hrArrivedOf'), { n: c.present, m: c.expected })}</span>
     </p>
   );
@@ -161,7 +161,7 @@ export function TodayPeople({ rows, lang, filter, orgs, tools }: { rows: Row[]; 
       ) : narrow ? (
         <PeopleList rows={shown.slice(0, max)} lang={lang} orgs={orgs} />
       ) : (
-        <div className="hr-scroll">
+        <div className="hr-scroll" role="region" aria-label={t(lang, 'hrPeople')} tabIndex={0}>
           <table className="data board-table">
             <thead>
               <tr>

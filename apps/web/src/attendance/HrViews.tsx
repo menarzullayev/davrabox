@@ -88,7 +88,7 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
       {days.length > 0 && <MonthSummary days={days} lang={lang} />}
       {h.data && days.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'hrNoDays')} /></div>}
       {days.length > 0 && (
-        <div className="hr-scroll">
+        <div className="hr-scroll" role="region" aria-label={t(lang, 'hrTabHistory')} tabIndex={0}>
           <table className="data hr-days">
             <thead>
               <tr>

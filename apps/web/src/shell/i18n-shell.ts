@@ -110,7 +110,7 @@ export const shellUz = {
   dvNoDevices: 'Qurilma topilmadi',
   dvCamPaused: 'Ulanish tekshirilayotganda kamera to‘xtatilgan.',
   dvNet: 'Ulanish va tarmoq',
-  dvNetLead: 'Media serverga haqiqiy ulanish tekshiriladi va zaxira yo‘llar.',
+  dvNetLead: 'Media serverga haqiqiy ulanish va zaxira yo‘llar tekshiriladi.',
   dvNetRun: 'Tekshiruvni boshlash',
   dvNetAgain: 'Qayta tekshirish',
   dvNetRunning: 'Tekshirilmoqda…',

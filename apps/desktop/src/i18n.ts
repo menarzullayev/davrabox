@@ -59,7 +59,7 @@ const uz: ShellText = {
     share: 'Ulashish',
     cancel: 'Bekor qilish',
     empty: 'Ulashish uchun oyna topilmadi.',
-    macPermission: 'Ekranni ulashish uchun macOS sozlamalarida SamMeet’ga “Ekran yozuvi” ruxsatini bering, so‘ng ilovani qayta oching.',
+    macPermission: 'Ekranni ulashish uchun macOS sozlamalarida SamMeet’ga «Ekran yozuvi» ruxsatini bering, so‘ng ilovani qayta oching.',
     openSettings: 'Sozlamalarni ochish',
   },
   menu: {

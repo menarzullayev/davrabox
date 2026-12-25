@@ -110,7 +110,7 @@ export const shellEn: Record<ShellKey, string> = {
   dvNoDevices: 'No device found',
   dvNet: 'Connection and network',
   dvCamPaused: 'The camera is paused while the connection is tested.',
-  dvNetLead: 'A real connection to the media server is tested and the fallback routes.',
+  dvNetLead: 'A real connection to the media server and the fallback routes are tested.',
   dvNetRun: 'Start the check',
   dvNetAgain: 'Check again',
   dvNetRunning: 'Checking…',

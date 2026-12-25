@@ -71,7 +71,7 @@ export const homeEn: Record<HomeKey, string> = {
   hGroupRecent: 'Recent meetings',
   hGroupEarlier: 'Earlier',
   hNowBadge: 'In progress',
-  hHostYou: "You're the host",
+  hHostYou: 'You’re the host',
   hLocked: 'Locked',
   hHasPasscode: 'Passcode',
   hPasscodeLabel: 'Passcode',
