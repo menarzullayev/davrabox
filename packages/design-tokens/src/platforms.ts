@@ -79,8 +79,9 @@ ${selector} .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible { ou
 `;
   };
   const shared = `/* Layout shared by both modes: card margins, one border per field, the eye button joined to its field, tighter action spacing, language pills. */
-/* The card is as wide as the sign-up page's (30rem); the stock theme lays the page out as a 34rem grid column on wide screens. */
-.pf-v5-c-login .pf-v5-c-login__container { grid-template-columns: minmax(0, 30rem); justify-content: center; max-width: none; margin-inline: auto; padding-inline: 1rem; }
+/* The card is as wide as the sign-up page's (30rem); the stock theme makes it a 34rem grid column
+   from 1200px and a plain block below that, so the width is set on the box itself (30rem and its side padding), not on the column. */
+.pf-v5-c-login .pf-v5-c-login__container { box-sizing: border-box; grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 32rem; margin-inline: auto; padding-inline: 1rem; }
 .pf-v5-c-login__main { width: 100%; }
 .pf-v5-c-form-control::before, .pf-v5-c-form-control::after { display: none; }
 .pf-v5-c-form-control { min-height: 2.5rem; }
