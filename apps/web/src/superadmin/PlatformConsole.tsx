@@ -1,7 +1,7 @@
 // The platform console (/platform): the super admin (PLATFORM_OWNER_SUBS) opens organisations with their first
 // administrator, renames and suspends them (owner decision 2026-12-22, docs/adr/0008-account-model.md). Everybody else
 // signs up as a personal account; the API refuses this console to them, the app only hides the link.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type NewPlatformOrg, type Plan, type PlatformOrg } from '../api';
 import { ApiError } from '../http';
@@ -10,6 +10,8 @@ import { fmt } from '../admin/helpers';
 import { dateText } from '../ui/dates';
 import { setManagedOrg } from '../platform/manage';
 import { hrPath } from '../routes';
+import { useShellSlot } from '../shell/AppShell';
+import { navigate, useLocationPath } from '../shell/nav';
 import type { Filter } from '../attendance/TodayPeople';
 import { Accounts, useSetPlan } from './Accounts';
 import { Requests, useOrgRequests } from './Requests';
@@ -114,11 +116,16 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: async () => (await api.platformOrgs(await getToken())).items, retry: false });
   const today = useQuery({ queryKey: ['platform', 'today'], queryFn: async () => api.platformToday(await getToken()), retry: false, enabled: orgs.isSuccess && orgs.data.length > 0 });
-  const [tab, setTab] = useState(() => (['today', 'accounts', 'requests'].find((x) => location.hash === `#${x}`) ?? 'orgs'));
+  // The tab is in the address: the side panel has rows for some of them, and Back returns to the last one.
+  const { path, hash } = useLocationPath();
+  const [tab, setTab] = useState('orgs');
+  useLayoutEffect(() => setTab(['today', 'accounts', 'requests'].find((x) => hash === `#${x}`) ?? 'orgs'), [hash]);
+  const { report } = useShellSlot();
+  useEffect(() => report?.(`platform:${tab}`), [report, tab]);
   const waiting = useOrgRequests(getToken, orgs.isSuccess).data?.waiting ?? 0;
   const pickTab = (id: string) => {
     setTab(id);
-    history.replaceState(history.state, '', id === 'orgs' ? location.pathname : `#${id}`);
+    navigate(id === 'orgs' ? path : `${path}#${id}`, { replace: true });
   };
   // The numbers above the tabs filter the table of people: all organisations, or the one chosen there.
   const [org, setOrg] = useState('');
@@ -145,7 +152,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
     <main className="sa" id="main" tabIndex={-1} data-testid="platform-console">
       <header className="sa__head">
         <div>
-          <h1 className="sa__title">{t(lang, 'saTitle')}</h1>
+          <h1 className="sa__title">{t(lang, 'shAdmin')}</h1>
           <p className="muted">{today.data ? `${t(lang, 'saTodayAll')}, ${dateText(lang, new Date(`${today.data.date}T00:00:00Z`), { timeZone: 'UTC' })}` : ' '}</p>
         </div>
         <ActionBar context="header">
@@ -188,7 +195,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
       ) : null}
 
       <Tabs
-        label={t(lang, 'saNav')}
+        label={t(lang, 'shAdmin')}
         value={tab}
         onChange={pickTab}
         tabs={[

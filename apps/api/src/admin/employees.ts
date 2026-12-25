@@ -99,6 +99,8 @@ export interface EmployeeDetails {
   hiredOn: string | null;
   employeeId: string | null;
   photos: Array<{ id: string; quality: number; createdAt: string }>;
+  /** The sign-in account belongs to the person or to another organisation: only the name here, the start date and the photos are ours. */
+  external: boolean;
 }
 
 /** Why a password is refused before the provider sees it (the realm policy plus the sign-up simple-password rule). */
@@ -109,6 +111,12 @@ export function passwordProblem(pw: string, loginName: string, email: string | n
   if (weakPassword(pw)) return 'the password is too simple';
   return null;
 }
+
+/** The name kept in this organisation, split the way the form asks for it. */
+const nameOnly = (display: string): EmployeeProfile => {
+  const [firstName = '', ...rest] = display.trim().split(/\s+/);
+  return { login: '', email: null, firstName, lastName: rest.join(' ') };
+};
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -230,8 +238,8 @@ export class EmployeesService {
 
   private async target(c: PoolClient, userId: string, lock: boolean) {
     if (!UUID_RE.test(userId)) throw new AdminError(404, 'user not found');
-    const r = await c.query(`SELECT id, external_sub, email, login, role, department_id, to_char(hired_on, 'YYYY-MM-DD') AS hired_on, erased_at FROM users WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [userId]);
-    const t = r.rows[0] as { id: string; external_sub: string; email: string; login: string | null; role: OrgRole; department_id: string | null; hired_on: string | null; erased_at: Date | null } | undefined;
+    const r = await c.query(`SELECT id, external_sub, email, login, display_name, role, department_id, to_char(hired_on, 'YYYY-MM-DD') AS hired_on, erased_at FROM users WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [userId]);
+    const t = r.rows[0] as { id: string; external_sub: string; email: string; login: string | null; display_name: string; role: OrgRole; department_id: string | null; hired_on: string | null; erased_at: Date | null } | undefined;
     if (!t || t.erased_at) throw new AdminError(404, 'user not found'); // RLS hides other organizations' rows
     return t;
   }
@@ -264,7 +272,9 @@ export class EmployeesService {
     } catch (e) {
       throw mapIdp(e);
     }
-    if (!profile) throw new AdminError(409, 'this person has no sign-in account of this organization', 'no_account');
+    const external = !profile;
+    profile ??= nameOnly(t.display_name);
+    const p = profile;
     return withTenant(this.pool, a.orgId, async (c) => {
       const e = await c.query('SELECT id FROM attendance_employees WHERE user_id = $1', [userId]);
       const employeeId = (e.rows[0]?.id ?? null) as string | null;
@@ -272,14 +282,15 @@ export class EmployeesService {
       return {
         userId,
         login: t.login,
-        email: profile.email,
-        firstName: profile.firstName,
-        lastName: profile.lastName,
+        email: external ? t.email || null : p.email,
+        firstName: p.firstName,
+        lastName: p.lastName,
         role: t.role,
         departmentId: t.department_id,
         hiredOn: t.hired_on,
         employeeId,
         photos: ph.rows.map((p: { id: string; quality: number; created_at: Date }) => ({ id: p.id, quality: p.quality, createdAt: p.created_at.toISOString() })),
+        external,
       };
     });
   }
@@ -310,7 +321,10 @@ export class EmployeesService {
     } catch (e) {
       throw mapIdp(e);
     }
-    if (!current) throw new AdminError(409, 'this person has no sign-in account of this organization', 'no_account');
+    // Somebody who joined with an account from elsewhere: their name here, the start date and the photos can change, the sign-in cannot.
+    const external = !current;
+    if (external && signIn) throw new AdminError(403, 'this account is also used outside the organization: only the person can change its sign-in', 'shared_account');
+    current ??= nameOnly(pre.display_name);
     if (input.password !== undefined) {
       const weak = passwordProblem(input.password, input.login ?? current.login, input.email === undefined ? current.email : input.email);
       if (weak) throw new AdminError(400, weak, 'weak_password');
@@ -362,7 +376,7 @@ export class EmployeesService {
 
         // The provider last, inside the transaction: a refusal rolls the database back.
         try {
-          if (profileChange) {
+          if (profileChange && !external) {
             const patch: Partial<EmployeeProfile> = {};
             if (input.firstName !== undefined) patch.firstName = input.firstName;
             if (input.lastName !== undefined) patch.lastName = input.lastName;

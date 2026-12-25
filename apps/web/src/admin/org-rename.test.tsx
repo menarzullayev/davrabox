@@ -18,8 +18,10 @@ beforeAll(() => {
 
 const OVERVIEW = { org: { name: 'Aziza Karimova jamoasi', slug: 'aziza' }, users: 1, seatsLimit: 10, meetingsLast30d: 0, liveMeetings: 0, pendingInvitations: 0, kmsStatus: null, failedWebhooks7d: 0 };
 
+const TODAY = { date: '2026-12-25', totals: { expected: 2, present: 1, late: 1, absent: 1, onAbsence: 0, remote: 0 }, departments: [{ departmentId: 'd1', name: 'Savdo', expected: 2, present: 1, late: 1, absent: 1, onAbsence: 0, remote: 0 }], lists: { present: [], late: [], notArrived: [], absent: [], remote: [] } };
+
 function setup(rename = vi.fn(async (name: string) => ({ name, slug: 'aziza' }))) {
-  const client = { overview: async () => OVERVIEW, renameOrganization: rename } as unknown as AdminClient;
+  const client = { overview: async () => OVERVIEW, today: async () => TODAY, listDepartments: async () => [], renameOrganization: rename } as unknown as AdminClient;
   render(
     <AdminCtx.Provider value={{ client, lang: 'uz', report: () => 'admErrGeneric', me: undefined } as never}>
       <Overview />

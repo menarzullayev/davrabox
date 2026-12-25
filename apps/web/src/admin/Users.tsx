@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { EmptyState, LoadingState, Alert, Avatar, Badge, Button, Checkbox, IconButton, IconChevronDown, IconDownload, IconKey, IconLock, IconMail, IconMore, IconPlus, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
+import { EmptyState, LoadingState, Alert, Avatar, Badge, Button, Checkbox, IconButton, IconDownload, IconKey, IconLock, IconMore, IconTrash, IconUnlock, IconUser, Menu, Select } from '../ui';
 import type { AdminUser, Department, Role, UserListFilters } from './client';
-import { OPEN_INVITE, formatTimestamp, isForbidden, mergePage, personName, type PagedState } from './helpers';
+import { formatTimestamp, isForbidden, mergePage, personName, type PagedState } from './helpers';
 import { EmployeeDialog } from './EmployeeDialog';
 import { saveBlob } from './download';
 import { isErased, privacyErrorKey, ERASED_EMAIL } from './privacy-helpers';
 import { EraseDialog } from './Privacy';
-import { InviteDialog, PendingInvitations } from './Invitations';
+import { AddPerson } from './AddPerson';
+import { PendingInvitations } from './Invitations';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
 const PAGE = 25;
@@ -105,15 +106,9 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
   const [notice, setNotice] = useState('');
   const [depts, setDepts] = useState<Department[]>([]);
   // "Xodim qo'shish" (owner decision 2026-12-22): login, password, photos in one form; the same form edits an account.
-  const [adding, setAdding] = useState(false);
   const [empEditing, setEmpEditing] = useState<AdminUser | null>(null);
   // "Get started > Invite team" links to /admin?invite=1#users: open the invite dialog at once and drop the flag so a reload does not reopen it.
-  const [inviting, setInviting] = useState(() => {
-    // ?invite in the address, or the overview's "Invite a colleague" button (read once, then forgotten).
-    const fromOverview = sessionStorage.getItem(OPEN_INVITE) === '1';
-    sessionStorage.removeItem(OPEN_INVITE);
-    return fromOverview || new URLSearchParams(location.search).has('invite');
-  });
+  const [startInvite] = useState(() => new URLSearchParams(location.search).has('invite'));
   const [invitesVersion, setInvitesVersion] = useState(0);
   useEffect(() => {
     const p = new URLSearchParams(location.search);
@@ -301,18 +296,17 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
     <section aria-labelledby="sec-users">
       <div className="sec-head">
         <h2 id="sec-users" className="sec-title">{t(lang, 'admUsers')}</h2>
-        {/* One way in, two kinds: an employee with a login, a password and face photos (owner decision 2026-12-22), or an e-mail invitation. */}
-        <Menu
-          align="end"
-          items={[
-            { id: 'employee', label: t(lang, 'empAdd'), icon: <IconUser size={16} />, testId: 'employee-open', onSelect: () => setAdding(true) },
-            { id: 'invite', label: t(lang, 'admAddInvite'), icon: <IconMail size={16} />, testId: 'invite-open', onSelect: () => setInviting(true) },
-          ]}
-          trigger={(p) => (
-            <Button {...p} variant="primary" icon={<IconPlus size={16} />} iconEnd={<IconChevronDown size={16} />} data-testid="add-user">
-              {t(lang, 'admAddUser')}
-            </Button>
-          )}
+        <AddPerson
+          depts={depts}
+          startInvite={startInvite}
+          onCreated={(u) => {
+            setState((s) => ({ ...s, items: [u, ...s.items.filter((x) => x.id !== u.id)] }));
+            setNotice(tf(lang, 'empCreated', { name: name(u), login: u.login ?? '' }));
+          }}
+          onInvited={(said) => {
+            setInvitesVersion((v) => v + 1);
+            if (said) setNotice(said);
+          }}
         />
       </div>
       <div className="users-bar" data-testid="user-filters">
@@ -456,18 +450,6 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
       {!loading && !err && state.items.length === 0 && <EmptyState compact title={t(lang, filtered ? 'admNoMatches' : 'admNoItems')} />}
       {state.next && !loading && <Button onClick={() => void load(filters, state.next)}>{t(lang, 'admLoadMore')}</Button>}
 
-      {inviting && <InviteDialog onClose={() => setInviting(false)} onIssued={() => setInvitesVersion((v) => v + 1)} />}
-      {adding && (
-        <EmployeeDialog
-          depts={depts}
-          onClose={() => setAdding(false)}
-          onCreated={(u) => {
-            setAdding(false);
-            setState((s) => ({ ...s, items: [u, ...s.items.filter((x) => x.id !== u.id)] }));
-            setNotice(tf(lang, 'empCreated', { name: name(u), login: u.login ?? '' }));
-          }}
-        />
-      )}
       {empEditing && (
         <EmployeeDialog
           depts={depts}

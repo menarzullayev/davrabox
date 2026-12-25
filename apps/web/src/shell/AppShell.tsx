@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t, type Key, type Lang } from '../i18n';
 import {
   Avatar,
@@ -12,7 +13,6 @@ import {
   IconClock,
   IconHelp,
   IconHome,
-  IconLayoutGrid,
   IconLogout,
   IconMore,
   IconPlus,
@@ -33,10 +33,12 @@ import { OrgSwitcherSlot } from './OrgSwitcher';
 import { openAssistant } from '../help/AssistantLauncher';
 import type { HrAccess } from '../attendance/hrApi';
 import { NavLink } from './NavLink';
-import { OrgGroups } from './SidePanel';
+import { adminHome, OrgGroups } from './SidePanel';
 import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
 import { ButtonLink } from '../ui/ButtonLink';
-import { PLATFORM_PATH, PanelGuess, PlatformOwner } from './platform-owner';
+import { PanelGuess, PlatformOwner } from './platform-owner';
+
+const MyInvitations = lazy(() => import('./MyInvitations'));
 
 /** Inside the shell, HR and the admin console tell the side panel which of their sections is shown ("hr:today", "admin:audit"). */
 export const ShellSlot = createContext<{ inShell: boolean; report?: (here: string) => void }>({ inShell: false });
@@ -91,7 +93,7 @@ const HR: Item = { id: 'attendance', label: 'hrGroupTeam', icon: IconClock, test
 /** The browser tab's title for a section: "<section> - SamMeet", the word the side panel uses for it. */
 export function sectionTitle(lang: Lang, current: AppSection | 'admin' | 'platform'): string {
   const label: Key =
-    current === 'platform' ? 'saNav' : current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shHr' : (current === 'settings' ? 'shSettings' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome')));
+    current === 'platform' || current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shHr' : (current === 'settings' ? 'shSettings' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome')));
   return `${t(lang, label)} - SamMeet`;
 }
 
@@ -102,6 +104,7 @@ export function sectionTitle(lang: Lang, current: AppSection | 'admin' | 'platfo
 export function AppShell(props: AppShellProps) {
   const { lang, current } = props;
   const guess = useContext(PanelGuess);
+  const data = useContext(QueryClientContext); // absent in tests and labs without the app's data layer
   const platform = useContext(PlatformOwner) || guess?.platform === true;
   const isAdmin = props.isAdmin || guess?.isAdmin === true;
   const [here, setHere] = useState('');
@@ -126,6 +129,8 @@ export function AppShell(props: AppShellProps) {
   const access = props.access ?? guess?.access ?? null;
   const hr = access !== null && (access.isEmployee || access.isManager || access.isAdmin);
   const grouped = hr || isAdmin || platform;
+  const adminPage = adminHome(isAdmin, platform);
+  const onAdminPage = platform ? current === 'platform' && (here === '' || !/:(accounts|requests)$/.test(here)) : current === 'admin' && here === 'admin:overview';
   const tabs = [MAIN[0]!, MAIN[1]!, hr ? HR : SETTINGS];
   const isCurrent = (id: AppSection) => current === id || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
 
@@ -161,6 +166,7 @@ export function AppShell(props: AppShellProps) {
               align="end"
               header={who}
               items={[
+                ...(adminPage ? [{ id: 'admin', label: t(lang, 'shAdmin'), icon: <IconShieldCheck size={16} />, testId: 'account-admin', onSelect: () => navigate(adminPage) }] : []),
                 { id: 'profile', label: t(lang, 'shProfile'), icon: <IconUser size={16} />, testId: 'account-profile', onSelect: () => navigate(pathFor('profile')) },
                 { id: 'settings', label: t(lang, 'shSettings'), icon: <IconSettings size={16} />, testId: 'account-settings', onSelect: () => navigate(pathFor('settings')) },
                 { id: 'signout', label: t(lang, 'signOut'), icon: <IconLogout size={16} />, separatorBefore: true, testId: 'signout', onSelect: props.onSignOut },
@@ -184,8 +190,13 @@ export function AppShell(props: AppShellProps) {
                     <NavLink href={pathFor(it.id)} label={t(lang, it.label)} icon={it.icon} current={isCurrent(it.id)} testId={it.testId} />
                   </li>
                 ))}
+                {adminPage ? (
+                  <li>
+                    <NavLink href={adminPage} label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={onAdminPage} testId={platform ? 'platform-link' : 'admin-link'} />
+                  </li>
+                ) : null}
               </ul>
-              {grouped ? <OrgGroups lang={lang} access={access} isAdmin={isAdmin} platform={platform} here={ownPanel ? here : ''} onPlatform={current === 'platform'} pending={props.pending} /> : null}
+              {grouped ? <OrgGroups lang={lang} access={access} isAdmin={isAdmin} platform={platform} here={ownPanel || current === 'platform' ? here : ''} pending={props.pending} /> : null}
               <ul className="sh-list sh-list--foot">
                 <li>
                   <NavLink href={pathFor('settings')} label={t(lang, 'shSettings')} icon={IconSettings} current={isCurrent('settings')} testId="nav-settings" />
@@ -204,6 +215,7 @@ export function AppShell(props: AppShellProps) {
           </aside>
           <div className="sh-content">
             {ownPanel ? <OrgBar lang={lang} /> : null}
+            {current === 'home' && data ? <Suspense fallback={null}><MyInvitations lang={lang} /></Suspense> : null}
             {props.children}
           </div>
         </div>
@@ -243,6 +255,11 @@ export function AppShell(props: AppShellProps) {
         <Dialog open={more} onClose={() => setMore(false)} closeLabel={t(lang, 'uiClose')} title={t(lang, 'shMoreTitle')}>
           <div className="sh-more__who">{who}</div>
           <ul className="sh-more" data-testid="more-sheet">
+            {adminPage ? (
+              <li>
+                <NavLink href={adminPage} label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={current === 'admin' || current === 'platform'} testId="more-admin" onClick={() => setMore(false)} />
+              </li>
+            ) : null}
             <li>
               <NavLink href={pathFor('recordings')} label={t(lang, 'shLibrary')} icon={IconBook} current={current === 'recordings' || current === 'whiteboards'} testId="more-library" onClick={() => setMore(false)} />
             </li>
@@ -257,16 +274,6 @@ export function AppShell(props: AppShellProps) {
             <li>
               <NavLink href={pathFor('devices')} label={t(lang, 'shDevices')} icon={IconCamera} current={current === 'devices'} testId="more-devices" onClick={() => setMore(false)} />
             </li>
-            {props.isAdmin ? (
-              <li>
-                <NavLink href="/admin" label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={current === 'admin'} testId="more-admin" onClick={() => setMore(false)} />
-              </li>
-            ) : null}
-            {platform ? (
-              <li>
-                <NavLink href={PLATFORM_PATH} label={t(lang, 'saNav')} icon={IconLayoutGrid} current={current === 'platform'} testId="more-platform" onClick={() => setMore(false)} />
-              </li>
-            ) : null}
             <li>
               <NavLink href="/help" label={t(lang, 'shHelp')} icon={IconHelp} current={false} testId="more-help" onClick={() => setMore(false)} />
             </li>

@@ -120,7 +120,9 @@ export function EmployeeDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, user]);
 
-  const errors: FieldErrors = useMemo(() => validateEmployee(v, photos.length, mode), [v, photos.length, mode]);
+  // Somebody who joined with an account from elsewhere: the sign-in is theirs, so only the name here, the start date and photos.
+  const external = current?.external === true;
+  const errors: FieldErrors = useMemo(() => validateEmployee(v, photos.length, external ? 'external' : mode), [v, photos.length, mode, external]);
   const shown = (f: EmployeeField): string | undefined => {
     if (serverField?.field === f) return serverField.text;
     const k = errors[f];
@@ -183,8 +185,8 @@ export function EmployeeDialog({
     } else if (current) {
       if (trimmed.firstName !== current.firstName) f.append('firstName', trimmed.firstName);
       if (trimmed.lastName !== current.lastName) f.append('lastName', trimmed.lastName);
-      if (trimmed.login !== (current.login ?? '')) f.append('login', trimmed.login);
-      if (trimmed.email !== (current.email ?? '')) f.append('email', trimmed.email);
+      if (!external && trimmed.login !== (current.login ?? '')) f.append('login', trimmed.login);
+      if (!external && trimmed.email !== (current.email ?? '')) f.append('email', trimmed.email);
       if (hiredOn !== (current.hiredOn ?? '')) f.append('hiredOn', hiredOn);
       if (v.password) {
         f.append('password', v.password);
@@ -237,14 +239,15 @@ export function EmployeeDialog({
     <Modal title={user ? tf(lang, 'empEditTitle', { name: who }) : t(lang, 'empAdd')} onClose={onClose} escape={!busy} wide>
       <form onSubmit={(e) => void submit(e)} className="form emp-form" noValidate data-testid="emp-form">
         {mode === 'create' && <p className="muted">{t(lang, 'empAddHint')}</p>}
+        {external && <p className="muted" data-testid="emp-external">{tf(lang, 'empExternal', { who: current?.email || current?.login || who })}</p>}
         {loading ? (
           <LoadingState label={t(lang, 'admLoading')} />
         ) : (
           <>
             <div className="emp-grid">
               <TextField label={t(lang, 'empFirstName')} required maxLength={80} autoComplete="off" value={v.firstName} error={shown('firstName')} onChange={(e) => set('firstName', e.target.value)} data-testid="emp-first" />
-              <TextField label={t(lang, 'empLastName')} required maxLength={80} autoComplete="off" value={v.lastName} error={shown('lastName')} onChange={(e) => set('lastName', e.target.value)} data-testid="emp-last" />
-              <TextField
+              <TextField label={t(lang, 'empLastName')} required={!external} maxLength={80} autoComplete="off" value={v.lastName} error={shown('lastName')} onChange={(e) => set('lastName', e.target.value)} data-testid="emp-last" />
+              {external ? null : <><TextField
                 label={t(lang, 'empLogin')}
                 required
                 maxLength={32}
@@ -257,9 +260,9 @@ export function EmployeeDialog({
                 onChange={(e) => set('login', e.target.value.toLowerCase())}
                 data-testid="emp-login"
               />
-              <TextField label={t(lang, 'empEmail')} type="email" maxLength={254} autoComplete="off" optionalText={t(lang, 'uiOptional')} hint={t(lang, 'empEmailHint')} value={v.email} error={shown('email')} onChange={(e) => set('email', e.target.value)} data-testid="emp-email" />
+              <TextField label={t(lang, 'empEmail')} type="email" maxLength={254} autoComplete="off" optionalText={t(lang, 'uiOptional')} hint={t(lang, 'empEmailHint')} value={v.email} error={shown('email')} onChange={(e) => set('email', e.target.value)} data-testid="emp-email" /></>}
             </div>
-            <div className="emp-password">
+            {external ? null : <div className="emp-password">
               <TextField
                 label={t(lang, mode === 'create' ? 'empPassword' : 'empNewPassword')}
                 type="password"
@@ -281,7 +284,7 @@ export function EmployeeDialog({
               </ActionBar>
               <Status text={copied ? t(lang, 'empCopied') : ''} />
               {(mode === 'create' || v.password) && <Checkbox label={t(lang, 'empMustChange')} checked={mustChange} onChange={(e) => setMustChange(e.target.checked)} data-testid="emp-must-change" />}
-            </div>
+            </div>}
             <div className="emp-grid">
               <DateTimePicker mode="date" lang={lang} label={t(lang, 'empHiredOn')} hint={t(lang, 'empHiredOnHint')} value={hiredOn} onChange={(e) => setHiredOn(e.target.value)} data-testid="emp-hired-on" />
             </div>

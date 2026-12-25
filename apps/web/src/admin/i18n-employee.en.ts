@@ -6,6 +6,7 @@ export const empEn: Record<EmpKey, string> = {
   empAddHint: 'You choose the login and the password. The employee signs in to the app with this login and checks in with a face scan.',
   empEditTitle: 'Account and photos: {name}',
   empEditMenu: 'Account and photos',
+  empExternal: 'This person joined with their own account ({who}): only they can change its login, email and password. Here you can change the name, start date and photos.',
   empRequired: 'Fill in this field',
   empFirstName: 'First name',
   empLastName: 'Last name',

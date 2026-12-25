@@ -118,6 +118,13 @@ export interface UsableOrg {
   kind: 'personal' | 'organization';
 }
 
+export interface MyInvitation {
+  id: string;
+  orgName: string;
+  expiresAt: string;
+  /** Asked by this account's address, which has to be verified first. */
+  needsEmail: boolean;
+}
 export interface OrgMembership {
   orgId: string;
   slug: string;
@@ -376,6 +383,9 @@ export const api = {
   /** A guest refused with host_absent asks this until the host side is there (it is not a join attempt). */
   guestHostWait: (code: string) => guestCall<{ waiting: boolean }>(`/v1/guest/meetings/${enc(code)}/host`, {}),
   orgs: (token: string) => call<{ items: OrgMembership[] }>(token, '/v1/me/orgs'),
+  /** Organisations that ask this account to join, and the answer. */
+  myInvitations: (token: string) => call<{ items: MyInvitation[] }>(token, '/v1/me/invitations'),
+  answerInvitation: (token: string, id: string, what: 'accept' | 'decline') => call<{ orgSlug?: string }>(token, `/v1/me/invitations/${encodeURIComponent(id)}/${what}`, { method: 'POST' }),
   /** Where a person blocked in their home organisation can still work. */
   usableOrgs: (token: string) => call<{ items: UsableOrg[] }>(token, '/v1/me/usable-orgs'),
   // The platform console (super admin only; the API answers 403 to everybody else).

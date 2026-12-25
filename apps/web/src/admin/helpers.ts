@@ -215,9 +215,6 @@ export function consumeReturnPath(store: Pick<Storage, 'getItem' | 'removeItem'>
   }
 }
 
-/** Set by the overview's "Invite a colleague" button: the users section opens its invite dialog once on arrival. */
-export const OPEN_INVITE = 'davra.adm.openInvite';
-
 /** The caller's role in the active organisation, as the API returned it (GET /v1/me/orgs). UI only; the API enforces. */
 export function isActiveOrgAdmin(orgs: ReadonlyArray<{ role: string; active: boolean; disabled: boolean; kind?: string }> | undefined): boolean {
   return Boolean(orgs?.some((o) => o.active && !o.disabled && o.role === 'org_admin' && o.kind !== 'personal'));

@@ -1,12 +1,17 @@
-import { LoadingState, Button, ButtonLink, IconButton, IconEdit, IconPlus, IconSettings, IconShieldCheck, IconUsers, TextField } from '../ui';
-import { OPEN_INVITE } from './helpers';
-import { onLinkClick } from '../shell/nav';
-import { adminPath, canonicalPath } from '../routes';
 import { useCallback, useEffect, useState } from 'react';
+import { DepartmentTable, Panel } from '../attendance/Board';
+import type { TodayView } from '../attendance/hrApi';
+import { NumberTiles, rowsOf, ShareLine, TodayPeople, type Filter } from '../attendance/TodayPeople';
 import { t } from '../i18n';
-import type { Overview as OverviewData } from './client';
+import { adminPath, canonicalPath } from '../routes';
+import { onLinkClick } from '../shell/nav';
+import { ActionBar, Alert, Button, EmptyState, IconButton, IconEdit, IconLayoutRing, IconRefresh, LoadingState, Tabs, TextField } from '../ui';
+import { dateText } from '../ui/dates';
+import { AddPerson } from './AddPerson';
+import type { Department, Overview as OverviewData } from './client';
+import { PendingInvitations } from './Invitations';
 import { ErrorBox, Modal, Status, tf, useAdmin } from './ui';
-import { Alert } from '../ui';
+import '../superadmin/platform.css';
 
 /** Seats at or above this share of the limit are flagged. */
 const SEATS_WARN = 0.9;
@@ -62,29 +67,48 @@ function OrgRenameDialog({ name: current, onClose, onSaved }: { name: string; on
   );
 }
 
+type Tab = 'departments' | 'people' | 'invites' | 'org';
+
+/**
+ * The organisation administrator's admin panel. It has the frame of the platform administrator's (superadmin/PlatformConsole.tsx):
+ * the heading with its buttons, today's numbers, then tabs. Only the duties differ: here everything is about one organisation.
+ */
 export function Overview() {
   const { client, lang, report } = useAdmin();
   const [data, setData] = useState<OverviewData | null>(null);
+  const [today, setToday] = useState<TodayView | null>(null);
+  const [depts, setDepts] = useState<Department[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [msg, setMsg] = useState('');
+  const [tab, setTab] = useState<Tab>('departments');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [dep, setDep] = useState<string | null | undefined>(undefined); // undefined = every department, null = people without one
+  const [invited, setInvited] = useState(0);
 
   const load = useCallback(async () => {
     setErr(null);
+    setBusy(true);
     try {
-      setData(await client.overview());
+      const [o, d] = await Promise.all([client.overview(), client.today()]);
+      setData(o);
+      setToday(d);
     } catch (e) {
       setErr(t(lang, report(e)));
+    } finally {
+      setBusy(false);
     }
   }, [client, lang, report]);
   useEffect(() => {
     void load();
+    client.listDepartments().then(setDepts).catch(() => setDepts([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
 
   // Everything that wants the admin's attention, most serious first; each links to where it is fixed.
   function issues(d: OverviewData) {
-    const out: Array<{ id: string; tone: 'warning' | 'danger' | 'info'; text: string; to: string; link: string }> = [];
+    const out: Array<{ id: string; tone: 'warning' | 'danger'; text: string; to: string; link: string }> = [];
     if (d.kmsStatus === 'denied' || d.kmsStatus === 'unreachable') {
       out.push({ id: 'kms', tone: 'danger', text: t(lang, d.kmsStatus === 'denied' ? 'admIssueKmsDenied' : 'admIssueKmsUnreachable'), to: 'encryption', link: t(lang, 'admEncryption') });
     }
@@ -94,24 +118,51 @@ export function Overview() {
     if (d.failedWebhooks7d) {
       out.push({ id: 'webhooks', tone: 'warning', text: tf(lang, 'admIssueWebhooks', { n: d.failedWebhooks7d }), to: 'integrations', link: t(lang, 'admIntegrations') });
     }
-    if (d.pendingInvitations) {
-      out.push({ id: 'invites', tone: 'info', text: tf(lang, 'admIssueInvites', { n: d.pendingInvitations }), to: 'users', link: t(lang, 'admUsers') });
-    }
     return out;
   }
 
+  const rows = today ? rowsOf(today.lists).filter((r) => dep === undefined || (r.departmentId ?? null) === dep) : [];
+  const picked = dep === undefined ? undefined : today?.departments.find((d) => d.departmentId === dep);
+  const openPeople = (f: Filter, d?: string | null) => {
+    setFilter(f);
+    setDep(d);
+    setTab('people');
+  };
+  const changed = (notice = '') => {
+    setMsg(notice);
+    void load();
+  };
+  const nobody = today !== null && today.departments.length === 0;
+  const empty = <EmptyState compact title={t(lang, 'hrNoPeople')} description={t(lang, 'hrNoPeopleHint')} />;
+  const waiting = data?.pendingInvitations ?? 0;
+
   return (
-    <section aria-labelledby="sec-overview">
-      {/* The organization's name sits beside the heading (no card of its own); its technical slug stays out of a manager's way. */}
-      <div className="sec-head">
-        <h2 id="sec-overview" className="sec-title">{t(lang, 'admOverview')}</h2>
-        {data && (
+    <section className="sa" aria-labelledby="sec-overview">
+      <header className="sa__head">
+        <div>
+          <h1 id="sec-overview" className="sa__title">{t(lang, 'shAdmin')}</h1>
           <p className="ov-org">
-            <span data-testid="ov-org">{data.org.name}</span>
-            <IconButton label={t(lang, 'admOrgRename')} icon={<IconEdit size={16} />} size="sm" onClick={() => setRenaming(true)} data-testid="ov-org-rename" />
+            {data ? (
+              <>
+                <span data-testid="ov-org">{data.org.name}</span>
+                <IconButton label={t(lang, 'admOrgRename')} icon={<IconEdit size={16} />} size="sm" onClick={() => setRenaming(true)} data-testid="ov-org-rename" />
+              </>
+            ) : null}
+            {today ? <span className="muted">{dateText(lang, new Date(`${today.date}T00:00:00Z`), { timeZone: 'UTC' })}</span> : null}
           </p>
-        )}
-      </div>
+        </div>
+        <ActionBar context="header">
+          <Button variant="secondary" icon={<IconRefresh size={18} />} loading={busy} onClick={() => void load()}>{t(lang, 'hrRefresh')}</Button>
+          <AddPerson
+            depts={depts}
+            onCreated={(u) => changed(tf(lang, 'empCreated', { name: u.displayName, login: u.login ?? '' }))}
+            onInvited={(said) => {
+              setInvited((n) => n + 1);
+              changed(said);
+            }}
+          />
+        </ActionBar>
+      </header>
       <Status text={msg} />
       {renaming && data && (
         <OrgRenameDialog
@@ -125,48 +176,54 @@ export function Overview() {
         />
       )}
       <ErrorBox text={err} />
-      {err && <Button onClick={() => void load()}>{t(lang, 'admRetry')}</Button>}
       {!data && !err && <LoadingState label={t(lang, 'admLoading')} />}
-      {data && (
+      {data && today && (
         <>
-          <dl className="stats">
-            <div className="stat"><dt>{t(lang, 'admUserCount')}</dt><dd>{data.users}</dd></div>
-            <div className="stat">
-              <dt>{t(lang, 'admSeats')}</dt>
-              <dd>{data.seatsLimit === null ? `${data.users} · ${t(lang, 'admUnlimited')}` : `${data.users} / ${data.seatsLimit}`}</dd>
-              {data.seatsLimit ? (
-                <progress className="ov-meter" value={Math.min(data.users, data.seatsLimit)} max={data.seatsLimit} aria-hidden="true" />
-              ) : null}
+          {issues(data).map((i) => (
+            <Alert key={i.id} tone={i.tone}>
+              <span data-testid={`ov-issue-${i.id}`}>{i.text}</span> <Go to={i.to}>{i.link}</Go>
+            </Alert>
+          ))}
+          {nobody ? null : (
+            <div className="day-top" data-testid="ov-totals">
+              <ShareLine c={(tab === 'people' && picked) || today.totals} lang={lang} />
+              <NumberTiles rows={tab === 'people' ? rows : rowsOf(today.lists)} lang={lang} value={tab === 'people' ? filter : null} onChange={(f) => openPeople(f, tab === 'people' ? dep : undefined)} />
             </div>
-            <div className="stat"><dt>{t(lang, 'admMeetings30')}</dt><dd>{data.meetingsLast30d}</dd></div>
-            {data.liveMeetings !== undefined && (
-              <div className="stat"><dt>{t(lang, 'admLiveMeetings')}</dt><dd data-testid="ov-live">{data.liveMeetings}</dd></div>
-            )}
-          </dl>
-          <div className="ov-attention" data-testid="ov-attention">
-            <h3 className="sub-title">{t(lang, 'admNeedsLook')}</h3>
-            {issues(data).length === 0 ? (
-              <p className="muted" data-testid="ov-all-good">{t(lang, 'admAllGood')}</p>
-            ) : (
-              issues(data).map((i) => (
-                <Alert key={i.id} tone={i.tone}>
-                  <span data-testid={`ov-issue-${i.id}`}>{i.text}</span> <Go to={i.to}>{i.link}</Go>
-                </Alert>
-              ))
-            )}
-          </div>
-          {/* The everyday jobs of an administrator, one press away (the menu has the rest). */}
-          <div className="ov-actions" data-testid="ov-actions">
-            <h3 className="sub-title">{t(lang, 'admQuickActions')}</h3>
-            <div className="ov-actions__row">
-              <ButtonLink href="/hr/people" variant="primary" icon={<IconPlus size={16} />} onClick={(e) => { sessionStorage.setItem(OPEN_INVITE, '1'); onLinkClick(e, '/hr/people'); }} data-testid="ov-invite">
-                {t(lang, 'admInvite')}
-              </ButtonLink>
-              <ButtonLink href="/hr/people" icon={<IconUsers size={16} />} onClick={(e) => onLinkClick(e, '/hr/people')}>{t(lang, 'admUsers')}</ButtonLink>
-              <ButtonLink href="/admin/settings" icon={<IconSettings size={16} />} onClick={(e) => onLinkClick(e, '/admin/settings')}>{t(lang, 'admSettings')}</ButtonLink>
-              <ButtonLink href="/admin/audit" icon={<IconShieldCheck size={16} />} onClick={(e) => onLinkClick(e, '/admin/audit')}>{t(lang, 'admAudit')}</ButtonLink>
-            </div>
-          </div>
+          )}
+          <Tabs
+            label={t(lang, 'shAdmin')}
+            value={tab}
+            onChange={(id) => setTab(id as Tab)}
+            tabs={[
+              { id: 'departments', label: t(lang, 'admDepartments'), panel: tab !== 'departments' ? null : nobody ? empty : (
+                <Panel title={t(lang, 'admDepartments')} icon={<IconLayoutRing size={20} />} count={today.departments.length}>
+                  <DepartmentTable rows={today.departments} totals={today.totals} lang={lang} onPick={(id) => openPeople('all', id)} />
+                </Panel>
+              ) },
+              { id: 'people', label: t(lang, 'saTabToday'), panel: tab !== 'people' ? null : nobody ? empty : (
+                <TodayPeople
+                  key={String(dep)}
+                  rows={rows}
+                  lang={lang}
+                  filter={filter}
+                  tools={picked ? <Button size="sm" onClick={() => setDep(undefined)}>{t(lang, 'tsAllDepartments')}</Button> : undefined}
+                />
+              ) },
+              { id: 'invites', label: waiting ? `${t(lang, 'admPendingTitle')} (${waiting})` : t(lang, 'admPendingTitle'), panel: tab !== 'invites' ? null : waiting ? <PendingInvitations refreshKey={invited} /> : <EmptyState compact title={t(lang, 'admNoItems')} /> },
+              { id: 'org', label: t(lang, 'shGroupOrg'), panel: tab !== 'org' ? null : (
+                <dl className="stats">
+                  <div className="stat"><dt>{t(lang, 'admUserCount')}</dt><dd>{data.users}</dd></div>
+                  <div className="stat">
+                    <dt>{t(lang, 'admSeats')}</dt>
+                    <dd>{data.seatsLimit === null ? t(lang, 'admUnlimited') : `${data.users} / ${data.seatsLimit}`}</dd>
+                    {data.seatsLimit ? <progress className="ov-meter" value={Math.min(data.users, data.seatsLimit)} max={data.seatsLimit} aria-hidden="true" /> : null}
+                  </div>
+                  <div className="stat"><dt>{t(lang, 'admMeetings30')}</dt><dd>{data.meetingsLast30d}</dd></div>
+                  <div className="stat"><dt>{t(lang, 'admLiveMeetings')}</dt><dd data-testid="ov-live">{data.liveMeetings ?? 0}</dd></div>
+                </dl>
+              ) },
+            ]}
+          />
         </>
       )}
     </section>

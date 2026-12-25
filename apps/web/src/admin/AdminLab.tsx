@@ -117,10 +117,23 @@ function fakeAttendance(): AdminClient['attendance'] {
   });
 }
 
+const at = (employeeId: string, i: number, d: number, lateMinutes = 0) => ({ employeeId, name: NAMES[i % NAMES.length]!, departmentId: DEPTS[d]!.id, department: DEPTS[d]!.name, lateMinutes, firstIn: '2026-12-25T04:0' + (i % 10) + ':00Z' });
+const LAB_TODAY = {
+  date: '2026-12-25',
+  totals: { expected: 6, present: 4, late: 1, absent: 1, onAbsence: 0, remote: 0 },
+  departments: [
+    { departmentId: DEPTS[0]!.id, name: DEPTS[0]!.name, expected: 3, present: 2, late: 1, absent: 1, onAbsence: 0, remote: 0 },
+    { departmentId: DEPTS[1]!.id, name: DEPTS[1]!.name, expected: 3, present: 2, late: 0, absent: 0, onAbsence: 0, remote: 0 },
+  ],
+  lists: { present: [at('e1', 1, 0), at('e2', 2, 1), at('e3', 3, 1)], late: [at('e4', 4, 0, 14)], notArrived: [at('e5', 5, 1)], absent: [at('e6', 0, 0)], remote: [] },
+};
+
 /** Answers the calls the console makes while browsing; anything else resolves to an empty value. */
 export function fakeClient(): AdminClient {
   const known: Partial<Record<keyof AdminClient, (...a: never[]) => Promise<unknown>>> = {
     overview: async () => ({ org: { name: 'Namuna MChJ', slug: 'namuna' }, users: USERS.length, seatsLimit: 25, meetingsLast30d: 42, liveMeetings: 2, pendingInvitations: 3, kmsStatus: null, failedWebhooks7d: 1 }),
+    today: async () => LAB_TODAY,
+    findAccount: async () => ({ name: 'Ali V.', member: false }),
     listUsers: async () => ({ ...page(USERS), ownerId: USERS[0]!.id }),
     transferOwnership: async (userId: string) => ({ ownerId: userId, youAreOwner: false }),
     listDepartments: async () => DEPTS,

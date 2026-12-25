@@ -30,7 +30,7 @@ export function OrgSwitcher({ lang, orgs }: { lang: Lang; orgs: readonly OrgMemb
     >
       {usable.map((o) => (
         <option key={o.slug} value={o.slug}>
-          {o.kind === 'personal' ? t(lang, 'orgPersonal') : o.name}
+          {o.kind === 'personal' ? t(lang, 'orgPersonal') : o.role === 'org_admin' ? `${o.name} (${t(lang, 'orgAdminMark')})` : o.name}
         </option>
       ))}
     </Select>

@@ -249,7 +249,7 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
             <span className="inv-email">{i.email}</span>
             <span className="inv-meta">{i.expired ? <Badge tone="neutral">{t(lang, 'admPendingExpired')}</Badge> : tf(lang, 'admPendingExpires', { date: fmtDate(i.expiresAt, lang) })}</span>
             <span className="inv-actions">
-              <Button size="sm" onClick={() => { setErr(null); if (i.expired) void renew(i); else setRenewing(i); }} loading={busy === i.id && !revoking} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>
+              {i.account ? <Badge tone="neutral">{t(lang, 'admPendingApp')}</Badge> : <Button size="sm" onClick={() => { setErr(null); if (i.expired) void renew(i); else setRenewing(i); }} loading={busy === i.id && !revoking} aria-label={`${t(lang, 'admPendingNewLink')}: ${i.email}`}>{t(lang, 'admPendingNewLink')}</Button>}
               <RowMenu lang={lang} name={i.email} items={[{ id: 'revoke', label: t(lang, 'admPendingRevoke'), icon: <IconTrash size={16} />, tone: 'danger', testId: 'inv-revoke', onSelect: () => { setErr(null); setRevoking(i); } }]} />
             </span>
           </li>
@@ -270,7 +270,7 @@ export function PendingInvitations({ refreshKey }: { refreshKey: number }) {
       {revoking && (
         <ConfirmDialog
           title={t(lang, 'admPendingRevoke')}
-          message={tf(lang, 'admPendingRevokeConfirm', { email: revoking.email })}
+          message={tf(lang, revoking.account ? 'admPendingRevokeApp' : 'admPendingRevokeConfirm', { email: revoking.email })}
           confirmLabel={t(lang, 'admPendingRevoke')}
           danger
           busy={busy === revoking.id}

@@ -43,6 +43,8 @@ try {
   const items = await a.page.locator('.sh-panel [data-testid^=admin-]').count();
   check('an organization admin sees the five sections (overview, settings, audit, integrations, encryption keys)', items === 5, `sections=${items}`);
 
+  await a.page.getByTestId('ov-org').waitFor({ timeout: 15000 });
+  await a.page.getByRole('tab').last().click(); // departments, people today, invitations, the organisation
   await a.page.waitForSelector('.stat', { timeout: 15000 });
   check('the overview shows the organization numbers', (await a.page.locator('.stat').count()) >= 4);
 
@@ -51,7 +53,7 @@ try {
   check('the users table lists people with a role badge and a status badge', (await a.page.locator('table.data tbody tr .dx-badge').count()) >= 2);
 
   await a.page.getByTestId('add-user').click();
-  await a.page.getByTestId('invite-open').click(); // "Invite colleague" is the main action; creating with a one-time password is under "Another way"
+  await a.page.getByTestId('invite-open').click(); // "Invite colleague" is the main action; creating with a one-time password is under "Create a new account"
   await a.page.waitForSelector('dialog.dx-dialog[open]', { timeout: 5000 });
   check('the invite dialog opens as a modal', (await a.page.locator('dialog.dx-dialog[open] form').count()) === 1);
   await a.page.keyboard.press('Escape');
