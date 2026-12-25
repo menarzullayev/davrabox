@@ -8,7 +8,8 @@
   /* The signed-in screens use the whole window (owner decision 2026-12-23): the panel stands at the left edge, the page takes the
      rest. The limit only matters on screens wider than 2560px. */
   .sh { --sh-panel-w: 13.5rem; --sh-top: var(--space-5); --sh-header: 3.5rem; }
-  .hm-page.sh { --hm-max: 160rem; --hm-gutter: clamp(1rem, 1.5vw, 1.5rem); }
+  /* The side gutters grow on wide windows (about 34px at 1536, 72px at 1920, 96px from 2160), so the page does not stick to the edges (owner, 2026-12-25). */
+  .hm-page.sh { --hm-max: 160rem; --hm-gutter: max(clamp(1rem, 1.5vw, 1.5rem), min((100vw - 75rem) * 0.1, 6rem)); }
   .sh-brand { display: inline-flex; align-items: center; border-radius: var(--radius-md); color: inherit; text-decoration: none; }
   .sh-brand:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   /* Small phones: the mark alone. Logo + four round header buttons need ~320px, more than a 320px phone has (device audit 2026-12-22). */
@@ -50,6 +51,7 @@
   .sh .hm-main { width: 100%; margin: 0; }
 
   .sh-panel {
+    box-sizing: border-box;
     position: sticky;
     top: calc(var(--sh-header) + var(--sh-top)); /* where it stands before scrolling, so it does not move */
     align-self: start;
@@ -60,7 +62,11 @@
     border: var(--border-w) solid var(--border);
     border-radius: var(--radius-xl);
     background: var(--surface-1);
-    max-height: calc(100dvh - var(--sh-header) - 2 * var(--sh-top));
+    /* Always down to the bottom of the window, also with few rows (owner, 2026-12-25). */
+    height: calc(100dvh - var(--sh-header) - 2 * var(--sh-top));
+    align-content: start;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
     overflow: hidden auto; /* rows clip at the edge; glass rims and shadows must not add a sideways scrollbar */
   }
   .sh-list, .sh-more { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
