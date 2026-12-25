@@ -56,7 +56,6 @@ describe('searchFaq', () => {
     ['en', 'I forgot my password', 'password-reset'],
     ['en', 'how to share screen', 'screen-share'],
     ['en', 'windows smartscreen warning', 'windows'],
-    ['en', 'where is data stored', 'data-location'],
   ] as const)('%s "%s" finds %s', (lang, q, id) => {
     const hit = top(lang, q);
     expect(hit?.id).toBe(id);

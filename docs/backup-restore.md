@@ -74,7 +74,7 @@ olishdan oldin provayder sahifasida tekshiring):
 | --- | --- | --- | --- | --- | --- |
 | **Cloudflare R2** (tavsiya) | ~$0,015/GB·oy, 10 GB bepul, chiqish (egress) bepul | ~$0,15 | ~$1,35 | sammeet.uz allaqachon Cloudflare’da; tiklash (yuklab olish) bepul; S3 mos | 2027-yilda ~$0,0185/GB ga oshishi e’lon qilingan |
 | **Backblaze B2** | ~$6,95/TB·oy (~$0,007/GB), 10 GB bepul | ~$0,07 | ~$0,63 | eng arzon saqlash; S3 mos | yuklab olish ma’lum chegaradan keyin pullik (~$0,01/GB) |
-| **Oracle Object Storage** | Always Free: 20 GB gacha bepul, keyin ~$0,0255/GB·oy | $0 | ~$2,0 | hozirgi server ham Oracle’da, hisob tayyor | **bir provayder = bir xavf**: hisob bloklansa yoki to‘lov muammosi bo‘lsa, server ham, zaxira ham birga yo‘qoladi. Faqat boshqa region bilan va vaqtinchalik |
+| **Oracle Object Storage** | Always Free: 20 GB gacha bepul, keyin ~$0,0255/GB·oy | $0 | ~$2,0 | S3 mos | server ham shu provayderda bo‘lsa, **bir provayder = bir xavf**: hisob bloklansa yoki to‘lov muammosi bo‘lsa, server ham, zaxira ham birga yo‘qoladi. Faqat boshqa region bilan va vaqtinchalik |
 | Hetzner Storage Box (SFTP) | ~€3–4/oy 1 TB uchun | ~€3–4 | ~€3–4 | katta hajmda arzon | SFTP kalitini sozlash kerak; boshqa Yevropa provayderi |
 
 Tavsiya: **Cloudflare R2**, alohida `sammeet-backup` bucket, faqat shu bucket uchun «Object Read & Write» token. Byudjet:

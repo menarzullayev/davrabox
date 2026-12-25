@@ -94,13 +94,6 @@
       "en": { "q": "How do chat and files work?", "a": "In chat you can write to everyone or to one person; chat messages are kept on the server for 24 hours, then deleted automatically. New meetings are end-to-end encrypted, so files cannot be shared in them. File sharing is only in meetings created earlier without encryption: up to 25 MB, scanned for malware and deleted after 90 days.", "k": "chat message file send size 25 upload" }
     },
     {
-      "id": "data-location",
-      "cat": "security",
-      "uz": { "q": "Ma’lumotlarim qayerda saqlanadi?", "a": "Hozir SamMeet serverlari Germaniyaning Frankfurt shahridagi ma’lumotlar markazida (Oracle Cloud) ishlaydi, media-server ham o‘zimizniki. Tashkilot o‘z infratuzilmasida ishlatishni ham tanlashi mumkin. Batafsil: «Maxfiylik siyosati» sahifasi.", "k": "ma’lumot qayerda saqlanadi server joylashuv mahalliy" },
-      "ru": { "q": "Где хранятся мои данные?", "a": "Сейчас серверы SamMeet работают в дата-центре во Франкфурте, Германия (Oracle Cloud), медиасервер тоже наш собственный. Организация может выбрать и размещение в своей инфраструктуре. Подробно — на странице «Политика конфиденциальности».", "k": "данные где хранятся сервер расположение локально" },
-      "en": { "q": "Where is my data stored?", "a": "Today the SamMeet servers run in a data centre in Frankfurt, Germany (Oracle Cloud), and the media server is our own. An organisation can also choose to run it in its own infrastructure. Details: the Privacy notice page.", "k": "data where stored server location hosting" }
-    },
-    {
       "id": "sign-in-security",
       "cat": "security",
       "uz": { "q": "Ikki bosqichli tasdiqlash va passkey bormi?", "a": "Ha. Kirishda ikki bosqichli tasdiqlash (autentifikator ilovasidagi kod) va passkey ishlaydi. Administrator tashkilotdagi hamma uchun ikki bosqichli tasdiqlashni majburiy qilishi mumkin. Parolni taxmin qilishga urinishlar bloklanadi.", "k": "ikki bosqichli 2fa totp passkey parol kirish xavfsizlik" },

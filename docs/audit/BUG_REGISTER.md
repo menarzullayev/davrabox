@@ -89,4 +89,4 @@ Automated, without the owner: on staging2 an Android phone (the app and Chrome) 
 **Windows app, 2026-12-04** (CI build of b5f934b, unsigned, installed per user): download hash matches `latest.yml`; silent install; launch (page after about 8-11 s); sign-in page from staging2; guest join, remote video, chat both ways, leave; the title bar follows the theme. Not ready for users: unsigned (SmartScreen warning), the version stays 0.1.0 so auto-update cannot tell builds apart, and the default address is staging2.
 | LT-8 | Android asks for the notification permission over the start of the first call | BY DESIGN (one time, standard Android) | device |
 | LT-9 | Cloudflare's analytics beacon is injected and blocked by our CSP (console error on every page) | OPEN, P3, Cloudflare setting | browser console |
-| LT-10 | Frankfurt video, 3 minutes, phone on Wi-Fi: UDP, 0 loss, 0 freezes, 0 LOSS congestion events | PASSED (decision 119 closed) | LiveKit log summary |
+| LT-10 | Video, 3 minutes, phone on Wi-Fi: UDP, 0 loss, 0 freezes, 0 LOSS congestion events | PASSED (decision 119 closed) | LiveKit log summary |
