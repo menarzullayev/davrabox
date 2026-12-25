@@ -64,6 +64,7 @@ describe('publish-downloads helpers', () => {
     expect(sh).toContain('IFS= read -r url');
     expect(sh).not.toMatch(/https?:\/\//);
     expect(sh.indexOf('sha256sum')).toBeLessThan(sh.indexOf('mv -f'));
+    expect(sh).toContain("'-portable-' not in n.lower()"); // the Windows artifact also holds a portable build
     expect(() => serverFetchScript({ ...good, dest: '/x; reboot' })).toThrow(/unsafe/);
     expect(() => serverFetchScript({ ...good, file: '../../etc/passwd' })).toThrow(/unexpected package/);
     expect(() => serverFetchScript({ ...good, ext: '.sh' })).toThrow(/extension/);

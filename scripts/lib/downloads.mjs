@@ -78,7 +78,7 @@ export function serverFetchScript({ dest, file, ext, sha256 }) {
   const extract = [
     'import sys, zipfile, shutil',
     'z = zipfile.ZipFile(sys.argv[1])',
-    "names = [n for n in z.namelist() if n.lower().endswith(sys.argv[2]) and 'uninstall' not in n.lower()]",
+    "names = [n for n in z.namelist() if n.lower().endswith(sys.argv[2]) and 'uninstall' not in n.lower() and '-portable-' not in n.lower()]",
     "if len(names) != 1: sys.exit('expected exactly one package in the artifact, found %d' % len(names))",
     "with z.open(names[0]) as s, open(sys.argv[3], 'wb') as d: shutil.copyfileobj(s, d)",
   ].join('\n');
