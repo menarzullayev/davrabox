@@ -277,7 +277,7 @@ export class KeycloakAdmin implements IdentityAdmin, EmployeeIdentity, SignupIde
     const own = u.password !== undefined;
     const secret = u.password ?? u.temporaryPassword;
     if (!secret) throw new IdentityAdminError(400, 'identity provider rejected the user data');
-    const requiredActions = [...(own ? [] : ['UPDATE_PASSWORD']), ...(u.requireTotp || u.role === 'org_admin' ? ['CONFIGURE_TOTP'] : [])];
+    const requiredActions = [...(own ? [] : ['UPDATE_PASSWORD']), ...(u.requireTotp ? ['CONFIGURE_TOTP'] : [])];
     const res = await this.call('POST', '/users', {
       username: u.email.toLowerCase(),
       email: u.email,
@@ -304,7 +304,7 @@ export class KeycloakAdmin implements IdentityAdmin, EmployeeIdentity, SignupIde
   }
 
   async createEmployee(u: NewEmployeeIdentity): Promise<{ id: string }> {
-    const requiredActions = [...(u.mustChangePassword ? ['UPDATE_PASSWORD'] : []), ...(u.requireTotp || u.role === 'org_admin' ? ['CONFIGURE_TOTP'] : [])];
+    const requiredActions = [...(u.mustChangePassword ? ['UPDATE_PASSWORD'] : []), ...(u.requireTotp ? ['CONFIGURE_TOTP'] : [])];
     const res = await this.call('POST', '/users', {
       username: u.login,
       ...(u.email ? { email: u.email } : {}),

@@ -20,8 +20,8 @@ docker compose --env-file .env up -d
 ```
 `migrate` runs once and must finish with exit 0 before `api` starts. Check: `docker compose ps`, then `curl -sf https://$PUBLIC_HOST/api/healthz`.
 
-### Second factor (currently OFF by user decision 2026-11-24)
-The production realm uses the built-in Keycloak browser flow: nobody is asked to enrol or enter an authenticator code. To switch enforcement on later (TOTP mandatory for `org_admin`, OTP or passkey for members who enrolled), once Keycloak is up:
+### Second factor (optional for everybody, owner decision 2026-12-25)
+The production realm uses the flow `browser-personal-2fa` (`scripts/keycloak-onboarding.mjs`): only people who turned two-step sign-in on in their profile are asked for a code. Nobody is forced, admins included. To switch enforcement on later (TOTP mandatory for `org_admin`, OTP or passkey for members who enrolled), once Keycloak is up:
 ```
 ssh -L 8180:127.0.0.1:8180 <host>          # in another terminal
 KEYCLOAK_URL=http://127.0.0.1:8180/auth KEYCLOAK_ADMIN_PASSWORD=... node scripts/keycloak-admin-2fa.mjs          # ON
