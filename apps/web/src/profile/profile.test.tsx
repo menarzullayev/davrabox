@@ -19,14 +19,12 @@ const PROFILE: Profile = {
   name: 'Dilnoza Karimova',
   email: 'dilnoza@example.test',
   jobTitle: 'Analyst',
-  departmentId: null,
-  department: null,
+  department: 'Sales',
   phone: null,
   timeZone: 'Asia/Tashkent',
   dateFormat: null,
   timeFormat: null,
   avatarUrl: null,
-  departments: [{ id: 'd1', name: 'Sales' }],
 };
 const SECURITY: SecurityView = {
   password: true,
@@ -76,15 +74,16 @@ describe('profile page', () => {
     expect(within(n).getByRole('link').getAttribute('href')).toBe('/privacy#legal-profile');
   });
 
-  it('saves title, department, phone, time zone and formats', async () => {
+  it('saves title, phone, time zone and formats', async () => {
     const api = fakeApi();
     mount(api);
     await screen.findByTestId('pf-info-form');
+    expect((screen.getByTestId('pf-department') as HTMLInputElement).disabled).toBe(true); // only an administrator moves a person
     fireEvent.change(screen.getByTestId('pf-title'), { target: { value: 'Lead analyst' } });
     fireEvent.change(screen.getByTestId('pf-phone'), { target: { value: '+998 90 123-45-67' } });
     fireEvent.submit(screen.getByTestId('pf-info-form'));
     await waitFor(() => expect(api.save).toHaveBeenCalled());
-    // Only the changed fields are sent: the untouched department, time zone and formats are left alone.
+    // Only the changed fields are sent: the untouched time zone and formats are left alone.
     expect(api.save).toHaveBeenCalledWith({ jobTitle: 'Lead analyst', phone: '+998 90 123-45-67' });
   });
 

@@ -50,10 +50,10 @@ describe('MeetingClock', () => {
     expect(screen.getByTestId('time-announce').textContent).toBe('');
     act(() => void vi.advanceTimersByTime(61_000));
     expect(screen.getByTestId('time-left').getAttribute('data-state')).toBe('warn');
-    expect(screen.getByTestId('time-announce').textContent).toBe('The trial meeting closes in 5 minutes');
+    expect(screen.getByTestId('time-announce').textContent).toBe('The meeting closes in 5 minutes');
     act(() => void vi.advanceTimersByTime(4 * 60_000));
     expect(screen.getByTestId('time-left').getAttribute('data-state')).toBe('urgent');
-    expect(screen.getByTestId('time-announce').textContent).toBe('The trial meeting closes in 1 minute');
+    expect(screen.getByTestId('time-announce').textContent).toBe('The meeting closes in 1 minute');
     act(() => void vi.advanceTimersByTime(61_000));
     expect(screen.getByTestId('time-left').textContent).toBe('Time is up');
   });

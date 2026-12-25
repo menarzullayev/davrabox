@@ -75,7 +75,8 @@ export function resolveScheduleForDay(own: ScheduleDef | null | undefined, depar
   return { startMin: hm(d.start), endMin: hm(d.end), lunch: s.lunchStart && s.lunchEnd ? [hm(s.lunchStart), hm(s.lunchEnd)] : null, graceMinutes: s.graceMinutes };
 }
 
-export type DayState = 'day_off' | 'unscheduled' | 'absent' | 'late' | 'present';
+/** `waiting`: a working day whose start (with the grace minutes) is still ahead and nobody has come yet (owner decision 2026-12-25). */
+export type DayState = 'day_off' | 'unscheduled' | 'waiting' | 'absent' | 'late' | 'present';
 
 export interface DaySummary {
   state: DayState;

@@ -222,6 +222,17 @@ export function planDayStatus(events: DayEvent[], ctx: PlanCtx, tz: string = ATT
   return res(lateMinutes > 0 ? 'late' : 'present', lateMinutes);
 }
 
+/** Nobody has come, and the start plus the grace minutes is not over yet: expected, not absent. */
+export function stillAwaited(plan: DayPlan, now: Date): boolean {
+  return !plan.off && plan.start !== null && now.getTime() <= plan.start.getTime() + plan.graceMinutes * MIN;
+}
+
+/** planDayStatus as it stands at `now`: "absent" only once the start (with the grace minutes) has passed. */
+export function dayStatusAt(events: DayEvent[], ctx: PlanCtx, now: Date, tz: string = ATTENDANCE_TIME_ZONE): DaySummary & { plan: DayPlan } {
+  const s = planDayStatus(events, ctx, tz);
+  return s.state === 'absent' && stillAwaited(s.plan, now) ? { ...s, state: 'waiting' } : s;
+}
+
 /**
  * Minutes of [from, to) that fall inside the night window (nightStart .. nightEnd local time, crossing midnight when end <= start).
  * Equal start and end = no night window.

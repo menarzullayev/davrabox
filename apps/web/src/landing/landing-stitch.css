@@ -56,8 +56,6 @@
   .ln-main > .ln-sec { padding-block: var(--space-10); border-block: var(--border-w) solid var(--border); margin-block-start: var(--space-4); }
   .ln-sec__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-6); margin-bottom: var(--space-6); }
   .ln-sec__head .ln-head { margin: 0; }
-  .ln-sec__chip { display: inline-flex; align-items: center; min-height: 2.25rem; padding-inline: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent); font-family: var(--font-mono); font-size: var(--text-xs); text-decoration: none; }
-  .ln-sec__chip:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
   .ln-sec__grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5) var(--space-6); grid-template-columns: minmax(0, 1fr); }
   @media (min-width: 640px) { .ln-sec__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 1280px) { .ln-sec__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

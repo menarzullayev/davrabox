@@ -93,8 +93,8 @@ describe('personal workspace', () => {
     const t = new TrialLimits(pool);
     expect(await t.status(solo.orgId)).toMatchObject({ trial: false, expired: false });
     expect(await t.effectiveLimits(solo.orgId)).toEqual({ trial: false, maxParticipants: PERSONAL.participants, maxMinutes: PERSONAL.minutes });
-    // A real organisation without licence caps is unchanged.
-    expect(await t.effectiveLimits(orgMember.orgId)).toMatchObject({ trial: false, maxMinutes: null });
+    // A real organisation without a licence row is on the standard plan: the same hour per meeting.
+    expect(await t.effectiveLimits(orgMember.orgId)).toMatchObject({ trial: false, maxMinutes: 60 });
   });
 
   it('the organisation list marks it as personal', async () => {

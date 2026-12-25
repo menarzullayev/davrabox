@@ -57,7 +57,7 @@ export interface RewrapResult {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CURSOR_RE = /^([frpc]):([0-9a-f-]{36})$/i;
+const CURSOR_RE = /^([frpc]):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const MAX_REWRAP_BATCH = 500;
 
 type Phase = 'f' | 'r' | 'p' | 'c';

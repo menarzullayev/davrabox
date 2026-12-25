@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleDef } from '../src/attendance/schedule.js';
-import { inCheckinWindow, nightMinutes, patternIndex, planDayStatus, planForInstant, resolveDayPlan, statusForPlan, workingDayTemplate, type PlanCtx, type ShiftTypeDef } from '../src/attendance/shifts.js';
+import { dayStatusAt, inCheckinWindow, nightMinutes, patternIndex, planDayStatus, planForInstant, resolveDayPlan, statusForPlan, workingDayTemplate, type PlanCtx, type ShiftTypeDef } from '../src/attendance/shifts.js';
 
 // Tashkent is UTC+5 all year (no daylight saving): 09:00 local = 04:00Z.
 const day: ShiftTypeDef = { id: 'day', name: 'Day', start: '08:00', end: '20:00', breakMinutes: 60, graceMinutes: 5 };
@@ -164,6 +164,14 @@ describe('planDayStatus', () => {
     expect(planDayStatus([], h).state).toBe('day_off');
     expect(planDayStatus([ev('2026-12-21T06:00:00Z')], h)).toMatchObject({ state: 'present', lateMinutes: 0 });
     expect(planDayStatus([ev('2026-12-21T06:00:00Z')], ctxOf(MON, undefined, undefined, null)).state).toBe('present');
+  });
+  it('nobody yet: expected until the start and the grace minutes are over, absent after that', () => {
+    const w = ctxOf(MON, undefined, undefined, weekly);
+    const deadline = w.plan.start!.getTime() + w.plan.graceMinutes * 60_000;
+    expect(dayStatusAt([], w, new Date(deadline)).state).toBe('waiting');
+    expect(dayStatusAt([], w, new Date(deadline + 1)).state).toBe('absent');
+    expect(dayStatusAt([ev('2026-12-21T03:50:00Z')], w, new Date(deadline)).state).toBe('present');
+    expect(dayStatusAt([], ctxOf(SAT, undefined, undefined, weekly), new Date(0)).state).toBe('day_off');
   });
   it('weekly schedule: late after grace, absent, day off, unscheduled without any schedule', () => {
     const w = ctxOf(MON, undefined, undefined, weekly);

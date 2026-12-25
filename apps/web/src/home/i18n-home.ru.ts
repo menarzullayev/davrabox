@@ -95,6 +95,7 @@ export const homeRu: Record<HomeKey, string> = {
   hPlanMinutes: 'Встреча до',
   hPlanUnlimited: 'Без ограничений',
   hPlanNoTrial: 'Без ограничений',
+  hPlanStandard: 'Стандартный',
   hPlanMin: '{n} мин',
   hCreatedJustNow: 'Создана только что',
   hCreatedAt: 'Создана в {time}',

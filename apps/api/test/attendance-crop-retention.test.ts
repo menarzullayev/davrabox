@@ -114,7 +114,7 @@ describe('check-in photo retention (photo_retention_days)', () => {
     expect((await row(old.id)).crop_object_key).toBe(old.key);
   });
 
-  it('deletes the reference photos of people who left more than 90 days ago, not of those who left lately', async () => {
+  it('deletes the reference photos of people who left more than 30 days ago, not of those who left lately', async () => {
     const leaver = async (days: number) => {
       const n = randomUUID().slice(0, 8);
       const u = (await pool.query('SELECT user_id FROM provision_user($1,$2,$3,$4,$5,$6)', [slug, slug, `l-${n}`, `l-${n}@t.local`, 'L', 'member'])).rows[0].user_id;
@@ -124,8 +124,8 @@ describe('check-in photo retention (photo_retention_days)', () => {
       await owner.query("INSERT INTO attendance_photos (org_id, employee_id, object_key, wrapped_key, embedding_enc, embedding_wrapped_key, quality, consent_at, consent_by, consent_version) VALUES ($1,$2,$3,'w','\\x00','w',1,now(),$4,'v1')", [orgId, e, key, u]);
       return key;
     };
-    const old = await leaver(92);
-    const recent = await leaver(20);
+    const old = await leaver(32);
+    const recent = await leaver(28);
     const objects = new Objects();
     expect(await job(objects).runOnce()).toMatchObject({ purged: 1, failures: 0 });
     expect(objects.deleted).toEqual([old]);

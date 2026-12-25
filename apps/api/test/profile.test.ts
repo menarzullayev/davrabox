@@ -83,7 +83,8 @@ describe('request shape', () => {
     expect(profilePatchSchema.safeParse(b).success).toBe(false);
   });
   it('accepts the real fields and clearing them', () => {
-    expect(profilePatchSchema.safeParse({ jobTitle: 'Engineer', phone: '+998 90 123-45-67', timeZone: 'Asia/Tashkent', dateFormat: 'dmy', timeFormat: '24h', departmentId: null }).success).toBe(true);
+    expect(profilePatchSchema.safeParse({ jobTitle: 'Engineer', phone: '+998 90 123-45-67', timeZone: 'Asia/Tashkent', dateFormat: 'dmy', timeFormat: '24h' }).success).toBe(true);
+    expect(profilePatchSchema.safeParse({ departmentId: null }).success).toBe(false); // only an administrator moves a person (owner decision 2026-12-25)
     expect(profilePatchSchema.safeParse({ jobTitle: null, phone: null }).success).toBe(true);
   });
   it('knows real time zones', () => {
@@ -123,13 +124,10 @@ describe('profile fields', () => {
     expect(await status(profile.update(member, { timeZone: 'Mars/Olympus' }))).toBe(400);
   });
 
-  it('a department of the own organization only', async () => {
+  it('shows the department the administrator set', async () => {
     const d = await owner.query('INSERT INTO departments (org_id, name) VALUES ($1, $2) RETURNING id', [admin.orgId, `Sales ${sfx}`]);
-    const foreign = await owner.query('INSERT INTO departments (org_id, name) VALUES ($1, $2) RETURNING id', [outsider.orgId, `Ops ${sfx}`]);
-    expect(await status(profile.update(member, { departmentId: foreign.rows[0].id }))).toBe(400);
-    const v = await profile.update(member, { departmentId: d.rows[0].id });
-    expect(v.department).toBe(`Sales ${sfx}`);
-    expect(v.departments.map((x) => x.name)).toEqual([`Sales ${sfx}`]);
+    await owner.query('UPDATE users SET department_id = $2 WHERE id = $1', [member.userId, d.rows[0].id]);
+    expect((await profile.get(member)).department).toBe(`Sales ${sfx}`);
   });
 
   it('visibility: members see title and department, only admins also email and phone, other organizations nothing', async () => {
@@ -146,6 +144,10 @@ describe('profile fields', () => {
   it('the join card has title and department in one lookup, and nothing for a person of another organization', async () => {
     expect(await profile.joinCardOf(member.orgId, member.userId)).toEqual({ avatar: null, title: 'Analyst', dept: `Sales ${sfx}` });
     expect(await profile.joinCardOf(outsider.orgId, member.userId)).toEqual({ avatar: null, title: null, dept: null }); // RLS: not visible
+  });
+
+  it('a malformed person id is a 404 before the database (36 dashes used to pass the shape check and fail the uuid cast: 500)', async () => {
+    for (const bad of ['-'.repeat(36), 'g'.repeat(36), `${member.userId.slice(0, 35)}-`]) expect(await status(profile.card(member, bad))).toBe(404);
   });
 
   it('pictures are refused while storage is not configured (no silent success)', async () => {

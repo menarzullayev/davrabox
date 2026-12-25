@@ -65,6 +65,8 @@ describe('timesheet day cells', () => {
   it('a working day still ahead is empty and not counted as absent (found by the attendance e2e)', () => {
     expect(dayCell('absent', '2026-12-29', '2026-12-22', undefined)).toEqual({ code: '', absent: false, leave: false, counted: true });
     expect(dayCell('absent', '2026-12-22', '2026-12-22', undefined)).toEqual({ code: 'A', absent: true, leave: false, counted: true }); // today counts
+    expect(dayCell('waiting', '2026-12-22', '2026-12-22', undefined)).toEqual({ code: '', absent: false, leave: false, counted: true }); // the start is still ahead
+    expect(dayCell('waiting', '2026-12-22', '2026-12-22', 'VAC').leave).toBe(true);
     expect(dayCell('absent', '2026-12-15', '2026-12-22', undefined)).toEqual({ code: 'A', absent: true, leave: false, counted: true });
   });
   it('approved leave keeps its type code, also ahead; other states keep their code', () => {

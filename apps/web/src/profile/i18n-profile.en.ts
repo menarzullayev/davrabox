@@ -42,7 +42,7 @@ export const profileEn: Record<ProfileKey, string> = {
   pfInfo: 'Personal information',
   pfJobTitle: 'Job title',
   pfDepartment: 'Department',
-  pfNoDepartment: 'Not chosen',
+  pfDepartmentHint: 'Your organisation’s administrator sets the department.',
   pfPhone: 'Phone',
   pfPhoneHint: 'Optional. Never shown to other participants.',
   pfTimeZone: 'Time zone',

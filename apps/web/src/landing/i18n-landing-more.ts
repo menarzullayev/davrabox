@@ -15,7 +15,6 @@ export const lnMoreUz = {
   lnMenuHelpD: 'Qisqa qo‘llanmalar va javoblar',
   lnMenuPricingD: 'Shaxsiy hisob, Business va Enterprise',
 
-  lnTrustExternal: 'GitHub’da ochiladi',
 
   lnPriceTitle: 'Tariflar',
   lnPriceLead: 'Shaxsiy hisobni hoziroq oching. Tashkilotlar uchun Business va Enterprise shartlarini birga kelishamiz.',
@@ -23,7 +22,7 @@ export const lnMoreUz = {
   lnPriceTrialPrice: 'Bepul',
   lnPriceTrialNote: 'Muddatsiz, bank kartasi kerak emas',
   lnPriceTrial1: '100 tagacha ishtirokchi',
-  lnPriceTrial2: 'Uchrashuv vaqti cheksiz',
+  lnPriceTrial2: 'Har bir uchrashuv 60 daqiqagacha',
   lnPriceTrial3: 'Kutish xonasi, chat va ekran ulashish',
   lnPriceTrial4: 'Uchidan-uchigacha shifrlash',
   lnPriceTrial5: 'Havola yoki kod bilan istalgan kishi qo‘shiladi',
@@ -69,7 +68,6 @@ export const lnMoreUz = {
   lnDlLoading: 'Fayllar ro‘yxati yuklanmoqda…',
 
   lnFootHelp: 'Yordam',
-  lnFootSource: 'Manba kodi',
 
   lnVgE2ee: 'Uchidan-uchigacha shifrlash',
   lnVgDavra: 'Davra tartibi',
@@ -89,7 +87,6 @@ export const lnMoreUz = {
   lnVgSheetNote: 'Ta’til so‘rovlari hisobga olingan',
   lnSecTitle: 'Xavfsiz. Oddiy. Sizning nazoratingizda.',
   lnSecLead: 'Tashkilot ma’lumotlari va uchrashuv yozuvlari ustidan to‘liq nazorat.',
-  lnSecOpen: 'GitHub · Ochiq manba kodi',
   lnSec1T: 'Uchidan-uchigacha shifrlash',
   lnSec1D: 'Har bir ishtirokchi uchun alohida kalit va solishtirish uchun xavfsizlik kodi.',
   lnSec2T: 'Yozuvlar o‘zingizda qoladi',

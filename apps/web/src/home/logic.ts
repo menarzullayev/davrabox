@@ -263,8 +263,8 @@ export function fillTemplate(template: string, values: Record<string, string | n
 // ---- plan and limits ---------------------------------------------------------------------------------------
 
 export interface PlanSummary {
-  /** trial: a running free trial; expired: the trial is over; unlimited: no trial and no licence limits (a hand-made organisation). */
-  kind: 'trial' | 'expired' | 'unlimited';
+  /** trial: a running free trial; expired: the trial is over; standard: no trial, but meetings have a time limit; unlimited: the "max" plan. */
+  kind: 'trial' | 'expired' | 'standard' | 'unlimited';
   /** Whole days left, rounded up (a trial with 5 h left shows 1); 0 once it is over; null when there is no end date. */
   daysLeft: number | null;
   expired: boolean;
@@ -278,7 +278,7 @@ const limit = (n: number | null | undefined): number | null => (typeof n === 'nu
 
 /**
  * What the "Plan & Limits" card shows. A trial organisation gets its days and limits; an organisation without a trial
- * (opened by the platform owner, no licence limits) gets "Unlimited". null when there is nothing trustworthy to show: no
+ * gets "Standard" with its meeting length, or "Unlimited" on the max plan. null when there is nothing trustworthy to show: no
  * data, a broken date, or a personal workspace (its caps are not part of this answer).
  */
 export function planSummary(
@@ -289,7 +289,7 @@ export function planSummary(
   if (!s || opts.personal) return null;
   if (!s.trial || !s.endsAt) {
     if (s.trial) return null;
-    return { kind: 'unlimited', daysLeft: null, expired: false, maxParticipants: limit(s.maxParticipants), maxMinutes: limit(s.maxMinutes) };
+    return { kind: limit(s.maxMinutes) ? 'standard' : 'unlimited', daysLeft: null, expired: false, maxParticipants: limit(s.maxParticipants), maxMinutes: limit(s.maxMinutes) };
   }
   const end = Date.parse(s.endsAt);
   if (!Number.isFinite(end)) return null;

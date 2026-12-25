@@ -14,7 +14,6 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnMenuHelpD: 'Короткие инструкции и ответы',
   lnMenuPricingD: 'Личный аккаунт, Business и Enterprise',
 
-  lnTrustExternal: 'откроется на GitHub',
 
   lnPriceTitle: 'Тарифы',
   lnPriceLead: 'Откройте личный аккаунт прямо сейчас. Для организаций условия Business и Enterprise согласуем вместе.',
@@ -22,7 +21,7 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnPriceTrialPrice: 'Бесплатно',
   lnPriceTrialNote: 'Без срока, без банковской карты',
   lnPriceTrial1: 'До 100 участников',
-  lnPriceTrial2: 'Встречи любой длительности',
+  lnPriceTrial2: 'Встречи до 60 минут',
   lnPriceTrial3: 'Зал ожидания, чат и демонстрация экрана',
   lnPriceTrial4: 'Сквозное шифрование',
   lnPriceTrial5: 'Любой подключается по ссылке или коду',
@@ -68,7 +67,6 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnDlLoading: 'Загружается список файлов…',
 
   lnFootHelp: 'Помощь',
-  lnFootSource: 'Исходный код',
 
   lnVgE2ee: 'Сквозное шифрование',
   lnVgDavra: 'Режим «Давра»',
@@ -88,7 +86,6 @@ export const lnMoreRu: Record<keyof typeof lnMoreUz, string> = {
   lnVgSheetNote: 'Заявки на отпуск учтены',
   lnSecTitle: 'Безопасно. Просто. Под вашим контролем.',
   lnSecLead: 'Полный контроль над данными организации и записями встреч.',
-  lnSecOpen: 'GitHub · Открытый исходный код',
   lnSec1T: 'Сквозное шифрование',
   lnSec1D: 'Отдельный ключ для каждого участника и код безопасности для сверки.',
   lnSec2T: 'Записи остаются у вас',

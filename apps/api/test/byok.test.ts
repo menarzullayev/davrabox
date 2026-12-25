@@ -284,6 +284,8 @@ describe('BYOK configuration', () => {
     expect(await status(byok.test(o.host))).toBe(403);
     expect(await status(byok.remove(o.host))).toBe(403);
     expect(await status(byok.rewrap(o.host, {}))).toBe(403);
+    // A cursor that is not exactly what `next` looks like is a 400 before any query (36 dashes used to reach the uuid cast: 500).
+    expect(await status(byok.rewrap(o.admin, { after: `f:${'-'.repeat(36)}` }))).toBe(400);
     expect(await auditActions(o.admin.orgId)).toContain('kms.configure');
     expect((await auditActions(o.admin.orgId)).filter((a) => a === 'kms.denied').length).toBe(5);
   });

@@ -18,6 +18,7 @@ import { stdoutSink } from './observability/http-context.js';
 import { registerPoolMetrics, registerRoomMetrics } from './metrics.js';
 import { installGracefulShutdown } from './shutdown.js'; // REL
 import { applyApiHardening } from './security-headers.js'; // REL
+import { livekitClientOptions } from './common/timeouts.js';
 
 async function bootstrap() {
   const cfg = loadConfig();
@@ -29,7 +30,7 @@ async function bootstrap() {
   registerPoolMetrics('main', app.select(AppModule).get<Pool>(POOL, { strict: true }));
   registerPoolMetrics('ext_api', app.select(ExtApiModule).get<Pool>(POOL, { strict: true }));
   registerPoolMetrics('signup', app.select(SignupModule).get<Pool>(SIGNUP_POOL, { strict: true }));
-  registerRoomMetrics(new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET));
+  registerRoomMetrics(new RoomServiceClient(cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_API_SECRET, livekitClientOptions()));
   // --- end observability ---
   applyApiHardening(app); // REL: baseline response headers (nosniff, CORP, referrer policy); must run before listen()
   app.enableCors({ origin: cfg.CORS_ORIGINS.split(',').map((s) => s.trim()), methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'], maxAge: 600 });

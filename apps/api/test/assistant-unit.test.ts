@@ -172,3 +172,15 @@ describe('ClaudeCliAdapter', () => {
     await expect(new ClaudeCliAdapter('claude', 'haiku', 5000, fakeSpawn('{"is_error":true,"result":"x"}').run).ask({ system: 's', messages: [{ role: 'user', content: 'q' }], maxTokens: 1 })).rejects.toThrow(/error result/);
   });
 });
+
+describe('owner conversation list cursor', () => {
+  it('accepts exactly what `next` returns and refuses what the database cast would reject (was a 500)', async () => {
+    const { parseConversationCursor } = await import('../src/assistant/assistant.controller.js');
+    const id = '0b7c3c1e-6f0e-4b8e-9d51-2f1f3c7a9e10';
+    expect(parseConversationCursor(`2026-12-01T10:20:30.123Z|${id}`)).toEqual({ before: '2026-12-01T10:20:30.123Z', beforeId: id });
+    expect(parseConversationCursor('2026-12-01T10:20:30.123Z')).toEqual({ before: '2026-12-01T10:20:30.123Z', beforeId: null });
+    for (const bad of ['1', 'Tue March 3', '+275760-09-13T00:00:00.000Z', '2026-13-01T00:00:00Z', `2026-12-01T10:20:30Z|${'-'.repeat(36)}`, `2026-12-01T10:20:30Z|${id}|x`]) {
+      expect(parseConversationCursor(bad), bad).toBeNull();
+    }
+  });
+});

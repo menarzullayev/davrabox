@@ -1,6 +1,8 @@
 # 0001. Docker Compose is the deployment; Kubernetes artefacts are frozen
 
-Status: Accepted, 2026-12-20
+Status: Accepted, 2026-12-20. Amended 2026-12-25: the frozen Kubernetes files (`deploy/argocd`, `deploy/terraform` and the Helm
+chart) are deleted; git history keeps them. Only `deploy/helm/davrabox/files/keycloak-theme` stays: Compose mounts the sign-in pages
+from there.
 
 ## Context
 The original plan described a Kubernetes-based production deployment: a Helm chart, Terraform for infrastructure and ArgoCD for

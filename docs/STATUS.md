@@ -55,7 +55,7 @@ Details and evidence for every row: [`docs/audit/FEATURE_GAP.md`](audit/FEATURE_
 
 ## Decided
 
-- **Deployment:** Compose only; Helm, Terraform and ArgoCD are frozen ([ADR 0001](adr/0001-compose-is-the-deployment.md)).
+- **Deployment:** Compose only; the Helm, Terraform and ArgoCD files were deleted on 2026-12-25 ([ADR 0001](adr/0001-compose-is-the-deployment.md)).
 - **Events:** in-process; no NATS ([ADR 0002](adr/0002-no-nats-for-now.md)).
 - **E2EE:** stages 1 and 2 done (per-participant keys, re-key, security code); MLS and independent review before launch
   ([ADR 0003](adr/0003-e2ee-in-stages.md)).

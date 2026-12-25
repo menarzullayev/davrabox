@@ -178,7 +178,6 @@ function PhotoCard({ lang, api, profile, userId, onChange }: { lang: Lang; api: 
 function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onSave: (patch: Parameters<ProfileApi['save']>[0]) => Promise<Profile> }) {
   const all = useMemo(zones, []);
   const [title, setTitle] = useState(profile.jobTitle ?? '');
-  const [dep, setDep] = useState(profile.departmentId ?? '');
   const [phone, setPhone] = useState(profile.phone ?? '');
   const [tz, setTz] = useState(profile.timeZone ?? deviceTimeZone());
   const [df, setDf] = useState<string>(profile.dateFormat ?? '');
@@ -189,11 +188,10 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
   const tzOk = all.includes(tz) || tz === 'UTC';
   const now = new Date();
 
-  // Only what the person changed is sent (the API takes a partial body): an untouched department or time zone is never
-  // rewritten with what this form happened to load, e.g. after an admin moved the person meanwhile.
+  // Only what the person changed is sent (the API takes a partial body): an untouched time zone is never
+  // rewritten with what this form happened to load.
   const next: Parameters<ProfileApi['save']>[0] = {
     jobTitle: title.trim() || null,
-    departmentId: dep || null,
     phone: phone.trim() || null,
     timeZone: tz,
     dateFormat: (df || null) as 'dmy' | 'mdy' | 'ymd' | null,
@@ -201,7 +199,6 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
   };
   const loaded: typeof next = {
     jobTitle: profile.jobTitle?.trim() || null,
-    departmentId: profile.departmentId ?? null,
     phone: profile.phone?.trim() || null,
     timeZone: profile.timeZone ?? deviceTimeZone(),
     dateFormat: profile.dateFormat ?? null,
@@ -211,7 +208,6 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
   const dirty = Object.keys(patch).length > 0;
   const show = (p: Profile) => {
     setTitle(p.jobTitle ?? '');
-    setDep(p.departmentId ?? '');
     setPhone(p.phone ?? '');
     setTz(p.timeZone ?? deviceTimeZone());
     setDf(p.dateFormat ?? '');
@@ -241,14 +237,7 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
       <form className="pf-form" onSubmit={(e) => void submit(e)} data-testid="pf-info-form">
         {err ? <Alert tone="danger">{err}</Alert> : null}
         <TextField label={tx(lang, 'pfJobTitle')} maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} data-testid="pf-title" />
-        <Select label={tx(lang, 'pfDepartment')} value={dep} onChange={(e) => setDep(e.target.value)} data-testid="pf-department">
-          <option value="">{tx(lang, 'pfNoDepartment')}</option>
-          {profile.departments.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </Select>
+        {profile.department ? <TextField label={tx(lang, 'pfDepartment')} hint={tx(lang, 'pfDepartmentHint')} value={profile.department} disabled readOnly data-testid="pf-department" /> : null}
         <TextField label={tx(lang, 'pfPhone')} type="tel" autoComplete="tel" maxLength={24} hint={tx(lang, 'pfPhoneHint')} error={phoneOk ? undefined : tx(lang, 'pfPhoneBad')} value={phone} onChange={(e) => setPhone(e.target.value)} data-testid="pf-phone" />
         <Combobox label={tx(lang, 'pfTimeZone')} options={all} alias={cityAlias} value={tz} onChange={(e) => setTz(e.target.value)} error={tzOk ? undefined : tx(lang, 'pfTimeZoneBad')} data-testid="pf-tz" />
         <Select label={tx(lang, 'pfDateFormat')} value={df} onChange={(e) => setDf(e.target.value)} data-testid="pf-date-format">

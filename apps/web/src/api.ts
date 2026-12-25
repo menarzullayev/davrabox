@@ -235,16 +235,14 @@ export interface Profile {
   name: string;
   email: string;
   jobTitle: string | null;
-  departmentId: string | null;
   department: string | null;
   phone: string | null;
   timeZone: string | null;
   dateFormat: 'dmy' | 'mdy' | 'ymd' | null;
   timeFormat: '24h' | '12h' | null;
   avatarUrl: string | null;
-  departments: Array<{ id: string; name: string }>;
 }
-export type ProfilePatch = Partial<Pick<Profile, 'jobTitle' | 'departmentId' | 'phone' | 'timeZone' | 'dateFormat' | 'timeFormat'>>;
+export type ProfilePatch = Partial<Pick<Profile, 'jobTitle' | 'phone' | 'timeZone' | 'dateFormat' | 'timeFormat'>>;
 export interface SecurityView {
   password: boolean;
   totp: Array<{ id: string; label: string | null; createdAt: string | null }>;

@@ -1,7 +1,7 @@
 import type { Key } from '../i18n';
 import { IconDownload, IconHelp, IconLayoutGrid, IconTag, type IconComponent } from '../ui';
 
-/** Public repository: the footer's "Source code" link points here. */
+/** The repository whose CI builds the app downloads: a download is shown only when it names a run of this one. */
 export const REPO_URL = 'https://github.com/menarzullayev/davrabox';
 
 export interface MenuLink {
