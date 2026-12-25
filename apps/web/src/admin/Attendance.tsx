@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHead } from '../pages/PageHead';
+import { settingsBack } from './settings-back';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, EmptyState, LoadingState, Button, IconButton, IconPlus, IconX, Checkbox, DateTimePicker, FileField, Select, Tabs, TextField, IconImage, IconLock, IconTrash } from '../ui';
@@ -15,7 +16,7 @@ import { dateText, weekdayShort } from '../ui/dates';
 import { Panel } from '../attendance/Board';
 import { Zones } from './zones/Zones';
 
-const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'balances', 'managers', 'settings'] as const;
+export const TABS = ['employees', 'zones', 'kiosks', 'schedules', 'absence', 'balances', 'managers', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL = { employees: 'attTabEmployees', zones: 'attTabZones', kiosks: 'attTabKiosks', schedules: 'attTabSchedules', absence: 'attTabAbsence', balances: 'balTabBalances', managers: 'attTabManagers', settings: 'attTabSettings' } as const;
 /** The consent text the admin confirms for the employee; stored with every photo so a later text change can be told apart. */
@@ -43,7 +44,7 @@ export function Attendance({ tab: named, onTab }: { tab?: string; onTab?: (tab: 
   const setTab = (x: Tab) => (onTab ? onTab(x) : setLocal(x));
   return (
     <section aria-labelledby="sec-att" data-testid="admin-attendance">
-      <PageHead title={t(lang, 'hrTabSettings')} titleId="sec-att" />
+      <PageHead title={t(lang, 'hrTabSettings')} titleId="sec-att" back={settingsBack(lang)} />
       <Tabs label={t(lang, 'hrTabSettings')} value={tab} onChange={(id) => setTab(id as Tab)} tabs={TABS.map((id) => ({ id, label: t(lang, TAB_LABEL[id]), panel: tab === id ? panelOf(id) : null }))} />
     </section>
   );

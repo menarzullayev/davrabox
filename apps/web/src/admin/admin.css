@@ -295,8 +295,17 @@
   .adm .pol-form > :not(.pol-col) { grid-column: 1 / -1; }
 }
 /* Unsaved rules: the Save bar stays in view at the bottom of the screen until they are saved or undone. */
-.adm .ov-link:hover { color: var(--accent-hover); }
-.adm .ov-link { color: var(--accent); font-weight: var(--weight-semibold); text-underline-offset: 0.2em; }
+/* Rows that lead somewhere: the settings page (columns) and the first page's list of things to do (one column). */
+.adm .set-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); margin: 0; padding: var(--space-2); list-style: none; }
+.adm .set-index--one { grid-template-columns: minmax(0, 1fr); }
+.adm .set-index a { display: flex; align-items: center; gap: var(--space-3); block-size: 100%; min-block-size: var(--target-coarse); padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; }
+.adm .set-index a:hover { background: var(--accent-soft); }
+.adm .set-index a > svg { flex: none; color: var(--text-muted); }
+.adm .set-index__text { display: grid; flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+.adm .set-index__text > strong { font-weight: var(--weight-semibold); }
+.adm .set-index__text > strong + span { color: var(--text-muted); font-size: var(--text-sm); }
+.adm .ov-share { padding: var(--space-4) var(--space-4) 0; }
+.adm .ov-none { margin: 0; padding: var(--space-4); }
 
 /* Phones: tables that are not cards keep their actions in view; the column sticks to the right edge while the rest scrolls. */
 @media (max-width: 639px) {

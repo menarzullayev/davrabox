@@ -222,7 +222,7 @@ describe('admin deep links', () => {
   it.each([
     ['#policies', 'security'],
     ['#settings/recording', 'recording'],
-    ['#settings/nope', 'meeting'],
-    ['#settings', 'meeting'],
+    ['#settings/nope', ''],
+    ['#settings', ''],
   ])('%s opens the %s tab', (hash, tab) => expect(routeFromHash(hash).tab).toBe(tab));
 });

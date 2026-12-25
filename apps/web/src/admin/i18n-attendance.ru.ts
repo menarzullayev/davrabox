@@ -2,7 +2,7 @@
 import type { attUz } from './i18n-attendance';
 
 export const attRu: Record<keyof typeof attUz, string> = {
-  attTabEmployees: 'Сотрудники',
+  attTabEmployees: 'Участники учёта',
   attTabZones: 'Зоны',
   attTabSchedules: 'Рабочее время',
   attTabAbsence: 'Виды отсутствия',

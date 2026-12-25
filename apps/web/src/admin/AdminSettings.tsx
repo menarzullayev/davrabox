@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PageHead } from '../pages/PageHead';
+import { settingsBack } from './settings-back';
 import { t, type Lang } from '../i18n';
 import { Tabs } from '../ui';
 import { OrgSettings } from '../settings/OrgSettings';
@@ -72,7 +73,7 @@ export function AdminSettings({ lang, api, tab, onTab }: { lang: Lang; api: Sett
   };
   return (
     <section aria-labelledby="sec-settings" className="adm-settings" data-testid="admin-settings">
-      <PageHead title={t(lang, 'shOrgSettings')} titleId="sec-settings" lead={t(lang, 'admSettingsLead')} />
+      <PageHead title={t(lang, 'shOrgSettings')} titleId="sec-settings" back={settingsBack(lang)} lead={t(lang, 'admSettingsLead')} />
       <Tabs
         label={t(lang, 'admSettings')}
         value={tab}

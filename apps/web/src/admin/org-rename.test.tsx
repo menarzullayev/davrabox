@@ -23,10 +23,10 @@ const OVERVIEW = { org: { name: 'Aziza Karimova jamoasi', slug: 'aziza' }, users
 const TODAY = { date: '2026-12-25', totals: { expected: 2, present: 1, late: 1, absent: 1, onAbsence: 0, remote: 0 }, departments: [{ departmentId: 'd1', name: 'Savdo', expected: 2, present: 1, late: 1, absent: 1, onAbsence: 0, remote: 0 }], lists: { present: [], late: [], notArrived: [], absent: [], remote: [] } };
 
 function setup(rename = vi.fn(async (name: string) => ({ name, slug: 'aziza' })), qc = new QueryClient()) {
-  const client = { overview: async () => OVERVIEW, today: async () => TODAY, listDepartments: async () => [], renameOrganization: rename } as unknown as AdminClient;
+  const client = { overview: async () => OVERVIEW, today: async () => TODAY, listDepartments: async () => [], attendance: { listSchedules: async () => ({ items: [], departments: [], defaultScheduleId: 's1' }), listZones: async () => ({ items: [{ id: 'z1' }] }), listEmployees: async () => ({ items: [{ photoCount: 1 }] }) }, renameOrganization: rename } as unknown as AdminClient;
   render(
     <QueryClientProvider client={qc}><AdminCtx.Provider value={{ client, lang: 'uz', report: () => 'admErrGeneric', me: undefined } as never}>
-      <Overview />
+      <Overview todo={async () => ({ requests: 0, missing: 0, expiring: 0, letterhead: true })} />
     </AdminCtx.Provider></QueryClientProvider>,
   );
   return rename;

@@ -25,9 +25,9 @@ const NONE = '-';
 export function PeopleFiles({ lang, person, tab, onOpen, client: injected }: { lang: Lang; person: string; tab: string; onOpen: (person: string, tab?: string, replace?: boolean) => void; client?: FilesClient }) {
   const client = useMemo(() => injected ?? createFilesClient(freshToken), [injected]);
   // Kept while a file is open: Back returns to the same list.
-  const [view, setView] = useState<ListView>({ q: '', department: '', people: 'active', filter: 'all' });
+  const [view, setView] = useState<ListView>({ q: '', department: '', people: 'active', filter: FILTERS.find((f) => f.id === tab)?.id ?? 'all' });
   if (person) return <PersonFile key={person} client={client} lang={lang} id={person} tab={tab} onTab={(x: PersonTab) => onOpen(person, x === 'documents' ? '' : x, true)} onBack={() => onOpen('')} />;
-  return <FilesList client={client} lang={lang} view={view} setView={setView} onOpen={onOpen} />;
+  return <FilesList client={client} lang={lang} view={view} setView={setView} onOpen={onOpen} choose={tab === 'required'} />;
 }
 
 interface ListView {
@@ -38,10 +38,10 @@ interface ListView {
   filter: FileFilter;
 }
 
-function FilesList({ client, lang, view, setView, onOpen }: { client: FilesClient; lang: Lang; view: ListView; setView: (v: ListView) => void; onOpen: (id: string) => void }) {
+function FilesList({ client, lang, view, setView, onOpen, choose }: { client: FilesClient; lang: Lang; view: ListView; setView: (v: ListView) => void; onOpen: (id: string) => void; /** The address asks for the list of required documents (from the settings page). */ choose: boolean }) {
   const list = useLoad(() => client.people(), [client]);
   const [max, setMax] = useState(PAGE);
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState(choose);
   const set = (p: Partial<ListView>) => setView({ ...view, ...p });
   useEffect(() => setMax(PAGE), [view]);
   const rows = useMemo(() => fileRows(list.data?.items ?? [], list.data?.requiredDocs ?? [], zoneToday()), [list.data]);

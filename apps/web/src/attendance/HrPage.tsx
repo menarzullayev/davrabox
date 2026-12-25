@@ -7,6 +7,7 @@ import { useShellSlot } from '../shell/AppShell';
 import { navigate, useLocationPath } from '../shell/nav';
 import { Alert, Button, LoadingState, Select } from '../ui';
 import type { AdminClient } from '../admin/client';
+import { settingsBack } from '../admin/settings-back';
 import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
 import type { FilesClient } from './filesApi';
@@ -23,7 +24,6 @@ import { MyRoster, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 const HrAdmin = lazy(() => import('../admin/HrAdmin').then((m) => ({ default: m.HrAdmin })));
 const OrdersView = lazy(() => import('./OrdersView').then((m) => ({ default: m.OrdersView })));
 const PeopleFiles = lazy(() => import('./PeopleFiles').then((m) => ({ default: m.PeopleFiles })));
-const SetupGuide = lazy(() => import('./SetupGuide').then((m) => ({ default: m.SetupGuide })));
 
 const NOTICE: Record<Notice['kind'], Key> = { roster_change: 'hrNoticeRoster', swap: 'hrNoticeSwap', swap_request: 'hrNoticeSwapAsked', swap_refused: 'hrNoticeSwapRefused' };
 
@@ -134,13 +134,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, filesClient
         );
       case 'today':
         return (
-          <TodayOverview client={hr} lang={lang} onAddPeople={access?.isAdmin ? () => go('people') : undefined}>
-            {access?.isAdmin && (
-              <Suspense fallback={null}>
-                <SetupGuide lang={lang} client={adminClient} />
-              </Suspense>
-            )}
-          </TodayOverview>
+          <TodayOverview client={hr} lang={lang} onAddPeople={access?.isAdmin ? () => go('people') : undefined} />
         );
       case 'team':
         return <TeamPage client={hr} lang={lang} isAdmin={access?.isAdmin === true} />;
@@ -153,7 +147,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, filesClient
       case 'orders':
         return (
           <Suspense fallback={<LoadingState label={t(lang, 'hrLoading')} />}>
-            <OrdersView client={hr} lang={lang} />
+            <OrdersView client={hr} lang={lang} start={loc.hash === '#templates' ? 'templates' : 'orders'} />
           </Suspense>
         );
       case 'files': {
@@ -208,7 +202,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, filesClient
           </div>}
           {access.isEmployee && <Notices client={hr} lang={lang} />}
           {/* These bring the same head with their own buttons. */}
-          {current === 'today' || current === 'orders' || current === 'files' || current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} />}
+          {current === 'today' || current === 'orders' || current === 'files' || current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} back={current === 'shifts' ? settingsBack(lang) : undefined} />}
           <div key={current}>{panel(current)}</div>
         </>
       )}

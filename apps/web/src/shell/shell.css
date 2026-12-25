@@ -107,7 +107,6 @@
   .sh-panel .sh-link { position: relative; }
   .sh-panel .sh-link:not([aria-current], :hover) > svg { color: var(--text-subtle); }
   .sh-panel .sh-link[aria-current]::before { content: ''; position: absolute; inset-block: 0.5rem; inset-inline-start: calc(-1 * var(--space-3)); width: 0.1875rem; background: currentColor; }
-  .sh-panel .sh-moreitems .sh-list .sh-link[aria-current]::before { inset-inline-start: calc(-2 * var(--space-3)); }
   .sh-link__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 40px rows with a mouse; touch screens keep 44px targets. */
   @media (pointer: coarse) {
@@ -123,10 +122,6 @@
   .sh[data-console] .sh-panel .sh-link { padding-block: var(--space-1); }
   .sh[data-console] .sh-panel .sh-link__label { white-space: normal; overflow-wrap: break-word; line-height: 1.25; }
   .sh-link > .dx-badge { flex: none; margin-inline-start: auto; }
-  .sh-moreitems > summary { cursor: pointer; list-style: none; }
-  .sh-moreitems > summary::-webkit-details-marker { display: none; }
-  .sh-moreitems[open] > summary > svg { rotate: 180deg; }
-  .sh-moreitems > .sh-list { padding-inline-start: var(--space-3); }
 
   /* The section list of HR and of the admin console (rendered by them, styled here: everybody who opens HR needs it). */
   .adm-nav ul { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }

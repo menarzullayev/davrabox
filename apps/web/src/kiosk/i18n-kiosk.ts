@@ -4,7 +4,7 @@ export const kioUz = {
   kioTitle: 'Davomat kioski',
   kioLoading: 'Yuklanmoqda…',
   kioPairTitle: 'Kioskni ulash',
-  kioPairLead: 'Administrator «Admin panel → Davomat sozlamalari» bo‘limida kiosk qo‘shadi va bir martalik kodni ko‘rsatadi. Kodni shu yerga kiriting.',
+  kioPairLead: 'Administrator «Admin panel → Sozlamalar → Kiosklar» bo‘limida kiosk qo‘shadi va bir martalik kodni ko‘rsatadi. Kodni shu yerga kiriting.',
   kioCode: 'Ulash kodi',
   kioPair: 'Ulash',
   kioPairBad: 'Kod noto‘g‘ri, ishlatilgan yoki muddati o‘tgan. Administratordan yangi kiosk so‘rang.',

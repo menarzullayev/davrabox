@@ -1,4 +1,5 @@
 import { PageHead } from '../pages/PageHead';
+import { settingsBack } from './settings-back';
 import { EmptyState, IconX, LoadingState, Alert, Button, Combobox, DateTimePicker, Select, TextField } from '../ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t, type Lang } from '../i18n';
@@ -137,7 +138,7 @@ export function Audit() {
   return (
     <section aria-labelledby="sec-audit">
       {/* Export and the integrity check sit beside the heading: they act on the whole log, not on the filters. */}
-      <PageHead title={t(lang, 'admAudit')} titleId="sec-audit" actions={
+      <PageHead title={t(lang, 'admAudit')} titleId="sec-audit" back={settingsBack(lang)} actions={
         <div className="toolbar">
           <div className="row export-row">
             <Select aria-label={t(lang, 'admExportFormat')} value={format} onChange={(e) => setFormat(e.target.value as typeof format)} data-testid="audit-export-format">

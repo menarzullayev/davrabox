@@ -41,12 +41,17 @@ try {
   const a = await openAdmin('admin.demo', PASSWORD);
   await a.page.waitForSelector('.adm-content', { timeout: 20000 });
   const items = await a.page.locator('.sh-panel [data-testid^=admin-]').count();
-  check('an organization admin sees the five sections (overview, settings, audit, integrations, encryption keys)', items === 5, `sections=${items}`);
+  check('an organization admin has the first page and one row for all settings', items === 2, `rows=${items}`);
 
   await a.page.getByTestId('ov-org').waitFor({ timeout: 15000 });
-  await a.page.getByRole('tab').last().click(); // departments, people today, invitations, the organisation
   await a.page.waitForSelector('.stat', { timeout: 15000 });
   check('the overview shows the organization numbers', (await a.page.locator('.stat').count()) >= 4);
+  check('the overview says what waits for the administrator', (await a.page.getByTestId('ov-todo').count()) === 1);
+  await a.page.getByTestId('admin-settings').click();
+  await a.page.getByTestId('set-audit').click();
+  await a.page.getByTestId('settings-back').click();
+  await a.page.getByTestId('set-zones').click();
+  check('the settings page leads to every setting and back', await a.page.getByTestId('admin-attendance').waitFor({ timeout: 15000 }).then(() => true, () => false));
 
   await gotoSection(a.page, 'users');
   await a.page.waitForSelector('table.data tbody tr', { timeout: 15000 });

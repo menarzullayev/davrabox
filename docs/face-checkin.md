@@ -80,7 +80,7 @@ yomonroq bo‘ladi.
 
 ## Administrator nimani sozlay oladi
 
-HR → «Davomat sozlamalari» → «Sozlamalar»:
+Admin panel → «Sozlamalar» → «Yuz tekshiruvi»:
 
 | Sozlama | Nima qiladi |
 |---|---|
