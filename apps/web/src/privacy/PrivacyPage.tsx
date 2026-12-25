@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { t, type Lang } from '../i18n';
 import { setPref, usePrefs } from '../prefs';
-import { AppearanceControls } from '../home/AppearanceControls';
-import { Button, Logo } from '../ui';
+import { ThemeToggle } from '../home/AppearanceControls';
+import { Button, LanguageMenu, Logo } from '../ui';
 import { LegalLinks } from './LegalLinks';
 import { PRIVACY_TEXT } from './legal-privacy';
 import { TERMS_TEXT } from './legal-terms';
@@ -60,7 +60,8 @@ export function PrivacyPage({ kind, initialLang }: { kind: LegalKind; initialLan
           <Logo height={28} />
         </a>
         <span className="legal__langs">
-          <AppearanceControls />
+          <LanguageMenu />
+          <ThemeToggle />
         </span>
         {/* One row on a phone (device test 2026-12-02: the icons wrapped under the logo): the text of Back hides below 30rem, the arrow and aria-label stay. */}
         <Button variant="secondary" size="sm" className="legal__back" data-testid="legal-back" aria-label={t(lang, 'hJoinBack')} onClick={goBack}>
@@ -71,6 +72,16 @@ export function PrivacyPage({ kind, initialLang }: { kind: LegalKind; initialLan
       <main className="legal__main" id="main">
         <h1 className="legal__title">{doc.title}</h1>
         <p className="legal__updated">{doc.updated}</p>
+        <nav className="legal__toc" aria-labelledby="legal-toc-h">
+          <p id="legal-toc-h">{t(lang, 'privToc')}</p>
+          <ol>
+            {doc.sections.map((s) => (
+              <li key={s.id}>
+                <a href={`#legal-${s.id}`}>{s.heading}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
         {doc.sections.map((s) => (
           <section key={s.id} aria-labelledby={`legal-${s.id}`} className="legal__section">
             <h2 id={`legal-${s.id}`}>{s.heading}</h2>

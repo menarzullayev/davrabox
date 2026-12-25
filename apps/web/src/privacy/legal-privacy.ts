@@ -19,7 +19,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'collect',
         heading: 'What we collect and why',
         items: [
-          'Account: your name, email address (an employee added by an administrator may have only a login), role and department, and a sign-in identifier. Purpose: to let you sign in and to show your name to the people you meet with.',
+          'Account: your name, email address (an employee added by an administrator may have only a login), role and department, and a sign-in identifier; for a personal account also when you agreed to the terms and to which version. Purpose: to let you sign in and to show your name to the people you meet with.',
           'Meetings: the title, code and time of meetings, who hosted them, and who entered them (including waiting-room requests). Purpose: to run meetings, host controls and file access.',
           'Guests: if you join a meeting without an account, we keep the name you typed and a keyed hash of your network address (not the address itself) for that meeting. Purpose: so that the host can admit you and can keep a removed person from coming back. They are deleted with the meeting.',
           'Audio, video and screen sharing: sent live through a media server while you are in a meeting; the server does not store them. Recordings are made and kept on the recorder’s device; SamMeet does not store them. When someone records, everyone in the meeting sees who is recording; the server only notes that a recording started and stopped (security log), never its content.',
@@ -109,7 +109,10 @@ export const PRIVACY_TEXT: LegalTexts = {
         paragraphs: [
           'Hosting: the SamMeet servers, including the media server that carries audio, video and screen sharing, run on rented virtual machines at Oracle Cloud Infrastructure in a data centre in Frankfurt, Germany, that is outside Uzbekistan. Oracle provides the machines; SamMeet runs and controls the software and the data on them.',
           'Anthropic (only for the help assistant, and only when it is switched on): a question the FAQ could not answer, after phone numbers, email addresses and card-like numbers are masked, together with the last few turns of that conversation, is sent to Anthropic\'s Claude API to write an answer. Anthropic processes it under its commercial terms. No account, meeting or organisation data is sent.',
-          'Google or Microsoft: only if you connect your calendar; they receive the calendar event SamMeet creates.',
+          'Google or Microsoft: if you sign in with their account, they learn that you sign in to SamMeet and send us your name and email address; if you connect your calendar, they receive the calendar event SamMeet creates.',
+          'Cloudflare: every visit to the site and every request of the app passes through its network, which protects the site from attacks. It sees your network address and the requests, and decrypts them on the way. Meeting audio, video and screen sharing do not pass through it. It also tells us the city and country of a sign-in.',
+          'Brevo: sends the emails SamMeet writes to you (address confirmation, a new password, notifications). It receives your email address, your name and the text of the email.',
+          'OpenStreetMap: only for administrators who set an office zone. The map and the address search are loaded from its servers, which see the administrator\'s network address and the address searched for. Employees\' locations are not sent there.',
           'Our sign-in service (Keycloak), the face check service for attendance, the file scanner and the object storage run on SamMeet\'s own servers, not at a third party.',
         ],
       },
@@ -144,7 +147,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'collect',
         heading: 'Что мы собираем и зачем',
         items: [
-          'Аккаунт: имя, email (у сотрудника, которого добавил администратор, может быть только логин), роль и отдел, идентификатор для входа. Цель: чтобы вы могли войти, а собеседники видели ваше имя.',
+          'Аккаунт: имя, email (у сотрудника, которого добавил администратор, может быть только логин), роль и отдел, идентификатор для входа; для личного аккаунта также когда и с какой версией условий вы согласились. Цель: чтобы вы могли войти, а собеседники видели ваше имя.',
           'Встречи: название, код и время встречи, кто её провёл и кто в неё входил (включая запросы из зала ожидания). Цель: проведение встреч, права организатора, доступ к файлам.',
           'Гости: если вы присоединяетесь к встрече без аккаунта, мы храним введённое вами имя и ключевой хеш вашего сетевого адреса (не сам адрес) для этой встречи. Цель: чтобы организатор мог вас впустить и не пускать удалённого человека обратно. Удаляются вместе со встречей.',
           'Звук, видео и показ экрана: передаются в реальном времени через медиасервер, пока вы во встрече; сервер их не сохраняет. Записи создаются и хранятся на устройстве того, кто записывает; SamMeet их не хранит. Когда кто-то записывает, все участники видят, кто именно; сервер отмечает только начало и конец записи (журнал безопасности), но не её содержание.',
@@ -234,7 +237,10 @@ export const PRIVACY_TEXT: LegalTexts = {
         paragraphs: [
           'Хостинг: серверы SamMeet, включая медиасервер, через который идут звук, видео и демонстрация экрана, работают на арендованных виртуальных машинах Oracle Cloud Infrastructure в дата-центре во Франкфурте, Германия, то есть за пределами Узбекистана. Oracle предоставляет машины; программы и данные на них запускает и контролирует SamMeet.',
           'Anthropic (только для чат-помощника и только когда он включён): вопрос, на который не нашлось ответа в FAQ, после скрытия номеров телефонов, адресов email и номеров карт вместе с несколькими последними репликами этого разговора отправляется в Claude API компании Anthropic, чтобы составить ответ. Anthropic обрабатывает его по своим коммерческим условиям. Данные аккаунтов, встреч и организаций не передаются.',
-          'Google или Microsoft: только если вы подключили календарь; они получают событие календаря, которое создаёт SamMeet.',
+          'Google или Microsoft: если вы входите через их аккаунт, они узнают о входе в SamMeet и передают нам ваше имя и адрес почты; если вы подключили календарь, они получают событие календаря, которое создаёт SamMeet.',
+          'Cloudflare: через её сеть проходит каждое посещение сайта и каждый запрос приложения, она защищает сайт от атак. Она видит ваш сетевой адрес и запросы и расшифровывает их по пути. Звук, видео и демонстрация экрана встреч через неё не идут. Она же сообщает нам город и страну входа.',
+          'Brevo: отправляет письма, которые вам пишет SamMeet (подтверждение адреса, новый пароль, уведомления). Она получает ваш адрес почты, имя и текст письма.',
+          'OpenStreetMap: только для администраторов, которые задают зону офиса. Карта и поиск адреса загружаются с её серверов, и те видят сетевой адрес администратора и искомый адрес. Местоположение сотрудников туда не передаётся.',
           'Служба входа (Keycloak), служба проверки лица для учёта посещаемости, сканер файлов и объектное хранилище работают на серверах самого SamMeet, а не у третьей стороны.',
         ],
       },
@@ -269,7 +275,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'collect',
         heading: 'Nimalarni yig‘amiz va nima uchun',
         items: [
-          'Hisob: ismingiz, email manzilingiz (administrator qo‘shgan xodimda faqat login bo‘lishi mumkin), rolingiz va bo‘limingiz, kirish identifikatori. Maqsad: akkauntingizga kirishingiz va suhbatdoshlaringiz ismingizni ko‘rishi uchun.',
+          'Hisob: ismingiz, email manzilingiz (administrator qo‘shgan xodimda faqat login bo‘lishi mumkin), rolingiz va bo‘limingiz, kirish identifikatori; shaxsiy hisobda shartlarning qaysi matniga va qachon rozilik berganingiz ham. Maqsad: hisobingizga kirishingiz va suhbatdoshlaringiz ismingizni ko‘rishi uchun.',
           'Uchrashuvlar: uchrashuv nomi, kodi va vaqti, uni kim o‘tkazgani va kim kirgani (kutish xonasi so‘rovlari bilan). Maqsad: uchrashuvlarni o‘tkazish, tashkilotchi boshqaruvi va fayllarga kirish.',
           'Mehmonlar: uchrashuvga hisobsiz qo‘shilsangiz, kiritgan ismingiz va tarmoq manzilingizning kalitli xeshi (manzilning o‘zi emas) shu uchrashuv uchun saqlanadi. Maqsad: tashkilotchi sizni kiritishi va chiqarilgan odam qaytib kirmasligi uchun. Uchrashuv bilan birga o‘chiriladi.',
           'Ovoz, video va ekranni ulashish: uchrashuvda bo‘lganingizda media-server orqali jonli uzatiladi; server ularni saqlamaydi. Yozuvlar yozib olayotgan odamning qurilmasida tayyorlanadi va saqlanadi; SamMeet ularni saqlamaydi. Kimdir yozib olayotganda uchrashuvdagi hamma buni va kim yozayotganini ko‘radi; server faqat yozuv boshlangani va to‘xtaganini qayd etadi (xavfsizlik jurnali), mazmunini emas.',
@@ -359,7 +365,10 @@ export const PRIVACY_TEXT: LegalTexts = {
         paragraphs: [
           'Xosting: SamMeet serverlari, jumladan ovoz, video va ekran ulashish o‘tadigan media-server, Oracle Cloud Infrastructure’ning Germaniya, Frankfurt shahridagi, ya’ni O‘zbekistondan tashqaridagi ma’lumotlar markazida ijaraga olingan virtual mashinalarda ishlaydi. Mashinalarni Oracle beradi; ulardagi dasturlar va ma’lumotlarni SamMeet ishga tushiradi va nazorat qiladi.',
           'Anthropic (faqat yordamchi bot uchun va u yoqilgandagina): FAQ’dan javob topilmagan savol telefon raqamlari, email manzillari va karta raqamlari yashirilgandan keyin, shu suhbatning oxirgi bir necha xabari bilan birga javob yozish uchun Anthropic kompaniyasining Claude API’siga yuboriladi. Anthropic uni o‘zining tijorat shartlari asosida qayta ishlaydi. Hisob, uchrashuv va tashkilot ma’lumotlari yuborilmaydi.',
-          'Google yoki Microsoft: faqat kalendarni ulasangiz; ular SamMeet yaratgan kalendar tadbirini oladi.',
+          'Google yoki Microsoft: ularning hisobi orqali kirsangiz, ular SamMeet’ga kirganingizni biladi va bizga ism va email manzilingizni beradi; kalendarni ulasangiz, SamMeet yaratgan kalendar tadbirini oladi.',
+          'Cloudflare: saytga har bir tashrif va ilovaning har bir so‘rovi uning tarmog‘idan o‘tadi, u saytni hujumlardan himoya qiladi. U tarmoq manzilingizni va so‘rovlarni ko‘radi, ularni yo‘lda ochib, qayta shifrlaydi. Uchrashuvdagi ovoz, video va ekran ulashish u orqali o‘tmaydi. Kirish qaysi shahar va davlatdan bo‘lganini ham u bildiradi.',
+          'Brevo: SamMeet sizga yozadigan xatlarni yuboradi (manzilni tasdiqlash, yangi parol, bildirishnomalar). U email manzilingiz, ismingiz va xat matnini oladi.',
+          'OpenStreetMap: faqat ofis hududini belgilaydigan administratorlar uchun. Xarita va manzil qidiruvi uning serverlaridan yuklanadi, ular administratorning tarmoq manzilini va qidirilgan manzilni ko‘radi. Xodimlarning joylashuvi u yerga yuborilmaydi.',
           'Kirish xizmati (Keycloak), davomat uchun yuz tekshiruvi xizmati, fayl skaneri va obyekt ombori uchinchi tomonda emas, SamMeet’ning o‘z serverlarida ishlaydi.',
         ],
       },

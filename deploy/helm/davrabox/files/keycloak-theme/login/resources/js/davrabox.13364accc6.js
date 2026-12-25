@@ -23,6 +23,8 @@
     if (theme === 'light' && has) root.classList.remove('pf-v5-theme-dark');
   }
   apply();
+  // The logo is a background picture, which the browser asks for only after the styles: asked for here, it comes with the form.
+  new Image().src = theme === 'dark' ? '/brand/logo.svg' : '/brand/logo-light.svg';
   new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['class'] });
 })();
 
@@ -91,9 +93,9 @@
 // their employees are created by the platform and organisation administrators, so there is no self-registration in this realm) and the way back to the home page. Same origin as the app, so plain relative links.
 (function () {
   var T = {
-    uz: { ask: 'Hisobingiz yo‘qmi?', signup: 'Ro‘yxatdan o‘tish', hint: 'Shaxsiy hisob ochiladi. Tashkilot xodimlarini ularning administratori qo‘shadi.', home: 'Bosh sahifa' },
-    ru: { ask: 'Нет аккаунта?', signup: 'Зарегистрироваться', hint: 'Создаётся личный аккаунт. Сотрудников организации добавляет её администратор.', home: 'Главная' },
-    en: { ask: 'No account yet?', signup: 'Sign up', hint: 'This creates a personal account. Employees of an organisation are added by its administrator.', home: 'Home page' }
+    uz: { ask: 'Hisobingiz yo‘qmi?', signup: 'Ro‘yxatdan o‘tish', hint: 'Shaxsiy hisob ochiladi. Tashkilot xodimlarini ularning administratori qo‘shadi.', agree: 'Google yoki Microsoft orqali birinchi marta kirsangiz, {terms} va {privacy}ga rozilik bildirasiz.', terms: 'foydalanish shartlari', privacy: 'maxfiylik siyosati', home: 'Bosh sahifa' },
+    ru: { ask: 'Нет аккаунта?', signup: 'Зарегистрироваться', hint: 'Создаётся личный аккаунт. Сотрудников организации добавляет её администратор.', agree: 'Входя впервые через Google или Microsoft, вы принимаете {terms} и {privacy}.', terms: 'условия использования', privacy: 'политику конфиденциальности', home: 'Главная' },
+    en: { ask: 'No account yet?', signup: 'Sign up', hint: 'This creates a personal account. Employees of an organisation are added by its administrator.', agree: 'By signing in with Google or Microsoft for the first time you agree to the {terms} and the {privacy}.', terms: 'terms of use', privacy: 'privacy notice', home: 'Home page' }
   };
   function init() {
     if (document.querySelector('.dx-kc-home')) return;
@@ -129,6 +131,21 @@
     hint.textContent = t.hint;
     box.appendChild(p);
     box.appendChild(hint);
+    // A first sign-in through Google or Microsoft opens a personal account: say what the person agrees to by it (there is no form).
+    if (document.getElementById('kc-social-providers')) {
+      var agree = document.createElement('p');
+      agree.className = 'dx-kc-signup__hint';
+      t.agree.split(/\{(terms|privacy)\}/).forEach(function (part, i) {
+        if (i % 2 === 0) { agree.appendChild(document.createTextNode(part)); return; }
+        var link = document.createElement('a');
+        link.href = '/' + part;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = t[part];
+        agree.appendChild(link);
+      });
+      box.appendChild(agree);
+    }
     var main = form.closest('.pf-v5-c-login__main') || form.parentNode;
     main.appendChild(box);
     var page = main.parentNode;

@@ -112,6 +112,11 @@ export const landingEn: Record<LandingKey, string> = {
   lnSuGoogle: 'Continue with Google',
   lnSuMicrosoft: 'Continue with Microsoft',
   lnSuOr: 'Or continue with',
+  lnSuTerms: 'I agree to the {terms} and the {privacy}',
+  lnSuTermsSocial: 'By continuing with Google or Microsoft you agree to the {terms} and the {privacy}.',
+  lnSuTermsLink: 'terms of use',
+  lnSuPrivacyLink: 'privacy notice',
+  lnSuErrTerms: 'To continue, agree to the documents.',
   lnSuPasswordHint: 'At least 12 characters.',
   lnSuLang: 'Language',
 };

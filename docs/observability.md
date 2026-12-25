@@ -67,7 +67,7 @@ Served by the API on its internal port (METRICS_PORT 9100, never published). Add
 - **CSP stays strict.** The browser DSN is `https://<key>@<PUBLIC_HOST>/_obs/<project id>`: reports go to the same origin, so `connect-src 'self'` already covers it
   and the policy in `apps/web/nginx.conf` is unchanged. Caddy forwards only `/_obs/api/<id>/envelope/` and `/_obs/api/<id>/store/` to GlitchTip (body limit 1 MB,
   a project key is required); every other `/_obs/*` path is 404. The GlitchTip UI is never on a public route.
-  (The existing policy also lists `wss:` and `https:` in `connect-src` for LiveKit Cloud; tightening that is a separate decision.)
+  (Since 2026-12-25 the policy lists this host and the office-zone address search only.)
 
 ## 4. Deploy the stack
 

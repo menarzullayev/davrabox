@@ -32,6 +32,8 @@ export interface SignupInput {
   email: string;
   password: string;
   altcha: string;
+  /** The date of the terms and privacy text the person agreed to. */
+  terms: string;
   /** The page language; the account's emails use it. */
   lang?: 'uz' | 'ru' | 'en';
 }
@@ -202,7 +204,7 @@ export class SignupService {
         throw new SignupError(503, 'identity_unavailable', 'the sign-in service is not reachable, please try again', 10);
       }
 
-      await this.finishInTenant(client, org.org_id, kcId, email, name, slug);
+      await this.finishInTenant(client, org.org_id, kcId, email, name, slug, input.terms);
       await client.query('COMMIT');
       return { slug, sub: kcId };
     } catch (e) {
@@ -223,7 +225,7 @@ export class SignupService {
    * Idempotent: an account that already has a workspace gets it back (`created: false`), also when two calls race. The same
    * abuse limits as the form apply to a real creation (minus the proof of work: the account already cost a sign-in).
    */
-  async ensurePersonal(who: PendingIdentity, ip: string, lang?: 'uz' | 'ru' | 'en'): Promise<PersonalResult> {
+  async ensurePersonal(who: PendingIdentity, ip: string, lang?: 'uz' | 'ru' | 'en', terms?: string): Promise<PersonalResult> {
     const s = this.settings;
     const email = who.email.trim().toLowerCase();
     const domain = emailDomain(email);
@@ -285,7 +287,7 @@ export class SignupService {
         if (e instanceof IdentityAdminError && e.status === 409) throw new SignupError(409, 'already_member', 'this account already has a workspace');
         throw new SignupError(503, 'identity_unavailable', 'the sign-in service is not reachable, please try again', 10);
       }
-      await this.finishInTenant(client, org.org_id, who.sub, email, name, slug, `${slug}:${providers}`);
+      await this.finishInTenant(client, org.org_id, who.sub, email, name, slug, terms ?? null, `${slug}:${providers}`);
       await client.query('COMMIT');
       attached = false;
       await this.event('success', 'personal', ipHash, domain, slug);
@@ -325,11 +327,12 @@ export class SignupService {
    * audit row. The person is a plain member of the personal workspace; meetings there are always open to people with the link,
    * through the waiting room by default (the host may let them straight in).
    */
-  private async finishInTenant(c: PoolClient, orgId: string, sub: string, email: string, name: string, slug: string, target = slug): Promise<void> {
+  private async finishInTenant(c: PoolClient, orgId: string, sub: string, email: string, name: string, slug: string, terms: string | null, target = slug): Promise<void> {
     await c.query("SELECT set_config('app.current_org', $1, true)", [orgId]);
     const u = await c.query(
-      `INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, $4, 'member') RETURNING id`,
-      [orgId, sub, email, name],
+      `INSERT INTO users (org_id, external_sub, email, display_name, role, terms_version, terms_accepted_at)
+       VALUES ($1, $2, $3, $4, 'member', $5, CASE WHEN $5::text IS NULL THEN NULL ELSE now() END) RETURNING id`,
+      [orgId, sub, email, name, terms],
     );
     await c.query(
       `INSERT INTO org_policies (org_id, guest_policy, waiting_room_default) VALUES ($1, 'open', true)

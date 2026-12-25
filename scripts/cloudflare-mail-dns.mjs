@@ -4,6 +4,10 @@
 // record of the same kind (same name + type + "v=spf1" / "v=DMARC1" / "brevo-code:" prefix, or a CNAME) is replaced.
 //
 //   node scripts/cloudflare-mail-dns.mjs --records brevo-records.json [--dry-run]
+//   node scripts/cloudflare-mail-dns.mjs --protect [--dry-run]
+//
+// --protect: nobody sends mail as @sammeet.uz itself (only as @mail.sammeet.uz), and the domain says so: SPF "-all" and DMARC
+// p=reject, so a forged letter from it is refused. The sender's own missing SPF is added too.
 //
 // brevo-records.json: what Brevo shows under Senders, Domains -> Authenticate, e.g.
 //   [ { "type": "TXT",   "name": "mail.sammeet.uz",                   "content": "brevo-code:0123abcd..." },
@@ -24,6 +28,12 @@ export const ZONE = 'sammeet.uz';
 export const SENDER = `mail.${ZONE}`;
 export const DEFAULT_SPF = 'v=spf1 include:spf.brevo.com ~all';
 export const DEFAULT_DMARC = 'v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com';
+
+/** The zone itself sends no mail: a letter that claims to come from it is forged. */
+export const PROTECT = [
+  { type: 'TXT', name: ZONE, content: 'v=spf1 -all' },
+  { type: 'TXT', name: `_dmarc.${ZONE}`, content: 'v=DMARC1; p=reject; adkim=s; aspf=s' },
+];
 
 /** The records to have: the given ones plus SPF and DMARC defaults when missing. Pure. */
 export function plan(records) {
@@ -63,7 +73,8 @@ async function main() {
   const i = process.argv.indexOf('--records');
   const dry = process.argv.includes('--dry-run');
   const records = i > 0 ? JSON.parse(readFileSync(process.argv[i + 1], 'utf8')) : [];
-  const want = plan(records);
+  const protect = process.argv.includes('--protect');
+  const want = protect ? [...PROTECT, ...plan([])] : plan(records);
   const { apiToken, zoneID } = token();
   const cf = async (path, init = {}) => {
     const res = await fetch(`https://api.cloudflare.com/client/v4/zones/${zoneID}${path}`, { ...init, headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' } });
@@ -73,13 +84,15 @@ async function main() {
   };
   const zone = await cf('');
   if (zone.name !== ZONE) throw new Error(`the token belongs to zone ${zone.name}, not ${ZONE}`);
-  const existing = await cf(`/dns_records?per_page=100&name.endswith=${encodeURIComponent(SENDER)}`);
+  const existing = await cf(`/dns_records?per_page=100&name.endswith=${encodeURIComponent(protect ? ZONE : SENDER)}`);
   for (const w of want) {
     const e = counterpart(w, existing);
     if (e && e.content.replace(/^"|"$/g, '') === w.content) {
       console.log(`OK      ${w.type} ${w.name} ${short(w.content)}`);
       continue;
     }
+    // A record of the zone itself that somebody set on purpose is not overwritten: it may stand for a real mail service.
+    if (e && !w.name.endsWith(SENDER)) throw new Error(`${w.name} already has another ${short(e.content)}: check it by hand`);
     console.log(`${dry ? 'WOULD ' : ''}${e ? 'UPDATE' : 'CREATE'} ${w.type} ${w.name} ${short(w.content)}`);
     if (dry) continue;
     const body = JSON.stringify({ type: w.type, name: w.name, content: w.content, ttl: 1, proxied: false, comment: 'SamMeet mail (Brevo)' });

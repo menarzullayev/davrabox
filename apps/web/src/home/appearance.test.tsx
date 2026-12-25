@@ -30,14 +30,13 @@ describe('appearance controls (one entry on every screen)', () => {
     expect(screen.getByTestId('theme-toggle').getAttribute('aria-label')).toBe('Light');
   });
 
-  it('without any props the panel changes the language and style through the preferences store', () => {
+  it('without any props the panel changes the language through the preferences store; it has no style choice', () => {
     render(<AppearanceControls />);
     expect(screen.getByTestId('theme-toggle')).toBeTruthy();
     fireEvent.click(screen.getByTestId('settings'));
-    pickOption('Language', 'ru');
+    fireEvent.click(screen.getByRole('radio', { name: 'Русский' }));
     expect(getPrefs().lang).toBe('ru');
-    pickOption('style-select', 'swiss');
-    expect(getPrefs().style).toBe('swiss');
+    expect(screen.queryByTestId('style-select')).toBeNull();
   });
 
   it('explicit callbacks win over the store (screens that own the value)', () => {

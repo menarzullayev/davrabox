@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from './privacy/version';
 import type { TodayView } from './attendance/hrApi';
 import { json, request, send, ApiError, onSessionLost } from './http';
 
@@ -290,7 +291,7 @@ export interface OnboardingView {
  * has no organisation yet, so a 401 here must not end the session (unlike call()): the caller shows the message instead.
  */
 async function ensurePersonal(token: string, lang?: 'uz' | 'ru' | 'en'): Promise<{ slug: string; created: boolean }> {
-  const res = await send('/v1/onboarding/personal', { method: 'POST', token, unauthorized: 'throw', body: lang ? { lang } : {} });
+  const res = await send('/v1/onboarding/personal', { method: 'POST', token, unauthorized: 'throw', body: { terms: TERMS_VERSION, ...(lang ? { lang } : {}) } });
   const b = (await res.json().catch(() => ({}))) as { slug?: string; created?: boolean; code?: unknown; message?: unknown };
   if (res.status !== 201 && res.status !== 200) throw new ApiError(res.status, String(b.message ?? ''), typeof b.code === 'string' ? b.code : undefined);
   return { slug: String(b.slug), created: b.created === true };

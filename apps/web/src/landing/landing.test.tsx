@@ -156,8 +156,9 @@ describe('landing page', () => {
 
   it('switching the language updates the page text and the document language', () => {
     renderLanding('en');
-    fireEvent.click(screen.getByTestId('settings'));
-    pickOption('Language', 'ru');
+    expect(screen.queryByTestId('settings')).toBeNull(); // language and light/dark are the only choices, each with its own button
+    fireEvent.click(screen.getByTestId('lang-menu'));
+    fireEvent.click(screen.getByTestId('lang-ru'));
     expect(document.documentElement.lang).toBe('ru');
     expect(screen.getAllByRole('link', { name: dictionaries.ru.lnStartFree }).length).toBeGreaterThan(0);
     expect(localStorage.getItem('lang')).toBe('ru');

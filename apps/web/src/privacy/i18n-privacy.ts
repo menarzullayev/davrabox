@@ -6,6 +6,7 @@ export const privacyUz = {
   privLinkPrivacy: 'Maxfiylik',
   privLinkTerms: 'Shartlar',
   privBackHome: 'SamMeet bosh sahifasi',
+  privToc: 'Mundarija',
   admPrivacy: 'Maxfiylik',
   admPrivIntro:
     'Shaxsiy ma’lumotlarni faylga yuklab olish yoki hisobni butunlay o‘chirish. Bu amallar “HR → Xodimlar” bo‘limida ham bor.',

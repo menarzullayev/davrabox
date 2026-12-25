@@ -58,7 +58,7 @@ Versions: ZAP 2.17.0 (`zaproxy/zap-stable`), nuclei v3.11.1 with nuclei-template
 ### ZAP baseline (web through Caddy, 14 URLs, 64 rules passed, 0 failures)
 | Finding | Risk | Decision |
 |---|---|---|
-| CSP: wildcard directive (`connect-src 'self' wss: https:`) | Medium | **Accepted for now.** The browser must reach the media server (`wss:`) which in the interim set-up is a hosted LiveKit on another domain. Follow-up: render `connect-src` from the deployment's `LIVEKIT_URL` at container start and drop the scheme-only sources once media is self-hosted. |
+| CSP: wildcard directive (`connect-src 'self' wss: https:`) | Medium | **Fixed 2026-12-25.** Media is self-hosted behind the same address, so `connect-src` lists this host and the office-zone address search only. |
 | CSP: `style-src 'unsafe-inline'` | Medium | **Accepted.** Inline styles only; `script-src` has no `unsafe-inline`, so no inline script runs. Needed by the component library's style attributes; nonces are not possible with a static nginx. |
 | Cross-Origin-Embedder-Policy missing | Low | **Accepted.** `require-corp` would break cross-origin media and has no benefit here (no `SharedArrayBuffer` use). |
 | Cross-Origin-Opener-Policy | Low | **Partly fixed.** Was missing; now `same-origin-allow-popups` (and `Cross-Origin-Resource-Policy: same-origin`). ZAP still asks for plain `same-origin`; not used because it severs the opener of any popup (sign-in flows). |

@@ -9,8 +9,8 @@ export interface SettingsMenuProps {
   onLang: (l: Lang) => void;
   theme: ThemeChoice;
   onTheme: (v: ThemeChoice) => void;
-  /** Signed in (the firewall mode exists): the panel keeps only language and light/dark and links to the Settings page, where
-   *  style, density and the firewall (relay-only) mode are. Omitted on the sign-in screen, which shows every display control. */
+  /** Signed in (the firewall mode exists): the panel also links to the Settings page, where style, density and the firewall
+   *  (relay-only) mode are. The panel itself holds language and light/dark only, on every screen. */
   relay?: { value: boolean; onChange: (v: boolean) => void };
   /** A labelled tab-bar trigger (the liquid-glass phone tab bar) instead of the icon button; it needs its own test id. */
   tab?: { testId: string; className?: string };
@@ -54,7 +54,7 @@ export function SettingsMenu({ lang, onLang, theme, onTheme, relay, tab }: Setti
       )}
       <Popover open={open} anchorRef={anchor} onClose={close} align="end" role="dialog" aria-label={t(lang, 'hSettings')}>
         <div ref={body} className="hm-settings" onKeyDown={onKeyDown}>
-          <AppearanceFields lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} compact={Boolean(relay)} />
+          <AppearanceFields lang={lang} onLang={onLang} theme={theme} onTheme={onTheme} compact />
           {relay ? (
             <Button
               variant="ghost"

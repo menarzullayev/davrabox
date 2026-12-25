@@ -116,6 +116,8 @@
 
   /* ---- footer ----------------------------------------------------------------------------------------------- */
   .ln-footer { border-top: var(--border-w) solid var(--border); padding-block: var(--space-8); }
+  /* The help button floats over the page's bottom-right corner: at the end of the page it stands under the links, not on "Contact". */
+  :is(.ln-page, .hp-page):has(.as-launch) .ln-footer { padding-block-end: 5rem; }
   .ln-footer__in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
   .ln-footer__links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); flex: 1; color: var(--text-muted); font-size: var(--text-sm); }
   .ln-footer__links a { color: var(--accent); font-weight: var(--weight-medium); }
@@ -154,6 +156,9 @@
   .ln-su__lead { margin: calc(var(--space-2) * -1) 0 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .ln-su__form { display: grid; gap: var(--space-3); }
   .ln-su__status { display: flex; align-items: center; gap: var(--space-3); min-height: 24px; margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+  .ln-su__terms { display: grid; gap: var(--space-1); }
+  .ln-su__terms a, .ln-su__note a { color: var(--accent); }
+  .ln-su__note { flex: 1 0 100%; margin: 0; color: var(--text-muted); font-size: var(--text-xs); line-height: var(--leading-sm); text-align: center; }
   .ln-su__actions { display: grid; gap: var(--space-3); }
   .ln-su__foot { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
   .ln-su__card > .ln-su__foot:last-child { margin-top: var(--space-1); padding-top: var(--space-4); border-top: var(--border-w) solid var(--border); text-align: center; }
@@ -172,7 +177,7 @@
     .ln-su__title { flex-basis: 100%; }
   }
   .ln-su__foot a { color: var(--accent); font-weight: var(--weight-semibold); }
-  .ln-su__foot a:focus-visible, .ln-su__brand:focus-visible, .ln-su__home:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+  .ln-su__foot a:focus-visible, .ln-su__terms a:focus-visible, .ln-su__note a:focus-visible, .ln-su__brand:focus-visible, .ln-su__home:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
   /* ---- trial banner in the application ---------------------------------------------------------------------- */
   .ln-trial { margin-bottom: var(--space-5); }

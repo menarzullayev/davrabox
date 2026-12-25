@@ -112,6 +112,11 @@ export const landingRu: Record<LandingKey, string> = {
   lnSuGoogle: 'Продолжить через Google',
   lnSuMicrosoft: 'Продолжить через Microsoft',
   lnSuOr: 'Или через',
+  lnSuTerms: 'Принимаю {terms} и {privacy}',
+  lnSuTermsSocial: 'Продолжая через Google или Microsoft, вы принимаете {terms} и {privacy}.',
+  lnSuTermsLink: 'условия использования',
+  lnSuPrivacyLink: 'политику конфиденциальности',
+  lnSuErrTerms: 'Чтобы продолжить, примите документы.',
   lnSuPasswordHint: 'Не менее 12 символов.',
   lnSuLang: 'Язык',
 };

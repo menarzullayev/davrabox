@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dictionaries } from '../i18n';
+import { TERMS_VERSION } from '../privacy/version';
 import { SolveTimeoutError, type AltchaChallenge } from './altcha';
 import Signup, { signupErrorKey, type SignupDeps } from './Signup';
 
@@ -24,6 +25,8 @@ function fill(values: Partial<Record<'name' | 'email' | 'password', string>> = {
   fireEvent.change(screen.getByLabelText(en.lnSuName), { target: { value: v.name } });
   fireEvent.change(screen.getByLabelText(en.lnSuEmail), { target: { value: v.email } });
   fireEvent.change(screen.getByLabelText(new RegExp(`^${en.lnSuPassword}`)), { target: { value: v.password } });
+  const terms = screen.getByTestId('su-terms') as HTMLInputElement;
+  if (!terms.checked) fireEvent.click(terms);
 }
 const submit = () => fireEvent.submit(screen.getByRole('button', { name: en.lnSuSubmit }).closest('form')!);
 
@@ -31,9 +34,26 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 describe('the slimmed form (decision 3)', () => {
+  it('asks for consent to the terms and the privacy notice, not ticked beforehand, and posts nothing without it', async () => {
+    const { post } = setup({ providers: async () => ['google'] });
+    const box = screen.getByTestId('su-terms') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fill();
+    fireEvent.click(box);
+    submit();
+    expect(screen.getByText(en.lnSuErrTerms)).toBeTruthy();
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(box);
+    expect(screen.queryByText(en.lnSuErrTerms)).toBeNull();
+    // The same two documents under the Google and Microsoft buttons, where there is no box to tick.
+    await screen.findByTestId('su-social');
+    for (const name of [en.lnSuTermsLink, en.lnSuPrivacyLink]) expect(screen.getAllByRole('link', { name })).toHaveLength(2);
+  });
+
   it('has no "I saved my password" checkbox and no "cannot be reset" warning', () => {
     setup();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
     expect(document.body.textContent).not.toMatch(/cannot be (reset|recovered)/i);
   });
 
@@ -130,10 +150,10 @@ describe('signupErrorKey', () => {
 });
 
 describe('sign-up page', () => {
-  it('has three labelled fields, one h1, a submit button and a way back', () => {
+  it('has three labelled fields and the consent, one h1, a submit button and a way back', () => {
     setup();
     expect(document.querySelectorAll('h1')).toHaveLength(1);
-    expect(document.querySelectorAll('form input')).toHaveLength(3);
+    expect(document.querySelectorAll('form input:not([type=checkbox])')).toHaveLength(3);
     expect(screen.getByLabelText(en.lnSuName)).toBeTruthy();
     expect(screen.getByLabelText(en.lnSuEmail)).toBeTruthy();
     expect(screen.getByLabelText(new RegExp(`^${en.lnSuPassword}`))).toBeTruthy();
@@ -150,7 +170,7 @@ describe('sign-up page', () => {
     await waitFor(() => expect(signIn).toHaveBeenCalledWith('aziza@acme.example'));
     expect(solve).toHaveBeenCalledWith(CH, expect.anything());
     expect(post).toHaveBeenNthCalledWith(1, '/v1/public/challenge');
-    expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', { name: 'Aziza Karimova', email: 'aziza@acme.example', password: 'correct-horse-battery', altcha: 'payload', lang: 'en' });
+    expect(post).toHaveBeenNthCalledWith(2, '/v1/public/signup', { name: 'Aziza Karimova', email: 'aziza@acme.example', password: 'correct-horse-battery', altcha: 'payload', terms: TERMS_VERSION, lang: 'en' });
     expect(screen.getByText(en.lnSuDone)).toBeTruthy();
   });
 

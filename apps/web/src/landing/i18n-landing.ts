@@ -115,6 +115,11 @@ export const landingUz = {
   lnSuGoogle: 'Google bilan davom etish',
   lnSuMicrosoft: 'Microsoft bilan davom etish',
   lnSuOr: 'Yoki quyidagi orqali',
+  lnSuTerms: 'Men {terms} va {privacy}ga roziman',
+  lnSuTermsSocial: 'Google yoki Microsoft orqali davom etsangiz, {terms} va {privacy}ga rozilik bildirasiz.',
+  lnSuTermsLink: 'foydalanish shartlari',
+  lnSuPrivacyLink: 'maxfiylik siyosati',
+  lnSuErrTerms: 'Davom etish uchun hujjatlarga rozilik bildiring.',
   lnSuPasswordHint: 'Kamida 12 ta belgi.',
   lnSuLang: 'Til',
 };
