@@ -24,19 +24,19 @@ function panel(path: string, current: 'home' | 'attendance' | 'admin' | 'platfor
   return within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('link').map((a) => a.textContent);
 }
 
-const ADMIN = ['Back to meetings', 'Dashboard', 'Today overview', 'Approvals', 'Check-in log', 'Timesheet', 'Shift roster', 'Orders', 'Employee documents', 'Employees', 'Departments', 'Attendance settings', 'Organisation settings', 'Shift setup'];
+const ADMIN = ['Back to meetings', 'Dashboard', 'Today overview', 'Approvals', 'Check-in log', 'Timesheet', 'Shift roster', 'Orders', 'Employee documents', 'Employees', 'Departments', 'Settings'];
 
 describe('the admin panel is a place of its own', () => {
   it('has administration only, the same on each of its pages', () => {
     const rows = panel('/admin', 'admin', { isAdmin: true });
-    expect(rows).toEqual([...ADMIN, 'Audit log', 'Integrations', 'Encryption keys', 'Help']);
+    expect(rows).toEqual([...ADMIN, 'Help']);
     expect(screen.queryByTestId('nav-meetings')).toBeNull();
     cleanup();
     expect(panel('/hr/timesheet', 'attendance', { isAdmin: true, access: access({ isAdmin: true }) })).toEqual(rows);
   });
   it("gives the platform administrator the same rows and the platform's own, with no organisation open", () => {
     const rows = panel('/platform', 'platform', { owner: true });
-    expect(rows.slice(0, ADMIN.length)).toEqual(ADMIN);
+    expect(rows.slice(0, ADMIN.length + 1)).toEqual([...ADMIN.slice(0, 2), 'Organisation', ...ADMIN.slice(2)]);
     expect(rows.slice(-4)).toEqual(['Personal accounts', 'Organisation requests', 'Assistant conversations', 'Help']);
   });
   it('keeps the meetings panel free of administration: one row leads there', () => {
@@ -69,6 +69,12 @@ describe('the admin panel is a place of its own', () => {
     cleanup();
     panel('/admin/audit', 'admin', { isAdmin: true });
     expect(document.title).toBe('Audit log - SamMeet');
+    expect(screen.getByTestId('admin-settings').getAttribute('aria-current')).toBe('page');
+    cleanup();
+    panel('/hr/shifts', 'attendance', { isAdmin: true, access: access({ isAdmin: true }) });
+    expect(document.title).toBe('Shift setup - SamMeet');
+    expect(screen.getByTestId('admin-settings').getAttribute('aria-current')).toBe('page');
+    expect(within(screen.getByTestId('admin-picker')).getByRole('combobox').textContent).toBe('Settings');
   });
   it("phones: \"Attendance\" is one's own; the admin panel is lit on \"More\", with the number of waiting requests", () => {
     const tab = (id: string) => screen.queryByTestId(`tab-${id}`);

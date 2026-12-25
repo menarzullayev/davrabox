@@ -13,7 +13,7 @@ Meeting attendance (who joined which call) is not part of this module.
   one or more zones.
 - **Schedule template:** weekday working hours, lunch break and grace minutes. Assigned to an employee or a department;
   the organisation's own working hours (`attendance_settings.default_schedule_id`, `PUT /v1/admin/attendance/default-schedule`) apply to everyone
-  else. Each organisation admin sets them in HR > Attendance settings > Working hours; the first schedule created there becomes the default.
+  else. Each organisation admin sets them in Admin panel > Settings > Working hours; the first schedule created there becomes the default.
 - **Check-in event:** one arrival, at most one a working day (a second is refused with `already_checked_in` and the time of the first).
   Departures are not recorded (owner decision 2026-12-23); rows of `kind = 'out'` from before stay in the table and are never read. With time, location, device, verification result and an optional face crop.
 - **Day status:** computed from the arrival and the schedule: present, late, absent, day off, or unscheduled.

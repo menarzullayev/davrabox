@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { LoadingState, Alert, Badge, Button, ConfirmDialog, DateTimePicker, EmptyState, IconCheckCircle, IconPlus, IconRefresh, IconSend, Select, TextField, type Tone } from '../ui';
+import { LoadingState, Alert, Badge, Button, ConfirmDialog, DateTimePicker, EmptyState, IconCheckCircle, IconLayoutRing, IconPlus, IconRefresh, IconSend, Select, Tabs, TextField, type Tone } from '../ui';
 import { dateText, timeText } from '../ui/dates';
 import { PageHead } from '../pages/PageHead';
 import { useRefreshOnReturn } from '../ui/useRefreshOnReturn';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { DayState, HistoryDay, HrClient, HrRequest, RequestState } from './hrApi';
-import { Panel, StatCards } from './Board';
+import { DepartmentTable, Panel, StatCards } from './Board';
 import { refusedText, rt } from './i18n-requests';
 import { LoadError } from './LoadError';
 import { RowMenu } from './RowMenu';
@@ -451,12 +451,13 @@ export function ApprovalsView({ client, lang, onDecided }: { client: HrClient; l
   );
 }
 
-/** Today: the share, the numbers (each filters the table) and the people, of one department or of all the person may see. `children` stand under the head. */
-export function TodayOverview({ client, lang, onAddPeople, children }: { client: HrClient; lang: Lang; onAddPeople?: () => void; children?: ReactNode }) {
+/** Today: the share, the numbers (each filters the table) and the people, of one department or of all the person may see. The second tab compares the departments. */
+export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient; lang: Lang; onAddPeople?: () => void }) {
   const today = useLoad(() => client.today(), [client]);
   useRefreshOnReturn(today.load, today.loadedAt); // left open overnight it showed yesterday
   const [dep, setDep] = useState(''); // '' = every department, 'none' = people without one
   const [filter, setFilter] = useState<Filter>('all');
+  const [tab, setTab] = useState<'people' | 'departments'>('people');
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
@@ -466,6 +467,28 @@ export function TodayOverview({ client, lang, onAddPeople, children }: { client:
   const v = today.data;
   const picked = v?.departments.find((d) => (d.departmentId ?? 'none') === dep);
   const rows = useMemo(() => (v ? rowsOf(v.lists).filter((r) => !dep || (r.departmentId ?? 'none') === dep) : []), [v, dep]);
+  const openPeople = (f: Filter, department: string) => {
+    setFilter(f);
+    setDep(department);
+    setTab('people');
+  };
+  const people = v ? (
+    <TodayPeople
+      rows={rows}
+      lang={lang}
+      filter={filter}
+      tools={
+        v.departments.length > 1 ? (
+          <Select label={t(lang, 'hrDepartment')} value={dep} onChange={(e) => setDep(e.target.value)} data-testid="hr-today-dep">
+            <option value="">{t(lang, 'tsAllDepartments')}</option>
+            {v.departments.map((d) => (
+              <option key={d.departmentId ?? 'none'} value={d.departmentId ?? 'none'}>{d.name ?? t(lang, 'hrNoDepartment')}</option>
+            ))}
+          </Select>
+        ) : undefined
+      }
+    />
+  ) : null;
   // Nobody to expect or count: say what to do instead of a page of zeros.
   const nobody = v !== null && v.departments.length === 0;
   return (
@@ -476,7 +499,6 @@ export function TodayOverview({ client, lang, onAddPeople, children }: { client:
         lead={v && today.loadedAt ? `${day(v.date, lang)}. ${rt(lang, 'updated', { time: time(new Date(today.loadedAt).toISOString(), lang) })}` : '\u00a0'}
         actions={<Button variant="secondary" icon={<IconRefresh size={18} />} loading={refreshing} onClick={() => void refresh()}>{t(lang, 'hrRefresh')}</Button>}
       />
-      {children}
       <Loading lang={lang} failed={today.failed} ready={v !== null} retry={today.load} />
       {nobody && (
         <div className="board">
@@ -485,23 +507,23 @@ export function TodayOverview({ client, lang, onAddPeople, children }: { client:
       )}
       {v && !nobody && (
         <>
-          <ShareLine c={picked ?? v.totals} lang={lang} />
-          <NumberTiles rows={rows} lang={lang} value={filter} onChange={setFilter} testId="hr-totals" />
-          <TodayPeople
-            rows={rows}
-            lang={lang}
-            filter={filter}
-            tools={
-              v.departments.length > 1 ? (
-                <Select label={t(lang, 'hrDepartment')} value={dep} onChange={(e) => setDep(e.target.value)} data-testid="hr-today-dep">
-                  <option value="">{t(lang, 'tsAllDepartments')}</option>
-                  {v.departments.map((d) => (
-                    <option key={d.departmentId ?? 'none'} value={d.departmentId ?? 'none'}>{d.name ?? t(lang, 'hrNoDepartment')}</option>
-                  ))}
-                </Select>
-              ) : undefined
-            }
-          />
+          <ShareLine c={(tab === 'people' && picked) || v.totals} lang={lang} />
+          <NumberTiles rows={tab === 'people' ? rows : rowsOf(v.lists)} lang={lang} value={tab === 'people' ? filter : null} onChange={(f) => openPeople(f, tab === 'people' ? dep : '')} testId="hr-totals" />
+          {v.departments.length > 1 ? (
+            <Tabs
+              label={t(lang, 'hrTabDashboard')}
+              value={tab}
+              onChange={(id) => setTab(id as typeof tab)}
+              tabs={[
+                { id: 'people', label: t(lang, 'hrPeople'), panel: tab === 'people' ? people : null },
+                { id: 'departments', label: t(lang, 'admDepartments'), panel: tab !== 'departments' ? null : (
+                  <Panel title={t(lang, 'admDepartments')} icon={<IconLayoutRing size={20} />} count={v.departments.length}>
+                    <DepartmentTable rows={v.departments} totals={v.totals} lang={lang} onPick={(id) => openPeople('all', id ?? 'none')} />
+                  </Panel>
+                ) },
+              ]}
+            />
+          ) : people}
         </>
       )}
     </section>

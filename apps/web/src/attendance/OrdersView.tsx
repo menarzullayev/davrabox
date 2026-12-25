@@ -21,14 +21,14 @@ import './orders.css';
 const MAX_SCAN = 15 * 1024 * 1024;
 
 /** The organisation's HR orders: the register of a year (new, read, print, cancel) and the templates they are composed from. */
-export function OrdersView({ client, lang }: { client: HrClient; lang: Lang }) {
+export function OrdersView({ client, lang, start = 'orders' }: { client: HrClient; lang: Lang; /** The tab to open first: the settings page leads to the templates. */ start?: 'orders' | 'templates' }) {
   const thisYear = Number(thisMonth().slice(0, 4));
   const [year, setYear] = useState(thisYear);
   const [page, setPage] = useState<OrdersPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState<OrderKind | ''>('');
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'orders' | 'templates'>('orders');
+  const [tab, setTab] = useState<'orders' | 'templates'>(start);
   const [templates, setTemplates] = useState<OrderTemplate[] | null>(null);
   const [noTemplates, setNoTemplates] = useState(false);
   const [adding, setAdding] = useState(false);

@@ -2,7 +2,7 @@
 import type { attUz } from './i18n-attendance';
 
 export const attEn: Record<keyof typeof attUz, string> = {
-  attTabEmployees: 'Employees',
+  attTabEmployees: 'Attendance members',
   attTabZones: 'Zones',
   attTabSchedules: 'Working hours',
   attTabAbsence: 'Absence types',

@@ -13,6 +13,8 @@ import { Encryption } from './Encryption';
 import { Integrations } from './Integrations';
 import { Overview } from './Overview';
 import { AdminSettings, SETTINGS_TABS, type SettingsTab } from './AdminSettings';
+import { SettingsHub } from './SettingsHub';
+import type { Todo } from './todo';
 import { AdminCtx, makeReport } from './ui';
 import './admin.css';
 import type { SettingsApi } from '../settings/MySettings';
@@ -57,25 +59,25 @@ export function sectionFromHash(hash: string): Section {
   return routeFromHash(hash).section;
 }
 
-/** The section and, for Settings, the tab: "#settings/recording". The retired "#policies" opens Settings > Security. */
-export function routeFromHash(hash: string): { section: Section; tab: SettingsTab } {
+/** The section and, for Settings, the tab: "#settings/recording" (none = the list of all settings). The retired "#policies" opens Settings > Security. */
+export function routeFromHash(hash: string): { section: Section; tab: SettingsTab | '' } {
   const [h = '', sub = ''] = hash.replace(/^#/, '').split('/');
   if (h === 'policies') return { section: 'settings', tab: 'security' };
   const section = (SECTIONS as readonly string[]).includes(h) ? (h as Section) : 'overview';
-  const tab = (SETTINGS_TABS as readonly string[]).includes(sub) ? (sub as SettingsTab) : 'meeting';
+  const tab = (SETTINGS_TABS as readonly string[]).includes(sub) ? (sub as SettingsTab) : '';
   return { section, tab };
 }
 
 /** The section and tab an address names: "/admin/settings/security" (the old "#settings/security" still reads). */
-export function routeFromLocation(path: string, hash: string): { section: Section; tab: SettingsTab } {
+export function routeFromLocation(path: string, hash: string): { section: Section; tab: SettingsTab | '' } {
   const r = parseAppRoute(path);
   return r.kind === 'admin' ? routeFromHash(`#${r.section}${r.tab ? `/${r.tab}` : ''}`) : routeFromHash(hash);
 }
 
-export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, client: injected, settingsApi = orgSettingsApi }: { lang: Lang; langPicker: ReactNode; user: User; onSignOut: () => void; denied?: boolean; client?: AdminClient; settingsApi?: SettingsApi }) {
+export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, client: injected, settingsApi = orgSettingsApi, todo }: { lang: Lang; langPicker: ReactNode; user: User; onSignOut: () => void; denied?: boolean; client?: AdminClient; settingsApi?: SettingsApi; todo?: () => Promise<Todo> }) {
   const loc = useLocationPath();
   const [section, setSection] = useState<Section>(() => routeFromLocation(loc.path, loc.hash).section);
-  const [tab, setTab] = useState<SettingsTab>(() => routeFromLocation(loc.path, loc.hash).tab);
+  const [tab, setTab] = useState<SettingsTab | ''>(() => routeFromLocation(loc.path, loc.hash).tab);
   const [forbidden, setForbidden] = useState(false);
   // Inside the signed-in shell the section list lives in the left panel (owner decision 1) and the shell has the header.
   const shell = useShellSlot();
@@ -90,6 +92,7 @@ export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, cl
   useEffect(() => reportHere?.(`admin:${section}`), [reportHere, section]);
   const pick = (s: Section) => {
     setSection(s);
+    setTab('');
     if (shell.inShell) navigate(adminPath(s));
   };
   const pickTab = (next: SettingsTab) => {
@@ -183,11 +186,12 @@ export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, cl
   );
   const content = (
           <div className="adm-content">
-            {section === 'overview' && <Overview />}
+            {section === 'overview' && <Overview todo={todo} />}
             {section === 'integrations' && <Integrations />}
             {section === 'audit' && <Audit />}
             {section === 'encryption' && <Encryption />}
-            {section === 'settings' && <AdminSettings lang={lang} api={settingsApi} tab={tab} onTab={pickTab} />}
+            {section === 'settings' && !tab && <SettingsHub lang={lang} />}
+            {section === 'settings' && tab && <AdminSettings lang={lang} api={settingsApi} tab={tab} onTab={pickTab} />}
             {section === 'assistant' && owner && <AssistantLog />}
           </div>
   );

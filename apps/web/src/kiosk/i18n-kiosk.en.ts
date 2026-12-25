@@ -5,7 +5,7 @@ export const kioEn: Record<keyof typeof kioUz, string> = {
   kioTitle: 'Attendance kiosk',
   kioLoading: 'Loading…',
   kioPairTitle: 'Pair this kiosk',
-  kioPairLead: 'An administrator adds a kiosk in Admin panel → Attendance settings and gets a one-time code. Enter it here.',
+  kioPairLead: 'An administrator adds a kiosk in Admin panel → Settings → Kiosks and gets a one-time code. Enter it here.',
   kioCode: 'Pairing code',
   kioPair: 'Pair',
   kioPairBad: 'The code is wrong, already used or expired. Ask the administrator for a new kiosk.',

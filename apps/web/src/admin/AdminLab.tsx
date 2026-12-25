@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { ToastProvider } from '../ui';
 import { isLang, isTheme, setPref, usePrefs } from '../prefs';
 import { AdminApp } from './AdminApp';
+import type { Todo } from './todo';
 import { AppShell } from '../shell/AppShell';
 import type { AdminClient, AdminUser, AttEmployee, AttKiosk, AttSchedule, AuditEntry, Department, Page, Policies } from './client';
 import type { SettingItem, SettingsView } from '../api';
@@ -128,6 +129,8 @@ const LAB_TODAY = {
   lists: { present: [at('e1', 1, 0), at('e2', 2, 1), at('e3', 3, 1)], late: [at('e4', 4, 0, 14)], notArrived: [at('e5', 5, 1)], absent: [at('e6', 0, 0)], remote: [] },
 };
 
+const fakeTodo = async (): Promise<Todo> => (new URLSearchParams(location.search).get('todo') === 'none' ? { requests: 0, missing: 0, expiring: 0, letterhead: true } : { requests: 3, missing: 8, expiring: 1, letterhead: false });
+
 /** Answers the calls the console makes while browsing; anything else resolves to an empty value. */
 export function fakeClient(): AdminClient {
   const known: Partial<Record<keyof AdminClient, (...a: never[]) => Promise<unknown>>> = {
@@ -171,10 +174,10 @@ export default function AdminLab() {
         {q.get('shell') === '1' ? (
           // ?shell=1: the console as the signed-in app shows it, inside the shell's side panel.
           <AppShell lang={lang} onLang={(l) => setPref('lang', l, { persist: false })} theme={th} onTheme={(v) => setPref('theme', v, { persist: false })} relay={{ value: false, onChange: () => undefined }} current="admin" isAdmin access={{ isEmployee: false, isManager: false, isAdmin: true, managedDepartments: [] }} pending={3} who={NAMES[0]!} whoId="u0" whoEmail="alisher@example.test" onSignOut={() => undefined} onNew={() => undefined}>
-            <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} settingsApi={fakeSettings} />
+            <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} settingsApi={fakeSettings} todo={fakeTodo} />
           </AppShell>
         ) : (
-          <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} settingsApi={fakeSettings} />
+          <AdminApp lang={lang} langPicker={null} user={user} onSignOut={() => undefined} client={client} settingsApi={fakeSettings} todo={fakeTodo} />
         )}
       </ToastProvider>
     </QueryClientProvider>

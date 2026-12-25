@@ -1,7 +1,7 @@
 // Admin console "Attendance" section (employee attendance, HR). Spread into the main dictionaries at the end of ../i18n.ts;
 // key parity with English and Russian is enforced by the Record types and by i18n.test.ts.
 export const attUz = {
-  attTabEmployees: 'Xodimlar',
+  attTabEmployees: 'Davomat xodimlari',
   attTabZones: 'Hududlar',
   attTabSchedules: 'Ish vaqti',
   attTabAbsence: 'Yo‘qlik turlari',
