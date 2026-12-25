@@ -223,9 +223,10 @@ describe('HomeScreen content', () => {
     rerender(<HomeScreen {...props({ isAdmin: true })} />);
     expect(screen.getByTestId('admin-link').getAttribute('href')).toBe('/admin');
     // The label is its own element: the icon rail of mid widths hides it and leaves the icon.
-    expect(screen.getByTestId('admin-link').querySelector('.sh-link__label')?.textContent).toBe('Dashboard');
-    // The rare sections of the console stay folded until wanted.
-    expect(screen.getByTestId('admin-link').closest('details')?.open).toBe(false);
+    expect(screen.getByTestId('admin-link').querySelector('.sh-link__label')?.textContent).toBe('Admin panel');
+    // In plain sight (owner request 2026-12-25); the rare sections of the console stay folded until wanted.
+    expect(screen.getByTestId('admin-link').closest('details')).toBeNull();
+    expect(screen.getByTestId('admin-audit').closest('details')?.open).toBe(false);
   });
 
   it('survives 40% longer text: a very long title stays in its row and keeps its full text for assistive technology', () => {

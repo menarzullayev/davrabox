@@ -6,7 +6,21 @@ with a face scan compared against those photos plus the office location.
 
 ## Admin console
 
-People page → "Add user" → **Add employee** (the e-mail invitation stays as the second choice). One form: first name, last
+The admin panel or the people page → "Add employee" offers three ways (owner request 2026-12-25):
+
+1. **Create a new account**: the form below.
+2. **Someone already on SamMeet**: the administrator types the person's exact email or login and sees a short name ("Ali V.") to
+   check. There is no list to browse: the people of other organisations are none of an organisation's business. The person gets
+   an invitation on their home screen and joins as a member once they accept; an invitation by address needs that address
+   verified. Then the administrator adds the face photos under "Account and photos".
+3. **Invite by email**: a personal link.
+
+A person may belong to several organisations with one account. Role, department, start date, photos and attendance are separate
+in each; the login, email and password belong to the person, so an organisation they joined later cannot change them
+(`external: true` in the account view, `shared_account` on a change). The header's list, also on the check-in screen, changes
+between organisations; a new device starts in the organisation, not in the personal account.
+
+One form: first name, last
 name, login, password (show/hide, generate, copy; optional "change at first sign-in", off by default), optional e-mail, role,
 group, one to five face photos (file or webcam) and the employee's consent tick. Each row's "more" menu has **Account and
 photos**: change names, login, e-mail, set a new password, replace all photos.
@@ -23,6 +37,9 @@ Rules (the same on the page and in the API):
 POST  /v1/admin/employees            multipart: firstName, lastName, login, password, email?, role?, departmentId?,
                                      hiredOn?, mustChangePassword?, consent=true, consentVersion, photos (1-5 files)
 GET   /v1/admin/employees/:userId    account view (never a password) + hiredOn + photo list
+POST  /v1/admin/invitations/find-account   { key } -> { name, member }; 404 no_such_account; 60 an hour per administrator
+POST  /v1/admin/invitations/account        { key, departmentId? } -> { invitation }
+GET   /v1/me/invitations                   what waits for this account's answer; POST .../:id/accept, .../:id/decline
 PATCH /v1/admin/employees/:userId    multipart: any of firstName, lastName, login, email, password (+ mustChangePassword),
                                      hiredOn ('' clears it), photos (+ consent, consentVersion) - photos replace all current ones
 ```

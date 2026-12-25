@@ -6,6 +6,7 @@ export const empRu: Record<EmpKey, string> = {
   empAddHint: 'Логин и пароль задаёте вы. Сотрудник входит в приложение с этим логином и отмечается по фото лица.',
   empEditTitle: 'Аккаунт и фото: {name}',
   empEditMenu: 'Аккаунт и фото',
+  empExternal: 'Этот человек вошёл со своим аккаунтом ({who}): логин, email и пароль меняет только он сам. Здесь можно изменить имя, дату приёма и фото.',
   empRequired: 'Заполните это поле',
   empFirstName: 'Имя',
   empLastName: 'Фамилия',

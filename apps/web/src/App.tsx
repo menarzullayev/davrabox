@@ -232,6 +232,14 @@ function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner
   // Asked of every signed-in account; the API answers {owner:false} for all but PLATFORM_OWNER_SUBS (the console itself is guarded there).
   const platformQ = useQuery({ queryKey: ['platform', 'me'], queryFn: async () => api.platformMe(await freshToken()), enabled: Boolean(token), ...FRESH.quiet, retry: false });
   const platformOwner = platformQ.data?.owner === true;
+  // A device that never chose starts in the token's own workspace. Somebody whose own one is personal but who works for an
+  // organisation (an employee's new phone) starts in that organisation; "Personal account" stays in the header's list.
+  const landOrg = platformQ.isSuccess && !platformOwner && token && !pendingCode && route.kind === 'page' && isActivePersonal(orgsQ.data) && activeOrg() === null ? orgsQ.data?.find((o) => !o.disabled && o.kind !== 'personal')?.slug : undefined;
+  useEffect(() => {
+    if (!landOrg) return;
+    setActiveOrg(landOrg);
+    if (activeOrg() === landOrg) location.reload(); // not where the browser keeps nothing: that would reload for ever
+  }, [landOrg]);
   // The side panel is the same on every page: the admin console and the platform ask for the attendance rights and waiting requests too.
   const hrClient = useMemo(() => createHrClient(freshToken), []);
   const orgPage = Boolean(token) && (route.kind === 'admin' || route.kind === 'platform');
@@ -247,7 +255,7 @@ function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner
   const platformWait = platformQ.isPending;
   const hrWait = !personal && hrQ.isPending;
   const settled = Boolean(token) && !orgsWait && !platformWait && !hrWait && !orgsQ.isError && !platformQ.isError && !hrQ.isError;
-  const last = useLastKnown<PanelRights>('panel', scope && `${scope}|${managed?.slug ?? ''}`, settled ? { platform: platformOwner, isAdmin, access: hrAccess } : undefined);
+  const last = useLastKnown<PanelRights>('panel', scope && `${scope}|${managed?.slug ?? activeOrg() ?? ''}`, settled ? { platform: platformOwner, isAdmin, access: hrAccess } : undefined);
   useLayoutEffect(() => {
     onPanelGuess(last && (orgsWait || platformWait || hrWait) ? { platform: platformWait && last.platform, isAdmin: orgsWait && last.isAdmin, access: hrWait ? last.access : null } : null);
   }, [last, orgsWait, platformWait, hrWait, onPanelGuess]);

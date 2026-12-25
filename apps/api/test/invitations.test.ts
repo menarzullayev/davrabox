@@ -467,6 +467,80 @@ describe('existing accounts answer an invitation (decisions 88-90)', () => {
   });
 });
 
+describe('an existing account is asked to join, by its exact email or login', () => {
+  const as = (u: { sub: string; email: string; name: string; orgSlug: string; role: string }, emailVerified = false) => Buffer.from(JSON.stringify({ sub: u.sub, email: u.email, name: u.name, orgSlug: u.orgSlug, role: u.role, emailVerified })).toString('base64url');
+  const find = (key: string, admin = adminA) => api('POST', '/v1/admin/invitations/find-account', admin.token, { key });
+  const ask = (key: string, extra: Record<string, unknown> = {}, admin = adminA) => api('POST', '/v1/admin/invitations/account', admin.token, { key, ...extra });
+  const mine = async (tok: string) => (await api('GET', '/v1/me/invitations', tok)).body.items as Array<{ id: string; orgName: string; needsEmail: boolean }>;
+  const inA = async (sub: string) => (await owner.query('SELECT u.role, u.login, u.department_id FROM users u WHERE u.org_id = $1 AND u.external_sub = $2', [adminA.orgId, sub])).rows;
+  const withLogin = async (login: string, name: string) => {
+    const u = await mkUser(slugs.b, `acc-${login}`, 'member', name, '');
+    await owner.query('UPDATE users SET login = $2 WHERE id = $1', [u.userId, login]);
+    return u;
+  };
+
+  it('finds nobody by a part of a name and tells no more than a short name', async () => {
+    await withLogin(`find.${sfx}`, 'Ali Valiyev');
+    expect((await find(`FIND.${sfx}`)).body).toEqual({ name: 'Ali V.', member: false });
+    for (const key of ['Ali', 'find', `find.${sfx.slice(0, -1)}`, '%%%']) expect((await find(key)).body.code).toBe('no_such_account');
+    expect((await find(`${adminA.sub}@t.local`)).body.member).toBe(true);
+    expect((await api('POST', '/v1/admin/invitations/find-account', memberA.token, { key: `find.${sfx}` })).status).toBe(403);
+  });
+
+  it('a person with a login and no email accepts inside the app and lands in the chosen department, as a member', async () => {
+    const p = await withLogin(`join.${sfx}`, 'Olim Salimov');
+    const dept = (await owner.query("INSERT INTO departments (org_id, name) VALUES ($1, 'Savdo') RETURNING id", [adminA.orgId])).rows[0].id as string;
+    const asked = await ask(`join.${sfx}`, { departmentId: dept });
+    expect(asked.status, asked.text).toBe(201);
+    expect(asked.body.invitation).toMatchObject({ email: `join.${sfx}`, account: true });
+    expect(asked.text).not.toContain('join-org'); // no link: only the account itself can answer
+    expect(await inA(p.sub)).toEqual([]); // nothing happens without their yes
+    const [inv] = await mine(as(p));
+    expect(inv).toMatchObject({ needsEmail: false });
+    expect(await mine(as(adminB))).toEqual([]);
+    expect((await api('POST', `/v1/me/invitations/${inv!.id}/accept`, as(adminB))).status).toBe(404); // nobody else can
+    const ok = await api('POST', `/v1/me/invitations/${inv!.id}/accept`, as(p));
+    expect(ok.status, ok.text).toBe(201);
+    expect(ok.body.orgSlug).toBe(slugs.a);
+    expect(await inA(p.sub)).toEqual([{ role: 'member', login: `join.${sfx}`, department_id: dept }]);
+    expect(await mine(as(p))).toEqual([]);
+    expect((await ask(`join.${sfx}`)).body.code).toBe('already_member');
+  });
+
+  it('asked by an address, the person accepts once it is verified; declining needs nothing', async () => {
+    const p = await mkUser(slugs.b, `acc-mail-${sfx}`, 'member', 'Mail', uniq('acc'));
+    expect((await ask(p.email)).status).toBe(201);
+    const [inv] = await mine(as(p));
+    expect(inv!.needsEmail).toBe(true);
+    expect((await api('POST', `/v1/me/invitations/${inv!.id}/accept`, as(p))).body.code).toBe('email_not_verified');
+    expect((await mine(as(p, true)))[0]!.needsEmail).toBe(false);
+    expect((await api('POST', `/v1/me/invitations/${inv!.id}/decline`, as(p))).status).toBe(200);
+    expect(await mine(as(p, true))).toEqual([]);
+    expect(await inA(p.sub)).toEqual([]);
+  });
+
+  it('an invitation by email link is also waiting in the app, for the verified address only', async () => {
+    const p = await mkUser(slugs.b, `acc-link-${sfx}`, 'member', 'Link', uniq('acclink'));
+    await invite(adminA, p.email);
+    expect(await mine(as(p))).toEqual([]);
+    const [inv] = await mine(as(p, true));
+    expect((await api('POST', `/v1/me/invitations/${inv!.id}/accept`, as(p, true))).status).toBe(201);
+    expect(await inA(p.sub)).toHaveLength(1);
+  });
+
+  it('asking again replaces the last one, the administrator can take it back, and a department of another organisation is refused', async () => {
+    const p = await withLogin(`again.${sfx}`, 'Again');
+    await ask(`again.${sfx}`);
+    const second = (await ask(`again.${sfx}`)).body.invitation.id as string;
+    expect((await mine(as(p))).map((i) => i.id)).toEqual([second]);
+    expect((await api('POST', `/v1/admin/invitations/${second}/renew`, adminA.token, {})).status).toBe(404); // there is no link to renew
+    expect((await api('DELETE', `/v1/admin/invitations/${second}`, adminA.token)).status).toBe(200);
+    expect(await mine(as(p))).toEqual([]);
+    const foreign = (await owner.query("INSERT INTO departments (org_id, name) VALUES ($1, 'Boshqa') RETURNING id", [adminB.orgId])).rows[0].id as string;
+    expect((await ask(`again.${sfx}`, { departmentId: foreign })).status).toBe(404);
+  });
+});
+
 describe('seats', () => {
   it('no invitation when the organization is full; a seat taken after inviting blocks acceptance and releases the link', async () => {
     await owner.query('INSERT INTO org_licenses (org_id, seats_limit) VALUES ($1, 2)', [adminSeat.orgId]);
@@ -487,5 +561,11 @@ describe('abuse limits', () => {
     for (let i = 0; i < 12; i++) codes.push((await call(base3, 'POST', '/v1/public/invitations/accept', null, { token: 'A'.repeat(43), firstName: 'A', lastName: 'B', password: GOOD_PW })).status);
     expect(codes.filter((c) => c === 429).length).toBeGreaterThan(0);
     expect(codes[0]).toBe(404);
+  });
+
+  it('looking accounts up is limited per administrator', async () => {
+    let last = 0;
+    for (let i = 0; i < 61; i++) last = (await call(base3, 'POST', '/v1/admin/invitations/find-account', adminA.token, { key: `nobody.${i}` })).status;
+    expect(last).toBe(429);
   });
 });

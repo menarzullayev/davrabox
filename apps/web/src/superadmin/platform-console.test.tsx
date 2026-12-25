@@ -66,7 +66,7 @@ describe('platform console', () => {
   it('has its own address and page title', () => {
     expect(parseAppRoute('/app/platform')).toEqual({ kind: 'platform' });
     expect(parseAppRoute('/app/platform/x')).toEqual({ kind: 'page' });
-    expect(sectionTitle('en', 'platform')).toBe('Platform - SamMeet');
+    expect(sectionTitle('en', 'platform')).toBe('Admin panel - SamMeet');
   });
 
   it('checks the form like the API: name, admin name, email, a 12+ character password unlike the login', () => {

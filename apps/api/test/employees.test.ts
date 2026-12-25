@@ -388,8 +388,20 @@ describe('GET/PATCH /v1/admin/employees/:userId', () => {
     }
   });
 
-  it('an account without a provider account of this organization is a 409', async () => {
-    expect((await call('GET', `/${admin2A.userId}`, adminA.token)).body.code).toBe('no_account');
+  it('a member whose account is from elsewhere: photos, start date and the name here can change, the sign-in cannot', async () => {
+    const id = (await owner.query("INSERT INTO users (org_id, external_sub, email, display_name, role) VALUES ($1, $2, $3, 'Vali Karimov', 'member') RETURNING id", [adminA.orgId, crypto.randomUUID(), `ext-${sfx}@t.local`])).rows[0].id as string;
+    const seen = await call('GET', `/${id}`, adminA.token);
+    expect(seen.status).toBe(200);
+    expect(seen.body).toMatchObject({ external: true, firstName: 'Vali', lastName: 'Karimov', email: `ext-${sfx}@t.local`, employeeId: null, photos: [] });
+    const saved = await call('PATCH', `/${id}`, adminA.token, form({ lastName: 'Salimov', hiredOn: '2026-12-01', consent: 'true', consentVersion: 'v1' }, [fakeJpeg()]));
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ external: true, firstName: 'Vali', lastName: 'Salimov', hiredOn: '2026-12-01' });
+    expect(saved.body.employeeId).toBeTruthy(); // now an attendance employee with a reference photo
+    expect(saved.body.photos).toHaveLength(1);
+    for (const change of [{ password: `${PW}x` }, { login: `ext.${sfx}` }, { email: `y-${sfx}@t.local` }] as Array<Record<string, string>>) {
+      const r = await call('PATCH', `/${id}`, adminA.token, form(change));
+      expect([r.status, r.body.code]).toEqual([403, 'shared_account']);
+    }
   });
 
   it('an account also used in another organisation keeps its sign-in: no password, login or e-mail change from here', async () => {

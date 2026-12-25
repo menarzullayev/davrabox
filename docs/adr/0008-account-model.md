@@ -39,6 +39,10 @@ administrator, not a self-serve trial.
   "everyone" meeting through the guest path under their own name.
 - **Existing organisations are kept** as they are (`kind = 'organization'`).
 - Employee logins by username (without an email address) are a separate decision.
+- **One account, several organisations** (2026-12-25). An organisation administrator can ask an existing account to join
+  (exact email or login; migration 069); the person accepts or declines on their home screen. Nobody is added without their own
+  yes, and an organisation is never given a list of accounts. Role, department, attendance and photos are separate in each
+  organisation. A device that never chose opens the person's organisation, not their personal account.
 
 ## Consequences
 - The super admin is a configuration value, not a database role; changing it needs a redeploy. Only that account sees the

@@ -6,6 +6,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t, type Lang } from '../i18n';
+import { activeOrg } from '../platform/org';
+import { OrgSwitcherSlot } from '../shell/OrgSwitcher';
 import { isCapacitorShell } from '../platform/capacitor';
 import { ActionBar, Alert, Button, IconCamera, IconPin } from '../ui';
 import type { CheckinClient, CheckinMe } from './api';
@@ -25,17 +27,18 @@ export interface GatePerms {
 const realPerms: GatePerms = { check: () => checkPermissions(), request: () => requestPermissions(), explained: wasExplained, markExplained, native: isCapacitorShell() };
 
 const SKIP_KEY = 'davra.checkin.later';
-/** "Later" lasts for this app session and this date. */
+/** "Later" lasts for this app session and this date, in the organisation it was said in: another one asks for itself. */
+const skipMark = (date: string) => `${date}|${activeOrg() ?? ''}`;
 function skipped(date: string): boolean {
   try {
-    return sessionStorage.getItem(SKIP_KEY) === date;
+    return sessionStorage.getItem(SKIP_KEY) === skipMark(date);
   } catch {
     return false;
   }
 }
 function rememberSkip(date: string): void {
   try {
-    sessionStorage.setItem(SKIP_KEY, date);
+    sessionStorage.setItem(SKIP_KEY, skipMark(date));
   } catch {
     /* storage unavailable: the screen comes back on the next visit to home */
   }
@@ -209,7 +212,11 @@ function CheckinGate({ me, client, lang, layout, deps, perms, onReload, onClose 
 
   return screen ? (
     <section className="chk-gate chk-gate--screen" aria-labelledby="chk-gate-h" data-testid="checkin-gate">
-      <div className="chk-gate__body">{body}</div>
+      <div className="chk-gate__body">
+        {/* Somebody with several organisations checks in where they are today; the header's choice is under this screen. */}
+        <OrgSwitcherSlot lang={lang} />
+        {body}
+      </div>
     </section>
   ) : (
     <section className="chk-gate chk-gate--card" aria-labelledby="chk-gate-h" data-testid="checkin-gate">

@@ -3,17 +3,30 @@ import { groupsFor, HR_ITEM, type HrSection } from '../attendance/sections';
 import type { HrAccess } from '../attendance/hrApi';
 import { t, type Key, type Lang } from '../i18n';
 import { adminPath, hrPath } from '../routes';
-import { Badge, IconChat, IconChevronDown, IconLayoutGrid, IconLink, IconLock, IconSettings, IconShieldCheck, type IconComponent } from '../ui';
+import { Badge, IconChat, IconChevronDown, IconLayoutGrid, IconLink, IconLock, IconMail, IconSettings, IconShieldCheck, IconUsers, type IconComponent } from '../ui';
 import { NavLink } from './NavLink';
 import { OrgName } from './OrgBar';
 import { PLATFORM_PATH } from './platform-owner';
 
 const ADMIN: Array<{ id: string; label: Key; icon: IconComponent }> = [
-  { id: 'overview', label: 'admOverview', icon: IconLayoutGrid },
   { id: 'audit', label: 'admAudit', icon: IconShieldCheck },
   { id: 'integrations', label: 'admIntegrations', icon: IconLink },
   { id: 'encryption', label: 'admEncryption', icon: IconLock },
 ];
+
+/** Parts of the platform administrator's panel with a row of their own; its first page is "Admin panel" itself. */
+const PLATFORM: Array<{ id: string; label: Key; icon: IconComponent }> = [
+  { id: 'accounts', label: 'saTabAccounts', icon: IconUsers },
+  { id: 'requests', label: 'saTabRequests', icon: IconMail },
+];
+
+/**
+ * The way into the admin panel, for administrators only (owner request 2026-12-25): the platform administrator's covers every
+ * organisation, an organisation administrator's their own. null = this person has none.
+ */
+export function adminHome(isAdmin: boolean, platform: boolean): string | null {
+  return platform ? PLATFORM_PATH : isAdmin ? adminPath() : null;
+}
 
 function Group({ id, title, note, children }: { id: string; title: string; note?: ReactNode; children: ReactNode }) {
   return (
@@ -45,7 +58,7 @@ function More({ label, open, children }: { label: string; open: boolean; childre
  * platform stand under the meetings on every page, so nobody goes "back to home" to change from one to another. Each person gets
  * only what their role allows. `here` is the page shown, as "hr:today" or "admin:audit".
  */
-export function OrgGroups({ lang, access, isAdmin, platform, here, onPlatform, pending }: { lang: Lang; access: HrAccess | null; isAdmin: boolean; platform: boolean; here: string; onPlatform: boolean; pending?: number }) {
+export function OrgGroups({ lang, access, isAdmin, platform, here, pending }: { lang: Lang; access: HrAccess | null; isAdmin: boolean; platform: boolean; here: string; pending?: number }) {
   const has = new Set(access ? groupsFor(access).flatMap((g) => g.items) : []);
   const hr = (ids: HrSection[]) =>
     ids.filter((s) => has.has(s)).map((s) => (
@@ -69,16 +82,22 @@ export function OrgGroups({ lang, access, isAdmin, platform, here, onPlatform, p
       ) : null}
       {staff.length || isAdmin ? (
         <Group id="org" title={t(lang, 'shGroupOrg')} note={<OrgName />}>
+          {/* The platform administrator inside an organisation: its own admin panel, beside theirs at the top. */}
+          {isAdmin && platform ? (
+            <li>
+              <NavLink href={adminPath()} label={t(lang, 'admOverview')} icon={IconLayoutGrid} current={here === 'admin:overview'} testId="admin-overview" />
+            </li>
+          ) : null}
           {staff}
           {isAdmin ? (
             <>
               <li>
                 <NavLink href={adminPath('settings')} label={t(lang, 'shOrgSettings')} icon={IconSettings} current={here === 'admin:settings'} testId="admin-settings" />
               </li>
-              <More label={t(lang, 'shAdmin')} open={rare}>
+              <More label={t(lang, 'shAdminMore')} open={rare}>
                 {ADMIN.map((a) => (
                   <li key={a.id}>
-                    <NavLink href={a.id === 'overview' ? adminPath() : adminPath(a.id)} label={t(lang, a.label)} icon={a.icon} current={here === `admin:${a.id}`} testId={a.id === 'overview' ? 'admin-link' : `admin-${a.id}`} />
+                    <NavLink href={adminPath(a.id)} label={t(lang, a.label)} icon={a.icon} current={here === `admin:${a.id}`} testId={`admin-${a.id}`} />
                   </li>
                 ))}
               </More>
@@ -88,9 +107,11 @@ export function OrgGroups({ lang, access, isAdmin, platform, here, onPlatform, p
       ) : null}
       {platform ? (
         <Group id="platform" title={t(lang, 'saNav')}>
-          <li>
-            <NavLink href={PLATFORM_PATH} label={t(lang, 'saTitle')} icon={IconLayoutGrid} current={onPlatform} testId="platform-link" />
-          </li>
+          {PLATFORM.map((p) => (
+            <li key={p.id}>
+              <NavLink href={`${PLATFORM_PATH}#${p.id}`} label={t(lang, p.label)} icon={p.icon} current={here === `platform:${p.id}`} testId={`platform-${p.id}`} />
+            </li>
+          ))}
           <li>
             <NavLink href={adminPath('assistant')} label={t(lang, 'admAssistant')} icon={IconChat} current={here === 'admin:assistant'} testId="admin-assistant" />
           </li>

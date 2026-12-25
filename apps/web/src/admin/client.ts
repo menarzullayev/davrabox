@@ -1,6 +1,6 @@
 import { errorDetail, json, request } from '../http';
 import type { Lang } from '../i18n';
-import type { LedgerEntry, TeamBalances } from '../attendance/hrApi';
+import type { LedgerEntry, TeamBalances, TodayView } from '../attendance/hrApi';
 import type { ApiKeyScope, DeliveryStatus, WebhookEvent } from './integrations-helpers';
 
 export type Role = 'org_admin' | 'member';
@@ -10,6 +10,8 @@ export interface Invitation {
   createdAt: string;
   expiresAt: string;
   expired: boolean;
+  /** Asked inside the app (an existing account): there is no link (older servers leave it out). */
+  account?: boolean;
 }
 export interface IssuedInvitation {
   invitation: Invitation;
@@ -45,6 +47,8 @@ export interface EmployeeDetails {
   hiredOn: string | null;
   employeeId: string | null;
   photos: Array<{ id: string; quality: number; createdAt: string }>;
+  /** The person came with an account from elsewhere: their sign-in is not changed here. */
+  external?: boolean;
 }
 
 export interface UserListFilters {
@@ -228,6 +232,7 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn?: Fet
   return {
     attendance: createAttendanceClient(getToken, fetchFn),
     overview: () => call<Overview>('/v1/admin/overview'),
+    today: () => call<TodayView>('/v1/attendance/today'),
     renameOrganization: (name: string) => call<Overview['org']>('/v1/admin/organization', { method: 'PATCH', body: { name } }),
     listUsers: (p: UserListFilters & { limit?: number; cursor?: string | null }) =>
       call<Page<AdminUser> & { ownerId?: string | null; youAreOwner?: boolean }>(
@@ -240,6 +245,9 @@ export function createAdminClient(getToken: () => Promise<string>, fetchFn?: Fet
     createUser: (body: NewUser) => call<{ user: AdminUser; temporaryPassword: string }>('/v1/admin/users', { method: 'POST', body }),
     listInvitations: () => call<{ items: Invitation[] }>('/v1/admin/invitations'),
     createInvitation: (body: { email: string; sendEmail: boolean; lang: Lang }) => call<IssuedInvitation>('/v1/admin/invitations', { method: 'POST', body }),
+    /** Whether an account signs in with exactly this email or login, under a short name. */
+    findAccount: (key: string) => call<{ name: string; member: boolean }>('/v1/admin/invitations/find-account', { method: 'POST', body: { key } }),
+    inviteAccount: (body: { key: string; departmentId: string | null }) => call<{ invitation: Invitation }>('/v1/admin/invitations/account', { method: 'POST', body }),
     renewInvitation: (id: string, body: { sendEmail: boolean; lang: Lang }) => call<IssuedInvitation>(`/v1/admin/invitations/${enc(id)}/renew`, { method: 'POST', body }),
     revokeInvitation: (id: string) => call<void>(`/v1/admin/invitations/${enc(id)}`, { method: 'DELETE' }),
     transferOwnership: (userId: string) => call<{ ownerId: string; youAreOwner: boolean }>('/v1/admin/owner', { method: 'POST', body: { userId } }),

@@ -5,6 +5,7 @@ export const empUz = {
   empAddHint: 'Login va parolni o‘zingiz belgilaysiz. Xodim ilovaga shu login bilan kiradi va davomatni yuz rasmi orqali belgilaydi.',
   empEditTitle: 'Hisob va rasmlar: {name}',
   empEditMenu: 'Hisob va rasmlar',
+  empExternal: 'Bu odam o‘z hisobi ({who}) bilan qo‘shilgan: login, email va parolini faqat o‘zi o‘zgartiradi. Bu yerda ismi, ishga kirgan sanasi va rasmlari o‘zgaradi.',
   empRequired: 'Bu maydonni to‘ldiring',
   empFirstName: 'Ism',
   empLastName: 'Familiya',

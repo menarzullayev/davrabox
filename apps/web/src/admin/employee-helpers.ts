@@ -24,13 +24,14 @@ export type FieldErrors = Partial<Record<EmployeeField, Key>>;
 
 /**
  * Field errors of the form. `create`: everything is required (password, at least one photo, consent). `edit`: the password is
- * optional (empty = keep it), photos are optional (any = replace all), consent is needed only with new photos.
+ * optional (empty = keep it), photos are optional (any = replace all), consent is needed only with new photos. `external`: like
+ * `edit` for an account from elsewhere, whose sign-in is not part of the form and whose name may be one word.
  */
-export function validateEmployee(v: EmployeeValues, photos: number, mode: 'create' | 'edit'): FieldErrors {
+export function validateEmployee(v: EmployeeValues, photos: number, mode: 'create' | 'edit' | 'external'): FieldErrors {
   const e: FieldErrors = {};
   if (!v.firstName.trim()) e.firstName = 'empRequired';
-  if (!v.lastName.trim()) e.lastName = 'empRequired';
-  if (!LOGIN_RE.test(v.login.trim())) e.login = 'empLoginRule';
+  if (mode !== 'external' && !v.lastName.trim()) e.lastName = 'empRequired';
+  if (mode !== 'external' && !LOGIN_RE.test(v.login.trim())) e.login = 'empLoginRule';
   const email = v.email.trim();
   if (email && (!EMAIL_RE.test(email) || email.length > 254)) e.email = 'empEmailBad';
   if (mode === 'create' || v.password !== '') {
