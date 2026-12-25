@@ -5,7 +5,7 @@ import { AttendanceError } from './attendance.service.js';
 import { localDayRange, localTime } from './schedule.js';
 import { round2 } from './balances.js';
 import { HIRED_ON } from './hired-on.js';
-import { requestDays, summaries, syncBalances, trackedTypes, type BalanceSummary, type TrackedType } from './balances.store.js';
+import { balanceAt, requestDays, summaries, syncBalances, trackedTypes, type BalanceSummary, type TrackedType } from './balances.store.js';
 
 type Row = Record<string, any>;
 const refuse = (status: number, code: string) => new AttendanceError(status, code, { code });
@@ -68,7 +68,8 @@ export class BalancesService {
       const sum = (await summaries(c, [s.employee.id], Number(today.slice(0, 4)))).find((x) => x.typeId === t.id)!;
       const toAt = new Date(localDayRange(new Date(Date.parse(`${to}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)).from.getTime() - 1000);
       const days = (await requestDays(c, [{ employeeId: s.employee.id, unit: t.unit, fromAt: localDayRange(from).from, toAt }]))[0]!;
-      return { tracked: true as const, unit: t.unit, days, balance: sum.balance, pending: sum.pending, over: round2(Math.max(0, days - sum.balance)) };
+      const balance = await balanceAt(c, s.employee.id, t, sum.balance, from, today);
+      return { tracked: true as const, unit: t.unit, days, balance, pending: sum.pending, over: round2(Math.max(0, days - balance)) };
     });
   }
 

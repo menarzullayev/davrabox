@@ -77,7 +77,8 @@ the previous one back by itself. Files mounted into Caddy, Keycloak and LiveKit 
 ## Delete an organization (or reset test data)
 
 Never delete organizations with hand-written SQL: a still-valid sign-in token would re-create the organization on its next
-request. `./delete-org.sh <slug>` prints what would go (dry run); `--yes` first writes a database dump to `backups/`, then
+request. `./delete-org.sh <slug>` prints what would go (dry run); `--yes` first writes a database dump to `backups/` (it holds
+every organization: readable by the operator only, removed by the next run once it is a week old), then
 deletes the organization and retires its slug (an old token now gets 403 "organization closed"). The trial mailbox record
 is kept so a deleted trial cannot be restarted with the same address; for a test/staging reset add `--forget-signup`.
 On the shared host add the overlay: `COMPOSE_EXTRA="-f docker-compose.shared-host.yml" sudo -E ./delete-org.sh <slug> --yes`.

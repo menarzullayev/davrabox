@@ -39,7 +39,7 @@ export class AssistantController {
     if (typeof h !== 'string' || !h.startsWith('Bearer ') || this.svc.settings.ownerSubs.size === 0) return false;
     try {
       const id = await this.verify(h.slice(7));
-      return id.role === 'org_admin' && this.svc.isOwner(id.sub);
+      return this.svc.isOwner(id.sub);
     } catch {
       return false;
     }
@@ -73,7 +73,7 @@ export class PlatformOwnerGuard implements CanActivate {
 
   canActivate(ctx: ExecutionContext): boolean {
     const user = ctx.switchToHttp().getRequest<Req>().user;
-    if (!user || user.role !== 'org_admin' || !this.svc.isOwner(user.sub)) throw new ForbiddenException('platform owner only');
+    if (!user || !this.svc.isOwner(user.sub)) throw new ForbiddenException('platform owner only');
     return true;
   }
 }

@@ -1,4 +1,5 @@
 // Pure helpers of the "Add to calendar" feature (no DOM, no network).
+import { fromWall } from '../profile/display';
 
 export type CalProvider = 'google' | 'microsoft';
 export const CAL_PROVIDERS: readonly CalProvider[] = ['google', 'microsoft'];
@@ -26,23 +27,6 @@ export function parseAttendees(text: string): { emails: string[]; invalid: strin
     emails.push(v);
   }
   return { emails, invalid };
-}
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** Value for <input type="datetime-local"> in the viewer's own time zone. */
-export function toLocalInput(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** Parses a datetime-local value; null when empty or not a real date. */
-export function fromLocalInput(v: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v);
-  if (!m) return null;
-  const [y, mo, da, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
-  const d = new Date(y, mo - 1, da, h, mi);
-  if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== da || d.getHours() !== h || d.getMinutes() !== mi) return null;
-  return d;
 }
 
 /** The meeting's scheduled time when it is still ahead, otherwise the next half hour. */
@@ -75,7 +59,7 @@ export function buildEventBody(
   attendeesText: string,
   now?: Date,
 ): { ok: true; body: EventBody } | { ok: false; error: 'calBadTime' | 'calBadAttendees' } {
-  const start = fromLocalInput(startLocal);
+  const start = fromWall(startLocal);
   if (!start || !Number.isFinite(minutes) || minutes < MIN_MINUTES || minutes > MAX_MINUTES) return { ok: false, error: 'calBadTime' };
   if (now && start.getTime() < now.getTime() - PAST_GRACE_MS) return { ok: false, error: 'calBadTime' };
   const { emails, invalid } = parseAttendees(attendeesText);

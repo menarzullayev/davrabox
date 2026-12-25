@@ -40,6 +40,8 @@ export const settingsRu: Record<SettingsKey, string> = {
   msh_chat: 'Кто может писать в чат.',
   msc_off: 'Выключен',
   msc_host: 'Только с организатором',
+  msc_screenShare_host: 'Только организатор',
+  msc_guestMode_off: 'Выключены',
   msc_everyone: 'Со всеми',
   msc_waiting_room: 'Через зал ожидания',
   msc_open: 'Сразу',

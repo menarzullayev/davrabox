@@ -1,7 +1,8 @@
 import { LoadingState, Alert, Button, TextField, Checkbox, Select } from '../ui';
 import { SaveBar } from '../settings/SaveBar';
 import { DENSITIES, STYLES, densityLabelKey, styleLabelKey } from '../prefs';
-import { useCallback, useEffect, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import type { Policies as PolicyData } from './client';
 import { MAX_PARTICIPANTS, MIN_PARTICIPANTS, parseMaxParticipants } from './helpers';
@@ -22,6 +23,7 @@ export function samePolicyForm(a: PolicyForm, b: PolicyForm): boolean {
  */
 export function Policies({ part, onDirty }: { part?: 'security' | 'appearance'; onDirty?: (dirty: boolean) => void } = {}) {
   const { client, lang, report } = useAdmin();
+  const queries = useContext(QueryClientContext); // absent in tests and labs without the app's data layer
   const [form, setForm] = useState<PolicyForm | null>(null);
   // The values last loaded or saved: the form is "changed" while it differs from them.
   const [base, setBase] = useState<PolicyForm | null>(null);
@@ -83,6 +85,7 @@ export function Policies({ part, onDirty }: { part?: 'security' | 'appearance'; 
     try {
       apply(await client.putPolicies({ requirePasscode: form.requirePasscode, waitingRoomDefault: form.waitingRoomDefault, maxParticipants: max, requireTotp: form.requireTotp, guestPolicy: form.guestPolicy, defaultStyle: form.defaultStyle, defaultDensity: form.defaultDensity, allowedStyles: form.allowed }));
       setSaved(t(lang, 'admPolSaved'));
+      void queries?.invalidateQueries({ queryKey: ['settings'] }); // the meeting forms offer guests by the new rule at once
     } catch (x) {
       setSaveErr(`${t(lang, 'admPolFailed')}: ${t(lang, report(x))}`);
     } finally {

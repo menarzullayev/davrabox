@@ -5,6 +5,7 @@ import { Card, Alert, Badge, Button, IconCamera, IconMic, IconRefresh, IconVolum
 import { mediaErrorText } from '../platform/capacitor';
 import { holdUpdates } from '../platform/update-check';
 import { nextCameraId, readMirror, shouldMirror, writeMirror } from '../platform/camera';
+import { writeDevice } from '../call/device-choice';
 import type { HomeApi } from '../home/homeApi';
 import { tx } from '../home/text';
 import { SettingsHead } from './SettingsHead';
@@ -396,7 +397,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
             </div>
           ) : null}
           {opts('videoinput').length ? (
-            <Select label={tx(lang, 'dvDevice')} value={cam || opts('videoinput')[0]!.deviceId} data-testid="dv-cam-select" onChange={(e) => setCam(e.target.value)}>
+            <Select label={tx(lang, 'dvDevice')} value={cam || opts('videoinput')[0]!.deviceId} data-testid="dv-cam-select" onChange={(e) => (writeDevice('videoinput', e.target.value), setCam(e.target.value))}>
               {opts('videoinput').map((d, i) => (
                 <option key={d.deviceId} value={d.deviceId}>
                   {label(d, i)}
@@ -420,7 +421,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
           </div>
           {silent && micOk ? <p className="pj__problem">{tx(lang, 'dvMicSilent')}</p> : null}
           {opts('audioinput').length ? (
-            <Select label={tx(lang, 'dvDevice')} value={mic || opts('audioinput')[0]!.deviceId} data-testid="dv-mic-select" onChange={(e) => setMic(e.target.value)}>
+            <Select label={tx(lang, 'dvDevice')} value={mic || opts('audioinput')[0]!.deviceId} data-testid="dv-mic-select" onChange={(e) => (writeDevice('audioinput', e.target.value), setMic(e.target.value))}>
               {opts('audioinput').map((d, i) => (
                 <option key={d.deviceId} value={d.deviceId}>
                   {label(d, i)}
@@ -438,7 +439,7 @@ export function DevicesPage({ lang, api, onDone }: DevicesPageProps) {
             {tx(lang, 'dvSpeaker')}
           </h2>
           {canPickOutput && opts('audiooutput').length ? (
-            <Select label={tx(lang, 'dvDevice')} value={out || opts('audiooutput')[0]!.deviceId} data-testid="dv-out-select" onChange={(e) => setOut(e.target.value)}>
+            <Select label={tx(lang, 'dvDevice')} value={out || opts('audiooutput')[0]!.deviceId} data-testid="dv-out-select" onChange={(e) => (writeDevice('audiooutput', e.target.value), setOut(e.target.value))}>
               {opts('audiooutput').map((d, i) => (
                 <option key={d.deviceId} value={d.deviceId}>
                   {label(d, i)}

@@ -109,8 +109,8 @@
     transition: height var(--dur-spring) var(--ease-spring-calm);
   }
   :root[data-style='liquid-glass'] .dv-drawer:focus-within:has(.dv-form :focus) { height: min(92dvh, 56rem); }
-  /* While typing, the recipient picker and the note give their room to the messages (the keyboard leaves little). */
-  :root[data-style='liquid-glass'] .dv-drawer:has(.dv-form input:focus) .dv-form > :not(.dv-form__row) { display: none; }
+  /* While typing, the notes give their room to the messages (the keyboard leaves little). Who the message goes to stays in view. */
+  :root[data-style='liquid-glass'] .dv-drawer:has(.dv-form input:focus) .dv-form > :not(.dv-form__row, .dv-form__to, [role='status']) { display: none; }
   :root[data-style='liquid-glass'] .dv-scrim { display: block; position: fixed; inset: 0; z-index: calc(var(--z-overlay) - 1); background: var(--scrim); }
   :root[data-style='liquid-glass'] .dv-drawer__head { position: relative; padding-top: var(--space-4); border-bottom: 0; }
   :root[data-style='liquid-glass'] .dv-drawer__head::before {
@@ -137,6 +137,8 @@
     height: auto;
     max-height: none;
   }
+  /* Two lines are left above the keyboard here: "To" stays only when it names a person. */
+  :root[data-style='liquid-glass'] .dv-drawer:has(.dv-form input:focus) .dv-form__to:not([data-private]) { display: none; }
   :root[data-style='liquid-glass'] .dv-drawer__head { padding-top: var(--space-2); }
   :root[data-style='liquid-glass'] .dv-drawer__head::before { display: none; }
 }
@@ -164,4 +166,19 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-style='liquid-glass'] .dv-drawer { transition: none; }
+}
+
+/* Phones: every new meeting is encrypted, so the badge is always there: its lock is enough (the words stay for screen
+   readers and in the panel it opens). "Not encrypted" and a key mismatch keep their words. */
+@media (max-width: 639px) {
+  :root[data-style='liquid-glass'] .dv-topbar .dv-e2ee:is([data-state='on'], [data-state='pending']) { width: 2.5rem; min-width: 2.5rem; padding: 0; justify-content: center; }
+  :root[data-style='liquid-glass'] .dv-topbar .dv-e2ee:is([data-state='on'], [data-state='pending']) .dv-pill__text { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); }
+  /* While recording the consent badge needs the room: the signal meter goes, and the clock is only the time left, in its last
+     five minutes. Without this the number of people was pushed off the screen. */
+  :root[data-style='liquid-glass'] .dv-topbar:has(.dv-rec) :is(.dv-quality, .dv-clock[data-state='ok'], .dv-clock > :not(.dv-limit)) { display: none; }
+  :root[data-style='liquid-glass'] .dv-topbar:has(.dv-rec) .dv-limit { margin: 0; padding: 0; border: 0; }
+}
+/* Small phones: those last minutes take the title's place. */
+@media (max-width: 479px) {
+  :root[data-style='liquid-glass'] .dv-topbar:has(.dv-rec):has(.dv-clock:not([data-state='ok'])) .dv-title { position: absolute; width: 0.0625rem; min-width: 0; height: 0.0625rem; padding: 0; overflow: hidden; clip-path: inset(50%); }
 }

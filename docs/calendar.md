@@ -81,6 +81,11 @@ record the result in `docs/STATUS.md`.
 
 `:provider` is `google` or `microsoft`; anything else is 404.
 
+## Known limit
+
+An event is only created. SamMeet does not keep its id, so editing or cancelling the meeting does not change the event or
+the invitations the provider sent; the calendar dialog, the edit dialog and the cancel question say so.
+
 ## Security design
 
 - State and PKCE: `state` (256 bits) and the PKCE verifier are generated server side. The table

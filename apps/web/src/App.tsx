@@ -606,7 +606,7 @@ function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner
               <PlatformConsole lang={lang} getToken={freshToken} />
             </Suspense>
           ) : (
-            <main className="center" id="main" data-testid="platform-denied">
+            <main className="center" id="hm-main" tabIndex={-1} data-testid="platform-denied">
               <p>{t(lang, 'saNotAllowed')}</p>
             </main>
           )}
@@ -682,7 +682,6 @@ function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner
       managed={managed?.slug}
       guestMax={guestMax}
       section={section}
-      path={loc.path}
       error={err}
       onDismissError={() => setErr(null)}
       notice={ended ? t(lang, ended) : null}

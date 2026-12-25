@@ -31,11 +31,11 @@ import { AppearanceControls } from '../home/AppearanceControls';
 import { OrgBar, OrgGate } from './OrgBar';
 import { OrgSwitcherSlot } from './OrgSwitcher';
 import { openAssistant } from '../help/AssistantLauncher';
-import { MINE } from '../attendance/sections';
+import { MINE, type HrSection } from '../attendance/sections';
 import type { HrAccess } from '../attendance/hrApi';
 import { NavLink } from './NavLink';
 import { parseAppRoute } from '../routes';
-import { adminHome, AdminNav, AdminPicker, OwnGroups } from './SidePanel';
+import { adminHome, AdminNav, AdminPicker, OwnGroups, pageAt, pageLabel, waitingBadge } from './SidePanel';
 import { navigate, onLinkClick, pathFor, useLocationPath, type AppSection } from './nav';
 import { ButtonLink } from '../ui/ButtonLink';
 import { PanelGuess, PlatformOwner } from './platform-owner';
@@ -90,12 +90,12 @@ const MAIN: Item[] = [
 const SETTINGS: Item = { id: 'settings', label: 'shSettings', icon: IconSettings, testId: 'nav-settings' };
 const HR: Item = { id: 'attendance', label: 'hrGroupTeam', icon: IconClock, testId: 'nav-attendance' };
 
-// The phone tab bar: home, meetings, "New meeting", then attendance for those who have it (else Settings); the rest sit in More.
+// The phone tab bar: home, meetings, "New meeting", then the person's own attendance (a manager's people) or Settings; the rest sit in More.
 
-/** The browser tab's title for a section: "<section> - SamMeet", the word the side panel uses for it. */
-export function sectionTitle(lang: Lang, current: AppSection | 'admin' | 'platform'): string {
+/** The browser tab's title: "<page> - SamMeet", the word the side panel uses for the page (`page`) or, without one, for its section. */
+export function sectionTitle(lang: Lang, current: AppSection | 'admin' | 'platform', page?: Key): string {
   const label: Key =
-    current === 'platform' || current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shHr' : (current === 'settings' ? 'shSettings' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome')));
+    page ?? (current === 'platform' || current === 'admin' ? 'shAdmin' : current === 'whiteboards' ? 'shLibrary' : current === 'profile' || current === 'devices' || current === 'appearance' ? 'shSettings' : (current === 'attendance' ? 'shHr' : (current === 'settings' ? 'shSettings' : (MAIN.find((m) => m.id === current)?.label ?? 'shHome'))));
   return `${t(lang, label)} - SamMeet`;
 }
 
@@ -109,16 +109,13 @@ export function AppShell(props: AppShellProps) {
   const data = useContext(QueryClientContext); // absent in tests and labs without the app's data layer
   const platform = useContext(PlatformOwner) || guess?.platform === true;
   const isAdmin = props.isAdmin || guess?.isAdmin === true;
-  const [here, setHere] = useState('');
-  const slot = useMemo(() => ({ inShell: true, report: setHere }), []);
+  const [reported, setReported] = useState('');
+  const slot = useMemo(() => ({ inShell: true, report: setReported }), []);
   const [more, setMore] = useState(false);
   // Settings has four tabs (Profile, Meeting, Devices, Appearance) and the Library two: the one panel item stays lit for each.
   // A new section is a new page for assistive technology: its title in the browser tab, and focus moves to its content
   // (not on the first render: the page has just loaded and the browser already starts at the top).
   const first = useRef(true);
-  useEffect(() => {
-    document.title = sectionTitle(lang, current);
-  }, [lang, current]);
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -133,12 +130,23 @@ export function AppShell(props: AppShellProps) {
   const adminPage = adminHome(isAdmin, platform);
   // The admin panel is a place of its own (owner request 2026-12-25): its pages have a side panel with administration only. The
   // employee's own attendance pages stay beside the meetings, an administrator's too.
-  const hrPage = (route.kind === 'hr' && route.section) || here.slice('hr:'.length) || (access?.isEmployee ? 'checkin' : '');
-  const inAdmin = adminPage !== null && (current === 'admin' || current === 'platform' || (current === 'attendance' && !(MINE as readonly string[]).includes(hrPage)));
+  const here = pageAt(route, reported, access?.isEmployee ? 'checkin' : 'today');
+  const mine = current === 'attendance' && MINE.includes(here.slice('hr:'.length) as HrSection);
+  const inAdmin = adminPage !== null && (current === 'admin' || current === 'platform' || (current === 'attendance' && !mine));
+  const title = sectionTitle(lang, current, inAdmin || current === 'attendance' ? pageLabel(here, platform) : undefined);
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+  // Own pages are nobody's to open: an administrator of the platform who is an employee somewhere finds their own there.
+  const own = mine && access?.isEmployee !== false;
   // Pages about one organisation; the stored conversations of the assistant belong to the platform.
   const orgPage = (current === 'admin' && !(route.kind === 'admin' && route.section === 'assistant')) || current === 'attendance';
-  const tabs = [MAIN[0]!, MAIN[1]!, hr ? HR : SETTINGS];
-  const isCurrent = (id: AppSection) => current === id || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
+  // Phones: "Attendance" is the person's own, or a manager's people; the admin panel is reached through "More" alone, so the tab
+  // never leads into an organisation the platform administrator has opened.
+  const hrTab = access?.isEmployee === true || (hr && adminPage === null);
+  const tabs = [MAIN[0]!, MAIN[1]!, hrTab ? HR : SETTINGS];
+  const waiting = waitingBadge(props.pending);
+  const isCurrent = (id: AppSection) => (current === id && !(id === 'attendance' && inAdmin)) || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
 
   const who = (
     <span className="hm-who">
@@ -162,7 +170,7 @@ export function AppShell(props: AppShellProps) {
             </a>
             <span className="hm-spacer" />
             {/* The platform administrator chooses the organisation inside HR and administration (OrgBar), not twice. */}
-            {platform && (inAdmin || orgPage) ? null : <OrgSwitcherSlot lang={lang} />}
+            {platform && (inAdmin || (orgPage && !own)) ? null : <OrgSwitcherSlot lang={lang} />}
             <LanguageMenu lang={lang} onLang={props.onLang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
             {/* The assistant sits in the bar: floating over the page it covered the last column's buttons (phones: in "More"). */}
@@ -224,10 +232,10 @@ export function AppShell(props: AppShellProps) {
             </nav>
           </aside>
           <div className="sh-content">
-            {inAdmin ? <AdminPicker lang={lang} platform={platform} here={here} /> : null}
-            {orgPage ? <OrgBar lang={lang} /> : null}
+            {inAdmin ? <AdminPicker lang={lang} platform={platform} here={here} pending={props.pending} /> : null}
+            {orgPage && !(platform && own) ? <OrgBar lang={lang} /> : null}
             {current === 'home' && data ? <Suspense fallback={null}><MyInvitations lang={lang} /></Suspense> : null}
-            {orgPage ? <OrgGate lang={lang}>{props.children}</OrgGate> : props.children}
+            {orgPage ? <OrgGate lang={lang} own={own}>{props.children}</OrgGate> : props.children}
           </div>
         </div>
 
@@ -248,6 +256,7 @@ export function AppShell(props: AppShellProps) {
               >
                 <it.icon />
                 {t(lang, id === 'attendance' ? 'hTabAttendance' : it.label)}
+                {id === 'attendance' && !adminPage ? waiting : null}
               </ButtonLink>
             );
             // "New meeting" sits in the middle of the bar: short word on screen, the full name for screen readers.
@@ -258,8 +267,9 @@ export function AppShell(props: AppShellProps) {
               link,
             ] : link;
           })}
-          <Button variant="ghost" className="hm-tabbar__item" icon={<IconMore />} data-testid="tab-more" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>
+          <Button variant="ghost" className="hm-tabbar__item" icon={<IconMore />} data-testid="tab-more" aria-haspopup="dialog" aria-expanded={more} aria-current={inAdmin ? 'page' : undefined} onClick={() => setMore(true)}>
             {t(lang, 'shMore')}
+            {adminPage ? waiting : null}
           </Button>
         </nav>
         <ContactDialog lang={lang} />
@@ -268,13 +278,13 @@ export function AppShell(props: AppShellProps) {
           <ul className="sh-more" data-testid="more-sheet">
             {adminPage ? (
               <li>
-                <NavLink href={adminPage} label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={current === 'admin' || current === 'platform'} testId="more-admin" onClick={() => setMore(false)} />
+                <NavLink href={adminPage} label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={inAdmin} badge={waiting} testId="more-admin" onClick={() => setMore(false)} />
               </li>
             ) : null}
             <li>
               <NavLink href={pathFor('recordings')} label={t(lang, 'shLibrary')} icon={IconBook} current={current === 'recordings' || current === 'whiteboards'} testId="more-library" onClick={() => setMore(false)} />
             </li>
-            {hr ? (
+            {hrTab ? (
               <li>
                 <NavLink href={pathFor('settings')} label={t(lang, 'shSettings')} icon={IconSettings} current={current === 'settings'} testId="more-settings" onClick={() => setMore(false)} />
               </li>

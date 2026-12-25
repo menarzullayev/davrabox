@@ -119,6 +119,9 @@
   .sh[data-console] .sh-panel .sh-list { gap: 0.125rem; }
   .sh[data-console] .sh-panel .sh-link { min-height: 2.25rem; }
   @media (pointer: coarse) { .sh[data-console] .sh-panel .sh-link { min-height: var(--target-coarse); } }
+  /* A long name takes a second line instead of losing its end. */
+  .sh[data-console] .sh-panel .sh-link { padding-block: var(--space-1); }
+  .sh[data-console] .sh-panel .sh-link__label { white-space: normal; overflow-wrap: break-word; line-height: 1.25; }
   .sh-link > .dx-badge { flex: none; margin-inline-start: auto; }
   .sh-moreitems > summary { cursor: pointer; list-style: none; }
   .sh-moreitems > summary::-webkit-details-marker { display: none; }
@@ -188,6 +191,9 @@
     .hm-tabbar .hm-tabbar__item .dx-btn__label { flex-direction: column; gap: calc(var(--space-1) / 2); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .hm-tabbar .hm-tabbar__item[aria-current='page'] { color: var(--accent); }
     .hm-tabbar .hm-tabbar__new { color: var(--accent); }
+    /* How many requests wait, beside the icon. */
+    .hm-tabbar .hm-tabbar__item { position: relative; }
+    .hm-tabbar .dx-badge { position: absolute; inset: var(--space-1) auto auto calc(50% + var(--space-2)); padding: 0 var(--space-1); }
     .sh .dx-toasts { bottom: calc(env(safe-area-inset-bottom, 0rem) + 5.5rem); }
   }
   /* "More" on a phone: who is signed in, then the sections with an arrow; it opens at the thumb, above the tab bar. */

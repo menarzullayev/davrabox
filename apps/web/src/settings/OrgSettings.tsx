@@ -106,7 +106,7 @@ export function OrgSettings({ lang, api, only, embedded = false, onDirty }: { la
                   <Select label={labelOf(lang, i.key)} hint={hintOf(lang, i.key)} value={String(c.value)} onChange={(e) => set(i, { value: e.target.value })} data-testid="os-country-rule">
                     {(i.options ?? []).map((o) => (
                       <option key={o} value={o}>
-                        {optionLabel(lang, o)}
+                        {optionLabel(lang, o, i.key)}
                       </option>
                     ))}
                   </Select>

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
-import { kioskToken, type KioskClient, type KioskInfo, type KioskResult } from './api';
+import { createKioskClient, kioskToken, type KioskClient, type KioskInfo, type KioskResult } from './api';
 import KioskPage, { type KioskDeps } from './KioskPage';
 
 afterEach(cleanup);
@@ -12,7 +12,7 @@ const info: KioskInfo = { id: 'k1', name: 'Lobby', zone: { id: 'z1', name: 'HQ' 
 const ok: KioskResult = { status: 'ok', id: 'c1', at: '2026-12-21T04:05:00Z', scheduleStatus: 'late', employee: { name: 'Aziza Karimova' } };
 const confirm: KioskResult = { status: 'confirm', confirmationId: 'cf1', expiresAt: '2099-01-01T00:00:00Z', candidates: [{ id: 'e1', name: 'Anvar Aliyev' }, { id: 'e2', name: 'Bahrom Bekov' }] };
 
-function setup(o: { token?: string | null; me?: () => Promise<{ kiosk: KioskInfo }>; checkin?: () => Promise<KioskResult>; confirm?: () => Promise<KioskResult>; pair?: (c: string) => Promise<{ token: string; kiosk: KioskInfo }>; resultMs?: number; confirmMs?: number; bootRetryMs?: number[] } = {}) {
+function setup(o: { token?: string | null; problemMs?: number; me?: () => Promise<{ kiosk: KioskInfo }>; checkin?: () => Promise<KioskResult>; confirm?: () => Promise<KioskResult>; pair?: (c: string) => Promise<{ token: string; kiosk: KioskInfo }>; resultMs?: number; confirmMs?: number; bootRetryMs?: number[] } = {}) {
   if (o.token !== null) kioskToken.set(o.token ?? 'kt-test');
   const client = {
     pair: vi.fn(o.pair ?? (async () => ({ token: 'kt-new', kiosk: info }))),
@@ -22,7 +22,7 @@ function setup(o: { token?: string | null; me?: () => Promise<{ kiosk: KioskInfo
     confirm: vi.fn(o.confirm ?? (async () => ({ ...ok, employee: { name: 'Bahrom Bekov' } }))),
   };
   const cam = { assess: vi.fn(async () => null), grab: vi.fn(async () => 'QUJD'), stop: vi.fn() };
-  const deps: KioskDeps = { openCamera: vi.fn(async () => cam), sleep: async () => undefined, resultMs: o.resultMs ?? 30, confirmMs: o.confirmMs, bootRetryMs: o.bootRetryMs };
+  const deps: KioskDeps = { openCamera: vi.fn(async () => cam), sleep: async () => undefined, resultMs: o.resultMs ?? 30, confirmMs: o.confirmMs, problemMs: o.problemMs, bootRetryMs: o.bootRetryMs };
   render(<KioskPage client={client as unknown as KioskClient} deps={deps} />);
   return { client, deps, cam };
 }
@@ -195,5 +195,29 @@ describe('KioskPage: "who are you"', () => {
     fireEvent.click(await screen.findByTestId('kiosk-in'));
     fireEvent.click((await screen.findAllByTestId('kiosk-candidate'))[0]!);
     expect((await screen.findByRole('alert')).textContent).toMatch(/Time ran out|Vaqt tugadi/);
+  });
+});
+
+describe('KioskPage: nobody is left waiting', () => {
+  it('a request the network never answers ends as "no connection"', async () => {
+    vi.useFakeTimers();
+    try {
+      const never = vi.fn((_u: RequestInfo | URL, i?: RequestInit) => new Promise<Response>((_, rej) => i!.signal!.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))));
+      const got = createKioskClient(never).challenge('kt').catch((e: Error) => e.name);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(await got).toBe('AbortError');
+    } finally {
+      vi.useRealTimers();
+    }
+    setup({ checkin: async () => { throw new DOMException('aborted', 'AbortError'); } });
+    fireEvent.click(await screen.findByTestId('kiosk-in'));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/No connection|aloqa yo‘q/);
+  });
+  it('one person’s refusal leaves the start screen before the next one comes', async () => {
+    setup({ problemMs: 20, checkin: async () => { throw new ApiError(422, '', 'face_mismatch', { code: 'face_mismatch' }); } });
+    fireEvent.click(await screen.findByTestId('kiosk-in'));
+    await screen.findByRole('alert');
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByTestId('kiosk-in')).toBeTruthy();
   });
 });

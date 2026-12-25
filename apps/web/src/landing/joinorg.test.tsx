@@ -37,6 +37,13 @@ describe('opening the link', () => {
     expect((screen.getByTestId('jo-email') as HTMLInputElement).value).toBe('new@acme.example');
   });
 
+  it('says which documents the new account accepts, with links that keep the form open', async () => {
+    setup();
+    await ready();
+    const links = [...screen.getByTestId('jo-terms').querySelectorAll('a')];
+    expect(links.map((a) => [a.getAttribute('href'), a.target])).toEqual([['/terms', '_blank'], ['/privacy', '_blank']]);
+  });
+
   it.each([404, 400])('a %s answer shows the "link is not valid" page and no form', async (status) => {
     setup({ status: 201, body: {} }, { status, body: { code: 'invalid_invite' } });
     expect(await screen.findByTestId('join-invalid')).toBeTruthy();

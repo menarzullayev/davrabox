@@ -4,6 +4,7 @@ export const calUz = {
   calActionAria: 'Kalendarga qo‘shish: {title}',
   calTitle: 'Kalendarga qo‘shish',
   calLead: 'Uchrashuv kalendaringizda tadbir sifatida paydo bo‘ladi: havola va kod tadbir matniga yoziladi.',
+  calStale: 'Kalendardagi tadbir o‘zi yangilanmaydi: vaqt o‘zgarsa yoki uchrashuv bekor qilinsa, uni kalendarda o‘zingiz o‘zgartiring.',
   calProvider: 'Kalendar',
   calGoogle: 'Google Calendar',
   calOutlook: 'Outlook',

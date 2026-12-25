@@ -76,6 +76,12 @@ export class HrController {
     return wrap(this.svc.decide(req.user, id, b.decision, b.note));
   }
 
+  @Post('attendance/requests/:id/withdraw')
+  @HttpCode(200)
+  withdraw(@Req() req: Request, @Param('id') id: string) {
+    return wrap(this.svc.withdraw(req.user, id));
+  }
+
   @Get('attendance/today')
   today(@Req() req: Request, @Query() q: unknown) {
     return wrap(this.svc.today(req.user, parse(todayQuery, q)));

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { useBackLayer } from '../platform/back';
 import { ActionBar } from './ActionBar';
 import { Alert } from './Alert';
@@ -46,6 +46,18 @@ export function Dialog({ open, onClose, title, children, footer, closeLabel, dis
     }
   }, [open]);
 
+  // Many callers unmount an open dialog instead of turning `open` off. Closed before it leaves the page, the browser gives the
+  // focus back to the button that opened it; removed while open, the focus would be lost to the page's start.
+  const gone = useRef(false);
+  useLayoutEffect(() => {
+    gone.current = false;
+    const d = ref.current;
+    return () => {
+      gone.current = true;
+      if (d?.open && typeof d.close === 'function') d.close();
+    };
+  }, []);
+
   // Where the press started: a drag that begins inside (selecting text in a field) and ends on the backdrop is not a backdrop click.
   const downOnSelf = useRef(false);
   const onDown = (e: PointerEvent<HTMLDialogElement>) => {
@@ -69,7 +81,8 @@ export function Dialog({ open, onClose, title, children, footer, closeLabel, dis
         e.preventDefault();
         if (dismissible) onClose();
       }}
-      onClose={() => open && onClose()}
+      // Not for the close above: its event comes later, when the dialog is gone or (StrictMode) open again.
+      onClose={(e) => open && !gone.current && !e.currentTarget.open && onClose()}
       onPointerDown={onDown}
       onClick={onBackdrop}
     >

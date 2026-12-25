@@ -1,4 +1,4 @@
-import { Children, isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { IconCheck, IconChevronDown, IconError } from './icons';
 import { useBackLayer } from '../platform/back';
@@ -15,6 +15,8 @@ export interface SelectOption {
   /** Plain text of the label, used for type-ahead and the trigger's accessible name. */
   text: string;
   disabled: boolean;
+  /** Label of the `<optgroup>` the option stands in: a heading above the first of them. */
+  group?: string;
 }
 
 export interface SelectProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'onChange' | 'value' | 'defaultValue'> {
@@ -44,17 +46,17 @@ const textOf = (n: ReactNode): string => {
   return '';
 };
 
-/** Reads `<option>` children (also inside fragments or arrays) into a plain list. */
+/** Reads `<option>` children (also inside `<optgroup>`, fragments or arrays) into a plain list. */
 export function readOptions(children: ReactNode): SelectOption[] {
   const out: SelectOption[] = [];
-  const walk = (nodes: ReactNode) => {
+  const walk = (nodes: ReactNode, group?: string) => {
     Children.forEach(nodes, (c) => {
       if (!isValidElement(c)) return;
-      const el = c as ReactElement<{ value?: string | number; disabled?: boolean; children?: ReactNode }>;
+      const el = c as ReactElement<{ value?: string | number; disabled?: boolean; label?: string; children?: ReactNode }>;
       if (el.type === 'option') {
         const text = textOf(el.props.children);
-        out.push({ value: String(el.props.value ?? text), label: el.props.children, text, disabled: !!el.props.disabled });
-      } else if (el.props.children) walk(el.props.children);
+        out.push({ value: String(el.props.value ?? text), label: el.props.children, text, disabled: !!el.props.disabled, ...(group ? { group } : {}) });
+      } else if (el.props.children) walk(el.props.children, el.type === 'optgroup' ? el.props.label : group);
     });
   };
   walk(children);
@@ -194,6 +196,8 @@ export function Select({ label, hint, error, optionalText, className, id, requir
     }
   };
 
+  // The options on screen; a group's heading stands above the first of its options that is there.
+  const seen = options.map((o, i) => ({ o, i })).filter(({ o }) => !hidden(o));
   const items = (
     <>
     {searching && (
@@ -229,9 +233,10 @@ export function Select({ label, hint, error, optionalText, className, id, requir
       aria-activedescendant={open ? `${fid}-opt-${active}` : undefined}
       onKeyDown={onListKey}
     >
-      {options.map((o, i) => hidden(o) ? null : (
+      {seen.map(({ o, i }, n) => (
+        <Fragment key={o.value}>
+        {o.group && o.group !== seen[n - 1]?.o.group ? <li role="presentation" className="dx-listbox__group">{o.group}</li> : null}
         <li
-          key={o.value}
           id={`${fid}-opt-${i}`}
           role="option"
           className="dx-option"
@@ -246,6 +251,7 @@ export function Select({ label, hint, error, optionalText, className, id, requir
           <span className="dx-option__label">{o.label}</span>
           {i === selected ? <IconCheck size={18} /> : null}
         </li>
+        </Fragment>
       ))}
     </ul>
     </>

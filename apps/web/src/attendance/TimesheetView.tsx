@@ -120,7 +120,7 @@ export function TimesheetView({ client, lang }: { client: HrClient; lang: Lang }
       />
       {sheet?.closedAt ? <Alert tone="info"><span data-testid="ts-closed">{fill(t(lang, 'tsClosedNote'), { date: dateText(lang, new Date(sheet.closedAt)) })}</span></Alert> : null}
       {err && <Alert tone="danger">{t(lang, 'hrError')}</Alert>}
-      <Loading lang={lang} failed={g.failed} ready={sheet !== null} />
+      <Loading lang={lang} failed={g.failed} ready={sheet !== null} retry={g.load} />
       {sheet && sheet.rows.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'tsEmpty')} /></div>}
       {sheet && sheet.rows.length > 0 && (
         <>

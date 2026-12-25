@@ -99,6 +99,15 @@ public class ShellRulesTest {
         assertFalse(ShellRules.isWebClientPage(null));
     }
 
+    @Test
+    public void backLeavesTheSignInPagesOnlyTowardsTheWebClient() {
+        String login = "https://sammeet.uz/auth/realms/davrabox/protocol/openid-connect/auth";
+        assertTrue(ShellRules.leavesSignIn(login, null));
+        assertTrue(ShellRules.leavesSignIn(login, "https://sammeet.uz/app"));
+        assertFalse(ShellRules.leavesSignIn("https://sammeet.uz/auth/realms/davrabox/login-actions/reset-credentials", login));
+        assertFalse(ShellRules.leavesSignIn("https://sammeet.uz/", login));
+    }
+
     // --- Check-in position -----------------------------------------------------------------------------------------
 
     @Test

@@ -1,18 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Alert, Button, DateTimePicker, Dialog, Switch, TextField, toLocalValue } from '../ui';
+import { Alert, Button, DateTimePicker, Dialog, Switch, TextField } from '../ui';
 import { t, type Lang } from '../i18n';
 import type { MeetingEdit } from '../api';
 import type { TimelineMeeting } from './logic';
 import { tx } from './text';
+import { otherZone, toWall } from '../profile/display';
 import { nextSlot, randomPasscode, scheduledIso } from './NewMeetingDialog';
 
 const FORM_ID = 'hm-edit-form';
-
-/** The picker's local `YYYY-MM-DDTHH:mm` text of a date. */
-function pickerValue(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
 
 /** Only what the person changed goes to the server (an empty patch closes the dialog without a request). */
 export function editPatch(
@@ -40,10 +35,12 @@ export interface EditMeetingDialogProps {
   onClose: () => void;
   /** "Require a passcode" is on in the person's settings: the passcode cannot be removed. */
   passRequired?: boolean;
+  /** Calendars can be connected: a changed time says that an event made earlier does not follow. */
+  calendar?: boolean;
 }
 
 /** "Edit meeting" (like Zoom): title, start time, passcode and waiting room of a meeting the person hosts. */
-export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired = false }: EditMeetingDialogProps) {
+export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired = false, calendar = false }: EditMeetingDialogProps) {
   const [title, setTitle] = useState('');
   const [scheduled, setScheduled] = useState(false);
   const [when, setWhen] = useState('');
@@ -55,12 +52,13 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired
   const [passBad, setPassBad] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<null | 'generic' | 'passcode'>(null);
+  const zone = otherZone();
 
   useEffect(() => {
     if (!meeting) return;
     setTitle(meeting.title);
     setScheduled(meeting.start !== null);
-    setWhen(meeting.start ? pickerValue(meeting.start) : nextSlot(new Date()));
+    setWhen(meeting.start ? toWall(meeting.start) : nextSlot(new Date()));
     setWhenBad(false);
     setWaitingRoom(meeting.waiting_room);
     setPasscode(meeting.passcode ?? '');
@@ -74,7 +72,7 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired
     e.preventDefault();
     if (!meeting || busy) return;
     // An unchanged start time is kept even when it has passed (renaming a meeting that already started is fine).
-    const unchanged = meeting.start !== null && when === pickerValue(meeting.start);
+    const unchanged = meeting.start !== null && when === toWall(meeting.start);
     const whenIso = !scheduled ? null : unchanged ? meeting.start!.toISOString() : scheduledIso(when, new Date());
     // The form does its own checks (noValidate): the browser's bubbles were in the browser's language and hid the hints.
     const tBad = !title.trim();
@@ -140,9 +138,10 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired
           <DateTimePicker
             lang={lang}
             label={tx(lang, 'schedWhen')}
+            hint={zone ? tx(lang, 'hTimeZone', { zone }) : undefined}
             error={whenBad ? tx(lang, 'schedPast') : undefined}
             required
-            min={toLocalValue(new Date())}
+            min={toWall(new Date())}
             value={when}
             data-testid="edit-when"
             onChange={(e) => {
@@ -151,6 +150,7 @@ export function EditMeetingDialog({ lang, meeting, onSave, onClose, passRequired
             }}
           />
         ) : null}
+        {calendar && meeting?.start && (!scheduled || when !== toWall(meeting.start)) ? <p className="hm-card__lead" data-testid="edit-cal-note">{tx(lang, 'calStale')}</p> : null}
         {removePass ? (
           <Alert tone="warning" title={tx(lang, 'edPassRemoved')}>
             <Button variant="ghost" size="sm" data-testid="edit-passcode-keep" onClick={() => setRemovePass(false)}>

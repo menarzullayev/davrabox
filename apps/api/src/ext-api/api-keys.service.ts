@@ -103,11 +103,15 @@ export class ApiKeysService {
           await c.query("SELECT pg_advisory_xact_lock(hashtextextended('davrabox.api_keys:' || $1::text, 0))", [user.orgId]);
           const n = await c.query('SELECT count(*)::int AS n FROM api_keys WHERE revoked_at IS NULL');
           if ((n.rows[0].n as number) >= MAX_ACTIVE_KEYS_PER_ORG) throw new ExtError(409, `at most ${MAX_ACTIVE_KEYS_PER_ORG} active API keys per organization`);
+          // A key works while its owner is an administrator of this organisation. The platform administrator has no account in it
+          // that could be one, so the key belongs to the organisation's first administrator; the audit log names who made it.
+          const owner = user.platform ? (await c.query("SELECT id FROM users WHERE role = 'org_admin' AND NOT disabled ORDER BY created_at, id LIMIT 1")).rows[0]?.id : user.userId;
+          if (!owner) throw new ExtError(409, 'the organization has no administrator to own the key');
           const r = await c.query(
             `INSERT INTO api_keys (org_id, name, prefix, secret_hash, scopes, created_by)
              VALUES ($1, $2, $3, $4, $5, $6)
              RETURNING id, name, prefix, scopes, created_at, last_used_at, revoked_at`,
-            [user.orgId, input.name, key.prefix, key.hash, input.scopes, user.userId],
+            [user.orgId, input.name, key.prefix, key.hash, input.scopes, owner],
           );
           await audit(c, user, 'api_key.create', key.prefix);
           return { ...toItem(r.rows[0] as KeyRow), secret: key.token };

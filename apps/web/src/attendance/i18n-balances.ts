@@ -41,7 +41,7 @@ export const balUz = {
   balAdjustSave: 'Tuzatishni saqlash',
   balAdjustSaved: 'Tuzatish saqlandi.',
   balAdjustBad: 'Kunlar 0 dan farqli bo‘lsin va izoh yozilsin.',
-  balHiredOn: 'Ishga olingan sana',
+  balHiredOn: 'Ishga kirgan sana',
   balHiredOnSave: 'Sanani saqlash',
   balKindReturned: 'Muddati o‘tgan kun qaytarildi',
   balType: 'Ta’til turi',

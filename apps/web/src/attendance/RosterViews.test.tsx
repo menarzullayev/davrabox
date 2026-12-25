@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setPicker } from '../ui/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../http';
+import { t } from '../i18n';
 import type { HrClient, PlanDay, RosterGrid, Swap } from './hrApi';
 import { thisMonth } from './HrViews';
 import { MyRoster, RosterView, SwapApprovals, SwapsView, weekendDate } from './RosterViews';
@@ -398,5 +400,34 @@ describe('weekend columns', () => {
     expect(weekendDate('2026-12-27')).toBe(true); // Sunday
     expect(weekendDate('2026-12-28')).toBe(false); // Monday
     expect(weekendDate('2026-12-25')).toBe(false); // Friday
+  });
+});
+
+describe('messages that say what happened', () => {
+  it('a manager assigning a pattern to themselves is told the rule, not to check the date', async () => {
+    const hr = client({ createAssignment: vi.fn(async () => { throw new ApiError(403, '', 'own_roster', { code: 'own_roster' }); }) });
+    render(<RosterView client={hr} lang="en" isAdmin />);
+    const emp = await screen.findByTestId('roster-assign-emp');
+    await waitFor(() => expect((emp as HTMLButtonElement).disabled).toBeFalsy());
+    fireEvent.click(emp);
+    fireEvent.click(await screen.findByRole('option', { name: 'Dilnoza' }));
+    fireEvent.click(screen.getByTestId('roster-assign-pattern'));
+    fireEvent.click(await screen.findByRole('option', { name: '2/2' }));
+    setPicker(screen.getByTestId('roster-assign-start'), dates[4]!);
+    setPicker(screen.getByTestId('roster-assign-end'), dates[2]!);
+    expect(screen.getByText('The end date is before the start date.')).toBeTruthy();
+    setPicker(screen.getByTestId('roster-assign-end'), dates[6]!);
+    await act(async () => fireEvent.click(screen.getByTestId('roster-assign')));
+    expect(await screen.findByText(t('en', 'roOwnRoster'))).toBeTruthy();
+  });
+  it('answering a swap confirms it, and a failure is not called a failure to send', async () => {
+    const answerSwap = vi.fn<() => Promise<unknown>>(async () => ({ state: 'pending_manager' }));
+    render(<SwapsView client={client({ answerSwap, swaps: vi.fn(async () => ({ items: [swap({ incoming: true })] })) })} lang="en" />);
+    fireEvent.click(await screen.findByTestId('swap-accept'));
+    expect(await screen.findByText(t('en', 'roSaved'))).toBeTruthy();
+    answerSwap.mockImplementation(async () => { throw new Error('offline'); });
+    fireEvent.click(screen.getByTestId('swap-decline'));
+    expect(await screen.findByText(t('en', 'roSaveFailed'))).toBeTruthy();
+    expect(screen.queryByText(t('en', 'roSwapFailed'))).toBeNull();
   });
 });

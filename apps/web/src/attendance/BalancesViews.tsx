@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t, type Key, type Lang } from '../i18n';
-import { EmptyState, Alert, Badge, Button, Dialog, IconCalendar, Select } from '../ui';
+import { EmptyState, LoadingState, Alert, Badge, Button, Dialog, IconCalendar, Select } from '../ui';
 import { dateText } from '../ui/dates';
 import { Panel } from './Board';
+import { LoadError } from './LoadError';
 import type { BalanceType, HrClient, HrRequest, LedgerEntry, MyBalances, TeamBalances } from './hrApi';
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
@@ -11,31 +12,38 @@ export const KIND: Record<LedgerEntry['kind'], Key> = { accrual: 'balKindAccrual
 /** Days with at most two decimals, a trailing ",00" never shown. */
 export const days = (n: number, lang: Lang) => fill(t(lang, 'balDaysN'), { n: Number(n.toFixed(2)) });
 
-/** Loads once per key; a failure is reported as text by the caller (null data and failed = true). */
-function useLoaded<T>(fn: () => Promise<T>, key: unknown[]) {
+/**
+ * Loads once per key; a failure is reported as text by the caller (failed = true). `version` or retry() loads the same thing again:
+ * what is shown stays until the new answer.
+ */
+function useLoaded<T>(fn: () => Promise<T>, key: unknown[], version = 0) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const shown = useRef<unknown[]>(key);
   useEffect(() => {
     let live = true;
-    setData(null);
+    if (key.some((k, i) => k !== shown.current[i])) setData(null);
+    shown.current = key;
     setFailed(false);
     fn().then((d) => live && setData(d), () => live && setFailed(true));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, key);
-  return { data, failed };
+  }, [...key, version, tries]);
+  return { data, failed, retry: () => setTries((n) => n + 1) };
 }
 
 const FACTS: Array<[Key, 'carriedIn' | 'accrued' | 'used' | 'adjusted' | 'pending']> = [['balCarried', 'carriedIn'], ['balAccrued', 'accrued'], ['balUsed', 'used'], ['balAdjusted', 'adjusted'], ['balPending', 'pending']];
 
 /** The employee's own balances: available, used, accrued and pending days per tracked leave type. */
 export function MyBalancesPanel({ client, lang, version = 0 }: { client: HrClient; lang: Lang; version?: number }) {
-  const r = useLoaded<MyBalances>(() => client.balances(), [client, version]);
+  const r = useLoaded<MyBalances>(() => client.balances(), [client], version);
   return (
     <Panel title={`${t(lang, 'balTitle')}${r.data ? `, ${r.data.year}` : ''}`} icon={<IconCalendar size={20} />} testId="bal-mine">
-      {r.failed && <div className="board__body"><Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert></div>}
+      {r.failed && <div className="board__body"><LoadError lang={lang} text={t(lang, 'balLoadFailed')} retry={r.retry} /></div>}
+      {!r.data && !r.failed && <div className="board__body board__wait"><LoadingState label={t(lang, 'hrLoading')} /></div>}
       {r.data && r.data.types.length === 0 && <EmptyState compact as="h3" title={t(lang, 'balNone')} />}
       {r.data && r.data.types.length > 0 && (
         <div className="hr-scroll">
@@ -68,7 +76,7 @@ export function MyBalancesPanel({ client, lang, version = 0 }: { client: HrClien
 
 /** Before sending: how many days the request takes and whether it goes over the balance (never blocks sending). */
 export function RequestBalanceHint({ client, lang, absenceTypeId, from, to, version = 0 }: { client: HrClient; lang: Lang; absenceTypeId: string; from: string; to: string; version?: number }) {
-  const r = useLoaded(() => client.previewBalance(absenceTypeId, from, to), [client, absenceTypeId, from, to, version]);
+  const r = useLoaded(() => client.previewBalance(absenceTypeId, from, to), [client, absenceTypeId, from, to], version);
   if (!r.data || !r.data.tracked) return null;
   const p = r.data;
   return p.over > 0 ? (
@@ -112,9 +120,9 @@ function TypePicker({ types, lang, value, onChange }: { types: BalanceType[]; la
   );
 }
 
-/** Managers see the balances of their departments (administrators: everyone); a row opens the employee's ledger for one type. */
-export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lang }) {
-  const r = useLoaded<TeamBalances>(() => client.teamBalances(), [client]);
+/** Managers see the balances of their departments (administrators: everyone); a row opens the employee's ledger for one type. `version` grows when a decision changed them. */
+export function TeamBalancesView({ client, lang, version = 0 }: { client: HrClient; lang: Lang; version?: number }) {
+  const r = useLoaded<TeamBalances>(() => client.teamBalances(), [client], version);
   const [typeId, setTypeId] = useState('');
   const [open, setOpen] = useState<{ id: string; name: string } | null>(null);
   const types = r.data?.types ?? [];
@@ -127,7 +135,8 @@ export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lan
       tools={current ? <TypePicker types={types} lang={lang} value={current.typeId} onChange={setTypeId} /> : undefined}
       testId="bal-team"
     >
-      {r.failed && <Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert>}
+      {r.failed && <div className="board__body"><LoadError lang={lang} text={t(lang, 'balLoadFailed')} retry={r.retry} /></div>}
+      {!r.data && !r.failed && <div className="board__body board__wait"><LoadingState label={t(lang, 'hrLoading')} /></div>}
       {r.data && !current && <EmptyState compact as="h3" title={t(lang, 'balNone')} />}
       {r.data && current && r.data.items.length === 0 && <EmptyState compact as="h3" title={t(lang, 'balNoTeam')} />}
       {r.data && current && r.data.items.length > 0 && (
@@ -160,7 +169,7 @@ export function TeamBalancesView({ client, lang }: { client: HrClient; lang: Lan
         </div>
       )}
       <Dialog open={open !== null} onClose={() => setOpen(null)} title={open ? fill(t(lang, 'balHistoryOf'), { name: open.name }) : ''} closeLabel={t(lang, 'uiClose')}>
-        {ledger.failed && <Alert tone="danger">{t(lang, 'balLoadFailed')}</Alert>}
+        {ledger.failed && <LoadError lang={lang} text={t(lang, 'balLoadFailed')} retry={ledger.retry} />}
         {open && ledger.data && <LedgerList items={ledger.data.items} lang={lang} />}
       </Dialog>
     </Panel>

@@ -9,7 +9,7 @@ export const privacyUz = {
   privToc: 'Mundarija',
   admPrivacy: 'Maxfiylik',
   admPrivIntro:
-    'Shaxsiy ma’lumotlarni faylga yuklab olish yoki hisobni butunlay o‘chirish. Bu amallar “HR → Xodimlar” bo‘limida ham bor.',
+    'Shaxsiy ma’lumotlarni faylga yuklab olish yoki hisobni butunlay o‘chirish. Bu amallar “Admin panel → Xodimlar” bo‘limida ham bor.',
   admPrivExport: 'Ma’lumotlarni yuklab olish',
   admPrivErase: 'O‘chirish',
   admPrivErased: 'O‘chirilgan',

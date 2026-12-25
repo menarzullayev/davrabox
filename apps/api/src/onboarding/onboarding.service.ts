@@ -70,7 +70,8 @@ export class OnboardingService {
       { id: 'email', done: emailVerified, admin: false },
     ];
     return {
-      steps: all.filter((s) => admin || !s.admin).map(({ id, done }) => ({ id, done })),
+      // An account an administrator made with a login only has no address to confirm: the step could never be finished.
+      steps: all.filter((s) => (admin || !s.admin) && (s.id !== 'email' || user.email)).map(({ id, done }) => ({ id, done })),
       dismissed: row.dismissed === true,
       emailVerified,
       canSendVerification: await this.canSend(),

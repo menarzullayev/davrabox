@@ -201,6 +201,14 @@ export class AttendanceService {
     const keys = await withTenant(this.pool, a.orgId, async (c) => {
       // The check-in rows go with the employee (cascade), so their photos must go too: nothing else would ever find them.
       const ph = await c.query('SELECT object_key FROM attendance_photos WHERE employee_id = $1 UNION ALL SELECT crop_object_key FROM attendance_checkins WHERE employee_id = $1 AND crop_object_key IS NOT NULL', [id]);
+      // Closed months keep the row; it now names the account, or erasing the person later would not find it.
+      await c.query(
+        `UPDATE attendance_closed_months m
+            SET sheet = jsonb_set(m.sheet, '{rows}', (SELECT jsonb_agg(CASE WHEN r->>'employeeId' = $1::text THEN r || jsonb_build_object('userId', e.user_id) ELSE r END ORDER BY n) FROM jsonb_array_elements(m.sheet->'rows') WITH ORDINALITY x(r, n)))
+           FROM attendance_employees e
+          WHERE e.id = $1::uuid AND e.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' = $1::text)`,
+        [id],
+      );
       const r = await c.query('DELETE FROM attendance_employees WHERE id = $1', [id]);
       if (!r.rowCount) throw new AttendanceError(404, 'employee not found');
       await this.audit(c, a, 'attendance.employee.delete', `${id}:photos=${ph.rowCount}`);

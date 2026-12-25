@@ -128,6 +128,8 @@ export const featUz = {
   nLeftWaitingMany: '{n} kishi endi kutish xonasida emas',
   nNoLongerCohost: 'Siz endi yordamchi tashkilotchi emassiz',
   nCamOffByHost: 'Tashkilotchi kamerangizni o‘chirdi',
+  nMicLost: 'Mikrofon uzilib qoldi. Uni qayta ulang yoki boshqasini tanlang',
+  nCamLost: 'Kamera uzilib qoldi. Uni qayta ulang yoki boshqasini tanlang',
   micLockedLabel: 'Mikrofon yopiq — gapirish uchun qo‘l ko‘taring',
   shareLockedLabel: 'Ekran ulashish faqat tashkilotchi uchun',
   shTitle: 'Nimani ulashasiz?',

@@ -30,6 +30,18 @@ export function AppearanceFields(o: AppearanceOverrides) {
   const theme = o.theme ?? prefs.theme;
   const onLang = o.onLang ?? prefs.setLang;
   const onTheme = o.onTheme ?? prefs.setTheme;
+  // A choice the organization fixed is not offered (the Appearance page says that it is fixed).
+  const themeField = prefs.locked.includes('theme') ? null : (
+    <div className="hm-settings__group">
+      <span className="dx-field__label">{t(lang, 'uiTheme')}</span>
+      <Segmented
+        label={t(lang, 'uiTheme')}
+        value={theme}
+        onChange={onTheme}
+        options={THEMES.map(({ id, key, Icon }) => ({ id, label: (<><Icon size={18} />{t(lang, key)}</>) }))}
+      />
+    </div>
+  );
   if (o.compact) {
     return (
       <>
@@ -37,15 +49,7 @@ export function AppearanceFields(o: AppearanceOverrides) {
           <span className="dx-field__label">{t(lang, 'lang')}</span>
           <Segmented label={t(lang, 'lang')} value={lang} onChange={onLang} options={LANGS.map((l) => ({ id: l.id, label: l.name }))} />
         </div>
-        <div className="hm-settings__group">
-          <span className="dx-field__label">{t(lang, 'uiTheme')}</span>
-          <Segmented
-            label={t(lang, 'uiTheme')}
-            value={theme}
-            onChange={onTheme}
-            options={THEMES.map(({ id, key, Icon }) => ({ id, label: (<><Icon size={18} />{t(lang, key)}</>) }))}
-          />
-        </div>
+        {themeField}
       </>
     );
   }
@@ -66,24 +70,18 @@ export function AppearanceFields(o: AppearanceOverrides) {
           </option>
         ))}
       </Select>
-      <div className="hm-settings__group">
-        <span className="dx-field__label">{t(lang, 'uiTheme')}</span>
-        <Segmented
-          label={t(lang, 'uiTheme')}
-          value={theme}
-          onChange={onTheme}
-          options={THEMES.map(({ id, key, Icon }) => ({ id, label: (<><Icon size={18} />{t(lang, key)}</>) }))}
-        />
-      </div>
-      <div className="hm-settings__group">
-        <span className="dx-field__label">{t(lang, 'uiDensity')}</span>
-        <Segmented
-          label={t(lang, 'uiDensity')}
-          value={prefs.density}
-          onChange={prefs.setDensity}
-          options={DENSITIES.map((id) => ({ id, label: t(lang, densityLabelKey(id)) }))}
-        />
-      </div>
+      {themeField}
+      {prefs.locked.includes('density') ? null : (
+        <div className="hm-settings__group">
+          <span className="dx-field__label">{t(lang, 'uiDensity')}</span>
+          <Segmented
+            label={t(lang, 'uiDensity')}
+            value={prefs.density}
+            onChange={prefs.setDensity}
+            options={DENSITIES.map((id) => ({ id, label: t(lang, densityLabelKey(id)) }))}
+          />
+        </div>
+      )}
     </>
   );
 }

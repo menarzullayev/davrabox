@@ -388,6 +388,7 @@ describe('effect on status, timesheet and the check-in window', () => {
     expect((await row(blocked, MONTH))!.cells.slice(9, 12)).toEqual(['A', '', '']);
     await owner.query('UPDATE users SET disabled = false WHERE id = $1', [blocked.actor.userId]);
     expect(await endedOn(blocked)).toBeNull(); // back at work
+    expect((await row(blocked, MONTH))!.cells.slice(9, 12)).toEqual(['A', '', '']); // the break does not turn into absences
     await owner.query('UPDATE attendance_employees SET active = true WHERE id = $1', [left.empId]);
     expect(await endedOn(left)).toBeNull();
   });

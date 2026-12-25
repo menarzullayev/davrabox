@@ -58,6 +58,19 @@ describe('watchBackButton', () => {
     expect(s.App.exitApp).toHaveBeenCalledTimes(1);
   });
 
+  it('home is the last page: Back leaves the app although the sign-in page is still in the history', async () => {
+    const s = shell();
+    const win = { ...s.win, location: { pathname: '/' } };
+    watchBackButton(win);
+    await Promise.resolve();
+    s.press(true);
+    expect(s.App.exitApp).toHaveBeenCalledTimes(1);
+    expect(s.history.back).not.toHaveBeenCalled();
+    win.location.pathname = '/meetings';
+    s.press(true);
+    expect(s.history.back).toHaveBeenCalledTimes(1);
+  });
+
   it('stopping removes the native listener', async () => {
     const s = shell();
     const stop = watchBackButton(s.win);

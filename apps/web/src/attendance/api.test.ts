@@ -15,4 +15,9 @@ describe('check-in client', () => {
     await c.challenge();
     expect((f.mock.calls[2] as unknown as [string, RequestInit])[1].method).toBe('POST');
   });
+  it('no connection and no answer in time are told apart from a refusal of the server', async () => {
+    const failing = (e: unknown) => createCheckinClient(async () => 'tok', vi.fn(async () => Promise.reject(e)) as never);
+    await expect(failing(new TypeError('Failed to fetch')).me()).rejects.toMatchObject({ code: 'offline' });
+    await expect(failing(new DOMException('late', 'AbortError')).challenge()).rejects.toMatchObject({ code: 'offline' });
+  });
 });

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { call, mkUser, newKey, owner, slug, startApp, stopApp, type Actor } from './ext-harness.js';
+import { ApiKeysService } from '../src/ext-api/api-keys.service.js';
+import { call, extCfg, mkUser, newKey, owner, pool, slug, startApp, stopApp, type Actor } from './ext-harness.js';
 
 // D1: API keys, over real HTTP against real Postgres (row-level security).
 const slugs = { a: slug('a'), b: slug('b'), many: slug('many') };
@@ -127,6 +128,14 @@ describe('D1 api keys: authentication and scopes', () => {
     expect(await probe()).toBe(401);
     await owner.query('UPDATE organizations SET suspended_at = NULL WHERE slug = $1', [slugs.a]);
     expect(await probe()).toBe(200);
+  });
+
+  it('a key the platform administrator makes in an organisation they manage belongs to its administrator, and works', async () => {
+    const outside = await mkUser(slugs.b, 'platform-person', 'member', 'Platform');
+    const made = await new ApiKeysService(pool, extCfg).create({ ...outside, orgId: adminA.orgId, role: 'org_admin', platform: true } as never, { name: 'by platform', scopes: ['meetings:read'] });
+    expect((await call('GET', '/v1/ext-probe/read', made.secret)).body.orgId).toBe(adminA.orgId);
+    const by = await owner.query('SELECT u.role, u.org_id FROM api_keys k JOIN users u ON u.id = k.created_by WHERE k.id = $1', [made.id]);
+    expect(by.rows[0]).toEqual({ role: 'org_admin', org_id: adminA.orgId });
   });
 
   it('a missing scope is 403; an unscoped handler is denied by default', async () => {

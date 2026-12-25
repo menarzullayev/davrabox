@@ -80,7 +80,11 @@ const BANNED: Record<Lang, Array<[RegExp, string]>> = {
     [/kelishni belgila/i, 'Davomatdan o‘tish'],
     [/\bguruh/i, 'bo‘lim'],
     [/hamtashkilotchi|boshlovchi/i, 'tashkilotchi / yordamchi tashkilotchi'],
-    [/7 kunlik sinov|7 kun bepul/i, 'shaxsiy akkaunt bepul (no trial)'],
+    [/7 kunlik sinov|7 kun bepul/i, 'shaxsiy hisob bepul (no trial)'],
+    [/akkaunt/i, 'hisob'],
+    [/vebhuk/i, 'webhook'],
+    [/konsol|administrator paneli|boshqaruv paneli/i, 'Admin panel'],
+    [/\breja va cheklov|(standart|cheksiz) reja/i, 'tarif'],
   ],
   ru: [
     [/комнат\S* ожидания/i, 'зал ожидания'],
@@ -93,6 +97,7 @@ const BANNED: Record<Lang, Array<[RegExp, string]>> = {
     [/сесси[яиюей]/i, 'сеанс'],
     [/продолжить с (google|microsoft)/i, 'Продолжить через'],
     [/\bхост|ведущ(ий|его|ему|им)\b/i, 'организатор'],
+    [/консол|панел\S* (администратора|управления)/i, 'Админ-панель'],
     [/7-дневн|7 дней бесплатно/i, 'личный аккаунт бесплатный (no trial)'],
   ],
   en: [
@@ -105,6 +110,7 @@ const BANNED: Record<Lang, Array<[RegExp, string]>> = {
     [/\bgroups?\b/i, 'department'],
     [/leave the call|this call\b/i, 'meeting'],
     [/Plan & Limits/, 'Plan and limits'],
+    [/\badmin console\b/i, 'Admin panel'],
     [/7-day (free )?trial/i, 'personal account is free (no trial)'],
   ],
 };

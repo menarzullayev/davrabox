@@ -46,8 +46,6 @@
     .day-tile.dx-btn { flex: none; min-block-size: var(--target-coarse); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); white-space: nowrap; }
     .day-tile strong { font-size: var(--text-base); }
   }
-  .hr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-  .hr-head > h2 { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
   .hr-page > .adm-nav { margin-bottom: var(--space-4); }
   /* The stacks bring the gaps: headings add none of their own. */
   .hr-page :is(h3, h4):not(.dx-sr-only) { margin: 0; }
@@ -110,6 +108,10 @@
   @container board (max-width: 40rem) { .board__tools:has(> .dx-field) { flex: 1 1 100%; } .board__tools > .dx-field { flex: 1 1 8rem; min-inline-size: 0; inline-size: auto; } }
   .board__body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
   .board__body > * { margin: 0; }
+  /* As high as the compact empty state that usually follows, so the panels below do not move. */
+  .board__wait { align-items: center; min-block-size: calc(2 * var(--space-5) + var(--leading-base)); }
+  /* Panels under one that is still loading wait for its size: otherwise the page jumps under the reader as each answer comes. */
+  .board-turns > :has(.board__wait [role='status']) ~ * { display: none; }
   .board__body > [role='status']:empty { display: none; }
   .board > .board__note { margin: 0; padding: var(--space-3) var(--space-4); font-size: var(--text-sm); }
   /* A short form of a panel: the fields and their button on one line, everything on the fields' bottom line. */

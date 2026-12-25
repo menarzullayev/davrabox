@@ -49,6 +49,18 @@ describe('admin, simpler for a manager (2026-12-09)', () => {
     expect(screen.getByTestId('ov-org').textContent).not.toContain('namuna');
   });
 
+  it('coming back to the tab after more than a minute loads the numbers again', async () => {
+    const today = vi.fn(async () => TODAY);
+    renderOverview({ today });
+    await screen.findByTestId('ov-totals');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(today).toHaveBeenCalledTimes(1);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(today).toHaveBeenCalledTimes(2));
+    now.mockRestore();
+  });
+
   it('the admin panel is about today: departments first, a number or a department opens its people', async () => {
     renderOverview();
     fireEvent.click(await screen.findByRole('button', { name: 'Ombor' }));

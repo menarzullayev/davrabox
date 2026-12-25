@@ -65,6 +65,11 @@ export function describeAgent(ua: string | null): { device: string | null; brows
   return { device, browser };
 }
 
+/** The user agent without version numbers: the same browser on the same device keeps it through its monthly updates. */
+export function agentKey(ua: string | null | undefined): string {
+  return (ua ?? '').replace(/\d+(?:[._]\d+)*/g, '');
+}
+
 /**
  * Self-service security block (owner decision 3). Password, two-step verification and passkeys are changed through the
  * identity provider's own flows (the browser goes there); this service only lists what exists, ends sessions of the same
@@ -107,9 +112,9 @@ export class SecurityService {
         );
         if ((r.rows[0] as { inserted: boolean }).inserted !== true) return false;
         // "New device": a browser/device this person has not used in any other remembered session.
-        const same = await c.query('SELECT 1 FROM user_session_devices WHERE user_id = $1 AND sid <> $2 AND user_agent IS NOT DISTINCT FROM $3 LIMIT 1', [user.userId, user.sid, seen.userAgent?.slice(0, 300) ?? null]);
-        const any = await c.query('SELECT 1 FROM user_session_devices WHERE user_id = $1 AND sid <> $2 LIMIT 1', [user.userId, user.sid]);
-        return (any.rowCount ?? 0) > 0 && (same.rowCount ?? 0) === 0; // the very first sign-in is not "new"
+        const others = (await c.query('SELECT DISTINCT user_agent FROM user_session_devices WHERE user_id = $1 AND sid <> $2', [user.userId, user.sid])).rows as Array<{ user_agent: string | null }>;
+        const mine = agentKey(seen.userAgent?.slice(0, 300));
+        return others.length > 0 && !others.some((o) => agentKey(o.user_agent) === mine); // the very first sign-in is not "new"
       });
       if (isNew) {
         const a = describeAgent(seen.userAgent ?? null);

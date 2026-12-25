@@ -56,6 +56,7 @@ export const chkRu: Record<keyof typeof chkUz, string> = {
   chkErrStorage: 'Сервис хранения сейчас недоступен. Повторите чуть позже.',
   chkErrFrames: 'Снимки не приняты. Начните заново.',
   chkErrGeneric: 'Не удалось отметиться. Повторите.',
+  chkErrOffline: 'Нет интернета или он слишком медленный. Проверьте подключение и повторите.',
   chkErrWindow: 'Отметка открыта с {start} до {end}. Повторите в это время.',
   chkErrWindowNoTime: 'Сейчас отметиться нельзя. Повторите во время своей смены.',
   chkGateTitleIn: 'Отметьтесь на работе',

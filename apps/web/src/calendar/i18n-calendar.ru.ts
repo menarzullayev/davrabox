@@ -5,6 +5,7 @@ export const calRu: Record<CalKey, string> = {
   calActionAria: 'Добавить в календарь: {title}',
   calTitle: 'Добавить в календарь',
   calLead: 'Встреча появится в вашем календаре как событие: ссылка и код будут в описании.',
+  calStale: 'Событие в календаре само не обновляется: если время изменится или встречу отменят, поправьте его в календаре сами.',
   calProvider: 'Календарь',
   calGoogle: 'Google Calendar',
   calOutlook: 'Outlook',

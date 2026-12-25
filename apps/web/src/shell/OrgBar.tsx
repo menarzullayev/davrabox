@@ -60,8 +60,9 @@ function Gate({ lang, children }: { lang: Lang; children: ReactNode }) {
   const wait = <LoadingState label={t(lang, 'saLoading')} />;
   return own.isPending ? wait : <Suspense fallback={wait}><OrgChooser lang={lang} /></Suspense>;
 }
-export function OrgGate({ lang, children }: { lang: Lang; children: ReactNode }) {
+/** `own`: the person's own attendance (their check-in, their history), which never belongs to an opened organisation. */
+export function OrgGate({ lang, own, children }: { lang: Lang; own?: boolean; children: ReactNode }) {
   const platform = useContext(PlatformOwner);
   const data = useContext(QueryClientContext);
-  return platform && data ? <Gate lang={lang}>{children}</Gate> : children;
+  return platform && data && !own ? <Gate lang={lang}>{children}</Gate> : children;
 }

@@ -55,6 +55,7 @@ export const chkUz = {
   chkErrStorage: 'Saqlash xizmati hozir ishlamayapti. Birozdan so‘ng qayta urining.',
   chkErrFrames: 'Kadrlar noto‘g‘ri. Qaytadan boshlang.',
   chkErrGeneric: 'Belgilab bo‘lmadi. Qayta urinib ko‘ring.',
+  chkErrOffline: 'Internet aloqasi yo‘q yoki juda sekin. Internetni tekshirib, qayta urinib ko‘ring.',
   chkErrWindow: 'Belgilash {start} dan {end} gacha ochiq. Shu vaqtda qayta urining.',
   chkErrWindowNoTime: 'Hozir belgilash vaqti emas. Smenangiz vaqtida qayta urining.',
   chkGateTitleIn: 'Davomatdan o‘ting',

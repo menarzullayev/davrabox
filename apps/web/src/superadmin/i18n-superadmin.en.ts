@@ -43,7 +43,7 @@ export const saEn: Record<keyof typeof saUz, string> = {
   saErrGeneric: 'That did not work. Please try again.',
   saDetailAdmins: 'Administrators',
   saDetailOwner: 'owner',
-  saDetailDisabled: 'disabled',
+  saDetailDisabled: 'blocked',
   saRename: 'Save name',
   saSuspend: 'Suspend',
   saResume: 'Resume',

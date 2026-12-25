@@ -4,6 +4,8 @@ import { EmptyState, IconPlus, LoadingState, Button, TextField, IconTrash } from
 import { RowMenu } from '../attendance/RowMenu';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
+import { hrPath } from '../routes';
+import { navigate } from '../shell/nav';
 import type { Department } from './client';
 import { ConfirmDialog, ErrorBox, Modal, Status, TableWrap, tf, useAdmin } from './ui';
 
@@ -149,7 +151,7 @@ export function Departments() {
               variant="primary"
               onClick={() => {
                 setDeleting(null);
-                location.hash = 'users';
+                navigate(hrPath('people'));
               }}
             >
               {t(lang, 'admDeptOpenUsers')}

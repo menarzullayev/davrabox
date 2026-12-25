@@ -119,7 +119,10 @@ without a plan counts as a day at work with no hours. Codes: P present, L late, 
   request), `adjustment` (admin only, note required, audited `attendance.balance.adjust`; the audit entry holds ids and days, not the note), `expiry`
   (year rollover). Balance = sum of all rows. Past rows are never rewritten: a changed quota or hiring date applies to periods not
   accrued yet; history is corrected by an adjustment. Deleting an absence type deletes its ledger (the audit log keeps the delete).
-  No cancel or revert flow exists for decided requests, so there is no reversal entry; an admin corrects with an adjustment.
+  An approved absence can be taken back (`POST attendance/requests/:id/withdraw`, administrators; an absence held by an HR order goes with
+  the order): the days return as an adjustment, and in a year that already expired what is above the carry-over cap expires again at once.
+  The employee withdraws a request nobody has answered. Both end in the state `withdrawn`. A closed month refuses such changes (`month_closed`).
+  Nothing is earned after the last working day, nor in a month that lies entirely inside a break (`attendance_employees.breaks`).
 - **Accrual mechanism:** computed on read and written idempotently. Every balance read (own, preview, team, ledger, the pending list,
   adjustment) first inserts the accruals and expiries owed up to today; each has a unique period key (`2026-03`, `2026`), so repeated or
   racing reads add nothing twice. No daily job.

@@ -6,8 +6,10 @@ import type { Plugin } from 'vite';
 import { PRIVACY_TEXT } from './src/privacy/legal-privacy';
 import { TERMS_TEXT } from './src/privacy/legal-terms';
 import type { LegalDoc } from './src/privacy/legal-types';
+import { landingUz } from './src/landing/i18n-landing';
 import { landingEn } from './src/landing/i18n-landing.en';
 import { landingRu } from './src/landing/i18n-landing.ru';
+import { OG_LOCALE, SOCIAL_PREVIEW } from './src/landing/seo';
 
 // The public pages are drawn by JavaScript, so a reader without it (and a crawler that does not run it) saw only a spinner. The
 // build writes help.html, privacy.html and terms.html: the same page with its own title and description and the text in <noscript>.
@@ -46,25 +48,46 @@ export const helpHtml = (h: HelpFile, l: Lang = 'uz') =>
     .map((c) => `<h2>${esc(c[l])}</h2>${h.faq.filter((f) => f.cat === c.id).map((f) => `<h3>${esc(f[l].q)}</h3>${p(f[l].a)}`).join('')}`)
     .join('')}`;
 
+const LANDING = { uz: landingUz, ru: landingRu, en: landingEn };
+
 /** The page with `body` for readers without JavaScript; `title` and `description` replace the general ones when given. Pure. */
 export function withText(html: string, l: Lang, body: string, title?: string, description?: string): string {
   let out = html.replace(/<html lang="[a-z]+"/, `<html lang="${l}"`);
-  if (title) out = out.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`);
-  if (description) out = out.replace(/(<meta name="description" content=")[^"]*/, (_m, a: string) => a + esc(description));
+  const meta = (name: string, value: string) => {
+    out = out.replace(new RegExp(`(<meta (?:name|property)="${name}" content=")[^"]*`), (_m, a: string) => a + esc(value));
+  };
+  // The link preview of a messenger is made from these tags without running a script, so they follow the page and its language too.
+  if (title) {
+    out = out.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`);
+    meta('og:title', title);
+  }
+  if (description) {
+    meta('description', description);
+    meta('og:description', description);
+  }
+  meta('og:locale', OG_LOCALE[l]);
+  meta('og:image:alt', LANDING[l].lnPageTitle);
+  out = out.replaceAll(`${SOCIAL_PREVIEW.uz}"`, `${SOCIAL_PREVIEW[l]}"`);
   return out.replace('</body>', () => `<noscript>${STYLE}<div class="nojs">${nav(l)}<main>${body}</main></div></noscript></body>`);
 }
 
+/** At most 200 characters, ending after a whole sentence, or after a whole word when the first sentence is longer. */
+export function shorten(s: string, max = 200): string {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const end = cut.lastIndexOf('. ');
+  return end > 0 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`;
+}
+
 export function staticPages(html: string, help: HelpFile): Record<string, string> {
-  const about = /<meta name="description" content="([^"]*)"/.exec(html)?.[1] ?? '';
-  const first = (d: LegalDoc) => (d.sections[0]?.paragraphs?.[0] ?? d.title).slice(0, 200);
+  const first = (d: LegalDoc) => shorten(d.sections[0]?.paragraphs?.[0] ?? d.title);
   const out: Record<string, string> = {};
   for (const l of ['uz', 'ru', 'en'] as const) {
     const w = WORDS[l];
     const ext = l === 'uz' ? '.html' : `.${l}.html`;
-    const home = l === 'ru' ? landingRu : l === 'en' ? landingEn : null;
+    const home = LANDING[l];
     const legal = (d: LegalDoc) => withText(html, l, legalHtml(d), `${d.title} - SamMeet`, first(d));
-    // `about` is already escaped: it is copied from the page's own attribute.
-    out[`index${ext}`] = withText(html, l, `<h1>SamMeet</h1><p>${home ? esc(home.lnPageDesc) : about}</p>${p(w.needsJs)}`, home?.lnPageTitle, home?.lnPageDesc);
+    out[`index${ext}`] = withText(html, l, `<h1>SamMeet</h1><p>${esc(home.lnPageDesc)}</p>${p(w.needsJs)}`, home.lnPageTitle, home.lnPageDesc);
     out[`help${ext}`] = withText(html, l, helpHtml(help, l), `${w.help} - SamMeet`, w.helpAbout);
     out[`privacy${ext}`] = legal(PRIVACY_TEXT[l]);
     out[`terms${ext}`] = legal(TERMS_TEXT[l]);

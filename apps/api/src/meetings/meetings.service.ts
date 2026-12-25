@@ -14,7 +14,7 @@ import { loadPolicies } from '../admin/policies.js';
 import { TrialLimits } from '../signup/trial.guard.js';
 import { GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, mayRecordLocally, parseLivePerms, publishSources, roomPolicy, type LivePerms, type MeetingPolicyHooks, type RoomPolicy } from './meeting-policy.js';
-import { mergeRoomMetadata, type MetadataPatch, parseLocalRecorders, readRoomMetadata, ROOM_WAITS } from './room-metadata.js';
+import { mergeRoomMetadata, type MetadataPatch, parseLocalRecorders, readRoomMetadata, roomClock, ROOM_WAITS } from './room-metadata.js';
 import { trackLivekit } from '../monitoring/signals.js';
 import type { Effective } from '../settings/catalog.js';
 import { openPasscode, passcodeKeyFrom, sealPasscode, type PasscodeKey } from './passcode-crypto.js';
@@ -345,6 +345,12 @@ export class MeetingsService {
             WHERE j.meeting_id = $1 AND j.user_id = $2 AND m.id = j.meeting_id AND m.personal_owner IS NOT NULL
               AND j.status <> 'pending' AND j.decided_at < now() - interval '10 minutes'
               AND NOT EXISTS (SELECT 1 FROM meeting_sessions s WHERE s.meeting_id = j.meeting_id AND s.ended_at IS NULL AND s.started_at <= j.decided_at)`,
+          [meeting.id, user.userId],
+        );
+        // "Decline" sits beside "Admit": a slip must not shut a member out for good, so after a minute they may ask again
+        // (guests always could). A removal is a ban and was refused above.
+        await c.query(
+          "DELETE FROM join_requests WHERE meeting_id = $1 AND user_id = $2 AND status = 'denied' AND decided_at < now() - interval '1 minute'",
           [meeting.id, user.userId],
         );
         const r = await c.query(
@@ -1215,9 +1221,7 @@ export class MeetingsService {
     if (limits.trial) await this.assertRoomNotFull(meeting.id, user.userId, limits.maxParticipants);
     const room = await trackLivekit('create_room', this.rooms.createRoom({ name: meeting.id, ...ROOM_WAITS, maxParticipants: limits.maxParticipants }));
     // The room's own creation time is what the trial watchdog counts from, so the screen shows the same clock (decision 56).
-    const created = Number((room as { creationTime?: bigint | number } | undefined)?.creationTime ?? 0) * 1000;
-    const startedAt = created > 0 ? new Date(created).toISOString() : undefined;
-    const endsAt = startedAt && limits.maxMinutes ? new Date(created + limits.maxMinutes * 60_000).toISOString() : undefined;
+    const clock = roomClock(room, limits.maxMinutes);
     // The meeting role as a participant attribute, set only by this server (no one may update their own attributes), so
     // clients can trust it for host-only data-channel messages (polls, whiteboard permissions, Q&A moderation).
     const role = this.meetingRole(user, meeting);
@@ -1250,6 +1254,6 @@ export class MeetingsService {
     });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
     // The host side also gets the meeting's guest setting, so the call screen can show and change it.
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(meeting.e2ee_auto ? { e2eeAuto: true as const } : {}), ...(startedAt ? { startedAt } : {}), ...(endsAt ? { endsAt } : {}), ...(manages ? { guestMode: meeting.guest_mode, locked: meeting.locked } : {}) };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: manages, e2ee: meeting.e2ee, ...(meeting.e2ee_auto ? { e2eeAuto: true as const } : {}), ...clock, ...(manages ? { guestMode: meeting.guest_mode, locked: meeting.locked } : {}) };
   }
 }

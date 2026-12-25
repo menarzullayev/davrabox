@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { t, type Lang } from '../i18n';
 import { activeOrg } from '../platform/org';
 import { OrgSwitcherSlot } from '../shell/OrgSwitcher';
+import { useBackLayer } from '../platform/back';
 import { isCapacitorShell } from '../platform/capacitor';
 import { ActionBar, Alert, Button, IconCamera, IconPin } from '../ui';
 import type { CheckinClient, CheckinMe } from './api';
@@ -67,15 +68,21 @@ export function CheckinFirst({ client, lang, deps = realDeps, perms, layout: for
   const auto = useGateLayout();
   // A device that cannot check in is only told so: a card on home, never a screen that blocks the meetings.
   const layout = deps.device() === 'ready' ? (forced ?? auto) : 'card';
-  const { me, reload } = useCheckinMe(client);
+  const { me, day, reload } = useCheckinMe(client);
   const [closed, setClosed] = useState(false);
   // Once open the screen stays until Continue or Later: after the arrival the server asks for nothing more (prompt null), but
   // the confirmation must stay.
   const [held, setHeld] = useState(false);
   const live = Boolean(me?.isEmployee && me.prompt === 'in' && !skipped(me.today.date));
-  if (live && !held) setHeld(true);
+  const [shown, setShown] = useState(day);
+  if (shown !== day) {
+    // The app was left open overnight: the new date asks for itself.
+    setShown(day);
+    setClosed(false);
+    setHeld(live);
+  } else if (live && !held) setHeld(true);
   if (closed || !me || !me.isEmployee || !(held || live)) return null;
-  const gate = <CheckinGate me={me} client={client} lang={lang} layout={layout} deps={deps} perms={perms ?? realPerms} onReload={reload} onClose={() => setClosed(true)} />;
+  const gate = <CheckinGate key={day} me={me} client={client} lang={lang} layout={layout} deps={deps} perms={perms ?? realPerms} onReload={reload} onClose={() => setClosed(true)} />;
   return layout === 'screen' && typeof document !== 'undefined' ? createPortal(gate, document.body) : gate;
 }
 
@@ -124,6 +131,12 @@ function CheckinGate({ me, client, lang, layout, deps, perms, onReload, onClose 
     rememberSkip(me.today.date);
     onClose();
   };
+  // Android's Back answers this screen, not the app under it: stop the attempt, else the same as Continue or Later.
+  useBackLayer(screen, () => {
+    if (flow.busy) flow.cancel();
+    else if (flow.done || flow.already) onClose();
+    else if (!asking && me.canSkip !== false) later();
+  });
   const shift = hoursText(me, lang);
   const done = flow.done;
   const came = done?.at ?? flow.already;

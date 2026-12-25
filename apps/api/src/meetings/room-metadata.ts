@@ -6,6 +6,13 @@ import type { RoomServiceClient } from 'livekit-server-sdk';
  */
 export const ROOM_WAITS = { emptyTimeout: 300, departureTimeout: 300 } as const;
 
+/** When the room opened and, where the plan has a limit, when it is closed: the call screen's clock, the same for members and guests. */
+export function roomClock(room: unknown, maxMinutes: number | null | undefined): { startedAt?: string; endsAt?: string } {
+  const created = Number((room as { creationTime?: bigint | number } | undefined)?.creationTime ?? 0) * 1000;
+  if (!(created > 0)) return {};
+  return { startedAt: new Date(created).toISOString(), ...(maxMinutes ? { endsAt: new Date(created + maxMinutes * 60_000).toISOString() } : {}) };
+}
+
 /**
  * Read-modify-write of a LiveKit room's metadata JSON: other keys (the recording flag, the spotlight) are kept; a null
  * value removes the key. Used by the member and the guest join paths, so the host's rules (the "policy" key) are in the

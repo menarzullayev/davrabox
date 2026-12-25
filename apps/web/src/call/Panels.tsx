@@ -72,9 +72,10 @@ export function ChatPanel(p: ChatPanelProps) {
     fileInput.current.accept = accept;
     fileInput.current.click();
   };
-  // Opening the chat puts the cursor in the message box; new lines keep the list scrolled to the end.
+  // Opening the chat puts the cursor in the message box (on a touch screen that would bring up the keyboard over the messages
+  // and the recipient, so there the list takes the focus); new lines keep the list scrolled to the end.
   useEffect(() => {
-    input.current?.focus({ preventScroll: true });
+    (window.matchMedia?.('(pointer: coarse)').matches ? list : input).current?.focus({ preventScroll: true });
   }, []);
   // Follows the newest line (the list is capped at 200, so its length stops changing) unless the person scrolled up to
   // read: then new lines do not pull them away. Your own message always brings the list to the end.
@@ -129,7 +130,7 @@ export function ChatPanel(p: ChatPanelProps) {
         }}
         className="chat-form dv-form"
       >
-        <div className="dv-form__to">
+        <div className="dv-form__to" data-private={p.target ? '' : undefined}>
           <Select label={t(lang, 'clChatTo')} value={p.target} onChange={(e) => p.onTarget(e.target.value)} data-testid="chat-target">
             <option value="">{t(lang, 'toEveryone')}</option>
             {p.others.map((o) => (

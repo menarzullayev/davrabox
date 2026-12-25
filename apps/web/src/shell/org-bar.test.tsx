@@ -8,7 +8,7 @@ import { PlatformOwner } from './platform-owner';
 
 const own = { orgId: 'o1', slug: 'home', name: 'Home LLC', role: 'org_admin', disabled: false, active: true };
 
-function show(owner: boolean, mine: object = own) {
+function show(owner: boolean, mine: object = own, ownPage = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   qc.setQueryData(['orgs'], [mine]);
   qc.setQueryData(['platform', 'orgs'], [{ id: 'a', slug: 'acme', name: 'Acme LLC', suspended: false }, { id: 'b', slug: 'closed', name: 'Closed LLC', suspended: true }]);
@@ -17,7 +17,7 @@ function show(owner: boolean, mine: object = own) {
       <QueryClientProvider client={qc}>
         <OrgName />
         <OrgBar lang="en" />
-        <OrgGate lang="en"><p data-testid="page" /></OrgGate>
+        <OrgGate lang="en" own={ownPage}><p data-testid="page" /></OrgGate>
       </QueryClientProvider>
     </PlatformOwner.Provider>,
   );
@@ -56,6 +56,13 @@ describe('whose HR and administration is shown', () => {
     expect(managedOrg()).toEqual({ slug: 'acme', name: 'Acme LLC' });
     expect(screen.queryByRole('button', { name: 'Closed LLC' })).toBeNull();
     expect(screen.queryByTestId('org-bar')).toBeNull();
+  });
+
+  it("a platform administrator who works somewhere as an employee gets their own pages, not the choice", () => {
+    history.replaceState({}, '', '/hr/checkin');
+    show(true, { ...own, role: 'member' }, true);
+    expect(screen.getByTestId('page')).toBeTruthy();
+    expect(screen.queryByTestId('org-chooser')).toBeNull();
   });
 
   it('the opened organisation is named, and in force on the HR and administration screens only', () => {

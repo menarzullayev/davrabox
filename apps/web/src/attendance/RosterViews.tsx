@@ -6,6 +6,7 @@ import { ApiError } from '../http';
 import type { HrClient, ImportResult, PlanDay, RosterEmployee, ShiftAssignment, ShiftPattern, Swap, SwapShift, SwapState } from './hrApi';
 import { day, fill, Loading, thisMonth, time, useLoad } from './HrViews';
 import { Panel } from './Board';
+import { rt } from './i18n-requests';
 import { HOLIDAY } from './ShiftSetup';
 import { useShowToday, zoneToday } from './useShowToday';
 import './roster.css';
@@ -170,7 +171,7 @@ export function RosterView({ client, lang, isAdmin }: { client: HrClient; lang: 
         confirmTestId="roster-unpublish-yes"
       />
       {pubFailed && <Alert tone="danger">{t(lang, 'roPublishFailed')}</Alert>}
-      <Loading lang={lang} failed={grid.failed} ready={g !== null} />
+      <Loading lang={lang} failed={grid.failed} ready={g !== null} retry={grid.load} />
       {g && emps.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'roEmpty')} /></div>}
       {emps.length > 0 && <RosterGrid lang={lang} dates={dates} emps={emps} onOpen={open} />}
       <Dialog
@@ -300,8 +301,9 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
   const now = useLoad(() => (emp ? client.assignments(emp) : Promise.resolve({ items: [] as ShiftAssignment[] })), [client, emp]);
   const [edit, setEdit] = useState<ShiftAssignment | null>(null);
   const [gone, setGone] = useState<ShiftAssignment | null>(null);
-  const [res, setRes] = useState<'ok' | 'failed' | null>(null);
+  const [res, setRes] = useState<'ok' | 'failed' | 'own' | null>(null);
   const [busy, setBusy] = useState(false);
+  const endFirst = Boolean(start && end && end < start);
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -330,8 +332,8 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
       }
       setRes('ok');
       onDone();
-    } catch {
-      setRes('failed');
+    } catch (err) {
+      setRes(refusal(err));
     } finally {
       setBusy(false);
       void now.load();
@@ -345,8 +347,8 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
       await fn();
       setRes('ok');
       onDone();
-    } catch {
-      setRes('failed');
+    } catch (err) {
+      setRes(refusal(err));
     } finally {
       setEdit(null);
       setGone(null);
@@ -372,10 +374,10 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
         ))}
       </Select>
       <DateTimePicker label={t(lang, 'roStartDate')} mode="date" lang={lang} required value={start} onChange={(e) => setStart(e.target.value)} data-testid="roster-assign-start" />
-      <DateTimePicker label={t(lang, 'roEndDate')} mode="date" lang={lang} value={end} onChange={(e) => setEnd(e.target.value)} data-testid="roster-assign-end" />
-      <Button type="submit" variant="secondary" loading={busy} disabled={busy || !emp || !pattern || !start || (end !== '' && end < start)} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
+      <DateTimePicker label={t(lang, 'roEndDate')} mode="date" lang={lang} error={endFirst ? rt(lang, 'endFirst') : undefined} value={end} onChange={(e) => setEnd(e.target.value)} data-testid="roster-assign-end" />
+      <Button type="submit" variant="secondary" loading={busy} disabled={busy || !emp || !pattern || !start || endFirst} data-testid="roster-assign">{t(lang, 'roAssign')}</Button>
     </form>
-      <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roAssigned" failKey="roAssignFailed" />
+      <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed' || res === 'own'} okKey="roAssigned" failKey={res === 'own' ? 'roOwnRoster' : 'roAssignFailed'} />
       {emp && now.data && now.data.items.length > 0 && (
         <ul className="ro-assigned" aria-label={t(lang, 'roAssignedNow')}>
           {now.data.items.map((a) => (
@@ -399,7 +401,7 @@ function AssignPattern({ client, lang, emps, patterns, onDone }: { client: HrCli
           </>
         }
       >
-        {edit && <DateTimePicker label={`${nameOf(edit)}: ${t(lang, 'roEndDate')}`} mode="date" lang={lang} value={edit.endDate ?? ''} onChange={(e) => setEdit({ ...edit, endDate: e.target.value || null })} data-testid="roster-assignment-date" />}
+        {edit && <DateTimePicker label={`${nameOf(edit)}: ${t(lang, 'roEndDate')}`} mode="date" lang={lang} error={edit.endDate !== null && edit.endDate < edit.startDate ? rt(lang, 'endFirst') : undefined} value={edit.endDate ?? ''} onChange={(e) => setEdit({ ...edit, endDate: e.target.value || null })} data-testid="roster-assignment-date" />}
       </Dialog>
       <ConfirmDialog
         open={gone !== null}
@@ -434,7 +436,7 @@ export function MyRoster({ client, lang }: { client: HrClient; lang: Lang }) {
       tools={<DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="my-roster-month" />}
       testId="my-roster"
     >
-      {(plan.data === null || plan.failed) && <div className="board__body"><Loading lang={lang} failed={plan.failed} ready={plan.data !== null} /></div>}
+      {(plan.data === null || plan.failed) && <div className="board__body"><Loading lang={lang} failed={plan.failed} ready={plan.data !== null} retry={plan.load} /></div>}
       {plan.data && plan.data.days.length === 0 && <EmptyState compact as="h3" title={t(lang, 'roNoPlan')} />}
       {plan.data && plan.data.days.length > 0 && (
         <div className="hr-scroll">
@@ -541,7 +543,7 @@ export function SwapsView({ client, lang }: { client: HrClient; lang: Lang }) {
   const [mine, setMine] = useState('');
   const [theirs, setTheirs] = useState('');
   const [reason, setReason] = useState('');
-  const [res, setRes] = useState<'ok' | 'failed' | null>(null);
+  const [res, setRes] = useState<'ok' | 'failed' | 'answered' | 'notAnswered' | null>(null); // the last two: accept, decline or cancel
   const { busy, run } = useOneAtATime();
   const send = async () => {
     setRes(null);
@@ -556,10 +558,12 @@ export function SwapsView({ client, lang }: { client: HrClient; lang: Lang }) {
   };
   const act = (fn: () => Promise<unknown>) =>
     run(async () => {
+      setRes(null);
       try {
         await fn();
+        setRes('answered');
       } catch {
-        setRes('failed');
+        setRes('notAnswered');
       }
       await list.load();
     });
@@ -582,8 +586,8 @@ export function SwapsView({ client, lang }: { client: HrClient; lang: Lang }) {
             <TextField label={t(lang, 'roSwapReason')} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
             <Button type="submit" variant="primary" disabled={busy || !partner || !mine || !theirs} data-testid="swap-send">{t(lang, 'roSwapSend')}</Button>
           </form>
-          <Msg lang={lang} ok={res === 'ok'} failed={res === 'failed'} okKey="roSwapSent" failKey="roSwapFailed" />
-          <Loading lang={lang} failed={list.failed} ready={list.data !== null} />
+          <Msg lang={lang} ok={res === 'ok' || res === 'answered'} failed={res === 'failed' || res === 'notAnswered'} okKey={res === 'ok' ? 'roSwapSent' : 'roSaved'} failKey={res === 'failed' ? 'roSwapFailed' : 'roSaveFailed'} />
+          <Loading lang={lang} failed={list.failed} ready={list.data !== null} retry={list.load} />
         </div>
       </Panel>
       {incoming.length > 0 && (
@@ -638,7 +642,7 @@ export function SwapApprovals({ client, lang }: { client: HrClient; lang: Lang }
   const items = list.data?.items.filter((s) => s.canDecide) ?? [];
   return (
     <Panel title={t(lang, 'roSwapApprovals')} icon={<IconRefresh size={20} />} count={items.length} testId="swap-approvals">
-      {(list.data === null || list.failed) && <div className="board__body"><Loading lang={lang} failed={list.failed} ready={list.data !== null} /></div>}
+      {(list.data === null || list.failed) && <div className="board__body board__wait"><Loading lang={lang} failed={list.failed} ready={list.data !== null} retry={list.load} /></div>}
       <div className={msg ? 'board__body' : undefined}><Msg lang={lang} ok={msg === 'ok'} failed={msg === 'failed' || msg === 'changed'} okKey="hrDecided" failKey={msg === 'changed' ? 'roSwapChanged' : 'hrDecideFailed'} /></div>
       {list.data && items.length === 0 && <EmptyState compact as="h3" title={t(lang, 'roNoSwapApprovals')} />}
       {items.length > 0 && (

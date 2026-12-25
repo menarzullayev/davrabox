@@ -48,6 +48,18 @@ export interface ProfilePageProps {
   onAvatarChange?: (url: string | null) => void;
 }
 
+/** One failed request must not leave a part of the page without a way on. */
+function LoadFailed({ lang, onRetry }: { lang: Lang; onRetry: () => void }) {
+  return (
+    <Alert tone="danger">
+      {tx(lang, 'pfLoadFailed')}{' '}
+      <Button variant="ghost" size="sm" data-testid="pf-retry" onClick={onRetry}>
+        {tx(lang, 'hRetry')}
+      </Button>
+    </Alert>
+  );
+}
+
 /**
  * /profile (owner decisions 1-3, 5, 6): picture, job title and department, phone, time zone and formats; self-service
  * security through the identity provider's own flows; the calendar connection with consent asked only on "Connect".
@@ -57,23 +69,32 @@ export function ProfilePage(props: ProfilePageProps) {
   const toast = useToast();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [failed, setFailed] = useState(false);
+  // Every card asks for its own data at once, but shows only when those above it have their size: otherwise the page jumps
+  // under the reader as each answer comes. A card that failed has its size too.
+  const [settled, setSettled] = useState({ profile: false, security: false, calendar: false });
+  const settle = useCallback((k: keyof typeof settled) => setSettled((s) => (s[k] ? s : { ...s, [k]: true })), []);
+  const after = (shown: boolean) => ({ style: { display: shown ? 'contents' : 'none' } });
+  const securityShown = settled.profile;
+  const calendarShown = securityShown && settled.security;
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setFailed(false);
     api.profile().then(
       (p) => {
         setProfile(p);
         setDisplay({ timeZone: p.timeZone, dateFormat: p.dateFormat, timeFormat: p.timeFormat });
       },
       () => setFailed(true),
-    );
-  }, [api]);
+    ).finally(() => settle('profile'));
+  }, [api, settle]);
+  useEffect(load, [load]);
 
   return (
     <main id="hm-main" className="home hm-main" tabIndex={-1} data-testid="profile-page">
       <SettingsHead lang={lang} tab="profile" />
       <div className="pg-stack">
         {failed ? (
-          <Alert tone="danger">{tx(lang, 'pfLoadFailed')}</Alert>
+          <LoadFailed lang={lang} onRetry={load} />
         ) : !profile ? (
           <div className="hm-skeletons" aria-busy="true">
             <Skeleton height="6rem" />
@@ -104,9 +125,15 @@ export function ProfilePage(props: ProfilePageProps) {
             />
           </>
         )}
-        <SecurityCard {...props} />
-        <CalendarCard lang={lang} api={api} navigateAway={props.navigateAway ?? ((u) => location.assign(u))} />
-        <MyDataCard lang={lang} api={api} account={profile?.email ?? ''} onErased={props.onSignedOutEverywhere} />
+        <div {...after(securityShown)}>
+          <SecurityCard {...props} onSettled={() => settle('security')} />
+        </div>
+        <div {...after(calendarShown)}>
+          <CalendarCard lang={lang} api={api} navigateAway={props.navigateAway ?? ((u) => location.assign(u))} onSettled={() => settle('calendar')} />
+        </div>
+        <div {...after(calendarShown && settled.calendar)}>
+          <MyDataCard lang={lang} api={api} account={profile?.email ?? ''} onErased={props.onSignedOutEverywhere} />
+        </div>
       </div>
     </main>
   );
@@ -256,7 +283,7 @@ function InfoCard({ lang, profile, onSave }: { lang: Lang; profile: Profile; onS
   );
 }
 
-function SecurityCard({ lang, api, onSignedOutEverywhere, kcAction, link }: ProfilePageProps) {
+function SecurityCard({ lang, api, onSignedOutEverywhere, kcAction, link, onSettled }: ProfilePageProps & { onSettled: () => void }) {
   const toast = useToast();
   const [view, setView] = useState<SecurityView | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'off' | 'failed'>('loading');
@@ -277,6 +304,9 @@ function SecurityCard({ lang, api, onSignedOutEverywhere, kcAction, link }: Prof
     );
   }, [api]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (state !== 'loading') onSettled();
+  }, [state, onSettled]);
 
   const when = (iso: string | null) => (iso ? dateTimeText(new Date(iso), lang) : '');
   const run = async (id: string, f: () => Promise<void>, ok: 'pfSessionEnded' | 'pfUnlinked') => {
@@ -299,7 +329,7 @@ function SecurityCard({ lang, api, onSignedOutEverywhere, kcAction, link }: Prof
       </h2>
       {state === 'loading' ? <Skeleton height="8rem" /> : null}
       {state === 'off' ? <Alert tone="info">{tx(lang, 'pfSecurityOff')}</Alert> : null}
-      {state === 'failed' ? <Alert tone="danger">{tx(lang, 'pfLoadFailed')}</Alert> : null}
+      {state === 'failed' ? <LoadFailed lang={lang} onRetry={load} /> : null}
       {view ? (
         <>
           <p className="pg-item__meta">{tx(lang, 'pfIdpNote')}</p>
@@ -458,15 +488,20 @@ function SecurityCard({ lang, api, onSignedOutEverywhere, kcAction, link }: Prof
   );
 }
 
-function CalendarCard({ lang, api, navigateAway }: { lang: Lang; api: ProfileApi; navigateAway: (url: string) => void }) {
+function CalendarCard({ lang, api, navigateAway, onSettled }: { lang: Lang; api: ProfileApi; navigateAway: (url: string) => void; onSettled: () => void }) {
   const toast = useToast();
   const inApp = isInstalledApp();
   const [list, setList] = useState<ProviderStatus[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const load = useCallback(() => {
-    api.calendars().then(setList, () => setList([]));
+    setFailed(false);
+    api.calendars().then(setList, () => setFailed(true));
   }, [api]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (list || failed) onSettled();
+  }, [list, failed, onSettled]);
   const connect = async (p: CalProvider) => {
     setBusy(p);
     try {
@@ -495,7 +530,9 @@ function CalendarCard({ lang, api, navigateAway }: { lang: Lang; api: ProfileApi
       </h2>
       <p className="hm-card__lead">{tx(lang, 'pfCalendarLead')}</p>
       {inApp && list?.some((c) => c.configured && !c.connected) ? <AppConnectNote lang={lang} onReturn={load} /> : null}
-      {!list ? (
+      {failed ? (
+        <LoadFailed lang={lang} onRetry={load} />
+      ) : !list ? (
         <Skeleton height="3rem" />
       ) : (
         <ul className="pg-list">

@@ -87,6 +87,22 @@ describe('waiting room', () => {
     expect(await status(svc.join(bob, m.code))).toBe(403);
   });
 
+  it('a denied member may ask again after a minute; a removed one may not', async () => {
+    const m = await newMeeting();
+    const w = await svc.join(bob, m.code);
+    if (w.status !== 'waiting') throw new Error('expected waiting');
+    await svc.decide(host, m.code, w.requestId, false);
+    await admin.query("UPDATE join_requests SET decided_at = now() - interval '61 seconds' WHERE id = $1", [w.requestId]);
+    const again = await svc.join(bob, m.code);
+    if (again.status !== 'waiting') throw new Error('expected waiting');
+    expect(again.requestId).not.toBe(w.requestId);
+    expect((await svc.listRequests(host, m.code)).length).toBe(1);
+    await svc.decide(host, m.code, again.requestId, false);
+    await admin.query("UPDATE join_requests SET decided_at = now() - interval '1 day' WHERE id = $1", [again.requestId]);
+    await admin.query('INSERT INTO meeting_bans (meeting_id, user_id, org_id, banned_by) SELECT id, $2, org_id, $3 FROM meetings WHERE code = $1', [m.code, bob.userId, host.userId]);
+    expect(await status(svc.join(bob, m.code))).toBe(403);
+  });
+
   it('a request id belongs to its owner only', async () => {
     const m = await newMeeting();
     const w = await svc.join(alice, m.code);

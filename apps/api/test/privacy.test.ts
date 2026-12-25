@@ -302,6 +302,7 @@ describe('erasure', () => {
     const other = await mkUser(slugs.a, `ot-er-${sfx}`, 'member', `ot-er-${sfx}@t.local`, 'Keeper');
     const s = await seed(me, other, 'er');
     await call('GET', '/v1/me/export', me.token); // one audit row more, written by the person
+    await owner.query("INSERT INTO org_invitations (org_id, email, token_hash, expires_at, accepted_at) VALUES ($1, upper($2), $3, now() + interval '7 days', now())", [me.orgId, me.email, '0'.repeat(56) + me.userId.slice(0, 8)]);
     const chainBefore = await verifyChain(me.orgId);
     expect(chainBefore.ok).toBe(true);
     const auditBefore = Number((await owner.query('SELECT count(*) FROM audit_log WHERE org_id = $1 AND actor_id = $2', [me.orgId, me.userId])).rows[0].count);
@@ -335,6 +336,7 @@ describe('erasure', () => {
     expect((await owner.query('SELECT 1 FROM webhook_endpoints WHERE created_by = $1', [me.userId])).rowCount).toBe(0);
     expect((await owner.query('SELECT revoked_at FROM api_keys WHERE created_by = $1', [me.userId])).rows.every((k) => k.revoked_at !== null)).toBe(true);
     expect(calendar.revoked).toContain(me.userId);
+    expect((await owner.query('SELECT 1 FROM org_invitations WHERE lower(email) = lower($1)', [me.email])).rowCount).toBe(0);
     // somebody else's data is untouched
     expect((await owner.query('SELECT 1 FROM meeting_files WHERE id = $1', [s.otherFile.id])).rowCount).toBe(1);
     expect((await owner.query('SELECT 1 FROM recordings WHERE id = $1', [s.otherRec])).rowCount).toBe(1);

@@ -458,6 +458,17 @@ describe('CallView', () => {
     expect(screen.queryByTestId('join-request')).toBeNull();
   });
 
+  it('on a touch screen the chat opens without the keyboard, and the form knows when a message is private', () => {
+    const chat = { lines: [], target: 'p1', onTarget: vi.fn(), draft: '', onDraft: vi.fn(), onSend: vi.fn(), onAttach: vi.fn(), onSave: vi.fn() };
+    const { unmount } = render(<CallView {...view({ panel: 'chat', chat })} />);
+    expect(document.activeElement).toBe(screen.getByTestId('chat-input'));
+    unmount();
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)', media: q, addEventListener() {}, removeEventListener() {} }));
+    render(<CallView {...view({ panel: 'chat', chat })} />);
+    expect(document.activeElement).toBe(screen.getByTestId('chat-lines'));
+    expect(screen.getByTestId('chat-target').closest('.dv-form__to')!.hasAttribute('data-private')).toBe(true);
+  });
+
   it('opens the chat as a labelled drawer, sends with the form, closes with Escape and returns focus to the toggle', async () => {
     const onPanel = vi.fn();
     const onSend = vi.fn((e: React.FormEvent) => e.preventDefault());

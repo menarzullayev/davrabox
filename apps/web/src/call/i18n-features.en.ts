@@ -128,6 +128,8 @@ export const featEn: Record<FeatKey, string> = {
   nLeftWaitingMany: '{n} people are no longer in the waiting room',
   nNoLongerCohost: 'You are no longer a co-host',
   nCamOffByHost: 'The host turned off your camera',
+  nMicLost: 'The microphone was disconnected. Connect it again or choose another one',
+  nCamLost: 'The camera was disconnected. Connect it again or choose another one',
   micLockedLabel: 'Microphone closed — raise your hand to talk',
   shareLockedLabel: 'Only the host may share the screen',
   shTitle: 'What do you want to share?',

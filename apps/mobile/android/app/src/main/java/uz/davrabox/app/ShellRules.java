@@ -89,6 +89,14 @@ final class ShellRules {
         return "https".equalsIgnoreCase(u.getScheme()) && path != null && !path.startsWith("/auth/");
     }
 
+    /**
+     * True when Back on this page would leave the sign-in pages (/auth/) for the web client, or there is nothing before it
+     * (previous null). Signed out, the client only sends the person to the sign-in page again: the second such Back leaves the app.
+     */
+    static boolean leavesSignIn(String url, String previous) {
+        return !isWebClientPage(url) && (previous == null || isWebClientPage(previous));
+    }
+
     // --- Check-in position -------------------------------------------------------------------------------------------
 
     /** The server refuses a fix less accurate than this (apps/api/src/attendance/checkin.service.ts MAX_ACCURACY_M). */

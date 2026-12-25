@@ -7,7 +7,7 @@ function buildQuery(params: Record<string, string | undefined>): string {
 }
 
 export type DayState = 'day_off' | 'unscheduled' | 'waiting' | 'absent' | 'late' | 'present';
-export type RequestState = 'pending' | 'approved' | 'rejected';
+export type RequestState = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
 export interface HrAccess {
   isEmployee: boolean;
@@ -57,6 +57,8 @@ export interface HrRequest {
   employee: { id: string; name: string };
   mine: boolean;
   canDecide: boolean;
+  /** Their own unanswered request, or (administrators) an approved absence that no order holds. */
+  canWithdraw?: boolean;
   /** Pending absence request of a type that keeps a balance: its days, the balance now and the days beyond it (0 = fits). */
   balance?: { typeId: string; unit: LeaveUnit; days: number; balance: number; over: number } | null;
 }
@@ -319,6 +321,7 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
     createRequest: (body: NewRequest) => json<{ id: string }>(`${P}/requests`, { ...o, method: 'POST', body }),
     requests: (state?: RequestState) => json<{ items: HrRequest[] }>(`${P}/requests${buildQuery({ state })}`, o),
     decide: (id: string, decision: 'approve' | 'reject', note: string) => json<{ id: string; state: RequestState }>(`${P}/requests/${encodeURIComponent(id)}/decision`, { ...o, method: 'POST', body: { decision, note } }),
+    withdrawRequest: (id: string) => json<{ id: string; state: RequestState }>(`${P}/requests/${encodeURIComponent(id)}/withdraw`, { ...o, method: 'POST' }),
     today: (f: { departmentId?: string } = {}) => json<TodayView>(`${P}/today${buildQuery(f)}`, o),
     balances: () => json<MyBalances>(`${P}/balances`, o),
     previewBalance: (absenceTypeId: string, from: string, to: string) => json<BalancePreview>(`${P}/balances/preview${buildQuery({ absenceTypeId, from, to })}`, o),

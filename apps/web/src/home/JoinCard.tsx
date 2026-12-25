@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, 
 import { Card, Button, IconCheckCircle, TextField } from '../ui';
 import type { Lang } from '../i18n';
 import { extractKeyFromText, storeKey } from '../e2ee/keys';
+import { passcodeFromText } from './link-passcode';
 import { formatCode, parseJoinInput, type JoinInvalidReason } from './logic';
 import { tx } from './text';
 
@@ -92,6 +93,10 @@ export const JoinCard = forwardRef<JoinCardHandle, JoinCardProps>(function JoinC
       // A pasted E2EE share link carries the meeting key after the #: keep it for this meeting (tab only) and show only the code.
       const key = extractKeyFromText(raw);
       if (key) storeKey(p.code, key);
+      // The passcode of the link goes into its field; one left from an earlier link never goes with this meeting.
+      const pwd = passcodeFromText(raw);
+      setPass(pwd ?? '');
+      if (pwd) setPassOpen(true);
       setValue(formatCode(p.code));
       setFromLink(true);
     } else {

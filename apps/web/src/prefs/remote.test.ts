@@ -92,6 +92,31 @@ describe('server preferences sync', () => {
     stop();
   });
 
+  it('a theme the organization fixed cannot be changed, and nothing is sent', async () => {
+    vi.spyOn(api, 'getPrefs').mockResolvedValue({ ...view({ prefs: { theme: 'light', style: 'swiss' } }), locked: ['theme'] } as never);
+    const put = vi.spyOn(api, 'putPrefs').mockResolvedValue({});
+    const stop = await startPrefsSync(async () => 't');
+    setPref('theme', 'dark');
+    await tick();
+    expect(getPrefs()).toMatchObject({ theme: 'light', style: 'swiss' });
+    expect(put).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('a theme fixed meanwhile goes back alone: the style stays and the rest is sent again', async () => {
+    const get = vi.spyOn(api, 'getPrefs').mockResolvedValue(view({ prefs: { theme: 'light', style: 'swiss' } }));
+    const put = vi.spyOn(api, 'putPrefs').mockRejectedValueOnce({ status: 403 }).mockResolvedValue({});
+    const stop = await startPrefsSync(async () => 't');
+    get.mockResolvedValue({ ...view({ prefs: { theme: 'light', style: 'swiss' } }), locked: ['theme'] } as never);
+    setPref('theme', 'dark');
+    setPref('density', 'compact');
+    await tick(3000);
+    expect(getPrefs()).toMatchObject({ theme: 'light', style: 'swiss', density: 'compact' });
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(put).toHaveBeenLastCalledWith('t', { density: 'compact' });
+    stop();
+  });
+
   it('keeps working locally when the server cannot be reached', async () => {
     vi.spyOn(api, 'getPrefs').mockRejectedValue(new Error('offline'));
     const stop = await startPrefsSync(async () => 't');

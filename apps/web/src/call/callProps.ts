@@ -3,6 +3,7 @@ import { t, type Lang } from '../i18n';
 import { copyJoinLink, fullJoinLink } from '../home/copyLink';
 import { formatCode } from '../home/logic';
 import type { DevicesControl } from './DeviceBlock';
+import { readDevice, writeDevice } from './device-choice';
 import type { InviteInfo } from './InviteBlock';
 import { isLive } from './local-recording/pure';
 import type { LocalRecording } from './local-recording/useLocalRecording';
@@ -44,8 +45,21 @@ export function deviceControl(room: Room | null): DevicesControl | undefined {
     active: (kind) => room.getActiveDevice(kind),
     pick: async (kind, id) => {
       if (!(await room.switchActiveDevice(kind, id, true))) throw new Error('device');
+      writeDevice(kind, id);
     },
   };
+}
+
+/** Sound goes to the speaker picked last time, when it is still there (there is no "ideal" for a speaker). */
+export async function restoreSpeaker(room: Room): Promise<void> {
+  const id = readDevice('audiooutput');
+  const devices = id ? deviceControl(room) : undefined;
+  if (!id || !devices?.canPickSpeaker) return;
+  try {
+    if ((await devices.list('audiooutput')).some((d) => d.id === id)) await room.switchActiveDevice('audiooutput', id);
+  } catch {
+    /* the default speaker stays */
+  }
 }
 
 /** Recording as the call screen shows it (everyone sees who records; the control is for those the host allowed). */

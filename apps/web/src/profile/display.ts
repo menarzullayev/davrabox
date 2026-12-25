@@ -47,6 +47,41 @@ function parts(d: Date, d2: DisplayChoices): Record<string, string> {
   return out;
 }
 
+/** The chosen zone when it is not the device's own, to be named beside a time field; null when there is nothing to explain. */
+export function otherZone(): string | null {
+  return current.timeZone && current.timeZone !== deviceTimeZone() ? current.timeZone : null;
+}
+
+/** `d` moved so that its local fields (getDate, getHours...) read as the wall clock of the chosen zone. For calendar fields only. */
+export function zoned(d: Date): Date {
+  if (!current.timeZone) return d;
+  const p = parts(d, current);
+  return new Date(Number(p['year']), Number(p['month']) - 1, Number(p['day']), Number(p['hour']), Number(p['minute']));
+}
+
+/** A moment as the date picker's `YYYY-MM-DDTHH:mm` text, in the chosen zone (the same one the lists show). */
+export function toWall(d: Date): string {
+  const p = parts(d, current);
+  return `${p['year']}-${p['month']}-${p['day']}T${p['hour']}:${p['minute']}`;
+}
+
+/** The moment a picker text means in the chosen zone; null when it is not a real date there. */
+export function fromWall(v: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v);
+  if (!m) return null;
+  const [y, mo, da, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  let at: Date;
+  if (!current.timeZone) at = new Date(y, mo - 1, da, h, mi);
+  else {
+    // The zone's offset is known only for a moment: start from the text read as UTC and correct twice (the second time for a clock change in between).
+    const text = Date.UTC(y, mo - 1, da, h, mi);
+    at = new Date(text);
+    if (Number.isNaN(text)) return null;
+    for (let i = 0; i < 2; i++) at = new Date(at.getTime() + text - Date.parse(`${toWall(at)}Z`));
+  }
+  return !Number.isNaN(at.getTime()) && toWall(at) === v ? at : null;
+}
+
 /** "09:05" (24 h, the default) or "9:05 AM" (12 h), in the chosen zone. */
 export function clock(d: Date, c: DisplayChoices = current): string {
   const p = parts(d, c);

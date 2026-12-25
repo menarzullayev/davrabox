@@ -165,6 +165,7 @@
   /* ---- Dropdown list (Select): a listbox in a popover, or a bottom sheet on narrow screens ------------------ */
   .dx-listbox__search { width: 100%; margin-bottom: var(--space-2); }
   .dx-listbox { list-style: none; margin: 0; padding: 0; outline: none; max-height: min(60vh, 20rem); overflow-y: auto; }
+  .dx-listbox__group { padding: var(--space-3) var(--space-3) var(--space-1); color: var(--text-subtle); font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--weight-semibold); }
   .dx-option {
     display: flex;
     align-items: center;

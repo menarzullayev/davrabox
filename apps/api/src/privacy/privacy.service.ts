@@ -114,7 +114,7 @@ export class PrivacyService {
     const now = this.deps.now?.() ?? Date.now();
     return withTenant(this.pool, actor.orgId, async (c) => {
       const u = await c.query(
-        `SELECT u.id, u.email, u.display_name, u.role, u.disabled, u.created_at, u.external_sub, u.erased_at, u.terms_version, u.terms_accepted_at, d.name AS department
+        `SELECT u.id, u.email, u.display_name, u.role, u.disabled, u.created_at, u.external_sub, u.erased_at, u.terms_version, u.terms_accepted_at, d.name AS department, u.login, u.hired_on::text AS hired_on
            FROM users u LEFT JOIN departments d ON d.id = u.department_id WHERE u.id = $1`,
         [targetId],
       );
@@ -152,10 +152,18 @@ export class PrivacyService {
       );
       const facePhotos = await q(`SELECT p.created_at, p.consent_at, p.consent_version FROM attendance_photos p JOIN attendance_employees e ON e.id = p.employee_id WHERE e.user_id = $1 ORDER BY p.created_at`);
       const absences = await q(
-        `SELECT r.type, r.from_at, r.to_at, r.reason, r.state, r.created_at FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE e.user_id = $1 ORDER BY r.created_at`,
+        `SELECT r.type, r.from_at, r.to_at, r.reason, r.state, r.decision_note, r.created_at FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE e.user_id = $1 ORDER BY r.created_at`,
       );
       const orders = await q(
-        `SELECT o.number, o.order_date::text AS order_date, o.kind, o.starts_on::text AS starts_on, o.ends_on::text AS ends_on, o.body, o.cancelled_at FROM hr_orders o JOIN attendance_employees e ON e.id = o.employee_id WHERE e.user_id = $1 ORDER BY o.order_date, o.created_at`,
+        `SELECT o.number, o.order_date::text AS order_date, o.kind, o.starts_on::text AS starts_on, o.ends_on::text AS ends_on, o.body, o.cancelled_at FROM hr_orders o WHERE o.employee_user_id = $1 ORDER BY o.order_date, o.created_at`,
+      );
+      const corrections = await q(`SELECT k.at, k.created_at FROM attendance_corrections k JOIN attendance_employees e ON e.id = k.employee_id WHERE e.user_id = $1 ORDER BY k.at`);
+      const leave = await q(
+        `SELECT t.name AS type, l.kind, l.days, l.year, l.note, l.created_at FROM attendance_balance_entries l JOIN attendance_employees e ON e.id = l.employee_id JOIN attendance_absence_types t ON t.id = l.absence_type_id WHERE e.user_id = $1 ORDER BY l.created_at, l.id`,
+      );
+      const swaps = await q(
+        `SELECT CASE WHEN w.requester_id = e.id THEN w.requester_day ELSE w.partner_day END::text AS day, w.requester_id = e.id AS asked, CASE WHEN w.requester_id = e.id THEN w.reason END AS reason, w.state, w.created_at
+           FROM attendance_shift_swaps w JOIN attendance_employees e ON e.id IN (w.requester_id, w.partner_id) WHERE e.user_id = $1 ORDER BY w.created_at`,
       );
       const trail = await c.query(
         `SELECT created_at, action, target FROM audit_log WHERE actor_id = $1 ORDER BY id LIMIT ${EXPORT_AUDIT_CAP + 1}`,
@@ -170,6 +178,8 @@ export class PrivacyService {
         profile: {
           id: p.id,
           email: p.email,
+          login: p.login,
+          startDate: p.hired_on,
           displayName: p.display_name,
           role: p.role,
           department: p.department,
@@ -196,8 +206,11 @@ export class PrivacyService {
         attendance: {
           checkIns: checkins.map((k) => ({ kind: k.kind, at: iso(k.at), zone: k.zone, latitude: k.lat, longitude: k.lng, outsideZone: k.outside_zone, device: k.device, hasPhoto: k.has_photo })),
           facePhotos: facePhotos.map((f) => ({ addedAt: iso(f.created_at), consentAt: iso(f.consent_at), consentVersion: f.consent_version })),
-          requests: absences.map((r) => ({ type: r.type, from: iso(r.from_at), to: iso(r.to_at), reason: r.reason, state: r.state, createdAt: iso(r.created_at) })),
+          requests: absences.map((r) => ({ type: r.type, from: iso(r.from_at), to: iso(r.to_at), reason: r.reason, state: r.state, note: r.decision_note, createdAt: iso(r.created_at) })),
           orders: orders.map((o) => ({ number: o.number, date: o.order_date, kind: o.kind, from: o.starts_on, to: o.ends_on, text: o.body, cancelledAt: iso(o.cancelled_at) })),
+          corrections: corrections.map((k) => ({ at: iso(k.at), approvedAt: iso(k.created_at) })),
+          leaveBalance: leave.map((l) => ({ type: l.type, kind: l.kind, days: Number(l.days), year: l.year, note: l.note, at: iso(l.created_at) })),
+          shiftSwaps: swaps.map((w) => ({ day: w.day, askedByMe: w.asked, reason: w.reason, state: w.state, createdAt: iso(w.created_at) })),
         },
         auditAsActor: trail.rows.slice(0, EXPORT_AUDIT_CAP).map((a) => ({ at: iso(a.created_at), action: a.action, target: a.target })),
         auditAsActorTruncated: trail.rows.length > EXPORT_AUDIT_CAP,
@@ -312,15 +325,18 @@ export class PrivacyService {
           WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)`,
         [userId],
       );
-      await c.query("UPDATE attendance_requests SET reason = '' WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
-      await c.query("UPDATE hr_orders SET body = '' WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]); // the number and the dates stay in the register
+      await c.query("UPDATE attendance_requests SET reason = '', decision_note = NULL WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
+      await c.query("UPDATE attendance_shift_swaps SET reason = '', decision_note = '' WHERE requester_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
+      await c.query("UPDATE attendance_balance_entries SET note = '-' WHERE kind = 'adjustment' AND created_by IS NOT NULL AND employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
+      await c.query("UPDATE hr_orders SET body = '', employee_name = NULL WHERE employee_user_id = $1", [userId]); // the number and the dates stay in the register
+      await c.query('DELETE FROM org_invitations i USING users u WHERE u.id = $1 AND (i.account_sub = u.external_sub OR lower(i.email) IN (lower(u.email), u.login))', [userId]);
       await c.query('DELETE FROM attendance_notices WHERE user_id = $1', [userId]);
       // Closed months keep names: the person leaves them, as they leave the sheets worked out from the current data.
       await c.query(
         `UPDATE attendance_closed_months m
-            SET sheet = jsonb_set(m.sheet, '{rows}', coalesce((SELECT jsonb_agg(r) FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' <> ALL (p.ids)), '[]'::jsonb))
-           FROM (SELECT array_agg(id::text) AS ids FROM attendance_employees WHERE user_id = $1) p
-          WHERE p.ids IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' = ANY (p.ids))`,
+            SET sheet = jsonb_set(m.sheet, '{rows}', coalesce((SELECT jsonb_agg(r) FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' <> ALL (p.ids) AND r->>'userId' IS DISTINCT FROM $1::text), '[]'::jsonb))
+           FROM (SELECT coalesce(array_agg(id::text), '{}') AS ids FROM attendance_employees WHERE user_id = $1::uuid) p
+          WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(m.sheet->'rows') r WHERE r->>'employeeId' = ANY (p.ids) OR r->>'userId' = $1::text)`,
         [userId],
       );
       // The personal room stops being the person's: locked (nobody gets in through the old link) and left to retention.
