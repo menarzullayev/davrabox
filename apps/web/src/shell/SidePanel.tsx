@@ -104,7 +104,7 @@ export function AdminNav({ lang, platform, here, pending }: { lang: Lang; platfo
   return (
     <>
       <div className="sh-area">
-        <NavLink href="/" label={t(lang, 'shBack')} icon={IconChevronLeft} current={false} testId="admin-back" />
+        <NavLink href="/" label={t(lang, 'shBack')} icon={IconChevronLeft} current={false} testId="back-to-meetings" />
         <p className="sh-area__title">{t(lang, 'shAdmin')}</p>
         <OrgName />
       </div>
