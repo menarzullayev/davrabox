@@ -1,7 +1,7 @@
 import { copyJoinLink } from './copyLink';
 export { copyJoinLink }; // kept here for the existing imports
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, EmptyState, Menu, Tabs, IconButton, IconCalendar, IconCheck, IconEdit, IconLink, IconLock, IconMore, IconPlus, IconShield, IconTrash, IconUsers, IconX, Skeleton, type MenuItem } from '../ui';
 import type { Key, Lang } from '../i18n';
 import { TAB_GROUPS, TAB_ORDER, createdLabel, defaultTab, displayZone, formatClock, shortDate, formatCode, joinLink, tabSize, timelineSize, type MeetingTab, type Timeline, type TimelineGroup, type TimelineMeeting } from './logic';
@@ -177,12 +177,14 @@ export interface TimelineViewProps {
   onRetry?: () => void;
   /** The home screen's short list: what is next as one list, without the Ongoing / Upcoming / Ended tabs. */
   compact?: boolean;
+  /** "Recent activity": a tab of its own, so ended meetings are not listed twice on one page. */
+  activity?: ReactNode;
 }
 
 /** Meetings as a day timeline in three tabs (Ongoing / Upcoming / Ended); inside a tab a rail with a dot per meeting, grouped as before. */
-export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy, onNew, onCalendar, onGuests, onCancel, onEdit, failed, onRetry, compact }: TimelineViewProps) {
+export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy, onNew, onCalendar, onGuests, onCancel, onEdit, failed, onRetry, compact, activity }: TimelineViewProps) {
   const [open, setOpen] = useState<Partial<Record<TimelineGroup, boolean>>>({});
-  const [picked, setPicked] = useState<MeetingTab | null>(null);
+  const [picked, setPicked] = useState<MeetingTab | 'activity' | null>(null);
   if (!timeline) {
     return (
       <div className="hm-skeletons" aria-busy="true" aria-label={tx(lang, 'hListLoading')} role="status">
@@ -228,6 +230,7 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
             </Button>
           }
         />
+        {activity}
       </div>
     );
   }
@@ -265,17 +268,11 @@ export function TimelineView({ lang, timeline, now, joiningCode, onJoin, onCopy,
       <Tabs
         label={tx(lang, 'hTabsAria')}
         value={tab}
-        onChange={(id) => setPicked(id as MeetingTab)}
-        tabs={TAB_ORDER.map((id) => ({
-          id,
-          label: (
-            <>
-              {tx(lang, TAB_KEY[id])}
-              <span className="hm-tab__count dx-tabular">{tabSize(timeline, id)}</span>
-            </>
-          ),
-          panel: groups(id),
-        }))}
+        onChange={(id) => setPicked(id as MeetingTab | 'activity')}
+        tabs={[
+          ...TAB_ORDER.map((id) => ({ id: id as string, label: tx(lang, TAB_KEY[id]), count: tabSize(timeline, id), panel: groups(id) })),
+          ...(activity ? [{ id: 'activity', label: tx(lang, 'raTitle'), panel: activity }] : []),
+        ]}
       />
       <p className="hm-zone" data-testid="hm-zone">{tx(lang, 'hTimeZone', { zone: displayZone() })}</p>
     </div>

@@ -48,7 +48,7 @@ const LABEL = {
   integrations: 'admIntegrations',
   audit: 'admAudit',
   encryption: 'admEncryption',
-  settings: 'admSettings',
+  settings: 'shOrgSettings',
   assistant: 'admAssistant',
 } as const;
 

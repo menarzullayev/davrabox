@@ -129,10 +129,10 @@
   /* The picker names the page, so neither its label nor a heading says it again. */
   @media (max-width: 639px) {
     .adm-picker { display: block; margin-bottom: var(--space-4); }
-    .adm-picker .dx-field__label, .adm-picker ~ .hr-page__title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    /* The picker already names the section: the administrator's screens do not repeat it. */
-    .adm-picker ~ div :is(#sec-users, #sec-att) { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .adm-picker ~ div .sec-head:has(> #sec-users) > .dx-btn, .adm-picker ~ div .sec-head:has(> #sec-users) > :not(#sec-users) { flex: 1 1 auto; }
+    .adm-picker .dx-field__label, .adm-picker ~ .pg-head .pg-title, .adm-picker ~ :not(.pg-head) .pg-title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* Without its visible title the head takes only the room of what is left in it. */
+    .adm-picker ~ * .lb-head__text, .adm-picker ~ .pg-head .lb-head__text { padding: 0; }
+    .adm-picker ~ * :is(.pg-head, .lb-head__text):not(:has(.pg-lead, .lb-head__action)), .adm-picker ~ .pg-head:not(:has(.pg-lead, .lb-head__action)) { position: absolute; }
     .adm-picker .dx-select__control { font-weight: var(--weight-semibold); }
   }
   .sh .adm--embedded { min-height: 0; padding: var(--sh-top) 0 0; }
@@ -201,29 +201,26 @@
 
   /* ---- shared page parts of the sections ------------------------------------------------------------------------- */
   .pg-head { display: grid; gap: var(--space-1); margin-bottom: var(--space-5); }
-  .pg-title { margin: 0; color: var(--text); font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem); line-height: 1.2; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
+  .pg-title { margin: 0; color: var(--text); font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem); line-height: 1.75rem; font-weight: var(--weight-bold); letter-spacing: -0.02em; }
 
   /* ---- Library (recordings + whiteboards) ---------------------------------------------------------------------- */
-  .lb-head { gap: var(--space-4); margin-bottom: var(--space-5); }
-  .lb-head__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-4); }
-  .lb-head__text { display: grid; gap: var(--space-1); min-width: 0; }
+  .lb-head { gap: var(--space-5); }
+  /* The title stands at the same height on every page, with buttons beside it or without. */
+  .lb-head__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3) var(--space-4); min-block-size: var(--control-h); }
+  .lb-head__text { flex: 1 1 14rem; display: grid; gap: var(--space-1); min-width: 0; padding-block-start: calc((var(--control-h) - 1.75rem) / 2); }
   .lb-head__action { flex: none; }
   .lb-head__action .pg-actions { margin-top: 0; }
+  /* Phones: the page's buttons share the line, edge to edge. */
+  @media (max-width: 479px) {
+    .lb-head__action, .lb-head__action > :is(.pg-actions, .dx-actions) { display: flex; width: 100%; }
+    .lb-head__action > .dx-btn, .lb-head__action > :is(.pg-actions, .dx-actions) > .dx-btn { flex: 1 1 0; padding-inline: var(--space-2); }
+  }
   /* An open item's way back to its list (PageHead `back`): the ghost button's text lines up with the title. */
   .pg-back { margin-inline-start: calc(var(--space-3) * -1); }
-  .lb-tabs { display: flex; gap: var(--space-1); max-width: 100%; overflow-x: auto; padding: var(--space-1); border-radius: 0.875rem; background: var(--surface-3); justify-self: start; scrollbar-width: none; }
-  .lb-tab { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: 2.5rem; padding: 0 var(--space-4); border-radius: 0.6875rem; color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); text-decoration: none; transition: background-color var(--dur-1) var(--ease-standard), color var(--dur-1) var(--ease-standard); }
-  .lb-tab:hover { color: var(--text); }
-  .lb-tab:hover:not([aria-current='page']) { background: color-mix(in srgb, var(--text) 8%, transparent); }
-  .lb-tab[aria-current='page'] { background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-1); }
-  .lb-tab:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
-  /* Phones: the tabs share the row equally and drop their icons, so all of them (Settings has four) are visible at once. */
+  /* Phones: the link tabs share the row equally, so all of them (Settings has four) are visible at once. */
   @media (max-width: 479px) {
-    .lb-tabs { width: 100%; }
-    .lb-tab { flex: 1 1 0; justify-content: center; min-width: 0; padding-inline: var(--space-2); }
-    .lb-tab svg { display: none; }
+    .lb-tabs > .dx-tab { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
   }
-  .lb-note { margin: 0 0 var(--space-4); color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
 
   .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
   .lb-card { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; overflow: hidden; border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); transition: border-color var(--dur-1) var(--ease-standard); }
@@ -245,12 +242,12 @@
     .lb-card__actions { padding: var(--space-2) var(--space-3) var(--space-3); }
   }
 
-  /* An empty or switched-off Library tab: a calm card in the middle of the page, with what to do next. */
-  .lb-state { display: grid; justify-items: center; gap: var(--space-2); max-width: 34rem; margin: var(--space-4) auto 0; padding: var(--space-6) var(--space-5); border: var(--border-w) dashed var(--border-strong); border-radius: var(--radius-xl); text-align: center; }
+  /* An empty Library tab: the same card as every table and list of the app, the steps side by side where there is room. */
+  .lb-state { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-8) var(--space-5); border: var(--border-w) solid var(--border); border-radius: var(--radius-xl); background: var(--surface-1); text-align: center; }
   .lb-state__icon { display: grid; place-items: center; width: 3rem; height: 3rem; margin-bottom: var(--space-1); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
   .lb-state__title { margin: 0; color: var(--text); font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--weight-semibold); }
   .lb-state__text { margin: 0; max-width: 28rem; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-sm); }
-  .lb-how { display: grid; gap: var(--space-2); width: 100%; margin: var(--space-3) 0 0; padding: 0; list-style: none; text-align: start; }
+  .lb-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-2); width: 100%; margin: var(--space-3) 0 0; padding: 0; list-style: none; text-align: start; }
   .lb-how li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--text-sm); line-height: var(--leading-sm); }
   .lb-how__n { display: grid; flex: none; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: var(--radius-pill); background: var(--accent); color: var(--text-on-accent); font-weight: var(--weight-bold); font-size: var(--text-xs); }
   .pg-stack { display: grid; gap: var(--space-6); }
@@ -290,12 +287,7 @@
   }
   .hm-pr__setup { display: grid; gap: var(--space-3); justify-items: start; }
 
-  .hm-ra { margin-top: var(--space-8); display: grid; gap: var(--space-3); }
-  /* The narrow side column: tighter rows, the meta on as few lines as it needs. */
-  .hm-home__aside .hm-ra .pg-item { padding: var(--space-2) var(--space-3); row-gap: var(--space-1); }
-  .hm-home__aside .hm-ra .pg-item__main { gap: 0; }
-  .hm-home__aside .hm-ra .pg-item__meta { column-gap: var(--space-2); font-size: var(--text-xs); line-height: var(--leading-xs); }
-  .hm-timeline--page { margin-top: var(--space-6); }
+  .hm-timeline--page { margin-top: 0; }
 
   /* Device check page */
   .dvp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }

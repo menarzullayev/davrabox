@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { PageHead } from '../pages/PageHead';
 import { t, type Key, type Lang } from '../i18n';
 import { dateText } from '../profile/display';
 import { hrPath, parseAppRoute } from '../routes';
@@ -160,7 +161,7 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
         <LoadingState label={t(lang, 'hrLoading')} />
       ) : !current ? (
         <>
-          <h1 className="sec-title">{t(lang, 'shHr')}</h1>
+          <PageHead title={t(lang, 'shHr')} />
           <p className="muted">{t(lang, 'hrNoAccess')}</p>
         </>
       ) : (
@@ -180,8 +181,8 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
             </Select>
           </div>
           {access.isEmployee && <Notices client={hr} lang={lang} />}
-          {/* The administrator's screens bring their own heading and buttons. */}
-          <h1 className={current === 'people' || current === 'settings' ? 'dx-sr-only' : 'sec-title hr-page__title'}>{t(lang, ITEM[current].label)}</h1>
+          {/* The administrator's screens bring the same head with their own buttons. */}
+          {current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} />}
           <div key={current}>{panel(current)}</div>
         </>
       )}

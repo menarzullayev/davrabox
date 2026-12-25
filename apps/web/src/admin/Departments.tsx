@@ -1,3 +1,4 @@
+import { PageHead } from '../pages/PageHead';
 import { Panel } from '../attendance/Board';
 import { EmptyState, IconPlus, LoadingState, Button, TextField, IconTrash } from '../ui';
 import { RowMenu } from '../attendance/RowMenu';
@@ -84,10 +85,10 @@ export function Departments() {
 
   return (
     <section aria-labelledby="sec-depts" className="adm-stack">
-      <h2 id="sec-depts" className="dx-sr-only">{t(lang, 'admDepartments')}</h2>
+      <PageHead title={t(lang, 'admDepartments')} titleId="sec-depts" actions={<Button variant="primary" icon={<IconPlus size={18} />} onClick={() => setAdding(true)} data-testid="dept-add">{t(lang, 'admDeptCreate')}</Button>} />
       <Status text={notice} />
       <ErrorBox text={err} />
-      <Panel title={t(lang, 'admDepartments')} count={items?.length} tools={<Button size="sm" variant="primary" icon={<IconPlus size={16} />} onClick={() => setAdding(true)} data-testid="dept-add">{t(lang, 'admDeptCreate')}</Button>}>
+      <Panel title={t(lang, 'admDepartments')} count={items?.length}>
       {items === null && !err && <LoadingState label={t(lang, 'admLoading')} />}
       {items !== null && items.length === 0 && <EmptyState compact title={t(lang, 'admNoItems')} />}
       {items !== null && items.length > 0 && (

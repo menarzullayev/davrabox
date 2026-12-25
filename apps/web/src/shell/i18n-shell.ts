@@ -84,7 +84,6 @@ export const shellUz = {
   raFiles: '{n} fayl',
   raRecordings: '{n} yozuv',
   raPersonal: 'Shaxsiy xona',
-  raHost: 'Siz tashkil qilgansiz',
   raLoadFailed: 'Faoliyatni yuklab bo‘lmadi.',
   raMinutes: '{n} daq',
   raHours: '{h} soat {m} daq',

@@ -307,6 +307,7 @@ function HomeBody(props: HomeScreenProps) {
     <TimelineView
       lang={lang}
       compact={compact}
+      activity={!compact && props.homeApi ? <RecentActivity lang={lang} api={props.homeApi} /> : undefined}
       timeline={tl}
       failed={props.meetingsFailed}
       onRetry={props.onRetryMeetings}
@@ -352,7 +353,6 @@ function HomeBody(props: HomeScreenProps) {
         <section className="hm-timeline hm-timeline--page" aria-labelledby="hm-meetings-h">
           {timelineView}
         </section>
-        {props.homeApi ? <RecentActivity lang={lang} api={props.homeApi} /> : null}
       </main>
     );
   } else if (section === 'recordings' && props.homeApi) {

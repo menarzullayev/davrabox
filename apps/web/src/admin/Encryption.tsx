@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { PageHead } from '../pages/PageHead';
 import { t } from '../i18n';
 import { LoadingState, Badge, Button, TextField } from '../ui';
 import type { KmsView } from './client';
@@ -172,8 +173,7 @@ export function Encryption() {
 
   return (
     <section aria-labelledby="sec-encryption" data-testid="kms-section">
-      <h2 id="sec-encryption" className="sec-title">{t(lang, 'admEncryption')}</h2>
-      <p className="muted sec-lead">{t(lang, 'admEncIntro')}</p>
+      <PageHead title={t(lang, 'admEncryption')} titleId="sec-encryption" lead={t(lang, 'admEncIntro')} />
       <Status text={notice || jobText} tone={notice ? 'success' : 'info'} />
       <ErrorBox text={err ?? jobErr} />
       {view === null && !err && <LoadingState label={t(lang, 'admEncLoading')} />}

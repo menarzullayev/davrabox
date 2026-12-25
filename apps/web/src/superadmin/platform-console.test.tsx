@@ -244,7 +244,11 @@ describe('platform console', () => {
     calls.platformOrgRequests.mockResolvedValue({ items: [{ id: 'q1', orgName: 'Namuna', name: 'Dilnoza', contact: '+998 90 123-45-67', employees: 40, plan: 'business', createdAt: org.createdAt, handled: false }], waiting: 1 });
     calls.platformSetRequestHandled.mockResolvedValue({ id: 'q1', handled: true });
     render(wrap(<PlatformConsole lang="en" getToken={token} />));
-    fireEvent.click(await screen.findByRole('tab', { name: `${en.saTabRequests} (1)` }));
+    fireEvent.click(await screen.findByTestId('sa-requests-waiting'));
+    // A page of its own that says where the requests come from; the day's numbers stay on the admin panel.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en.saTabRequests);
+    expect(screen.getByText(en.saRequestsLead)).toBeTruthy();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect((await screen.findByRole('link', { name: '+998 90 123-45-67' })).getAttribute('href')).toBe('tel:+998901234567');
     fireEvent.click(screen.getByTestId('sa-request-handled'));
     await waitFor(() => expect(calls.platformSetRequestHandled).toHaveBeenCalledWith('tok', 'q1', true));
@@ -255,7 +259,8 @@ describe('platform console', () => {
     calls.platformAccounts.mockResolvedValue({ items: [{ id: 'p1', name: 'Dilnoza', email: 'd@example.test', createdAt: org.createdAt, plan: 'standard' }], total: 1 });
     calls.platformSetPlan.mockResolvedValue({ id: 'p1', plan: 'max' });
     render(wrap(<PlatformConsole lang="en" getToken={token} />));
-    fireEvent.click(await screen.findByRole('tab', { name: en.saTabAccounts }));
+    window.history.replaceState(null, '', '/platform#accounts');
+    window.dispatchEvent(new PopStateEvent('popstate'));
     expect((await screen.findByTestId('sa-account')).textContent).toContain('d@example.test');
     await pickOption(screen.getByTestId('sa-account-plan'), 'max');
     await waitFor(() => expect(calls.platformSetPlan).toHaveBeenCalledWith('tok', 'p1', 'max'));

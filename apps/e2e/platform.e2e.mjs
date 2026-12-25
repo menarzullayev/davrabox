@@ -83,10 +83,10 @@ try {
   await owner.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
   const max = await row.getByTestId('sa-org-max').waitFor({ timeout: 15000 }).then(() => true, () => false);
   check('the platform administrator gives it the Maximum plan (meetings without a time limit)', max);
-  await owner.getByRole('tab', { name: 'Personal accounts' }).click();
+  await owner.getByTestId('platform-accounts').click();
   const accounts = await owner.getByTestId('sa-accounts').or(owner.getByText('No personal accounts found.')).first().waitFor({ timeout: 15000 }).then(() => true, () => false);
   check('and sees the personal accounts apart from the organisations', accounts);
-  await owner.getByRole('tab', { name: 'Organisations' }).click();
+  await owner.getByTestId('platform-link').click();
 
   // ---------- 3. the organisation's own administrator ----------
   const admin = await submitSignIn(boss.email, boss.given);

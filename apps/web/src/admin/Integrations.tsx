@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHead } from '../pages/PageHead';
 import { t, type Lang } from '../i18n';
 import { EmptyState, LoadingState, Alert, Badge, Button, TextField, Checkbox, Select, IconTrash } from '../ui';
 import { RowMenu } from '../attendance/RowMenu';
@@ -559,7 +560,7 @@ export function Integrations() {
   const { lang } = useAdmin();
   return (
     <section aria-labelledby="sec-integrations">
-      <h2 id="sec-integrations" className="sec-title">{t(lang, 'admIntegrations')}</h2>
+      <PageHead title={t(lang, 'admIntegrations')} titleId="sec-integrations" />
       <ApiKeys />
       <Webhooks />
     </section>

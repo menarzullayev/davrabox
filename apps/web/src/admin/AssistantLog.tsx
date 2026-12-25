@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { PageHead } from '../pages/PageHead';
 import { t, type Key } from '../i18n';
 import { LoadingState, Button, IconTrash } from '../ui';
 import { RowMenu } from '../attendance/RowMenu';
@@ -77,8 +78,7 @@ export function AssistantLog() {
 
   return (
     <section aria-labelledby="sec-assistant" data-testid="admin-assistant">
-      <h2 id="sec-assistant" className="sec-title">{t(lang, 'admAssistant')}</h2>
-      <p className="muted">{t(lang, 'admAsLead')}</p>
+      <PageHead title={t(lang, 'admAssistant')} titleId="sec-assistant" lead={t(lang, 'admAsLead')} />
       <ErrorBox text={err} />
       {usage && (
         <dl className="stats">

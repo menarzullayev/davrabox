@@ -153,6 +153,7 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
       <LibraryHead
         lang={lang}
         tab="whiteboards"
+        lead={tx(lang, 'bdLead')}
         action={boards.length === 0 ? undefined :
           <Button variant="primary" icon={<IconPlus size={18} />} data-testid="bd-new" onClick={() => {
             setName('');
@@ -162,10 +163,9 @@ export function WhiteboardsPage({ lang }: { lang: Lang }) {
           </Button>
         }
       />
-      <p className="lb-note">{tx(lang, 'bdLead')}</p>
       {failed ? <Alert tone="danger">{tx(lang, 'bdSaveFailed')}</Alert> : null}
       {boards.length === 0 ? (
-        <div data-testid="bd-empty">
+        <div className="lb-state" data-testid="bd-empty">
           <EmptyState
             as="h2"
             title={tx(lang, 'bdEmpty')}

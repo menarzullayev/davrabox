@@ -84,6 +84,7 @@
 /* The page around it has the gutters already; an empty message line takes no room of its own. */
 .adm .sa { padding: 0; }
 .adm .sa > :empty { position: absolute; }
+.adm .adm-stack > .pg-head { margin-bottom: 0; }
 .adm .ov-org > :first-child { font-weight: var(--weight-semibold); }
 .adm .ov-meter { display: block; inline-size: 100%; block-size: 0.375rem; margin-top: var(--space-3); border: 0; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; -webkit-appearance: none; appearance: none; accent-color: var(--accent); }
 .adm .ov-meter::-webkit-progress-bar { border-radius: inherit; background: var(--surface-3); }

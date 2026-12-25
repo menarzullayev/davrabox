@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ActivityItem } from '../api';
 import type { Lang } from '../i18n';
 import { dateTimeText } from '../profile/display';
-import { Card, Badge, Button, IconClock, IconPaperclip, IconRecord, IconUsers, Skeleton } from '../ui';
+import { Badge, Button, IconClock, IconPaperclip, IconRecord, IconUsers, Skeleton } from '../ui';
 import type { HomeApi } from './homeApi';
 import { formatCode } from './logic';
 import { tx } from './text';
@@ -41,8 +41,8 @@ export function RecentActivity({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
   }, [api, attempt]);
 
   return (
-    <Card as="section" className="hm-ra" aria-labelledby="hm-ra-h" data-testid="recent-activity" aria-busy={!items && !failed ? 'true' : undefined}>
-      <h2 className="hm-card__title" id="hm-ra-h">
+    <section aria-labelledby="hm-ra-h" data-testid="recent-activity" aria-busy={!items && !failed ? 'true' : undefined}>
+      <h2 className="dx-sr-only" id="hm-ra-h">
         {tx(lang, 'raTitle')}
       </h2>
       {failed ? (
@@ -62,7 +62,7 @@ export function RecentActivity({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
           {tx(lang, 'raEmpty')}
         </p>
       ) : (
-        <ul className="pg-list hm-ra__list">
+        <ul className="pg-list">
           {items.map((it) => (
             <li key={it.id} className="pg-item" data-testid="ra-item">
               <div className="pg-item__main">
@@ -95,12 +95,12 @@ export function RecentActivity({ lang, api }: { lang: Lang; api: Pick<HomeApi, '
               </div>
               <div className="pg-item__actions">
                 {it.personal ? <Badge tone="accent">{tx(lang, 'raPersonal')}</Badge> : null}
-                {it.isHost ? <Badge>{tx(lang, 'raHost')}</Badge> : null}
+                {it.isHost ? <Badge tone="gold">{tx(lang, 'hHostYou')}</Badge> : null}
               </div>
             </li>
           ))}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }

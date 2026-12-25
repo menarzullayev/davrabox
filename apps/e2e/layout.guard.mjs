@@ -81,6 +81,8 @@ const SCREENS = [
   { name: 'platform-open', path: '/lab/hr?view=platform', click: ['[data-testid=sa-expand] >> nth=1'] },
   { name: 'hr-records-empty', path: '/lab/hr?view=hr&role=admin&section=records&empty=1' },
   { name: 'platform-today', path: '/lab/hr?view=platform', click: ['role=tab >> nth=1'] },
+  { name: 'platform-accounts', path: '/lab/hr?view=platform#accounts' },
+  { name: 'platform-requests', path: '/lab/hr?view=platform#requests' },
   { name: 'hr-owner', path: '/lab/hr?view=hr&role=admin&section=today&owner=1' },
   { name: 'kiosk', path: '/lab/hr?view=kiosk' },
   { name: 'kiosk-pair', path: '/lab/hr?view=kiosk&mode=pair' },

@@ -11,14 +11,15 @@ import { dateText } from '../ui/dates';
 import { setManagedOrg } from '../platform/manage';
 import { hrPath } from '../routes';
 import { useShellSlot } from '../shell/AppShell';
-import { navigate, useLocationPath } from '../shell/nav';
+import { navigate, onLinkClick, useLocationPath } from '../shell/nav';
+import { PageHead } from '../pages/PageHead';
 import type { Filter } from '../attendance/TodayPeople';
 import { Accounts, useSetPlan } from './Accounts';
 import { Requests, useOrgRequests } from './Requests';
 import { AllNumbers, AllPeople } from './AllToday';
 import { OrgsTable } from './OrgsTable';
 import './platform.css';
-import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Segmented, Stack, Tabs, TextField, useToast, IconPlus, IconRefresh } from '../ui';
+import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Segmented, Select, Stack, Tabs, TextField, useToast, IconPlus, IconRefresh } from '../ui';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORGS_KEY = ['platform', 'orgs'] as const;
@@ -116,10 +117,12 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: async () => (await api.platformOrgs(await getToken())).items, retry: false });
   const today = useQuery({ queryKey: ['platform', 'today'], queryFn: async () => api.platformToday(await getToken()), retry: false, enabled: orgs.isSuccess && orgs.data.length > 0 });
-  // The tab is in the address: the side panel has rows for some of them, and Back returns to the last one.
+  // The address names the page and the tab. Personal accounts and requests are pages of their own, each with a row in the side
+  // panel; the admin panel itself has the organisations and today's people.
   const { path, hash } = useLocationPath();
   const [tab, setTab] = useState('orgs');
   useLayoutEffect(() => setTab(['today', 'accounts', 'requests'].find((x) => hash === `#${x}`) ?? 'orgs'), [hash]);
+  const page = tab === 'accounts' || tab === 'requests' ? tab : '';
   const { report } = useShellSlot();
   useEffect(() => report?.(`platform:${tab}`), [report, tab]);
   const waiting = useOrgRequests(getToken, orgs.isSuccess).data?.waiting ?? 0;
@@ -146,16 +149,39 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
     ) : (
       <OrgsTable lang={lang} orgs={orgs.data} today={today.data?.items} onManage={manage} onDetail={setOpenId} />
     );
+  const newOrg = (
+    <Button variant="primary" icon={<IconPlus size={18} />} onClick={() => setCreating(true)} data-testid="sa-new">
+      {t(lang, 'saNew')}
+    </Button>
+  );
   const people = () => (today.data ? <AllPeople lang={lang} items={today.data.items} org={org} onOrg={setOrg} filter={filter} /> : today.isError ? null : <LoadingState label={t(lang, 'saLoading')} />);
 
   return (
     <main className="sa" id="main" tabIndex={-1} data-testid="platform-console">
-      <header className="sa__head">
-        <div>
-          <h1 className="sa__title">{t(lang, 'shAdmin')}</h1>
-          <p className="muted">{today.data ? `${t(lang, 'saTodayAll')}, ${dateText(lang, new Date(`${today.data.date}T00:00:00Z`), { timeZone: 'UTC' })}` : ' '}</p>
-        </div>
-        <ActionBar context="header">
+      {/* Phones have no side panel: the pages of its "Platform" group are this picker, as in HR and administration. */}
+      <div className="adm-picker" data-testid="platform-picker">
+        <Select label={t(lang, 'shAdmin')} value={page} onChange={(e) => navigate(e.target.value ? `${path}#${e.target.value}` : path)}>
+          <option value="">{t(lang, 'shAdmin')}</option>
+          <option value="accounts">{t(lang, 'saTabAccounts')}</option>
+          <option value="requests">{t(lang, 'saTabRequests')}</option>
+        </Select>
+      </div>
+      {page === 'accounts' ? (
+        <>
+          <PageHead title={t(lang, 'saTabAccounts')} lead={t(lang, 'saAccountsLead')} />
+          <Accounts lang={lang} getToken={getToken} />
+        </>
+      ) : page === 'requests' ? (
+        <>
+          <PageHead title={t(lang, 'saTabRequests')} lead={t(lang, 'saRequestsLead')} actions={newOrg} />
+          <Requests lang={lang} getToken={getToken} />
+        </>
+      ) : (
+        <>
+      <PageHead
+        title={t(lang, 'shAdmin')}
+        lead={today.data ? `${t(lang, 'saTodayAll')}, ${dateText(lang, new Date(`${today.data.date}T00:00:00Z`), { timeZone: 'UTC' })}` : ' '}
+        actions={<ActionBar context="header">
           <Button
             variant="secondary"
             icon={<IconRefresh size={18} />}
@@ -167,11 +193,15 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
           >
             {t(lang, 'hrRefresh')}
           </Button>
-          <Button variant="primary" icon={<IconPlus size={18} />} onClick={() => setCreating(true)} data-testid="sa-new">
-            {t(lang, 'saNew')}
-          </Button>
-        </ActionBar>
-      </header>
+          {newOrg}
+        </ActionBar>}
+      />
+
+      {waiting ? (
+        <Alert tone="info">
+          {tf(lang, 'saRequestsWaiting', { n: String(waiting) })} <a href={`${path}#requests`} onClick={(e) => onLinkClick(e, `${path}#requests`)} data-testid="sa-requests-waiting">{t(lang, 'saRequestsSee')}</a>
+        </Alert>
+      ) : null}
 
       {today.isError ? (
         <Alert tone="danger" title={t(lang, 'saTodayFailed')}>
@@ -201,10 +231,10 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
         tabs={[
           { id: 'orgs', label: t(lang, 'saTabOrgs'), panel: tab === 'orgs' ? list() : null },
           { id: 'today', label: t(lang, 'saTabToday'), panel: tab === 'today' ? people() : null },
-          { id: 'accounts', label: t(lang, 'saTabAccounts'), panel: tab === 'accounts' ? <Accounts lang={lang} getToken={getToken} /> : null },
-          { id: 'requests', label: waiting ? `${t(lang, 'saTabRequests')} (${waiting})` : t(lang, 'saTabRequests'), panel: tab === 'requests' ? <Requests lang={lang} getToken={getToken} /> : null },
         ]}
       />
+        </>
+      )}
 
       <NewOrgDialog lang={lang} open={creating} onClose={() => setCreating(false)} getToken={getToken} />
       {openId ? <OrgDetailDialog lang={lang} id={openId} onClose={() => setOpenId(null)} getToken={getToken} /> : null}
