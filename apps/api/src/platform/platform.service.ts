@@ -34,6 +34,19 @@ export interface PlatformOrg {
 }
 
 /** A personal account: one person who hosts meetings without an organisation. */
+/** A request of the public "Contact us" form for organisations. */
+export interface PlatformOrgRequest {
+  id: string;
+  orgName: string;
+  name: string;
+  contact: string;
+  employees: number;
+  plan: 'business' | 'enterprise' | null;
+  createdAt: string;
+  handled: boolean;
+}
+const REQUESTS_LIMIT = 500;
+
 export interface PlatformAccount {
   id: string;
   name: string;
@@ -237,6 +250,21 @@ export class PlatformService {
     const r = await this.pool.query('SELECT id, name, email, created_at, plan, total FROM platform_accounts($1, $2, $3)', [q, ACCOUNTS_PAGE, offset]);
     const rows = r.rows as Array<{ id: string; name: string; email: string; created_at: Date; plan: Plan; total: string }>;
     return { items: rows.map((x) => ({ id: x.id, name: x.name, email: x.email, createdAt: x.created_at.toISOString(), plan: x.plan })), total: Number(rows[0]?.total ?? 0) };
+  }
+
+  async orgRequests(): Promise<{ items: PlatformOrgRequest[]; waiting: number }> {
+    const r = await this.pool.query('SELECT id, org_name, person, contact, employees, plan, created_at, handled_at, waiting FROM platform_org_requests($1)', [REQUESTS_LIMIT]);
+    const rows = r.rows as Array<{ id: string; org_name: string; person: string; contact: string; employees: number; plan: 'business' | 'enterprise' | null; created_at: Date; handled_at: Date | null; waiting: string }>;
+    return {
+      items: rows.map((x) => ({ id: x.id, orgName: x.org_name, name: x.person, contact: x.contact, employees: x.employees, plan: x.plan, createdAt: x.created_at.toISOString(), handled: x.handled_at !== null })),
+      waiting: Number(rows[0]?.waiting ?? 0),
+    };
+  }
+
+  async setRequestHandled(id: string, handled: boolean): Promise<{ id: string; handled: boolean }> {
+    const r = UUID_RE.test(id) ? await this.pool.query('SELECT platform_org_request_handled($1, $2) AS ok', [id, handled]) : null;
+    if (!r?.rows[0]?.ok) throw new PlatformError(404, 'not_found', 'no such request');
+    return { id, handled };
   }
 
   /** Gives an organisation or a personal account a plan; it counts at once, also in a running meeting. Audited there. */

@@ -16,7 +16,7 @@ export function Closing({ lang }: { lang: Lang }) {
         <p className="ln-lead">{tx(lang, 'lnHeroNote')}</p>
       </div>
       <ActionBar context="inline" align="end">
-        <ButtonLink href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(tx(lang, 'lnPriceMailSubject'))}`} variant="secondary" size="lg" data-testid="closing-contact">
+        <ButtonLink href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(tx(lang, 'lnPriceMailSubject'))}`} data-org-request="" variant="secondary" size="lg" data-testid="closing-contact">
           {tx(lang, 'lnCtaOrg')}
         </ButtonLink>
         <ButtonLink href="/signup" variant="primary" size="lg">{tx(lang, 'lnStartFree')}</ButtonLink>

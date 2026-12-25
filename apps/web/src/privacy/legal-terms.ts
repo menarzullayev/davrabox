@@ -10,8 +10,8 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'The service',
         paragraphs: [
-          'SamMeet lets people and organisations hold video meetings, share files in a meeting and record it on the recorder’s own computer, and lets organisations keep employee attendance. The operator of the service (name, legal form and address: to be confirmed) is called “we” here.',
-          'The service is in a pilot. It is provided as it is, without a promise of uninterrupted availability. The data is backed up every day and backups are kept for 14 days; still keep your own copy of anything you cannot lose.',
+          'SamMeet lets people and organisations hold video meetings and record them on the recorder’s own computer, and lets organisations keep employee attendance. The operator of the service (name, legal form and address: to be confirmed) is called “we” here.',
+          'The service is in a pilot. It is provided as it is, without a promise of uninterrupted availability. Keep your own copy of anything you cannot lose.',
         ],
       },
       {
@@ -29,7 +29,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Do not use SamMeet for anything unlawful, to harass people, to send malware, or to attack or overload the service.',
           'Do not try to get into other organisations\' data or to get around limits or security.',
-          'Files are scanned for malware; a file that is rejected is not stored.',
+          'Files (only in older meetings without encryption) are scanned for malware; a file that is rejected is not stored.',
         ],
       },
       {
@@ -75,8 +75,8 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'Сервис',
         paragraphs: [
-          'SamMeet позволяет людям и организациям проводить видеовстречи, делиться файлами во встрече и записывать её на компьютер того, кто записывает, а организациям — вести учёт посещаемости сотрудников. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
-          'Сервис работает в режиме пилота. Он предоставляется «как есть», без обещания бесперебойной доступности. Данные ежедневно копируются, резервные копии хранятся 14 дней; всё же храните свою копию того, что нельзя потерять.',
+          'SamMeet позволяет людям и организациям проводить видеовстречи и записывать их на компьютер того, кто записывает, а организациям — вести учёт посещаемости сотрудников. Оператор сервиса (наименование, организационно-правовая форма и адрес уточняются) далее называется «мы».',
+          'Сервис работает в режиме пилота. Он предоставляется «как есть», без обещания бесперебойной доступности. Храните свою копию того, что нельзя потерять.',
         ],
       },
       {
@@ -94,7 +94,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'Не используйте SamMeet для незаконных целей, для преследования людей, рассылки вредоносных программ, а также для атак на сервис и его перегрузки.',
           'Не пытайтесь получить доступ к данным других организаций и обойти ограничения или защиту.',
-          'Файлы проверяются на вредоносное ПО; отклонённый файл не сохраняется.',
+          'Файлы (только в прежних встречах без шифрования) проверяются на вредоносное ПО; отклонённый файл не сохраняется.',
         ],
       },
       {
@@ -140,8 +140,8 @@ export const TERMS_TEXT: LegalTexts = {
         id: 'service',
         heading: 'Xizmat',
         paragraphs: [
-          'SamMeet odamlar va tashkilotlarga video uchrashuvlar o‘tkazish, uchrashuvda fayl ulashish va uni yozib olayotgan odamning o‘z kompyuteriga yozib olish, tashkilotlarga esa xodimlar davomatini yuritish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda «biz» deb ataladi.',
-          'Xizmat pilot rejimida ishlamoqda. U «borligicha» taqdim etiladi, uzluksiz ishlashga va’da berilmaydi. Ma’lumotlarning zaxira nusxasi har kuni olinadi va 14 kun saqlanadi; baribir yo‘qotib bo‘lmaydigan narsaning o‘z nusxasini saqlang.',
+          'SamMeet odamlar va tashkilotlarga video uchrashuvlar o‘tkazish va ularni yozib olayotgan odamning o‘z kompyuteriga yozib olish, tashkilotlarga esa xodimlar davomatini yuritish imkonini beradi. Xizmat operatori (nomi, tashkiliy-huquqiy shakli va manzili aniqlanadi) bu yerda «biz» deb ataladi.',
+          'Xizmat pilot rejimida ishlamoqda. U «borligicha» taqdim etiladi, uzluksiz ishlashga va’da berilmaydi. Yo‘qotib bo‘lmaydigan narsaning o‘z nusxasini saqlang.',
         ],
       },
       {
@@ -159,7 +159,7 @@ export const TERMS_TEXT: LegalTexts = {
         items: [
           'SamMeet’dan qonunga xilof maqsadlarda, odamlarni ta’qib qilish, zararli dastur yuborish, shuningdek xizmatga hujum qilish yoki uni ortiqcha yuklash uchun foydalanmang.',
           'Boshqa tashkilotlar ma’lumotlariga kirishga yoki cheklov va himoyani aylanib o‘tishga urinmang.',
-          'Fayllar zararli dasturga tekshiriladi; rad etilgan fayl saqlanmaydi.',
+          'Fayllar (faqat shifrlanmagan eski uchrashuvlarda) zararli dasturga tekshiriladi; rad etilgan fayl saqlanmaydi.',
         ],
       },
       {

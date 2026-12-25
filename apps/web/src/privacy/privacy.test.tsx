@@ -69,7 +69,7 @@ describe('legal texts', () => {
     for (const l of LANGS) {
       const text = JSON.stringify(PRIVACY_TEXT[l]);
       // owner decision 2026-12-25: no server location or hosting provider in public texts
-      expect(text, l).not.toMatch(/Oracle|Frankfurt|Франкфурт|Germaniya|Германи|Germany|Hosting:|Хостинг:|Xosting:|serverimizda|нашем сервере|our server|same server|том же сервере|shu server|o‘sha server/);
+      expect(text, l).not.toMatch(/Oracle|Frankfurt|Франкфурт|Germaniya|Германи|Germany|Hosting:|Хостинг:|Xosting:|serverimizda|нашем сервере|our server|same server|том же сервере|shu server|o‘sha server|[Bb]ackup|[Zz]axira|[Рр]езервн/);
       expect(text, l).toContain('Anthropic');
       expect(PRIVACY_TEXT[l].sections.some((s) => s.id === 'assistant'), l).toBe(true);
       for (const n of ['90', '365', '30']) expect(text, `${l} ${n}`).toContain(n);
@@ -82,6 +82,13 @@ describe('legal texts', () => {
       expect(body, l).toContain(PRIVACY_CONTACT);
       expect(body, l).not.toContain('davrabox.uz');
       expect(body, l).not.toContain(`${PRIVACY_CONTACT} (`);
+    }
+  });
+  it('the terms promise neither backups nor file sharing in new meetings', () => {
+    for (const l of LANGS) {
+      const text = JSON.stringify(TERMS_TEXT[l]);
+      expect(text, l).not.toMatch(/backed up|backups|zaxira|езервн/);
+      expect(JSON.stringify(TERMS_TEXT[l].sections[0]), l).not.toMatch(/fayl|файл|file/i);
     }
   });
   it('describes Google user data with the Limited Use statement in every language', () => {

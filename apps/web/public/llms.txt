@@ -1,13 +1,13 @@
 # SamMeet
 
-> SamMeet is a video meetings and employee attendance system. Meetings run in the browser with a waiting room and host controls, chat and files, screen sharing, local recording and automatic end-to-end encryption. Organisations also get employee attendance (face check-in inside the office zone or at an office kiosk), SSO, an admin console, an audit log and a REST API with webhooks.
+> SamMeet is a video meetings and employee attendance system. Meetings run in the browser with a waiting room and host controls, chat, screen sharing, local recording and automatic end-to-end encryption. Organisations also get employee attendance (face check-in inside the office zone or at an office kiosk), SSO, an admin console, an audit log and a REST API with webhooks.
 
 The product interface is available in Uzbek, Russian and English.
 
 ## Accounts and plans
 
 - Personal account: free, with no time limit and no bank card. Anyone can sign up with a name, email and password (or through Google or Microsoft). Each meeting has up to 100 participants and lasts up to 60 minutes. Anyone with the link or meeting code can join, guests included.
-- Organisations (Business and Enterprise): opened only by the SamMeet platform administrator; there is no self-service organisation sign-up and no trial. Terms and limits are agreed with the organisation. Contact: sammeeet.uz@gmail.com.
+- Organisations (Business and Enterprise): opened only by the SamMeet platform administrator; there is no self-service organisation sign-up and no trial. Terms and limits are agreed with the organisation. Contact: the request form behind "Contact us" on the home page, or sammeeet.uz@gmail.com.
 - Inside an organisation, administrators add employees with a login and password ("Add employee") and manage departments, meeting policies, guests and integrations.
 
 ## Modules

@@ -18,6 +18,15 @@ describe('the public pages without JavaScript', () => {
     expect(pages['help.html']).toContain(HELP.faq[0]!.uz.q);
     expect(pages['index.html']).toMatch(/<noscript>.*video uchrashuvlar.*<\/noscript>/s);
   });
+  it('each has a Russian and an English copy, with its language named', () => {
+    expect(Object.keys(pages)).toHaveLength(12);
+    for (const l of ['ru', 'en'] as const) {
+      expect(pages[`help.${l}.html`]).toContain(HELP.faq[0]![l].q);
+      expect(pages[`terms.${l}.html`]).not.toContain('Foydalanish shartlari');
+      for (const p of ['index', 'help', 'privacy', 'terms']) expect(parse(pages[`${p}.${l}.html`]!).documentElement.lang).toBe(l);
+      expect(parse(pages[`privacy.${l}.html`]!).title).toBe(`${PRIVACY_TEXT[l].title} - SamMeet`);
+    }
+  });
   it('the text is escaped and the application still starts on every page', () => {
     for (const [name, html] of Object.entries(pages)) {
       expect(html, name).toContain('id="root"');

@@ -10,6 +10,8 @@ import { platformOwners, PlatformService } from '../platform/platform.service.js
 import { createIdentityVerifier, createPendingVerifier, createVerifier } from '../auth/jwt.js';
 import { loadConfig, type Config } from '../config.js';
 import { loadSignupSettings } from './limits.js';
+import { createMailer } from '../notify/mailer.js';
+import { ORG_REQUESTS, OrgRequestController, OrgRequestService } from './org-request.js';
 import { TrialRetentionJob } from './retention.job.js';
 import { TrialRoomSweeper } from './room-sweeper.js';
 import { OrgSetupController, PENDING_VERIFIER, SIGNUP, SignupController } from './signup.controller.js';
@@ -30,7 +32,7 @@ const SWEEPER = Symbol('TRIAL_SWEEPER');
  * trial room watchdog) run unless SIGNUP_BACKGROUND_JOBS=0.
  */
 @Module({
-  controllers: [SignupController, OrgSetupController, TrialController, PlatformController],
+  controllers: [SignupController, OrgRequestController, OrgSetupController, TrialController, PlatformController],
   providers: [
     { provide: SIGNUP_CONFIG, useFactory: () => loadConfig() },
     { provide: SIGNUP_POOL, useFactory: (cfg: Config) => createPool(cfg.DATABASE_URL, 4), inject: [SIGNUP_CONFIG] },
@@ -51,6 +53,11 @@ const SWEEPER = Symbol('TRIAL_SWEEPER');
       provide: SIGNUP,
       useFactory: (pool: Pool, cfg: Config, kc: KeycloakAdmin | null) => new SignupService(pool, loadSignupSettings(process.env, cfg.LIVEKIT_API_SECRET), kc),
       inject: [SIGNUP_POOL, SIGNUP_CONFIG, KEYCLOAK],
+    },
+    {
+      provide: ORG_REQUESTS,
+      useFactory: (pool: Pool, cfg: Config) => new OrgRequestService(pool, loadSignupSettings(process.env, cfg.LIVEKIT_API_SECRET), createMailer(cfg)),
+      inject: [SIGNUP_POOL, SIGNUP_CONFIG],
     },
     { provide: TRIAL_LIMITS, useFactory: (pool: Pool) => new TrialLimits(pool), inject: [SIGNUP_POOL] },
     // The trial status endpoint is authenticated like every other one.
@@ -76,18 +83,23 @@ export class SignupModule implements OnApplicationBootstrap, OnApplicationShutdo
     @Inject(SIGNUP_POOL) private readonly pool: Pool,
     @Inject(RETENTION) private readonly retention: TrialRetentionJob,
     @Inject(SWEEPER) private readonly sweeper: TrialRoomSweeper,
+    @Inject(ORG_REQUESTS) private readonly requests: OrgRequestService,
   ) {}
+  private purge: NodeJS.Timeout | null = null;
 
   onApplicationBootstrap(): void {
     if (process.env['SIGNUP_BACKGROUND_JOBS'] === '0') return;
     // Trials are no longer offered (owner decision 2026-12-22): nothing deletes an organisation by itself.
     if (process.env['TRIAL_RETENTION'] === '1') this.retention.start();
     this.sweeper.start();
+    this.purge = setInterval(() => void this.requests.purge().catch((e: unknown) => console.error('org request retention failed:', e instanceof Error ? e.message : 'error')), 3_600_000);
+    this.purge.unref();
   }
 
   async onApplicationShutdown(): Promise<void> {
     this.retention.stop();
     this.sweeper.stop();
+    if (this.purge) clearInterval(this.purge);
     if (!this.pool.ended) await this.pool.end(); // ManagedPool also closes itself; either order is safe
   }
 }

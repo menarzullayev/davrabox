@@ -19,6 +19,8 @@ const calls = vi.hoisted(() => ({
   platformToday: vi.fn(),
   platformAccounts: vi.fn(),
   platformSetPlan: vi.fn(),
+  platformOrgRequests: vi.fn(),
+  platformSetRequestHandled: vi.fn(),
 }));
 vi.mock('../api', async (orig) => {
   const real = await orig<typeof import('../api')>();
@@ -56,6 +58,7 @@ beforeEach(() => {
   history.replaceState(null, '', '/platform');
   for (const f of Object.values(calls)) f.mockReset();
   calls.platformToday.mockResolvedValue({ date: '2026-12-23', items: [] });
+  calls.platformOrgRequests.mockResolvedValue({ items: [], waiting: 0 });
 });
 afterEach(cleanup);
 
@@ -234,6 +237,17 @@ describe('platform console', () => {
     fireEvent.click(await screen.findByRole('radio', { name: en.saPlanMax }));
     await waitFor(() => expect(calls.platformSetPlan).toHaveBeenCalledWith('tok', org.id, 'max'));
     expect(await screen.findByText(en.saPlanMaxGiven.replace('{name}', org.name))).toBeTruthy();
+  });
+
+  it('shows how many organisation requests wait, how to reach them, and marks one as handled', async () => {
+    calls.platformOrgs.mockResolvedValue({ items: [org] });
+    calls.platformOrgRequests.mockResolvedValue({ items: [{ id: 'q1', orgName: 'Namuna', name: 'Dilnoza', contact: '+998 90 123-45-67', employees: 40, plan: 'business', createdAt: org.createdAt, handled: false }], waiting: 1 });
+    calls.platformSetRequestHandled.mockResolvedValue({ id: 'q1', handled: true });
+    render(wrap(<PlatformConsole lang="en" getToken={token} />));
+    fireEvent.click(await screen.findByRole('tab', { name: `${en.saTabRequests} (1)` }));
+    expect((await screen.findByRole('link', { name: '+998 90 123-45-67' })).getAttribute('href')).toBe('tel:+998901234567');
+    fireEvent.click(screen.getByTestId('sa-request-handled'));
+    await waitFor(() => expect(calls.platformSetRequestHandled).toHaveBeenCalledWith('tok', 'q1', true));
   });
 
   it('lists personal accounts, searches them and gives one the Maximum plan', async () => {

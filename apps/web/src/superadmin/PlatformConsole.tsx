@@ -12,6 +12,7 @@ import { setManagedOrg } from '../platform/manage';
 import { hrPath } from '../routes';
 import type { Filter } from '../attendance/TodayPeople';
 import { Accounts, useSetPlan } from './Accounts';
+import { Requests, useOrgRequests } from './Requests';
 import { AllNumbers, AllPeople } from './AllToday';
 import { OrgsTable } from './OrgsTable';
 import './platform.css';
@@ -113,7 +114,8 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const orgs = useQuery({ queryKey: ORGS_KEY, queryFn: async () => (await api.platformOrgs(await getToken())).items, retry: false });
   const today = useQuery({ queryKey: ['platform', 'today'], queryFn: async () => api.platformToday(await getToken()), retry: false, enabled: orgs.isSuccess && orgs.data.length > 0 });
-  const [tab, setTab] = useState(() => (['today', 'accounts'].find((x) => location.hash === `#${x}`) ?? 'orgs'));
+  const [tab, setTab] = useState(() => (['today', 'accounts', 'requests'].find((x) => location.hash === `#${x}`) ?? 'orgs'));
+  const waiting = useOrgRequests(getToken, orgs.isSuccess).data?.waiting ?? 0;
   const pickTab = (id: string) => {
     setTab(id);
     history.replaceState(history.state, '', id === 'orgs' ? location.pathname : `#${id}`);
@@ -193,6 +195,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
           { id: 'orgs', label: t(lang, 'saTabOrgs'), panel: tab === 'orgs' ? list() : null },
           { id: 'today', label: t(lang, 'saTabToday'), panel: tab === 'today' ? people() : null },
           { id: 'accounts', label: t(lang, 'saTabAccounts'), panel: tab === 'accounts' ? <Accounts lang={lang} getToken={getToken} /> : null },
+          { id: 'requests', label: waiting ? `${t(lang, 'saTabRequests')} (${waiting})` : t(lang, 'saTabRequests'), panel: tab === 'requests' ? <Requests lang={lang} getToken={getToken} /> : null },
         ]}
       />
 

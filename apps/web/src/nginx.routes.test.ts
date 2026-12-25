@@ -5,7 +5,7 @@ import { isKnownPath } from './routes';
 
 // nginx.conf lists the addresses that get the application; everything else is a real 404. The list must not fall behind routes.ts.
 const conf = readFileSync(resolve(__dirname, '../nginx.conf'), 'utf8');
-const rules = [...conf.matchAll(/location ~ (\S+) \{ rewrite \S+ \/(?:index|\$1)\.html last; \}/g)].map((m) => new RegExp(m[1]!));
+const rules = [...conf.matchAll(/location ~ (\S+) \{ rewrite \S+ \/(?:index|\$1\$lang_ext)\.html last; \}/g)].map((m) => new RegExp(m[1]!));
 const served = (p: string) => p === '/' || rules.some((r) => r.test(p));
 
 describe('nginx.conf knows the addresses of the application', () => {
