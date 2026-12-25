@@ -215,7 +215,7 @@ export function Overview({ todo: ask = loadTodo }: { todo?: () => Promise<Todo> 
               <>
                 <div className="ov-share"><ShareLine c={today.totals} lang={lang} /></div>
                 <ul className="set-index set-index--one">
-                  <li><Go to={hrPath('today')} id="today">{pt(lang, 'todayMore')}</Go></li>
+                  <li><Go to={hrPath('today')} id="today-more">{pt(lang, 'todayMore')}</Go></li>
                 </ul>
               </>
             )}
