@@ -86,7 +86,7 @@ describe('left panel', () => {
     expect(names).toEqual(['Home', 'Meetings', 'Library', 'Settings', 'Help']);
     expect(within(nav).getByTestId('nav-meetings').getAttribute('aria-current')).toBe('page');
     rerender(<HomeScreen {...homeProps({ section: 'meetings', isAdmin: true })} />);
-    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Meetings', 'Library', 'Admin panel', 'Organisation settings', 'Audit log', 'Integrations', 'Encryption keys', 'Settings', 'Help']);
+    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Meetings', 'Library', 'Admin panel', 'Settings', 'Help']);
   });
   it('each section renders its page', async () => {
     const { rerender } = render(<HomeScreen {...homeProps({ section: 'meetings' })} />);

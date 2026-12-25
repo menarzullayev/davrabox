@@ -2,7 +2,7 @@
   "routes": {
     "entry": { "src": null, "maxKb": 134 },
     "landing": { "src": "src/landing/Landing.tsx", "maxKb": 176 },
-    "app": { "src": "src/AppWithData.tsx", "maxKb": 250 },
+    "app": { "src": "src/AppWithData.tsx", "maxKb": 252 },
     "call": { "src": ["src/AppWithData.tsx", "src/Call.tsx"], "maxKb": 465 },
     "kiosk": { "src": "src/kiosk/KioskPage.tsx", "maxKb": 166 }
   }

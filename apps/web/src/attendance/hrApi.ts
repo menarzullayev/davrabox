@@ -269,6 +269,43 @@ export interface TimesheetGrid {
 }
 export type TimesheetFile = 'xlsx' | 'pdf';
 
+export type OrderKind = 'hire' | 'dismiss' | 'transfer' | 'leave' | 'trip' | 'reward' | 'reprimand' | 'other';
+/** One HR order of the register (GET /v1/admin/attendance/orders). Dates are "YYYY-MM-DD". */
+export interface HrOrder {
+  id: string;
+  number: string;
+  date: string;
+  kind: OrderKind;
+  employeeId: string | null;
+  employee: string | null;
+  department: string | null;
+  from: string | null;
+  to: string | null;
+  body: string;
+  /** Its days are in the timesheet as this absence. */
+  inTimesheet: boolean;
+  absence: string | null;
+  by: string | null;
+  cancelledAt: string | null;
+}
+export interface OrdersPage {
+  organization: string;
+  nextNumber: string;
+  employees: Array<{ id: string; name: string }>;
+  absenceTypes: Array<{ id: string; name: string }>;
+  items: HrOrder[];
+}
+export interface NewOrder {
+  number: string;
+  date: string;
+  kind: OrderKind;
+  employeeId: string | null;
+  from: string | null;
+  to: string | null;
+  body: string;
+  absenceTypeId: string | null;
+}
+
 /** The HR tab's calls (everything under /v1/attendance except check-in). */
 export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOptions['fetchFn']) {
   const o = { token: getToken, fetchFn };
@@ -329,6 +366,9 @@ export function createHrClient(getToken: () => Promise<string>, fetchFn?: HttpOp
       const res = await request(`/v1/admin/attendance/timesheet${buildQuery({ month, format, lang, departmentId })}`, o);
       return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get('Content-Disposition'), `timesheet-${month}.${format}`) };
     },
+    orders: (year: number) => json<OrdersPage>(`/v1/admin/attendance/orders${buildQuery({ year: String(year) })}`, o),
+    createOrder: (body: NewOrder) => json<{ id: string }>('/v1/admin/attendance/orders', { ...o, method: 'POST', body }),
+    cancelOrder: (id: string) => json<{ id: string }>(`/v1/admin/attendance/orders/${encodeURIComponent(id)}/cancel`, { ...o, method: 'POST' }),
     swaps: () => json<{ items: Swap[] }>(`${P}/swaps`, o),
     swapColleagues: () => json<{ items: Array<{ id: string; name: string }> }>(`${P}/swaps/colleagues`, o),
     createSwap: (b: { partnerId: string; requesterDay: string; partnerDay: string; reason: string }) => json<{ id: string }>(`${P}/swaps`, { ...o, method: 'POST', body: b }),

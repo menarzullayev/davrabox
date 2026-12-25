@@ -146,6 +146,13 @@ function fakeHr(empty: boolean, fail: boolean): HrClient {
     holidays: async () => list([{ id: 'h1', day: '2026-12-31', name: 'Yangi yil arafasi', kind: 'holiday' }]),
     shiftSettings: async () => ({ nightStart: '22:00', nightEnd: '06:00', checkinBeforeMin: 60, checkinAfterMin: 120 }),
     timesheet: async (m: string) => (empty ? { ...timesheet(m), rows: [] } : timesheet(m)),
+    orders: async (y: number) => ({
+      organization: 'Namuna MChJ',
+      nextNumber: '5',
+      employees: NAMES.map((name, i) => ({ id: `e${i}`, name })),
+      absenceTypes: [{ id: 'a1', name: 'Kasallik' }, { id: 'a2', name: 'Mehnat taʼtili' }],
+      items: empty || y !== 2026 ? [] : ([['4', '2026-12-22', 'leave', 1, '2026-12-28', '2027-01-10', true], ['3', '2026-12-15', 'trip', 2, '2026-12-16', '2026-12-18', true], ['2-K', '2026-12-03', 'hire', 5, '2026-12-04', null, false], ['1', '2026-11-20', 'other', null, null, null, false]] as const).map(([number, date, kind, who, from, to, inTimesheet], i) => ({ id: `o${i}`, number, date, kind, employeeId: who === null ? null : `e${who}`, employee: who === null ? null : NAMES[who]!, department: who === null ? null : DEPTS[who % 3]!.name, from, to, inTimesheet, absence: inTimesheet ? 'Mehnat taʼtili' : null, body: 'Asos: xodimning arizasi.\nXodimga yillik asosiy mehnat taʼtili berilsin.', by: NAMES[0]!, cancelledAt: i === 1 ? iso(17, 10) : null })),
+    }),
     swaps: async () => list([{ id: 'w1', requester: { id: 'e1', name: NAMES[1] }, partner: { id: 'e2', name: NAMES[2] }, requesterDay: '2026-12-24', partnerDay: '2026-12-27', reason: 'Toʻy', state: 'pending_manager', note: null, createdAt: iso(20, 10), mine: false, incoming: false, canDecide: true }]),
     records: async () => ({
       summary: empty ? { total: 0, onTime: 0, late: 0, outside: 0 } : { total: 412, onTime: 351, late: 61, outside: 18 },

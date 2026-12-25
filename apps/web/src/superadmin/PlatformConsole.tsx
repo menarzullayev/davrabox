@@ -19,7 +19,7 @@ import { Requests, useOrgRequests } from './Requests';
 import { AllNumbers, AllPeople } from './AllToday';
 import { OrgsTable } from './OrgsTable';
 import './platform.css';
-import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Segmented, Select, Stack, Tabs, TextField, useToast, IconPlus, IconRefresh } from '../ui';
+import { ActionBar, Alert, Badge, Button, Dialog, EmptyState, LoadingState, Segmented, Stack, Tabs, TextField, useToast, IconPlus, IconRefresh } from '../ui';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORGS_KEY = ['platform', 'orgs'] as const;
@@ -135,7 +135,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const [filter, setFilter] = useState<Filter>('all');
   const manage = (o: { slug: string; name: string }) => {
     setManagedOrg(o);
-    location.assign(hrPath()); // a fresh page, so nothing of another organisation stays in a cache
+    location.assign(hrPath('today')); // a fresh page, so nothing of another organisation stays in a cache
   };
   const list = () =>
     orgs.isPending ? (
@@ -158,14 +158,6 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
 
   return (
     <main className="sa" id="main" tabIndex={-1} data-testid="platform-console">
-      {/* Phones have no side panel: the pages of its "Platform" group are this picker, as in HR and administration. */}
-      <div className="adm-picker" data-testid="platform-picker">
-        <Select label={t(lang, 'shAdmin')} value={page} onChange={(e) => navigate(e.target.value ? `${path}#${e.target.value}` : path)}>
-          <option value="">{t(lang, 'shAdmin')}</option>
-          <option value="accounts">{t(lang, 'saTabAccounts')}</option>
-          <option value="requests">{t(lang, 'saTabRequests')}</option>
-        </Select>
-      </div>
       {page === 'accounts' ? (
         <>
           <PageHead title={t(lang, 'saTabAccounts')} lead={t(lang, 'saAccountsLead')} />

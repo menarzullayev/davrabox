@@ -13,13 +13,14 @@ import type { HrAccess, HrClient, Notice } from './hrApi';
 import { TeamBalancesView } from './BalancesViews';
 import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrViews';
 import { RecordsView } from './RecordsView';
-import { groupsFor, HR_ITEM as ITEM, type HrGroup as Group, type HrSection } from './sections';
+import { groupsFor, MINE, HR_ITEM as ITEM, type HrGroup as Group, type HrSection } from './sections';
 import { TimesheetView } from './TimesheetView';
 import { RosterSetup } from './ShiftSetup';
 import { MyRoster, RosterView, SwapApprovals, SwapsView } from './RosterViews';
 
 // Employees, departments and the attendance settings are the administrator's screens: their own chunk, nobody else downloads it.
 const HrAdmin = lazy(() => import('../admin/HrAdmin').then((m) => ({ default: m.HrAdmin })));
+const OrdersView = lazy(() => import('./OrdersView').then((m) => ({ default: m.OrdersView })));
 const SetupGuide = lazy(() => import('./SetupGuide').then((m) => ({ default: m.SetupGuide })));
 
 const NOTICE: Record<Notice['kind'], Key> = { roster_change: 'hrNoticeRoster', swap: 'hrNoticeSwap', swap_request: 'hrNoticeSwapAsked', swap_refused: 'hrNoticeSwapRefused' };
@@ -140,6 +141,12 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
         return <TimesheetView client={hr} lang={lang} />;
       case 'roster':
         return <RosterView client={hr} lang={lang} isAdmin={access?.isAdmin === true} />;
+      case 'orders':
+        return (
+          <Suspense fallback={<LoadingState label={t(lang, 'hrLoading')} />}>
+            <OrdersView client={hr} lang={lang} />
+          </Suspense>
+        );
       case 'shifts':
         return <RosterSetup client={hr} lang={lang} />;
       default:
@@ -167,9 +174,10 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
       ) : (
         <>
           {shell.inShell ? null : nav}
-          <div className="adm-picker" data-testid="hr-section-picker">
+          {/* An administrator's pages have the picker of the admin panel (AppShell); here stay the person's own. */}
+          {shell.inShell && access.isAdmin && !MINE.includes(current) ? null : <div className="adm-picker" data-testid="hr-section-picker">
             <Select label={t(lang, 'hrSections')} value={current} onChange={(e) => go(e.target.value as HrSection)}>
-              {groups.map((g) => (
+              {groups.filter((g) => !shell.inShell || !access.isAdmin || g.items.some((s) => MINE.includes(s))).map((g) => (
                 <optgroup key={g.label} label={t(lang, g.label)}>
                   {g.items.map((s) => (
                     <option key={s} value={s}>
@@ -179,10 +187,10 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
                 </optgroup>
               ))}
             </Select>
-          </div>
+          </div>}
           {access.isEmployee && <Notices client={hr} lang={lang} />}
           {/* The administrator's screens bring the same head with their own buttons. */}
-          {current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} />}
+          {current === 'orders' || current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} />}
           <div key={current}>{panel(current)}</div>
         </>
       )}

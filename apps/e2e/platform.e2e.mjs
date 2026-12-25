@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pickOption } from './pick.mjs';
 import { writePng } from './face-photo.mjs';
 import { BASE, launchBrowser, newEnglishContext } from './kc.mjs';
 
@@ -138,6 +139,14 @@ try {
   await owner.goto(BASE + '/hr/people');
   const seen = await owner.locator(`section[aria-labelledby="sec-users"] table.data tbody tr:has-text("${emp.last}")`).waitFor({ timeout: 20000 }).then(() => true, () => false);
   check('and sees its employee', seen);
+  await owner.getByTestId('hr-nav-orders').click();
+  await owner.getByTestId('order-add').click();
+  await pickOption(owner, '[data-testid=order-kind]', 'other');
+  await owner.fill('[data-testid=order-text]', 'Office hours in January');
+  await owner.getByTestId('order-save').click();
+  const ordered = await owner.locator('[data-testid=order-row]:has-text("№ 1")').waitFor({ timeout: 20000 }).then(() => true, () => false);
+  check('the admin panel has the orders of that organisation, and a new one is number 1', ordered, ordered ? '' : (await owner.locator('dialog[open] [role=alert]').allInnerTexts()).join(' | '));
+  check('the admin panel has no meetings in its side panel', (await owner.getByTestId('nav-meetings').count()) === 0);
   await owner.getByTestId('org-bar-back').click();
   await owner.waitForURL(/\/platform/, { timeout: 20000 });
   await owner.getByTestId('sa-totals').waitFor({ timeout: 20000 });

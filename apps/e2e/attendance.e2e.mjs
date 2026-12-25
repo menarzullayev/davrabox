@@ -222,7 +222,7 @@ try {
   await pic.waitFor({ timeout: 15000 });
   const decoded = await a.waitForFunction(() => document.querySelector('[data-testid=hr-photo-img]')?.naturalWidth > 0, null, { timeout: 10000 }).then(() => true).catch(() => false);
   check('the photo taken at the check-in opens', decoded);
-  await a.goto(BASE + '/hr');
+  await a.goto(BASE + '/hr/today');
   await a.getByTestId('hr-nav-timesheet').click();
   await a.waitForSelector('[data-testid=ts-grid]', { timeout: 20000 });
   const row = a.locator(`[data-testid=ts-row]:has-text("${emp.last}")`);

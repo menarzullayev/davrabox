@@ -94,6 +94,11 @@
     text-decoration: none;
     transition: background-color var(--dur-1) var(--ease-standard), color var(--dur-1) var(--ease-standard);
   }
+  /* The admin panel's own side panel: the way back, its name and whose administration it is. */
+  .sh-area { display: grid; gap: var(--space-1); padding-bottom: var(--space-2); border-bottom: var(--border-w) solid var(--border); }
+  .sh-area__title { margin: var(--space-1) var(--space-3); color: var(--text); font-size: var(--text-base); font-weight: var(--weight-semibold); }
+  .sh-orgs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3); }
+  .sh-orgs .dx-btn { width: 100%; min-height: 3.5rem; height: auto; justify-content: flex-start; text-align: start; white-space: normal; }
   .sh-link:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
   .sh-link:is([aria-current='page'], [aria-current='true']) { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
   .sh-link:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
@@ -129,6 +134,7 @@
   /* The picker names the page, so neither its label nor a heading says it again. */
   @media (max-width: 639px) {
     .adm-picker { display: block; margin-bottom: var(--space-4); }
+    .sh-content > .adm-picker { margin: var(--space-4) var(--hm-gutter) 0; }
     .adm-picker .dx-field__label, .adm-picker ~ .pg-head .pg-title, .adm-picker ~ :not(.pg-head) .pg-title { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* Without its visible title the head takes only the room of what is left in it. */
     .adm-picker ~ * .lb-head__text, .adm-picker ~ .pg-head .lb-head__text { padding: 0; }

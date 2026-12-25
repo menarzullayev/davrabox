@@ -154,6 +154,9 @@ export class PrivacyService {
       const absences = await q(
         `SELECT r.type, r.from_at, r.to_at, r.reason, r.state, r.created_at FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE e.user_id = $1 ORDER BY r.created_at`,
       );
+      const orders = await q(
+        `SELECT o.number, o.order_date::text AS order_date, o.kind, o.starts_on::text AS starts_on, o.ends_on::text AS ends_on, o.body, o.cancelled_at FROM hr_orders o JOIN attendance_employees e ON e.id = o.employee_id WHERE e.user_id = $1 ORDER BY o.order_date, o.created_at`,
+      );
       const trail = await c.query(
         `SELECT created_at, action, target FROM audit_log WHERE actor_id = $1 ORDER BY id LIMIT ${EXPORT_AUDIT_CAP + 1}`,
         [targetId],
@@ -194,6 +197,7 @@ export class PrivacyService {
           checkIns: checkins.map((k) => ({ kind: k.kind, at: iso(k.at), zone: k.zone, latitude: k.lat, longitude: k.lng, outsideZone: k.outside_zone, device: k.device, hasPhoto: k.has_photo })),
           facePhotos: facePhotos.map((f) => ({ addedAt: iso(f.created_at), consentAt: iso(f.consent_at), consentVersion: f.consent_version })),
           requests: absences.map((r) => ({ type: r.type, from: iso(r.from_at), to: iso(r.to_at), reason: r.reason, state: r.state, createdAt: iso(r.created_at) })),
+          orders: orders.map((o) => ({ number: o.number, date: o.order_date, kind: o.kind, from: o.starts_on, to: o.ends_on, text: o.body, cancelledAt: iso(o.cancelled_at) })),
         },
         auditAsActor: trail.rows.slice(0, EXPORT_AUDIT_CAP).map((a) => ({ at: iso(a.created_at), action: a.action, target: a.target })),
         auditAsActorTruncated: trail.rows.length > EXPORT_AUDIT_CAP,
@@ -309,6 +313,7 @@ export class PrivacyService {
         [userId],
       );
       await c.query("UPDATE attendance_requests SET reason = '' WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]);
+      await c.query("UPDATE hr_orders SET body = '' WHERE employee_id IN (SELECT id FROM attendance_employees WHERE user_id = $1)", [userId]); // the number and the dates stay in the register
       await c.query('DELETE FROM attendance_notices WHERE user_id = $1', [userId]);
       // Closed months keep names: the person leaves them, as they leave the sheets worked out from the current data.
       await c.query(
