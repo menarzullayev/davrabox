@@ -17,11 +17,14 @@ export interface KioskDeps {
   resultMs: number;
   /** How long the "who are you" screen stays, counted from when the answer arrived (the server keeps it CONFIRM_TTL_MS, 60 s). */
   confirmMs?: number;
+  /** How long one person's refusal stays on the start screen, so the next person does not read it. */
+  problemMs?: number;
   /** Waits before the automatic retries of a start that failed (the last one repeats). */
   bootRetryMs?: number[];
 }
 const realDeps: KioskDeps = { openCamera, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), resultMs: 3000 };
 const CONFIRM_MS = 55_000; // a little under the server's 60 s, measured on this device's clock only, so a skewed tablet clock does not matter
+const PROBLEM_MS = 10_000;
 const BOOT_RETRY_MS = [5_000, 15_000, 60_000];
 const MAX_TIMEOUT = 2 ** 31 - 1; // setTimeout fires at once past this
 
@@ -39,8 +42,8 @@ const KIOSK_ERR: Record<string, Key> = {
   zone_missing: 'kioErrZone',
 };
 
-/** fetch() rejects with a TypeError when the request never reached the server (Chrome, Firefox and Safari each word it their way). */
-const isNetworkError = (e: unknown) => e instanceof TypeError && /fetch|network|load failed/i.test(e.message);
+/** fetch() rejects with a TypeError when the request never reached the server (Chrome, Firefox and Safari each word it their way), and with an AbortError when the time limit of kiosk/api.ts ran out. */
+const isNetworkError = (e: unknown) => (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) || (e as { name?: string } | null)?.name === 'AbortError';
 const codeOf = (e: unknown) => (e instanceof ApiError ? (e.code ?? (typeof e.extra?.['code'] === 'string' ? (e.extra['code'] as string) : '')) : '');
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
 const fmtTime = (iso: string, lang: Lang) => attendanceTime(iso, lang);
@@ -216,6 +219,12 @@ export default function KioskPage({ client: injected, deps = realDeps }: { clien
     const id = setTimeout(() => setScreen({ k: 'ready' }), deps.resultMs);
     return () => clearTimeout(id);
   }, [screen, deps.resultMs]);
+  useEffect(() => {
+    // No network or a suspended organisation is true for everybody: that stays.
+    if (screen.k !== 'ready' || !problem || problem === t(lang, 'kioOffline') || problem === t(lang, 'kioSuspended')) return;
+    const id = setTimeout(() => setProblem(null), deps.problemMs ?? PROBLEM_MS);
+    return () => clearTimeout(id);
+  }, [screen, problem, lang, deps.problemMs]);
   // An unanswered "who are you" screen goes away before the server's confirmation expires. Counted from when the answer arrived on
   // this device, not from the server's expiresAt: a tablet whose clock is off would otherwise close it at once or keep it for hours.
   useEffect(() => {

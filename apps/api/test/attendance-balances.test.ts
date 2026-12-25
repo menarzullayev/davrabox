@@ -423,7 +423,7 @@ describe('HR orders', () => {
     expect((await call('POST', `${O}/${r.body.id}/cancel`, adminA.token)).status).toBe(200);
     expect((await call('POST', `${O}/${r.body.id}/cancel`, adminA.token)).body.code).toBe('already_cancelled');
     expect((await mine(e, annual)).balance).toBe(before);
-    expect(await states()).toEqual(['rejected']);
+    expect(await states()).toEqual(['withdrawn']);
     expect((await call('GET', `${O}?year=2026`, adminA.token)).body.items.find((x: any) => x.id === r.body.id).cancelledAt).not.toBeNull();
   });
   it('a used number takes the absence back with it', async () => {
@@ -431,5 +431,125 @@ describe('HR orders', () => {
     const r = await call('POST', O, adminA.token, body({ number: '41', kind: 'trip', employeeId: e.empId, from: '2026-12-21', to: '2026-12-22', absenceTypeId: annual }));
     expect(r.body.code).toBe('number_taken');
     expect((await owner.query('SELECT 1 FROM attendance_requests WHERE employee_id = $1', [e.empId])).rowCount).toBe(0);
+  });
+});
+
+describe('review of 2026-12-25', () => {
+  const O = '/admin/attendance/orders';
+  const order = (o: object) => ({ number: uniq(), date: '2026-12-16', kind: 'leave', employeeId: null, from: null, to: null, body: '', absenceTypeId: annual, ...o });
+  const january = async (fn: () => Promise<void>) => {
+    const was = nowMs;
+    nowMs = Date.parse('2027-01-05T10:00:00Z');
+    try {
+      await fn();
+    } finally {
+      nowMs = was;
+    }
+  };
+
+  it('a leave order of a closed year, cancelled and written again, leaves the balance as it was', async () => {
+    const early = await mkEmp(deptX, '2025-03-01'); // ordered in December, before the unused days expire
+    const late = await mkEmp(deptX, '2025-03-01'); // everything in January
+    const leave = (e: Emp) => order({ employeeId: e.empId, from: '2026-12-21', to: '2026-12-25' });
+    const first = await call('POST', O, adminA.token, leave(early));
+    expect(first.status).toBe(201);
+    await january(async () => {
+      const start = [(await mine(early, annual)).balance, (await mine(late, annual)).balance];
+      expect(start).toEqual([1.75, 1.75]);
+      expect((await call('POST', `${O}/${first.body.id}/cancel`, adminA.token)).status).toBe(200);
+      expect((await mine(early, annual)).balance).toBe(1.75);
+      for (const e of [early, late]) {
+        for (let n = 0; n < 2; n++) {
+          const r = await call('POST', O, adminA.token, leave(e));
+          expect(r.status).toBe(201);
+          expect((await mine(e, annual)).balance).toBe(1.75);
+          expect((await call('POST', `${O}/${r.body.id}/cancel`, adminA.token)).status).toBe(200);
+          expect((await mine(e, annual)).balance).toBe(1.75);
+        }
+      }
+    });
+  });
+
+  it('an administrator takes an approved leave back, the employee withdraws an unanswered request', async () => {
+    const e = await mkEmp(deptX, '2025-03-01');
+    const id = await absence(e, annual, '2026-12-21', '2026-12-22');
+    expect((await approve(mgrX, id)).status).toBe(200);
+    expect((await mine(e, annual)).balance).toBe(19);
+    const w = (t: Actor, x: string) => call('POST', `/attendance/requests/${x}/withdraw`, t.token);
+    expect((await w(e.actor, id)).body.code).toBe('already_decided');
+    expect((await w(mgrX, id)).status).toBe(404);
+    expect((await w(adminB, id)).status).toBe(404);
+    const seen = (await call('GET', '/attendance/requests', adminA.token)).body.items.find((x: any) => x.id === id);
+    expect(seen).toMatchObject({ state: 'approved', canWithdraw: true });
+    expect((await w(adminA, id)).body).toEqual({ id, state: 'withdrawn' });
+    expect((await w(adminA, id)).body.code).toBe('not_approved');
+    expect((await mine(e, annual)).balance).toBe(21);
+    const again = await absence(e, annual, '2026-12-21', '2026-12-22'); // the days are free again
+    expect((await w(adminA, again)).body.code).toBe('not_approved');
+    expect((await w(e.actor, again)).status).toBe(200);
+    expect((await approve(mgrX, again)).body.code).toBe('already_decided');
+  });
+
+  it('an order for days already approved holds that absence: nothing is counted twice, cancelling takes it back', async () => {
+    const e = await mkEmp(deptX, '2025-03-01');
+    const id = await absence(e, annual, '2026-12-21', '2026-12-22');
+    await approve(mgrX, id);
+    expect((await call('POST', O, adminA.token, order({ employeeId: e.empId, from: '2026-12-21', to: '2026-12-23' }))).body.code).toBe('absence_overlap');
+    const r = await call('POST', O, adminA.token, order({ employeeId: e.empId, from: '2026-12-21', to: '2026-12-22' }));
+    expect(r.status).toBe(201);
+    expect((await mine(e, annual)).balance).toBe(19);
+    expect((await call('POST', O, adminA.token, order({ employeeId: e.empId, from: '2026-12-21', to: '2026-12-22' }))).body.code).toBe('absence_overlap');
+    expect((await call('POST', `/attendance/requests/${id}/withdraw`, adminA.token)).body.code).toBe('has_order');
+    expect((await call('POST', `${O}/${r.body.id}/cancel`, adminA.token)).status).toBe(200);
+    expect((await mine(e, annual)).balance).toBe(21);
+  });
+
+  it('a closed month takes no absence, and gives none back', async () => {
+    const e = await mkEmp(deptX, '2025-03-01');
+    const kept = await absence(e, annual, '2026-11-24', '2026-11-24');
+    await approve(mgrX, kept);
+    const waiting = await absence(e, annual, '2026-11-27', '2026-12-01');
+    await owner.query("INSERT INTO attendance_closed_months (org_id, month, sheet) VALUES ($1, '2026-11', '{\"rows\":[]}')", [adminA.orgId]);
+    try {
+      expect((await approve(mgrX, waiting)).body).toMatchObject({ code: 'month_closed', month: '2026-11' });
+      expect((await call('POST', `/attendance/requests/${kept}/withdraw`, adminA.token)).body.code).toBe('month_closed');
+      expect((await call('POST', O, adminA.token, order({ employeeId: e.empId, from: '2026-11-25', to: '2026-11-26' }))).body.code).toBe('month_closed');
+      expect((await mine(e, annual)).balance).toBe(20);
+    } finally {
+      await owner.query('DELETE FROM attendance_closed_months WHERE org_id = $1', [adminA.orgId]);
+    }
+    expect((await approve(mgrX, waiting)).status).toBe(200);
+  });
+
+  it('leave is not earned after the last day of work, nor in a month away', async () => {
+    const left = await mkEmp(deptX, '2026-01-10');
+    await owner.query("UPDATE attendance_employees SET active = false, ended_on = '2026-06-30' WHERE id = $1", [left.empId]);
+    await call('GET', `/attendance/balances/ledger?absenceTypeId=${annual}&employeeId=${left.empId}`, adminA.token);
+    expect((await ledger(left.empId, annual)).reduce((n, x) => n + x.days, 0)).toBe(10.5);
+    const back = await mkEmp(deptX, '2026-01-10');
+    await owner.query(`UPDATE attendance_employees SET breaks = '[{"from":"2026-03-16","to":"2026-06-30"}]' WHERE id = $1`, [back.empId]);
+    expect((await mine(back, annual)).balance).toBe(15.75); // April, May and June are not earned
+  });
+
+  it('leave of the next year is compared with what will be left then', async () => {
+    const e = await mkEmp(deptX, '2025-03-01');
+    const p = await call('GET', `/attendance/balances/preview?absenceTypeId=${annual}&from=2027-01-11&to=2027-01-15`, e.actor.token);
+    expect(p.body).toMatchObject({ days: 5, balance: 1.75, over: 3.25 });
+  });
+
+  it('an order keeps the name and the department of its day, also after the employee is removed', async () => {
+    const e = await mkEmp(deptX, '2025-03-01');
+    const r = await call('POST', O, adminA.token, order({ employeeId: e.empId, kind: 'transfer', absenceTypeId: null }));
+    expect(r.status).toBe(201);
+    await owner.query('UPDATE attendance_employees SET department_id = $2 WHERE id = $1', [e.empId, deptY]);
+    const seen = async () => (await call('GET', `${O}?year=2026`, adminA.token)).body.items.find((x: any) => x.id === r.body.id);
+    const name = (await owner.query('SELECT display_name FROM users WHERE id = $1', [e.actor.userId])).rows[0].display_name;
+    expect(await seen()).toMatchObject({ employee: name, department: 'X' });
+    await owner.query("INSERT INTO attendance_closed_months (org_id, month, sheet) VALUES ($1, '2026-10', $2)", [adminA.orgId, JSON.stringify({ rows: [{ employeeId: 'other' }, { employeeId: e.empId, employee: name }] })]);
+    expect((await call('DELETE', `/admin/attendance/employees/${e.empId}`, adminA.token)).status).toBe(200);
+    const rows = (await owner.query("SELECT sheet->'rows' AS rows FROM attendance_closed_months WHERE org_id = $1 AND month = '2026-10'", [adminA.orgId])).rows[0].rows;
+    expect(rows).toEqual([{ employeeId: 'other' }, { employeeId: e.empId, employee: name, userId: e.actor.userId }]); // erasing the account still finds it
+    await owner.query('DELETE FROM attendance_closed_months WHERE org_id = $1', [adminA.orgId]);
+    expect(await seen()).toMatchObject({ employee: name, department: 'X' });
   });
 });

@@ -151,7 +151,7 @@ describe('Plan & Limits panel', () => {
   });
   it('speaks Uzbek and Russian too', () => {
     const { rerender } = render(<HomeScreen {...props({ lang: 'uz', isAdmin: true, trial: trial() })} />);
-    expect(within(screen.getByTestId('plan-panel')).getByRole('heading').textContent).toBe('Reja va cheklovlar');
+    expect(within(screen.getByTestId('plan-panel')).getByRole('heading').textContent).toBe('Tarif va cheklovlar');
     expect(within(screen.getByTestId('plan-participants')).getByText('10')).toBeTruthy();
     rerender(<HomeScreen {...props({ lang: 'ru', isAdmin: true, trial: trial() })} />);
     expect(within(screen.getByTestId('plan-minutes')).getByText('30 мин')).toBeTruthy();
@@ -325,6 +325,19 @@ describe('join by code or link', () => {
     expect(screen.getByText('Code taken from the link: 308 1234 5678')).toBeTruthy();
     fireEvent.change(codeInput(), { target: { value: '30812345678' } });
     expect(screen.getByText('Code looks right: 308 1234 5678')).toBeTruthy();
+  });
+
+  it('a pasted link brings its passcode, and the next link does not inherit it', async () => {
+    const onJoin = vi.fn(async () => undefined);
+    render(<HomeScreen {...props({ onJoin })} />);
+    fireEvent.change(codeInput(), { target: { value: 'https://sammeet.example.test/j/30812345678#pwd=Abc%2012345' } });
+    fireEvent.submit(joinForm());
+    await waitFor(() => expect(onJoin).toHaveBeenLastCalledWith('30812345678', 'Abc 12345'));
+    fireEvent.change(codeInput(), { target: { value: 'https://sammeet.example.test/j/30899999999' } });
+    await waitFor(() => {
+      fireEvent.submit(joinForm());
+      expect(onJoin).toHaveBeenLastCalledWith('30899999999', undefined);
+    });
   });
 
   it('flags clearly wrong input at once and an incomplete code on submit', () => {

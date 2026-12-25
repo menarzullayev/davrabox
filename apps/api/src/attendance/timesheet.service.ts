@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
-import { employedOn, localDayRange, localTime, type DayEvent, type DayState } from './schedule.js';
+import { employedOn, localDayRange, localTime, type DayEvent, type DayState, type EmploymentBreak } from './schedule.js';
 import { addDays, dayStatusAt } from './shifts.js';
 import { dayHours } from './timesheet.hours.js';
 import { loadPlans } from './shifts.store.js';
@@ -117,7 +117,8 @@ export interface Timesheet {
 }
 
 /** A closed month as it is kept: every employee, with what the department filter and an erasure need to find a row. */
-type StoredRow = TimesheetRow & { employeeId: string; departmentId: string | null };
+/** userId: set when the person was removed from attendance, so that erasing the account still finds the row (deleteEmployee). */
+type StoredRow = TimesheetRow & { employeeId: string; departmentId: string | null; userId?: string };
 type StoredSheet = Omit<Timesheet, 'rows'> & { rows: StoredRow[] };
 
 /** Cell code per day state. A day off and an unscheduled day both show "-"; a day whose start is still ahead is empty. */
@@ -128,8 +129,8 @@ const CODE: Record<DayState, string> = { present: 'P', late: 'L', waiting: '', a
  * ahead (after `today`, the attendance zone's date) with no arrival is not an absence yet, and a day before the hire date is not
  * a working day of this person at all: both are an empty cell, not counted (`counted` false: no hours, no late minutes either).
  */
-export function dayCell(state: DayState, date: string, today: string, absence: string | undefined, hiredOn: string | null = null, endedOn: string | null = null): { code: string; absent: boolean; leave: boolean; counted: boolean } {
-  if (!employedOn(hiredOn, date, endedOn)) return { code: '', absent: false, leave: false, counted: false };
+export function dayCell(state: DayState, date: string, today: string, absence: string | undefined, hiredOn: string | null = null, endedOn: string | null = null, breaks: readonly EmploymentBreak[] = []): { code: string; absent: boolean; leave: boolean; counted: boolean } {
+  if (!employedOn(hiredOn, date, endedOn, breaks)) return { code: '', absent: false, leave: false, counted: false };
   if ((state === 'absent' || state === 'waiting') && absence) return { code: absence, absent: false, leave: true, counted: true };
   if (state === 'absent' && date > today) return { code: '', absent: false, leave: false, counted: true };
   return { code: CODE[state], absent: state === 'absent', leave: false, counted: true };
@@ -377,7 +378,7 @@ export class TimesheetService {
     return {
       ...s,
       departmentName: q.departmentId ? (s.departments.find((d) => d.id === q.departmentId)?.name ?? null) : null,
-      rows: s.rows.filter((r) => !q.departmentId || r.departmentId === q.departmentId).map(({ employeeId: _e, departmentId: _d, ...r }) => r),
+      rows: s.rows.filter((r) => !q.departmentId || r.departmentId === q.departmentId).map(({ employeeId: _e, departmentId: _d, userId: _u, ...r }) => r),
       closedAt: kept ? kept.closed_at.toISOString() : null,
     };
   }
@@ -392,7 +393,7 @@ export class TimesheetService {
 
     const emps = (
       await c.query(
-        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id, (${HIRED_ON})::text AS hired_on, e.ended_on::text AS ended_on
+        `SELECT e.id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, d.name AS department, e.schedule_id, e.department_id, (${HIRED_ON})::text AS hired_on, e.ended_on::text AS ended_on, e.breaks
          FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id LEFT JOIN departments d ON d.id = e.department_id
          -- A person who left stays in the months they worked; an erased one is in none.
          WHERE (CASE WHEN e.ended_on IS NULL THEN e.active ELSE e.ended_on >= $2::date END) AND u.erased_at IS NULL AND ($1::uuid IS NULL OR e.department_id = $1::uuid)
@@ -441,7 +442,7 @@ export class TimesheetService {
       for (const date of dates) {
         const s = dayStatusAt(evs, book.ctx(e.id, date), now);
         const absence = absences.get(`${e.id}|${date}`);
-        const cell = dayCell(s.state, date, today, absence?.code, e.hired_on ?? null, e.ended_on ?? null);
+        const cell = dayCell(s.state, date, today, absence?.code, e.hired_on ?? null, e.ended_on ?? null, e.breaks ?? []);
         row.cells.push(cell.code);
         if (cell.leave && absence?.name) row.leaves[Number(date.slice(8))] = absence.name;
         if (!cell.counted) continue; // before the hire date or after the last working day: nothing of this day counts

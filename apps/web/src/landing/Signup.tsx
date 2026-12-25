@@ -7,6 +7,7 @@ import { Alert, Button, Checkbox, Logo, Segmented, Spinner, TextField } from '..
 import { solveInWorker, solveWithTimeout, SolveTimeoutError, type AltchaChallenge, type Solver } from './altcha';
 import { usePrefs } from './usePrefs';
 import { weakPassword } from './passwordRules';
+import { TermsText } from './TermsText';
 import './landing.css';
 
 export interface PostResult {
@@ -208,7 +209,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
             />
             <div className="ln-su__terms">
               <Checkbox
-                label={<TermsText lang={lang} text="lnSuTerms" />}
+                label={<TermsText lang={lang} text={tx(lang, 'lnSuTerms')} />}
                 checked={agreed}
                 onChange={(e) => {
                   setAgreed(e.target.checked);
@@ -280,7 +281,7 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
                 </Button>
               ))}
               <p className="ln-su__note">
-                <TermsText lang={lang} text="lnSuTermsSocial" />
+                <TermsText lang={lang} text={tx(lang, 'lnSuTermsSocial')} />
               </p>
             </div>
           ) : null}
@@ -294,22 +295,6 @@ export default function Signup({ deps = defaultDeps }: { deps?: SignupDeps }) {
       </main>
     </div>
   );
-}
-
-/** A sentence that names the terms and the privacy notice, with both as links that open beside the half-filled form. */
-function TermsText({ lang, text }: { lang: Lang; text: 'lnSuTerms' | 'lnSuTermsSocial' }) {
-  const link = { terms: ['/terms', 'lnSuTermsLink'], privacy: ['/privacy', 'lnSuPrivacyLink'] } as const;
-  return tx(lang, text)
-    .split(/\{(terms|privacy)\}/)
-    .map((part, i) => {
-      if (i % 2 === 0) return part;
-      const [href, key] = link[part as keyof typeof link];
-      return (
-        <a key={part} href={href} target="_blank" rel="noopener">
-          {tx(lang, key)}
-        </a>
-      );
-    });
 }
 
 class HttpFailure extends Error {

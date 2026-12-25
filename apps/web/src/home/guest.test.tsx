@@ -67,6 +67,14 @@ describe('sign-in screen: two steps', () => {
     await waitFor(() => expect(p.onGuestJoin).toHaveBeenCalledWith(LINK, 'Ali', 'pw-1'));
   });
 
+  it('the passcode of a pasted link is sent instead of the one the page opened with', async () => {
+    const p = signIn({ initialCode: LINK, initialPasscode: 'pw-1' });
+    fireEvent.change(codeField(), { target: { value: 'https://sammeet.example.test/j/30812345678#pwd=pw-2' } });
+    await userEvent.type(screen.getByTestId('guest-name'), 'Ali');
+    await userEvent.click(screen.getByTestId('guest-go'));
+    await waitFor(() => expect(p.onGuestJoin).toHaveBeenCalledWith('30812345678', 'Ali', 'pw-2'));
+  });
+
   it('asks for a name; an empty or blank name is refused locally and the field is capped at 60', async () => {
     const p = signIn({ initialCode: LINK });
     await openJoin();

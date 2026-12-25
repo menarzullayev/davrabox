@@ -12,7 +12,11 @@ shift
 dc() { docker compose --env-file .env -f docker-compose.yml ${COMPOSE_EXTRA:-} "$@"; }
 
 if [[ " $* " == *" --yes "* ]]; then
+  # The dump holds every organization: only for this account, and only for a week.
+  umask 077
   mkdir -p backups
+  chmod 700 backups
+  find backups -maxdepth 1 -name 'davra-before-delete-*.dump' -mtime +7 -delete
   out="backups/davra-before-delete-${slug}-$(date -u +%Y%m%dT%H%M%SZ).dump"
   dc exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc davra' </dev/null >"$out"
   [[ -s "$out" ]] || { echo "backup is empty, nothing deleted" >&2; exit 1; }

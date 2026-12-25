@@ -33,7 +33,7 @@ export const SOCIAL_PREVIEW: Record<Lang, string> = {
   ru: '/brand/social-preview-ru.png',
   en: '/brand/social-preview-en.png',
 };
-const OG_LOCALE: Record<Lang, string> = { uz: 'uz_UZ', ru: 'ru_RU', en: 'en_US' };
+export const OG_LOCALE: Record<Lang, string> = { uz: 'uz_UZ', ru: 'ru_RU', en: 'en_US' };
 
 /** Adds (or refreshes) the canonical, hreflang alternates and JSON-LD of the landing page. Idempotent. Returns a cleanup. */
 export function applyLandingSeo(doc: Document, origin: string, lang: Lang, name: string, description: string): () => void {

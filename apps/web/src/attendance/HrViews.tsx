@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../http';
 import { t, type Key, type Lang } from '../i18n';
-import { LoadingState, Alert, Badge, Button, DateTimePicker, EmptyState, IconCheckCircle, IconPlus, IconRefresh, IconSend, Select, TextField, type Tone } from '../ui';
+import { LoadingState, Alert, Badge, Button, ConfirmDialog, DateTimePicker, EmptyState, IconCheckCircle, IconPlus, IconRefresh, IconSend, Select, TextField, type Tone } from '../ui';
 import { dateText, timeText } from '../ui/dates';
+import { PageHead } from '../pages/PageHead';
+import { useRefreshOnReturn } from '../ui/useRefreshOnReturn';
 import { MyBalancesPanel, RequestBalanceHint, RequestBalanceNote } from './BalancesViews';
 import type { DayState, HistoryDay, HrClient, HrRequest, RequestState } from './hrApi';
 import { Panel, StatCards } from './Board';
+import { refusedText, rt } from './i18n-requests';
+import { LoadError } from './LoadError';
+import { RowMenu } from './RowMenu';
 import { NumberTiles, rowsOf, ShareLine, TodayPeople, type Filter } from './TodayPeople';
 import './attendance.css';
 
@@ -26,7 +31,8 @@ const STATE: Record<DayState, { key: Key; tone: Tone }> = {
   day_off: { key: 'hrStDayOff', tone: 'neutral' },
   unscheduled: { key: 'hrStUnscheduled', tone: 'neutral' },
 };
-const REQ: Record<RequestState, { key: Key; tone: Tone }> = { pending: { key: 'hrReqPending', tone: 'warning' }, approved: { key: 'hrReqApproved', tone: 'success' }, rejected: { key: 'hrReqRejected', tone: 'danger' } };
+const REQ: Record<Exclude<RequestState, 'withdrawn'>, { key: Key; tone: Tone }> = { pending: { key: 'hrReqPending', tone: 'warning' }, approved: { key: 'hrReqApproved', tone: 'success' }, rejected: { key: 'hrReqRejected', tone: 'danger' } };
+const reqState = (s: RequestState, lang: Lang): { text: string; tone: Tone } => (s === 'withdrawn' ? { text: rt(lang, 'withdrawn'), tone: 'neutral' } : { text: t(lang, REQ[s].key), tone: REQ[s].tone });
 
 /**
  * Loads once, again when `deps` change, and on demand; the error is shown as text, never as an empty result. Only the latest
@@ -36,6 +42,7 @@ const REQ: Record<RequestState, { key: Key; tone: Tone }> = { pending: { key: 'h
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const seq = useRef(0);
   const load = useCallback(async () => {
     const n = ++seq.current;
@@ -43,6 +50,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
       const d = await fn();
       if (n !== seq.current) return;
       setData(d);
+      setLoadedAt(Date.now());
       setFailed(false);
     } catch {
       if (n === seq.current) setFailed(true);
@@ -51,17 +59,18 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   }, deps);
   useEffect(() => {
     setData(null);
+    setLoadedAt(null);
     setFailed(false);
     void load();
     return () => {
       seq.current++; // answers to requests of the previous deps (or after unmount) are ignored
     };
   }, [load]);
-  return { data, failed, load };
+  return { data, failed, load, loadedAt };
 }
 
-export function Loading({ lang, failed, ready }: { lang: Lang; failed: boolean; ready: boolean }) {
-  if (failed) return <Alert tone="danger">{t(lang, 'hrError')}</Alert>;
+export function Loading({ lang, failed, ready, retry }: { lang: Lang; failed: boolean; ready: boolean; retry: () => Promise<unknown> | void }) {
+  if (failed) return <LoadError lang={lang} text={t(lang, 'hrError')} retry={retry} />;
   return ready ? null : <LoadingState label={t(lang, 'hrLoading')} />;
 }
 
@@ -75,7 +84,7 @@ export function HistoryView({ client, lang }: { client: HrClient; lang: Lang }) 
       <div className="hr-filters">
         <DateTimePicker label={t(lang, 'hrMonth')} mode="month" lang={lang} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} data-testid="hr-month" />
       </div>
-      <Loading lang={lang} failed={h.failed} ready={h.data !== null} />
+      <Loading lang={lang} failed={h.failed} ready={h.data !== null} retry={h.load} />
       {days.length > 0 && <MonthSummary days={days} lang={lang} />}
       {h.data && days.length === 0 && <div className="board"><EmptyState compact title={t(lang, 'hrNoDays')} /></div>}
       {days.length > 0 && (
@@ -129,16 +138,18 @@ function MonthSummary({ days, lang }: { days: HistoryDay[]; lang: Lang }) {
 
 function DayRow({ d, lang }: { d: HistoryDay; lang: Lang }) {
   const s = STATE[d.state];
+  // A day of approved leave is not a day missed: the leave is its status.
+  const onLeave = d.absence !== null && (d.state === 'absent' || d.state === 'waiting');
   return (
     <tr data-testid="hr-day">
       <th scope="row">{day(d.date, lang)}</th>
       <td>
-        <Badge tone={s.tone}>{t(lang, s.key)}</Badge>
+        {!onLeave && <Badge tone={s.tone}>{t(lang, s.key)}</Badge>}
         {d.corrected && <Badge>{t(lang, 'hrBadgeCorrected')}</Badge>}
         {d.absence && <Badge tone="accent">{fill(t(lang, 'hrBadgeAbsence'), { name: d.absence.typeName ?? '' })}</Badge>}
         {d.requests.map((r) => (
-          <Badge key={r.id} tone={REQ[r.state].tone}>
-            {t(lang, r.type === 'correction' ? 'hrBadgeCorrection' : 'hrBadgeAbsenceReq')}: {t(lang, REQ[r.state].key)}
+          <Badge key={r.id} tone={reqState(r.state, lang).tone}>
+            {t(lang, r.type === 'correction' ? 'hrBadgeCorrection' : 'hrBadgeAbsenceReq')}: {reqState(r.state, lang).text}
           </Badge>
         ))}
       </td>
@@ -161,8 +172,10 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
   const [to, setTo] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<'sent' | 'failed' | 'overlap' | null>(null);
-  const [sentCount, setSentCount] = useState(0); // refreshes the balances after a request is sent
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sentCount, setSentCount] = useState(0); // refreshes the balances after a request is sent or withdrawn
+  const [doomed, setDoomed] = useState<HrRequest | null>(null);
+  const back = useWithdraw(client, lang);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -171,16 +184,21 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
     try {
       // The wall-clock time the person picks is the attendance zone's (UTC+5, no daylight saving): the API takes an instant with an offset.
       await client.createRequest(type === 'correction' ? { type, at: `${at}:00+05:00`, reason: reason.trim() } : { type, absenceTypeId: absenceType, from, to, reason: reason.trim() });
-      setResult('sent');
+      setResult({ ok: true, text: t(lang, 'hrReqSent') });
       setSentCount((n) => n + 1);
+      // The days are cleared too: with them kept, a second press sent the same request again.
       setReason('');
+      setAt('');
+      setFrom('');
+      setTo('');
       await list.load();
     } catch (x) {
-      setResult(overlaps(x) ? 'overlap' : 'failed');
+      setResult({ ok: false, text: overlaps(x) ? t(lang, 'hrReqOverlap') : (refusedText(x, lang) ?? t(lang, 'hrReqFailed')) });
     } finally {
       setBusy(false);
     }
   }
+  const endFirst = Boolean(from && to && to < from);
   const ready = type === 'correction' ? Boolean(at) : Boolean(absenceType && from && to && to >= from);
   const mine = list.data?.items.filter((r) => r.mine) ?? [];
   const picked = types.data?.items.find((x) => x.id === absenceType);
@@ -206,7 +224,7 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
               ))}
             </Select>
             <DateTimePicker label={t(lang, 'hrReqFrom')} mode="date" lang={lang} required value={from} onChange={(e) => setFrom(e.target.value)} data-testid="hr-from" />
-            <DateTimePicker label={t(lang, 'hrReqTo')} mode="date" lang={lang} required value={to} onChange={(e) => setTo(e.target.value)} data-testid="hr-to" />
+            <DateTimePicker label={t(lang, 'hrReqTo')} mode="date" lang={lang} required error={endFirst ? rt(lang, 'endFirst') : undefined} value={to} onChange={(e) => setTo(e.target.value)} data-testid="hr-to" />
           </>
         )}
         <TextField label={t(lang, 'hrReqReason')} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="hr-reason" />
@@ -215,14 +233,13 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
       {type === 'absence' && types.data?.items.length === 0 && <p className="muted">{t(lang, 'hrNoAbsenceTypes')}</p>}
       {type === 'absence' && picked?.tracksBalance && from && to && to >= from && <RequestBalanceHint client={client} lang={lang} absenceTypeId={picked.id} from={from} to={to} version={sentCount} />}
       <div role="status">
-        {result === 'sent' && <Alert tone="success">{t(lang, 'hrReqSent')}</Alert>}
-        {result === 'overlap' && <Alert tone="danger">{t(lang, 'hrReqOverlap')}</Alert>}
-        {result === 'failed' && <Alert tone="danger">{t(lang, 'hrReqFailed')}</Alert>}
+        {result && <Alert tone={result.ok ? 'success' : 'danger'}>{result.text}</Alert>}
       </div>
       </div>
       </Panel>
       <Panel title={t(lang, 'hrMyRequests')} icon={<IconSend size={20} />} count={mine.length}>
-        {(list.data === null || list.failed) && <div className="board__body"><Loading lang={lang} failed={list.failed} ready={list.data !== null} /></div>}
+        {(list.data === null || list.failed) && <div className="board__body board__wait"><Loading lang={lang} failed={list.failed} ready={list.data !== null} retry={list.load} /></div>}
+        <div role="status" className={back.done ? 'board__body' : undefined}>{back.done && <Alert tone="success">{rt(lang, 'done')}</Alert>}</div>
         {list.data && mine.length === 0 && <EmptyState compact as="h3" title={t(lang, 'hrNoRequests')} />}
         {mine.length > 0 && (
           <div className="hr-scroll">
@@ -233,15 +250,21 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
                   <th scope="col">{t(lang, 'hrColStatus')}</th>
                   <th scope="col">{t(lang, 'roSwapReason')}</th>
                   <th scope="col">{t(lang, 'hrNoteGiven')}</th>
+                  {mine.some((r) => r.canWithdraw) && <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>}
                 </tr>
               </thead>
               <tbody>
                 {mine.map((r) => (
                   <tr key={r.id} data-testid="hr-request">
                     <th scope="row">{requestText(r, lang)}</th>
-                    <td data-label={t(lang, 'hrColStatus')}><Badge tone={REQ[r.state].tone}>{t(lang, REQ[r.state].key)}</Badge></td>
+                    <td data-label={t(lang, 'hrColStatus')}><Badge tone={reqState(r.state, lang).tone}>{reqState(r.state, lang).text}</Badge></td>
                     <td data-label={r.reason ? t(lang, 'roSwapReason') : undefined}>{r.reason}</td>
                     <td data-label={r.note ? t(lang, 'hrNoteGiven') : undefined}>{r.note}</td>
+                    {mine.some((x) => x.canWithdraw) && (
+                      <td className="board-acts">
+                        {r.canWithdraw && <Button size="sm" variant="secondary" onClick={() => { back.reset(); setDoomed(r); }} data-testid="hr-withdraw">{rt(lang, 'withdraw')}</Button>}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -249,18 +272,122 @@ export function RequestsView({ client, lang }: { client: HrClient; lang: Lang })
           </div>
         )}
       </Panel>
+      <ConfirmDialog
+        open={doomed !== null}
+        title={rt(lang, 'mineTitle')}
+        message={doomed ? rt(lang, 'mineAsk', { what: requestText(doomed, lang) }) : ''}
+        confirmLabel={rt(lang, 'withdraw')}
+        cancelLabel={rt(lang, 'keep')}
+        closeLabel={t(lang, 'uiClose')}
+        danger
+        busy={back.busy}
+        error={back.error}
+        onCancel={() => setDoomed(null)}
+        onConfirm={async () => {
+          if (!doomed || !(await back.run(doomed.id))) return;
+          setDoomed(null);
+          setSentCount((n) => n + 1);
+          await list.load();
+        }}
+        confirmTestId="hr-withdraw-yes"
+      />
     </section>
+  );
+}
+
+/** Takes one request back; run() says whether it worked, and `error` why not. */
+function useWithdraw(client: HrClient, lang: Lang) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const run = async (id: string): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await client.withdrawRequest(id);
+      setDone(true);
+      return true;
+    } catch (e) {
+      setError(refusedText(e, lang) ?? rt(lang, 'failed'));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, done, run, reset: () => { setError(null); setDone(false); } };
+}
+
+/**
+ * Administrators: approved absences that can still be taken back (the leave was moved or called off). Only recent ones, as with
+ * requests; one written by an order is cancelled in the register, and the server does not offer it here.
+ */
+export function ApprovedAbsences({ client, lang, version = 0, onDone }: { client: HrClient; lang: Lang; version?: number; onDone: () => void }) {
+  const list = useLoad(() => client.requests('approved'), [client, version]);
+  const [doomed, setDoomed] = useState<HrRequest | null>(null);
+  const back = useWithdraw(client, lang);
+  const oldest = Date.now() - 45 * 86_400_000;
+  const items = list.data?.items.filter((r) => r.type === 'absence' && r.canWithdraw && Date.parse(r.to) >= oldest) ?? [];
+  return (
+    <Panel title={rt(lang, 'approved')} icon={<IconCheckCircle size={20} />} count={items.length} testId="hr-approved">
+      {(list.data === null || list.failed) && <div className="board__body board__wait"><Loading lang={lang} failed={list.failed} ready={list.data !== null} retry={list.load} /></div>}
+      <div role="status" className={back.done ? 'board__body' : undefined}>{back.done && <Alert tone="success">{rt(lang, 'done')}</Alert>}</div>
+      {list.data && items.length === 0 && <EmptyState compact as="h3" title={rt(lang, 'noApproved')} />}
+      {items.length > 0 && (
+        <div className="hr-scroll">
+          <table className="data board-table">
+            <thead>
+              <tr>
+                <th scope="col">{t(lang, 'hrRecEmployee')}</th>
+                <th scope="col">{t(lang, 'hrColRequest')}</th>
+                <th scope="col">{t(lang, 'roSwapReason')}</th>
+                <th scope="col" className="board-acts">{t(lang, 'admActions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r) => (
+                <tr key={r.id} data-testid="hr-approved-row">
+                  <th scope="row">{r.employee.name}</th>
+                  <td className="board-wide">{requestText(r, lang)}</td>
+                  <td data-label={r.reason ? t(lang, 'roSwapReason') : undefined}>{r.reason}</td>
+                  <td className="board-acts board-acts--row">
+                    <RowMenu lang={lang} name={r.employee.name} items={[{ id: 'withdraw', label: rt(lang, 'withdraw'), tone: 'danger', testId: 'hr-back', onSelect: () => { back.reset(); setDoomed(r); } }]} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ConfirmDialog
+        open={doomed !== null}
+        title={rt(lang, 'backTitle')}
+        message={doomed ? rt(lang, 'backAsk', { name: doomed.employee.name, what: requestText(doomed, lang) }) : ''}
+        confirmLabel={rt(lang, 'withdraw')}
+        cancelLabel={rt(lang, 'keep')}
+        closeLabel={t(lang, 'uiClose')}
+        danger
+        busy={back.busy}
+        error={back.error}
+        onCancel={() => setDoomed(null)}
+        onConfirm={async () => {
+          if (!doomed || !(await back.run(doomed.id))) return;
+          setDoomed(null);
+          onDone();
+        }}
+        confirmTestId="hr-back-yes"
+      />
+    </Panel>
   );
 }
 
 /** The days are already covered by another absence of the same person. */
 const overlaps = (e: unknown) => e instanceof ApiError && e.code === 'absence_overlap';
 
-/** Pending requests the person may decide, with an optional note. */
-export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }) {
+/** Pending requests the person may decide, with an optional note. `onDecided`: the leave balances on the same page changed. */
+export function ApprovalsView({ client, lang, onDecided }: { client: HrClient; lang: Lang; onDecided?: () => void }) {
   const list = useLoad(() => client.requests('pending'), [client]);
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [msg, setMsg] = useState<'ok' | 'failed' | 'overlap' | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const inFlight = useRef(false); // a double click lands before the re-render that disables the buttons
   const decide = async (r: HrRequest, decision: 'approve' | 'reject') => {
@@ -269,10 +396,12 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
     setBusyId(r.id);
     try {
       await client.decide(r.id, decision, (notes[r.id] ?? '').trim());
-      setMsg('ok');
+      setMsg({ ok: true, text: t(lang, 'hrDecided') });
+      onDecided?.();
     } catch (e) {
       // Already decided (another approver, or a retry of our own request that did arrive): the request is done, not failed.
-      setMsg(e instanceof ApiError && e.status === 409 && e.code === 'already_decided' ? 'ok' : overlaps(e) ? 'overlap' : 'failed');
+      const already = e instanceof ApiError && e.status === 409 && e.code === 'already_decided';
+      setMsg({ ok: already, text: already ? t(lang, 'hrDecided') : overlaps(e) ? t(lang, 'hrDecideOverlap') : (refusedText(e, lang) ?? t(lang, 'hrDecideFailed')) });
     }
     try {
       await list.load();
@@ -284,11 +413,9 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   const items = list.data?.items.filter((r) => r.canDecide) ?? [];
   return (
     <Panel title={t(lang, 'hrApprovals')} icon={<IconCheckCircle size={20} />} count={items.length}>
-      {(list.data === null || list.failed) && <div className="board__body"><Loading lang={lang} failed={list.failed} ready={list.data !== null} /></div>}
+      {(list.data === null || list.failed) && <div className="board__body board__wait"><Loading lang={lang} failed={list.failed} ready={list.data !== null} retry={list.load} /></div>}
       <div role="status" className={msg ? 'board__body' : undefined}>
-        {msg === 'ok' && <Alert tone="success">{t(lang, 'hrDecided')}</Alert>}
-        {msg === 'overlap' && <Alert tone="danger">{t(lang, 'hrDecideOverlap')}</Alert>}
-        {msg === 'failed' && <Alert tone="danger">{t(lang, 'hrDecideFailed')}</Alert>}
+        {msg && <Alert tone={msg.ok ? 'success' : 'danger'}>{msg.text}</Alert>}
       </div>
       {list.data && items.length === 0 && <EmptyState compact as="h3" title={t(lang, 'hrNoApprovals')} />}
       {items.length > 0 && (
@@ -324,9 +451,10 @@ export function ApprovalsView({ client, lang }: { client: HrClient; lang: Lang }
   );
 }
 
-/** Today: the share, the numbers (each filters the table) and the people, of one department or of all the person may see. */
-export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient; lang: Lang; onAddPeople?: () => void }) {
+/** Today: the share, the numbers (each filters the table) and the people, of one department or of all the person may see. `children` stand under the head. */
+export function TodayOverview({ client, lang, onAddPeople, children }: { client: HrClient; lang: Lang; onAddPeople?: () => void; children?: ReactNode }) {
   const today = useLoad(() => client.today(), [client]);
+  useRefreshOnReturn(today.load, today.loadedAt); // left open overnight it showed yesterday
   const [dep, setDep] = useState(''); // '' = every department, 'none' = people without one
   const [filter, setFilter] = useState<Filter>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -342,11 +470,14 @@ export function TodayOverview({ client, lang, onAddPeople }: { client: HrClient;
   const nobody = v !== null && v.departments.length === 0;
   return (
     <section aria-labelledby="hr-today" className="adm-stack hr-view">
-      <div className="hr-head">
-        <h2 id="hr-today">{t(lang, 'hrToday')}{v ? `, ${day(v.date, lang)}` : ''}</h2>
-        <Button variant="secondary" size="sm" icon={<IconRefresh size={16} />} loading={refreshing} onClick={() => void refresh()}>{t(lang, 'hrRefresh')}</Button>
-      </div>
-      <Loading lang={lang} failed={today.failed} ready={v !== null} />
+      <PageHead
+        title={t(lang, 'hrTabDashboard')}
+        titleId="hr-today"
+        lead={v && today.loadedAt ? `${day(v.date, lang)}. ${rt(lang, 'updated', { time: time(new Date(today.loadedAt).toISOString(), lang) })}` : '\u00a0'}
+        actions={<Button variant="secondary" icon={<IconRefresh size={18} />} loading={refreshing} onClick={() => void refresh()}>{t(lang, 'hrRefresh')}</Button>}
+      />
+      {children}
+      <Loading lang={lang} failed={today.failed} ready={v !== null} retry={today.load} />
       {nobody && (
         <div className="board">
           <EmptyState compact title={t(lang, 'hrNoPeople')} description={onAddPeople ? t(lang, 'hrNoPeopleHint') : undefined} action={onAddPeople ? <Button variant="primary" onClick={onAddPeople}>{t(lang, 'hrAddPeople')}</Button> : undefined} />

@@ -56,6 +56,7 @@ export const chkEn: Record<keyof typeof chkUz, string> = {
   chkErrStorage: 'The storage service is not available right now. Try again in a moment.',
   chkErrFrames: 'The pictures were not accepted. Start again.',
   chkErrGeneric: 'Could not record this. Try again.',
+  chkErrOffline: 'No internet connection, or it is too slow. Check it and try again.',
   chkErrWindow: 'Check-in is open from {start} to {end}. Try again then.',
   chkErrWindowNoTime: 'Check-in is not open right now. Try again during your shift.',
   chkGateTitleIn: 'Check in for today',

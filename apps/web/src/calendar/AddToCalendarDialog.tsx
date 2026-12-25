@@ -4,7 +4,8 @@ import { t, type Key, type Lang } from '../i18n';
 import { Alert, Badge, Button, DateTimePicker, Dialog, Select, Spinner, TextField } from '../ui';
 import { tx } from '../home/text';
 import { calendarApi, type CalendarApi, type ProviderStatus } from './calendarApi';
-import { buildEventBody, calendarErrorKey, defaultStart, toLocalInput, type CalProvider } from './logic';
+import { buildEventBody, calendarErrorKey, defaultStart, type CalProvider } from './logic';
+import { otherZone, toWall } from '../profile/display';
 import { isInstalledApp } from '../platform/capacitor';
 import { AppConnectNote } from './AppConnectNote';
 import './calendar.css';
@@ -76,7 +77,7 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
     setErrKey(null);
     setEventUrl(null);
     setAttendees('');
-    setStart(toLocalInput(defaultStart(scheduledAt, now ?? new Date())));
+    setStart(toWall(defaultStart(scheduledAt, now ?? new Date())));
     loadStatus();
     return () => {
       loadSeq.current++;
@@ -142,6 +143,7 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
   };
 
   const canCreate = connected && !eventUrl;
+  const zone = otherZone();
 
   return (
     <Dialog
@@ -222,7 +224,8 @@ export function AddToCalendarDialog({ lang, token, meeting, onClose, api = calen
                     {tx(lang, 'calDisconnect')}
                   </Button>
                 </div>
-                <DateTimePicker label={tx(lang, 'calStart')} lang={lang} required value={start} onChange={(e) => setStart(e.target.value)} data-testid="cal-start" />
+                <p className="cal__lead">{tx(lang, 'calStale')}</p>
+                <DateTimePicker label={tx(lang, 'calStart')} hint={zone ? tx(lang, 'hTimeZone', { zone }) : undefined} lang={lang} required value={start} onChange={(e) => setStart(e.target.value)} data-testid="cal-start" />
                 <Select label={tx(lang, 'calDuration')} value={String(minutes)} onChange={(e) => setMinutes(Number(e.target.value))} data-testid="cal-duration">
                   {DURATIONS.map((d) => (
                     <option key={d} value={d}>

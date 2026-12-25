@@ -37,6 +37,8 @@ export function manifestEntry({ platform, file, size, sha256, version, run }) {
     commit: run.headSha,
     runUrl: `https://github.com/${REPO}/actions/runs/${run.databaseId}`,
     builtAt: run.createdAt,
+    // The run number is the version code of the APK (android.yml): the app compares it with its own to say that a newer one is out.
+    ...(Number.isInteger(run.number) ? { build: run.number } : {}),
   };
 }
 

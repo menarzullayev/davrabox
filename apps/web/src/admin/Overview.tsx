@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { PageHead } from '../pages/PageHead';
 import { DepartmentTable, Panel } from '../attendance/Board';
 import type { TodayView } from '../attendance/hrApi';
 import { NumberTiles, rowsOf, ShareLine, TodayPeople, type Filter } from '../attendance/TodayPeople';
 import { t } from '../i18n';
 import { adminPath, canonicalPath } from '../routes';
-import { onLinkClick } from '../shell/nav';
+import { managedOrg, setManagedOrg } from '../platform/manage';
+import { navigate, onLinkClick } from '../shell/nav';
 import { ActionBar, Alert, Button, EmptyState, IconButton, IconEdit, IconLayoutRing, IconRefresh, LoadingState, Tabs, TextField } from '../ui';
 import { dateText } from '../ui/dates';
+import { useRefreshOnReturn } from '../ui/useRefreshOnReturn';
 import { AddPerson } from './AddPerson';
 import type { Department, Overview as OverviewData } from './client';
 import { PendingInvitations } from './Invitations';
@@ -76,6 +79,8 @@ type Tab = 'departments' | 'people' | 'invites' | 'org';
  */
 export function Overview() {
   const { client, lang, report } = useAdmin();
+  const queries = useContext(QueryClientContext); // absent in tests and labs without the app's data layer
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const [data, setData] = useState<OverviewData | null>(null);
   const [today, setToday] = useState<TodayView | null>(null);
   const [depts, setDepts] = useState<Department[]>([]);
@@ -95,6 +100,7 @@ export function Overview() {
       const [o, d] = await Promise.all([client.overview(), client.today()]);
       setData(o);
       setToday(d);
+      setLoadedAt(Date.now());
     } catch (e) {
       setErr(t(lang, report(e)));
     } finally {
@@ -106,6 +112,7 @@ export function Overview() {
     client.listDepartments().then(setDepts).catch(() => setDepts([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
+  useRefreshOnReturn(load, loadedAt);
 
   // Everything that wants the admin's attention, most serious first; each links to where it is fixed.
   function issues(d: OverviewData) {
@@ -172,6 +179,13 @@ export function Overview() {
           onClose={() => setRenaming(false)}
           onSaved={(org) => {
             setData({ ...data, org });
+            // The name in the side panel, the switcher and the path above the page.
+            void queries?.invalidateQueries({ queryKey: ['orgs'] });
+            const managed = managedOrg();
+            if (managed) {
+              setManagedOrg({ ...managed, name: org.name });
+              navigate(`${location.pathname}${location.hash}`, { replace: true }); // the path is drawn again with it
+            }
             setRenaming(false);
             setMsg(tf(lang, 'admOrgRenamed', { name: org.name }));
           }}

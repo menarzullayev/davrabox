@@ -40,6 +40,7 @@ describe('publish-downloads helpers', () => {
       runUrl: 'https://github.com/menarzullayev/davrabox/actions/runs/45838432442',
       builtAt: '2026-11-26T14:22:56Z',
     });
+    expect(manifestEntry({ platform: 'android', file: 'x.apk', size: 1, sha256: '', version: '1', run: { ...run, number: 41 } }).build).toBe(41);
     expect(sha256sums([e])).toBe(`${'a'.repeat(64)}  sammeet-android-0.1.0-beta-e5ac17d.apk\n`);
   });
 

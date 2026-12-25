@@ -4,7 +4,7 @@ export { copyJoinLink }; // kept here for the existing imports
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, EmptyState, Menu, Tabs, IconButton, IconCalendar, IconCheck, IconEdit, IconLink, IconLock, IconMore, IconPlus, IconShield, IconTrash, IconUsers, IconX, Skeleton, type MenuItem } from '../ui';
 import type { Key, Lang } from '../i18n';
-import { TAB_GROUPS, TAB_ORDER, createdLabel, defaultTab, displayZone, formatClock, shortDate, formatCode, joinLink, tabSize, timelineSize, type MeetingTab, type Timeline, type TimelineGroup, type TimelineMeeting } from './logic';
+import { TAB_GROUPS, TAB_ORDER, createdLabel, defaultTab, displayZone, formatClock, shortDate, formatCode, joinLink, listedOnly, tabSize, timelineSize, type MeetingTab, type Timeline, type TimelineGroup, type TimelineMeeting } from './logic';
 import { dayNames, tx } from './text';
 import { buildShareLink, loadStoredKey } from '../e2ee/keys';
 import { PasscodeReveal } from './PasscodeReveal';
@@ -46,7 +46,9 @@ export interface MeetingRowProps {
 export function rowMenuItems(lang: Lang, m: TimelineMeeting, group: TimelineGroup, a: Pick<MeetingRowProps, 'onCalendar' | 'onGuests' | 'onCancel' | 'onEdit'>): MenuItem[] {
   if (!m.is_host) return [];
   const items: MenuItem[] = [];
-  const ended = Boolean(m.ended_at) || group === 'recent' || group === 'earlier';
+  // A meeting without a time waits in the list and can still be changed; it is removed, not "cancelled" (listedOnly).
+  const ended = Boolean(m.ended_at) || (group === 'earlier' && m.start !== null);
+  const remove = listedOnly(m, group);
   if (a.onEdit && !ended) items.push({ id: 'edit', testId: 'edit-row', label: tx(lang, 'rowEdit'), icon: <IconEdit size={18} />, onSelect: () => a.onEdit!(m) });
   if (a.onCalendar && !ended) items.push({ id: 'cal', testId: 'cal-row', label: tx(lang, 'calActionAria', { title: m.title }), icon: <IconCalendar size={18} />, onSelect: () => a.onCalendar!(m) });
   if (a.onGuests && !ended) items.push({ id: 'guests', testId: 'guests-row', label: tx(lang, 'hEditGuestsAria', { title: m.title }), icon: <IconUsers size={18} />, onSelect: () => a.onGuests!(m) });
@@ -54,8 +56,8 @@ export function rowMenuItems(lang: Lang, m: TimelineMeeting, group: TimelineGrou
     items.push({
       id: 'cancel',
       testId: 'cancel-row',
-      label: tx(lang, ended ? 'tlDelete' : 'tlCancel'),
-      icon: ended ? <IconTrash size={18} /> : <IconX size={18} />,
+      label: tx(lang, remove ? 'tlDelete' : 'tlCancel'),
+      icon: remove ? <IconTrash size={18} /> : <IconX size={18} />,
       tone: 'danger',
       separatorBefore: items.length > 0,
       onSelect: () => a.onCancel!(m),

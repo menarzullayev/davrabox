@@ -29,6 +29,9 @@ describe('Select helpers', () => {
     const opts = readOptions(<><option value="a">A</option><option>Plain</option></>);
     expect(opts.map((o) => [o.value, o.text])).toEqual([['a', 'A'], ['Plain', 'Plain']]);
   });
+  it('keeps the group of an option', () => {
+    expect(readOptions([<option key="a" value="a">A</option>, <optgroup key="g" label="G"><option value="b">B</option></optgroup>]).map((o) => o.group)).toEqual([undefined, 'G']);
+  });
   it('steps over disabled options and stays at the ends', () => {
     const o = [{ disabled: false }, { disabled: true }, { disabled: false }];
     expect(stepOption(o, 0, 1)).toBe(2);
@@ -68,6 +71,12 @@ describe('Select (custom dropdown)', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('shows the name of a group once above its options', () => {
+    render(<Select label="Page"><option value="h">Home</option><optgroup label="Staff"><option value="o">Orders</option><option value="p">People</option></optgroup></Select>);
+    fireEvent.click(screen.getByRole('combobox'));
+    expect(screen.getAllByText('Staff')).toHaveLength(1);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Home', 'Orders', 'People']);
+  });
   it('Tab closes the list and puts focus back on the trigger, so the default Tab moves on from there', () => {
     render(<Demo />);
     const trigger = screen.getByTestId('role');

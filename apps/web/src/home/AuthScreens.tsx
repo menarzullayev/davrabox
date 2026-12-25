@@ -7,6 +7,7 @@ import { appUrl } from '../routes';
 import { appErrorKey, errorField } from '../errors';
 import { LegalLinks } from '../privacy/LegalLinks';
 import { AppearanceControls } from './AppearanceControls';
+import { passcodeFromText } from './link-passcode';
 import { formatCode, parseJoinInput } from './logic';
 import { tx } from './text';
 import { AssistantLauncher } from '../help/AssistantLauncher';
@@ -190,6 +191,8 @@ export function SignInScreen({ lang, notice, onLang, theme, onTheme, onSignIn, o
                     const v = e.target.value;
                     setValue(/^[\d\s.-]*$/.test(v) ? formatCode(v) : v);
                     clearErr('code');
+                    const pwd = passcodeFromText(v);
+                    if (pwd) setGuestPass(pwd);
                   }}
                   onBlur={() => setTouched(value.trim() !== '')}
                   error={error ?? (guestErr?.field === 'code' ? guestErr.msg : undefined)}

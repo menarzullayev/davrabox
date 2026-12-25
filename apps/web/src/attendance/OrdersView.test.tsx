@@ -6,7 +6,10 @@ import { setPicker } from '../ui/testing';
 import type { HrClient, HrOrder } from './hrApi';
 import { OrdersView } from './OrdersView';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delete (window as { Capacitor?: unknown }).Capacitor;
+});
 const order = (o: Partial<HrOrder> = {}): HrOrder => ({ id: 'o1', number: '7', date: '2026-12-20', kind: 'leave', employeeId: 'e1', employee: 'Dilnoza', department: 'Sales', from: '2026-12-21', to: '2026-12-25', body: 'By request', inTimesheet: true, absence: 'Annual', by: 'Boss', cancelledAt: null, ...o });
 function show(o: Record<string, unknown> = {}) {
   const client = {
@@ -62,5 +65,66 @@ describe('HR orders', () => {
     expect(c.cancelOrder).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('order-revoke-yes'));
     await waitFor(() => expect(c.cancelOrder).toHaveBeenCalledWith('o1'));
+  });
+  it('a closed month is named, when an order is cancelled too', async () => {
+    show({ cancelOrder: vi.fn(async () => Promise.reject(new ApiError(409, 'x', 'month_closed', { month: '2026-12' }))) });
+    fireEvent.click((await screen.findAllByTestId('order-open'))[0]!);
+    fireEvent.click(screen.getByTestId('order-revoke'));
+    fireEvent.click(screen.getByTestId('order-revoke-yes'));
+    expect(await screen.findByText(/timesheet of December 2026 is closed/)).toBeTruthy();
+  });
+  it('prints a copy that stands outside the dialog; the Android app, which cannot print, says where to', async () => {
+    show();
+    fireEvent.click((await screen.findAllByTestId('order-open'))[0]!);
+    const paper = screen.getByTestId('order-paper');
+    expect(paper.parentElement).toBe(document.body);
+    expect(paper.textContent).toBe(screen.getByTestId('order-doc').textContent);
+    cleanup();
+    (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
+    show();
+    fireEvent.click((await screen.findAllByTestId('order-open'))[0]!);
+    expect(screen.queryByTestId('order-print')).toBeNull();
+    expect(screen.getByText(/open it on a computer/)).toBeTruthy();
+  });
+  it('says that the end is before the start, and what the timesheet choice does', async () => {
+    show();
+    await screen.findAllByTestId('order-row');
+    fireEvent.click(screen.getByTestId('order-add'));
+    expect(screen.getByText(/stays in the list only/)).toBeTruthy();
+    pick('order-absence', 'Annual');
+    expect(screen.getByText(/leave the leave balance/)).toBeTruthy();
+    setPicker(screen.getByTestId('order-to'), '2026-12-10');
+    expect(screen.queryByText(/before the start/)).toBeNull();
+    setPicker(screen.getByTestId('order-from'), '2026-12-20');
+    expect(screen.getByText(/before the start/)).toBeTruthy();
+  });
+  it("a date in another year brings that year's number, never over a typed one", async () => {
+    const next = new Date().getFullYear() + 1;
+    const c = show({ orders: vi.fn(async (y: number) => ({ organization: 'Acme LLC', nextNumber: y === next ? '1' : '58', employees: [], absenceTypes: [], items: [order()] })) });
+    await screen.findAllByTestId('order-row');
+    fireEvent.click(screen.getByTestId('order-add'));
+    const number = () => (screen.getByTestId('order-number') as HTMLInputElement).value;
+    setPicker(screen.getByTestId('order-date'), `${next}-01-05`);
+    await waitFor(() => expect(number()).toBe('1'));
+    fireEvent.change(screen.getByTestId('order-number'), { target: { value: '9-K' } });
+    const calls = c.orders.mock.calls.length;
+    setPicker(screen.getByTestId('order-date'), `${next + 1}-01-05`);
+    expect(number()).toBe('9-K');
+    expect(c.orders.mock.calls.length).toBe(calls);
+  });
+  it('asks before it drops what was entered; an untouched form just closes', async () => {
+    show();
+    await screen.findAllByTestId('order-row');
+    fireEvent.click(screen.getByTestId('order-add'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('order-form')).toBeNull();
+    fireEvent.click(screen.getByTestId('order-add'));
+    pick('order-employee', 'Bobur');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByTestId('order-form')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('order-leave'));
+    expect(screen.queryByTestId('order-form')).toBeNull();
   });
 });

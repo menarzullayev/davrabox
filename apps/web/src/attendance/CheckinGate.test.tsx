@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HomeScreen } from '../home/HomeScreen';
 import { labMeetings, LAB_NOW } from '../home/HomeLab';
 import { ApiError } from '../http';
+import { handleBack } from '../platform/back';
 import { ToastProvider } from '../ui';
 import type { CheckinClient, CheckinMe, CheckinResult } from './api';
 import type { CheckinDeps } from './CheckInPanel';
@@ -140,6 +141,39 @@ describe('check-in first screen', () => {
     setup();
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByTestId('checkin-gate')).toBeNull();
+  });
+
+  it("Android's Back is Later; during an attempt it stops the attempt and the screen stays", async () => {
+    const { client, deps } = setup();
+    let found: (f: Awaited<ReturnType<CheckinDeps['locate']>>) => void = () => undefined;
+    vi.mocked(deps.locate).mockImplementationOnce(() => new Promise((r) => (found = r)));
+    await press(/^Check in$/);
+    await waitFor(() => expect(deps.locate).toHaveBeenCalled());
+    act(() => expect(handleBack()).toBe(true));
+    expect(screen.getByTestId('checkin-gate')).toBeTruthy();
+    await act(async () => found({ lat: 41.3, lng: 69.2, accuracy_m: 10, mock: false, source: 'android' }));
+    expect(client.challenge).not.toHaveBeenCalled(); // the cancelled attempt goes no further
+    expect((screen.getByTestId('chk-gate-go') as HTMLButtonElement).disabled).toBe(false);
+    act(() => expect(handleBack()).toBe(true));
+    expect(screen.queryByTestId('checkin-gate')).toBeNull();
+  });
+
+  it('the app left open overnight asks again on the new date', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T05:00:00Z') });
+    try {
+      const { client } = setup();
+      await press(/^Check in$/);
+      await press(/Go to meetings/);
+      expect(screen.queryByTestId('checkin-gate')).toBeNull();
+      const asked = client.me.mock.calls.length;
+      document.dispatchEvent(new Event('visibilitychange')); // back after a moment: nothing to read again
+      expect(client.me).toHaveBeenCalledTimes(asked);
+      vi.setSystemTime(new Date('2026-12-21T19:30:00Z')); // 00:30 on the 22nd in Tashkent, still the 21st in UTC
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(await screen.findByRole('heading', { name: 'Check in for today' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('no Later when the server does not allow it', async () => {

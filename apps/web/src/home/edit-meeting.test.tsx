@@ -7,7 +7,9 @@ import { HomeScreen, type HomeScreenProps } from './HomeScreen';
 import { LAB_NOW } from './HomeLab';
 import { editPatch } from './EditMeetingDialog';
 import { rowMenuItems } from './Timeline';
-import type { TimelineMeeting } from './logic';
+import { formatClock, groupMeetings, type TimelineMeeting } from './logic';
+import { scheduledIso } from './NewMeetingDialog';
+import { fromWall, setDisplay, toWall } from '../profile/display';
 
 afterEach(cleanup);
 
@@ -59,6 +61,14 @@ describe('row menu', () => {
     expect(endedItems.map((i) => i.testId)).toEqual(['cancel-row']);
     expect(endedItems[0]?.label).toBe('Remove from list');
   });
+  it('a meeting without a time can still be changed, also a day later; it is removed, not cancelled', () => {
+    for (const g of ['recent', 'earlier'] as const) {
+      const items = rowMenuItems('en', tm({ ...upcoming, scheduled_at: null }), g, all);
+      expect(items.map((i) => i.testId)).toEqual(['edit-row', 'cal-row', 'guests-row', 'cancel-row']);
+      expect(items.at(-1)?.label).toBe('Remove from list');
+    }
+    expect(rowMenuItems('en', tm(upcoming), 'earlier', all).map((i) => i.testId)).toEqual(['cancel-row']); // its time has passed
+  });
   it('is empty for someone who does not host the meeting, and a live meeting cannot be cancelled from the list', () => {
     expect(rowMenuItems('en', tm({ ...upcoming, is_host: false }), 'upcoming', all)).toEqual([]);
     expect(rowMenuItems('en', tm(upcoming), 'now', all).map((i) => i.testId)).toEqual(['edit-row', 'cal-row', 'guests-row']);
@@ -106,6 +116,38 @@ describe('edit and remove from the home screen', () => {
     expect(await screen.findByText('Remove this meeting?')).toBeTruthy();
     fireEvent.click(screen.getByTestId('cancel-confirm'));
     await waitFor(() => expect(onCancelMeeting).toHaveBeenCalledWith('30033334444'));
+  });
+});
+
+describe('the remove question', () => {
+  it('keeps its words when the list is rebuilt under it', async () => {
+    const p = props({ meetings: [ended], onCancelMeeting: vi.fn(async () => undefined) });
+    const { rerender } = render(<HomeScreen {...p} />);
+    fireEvent.click(screen.getByRole('tab', { name: /^Ended/ }));
+    fireEvent.click(screen.getByTestId('row-more'));
+    fireEvent.click(screen.getByTestId('cancel-row'));
+    expect(await screen.findByText('Remove this meeting?')).toBeTruthy();
+    rerender(<HomeScreen {...p} meetings={[]} />);
+    expect(screen.getByText('Remove this meeting?')).toBeTruthy();
+  });
+});
+
+describe('times follow the zone of the profile', () => {
+  afterEach(() => setDisplay({ timeZone: null }));
+  it('a picked time means the same clock the list shows', () => {
+    // 10:00 in Tashkent (UTC+5) and in New York (UTC-5 in winter): whatever the device is set to.
+    const now = new Date('2026-12-25T19:30:00Z');
+    setDisplay({ timeZone: 'Asia/Tashkent' });
+    expect(scheduledIso('2026-12-26T10:00', now)).toBe('2026-12-26T05:00:00.000Z');
+    expect(toWall(new Date('2026-12-26T05:00:00Z'))).toBe('2026-12-26T10:00');
+    expect(formatClock(new Date('2026-12-26T05:00:00Z'))).toBe('10:00');
+    // 00:30 on the 26th there: a meeting at 10:00 is later today.
+    expect(groupMeetings([{ ...upcoming, scheduled_at: '2026-12-26T05:00:00Z' }], now).later).toHaveLength(1);
+    setDisplay({ timeZone: 'America/New_York' });
+    expect(scheduledIso('2026-12-26T10:00', now)).toBe('2026-12-26T15:00:00.000Z');
+    expect(fromWall('2026-03-08T02:30')).toBeNull(); // skipped by the clock change
+    expect(fromWall('2026-03-08T03:30')?.toISOString()).toBe('2026-03-08T07:30:00.000Z');
+    expect(fromWall('2026-13-45T99:99')).toBeNull();
   });
 });
 

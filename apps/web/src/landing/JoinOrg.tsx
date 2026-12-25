@@ -2,15 +2,23 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppearanceControls } from '../home/AppearanceControls';
 import { send } from '../http';
 import { tx } from '../home/text';
-import type { Key } from '../i18n';
+import type { Key, Lang } from '../i18n';
 import { Alert, Button, LanguageMenu, Logo, Spinner, TextField } from '../ui';
 import { weakPassword } from './passwordRules';
+import { TermsText } from './TermsText';
 import { usePrefs } from './usePrefs';
 import { keepInvite } from '../platform/pending-invite';
 import './landing.css';
 
 // "/join-org#<token>": a person opens the link an organization administrator sent. Only the organization name and the
 // email of the invitation are shown; they choose a name and a password, and the account is created on submit (decisions 25-31).
+
+/** Kept here, not in the shared dictionaries: only this page's own chunk needs it. */
+const TERMS: Record<Lang, string> = {
+  uz: 'Hisob ochsangiz, {terms} va {privacy}ga rozilik bildirasiz.',
+  ru: 'Создавая аккаунт, вы принимаете {terms} и {privacy}.',
+  en: 'By creating the account you agree to the {terms} and the {privacy}.',
+};
 
 export interface PostResult {
   status: number;
@@ -363,6 +371,9 @@ export default function JoinOrg({ deps = defaultDeps }: { deps?: JoinOrgDeps }) 
                   <Button type="submit" variant="primary" size="lg" fullWidth loading={phase === 'sending'} disabled={!invite || phase === 'done'} data-testid="jo-submit">
                     {tx(lang, 'lnJoSubmit')}
                   </Button>
+                  <p className="ln-su__note" data-testid="jo-terms">
+                    <TermsText lang={lang} text={TERMS[lang]} />
+                  </p>
                 </div>
               </form>
             </>

@@ -3,7 +3,8 @@ import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../db/tenant.js';
 import type { AuthedUser } from '../auth/auth.guard.js';
 import { AttendanceError } from './attendance.service.js';
-import { employedOn, localDayRange, localTime, type DayEvent } from './schedule.js';
+import { assertMonthsOpen, withdrawAbsence } from './absences.js';
+import { employedOn, localDayRange, localTime, type DayEvent, type EmploymentBreak } from './schedule.js';
 import { addDays, dayStatusAt, planDayStatus, stillAwaited, type PlanCtx } from './shifts.js';
 import { loadPlans } from './shifts.store.js';
 import { deductForApproval, pendingWarnings } from './balances.store.js';
@@ -27,9 +28,10 @@ export interface EmpRef {
   hiredOn?: string | null;
   /** The last working day, or null (still working): the days after it are not counted. */
   endedOn?: string | null;
+  breaks?: EmploymentBreak[];
 }
-const toEmp = (r: Row): EmpRef => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id, hiredOn: r.hired_on ?? null, endedOn: r.ended_on ?? null });
-const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id, (${HIRED_ON})::text AS hired_on, e.ended_on::text AS ended_on
+const toEmp = (r: Row): EmpRef => ({ id: r.id, userId: r.user_id, name: r.name, departmentId: r.department_id, scheduleId: r.schedule_id, hiredOn: r.hired_on ?? null, endedOn: r.ended_on ?? null, breaks: r.breaks ?? [] });
+const EMP_SELECT = `SELECT e.id, e.user_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS name, e.department_id, e.schedule_id, (${HIRED_ON})::text AS hired_on, e.ended_on::text AS ended_on, e.breaks
   FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id`;
 
 export interface DayData {
@@ -158,7 +160,7 @@ export class HrService {
       const days = [];
       for (let d = first; d < end; d = nextDate(d)) {
         if (d > today) break;
-        if (!employedOn(emp.hiredOn, d, emp.endedOn)) continue; // not employed yet: no day to show
+        if (!employedOn(emp.hiredOn, d, emp.endedOn, emp.breaks)) continue; // not employed yet: no day to show
         const sum = dayStatusAt(data.events, data.ctx(d), this.now());
         const abs = data.absences.find((x) => covers(x, d));
         days.push({
@@ -231,7 +233,7 @@ export class HrService {
     return withTenant(this.pool, a.orgId, async (c) => {
       const s = await loadScope(c, a);
       const r = await c.query(
-        `SELECT r.id, r.type, r.from_at, r.to_at, r.reason, r.state, r.decided_at, r.decision_note, r.created_at, r.absence_type_id, t.name AS absence_name,
+        `SELECT r.id, r.type, r.from_at, r.to_at, r.reason, r.state, r.decided_at, r.decision_note, r.created_at, r.absence_type_id, t.name AS absence_name, EXISTS (SELECT 1 FROM hr_orders o WHERE o.request_id = r.id AND o.cancelled_at IS NULL) AS ordered,
                 e.id AS employee_id, e.user_id, e.department_id, COALESCE(NULLIF(u.display_name, ''), e.display_name) AS employee_name
            FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id LEFT JOIN users u ON u.id = e.user_id
            LEFT JOIN attendance_absence_types t ON t.id = r.absence_type_id
@@ -254,13 +256,15 @@ export class HrService {
             from: (x.from_at as Date).toISOString(),
             to: (x.to_at as Date).toISOString(),
             reason: x.reason as string,
-            state: x.state as 'pending' | 'approved' | 'rejected',
+            state: x.state as 'pending' | 'approved' | 'rejected' | 'withdrawn',
             note: x.decision_note as string | null,
             decidedAt: x.decided_at ? (x.decided_at as Date).toISOString() : null,
             createdAt: (x.created_at as Date).toISOString(),
             employee: { id: x.employee_id as string, name: x.employee_name as string },
             mine,
             canDecide: x.state === 'pending' && manages && !mine,
+            // The person's own unanswered request, or (administrators) an approved absence that no order holds.
+            canWithdraw: mine ? x.state === 'pending' : s.admin && x.state === 'approved' && x.type === 'absence' && !x.ordered,
             balance: balances.get(x.id as string) ?? null,
           };
         }),
@@ -281,6 +285,7 @@ export class HrService {
       if (r.user_id === a.userId) throw refuse(403, 'own_request'); // nobody decides their own request, an administrator included
       if (!(s.admin || (r.department_id && s.managed.includes(r.department_id)))) throw new AttendanceError(404, 'request not found');
       if (r.state !== 'pending') throw refuse(409, 'already_decided');
+      if (decision === 'approve') await assertMonthsOpen(c, r.from_at, r.to_at);
       if (decision === 'approve' && r.type === 'absence') {
         // Requests from before the rule above may still overlap an approved one.
         await c.query('SELECT 1 FROM attendance_employees WHERE id = $1 FOR UPDATE', [r.employee_id]);
@@ -299,6 +304,31 @@ export class HrService {
         if (days !== null) await this.audit(c, a, 'attendance.balance.deduct', `${id}:${r.employee_id}:${days}`);
       }
       return { id, state };
+    });
+  }
+
+  /** The employee takes back a request nobody has answered; an administrator takes back an approved absence (the leave was moved or called off). */
+  withdraw(a: AuthedUser, id: string) {
+    return withTenant(this.pool, a.orgId, async (c) => {
+      if (!UUID_RE.test(id)) throw new AttendanceError(404, 'request not found');
+      const s = await loadScope(c, a);
+      const r = (await c.query(
+        `SELECT r.type, r.state, r.employee_id, e.user_id, EXISTS (SELECT 1 FROM hr_orders o WHERE o.request_id = r.id AND o.cancelled_at IS NULL) AS ordered
+           FROM attendance_requests r JOIN attendance_employees e ON e.id = r.employee_id WHERE r.id = $1 AND ${ARRIVALS_ONLY} FOR UPDATE OF r`,
+        [id],
+      )).rows[0] as Row | undefined;
+      const mine = r?.user_id === a.userId;
+      if (!r || !(mine || s.admin)) throw new AttendanceError(404, 'request not found');
+      if (mine) {
+        if (r.state !== 'pending') throw refuse(409, 'already_decided');
+        await c.query("UPDATE attendance_requests SET state = 'withdrawn' WHERE id = $1", [id]);
+      } else {
+        if (r.state !== 'approved' || r.type !== 'absence') throw refuse(409, 'not_approved');
+        if (r.ordered) throw refuse(409, 'has_order'); // the order is cancelled in the register, and takes its days along
+        await withdrawAbsence(c, a, id, '');
+      }
+      await this.audit(c, a, 'attendance.request.withdraw', `${id}:${r.type}:${r.employee_id}`);
+      return { id, state: 'withdrawn' as const };
     });
   }
 
@@ -358,7 +388,7 @@ export class HrService {
       const add = (list: ListKey, p: Person) => void (lists[list].length < LIST_CAP && lists[list].push(p));
       for (const e of emps) {
         const d = data.get(e.id)!;
-        if (!employedOn(e.hiredOn, date, e.endedOn)) continue; // starts later or left: not expected, never absent
+        if (!employedOn(e.hiredOn, date, e.endedOn, e.breaks)) continue; // starts later or left: not expected, never absent
         const ctx = d.ctx(date);
         const sum = planDayStatus(d.events, ctx);
         // Today's check-ins, and the arrival before midnight that counts for today.

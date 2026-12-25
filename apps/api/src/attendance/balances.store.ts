@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { ATTENDANCE_TIME_ZONE, localTime } from './schedule.js';
+import { ATTENDANCE_TIME_ZONE, localTime, type EmploymentBreak } from './schedule.js';
 import { accrualsDue, countLeaveDays, expiriesDue, leaveDayOf, round2, type AccrualMode, type BalanceRule, type LeaveUnit } from './balances.js';
 import { HIRED_ON } from './hired-on.js';
 import { loadPlans } from './shifts.store.js';
@@ -36,23 +36,26 @@ export async function syncBalances(c: PoolClient, employeeIds: string[], today: 
   if (!employeeIds.length) return;
   const types = await trackedTypes(c);
   if (!types.length) return;
-  const emps = (await c.query(`SELECT e.id, COALESCE(${HIRED_ON}, (e.created_at AT TIME ZONE '${ATTENDANCE_TIME_ZONE}')::date)::text AS start FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = ANY($1::uuid[])`, [employeeIds])).rows as Row[];
+  const emps = (await c.query(`SELECT e.id, COALESCE(${HIRED_ON}, (e.created_at AT TIME ZONE '${ATTENDANCE_TIME_ZONE}')::date)::text AS start, e.ended_on::text AS ended_on, e.breaks FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = ANY($1::uuid[])`, [employeeIds])).rows as Row[];
   const led = (await c.query('SELECT employee_id, absence_type_id, kind, year, period, days FROM attendance_balance_entries WHERE employee_id = ANY($1::uuid[])', [employeeIds])).rows as Row[];
   const rows: Array<[string, string, string, number, number, string]> = []; // employee, type, kind, days, year, period
   for (const e of emps) {
+    // Nothing is earned after the last working day, nor in a month spent away from the job altogether.
+    const end = e.ended_on && e.ended_on < today ? (e.ended_on as string) : today;
+    const away = (period: string) => period.length === 7 && ((e.breaks ?? []) as EmploymentBreak[]).some((b) => b.from <= `${period}-01` && b.to >= `${period}-31`.slice(0, 8) + String(new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)).getUTCDate()));
     for (const t of types) {
       const mine = led.filter((x) => x.employee_id === e.id && x.absence_type_id === t.id);
       const have = new Set(mine.filter((x) => x.period !== null).map((x) => `${x.kind}|${x.period}`));
       const net = new Map<number, number>();
       const add = (y: number, d: number) => net.set(y, round2((net.get(y) ?? 0) + d));
       for (const x of mine) add(x.year, Number(x.days));
-      for (const a of accrualsDue(t, e.start, today, mine.filter((x) => x.kind === 'accrual').map((x) => ({ year: x.year as number, period: x.period as string, days: Number(x.days) })))) {
-        if (have.has(`accrual|${a.period}`)) continue;
+      for (const a of accrualsDue(t, e.start, end, mine.filter((x) => x.kind === 'accrual').map((x) => ({ year: x.year as number, period: x.period as string, days: Number(x.days) })))) {
+        if (have.has(`accrual|${a.period}`) || away(a.period)) continue;
         rows.push([e.id, t.id, 'accrual', a.days, a.year, a.period]);
         add(a.year, a.days);
       }
       const expired = new Set<number>(mine.filter((x) => x.kind === 'expiry').map((x) => x.year as number));
-      for (const x of expiriesDue(t, net, expired, Number(today.slice(0, 4)))) rows.push([e.id, t.id, 'expiry', -x.days, x.year, String(x.year)]);
+      for (const x of expiriesDue(t, net, expired, Number(end.slice(0, 4)))) rows.push([e.id, t.id, 'expiry', -x.days, x.year, String(x.year)]);
     }
   }
   if (!rows.length) return;
@@ -146,6 +149,35 @@ export async function deductForApproval(c: PoolClient, actorId: string, r: { id:
   return days;
 }
 
+/**
+ * Gives the days of a request back (an approved absence that was taken back). In a year whose unused days already expired, the
+ * days above the carry-over cap expire again at once: they would otherwise stay for good.
+ */
+export async function returnDeduction(c: PoolClient, actorId: string, requestId: string, note: string): Promise<void> {
+  const d = (await c.query("SELECT employee_id, absence_type_id, days, year FROM attendance_balance_entries WHERE request_id = $1 AND kind = 'deduction'", [requestId])).rows[0] as Row | undefined;
+  const days = -Number(d?.days ?? 0);
+  if (!d || days <= 0) return;
+  const key = [d.employee_id, d.absence_type_id];
+  await c.query(`INSERT INTO attendance_balance_entries (org_id, employee_id, absence_type_id, kind, days, year, note, created_by) VALUES (${ORG}, $1, $2, 'adjustment', $3, $4, $5, $6)`, [...key, days, d.year, note, actorId]);
+  const s = (await c.query("SELECT coalesce(sum(days), 0) AS total, count(*) FILTER (WHERE kind = 'expiry' AND year = $3)::int AS closed FROM attendance_balance_entries WHERE employee_id = $1 AND absence_type_id = $2 AND year <= $3", [...key, d.year])).rows[0] as Row;
+  const cap = (await trackedTypes(c, [d.absence_type_id]))[0]?.carryOverCap ?? null;
+  if (!s.closed || cap === null) return; // an open year, or one whose expiry is still to be written
+  const over = round2(Math.min(days, Number(s.total) - cap));
+  if (over > 0) await c.query(`INSERT INTO attendance_balance_entries (org_id, employee_id, absence_type_id, kind, days, year, note) VALUES (${ORG}, $1, $2, 'adjustment', $3, $4, $5)`, [...key, -over, d.year, String(d.year)]);
+}
+
+/**
+ * What a leave that starts in a later year can count on: of today's balance only what may be carried over, plus the days earned
+ * from 1 January until it starts. A leave of this year has today's balance.
+ */
+export async function balanceAt(c: PoolClient, employeeId: string, t: TrackedType, balance: number, from: string, today: string): Promise<number> {
+  const year = Number(today.slice(0, 4));
+  if (Number(from.slice(0, 4)) <= year) return balance;
+  const e = (await c.query(`SELECT COALESCE(${HIRED_ON}, (e.created_at AT TIME ZONE '${ATTENDANCE_TIME_ZONE}')::date)::text AS start FROM attendance_employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = $1`, [employeeId])).rows[0] as Row | undefined;
+  const carried = t.carryOverCap === null ? balance : Math.min(balance, t.carryOverCap);
+  return round2(carried + (e ? accrualsDue(t, e.start, from).filter((x) => x.year > year).reduce((n, x) => n + x.days, 0) : 0));
+}
+
 export interface RequestBalance {
   typeId: string;
   unit: LeaveUnit;
@@ -167,9 +199,10 @@ export async function pendingWarnings(c: PoolClient, rows: Row[], today: string)
   await syncBalances(c, empIds, today);
   const sums = await summaries(c, empIds, Number(today.slice(0, 4)));
   const days = await requestDays(c, mine.map((x) => ({ employeeId: x.employee_id, unit: types.get(x.absence_type_id)!.unit, fromAt: x.from_at, toAt: x.to_at })));
-  mine.forEach((x, i) => {
-    const balance = sums.find((s) => s.employeeId === x.employee_id && s.typeId === x.absence_type_id)?.balance ?? 0;
+  for (const [i, x] of mine.entries()) {
+    const now = sums.find((s) => s.employeeId === x.employee_id && s.typeId === x.absence_type_id)?.balance ?? 0;
+    const balance = await balanceAt(c, x.employee_id, types.get(x.absence_type_id)!, now, localTime(x.from_at).date, today);
     out.set(x.id, { typeId: x.absence_type_id, unit: types.get(x.absence_type_id)!.unit, days: days[i]!, balance, over: round2(Math.max(0, days[i]! - balance)) });
-  });
+  }
   return out;
 }

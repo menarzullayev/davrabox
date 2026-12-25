@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Alert, Button, Checkbox, DateTimePicker, Dialog, IconShieldCheck, toLocalValue, Switch, TextField, parseDateTime } from '../ui';
+import { Alert, Button, Checkbox, DateTimePicker, Dialog, IconShieldCheck, Switch, TextField } from '../ui';
 import { t, type Lang } from '../i18n';
 import type { GuestMode, Meeting } from '../api';
 import { tx } from './text';
+import { deviceTimeZone, fromWall, otherZone, toWall } from '../profile/display';
 import { GuestModeSelect, defaultGuestMode } from './GuestModeSelect';
 import { rememberPasscode } from './link-passcode';
 
@@ -41,21 +42,18 @@ export interface NewMeetingDialogProps {
 
 const FORM_ID = 'hm-new-form';
 
-/** The next round half hour from now, as the picker's local `YYYY-MM-DDTHH:mm` text. */
+/** The next round half hour from now, as the picker's text. */
 export function nextSlot(now: Date): string {
   const d = new Date(now.getTime());
   d.setSeconds(0, 0);
   d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  return toWall(d);
 }
 
-/** The picker's local text as an ISO instant; null when it is not a valid date or not in the future. */
+/** The picker's text as an ISO instant; null when it is not a valid date or not in the future. */
 export function scheduledIso(value: string, now: Date): string | null {
-  const p = parseDateTime(value);
-  if (!p) return null;
-  const at = new Date(p.y, p.m - 1, p.d, p.h, p.min);
-  return at.getTime() > now.getTime() ? at.toISOString() : null;
+  const at = fromWall(value);
+  return at && at.getTime() > now.getTime() ? at.toISOString() : null;
 }
 
 /** A readable random passcode (the "require a passcode" setting fills one in; the person may change it). */
@@ -63,15 +61,6 @@ export function randomPasscode(): string {
   const a = new Uint8Array(6);
   crypto.getRandomValues(a);
   return Array.from(a, (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
-}
-
-/** The time zone the picked time is read in (the browser's), shown next to the time so nobody guesses. */
-export function localZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
 }
 
 export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, calendar, guestMax = 'off', isAdmin = false, personal = false, schedule = false, defaults, defaultTitle }: NewMeetingDialogProps) {
@@ -191,10 +180,11 @@ export function NewMeetingDialog({ lang, open, onClose, onCreate, onCreated, cal
           <DateTimePicker
             lang={lang}
             label={tx(lang, 'schedWhen')}
-            hint={`${tx(lang, 'schedWhenHint')} · ${tx(lang, 'hTimeZone', { zone: localZone() })}`}
+            /* "Your local time" is true only while the profile's zone is the device's own. */
+            hint={`${otherZone() ? '' : `${tx(lang, 'schedWhenHint')} · `}${tx(lang, 'hTimeZone', { zone: otherZone() ?? deviceTimeZone() })}`}
             error={whenBad ? tx(lang, 'schedPast') : undefined}
             required
-            min={toLocalValue(new Date())}
+            min={toWall(new Date())}
             value={when}
             data-testid="schedule-when"
             onChange={(e) => {

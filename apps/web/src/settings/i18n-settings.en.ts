@@ -40,6 +40,8 @@ export const settingsEn: Record<SettingsKey, string> = {
   msh_chat: 'Who can write in the chat.',
   msc_off: 'Off',
   msc_host: 'With the host only',
+  msc_screenShare_host: 'Host only',
+  msc_guestMode_off: 'Off',
   msc_everyone: 'With everyone',
   msc_waiting_room: 'Through the waiting room',
   msc_open: 'Directly',

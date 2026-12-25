@@ -7,3 +7,12 @@ export function usePendingRequests(client: HrClient, access: HrAccess | undefine
   const lead = Boolean(access && (access.isManager || access.isAdmin));
   return useQuery({ queryKey: ['hr-pending', scope, managed ?? ''], queryFn: async () => (await Promise.all([client.requests('pending'), client.swaps()])).flatMap((r) => r.items as Array<{ canDecide: boolean }>).filter((r) => r.canDecide).length, enabled: lead, ...FRESH.quiet, retry: false }).data;
 }
+
+/** The same calls, but a decided request or swap leaves the number beside "Approvals" at once (`refresh` loads it again). */
+export function refreshingPending(client: HrClient, refresh: () => void): HrClient {
+  return {
+    ...client,
+    decide: (...a) => client.decide(...a).finally(refresh),
+    decideSwap: (...a) => client.decideSwap(...a).finally(refresh),
+  };
+}

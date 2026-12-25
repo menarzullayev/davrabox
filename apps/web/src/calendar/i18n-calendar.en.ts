@@ -5,6 +5,7 @@ export const calEn: Record<CalKey, string> = {
   calActionAria: 'Add to calendar: {title}',
   calTitle: 'Add to calendar',
   calLead: 'The meeting appears in your calendar as an event; the join link and code go into its description.',
+  calStale: 'The calendar event does not update by itself: if the time changes or the meeting is cancelled, change it in your calendar.',
   calProvider: 'Calendar',
   calGoogle: 'Google Calendar',
   calOutlook: 'Outlook',

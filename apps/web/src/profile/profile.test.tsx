@@ -141,6 +141,32 @@ describe('profile page', () => {
     expect(await screen.findByText('Set a password or a passkey first: this is your only way to sign in.')).toBeTruthy();
   });
 
+  it('the cards below wait until those above them have their size', async () => {
+    let answer: (p: Profile) => void = () => undefined;
+    const api = fakeApi({ profile: vi.fn(() => new Promise<Profile>((r) => (answer = r))) });
+    mount(api);
+    await waitFor(() => expect(screen.getByTestId('pf-cal-google')).toBeTruthy()); // loaded already, side by side
+    const shown = (id: string) => screen.getByTestId(id).parentElement!.style.display !== 'none';
+    expect([shown('pf-security'), shown('pf-calendar')]).toEqual([false, false]);
+    answer(PROFILE);
+    await waitFor(() => expect([shown('pf-security'), shown('pf-calendar')]).toEqual([true, true]));
+  });
+
+  it('a failed load can be tried again: the page, the security block and the calendars', async () => {
+    const fail = async () => Promise.reject(new Error('offline'));
+    const api = fakeApi({ profile: vi.fn(fail) });
+    mount(api);
+    fireEvent.click(await screen.findByTestId('pf-retry'));
+    await waitFor(() => expect(api.profile).toHaveBeenCalledTimes(2));
+    cleanup();
+    const parts = fakeApi({ security: vi.fn(fail), calendars: vi.fn(fail) });
+    mount(parts);
+    await waitFor(() => expect(screen.getAllByTestId('pf-retry')).toHaveLength(2));
+    for (const b of screen.getAllByTestId('pf-retry')) fireEvent.click(b);
+    await waitFor(() => expect(parts.calendars).toHaveBeenCalledTimes(2));
+    expect(parts.security).toHaveBeenCalledTimes(2);
+  });
+
   it('calendar: consent only on Connect; a provider without keys cannot be connected', async () => {
     const api = fakeApi();
     const away = vi.fn();

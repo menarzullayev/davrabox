@@ -1,5 +1,7 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { auditActionLabel, auditIsProblem } from './audit-labels';
+import { auditActionLabel, auditIsProblem, auditWordsKnown } from './audit-labels';
 import { createAdminClient } from './client';
 import { presetRange, toLocalInput } from './helpers';
 import { MAX_BULK_INVITES, parseEmails } from './Invitations';
@@ -10,6 +12,25 @@ describe('audit action labels (A9)', () => {
     expect(auditActionLabel('meeting.cohost.grant', 'en')).toBe('Meeting: co-host · granted');
     expect(auditActionLabel('admin.user.disable', 'uz')).toBe('Foydalanuvchi: bloklandi');
     expect(auditActionLabel('recording.download.denied', 'ru')).toBe('Запись: скачивание · отказано');
+  });
+  it('has a word for every action the API writes, in all three languages', () => {
+    const api = resolve(__dirname, '../../../api/src');
+    const codes = new Set(['attendance.request.approve', 'attendance.request.reject', 'attendance.shift_swap.accept', 'attendance.shift_swap.decline', 'meeting.mute.video', 'meeting.mute.screen', 'trial.purge']); // put together at run time
+    for (const f of readdirSync(api, { recursive: true, encoding: 'utf8' })) {
+      if (!f.endsWith('.ts') || f.endsWith('.test.ts')) continue;
+      const src = readFileSync(join(api, f), 'utf8');
+      // The code is an argument of audit(…) or write(…), or a value of the INSERT; it may stand on the next line.
+      for (const m of src.matchAll(/(?:audit\w*\(|INSERT INTO audit_log|\.write\()[^;]{0,300}?;?/g)) {
+        const call = src.slice(m.index, src.indexOf(';', m.index) + 1 || undefined).slice(0, 400);
+        for (const c of call.matchAll(/'([a-z_]+(?:\.[a-z_]+)+)'/g)) codes.add(c[1]!);
+      }
+      for (const m of /ACTIVITY_EVENTS = \[([^\]]+)\]/.exec(src)?.[1]?.matchAll(/'([^']+)'/g) ?? []) codes.add(`meeting.${m[1]}`);
+    }
+    expect(codes.size).toBeGreaterThan(120);
+    const missing = (['uz', 'ru', 'en'] as const).flatMap((l) => [...codes].filter((c) => !auditWordsKnown(c, l)).map((c) => `${l} ${c}`));
+    expect(missing).toEqual([]);
+    expect(auditActionLabel('attendance.order.create', 'uz')).toBe('Davomat: buyruq · yaratildi');
+    expect(auditActionLabel('attendance.request.withdraw', 'uz')).toBe('Davomat: so‘rov · qaytarib olindi');
   });
   it('keeps unknown parts as they are, so nothing is hidden', () => {
     expect(auditActionLabel('robot.wave', 'en')).toBe('robot: wave');

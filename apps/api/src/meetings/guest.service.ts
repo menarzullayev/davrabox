@@ -13,7 +13,7 @@ import { TrialLimits } from '../signup/trial.guard.js';
 import { MeetingError } from './meetings.service.js';
 import { effectiveGuestMode, GUEST_IDENTITY_PREFIX, type GuestMode } from './guest-types.js';
 import { checkJoinRules, parseLivePerms, publishSources, roomPolicy, type MeetingPolicyHooks } from './meeting-policy.js';
-import { mergeRoomMetadata, readRoomMetadata, ROOM_WAITS } from './room-metadata.js';
+import { mergeRoomMetadata, readRoomMetadata, roomClock, ROOM_WAITS } from './room-metadata.js';
 import argon2 from 'argon2';
 import { trackLivekit } from '../monitoring/signals.js';
 
@@ -48,6 +48,9 @@ export interface GuestJoined {
   e2ee: boolean;
   /** Encrypted without a key in the link: the browsers exchange the keys. */
   e2eeAuto?: true;
+  /** When the room opened and, on a plan with a limit, when it is closed (ISO): the same clock and warnings as for members. */
+  startedAt?: string;
+  endsAt?: string;
   guest: true;
   guestToken: string;
   /** The guest session id: with the token it lets a reloaded tab ask again for its place (decision 73). */
@@ -301,7 +304,7 @@ export class GuestService {
       }
       if (present.length >= limits.maxParticipants && !present.some((p) => p.identity === identity)) throw new MeetingError(403, 'meeting is full');
     }
-    await trackLivekit('create_room', this.rooms.createRoom({ name: meeting.id, ...ROOM_WAITS, maxParticipants: limits.maxParticipants }));
+    const room = await trackLivekit('create_room', this.rooms.createRoom({ name: meeting.id, ...ROOM_WAITS, maxParticipants: limits.maxParticipants }));
     // The host's settings decide what a guest may publish (screen share) like for members.
     const hs = this.hooks ? await this.hooks.hostSettings(orgId, meeting.host_user_id) : null;
     const policy = hs ? roomPolicy(hs) : null;
@@ -321,7 +324,7 @@ export class GuestService {
     // Guests talk and show themselves; they never administer the room (no roomAdmin, no recorder rights).
     at.addGrant({ roomJoin: true, room: meeting.id, canSubscribe: true, canPublish: true, canPublishData: true, roomAdmin: false, canUpdateOwnMetadata: false, ...(sources ? { canPublishSources: sources } : {}) });
     const url = this.cfg.LIVEKIT_URL_FIXED ? this.cfg.LIVEKIT_URL : livekitUrlFor(requestHost, this.cfg.CORS_ORIGINS.split(',').map((o) => o.trim()), this.cfg.LIVEKIT_URL);
-    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, ...(meeting.e2ee_auto ? { e2eeAuto: true as const } : {}), guest: true, guestToken, requestId: sessionId };
+    return { status: 'joined', token: await at.toJwt(), url, meetingId: meeting.id, title: meeting.title, isHost: false, e2ee: meeting.e2ee, ...(meeting.e2ee_auto ? { e2eeAuto: true as const } : {}), ...roomClock(room, limits.maxMinutes), guest: true, guestToken, requestId: sessionId };
   }
 
   /**

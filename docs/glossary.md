@@ -48,6 +48,10 @@ Items marked "owner, 2026-12-22" were confirmed by the owner on PR #319.
 | a’zo | member (of an organisation) | участник | |
 | administrator / tashkilot egasi | admin (short labels), administrator / owner | администратор / владелец | |
 | platforma administratori | platform administrator | администратор платформы | super-admin, bosh admin |
+| Admin panel (the place; owner, 2026-12-25) | Admin panel | Админ-панель | administrator paneli, boshqaruv paneli, konsol; admin console; консоль, панель управления. The people are administratorlar / administrators / администраторы |
+| tarif | plan | тариф | reja (for a plan; "smena rejasi" is fine) |
+| webhook | webhook | вебхук | vebhuk |
+| bloklash / blokdan chiqarish (an account) | block / unblock | заблокировать / разблокировать | disable, enable; отключить, включить |
 | hisob | account | аккаунт (owner, 2026-12-22) | akkaunt, profil (for the account); учётная запись |
 | login | login (the name an employee signs in with) | логин | foydalanuvchi nomi; username; имя пользователя |
 | email | email | email | elektron pochta, e-mail; e-mail; электронная почта, эл. почта (pochta qutisi / почта = the mailbox is fine) |

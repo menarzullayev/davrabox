@@ -12,22 +12,51 @@ import { canOpenSettings, openSettings } from './device-permissions';
 import { AppOnlyNotice } from './AppOnlyNotice';
 import { checkinDevice, getFix, LocationError, type CheckinDevice, type Fix } from './location';
 
-/** Today's state for the panel; `reload` after a check-in. */
+/** The date at the office, as one comparable word. */
+const officeDay = () => new Date().toLocaleDateString('en-CA', { timeZone: ATTENDANCE_TZ });
+/** On returning to the page, an answer younger than this is still good. */
+const FRESH_MS = 10 * 60_000;
+/** Check-ins going on now: nothing is reloaded under them. */
+let running = 0;
+
+/**
+ * Today's state for the panel; `reload` after a check-in. The app stays open for days, so it is read again when the person comes
+ * back on another date (yesterday's arrival must not stand for today's), or after a while. `day` changes with the date.
+ */
 export function useCheckinMe(client: CheckinClient) {
   const [me, setMe] = useState<CheckinMe | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [day, setDay] = useState(officeDay);
+  const last = useRef({ day, at: 0 });
   const reload = useCallback(async () => {
+    const now = officeDay();
     try {
-      setMe(await client.me());
-      setError(false);
-    } catch {
-      setError(true);
+      const next = await client.me();
+      if (running && last.current.day !== now) return; // a check-in began meanwhile: a new date would take its screen away
+      last.current = { day: now, at: Date.now() };
+      setMe(next);
+      setDay(now);
+      setError(null);
+    } catch (e) {
+      if (last.current.day !== now && !running) setMe(null); // yesterday's answer says nothing about today
+      last.current.at = 0;
+      setError(e ?? true);
     }
   }, [client]);
   useEffect(() => {
     void reload();
+    const back = () => {
+      if (document.visibilityState === 'hidden' || running) return;
+      if (last.current.day !== officeDay() || Date.now() - last.current.at > FRESH_MS) void reload();
+    };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('online', back);
+    return () => {
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('online', back);
+    };
   }, [reload]);
-  return { me, error, reload };
+  return { me, error, day, reload };
 }
 
 /** What the panel needs from the device; replaced in tests. */
@@ -60,6 +89,7 @@ const API_ERR: Record<string, Key> = {
   rate_limited: 'chkErrRate',
   storage_unavailable: 'chkErrStorage',
   key_unavailable: 'chkErrStorage',
+  offline: 'chkErrOffline',
   bad_frame: 'chkErrFrames',
   frame_count: 'chkErrFrames',
 };
@@ -131,6 +161,7 @@ export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinD
   const video = useRef<HTMLVideoElement>(null);
   const session = useRef<CameraSession | null>(null);
   const alive = useRef(true);
+  const run = useRef(0); // the attempt that may still speak; a cancelled one is silent
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -140,30 +171,38 @@ export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinD
   }, []);
 
   async function start() {
+    const id = ++run.current;
+    const on = () => alive.current && run.current === id;
+    let cam: CameraSession | null = null;
+    running++;
     setProblem(null);
     setFix(null);
     setDone(null);
     try {
       setPhase('locating');
       const fix = await deps.locate();
+      if (!on()) return;
       setPhase('challenge');
       const ch = await client.challenge();
       // Left the page while the challenge was on its way: no camera for a panel that is gone.
-      if (!alive.current) return;
+      if (!on()) return;
       setPhase('camera');
-      const cam = await deps.openCamera(video.current!);
+      const opened = await deps.openCamera(video.current!);
+      cam = opened;
+      if (!on()) return;
       session.current = cam;
       setPhase('capturing');
       const frames = await captureSequence(ch.items, {
-        onPrompt: (item, i) => setPrompt({ item, n: i + 1, of: ch.items.length }),
-        onHint: setHint,
-        assess: (item) => cam.assess(item),
-        grab: () => cam.grab(),
+        onPrompt: (item, i) => on() && setPrompt({ item, n: i + 1, of: ch.items.length }),
+        onHint: (h) => on() && setHint(h),
+        assess: (item) => opened.assess(item),
+        grab: () => opened.grab(),
         sleep: deps.sleep,
-        aborted: () => !alive.current,
+        aborted: () => !on(),
       });
       cam.stop();
       session.current = null;
+      if (!on()) return;
       setPhase('sending');
       const res = await client.checkin({
         challengeId: ch.id,
@@ -171,30 +210,43 @@ export function useCheckinFlow(client: CheckinClient, lang: Lang, deps: CheckinD
         location: { lat: fix.lat, lng: fix.lng, accuracy_m: fix.accuracy_m, mock: fix.mock, source: fix.source },
         device: `${fix.source}:${(typeof navigator === 'undefined' ? '' : navigator.userAgent).replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 200)}`,
       });
-      if (!alive.current) return;
+      if (!on()) return;
       setDone(res);
       onDone?.();
     } catch (e) {
       const came = alreadyAt(e);
-      if (alive.current && came) {
+      if (on() && came) {
         setAlready(came);
         onDone?.();
-      } else if (alive.current) {
+      } else if (on()) {
         setProblem(refusalText(lang, e));
         setFix(fixFor(e));
       }
     } finally {
-      session.current?.stop();
-      session.current = null;
-      if (alive.current) {
-        setPhase('idle');
-        setPrompt(null);
-        setHint(null);
+      running--;
+      cam?.stop();
+      if (on()) {
+        session.current = null;
+        idle();
       }
     }
   }
 
-  return { phase, busy: phase !== 'idle', prompt, hint, problem, fix, done, already, video, start };
+  function idle() {
+    setPhase('idle');
+    setPrompt(null);
+    setHint(null);
+  }
+  /** Back during an attempt: it stops, camera included. Not once the frames are on their way: the server may already have them. */
+  function cancel() {
+    if (phase === 'sending') return;
+    run.current++;
+    session.current?.stop();
+    session.current = null;
+    idle();
+  }
+
+  return { phase, busy: phase !== 'idle', prompt, hint, problem, fix, done, already, video, start, cancel };
 }
 
 /** The live part of a check-in: the mirrored preview, the head-pose prompt, the step, the refusal with its fix. */
@@ -228,8 +280,13 @@ export function CheckinLive({ flow, lang }: { flow: ReturnType<typeof useCheckin
 }
 
 /** Today's attendance of the signed-in employee and the one button that records the arrival. Mounted by the HR tab. */
-export function CheckInPanel({ client, lang, deps = realDeps }: { client: CheckinClient; lang: Lang; deps?: CheckinDeps }) {
-  const { me, error: loadFailed, reload } = useCheckinMe(client);
+export function CheckInPanel(props: { client: CheckinClient; lang: Lang; deps?: CheckinDeps }) {
+  const today = useCheckinMe(props.client);
+  return <Panel key={today.day} {...props} {...today} />; // a new date starts without yesterday's result
+}
+
+function Panel({ client, lang, deps = realDeps, me, error, reload }: Parameters<typeof CheckInPanel>[0] & ReturnType<typeof useCheckinMe>) {
+  const loadFailed = !me && error !== null;
   const flow = useCheckinFlow(client, lang, deps, () => void reload());
   const { busy, problem } = flow;
   const device = deps.device();
@@ -238,7 +295,16 @@ export function CheckInPanel({ client, lang, deps = realDeps }: { client: Checki
   return (
     <section aria-labelledby="chk-title" className="adm-stack">
       <h2 id="chk-title" className="dx-sr-only">{t(lang, 'chkTitle')}</h2>
-      {loadFailed && <Alert tone="danger">{t(lang, 'chkErrGeneric')}</Alert>}
+      {loadFailed && (
+        <Alert tone="danger">
+          <span className="chk-problem">
+            <span>{refusalText(lang, error)}</span>
+            <Button variant="secondary" size="sm" data-testid="chk-reload" onClick={() => void reload()}>
+              {t(lang, 'chkRetry')}
+            </Button>
+          </span>
+        </Alert>
+      )}
       {!me && !loadFailed && <LoadingState label={t(lang, 'chkLoading')} />}
       {me && !me.isEmployee && <p className="muted">{t(lang, 'chkNotEmployee')}</p>}
       {me?.isEmployee && (

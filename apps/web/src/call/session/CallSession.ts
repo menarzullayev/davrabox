@@ -6,7 +6,9 @@ import { encode, parseRoomSpotlight, type Reaction, type Signal } from '../../si
 import { mediaErrorText } from '../../platform/capacitor';
 import { startCallService, stopCallService } from '../../platform/call-service';
 import { pauseCameraInBackground } from '../background-camera';
+import { restoreSpeaker } from '../callProps';
 import { chime } from '../chime';
+import { idealDevice } from '../device-choice';
 import { leaveNotice } from '../disconnect';
 import { relayFor } from '../../e2ee/relay-client';
 import { loadGroupKeys, storeGroupKeys, type GroupKey } from '../../e2ee/group-keys';
@@ -122,10 +124,10 @@ export class CallSession {
   readonly live: LiveRegistry;
   /** Where the lead manager's saved polls/Q&A and whiteboard go when the history is read back (set by the call screen's hooks). */
   readonly restore: { act?: (text: string) => void; board?: (text: string) => void } = {};
-  /** Host actions in flight, by key: a second click while the first is on its way does nothing. */
+  /** Actions in flight, by key: a second click while the first is on its way does nothing ('mic' and 'cam': a mute seen then is this person's own). */
   readonly inflight = new Set<string>();
-  /** Set while this person switches their own microphone or camera: a mute seen then is theirs, not the host's. */
-  selfMuting = false;
+  /** Own microphone or camera whose device went away (unplugged, permission withdrawn) and was not reopened: the mute that follows is not the host's. */
+  private readonly lost = new Set<Track.Source>();
   /** Whether the chat panel is open (messages that arrive then are not unread). */
   chatOpen = false;
   room: Room | null = null;
@@ -270,10 +272,10 @@ export class CallSession {
         dynacast: true,
         reconnectPolicy: patientReconnect(),
         // Browser audio DSP is on by default; the toggle in the More panel restarts the microphone with the chosen setting.
-        audioCaptureDefaults: { noiseSuppression: true, echoCancellation: true, autoGainControl: true },
+        audioCaptureDefaults: { noiseSuppression: true, echoCancellation: true, autoGainControl: true, ...idealDevice('audioinput') },
         // A sharper camera (owner request 2026-12-09): Full HD where the camera offers it (720p on phones, which run hot),
         // sent at up to 3 Mbit/s; the 360p and 720p layers keep small tiles and weak links smooth.
-        videoCaptureDefaults: { resolution: (hd ? VideoPresets.h1080 : VideoPresets.h720).resolution },
+        videoCaptureDefaults: { resolution: (hd ? VideoPresets.h1080 : VideoPresets.h720).resolution, ...idealDevice('videoinput') },
         // Shared screens get a higher bitrate for sharp text; microphone and camera tuning is explained in call/media-options.
         publishDefaults: { ...publishDefaults(hd), videoSimulcastLayers: hd ? [VideoPresets.h360, VideoPresets.h720] : [VideoPresets.h180, VideoPresets.h360] },
         ...(e2ee?.options ?? {}),
@@ -363,6 +365,8 @@ export class CallSession {
       .on(RoomEvent.LocalTrackPublished, on((pub) => {
         if (pub.source === Track.Source.Camera && pub.track) this.bgCamera.set(pub.track, pauseCameraInBackground(pub.track));
         if (pub.source === Track.Source.ScreenShare) this.store.patch({ sharing: true });
+        // A phone takes the camera away in the background by itself (background-camera.ts): that is not a lost device.
+        else pub.track?.on('ended', () => void (document.visibilityState === 'visible' && this.lost.add(pub.source))).on('restarted', () => void this.lost.delete(pub.source));
       }))
       .on(RoomEvent.LocalTrackUnpublished, on((pub) => {
         if (pub.track) {
@@ -385,13 +389,16 @@ export class CallSession {
       }))
       // The host side muted this person (or stopped their share): the buttons follow and the person is told why.
       .on(RoomEvent.TrackMuted, on((pub, p) => {
-        if (p !== room.localParticipant || this.selfMuting) return;
+        if (p !== room.localParticipant) return;
+        const lost = this.lost.delete(pub.source);
         if (pub.source === Track.Source.Microphone) {
+          if (this.inflight.has('mic')) return;
           this.store.patch({ mic: false });
-          this.say(this.tr('nMutedByHost'));
-        } else if (pub.source === Track.Source.Camera && document.visibilityState === 'visible') {
+          this.say(this.tr(lost ? 'nMicLost' : 'nMutedByHost'));
+        } else if (pub.source === Track.Source.Camera) {
+          if (this.inflight.has('cam') || (!lost && document.visibilityState !== 'visible')) return;
           this.store.patch({ cam: false });
-          this.say(this.tr('nCamOffByHost'));
+          this.say(this.tr(lost ? 'nCamLost' : 'nCamOffByHost'));
         } else if (pub.source === Track.Source.ScreenShare) {
           void room.localParticipant.setScreenShareEnabled(false).catch(() => undefined);
           this.say(this.tr('nShareStopped'));
@@ -494,6 +501,7 @@ export class CallSession {
         })(),
       ]);
       if (this.disposed) return;
+      void restoreSpeaker(room);
       this.sync();
       startCallService(); // Android app: microphone and camera keep working with the screen off (decision 123)
     } catch {

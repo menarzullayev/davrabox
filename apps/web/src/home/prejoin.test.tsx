@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { idealDevice } from '../call/device-choice';
 import { PreJoin, SKIP_PREJOIN_KEY, readSkipPreJoin } from './PreJoin';
 
 function track(kind: 'audio' | 'video', settings: { deviceId?: string; facingMode?: string } = {}) {
@@ -142,6 +143,28 @@ describe('PreJoin', () => {
     release(stream([track('audio'), track('video')]));
     await waitFor(() => expect((screen.getByTestId('prejoin-cam') as HTMLInputElement).disabled).toBe(false));
     expect(screen.queryByText('Starting the camera…')).toBeNull();
+  });
+
+  it('Join pressed before the devices answered hands over what the switches show', async () => {
+    gum.mockReturnValue(new Promise<MediaStream>(() => undefined));
+    const p = props();
+    render(<PreJoin {...p} />);
+    await userEvent.click(screen.getByTestId('prejoin-join'));
+    expect(p.onJoin).toHaveBeenCalledWith({ mic: true, cam: true });
+  });
+
+  it('the camera chosen with Flip is remembered for the call and asked for (never forced) next time', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: gum, enumerateDevices: async () => ['front', 'back'].map((deviceId) => ({ kind: 'videoinput', deviceId })) }, configurable: true });
+    gum.mockResolvedValueOnce(stream([track('audio'), track('video', { deviceId: 'front' })]));
+    render(<PreJoin {...props()} />);
+    const flip = await screen.findByTestId('prejoin-flip');
+    expect(gum).toHaveBeenCalledWith({ video: true, audio: true });
+    gum.mockResolvedValue(stream([track('video', { deviceId: 'back' })]));
+    await userEvent.click(flip);
+    await waitFor(() => expect(idealDevice('videoinput')).toEqual({ deviceId: { ideal: 'back' } }));
+    cleanup();
+    render(<PreJoin {...props()} />);
+    await waitFor(() => expect(gum).toHaveBeenLastCalledWith({ video: { deviceId: { ideal: 'back' } }, audio: true }));
   });
 
   it('without permission it explains why, starts with both off and still lets the person join', async () => {

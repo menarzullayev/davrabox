@@ -224,6 +224,10 @@ describe('pilot readiness of the shell', () => {
     expect(main).toContain('ShellRules.isAppLink(data.toString(), BuildConfig.APP_HOST)');
   });
 
+  it('a second Back on the sign-in page leaves the app instead of loading that page for ever', () => {
+    expect(main).toMatch(/leftSignIn && ShellRules\.leavesSignIn\(web\.getUrl\(\), previousUrl\(web\)\)\) \{\s+finish\(\);/);
+  });
+
   it('follows the system font size up to 1.5x', () => {
     expect(main).toContain('setTextZoom(ShellRules.textZoom(');
   });

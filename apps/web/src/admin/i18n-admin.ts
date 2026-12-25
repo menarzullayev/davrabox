@@ -1,7 +1,7 @@
 // Admin console strings. Merged into the main dictionaries in ../i18n.ts; key parity is enforced by the Record type
 // below and by i18n.test.ts.
 export const adminUz = {
-  admTitle: 'Administrator paneli',
+  admTitle: 'Admin panel',
   admBack: 'Bosh sahifaga qaytish',
   admNav: 'Boshqaruv menyusi',
   admGroupOrg: 'Asosiy',
@@ -60,7 +60,7 @@ export const adminUz = {
   admUserUpdated: 'Xodim yangilandi: {name}',
   admConfirmDisable: '{name} bloklansinmi? U tizimga kira olmaydi, ma’lumotlari saqlanib qoladi.',
   admConfirmMakeAdmin: '{name} administrator bo‘ladimi? U tashkilotning barcha sozlamalari va xodimlarini boshqara oladi.',
-  admConfirmMakeMember: '{name} endi administrator bo‘lmaydimi? U boshqaruv paneliga kira olmaydi.',
+  admConfirmMakeMember: '{name} endi administrator bo‘lmaydimi? U admin panelga kira olmaydi.',
   admEncRewrapConfirm: 'Barcha fayllar ({files}), yozuvlar ({recordings}) va davomat rasmlari kalitlari qayta o‘raladi. Jarayon bir necha daqiqa olishi mumkin, sahifani yopmang. Davom etilsinmi?',
   admSelfRow: 'Bu sizning hisobingiz: o‘z rolingizni o‘zgartira yoki o‘zingizni o‘chira olmaysiz.',
   admErrSelf: 'O‘z rolingizni tushira yoki o‘zingizni o‘chira olmaysiz',
@@ -188,7 +188,7 @@ export const adminUz = {
   admAccFind: 'Topish',
   admAccShort: 'Email yoki loginni to‘liq yozing',
   admAccNone: 'Bunday foydalanuvchi topilmadi. Yozilishini tekshiring, unga yangi hisob oching yoki email orqali taklif qiling.',
-  admAccMember: 'Bu odam tashkilotingizda bor. Bloklangan bo‘lsa, uni xodimlar ro‘yxatidan qayta yoqing.',
+  admAccMember: 'Bu odam tashkilotingizda bor. Bloklangan bo‘lsa, uni xodimlar ro‘yxatida blokdan chiqaring.',
   admAccNext: 'Rozi bo‘lgach, davomat uchun suratini «Hisob va rasmlar» oynasida qo‘shasiz. Paroli o‘zida qoladi.',
   admAccAsk: 'Taklif yuborish',
   admAccAsked: '{name}ga taklif yuborildi. Javobini kuting.',

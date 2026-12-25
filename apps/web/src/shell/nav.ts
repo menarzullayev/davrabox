@@ -37,7 +37,23 @@ const EVENT = 'davra:navigate';
 let leaveGuard: ((go: () => void) => boolean) | null = null;
 export function guardLeaving(ask: (go: () => void) => boolean): () => void {
   leaveGuard = ask;
+  // Back (the browser's, or the phone's) has already changed the address when it is heard: put it back and ask; "leave" goes Back
+  // again. Capture: heard before the listeners that would draw the other page.
+  const here = location.pathname + location.search + location.hash;
+  let leaving = false;
+  const onPop = (e: PopStateEvent) => {
+    if (leaving || location.pathname + location.search + location.hash === here) return;
+    const go = () => {
+      leaving = true;
+      history.back();
+    };
+    if (!ask(go)) return;
+    e.stopImmediatePropagation();
+    history.pushState({}, '', here);
+  };
+  window.addEventListener('popstate', onPop, true);
   return () => {
+    window.removeEventListener('popstate', onPop, true);
     if (leaveGuard === ask) leaveGuard = null;
   };
 }

@@ -40,7 +40,6 @@ export function createActions(s: CallSession) {
       return;
     }
     s.inflight.add(kind);
-    s.selfMuting = true;
     try {
       if (kind === 'mic') {
         await room.localParticipant.setMicrophoneEnabled(!mic);
@@ -54,7 +53,6 @@ export function createActions(s: CallSession) {
     } catch (e) {
       s.fail(mediaErrorText(s.inputs.lang, undefined, e));
     } finally {
-      s.selfMuting = false;
       s.inflight.delete(kind);
     }
   };

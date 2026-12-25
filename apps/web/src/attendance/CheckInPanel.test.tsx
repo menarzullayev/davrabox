@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http';
 import type { CheckinClient, CheckinMe, CheckinResult } from './api';
@@ -71,9 +71,38 @@ describe('CheckInPanel', () => {
     expect((await screen.findByTestId('chk-get-app')).getAttribute('href')).toBe('/downloads/app.apk');
     vi.unstubAllGlobals();
   });
-  it('a failed load shows an error', async () => {
-    setup({ me: new Error('x') });
-    expect(await screen.findByRole('alert')).toBeTruthy();
+  it('a failed load says why and can be tried again', async () => {
+    const { client } = setup({ me: new ApiError(0, '', 'offline') });
+    expect((await screen.findByRole('alert')).textContent).toMatch(/No internet connection/);
+    client.me.mockImplementation(async () => emp());
+    await press(/Try again/);
+    expect(await screen.findByRole('button', { name: /Check in/ })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it("yesterday's arrival does not stand for today when the app was left open, and a check-in in progress is left alone", async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T05:00:00Z') });
+    const back = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    try {
+      let found: (e: Error) => void = () => undefined;
+      const { client } = setup({ me: emp({ arrivedAt: '2026-12-21T04:05:00Z' }), deps: { locate: () => new Promise((_r, no) => (found = no)) } });
+      await screen.findByText(/already checked in today/);
+      await back();
+      expect(client.me).toHaveBeenCalledTimes(1); // the same date, a moment later
+      client.me.mockImplementation(async () => emp({ today: { date: '2026-12-22', events: [], workday: null } }));
+      vi.setSystemTime(new Date('2026-12-22T04:00:00Z'));
+      await back();
+      expect(client.me).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(/already checked in today/)).toBeNull();
+      await press(/Check in/);
+      vi.setSystemTime(new Date('2026-12-23T04:00:00Z'));
+      await back();
+      expect(client.me).toHaveBeenCalledTimes(2);
+      await act(async () => found(new LocationError('timeout')));
+      await back();
+      expect(client.me).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('success: location, challenge, one frame per item, then the check-in with the location source', async () => {
     const { client, deps, cam } = setup();

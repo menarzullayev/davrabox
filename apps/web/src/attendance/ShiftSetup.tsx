@@ -124,7 +124,7 @@ function EditorTable<T extends Row>({ ed, lang, cols, empty, row }: { ed: Editor
   const items = ed.list.data?.items;
   return (
     <>
-      {(!items || ed.list.failed) && <div className="board__body"><Loading lang={lang} failed={ed.list.failed} ready={items !== undefined} /></div>}
+      {(!items || ed.list.failed) && <div className="board__body"><Loading lang={lang} failed={ed.list.failed} ready={items !== undefined} retry={ed.list.load} /></div>}
       {ed.failed === 'list' && <div className="board__body"><Alert tone="danger">{t(lang, 'roSetupFailed')}</Alert></div>}
       {items?.length === 0 && <EmptyState compact as="h3" title={empty} />}
       {items && items.length > 0 && (
@@ -170,7 +170,7 @@ function Windows({ client, lang }: { client: HrClient; lang: Lang }) {
   return (
     <Panel title={t(lang, 'roSettings')} icon={<IconSettings size={20} />}>
       <div className="board__body">
-        <Loading lang={lang} failed={s.failed} ready={v !== null} />
+        <Loading lang={lang} failed={s.failed} ready={v !== null} retry={s.load} />
         {v && (
           <form onSubmit={(e) => void submit(e)} className="board-form" data-testid="shift-settings">
             <DateTimePicker label={t(lang, 'roNightStart')} mode="time" lang={lang} required value={v.nightStart} onChange={(e) => setV({ ...v, nightStart: e.target.value })} />

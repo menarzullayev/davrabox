@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { SettingItem, SettingsView } from '../api';
 import { ToastProvider } from '../ui';
-import { MySettings, matches } from './MySettings';
+import { MySettings, matches, optionLabel } from './MySettings';
 import { OrgSettings } from './OrgSettings';
 import { JoinNotice } from './JoinRules';
 import { OPEN_POLICY, accepts, maySend, parseRoomPolicy, startMedia } from '../call/policy';
@@ -61,6 +61,10 @@ describe('My settings page', () => {
     fireEvent.change(screen.getByTestId('ms-search'), { target: { value: 'zzz-nothing' } });
     expect(screen.getByTestId('ms-empty')).toBeTruthy();
     expect(matches('uz', { key: 'chat' }, 'chat')).toBe(true);
+    for (const q of ["so'rovnoma", 'so`rovnoma', 'so‘rovnoma']) expect(matches('uz', { key: 'activities' }, q)).toBe(true);
+    expect(matches('uz', { key: 'activities' }, "yo'qdir")).toBe(false);
+    expect(optionLabel('uz', 'host', 'screenShare')).toBe('Faqat tashkilotchi'); // who may share, not whom one may write to
+    expect(optionLabel('uz', 'host', 'chat')).toBe('Faqat tashkilotchi bilan');
   });
   it('a change is saved at once', async () => {
     const save = vi.fn(async () => VIEW);

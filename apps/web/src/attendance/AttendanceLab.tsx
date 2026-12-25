@@ -2,6 +2,7 @@ import '../app-styles';
 import { useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from '../data/freshness';
+import { ApiError } from '../http';
 import { api, type PlatformOrg, type PlatformOrgDetail } from '../api';
 import { t } from '../i18n';
 import { isLang, isTheme, setPref, usePrefs } from '../prefs';
@@ -128,11 +129,16 @@ const sick = { typeId: 'a1', name: 'Kasallik', unit: 'working' as const, accrual
 const line = (typeId: string, balance: number) => ({ typeId, balance, carriedIn: 2, accrued: 17.5, adjusted: 0, used: 17.5 - balance + 2, pending: 1 });
 
 function fakeHr(empty: boolean, fail: boolean): HrClient {
+  const refuse = new URLSearchParams(location.search).get('refuse');
+  const refused = () => Promise.reject(new ApiError(409, '', refuse ?? undefined, { month: '2026-11' }));
   const list = <T,>(items: T[]) => ({ items: empty ? [] : items });
   const known: Record<string, (...a: never[]) => Promise<unknown>> = {
     history: async (m: string) => (empty ? { month: m, days: [] } : history(m)),
     absenceTypes: async () => ({ items: [{ id: 'a1', name: 'Kasallik', paid: true }, { id: 'a2', name: 'Mehnat taʼtili', paid: true, tracksBalance: true, unit: 'calendar' }] }),
-    requests: async () => list([req(1), req(2, { type: 'correction', absenceName: null, balance: null }), req(0, { mine: true, canDecide: false, state: 'approved', note: 'Tasdiqlandi' })]),
+    requests: async (state?: string) => state === 'approved' ? list([req(3, { state: 'approved', canDecide: false, canWithdraw: true, balance: null }), req(4, { state: 'approved', canDecide: false, canWithdraw: true, balance: null })]) : list([req(1), req(2, { type: 'correction', absenceName: null, balance: null }), req(0, { mine: true, canDecide: false, state: 'approved', note: 'Tasdiqlandi' }), req(5, { mine: true, canDecide: false, canWithdraw: true, balance: null }), req(6, { mine: true, canDecide: false, state: 'withdrawn', balance: null })]),
+    assignments: async () => list([{ id: 'as1', employeeId: 'e1', patternId: 'p1', startDate: '2026-12-01', endDate: null }]),
+    // ?refuse=month_closed (or has_order, ...): how a refused decision or withdrawal reads.
+    ...(refuse ? { decide: async () => refused(), withdrawRequest: async () => refused() } : {}),
     today: async () => (empty ? { ...today, totals: { ...counts, expected: 0, present: 0, late: 0, absent: 0, onAbsence: 0, remote: 0 }, departments: [], lists: { present: [], late: [], absent: [], remote: [], notArrived: [] } } : today),
     balances: async () => ({ year: 2026, types: [annual, sick], balances: [line('a2', 10.5), line('a1', 10)] }),
     previewBalance: async () => ({ tracked: true, unit: 'calendar', days: 4, balance: 10.5, pending: 0, over: 0 }),

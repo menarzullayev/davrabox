@@ -57,7 +57,7 @@ export const saUz = {
   saRequestsWaiting: '{n} ta yangi tashkilot arizasi javob kutmoqda.',
   saRequestsSee: 'Arizalarni ko‘rish',
   saNoRequestsHint: 'Kimdir saytda «Tashkilot uchun ariza» shaklini yuborsa, shu yerda ko‘rinadi.',
-  saAccountsLead: 'Saytda o‘zi ro‘yxatdan o‘tgan foydalanuvchilar va ularning rejasi.',
+  saAccountsLead: 'Saytda o‘zi ro‘yxatdan o‘tgan foydalanuvchilar va ularning tarifi.',
   saNoRequests: 'Hozircha ariza yo‘q.',
   saReqOrg: 'Tashkilot',
   saReqContact: 'Aloqa',

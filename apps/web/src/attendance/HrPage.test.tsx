@@ -11,6 +11,7 @@ import { HrPage } from './HrPage';
 import { groupsFor } from './sections';
 import { ApiError } from '../http';
 import { HistoryView } from './HrViews';
+import { refreshingPending } from './usePendingRequests';
 
 afterEach(() => {
   cleanup();
@@ -115,7 +116,7 @@ describe('the app shell tab', () => {
     // The same panel in HR: the meetings are one click away and the open section is marked.
     expect(screen.getByTestId('nav-meetings')).toBeTruthy();
     await waitFor(() => expect(nav('checkin').getAttribute('aria-current')).toBe('page')); // marked by an effect after the page loads
-    expect(document.title).toBe('HR and attendance - SamMeet');
+    expect(document.title).toBe('Check in - SamMeet');
   });
 });
 
@@ -357,5 +358,111 @@ describe('roster notices and tabs', () => {
     cleanup();
     show(admin, hr);
     expect(nav('shifts')).toBeTruthy();
+  });
+});
+
+describe('withdrawing, closed months and stale numbers', () => {
+  const leave = (o: Partial<HrRequest>) => req({ type: 'absence', absenceName: 'Annual', from: new Date().toISOString(), to: new Date().toISOString(), ...o });
+  it('the person takes back their own pending request after a question', async () => {
+    const withdrawRequest = vi.fn(async () => ({ id: 'r5', state: 'withdrawn' }));
+    const items = [leave({ id: 'r5', mine: true, canDecide: false, canWithdraw: true }), leave({ id: 'r6', mine: true, canDecide: false, state: 'withdrawn' })];
+    const hr = hrClient({ withdrawRequest, requests: vi.fn(async () => ({ items })) });
+    show(employee, hr);
+    fireEvent.click(nav('requests'));
+    const ask = await screen.findAllByTestId('hr-withdraw');
+    expect(ask).toHaveLength(1);
+    expect(screen.getByText('Withdrawn')).toBeTruthy();
+    fireEvent.click(ask[0]!);
+    expect(withdrawRequest).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByTestId('hr-withdraw-yes')));
+    expect(withdrawRequest).toHaveBeenCalledWith('r5');
+    expect(await screen.findByText('Request withdrawn.')).toBeTruthy();
+    expect(hr.requests).toHaveBeenCalledTimes(2);
+  });
+  it('an administrator takes back a recent approved absence; an order or a closed month is named as the reason', async () => {
+    const withdrawRequest = vi.fn<(id: string) => Promise<unknown>>(async () => { throw new ApiError(409, '', 'has_order', { code: 'has_order' }); });
+    const approved = [leave({ id: 'a1', state: 'approved', canDecide: false, canWithdraw: true }), leave({ id: 'old', state: 'approved', canWithdraw: true, from: '2020-01-01T00:00:00Z', to: '2020-01-02T00:00:00Z' }), leave({ id: 'ordered', state: 'approved', canWithdraw: false })];
+    const hr = hrClient({ withdrawRequest, requests: vi.fn(async (s?: string) => ({ items: s === 'approved' ? approved : [] })) });
+    show(admin, hr);
+    fireEvent.click(nav('team'));
+    const rows = await screen.findAllByTestId('hr-approved-row');
+    expect(rows).toHaveLength(1);
+    fireEvent.click(within(rows[0]!).getByRole('button'));
+    fireEvent.click(await screen.findByTestId('hr-back'));
+    expect(screen.getByText(/return to the leave balance/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByTestId('hr-back-yes')));
+    expect(await screen.findByText(/Cancel that order on the Orders page/)).toBeTruthy();
+    withdrawRequest.mockImplementation(async () => { throw new ApiError(409, '', 'month_closed', { code: 'month_closed', month: '2026-11' }); });
+    await act(async () => fireEvent.click(screen.getByTestId('hr-back-yes')));
+    expect(await screen.findByText(/timesheet for November 2026 is closed/)).toBeTruthy();
+    withdrawRequest.mockImplementation(async () => ({ id: 'a1', state: 'withdrawn' }));
+    await act(async () => fireEvent.click(screen.getByTestId('hr-back-yes')));
+    await waitFor(() => expect(hr.teamBalances).toHaveBeenCalledTimes(2)); // the days went back to the balance
+  });
+  it('a manager has no list of approved absences; approving reloads the balances below, a closed month is said', async () => {
+    const hr = hrClient();
+    show(manager, hr);
+    fireEvent.click(nav('team'));
+    await screen.findByTestId('bal-team-row');
+    expect(screen.queryByTestId('hr-approved')).toBeNull();
+    await act(async () => fireEvent.click(screen.getByTestId('hr-approve')));
+    await waitFor(() => expect(hr.teamBalances).toHaveBeenCalledTimes(2));
+    cleanup();
+    show(manager, hrClient({ decide: vi.fn(async () => { throw new ApiError(409, '', 'month_closed', { code: 'month_closed', month: '2026-11' }); }) }));
+    fireEvent.click(nav('team'));
+    const approve = await screen.findByTestId('hr-approve');
+    await act(async () => fireEvent.click(approve));
+    expect(await screen.findByText(/timesheet for November 2026 is closed/)).toBeTruthy();
+  });
+  it('a sent correction cannot be sent again by a second press, and a refusal says why', async () => {
+    const createRequest = vi.fn<(b: unknown) => Promise<unknown>>(async () => { throw new ApiError(400, '', 'bad_time', { code: 'bad_time' }); });
+    show(employee, hrClient({ createRequest }));
+    fireEvent.click(nav('requests'));
+    await screen.findByTestId('hr-request-form');
+    setPicker(screen.getByTestId('hr-at'), '2026-12-15T09:00');
+    const send = screen.getByTestId('hr-send') as HTMLButtonElement;
+    await act(async () => fireEvent.click(send));
+    expect(await screen.findByText(/within the last 45 days/)).toBeTruthy();
+    expect(send.disabled).toBe(false); // what was entered is kept after a refusal
+    createRequest.mockImplementation(async () => ({ id: 'new' }));
+    await act(async () => fireEvent.click(send));
+    expect(await screen.findByText('Request sent.')).toBeTruthy();
+    expect(send.disabled).toBe(true);
+  });
+  it('a failed list can be tried again, and a day of approved leave is not called absent', async () => {
+    let up = false;
+    const history = vi.fn(async (month: string) => {
+      if (!up) throw new Error('offline');
+      return { month, days: [{ date: `${month}-01`, state: 'absent', firstIn: null, lateMinutes: 0, corrected: false, absence: { typeName: 'Annual', paid: true }, requests: [] }] };
+    });
+    render(<HistoryView client={hrClient({ history })} lang="en" />);
+    const retry = await screen.findByTestId('hr-retry');
+    up = true;
+    await act(async () => fireEvent.click(retry));
+    const row = await screen.findByTestId('hr-day');
+    expect(row.textContent).toContain('Annual');
+    expect(within(row).queryByText('Absent')).toBeNull();
+    expect(screen.queryByTestId('hr-retry')).toBeNull();
+  });
+  it('today has one head with the date and the time it was loaded, and loads again by itself on return', async () => {
+    const hr = hrClient();
+    show(manager, hr);
+    fireEvent.click(nav('today'));
+    await screen.findByTestId('hr-totals');
+    const heads = screen.getAllByRole('heading', { level: 1 });
+    expect(heads.map((h) => h.textContent)).toEqual(['Today overview']);
+    expect(screen.getByText(/^Dec 16, 2026\. Updated \d{2}:\d{2}$/)).toBeTruthy();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    now.mockRestore();
+    expect(hr.today).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('hr-totals')).toBeTruthy(); // what was shown stays meanwhile
+  });
+  it('deciding a request or a swap refreshes the number beside "Approvals"', async () => {
+    const refresh = vi.fn();
+    const hr = refreshingPending(hrClient({ decideSwap: vi.fn(async () => ({ state: 'approved' })) }), refresh);
+    await hr.decide('r1', 'approve', '');
+    await hr.decideSwap('s1', 'approve', '');
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 });

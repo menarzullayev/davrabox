@@ -40,6 +40,8 @@ export const settingsUz = {
   msh_chat: 'Kim chat yozishi mumkin.',
   msc_off: 'O‘chiq',
   msc_host: 'Faqat tashkilotchi bilan',
+  msc_screenShare_host: 'Faqat tashkilotchi',
+  msc_guestMode_off: 'O‘chiq',
   msc_everyone: 'Hamma bilan',
   msc_waiting_room: 'Kutish xonasi orqali',
   msc_open: 'To‘g‘ridan-to‘g‘ri',

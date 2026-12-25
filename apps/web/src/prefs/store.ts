@@ -48,6 +48,8 @@ export interface OrgPolicy {
   allowedStyles: readonly string[] | null;
   defaultStyle: string;
   defaultDensity: string;
+  /** Choices the organization fixed (theme, density): setPref leaves them alone and their controls are not shown. */
+  locked?: readonly string[];
 }
 let policy: OrgPolicy = { allowedStyles: null, defaultStyle: DEFAULTS.style, defaultDensity: DEFAULTS.density };
 
@@ -79,9 +81,10 @@ export function getPrefs(): Prefs {
 
 /**
  * Changes one preference. An invalid value is ignored. `persist: false` is for lab pages that take the value from the URL and
- * must not overwrite what the person saved.
+ * must not overwrite what the person saved. `fromServer: true` is the server sync, the only one that may set a locked choice.
  */
-export function setPref<K extends Key>(key: K, value: Prefs[K], opts: { persist?: boolean } = {}): void {
+export function setPref<K extends Key>(key: K, value: Prefs[K], opts: { persist?: boolean; fromServer?: boolean } = {}): void {
+  if (!opts.fromServer && policy.locked?.includes(key)) return;
   const valid = key === 'lang' ? isLang(value) : key === 'theme' ? isTheme(value) : key === 'style' ? isStyle(value) : isDensity(value);
   if (!valid) return;
   // Russian and English text are loaded on first use: switch once the words are here (a failed load keeps the language).
@@ -135,6 +138,7 @@ export function setOrgPolicy(p: OrgPolicy): void {
   policy = p;
   emit();
 }
+const NONE: readonly string[] = [];
 export const getOrgPolicy = (): OrgPolicy => policy;
 
 /** Test helper: forget the in-memory state so the next read starts from storage again. */
@@ -143,12 +147,13 @@ export function resetPrefsForTests(): void {
   listeners.clear();
 }
 
-export function usePrefs(): Prefs & { allowedStyles: readonly string[] | null; setLang: (l: Lang) => void; setTheme: (v: ThemeChoice) => void; setStyle: (v: StyleId) => void; setDensity: (v: DensityId) => void } {
+export function usePrefs(): Prefs & { allowedStyles: readonly string[] | null; locked: readonly string[]; setLang: (l: Lang) => void; setTheme: (v: ThemeChoice) => void; setStyle: (v: StyleId) => void; setDensity: (v: DensityId) => void } {
   const p = useSyncExternalStore(subscribePrefs, getPrefs, getPrefs);
   const pol = useSyncExternalStore(subscribePrefs, getOrgPolicy, getOrgPolicy);
   return {
     ...p,
     allowedStyles: pol.allowedStyles,
+    locked: pol.locked ?? NONE,
     setLang: (l) => setPref('lang', l),
     setTheme: (v) => setPref('theme', v),
     setStyle: (v) => setPref('style', v),

@@ -1,4 +1,4 @@
-import { json, type HttpOptions } from '../http';
+import { ApiError, json, type HttpOptions } from '../http';
 
 export type ScheduleStatus = 'on_time' | 'late' | 'unscheduled';
 
@@ -42,14 +42,21 @@ export interface CheckinResult {
   distanceM: number | null;
 }
 
+/** No connection, or no answer in time: the code 'offline', so the person is told about the internet and not "could not record". */
+const online = <T>(p: Promise<T>): Promise<T> =>
+  p.catch((e: unknown) => {
+    throw e instanceof TypeError || (e as { name?: unknown } | null)?.name === 'AbortError' ? new ApiError(0, '', 'offline') : e;
+  });
+
 /** The employee's own attendance calls (GET me, POST challenge, POST checkins). */
 export function createCheckinClient(getToken: () => Promise<string>, fetchFn?: HttpOptions['fetchFn']) {
   const o = { token: getToken, fetchFn };
   return {
-    me: () => json<CheckinMe>('/v1/attendance/me', o),
-    challenge: () => json<Challenge>('/v1/attendance/challenge', { ...o, method: 'POST' }),
+    me: () => online(json<CheckinMe>('/v1/attendance/me', { ...o, timeoutMs: 20_000 })),
+    challenge: () => online(json<Challenge>('/v1/attendance/challenge', { ...o, method: 'POST', timeoutMs: 20_000 })),
     // JSON sent as a raw body: the frames are larger than the API's default JSON limit.
-    checkin: (p: CheckinPayload) => json<CheckinResult>('/v1/attendance/checkins', { ...o, method: 'POST', raw: JSON.stringify(p) }),
+    // Sent again after a lost answer it is safe: the server says 'already_checked_in' with the time.
+    checkin: (p: CheckinPayload) => online(json<CheckinResult>('/v1/attendance/checkins', { ...o, method: 'POST', raw: JSON.stringify(p), timeoutMs: 45_000 })),
   };
 }
 export type CheckinClient = ReturnType<typeof createCheckinClient>;

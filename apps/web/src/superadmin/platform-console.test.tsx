@@ -96,6 +96,7 @@ describe('platform console', () => {
     expect(rows[0]!.textContent).toContain('7');
     expect(rows[0]!.textContent).toContain(en.saActive);
     expect(rows[1]!.textContent).toContain(en.saSuspended);
+    expect(screen.getByTestId('platform-console').id).toBe('hm-main'); // where "Skip to content" and the shell put the focus
   });
 
   it('says so when the API refuses the console', async () => {

@@ -1,4 +1,4 @@
-import { clock, deviceTimeZone, getDisplay } from '../profile/display';
+import { clock, deviceTimeZone, getDisplay, toWall, zoned } from '../profile/display';
 // Pure logic of the home screens (no React, no DOM): join-code parsing and validation, grouping meetings on a day
 // timeline with an injected clock, greeting and name extraction, time/date formatting driven by the dictionaries.
 import type { Meeting } from '../api';
@@ -80,7 +80,11 @@ export const RECENT_UNSCHEDULED_H = 24;
 
 export const NOW_WINDOW_MIN = 60;
 
-const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+/** Ended meetings and those without a time are "removed from the list"; one that is still ahead is "cancelled" (same server action, clearer words). */
+export const listedOnly = (m: TimelineMeeting, group: TimelineGroup): boolean => Boolean(m.ended_at) || group === 'recent' || group === 'earlier';
+
+/** The same calendar day in the zone the lists show times in. */
+const sameDay = (a: Date, b: Date) => toWall(a).slice(0, 10) === toWall(b).slice(0, 10);
 
 function parseStart(v: string | null): Date | null {
   if (!v) return null;
@@ -145,7 +149,8 @@ export function createdLabel(created: Date | null, now: Date, monthNames: readon
   if (age < 60_000 && age > -5 * 60_000) return { key: 'hCreatedJustNow' };
   const time = formatClock(created);
   if (sameDay(created, now)) return { key: 'hCreatedAt', vars: { time } };
-  return { key: 'hCreatedOn', vars: { day: created.getDate(), month: monthNames[created.getMonth()] ?? '', time } };
+  const day = zoned(created);
+  return { key: 'hCreatedOn', vars: { day: day.getDate(), month: monthNames[day.getMonth()] ?? '', time } };
 }
 
 export type MeetingTab = 'ongoing' | 'upcoming' | 'ended';
@@ -174,7 +179,7 @@ export const timelineSize = (t: Timeline): number => GROUP_ORDER.reduce((n, g) =
 export type GreetingSlot = 'morning' | 'day' | 'evening' | 'night';
 
 export function greetingSlot(now: Date): GreetingSlot {
-  const h = now.getHours();
+  const h = zoned(now).getHours();
   if (h >= 5 && h < 11) return 'morning';
   if (h >= 11 && h < 17) return 'day';
   if (h >= 17 && h < 23) return 'evening';
@@ -249,7 +254,8 @@ export interface DayNames {
 /** Splits a dictionary list entry ("a,b,c") into trimmed names. */
 export const splitNames = (s: string): string[] => s.split(',').map((x) => x.trim());
 
-export function formatDay(d: Date, names: DayNames): string {
+export function formatDay(at: Date, names: DayNames): string {
+  const d = zoned(at);
   return names.template
     .replace('{weekday}', names.weekdays[d.getDay()] ?? '')
     .replace('{day}', String(d.getDate()))

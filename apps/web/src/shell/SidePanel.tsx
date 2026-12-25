@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { groupsFor, HR_ITEM, MINE, type HrSection } from '../attendance/sections';
 import type { HrAccess } from '../attendance/hrApi';
 import { t, type Key, type Lang } from '../i18n';
-import { adminPath, hrPath } from '../routes';
+import { adminPath, hrPath, type AppRoute } from '../routes';
 import { Badge, IconChat, IconChevronDown, IconChevronLeft, IconHelp, IconLayoutGrid, IconLink, IconLock, IconMail, IconSettings, IconShieldCheck, IconUsers, Select, type IconComponent } from '../ui';
 import { NavLink } from './NavLink';
 import { navigate } from './nav';
@@ -62,13 +62,32 @@ export function adminGroups(platform: boolean): RowGroup[] {
 
 /** "platform:today" is a tab of the platform's first page. */
 const pageOf = (here: string) => (here === 'platform:today' ? 'platform:orgs' : here);
+const rowsOf = (platform: boolean) => adminGroups(platform).flatMap((g) => [...g.rows, ...(g.rare ?? [])]);
+
+/**
+ * The page that is open: what the address names, else what the page reported. Behind the choice of an organisation no page is
+ * there to report, and the panel and the phone's picker still say where the person is.
+ */
+export function pageAt(route: AppRoute, reported: string, first: HrSection): string {
+  if (route.kind === 'hr') return route.section in HR_ITEM ? `hr:${route.section}` : reported.startsWith('hr:') ? reported : `hr:${first}`;
+  const named = route.kind === 'admin' ? `admin:${route.section || 'overview'}` : '';
+  return rowsOf(true).some((r) => r.id === named) ? named : reported;
+}
+
+/** What the open page is called in the panel, for the title of the browser tab. */
+export function pageLabel(here: string, platform: boolean): Key | undefined {
+  return HR_ITEM[here.slice('hr:'.length) as HrSection]?.label ?? rowsOf(platform).find((r) => r.id === pageOf(here))?.label;
+}
+
+/** Requests waiting for this person's decision. */
+export const waitingBadge = (n?: number) => (n ? <Badge tone="warning">{n}</Badge> : undefined);
 
 function Rows({ lang, rows, here, pending }: { lang: Lang; rows: Row[]; here: string; pending?: number }) {
   return (
     <>
       {rows.map((r) => (
         <li key={r.id}>
-          <NavLink href={r.href} label={t(lang, r.label)} icon={r.icon} current={pageOf(here) === r.id} testId={r.testId} badge={r.id === 'hr:team' && pending ? <Badge tone="warning">{pending}</Badge> : undefined} />
+          <NavLink href={r.href} label={t(lang, r.label)} icon={r.icon} current={pageOf(here) === r.id} testId={r.testId} badge={r.id === 'hr:team' ? waitingBadge(pending) : undefined} />
         </li>
       ))}
     </>
@@ -101,6 +120,11 @@ function More({ label, open, children }: { label: string; open: boolean; childre
 
 /** The side panel of the admin panel: administration only, with the way back to the meetings on top. */
 export function AdminNav({ lang, platform, here, pending }: { lang: Lang; platform: boolean; here: string; pending?: number }) {
+  // The panel scrolls on its own: the lit row of a page opened by a link or a reload can be below its edge.
+  // The braces matter: newer browsers return a promise here, and React would take it for the effect's cleanup and fail on the next page.
+  useEffect(() => {
+    document.querySelector('.sh-panel [aria-current]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [here]);
   return (
     <>
       <div className="sh-area">
@@ -128,19 +152,15 @@ export function AdminNav({ lang, platform, here, pending }: { lang: Lang; platfo
 }
 
 /** Phones have no side panel: the same pages as one picker above the page. */
-export function AdminPicker({ lang, platform, here }: { lang: Lang; platform: boolean; here: string }) {
-  const groups = adminGroups(platform);
-  const all = groups.flatMap((g) => [...g.rows, ...(g.rare ?? [])]);
+export function AdminPicker({ lang, platform, here, pending }: { lang: Lang; platform: boolean; here: string; pending?: number }) {
+  const option = (r: Row) => <option key={r.id} value={r.id}>{t(lang, r.label) + (r.id === 'hr:team' && pending ? ` (${pending})` : '')}</option>;
   return (
     <div className="adm-picker" data-testid="admin-picker">
-      <Select label={t(lang, 'shAdmin')} value={pageOf(here)} onChange={(e) => navigate(all.find((r) => r.id === e.target.value)?.href ?? '/')}>
-        {groups.map((g) => (
-          <optgroup key={g.id} label={t(lang, g.title ?? 'shAdmin')}>
-            {[...g.rows, ...(g.rare ?? [])].map((r) => (
-              <option key={r.id} value={r.id}>{t(lang, r.label)}</option>
-            ))}
-          </optgroup>
-        ))}
+      <Select label={t(lang, 'shAdmin')} value={pageOf(here)} onChange={(e) => navigate(rowsOf(platform).find((r) => r.id === e.target.value)?.href ?? '/')}>
+        {adminGroups(platform).map((g) => {
+          const rows = [...g.rows, ...(g.rare ?? [])].map(option);
+          return g.title ? <optgroup key={g.id} label={t(lang, g.title)}>{rows}</optgroup> : rows;
+        })}
       </Select>
     </div>
   );

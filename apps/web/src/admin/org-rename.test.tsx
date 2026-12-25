@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AdminClient } from './client';
+import { managedOrg, setManagedOrg } from '../platform/manage';
 import { Overview } from './Overview';
 import { AdminCtx } from './ui';
 
@@ -20,12 +22,12 @@ const OVERVIEW = { org: { name: 'Aziza Karimova jamoasi', slug: 'aziza' }, users
 
 const TODAY = { date: '2026-12-25', totals: { expected: 2, present: 1, late: 1, absent: 1, onAbsence: 0, remote: 0 }, departments: [{ departmentId: 'd1', name: 'Savdo', expected: 2, present: 1, late: 1, absent: 1, onAbsence: 0, remote: 0 }], lists: { present: [], late: [], notArrived: [], absent: [], remote: [] } };
 
-function setup(rename = vi.fn(async (name: string) => ({ name, slug: 'aziza' }))) {
+function setup(rename = vi.fn(async (name: string) => ({ name, slug: 'aziza' })), qc = new QueryClient()) {
   const client = { overview: async () => OVERVIEW, today: async () => TODAY, listDepartments: async () => [], renameOrganization: rename } as unknown as AdminClient;
   render(
-    <AdminCtx.Provider value={{ client, lang: 'uz', report: () => 'admErrGeneric', me: undefined } as never}>
+    <QueryClientProvider client={qc}><AdminCtx.Provider value={{ client, lang: 'uz', report: () => 'admErrGeneric', me: undefined } as never}>
       <Overview />
-    </AdminCtx.Provider>,
+    </AdminCtx.Provider></QueryClientProvider>,
   );
   return rename;
 }
@@ -39,6 +41,22 @@ describe('organization rename (owner decision 2026-12-16)', () => {
     await waitFor(() => expect(screen.getByTestId('ov-org').textContent).toBe('Acme MChJ'));
     expect(rename).toHaveBeenCalledWith('Acme MChJ');
     expect(screen.getByRole('status').textContent).toContain('Acme MChJ');
+  });
+
+  it('the new name reaches the side panel: the list of organisations is asked again, an opened organisation is renamed', async () => {
+    history.replaceState({}, '', '/admin');
+    setManagedOrg({ slug: 'aziza', name: 'Eski nom' });
+    const qc = new QueryClient();
+    qc.setQueryData(['orgs'], []);
+    setup(undefined, qc);
+    fireEvent.click(await screen.findByTestId('ov-org-rename'));
+    fireEvent.change(screen.getByTestId('ov-org-name'), { target: { value: 'Acme MChJ' } });
+    fireEvent.submit(screen.getByTestId('ov-org-save').closest('form')!);
+    await waitFor(() => expect(qc.getQueryState(['orgs'])?.isInvalidated).toBe(true));
+    expect(managedOrg()).toEqual({ slug: 'aziza', name: 'Acme MChJ' });
+    expect(location.pathname).toBe('/admin');
+    setManagedOrg(null);
+    history.replaceState({}, '', '/');
   });
 
   it('an unchanged name closes without a request; a one-letter name is refused before the server', async () => {

@@ -157,7 +157,7 @@ export function PlatformConsole({ lang, getToken }: PlatformConsoleProps) {
   const people = () => (today.data ? <AllPeople lang={lang} items={today.data.items} org={org} onOrg={setOrg} filter={filter} /> : today.isError ? null : <LoadingState label={t(lang, 'saLoading')} />);
 
   return (
-    <main className="sa" id="main" tabIndex={-1} data-testid="platform-console">
+    <main className="sa" id="hm-main" tabIndex={-1} data-testid="platform-console">
       {page === 'accounts' ? (
         <>
           <PageHead title={t(lang, 'saTabAccounts')} lead={t(lang, 'saAccountsLead')} />

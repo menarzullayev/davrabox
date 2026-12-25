@@ -12,6 +12,7 @@ export function ThemeToggle(o: AppearanceOverrides) {
   const lang = o.lang ?? prefs.lang;
   const theme = o.theme ?? prefs.theme;
   const onTheme = o.onTheme ?? prefs.setTheme;
+  if (prefs.locked.includes('theme')) return null; // fixed by the organization: a button that does nothing is not shown
   const next: ThemeChoice = theme === 'dark' ? 'light' : 'dark';
   return (
     <IconButton

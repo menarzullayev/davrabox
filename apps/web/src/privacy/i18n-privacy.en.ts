@@ -9,7 +9,7 @@ export const privacyEn: Record<keyof typeof privacyUz, string> = {
   privToc: 'Contents',
   admPrivacy: 'Privacy',
   admPrivIntro:
-    'Download a person’s data as a file, or erase their account for good. The same actions are in HR → Employees.',
+    'Download a person’s data as a file, or erase their account for good. The same actions are in Admin panel → Employees.',
   admPrivExport: 'Export data',
   admPrivErase: 'Erase',
   admPrivErased: 'Erased',

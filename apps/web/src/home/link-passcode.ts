@@ -54,6 +54,15 @@ export function passcodeFromLocation(search: string, hash: string): string | nul
   return passcodeFromSearch(search);
 }
 
+/** The passcode of a pasted join link (`...#pwd=`, or the older `?pwd=`), null when the text has none. */
+export function passcodeFromText(text: string): string | null {
+  const s = text.trim();
+  const at = s.indexOf('#');
+  const head = at < 0 ? s : s.slice(0, at);
+  const q = head.indexOf('?');
+  return passcodeFromLocation(q < 0 ? '' : head.slice(q), at < 0 ? '' : s.slice(at));
+}
+
 const CARRY_KEY = 'davra.linkPasscode';
 
 const b64u = (b: Uint8Array): string => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

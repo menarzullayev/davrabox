@@ -25,11 +25,14 @@ export function optionLabel(lang: Lang, opt: string, key?: string): string {
   return own ?? t(lang, `msc_${opt}` as Key);
 }
 
+/** Lower case without apostrophes: people type o' or o` where the texts have o‘. */
+const plain = (x: string) => x.toLowerCase().replace(/[‘’ʻʼ`´']/g, '');
+
 /** Case-insensitive search over the label, the hint and the key. */
 export function matches(lang: Lang, it: Pick<SettingItem, 'key'>, q: string): boolean {
-  const s = q.trim().toLowerCase();
+  const s = plain(q.trim());
   if (!s) return true;
-  return [labelOf(lang, it.key), hintOf(lang, it.key), it.key].some((x) => x.toLowerCase().includes(s));
+  return [labelOf(lang, it.key), hintOf(lang, it.key), it.key].some((x) => plain(x).includes(s));
 }
 
 export function SettingControl({ lang, item, onChange, disabled }: { lang: Lang; item: SettingItem; onChange: (v: unknown) => void; disabled?: boolean }) {

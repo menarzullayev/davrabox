@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '../i18n';
 import { Button, Checkbox, IconRefresh, Switch } from '../ui';
 import { mediaErrorText } from '../platform/capacitor';
+import { idealDevice, writeDevice } from '../call/device-choice';
 import { nextCameraId, readMirror, shouldMirror, writeMirror } from '../platform/camera';
 import { holdUpdates } from '../platform/update-check';
 import { tx } from './text';
@@ -50,14 +51,21 @@ function writeMediaChoice(c: MediaChoice): void {
 /** Opens the camera and microphone for the preview; each one separately, so a missing microphone does not hide the camera. */
 async function openPreview(): Promise<{ stream: MediaStream | null; failed: boolean; error?: unknown }> {
   if (!navigator.mediaDevices?.getUserMedia) return { stream: null, failed: true };
+  // The devices picked last time, as the call will open them.
+  const wish = (kind: 'videoinput' | 'audioinput') => {
+    const c = idealDevice(kind);
+    return c.deviceId ? c : true;
+  };
+  const video = wish('videoinput');
+  const audio = wish('audioinput');
   try {
-    return { stream: await navigator.mediaDevices.getUserMedia({ video: true, audio: true }), failed: false };
+    return { stream: await navigator.mediaDevices.getUserMedia({ video, audio }), failed: false };
   } catch {
     /* try them one by one below */
   }
   const tracks: MediaStreamTrack[] = [];
   let error: unknown;
-  for (const c of [{ video: true }, { audio: true }] as const) {
+  for (const c of [{ video }, { audio }]) {
     try {
       tracks.push(...(await navigator.mediaDevices.getUserMedia(c)).getTracks());
     } catch (e) {
@@ -159,6 +167,7 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
     streamRef.current?.getVideoTracks().forEach((t) => t.stop());
     try {
       adopt((await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: target } } })).getVideoTracks()[0]!);
+      writeDevice('videoinput', target); // the call opens the camera chosen here
     } catch {
       try {
         adopt((await navigator.mediaDevices.getUserMedia({ video: previous ? { deviceId: { exact: previous } } : true })).getVideoTracks()[0]!);
@@ -174,7 +183,8 @@ export function PreJoin({ lang, title, onJoin, onCancel, mode = 'join' }: { lang
     if (!test) writeSkipPreJoin(skip);
     streamRef.current?.getTracks().forEach((t) => t.stop()); // release the devices before the call asks for them
     streamRef.current = null;
-    onJoin({ mic: mic && hasMic, cam: cam && hasCam });
+    // Pressed before the devices answered: the switches show the choice, so that is what the call gets (it says so itself if a device fails).
+    onJoin({ mic: mic && (hasMic || opening), cam: cam && (hasCam || opening) });
   };
 
   return (

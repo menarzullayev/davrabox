@@ -180,7 +180,7 @@
     .hm-tabs .dx-tablist { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
     /* Long labels ("Davom etayotgan") wrap inside their third instead of running into the next tab. */
     /* The count always sits under its label: wrapping only where the label was long gave tabs of different shapes ("Идущие 4" on one line, "Предстоящие / 6" on two). */
-    .hm-tabs .dx-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; row-gap: calc(var(--space-1) / 2); padding-inline: var(--space-1); font-size: var(--text-sm); line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+    .hm-tabs .dx-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; row-gap: calc(var(--space-1) / 2); padding: var(--space-1); font-size: var(--text-sm); line-height: 1.2; text-align: center; white-space: normal; overflow-wrap: anywhere; }
   }
   /* Edit meeting: the passcode field with a "make a new one" button under it. */
   .hm-edit__pass { display: grid; gap: var(--space-1); justify-items: start; }

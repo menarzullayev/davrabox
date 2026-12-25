@@ -34,8 +34,9 @@
   }
 
   .ro-pair { display: grid; gap: var(--space-4); }
-  .ro-pair .board-form > .dx-field { flex: 1 1 5.5rem; min-inline-size: 0; }
-  .ro-pair .board-form > .dx-field:last-of-type { flex-basis: 10rem; }
+  /* Wide enough for a whole date; the name of the employee has a line of its own. */
+  .ro-pair .board-form > .dx-field { flex: 1 1 11rem; min-inline-size: 0; }
+  .ro-pair .board-form > .dx-field:first-child { flex-basis: 100%; max-inline-size: none; }
   @media (min-width: 1280px) { .ro-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .ro-days { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
   /* The dialog of a shift type, a pattern or a holiday: the name on its own line, the rest in pairs. */

@@ -73,7 +73,7 @@ export function RecordsView({ client, lang }: { client: HrClient; lang: Lang }) 
           ]}
         />
       )}
-      <Loading lang={lang} failed={failed} ready={page !== null} />
+      <Loading lang={lang} failed={failed} ready={page !== null} retry={() => load(page?.items[page.items.length - 1]?.id)} />
       {page && page.items.length === 0 && (
         <div className="board">
           <EmptyState compact title={t(lang, 'hrRecEmpty')} description={t(lang, 'hrRecEmptyHint')} />

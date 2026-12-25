@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { staticPages } from '../vite.static-text';
+import { shorten, staticPages } from '../vite.static-text';
 import { HELP } from './help/content';
 import { PRIVACY_TEXT } from './privacy/legal-privacy';
 
@@ -26,6 +26,26 @@ describe('the public pages without JavaScript', () => {
       for (const p of ['index', 'help', 'privacy', 'terms']) expect(parse(pages[`${p}.${l}.html`]!).documentElement.lang).toBe(l);
       expect(parse(pages[`privacy.${l}.html`]!).title).toBe(`${PRIVACY_TEXT[l].title} - SamMeet`);
     }
+  });
+  it('a link preview follows the page and its language without a script', () => {
+    const meta = (page: string, name: string) => parse(pages[page]!).querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content');
+    expect(meta('index.html', 'og:title')).toBe(parse(pages['index.html']!).title);
+    expect(parse(pages['index.html']!).title).toContain('davomati tizimi');
+    expect(meta('index.html', 'og:locale')).toBe('uz_UZ');
+    for (const [l, locale] of [['ru', 'ru_RU'], ['en', 'en_US']] as const) {
+      for (const p of ['index', 'help', 'privacy', 'terms']) {
+        const page = `${p}.${l}.html`;
+        expect(meta(page, 'og:locale'), page).toBe(locale);
+        expect(meta(page, 'og:title'), page).toBe(parse(pages[page]!).title);
+        expect(meta(page, 'og:description'), page).toBe(meta(page, 'description'));
+        for (const image of ['og:image', 'twitter:image']) expect(meta(page, image), page).toMatch(new RegExp(`/brand/social-preview-${l}\\.png$`));
+      }
+    }
+  });
+  it('a long description ends after a whole sentence or word', () => {
+    expect(shorten('Short.')).toBe('Short.');
+    expect(shorten('First one. Second is longer', 20)).toBe('First one.');
+    expect(shorten('one two three four', 10)).toBe('one two…');
   });
   it('the text is escaped and the application still starts on every page', () => {
     for (const [name, html] of Object.entries(pages)) {

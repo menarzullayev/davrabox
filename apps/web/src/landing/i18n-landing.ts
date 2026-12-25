@@ -26,7 +26,7 @@ export const landingUz = {
   lnJoinButton: 'Qo‘shilish',
 
   lnModTitle: 'Tizim imkoniyatlari',
-  lnModLead: 'Ikki modul: bitta hisob, yagona kirish (SSO), boshqaruv konsoli va audit jurnali bilan.',
+  lnModLead: 'Ikki modul: bitta hisob, yagona kirish (SSO), admin panel va audit jurnali bilan.',
   lnModMeetT: 'Video uchrashuvlar',
   lnModMeetD: 'Jamoa uchrashuvlari, mijozlar bilan suhbatlar va onlayn tadbirlar uchun.',
   lnModMeet1: 'Kod yoki havola orqali brauzerdan qo‘shilish',

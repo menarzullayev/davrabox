@@ -86,6 +86,10 @@ describe('the checklist', () => {
     expect(ids(await svc.get(m))).toEqual(['devices', 'meeting', 'email']);
   });
 
+  it('an account with a login and no address has no email step', async () => {
+    expect(ids(await svc.get({ ...other, email: '' }))).toEqual(['devices', 'invite', 'meeting', 'guests']);
+  });
+
   it('"invite" ticks itself once somebody else is in the organization', async () => {
     // The member created in the previous test is that somebody.
     expect(done(await svc.get(admin), 'invite')).toBe(true);

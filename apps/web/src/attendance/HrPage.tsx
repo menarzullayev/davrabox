@@ -11,7 +11,7 @@ import type { CheckinClient } from './api';
 import { CheckInPanel } from './CheckInPanel';
 import type { HrAccess, HrClient, Notice } from './hrApi';
 import { TeamBalancesView } from './BalancesViews';
-import { ApprovalsView, HistoryView, RequestsView, TodayOverview } from './HrViews';
+import { ApprovalsView, ApprovedAbsences, HistoryView, RequestsView, TodayOverview } from './HrViews';
 import { RecordsView } from './RecordsView';
 import { groupsFor, MINE, HR_ITEM as ITEM, type HrGroup as Group, type HrSection } from './sections';
 import { TimesheetView } from './TimesheetView';
@@ -47,6 +47,20 @@ function Notices({ client, lang }: { client: HrClient; lang: Lang }) {
         </Alert>
       ))}
     </>
+  );
+}
+
+/** Everything that waits for a decision; a decision reloads the lists below it that it changed. */
+function TeamPage({ client, lang, isAdmin }: { client: HrClient; lang: Lang; isAdmin: boolean }) {
+  const [version, setVersion] = useState(0);
+  const changed = () => setVersion((v) => v + 1);
+  return (
+    <div className="adm-stack board-turns">
+      <ApprovalsView client={client} lang={lang} onDecided={changed} />
+      <SwapApprovals client={client} lang={lang} />
+      {isAdmin && <ApprovedAbsences client={client} lang={lang} version={version} onDone={changed} />}
+      <TeamBalancesView client={client} lang={lang} version={version} />
+    </div>
   );
 }
 
@@ -118,23 +132,16 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
         );
       case 'today':
         return (
-          <div className="adm-stack">
+          <TodayOverview client={hr} lang={lang} onAddPeople={access?.isAdmin ? () => go('people') : undefined}>
             {access?.isAdmin && (
               <Suspense fallback={null}>
                 <SetupGuide lang={lang} client={adminClient} />
               </Suspense>
             )}
-            <TodayOverview client={hr} lang={lang} onAddPeople={access?.isAdmin ? () => go('people') : undefined} />
-          </div>
+          </TodayOverview>
         );
       case 'team':
-        return (
-          <div className="adm-stack">
-            <ApprovalsView client={hr} lang={lang} />
-            <SwapApprovals client={hr} lang={lang} />
-            <TeamBalancesView client={hr} lang={lang} />
-          </div>
-        );
+        return <TeamPage client={hr} lang={lang} isAdmin={access?.isAdmin === true} />;
       case 'records':
         return <RecordsView client={hr} lang={lang} />;
       case 'timesheet':
@@ -189,8 +196,8 @@ export function HrPage({ lang, access, hr, checkin, me, adminClient, start }: { 
             </Select>
           </div>}
           {access.isEmployee && <Notices client={hr} lang={lang} />}
-          {/* The administrator's screens bring the same head with their own buttons. */}
-          {current === 'orders' || current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} />}
+          {/* These bring the same head with their own buttons. */}
+          {current === 'today' || current === 'orders' || current === 'people' || current === 'departments' || current === 'settings' ? null : <PageHead title={t(lang, ITEM[current].label)} />}
           <div key={current}>{panel(current)}</div>
         </>
       )}

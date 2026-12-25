@@ -8,6 +8,7 @@ import { MeetingGuestsDialog } from './MeetingGuestsDialog';
 import { EditMeetingDialog } from './EditMeetingDialog';
 import type { MeetingEdit } from '../api';
 import { t, type Key, type Lang } from '../i18n';
+import { isCapacitorShell } from '../platform/capacitor';
 import { Card, Alert, Button, ButtonLink, ConfirmDialog, Dialog, IconCalendar, IconPlus, IconSettings, LoadingState, ToastProvider, useToast, type ThemeChoice } from '../ui';
 import { HomeTiles, type HomePanel } from './HomeTiles';
 import { JoinCard, type JoinCardHandle } from './JoinCard';
@@ -17,7 +18,7 @@ import { rememberPasscode } from './link-passcode';
 import { TimelineView, copyJoinLink } from './Timeline';
 import { keyMissing } from './copyLink';
 import { PlanPanel } from './PlanPanel';
-import { displayName, firstName, formatCode, formatDay, greetingSlot, groupMeetings, planSummary, previewTimeline, type ProfileLike, type TimelineMeeting } from './logic';
+import { GROUP_ORDER, displayName, firstName, formatCode, formatDay, greetingSlot, groupMeetings, listedOnly, planSummary, previewTimeline, type ProfileLike, type TimelineMeeting } from './logic';
 import { dayNames, tx } from './text';
 import { appErrorKey } from '../errors';
 import { AssistantLauncher } from '../help/AssistantLauncher';
@@ -108,6 +109,8 @@ export interface HomeScreenProps {
 
 // Opened from its tile only, so it is not part of the first load.
 const PersonalRoomCard = lazy(() => import('./PersonalRoomCard').then((m) => ({ default: m.PersonalRoomCard })));
+// Only the Android app loads it: it is given out on the site, so nothing else tells about a new version.
+const AppUpdate = lazy(() => import('../platform/AppUpdate'));
 const RecordingLeftovers = lazy(() => import('./RecordingLeftovers').then((m) => ({ default: m.RecordingLeftovers })));
 const GREETING: Record<ReturnType<typeof greetingSlot>, Key> = {
   morning: 'hGreetMorning',
@@ -179,6 +182,8 @@ function HomeBody(props: HomeScreenProps) {
     // Read again when the person comes back from Settings: a rule saved there counts for the next meeting.
   }, [props.settingsApi, dialog, onHome]);
   const [cancelFor, setCancelFor] = useState<TimelineMeeting | null>(null);
+  // Decided when the dialog opens: the list is rebuilt every half minute, and the question must not change its words meanwhile.
+  const [cancelEnded, setCancelEnded] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [editFor, setEditFor] = useState<TimelineMeeting | null>(null);
   // "New meeting" straight into the personal room takes a request and a join: the button shows it is working meanwhile.
@@ -248,8 +253,11 @@ function HomeBody(props: HomeScreenProps) {
   const showReminder = Boolean(ob && !ob.emailVerified && !showCard && !reminderClosed && props.email);
 
   const timeline = useMemo(() => (meetings ? groupMeetings(meetings, clock) : null), [meetings, clock]);
-  // An ended meeting is "removed from the list"; an upcoming one is "cancelled" (same server action, clearer words).
-  const cancelEnded = Boolean(cancelFor && (cancelFor.ended_at || timeline?.recent.includes(cancelFor) || timeline?.earlier.includes(cancelFor)));
+  const askCancel = (m: TimelineMeeting) => {
+    const group = timeline && GROUP_ORDER.find((g) => timeline[g].some((x) => x.code === m.code));
+    setCancelEnded(listedOnly(m, group ?? 'upcoming'));
+    setCancelFor(m);
+  };
   const plan = planSummary(props.trial, clock, { personal: props.personal });
   const name = firstName(props.profile);
   const greeting = tx(lang, GREETING[greetingSlot(clock)]);
@@ -318,7 +326,7 @@ function HomeBody(props: HomeScreenProps) {
       onNew={() => void newMeeting()}
       onCalendar={props.calendarToken ? setCalendarFor : undefined}
       onGuests={props.onSetGuests && props.guestMax && props.guestMax !== 'off' ? setGuestsFor : undefined}
-      onCancel={props.onCancelMeeting ? setCancelFor : undefined}
+      onCancel={props.onCancelMeeting ? askCancel : undefined}
       onEdit={props.onEditMeeting ? setEditFor : undefined}
     />
   );
@@ -418,6 +426,11 @@ function HomeBody(props: HomeScreenProps) {
           </Alert>
         ) : null}
 
+        {isCapacitorShell() ? (
+          <Suspense fallback={null}>
+            <AppUpdate lang={lang} />
+          </Suspense>
+        ) : null}
         {typeof props.profile?.sub === 'string' ? (
           <Suspense fallback={null}>
             <RecordingLeftovers lang={lang} account={props.profile.sub} />
@@ -555,7 +568,7 @@ function HomeBody(props: HomeScreenProps) {
                   });
               }}
         title={tx(lang, cancelEnded ? 'tlDeleteTitle' : 'tlCancelTitle')}
-        message={tx(lang, cancelEnded ? 'tlDeleteBody' : 'tlCancelBody', { title: cancelFor?.title ?? '' })}
+        message={tx(lang, cancelEnded ? 'tlDeleteBody' : 'tlCancelBody', { title: cancelFor?.title ?? '' }) + (props.calendarToken && !cancelEnded ? ` ${tx(lang, 'calStale')}` : '')}
         confirmLabel={tx(lang, cancelEnded ? 'tlDelete' : 'tlCancel')}
         // Not "Cancel": next to "Cancel meeting" two cancels read as the same action.
         cancelLabel={tx(lang, 'tlKeep')}
@@ -570,6 +583,7 @@ function HomeBody(props: HomeScreenProps) {
           lang={lang}
           meeting={editFor}
           passRequired={my['requirePasscode'] === true}
+          calendar={Boolean(props.calendarToken)}
           onClose={() => setEditFor(null)}
           onSave={async (code, patch) => {
             await props.onEditMeeting!(code, patch);

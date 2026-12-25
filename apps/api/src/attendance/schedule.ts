@@ -84,11 +84,17 @@ export interface DaySummary {
   lateMinutes: number;
 }
 
+/** Days between a last working day and the return to work, both ends included (attendance_employees.breaks). */
+export interface EmploymentBreak {
+  from: string;
+  to: string;
+}
+
 /**
  * Whether the person already worked for the organization on a local date: on or after their hire date ("YYYY-MM-DD"). No hire
  * date (null) = not known, every day counts (the behaviour before hire dates existed). Days before it are "not employed yet":
  * never absent, never expected, never counted. The same goes for the days after the last working day, when there is one.
  */
-export function employedOn(hiredOn: string | null | undefined, date: string, endedOn?: string | null): boolean {
-  return (!hiredOn || date >= hiredOn) && (!endedOn || date <= endedOn);
+export function employedOn(hiredOn: string | null | undefined, date: string, endedOn?: string | null, breaks?: readonly EmploymentBreak[]): boolean {
+  return (!hiredOn || date >= hiredOn) && (!endedOn || date <= endedOn) && !breaks?.some((b) => date >= b.from && date <= b.to);
 }

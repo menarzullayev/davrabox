@@ -1,22 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from 'oidc-client-ts';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { api, type GuestMode, type Meeting, type TrialStatus } from '../api';
 import { freshToken, manager } from '../auth';
 import { FRESH, keys } from '../data/freshness';
 import { createEncrypted } from '../e2ee/create';
 import type { Key, Lang } from '../i18n';
 import { trialBanner } from '../landing/trial';
-import { setDisplay } from '../profile/display';
-import { profileApiFor } from '../profile/profileApi';
 import type { AppSection } from '../shell/nav';
 import type { ThemeChoice } from '../ui';
 import { createCheckinClient } from '../attendance/api';
 import { createHrClient } from '../attendance/hrApi';
-import { usePendingRequests } from '../attendance/usePendingRequests';
+import { refreshingPending, usePendingRequests } from '../attendance/usePendingRequests';
 import { homeApiFor } from './homeApi';
 import { HomeScreen } from './HomeScreen';
 import type { NewMeetingData } from './NewMeetingDialog';
+import { useMyProfile } from './useMyProfile';
 import { useOnboarding } from './useOnboarding';
 
 /**
@@ -39,8 +38,6 @@ export function HomeContainer(p: {
   /** The organisation the platform administrator has opened (its HR), else undefined. */
   managed?: string;
   section: AppSection;
-  /** The address (a section's path): the picture and display choices are re-read when it changes. */
-  path: string;
   error: Key | null;
   onDismissError: () => void;
   notice: string | null;
@@ -53,29 +50,16 @@ export function HomeContainer(p: {
   const qc = useQueryClient();
   const scope = user.profile.sub;
   const homeApi = useMemo(() => homeApiFor(freshToken), []);
-  const profileApi = useMemo(() => profileApiFor(freshToken), []);
   const hr = useMemo(() => {
-    const client = createHrClient(freshToken);
-    // A decided request leaves the number beside "Approvals" at once.
-    const decide: typeof client.decide = (...a) => client.decide(...a).finally(() => void qc.invalidateQueries({ queryKey: ['hr-pending'] }));
-    return { client: { ...client, decide }, checkin: createCheckinClient(freshToken) };
+    const client = refreshingPending(createHrClient(freshToken), () => void qc.invalidateQueries({ queryKey: ['hr-pending'] }));
+    return { client, checkin: createCheckinClient(freshToken) };
   }, [qc]);
   // Which HR tab parts the person gets comes from the API (the role in the database), never from the token. When the call fails an administrator still gets the employees and settings.
   const hrQ = useQuery({ queryKey: ['hr-access', scope, p.managed ?? ''], queryFn: () => hr.client.access(), enabled: Boolean(token), ...FRESH.quiet, retry: 2, refetchInterval: (q) => (q.state.status === 'error' ? 30_000 : false) });
   const pending = usePendingRequests(hr.client, hrQ.data, scope, p.managed);
   const settingsApi = useMemo(() => ({ load: async () => api.mySettings(await freshToken()), save: async (v: Record<string, unknown>) => api.saveMySettings(await freshToken(), v) }), []);
   // The profile's picture and display choices (time zone, formats) apply on every screen.
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!token) return;
-    api.profile(token).then(
-      (v) => {
-        setAvatarUrl(v.avatarUrl);
-        setDisplay({ timeZone: v.timeZone, dateFormat: v.dateFormat, timeFormat: v.timeFormat });
-      },
-      () => undefined,
-    );
-  }, [token, p.path]);
+  const { avatarUrl, onAvatarChange, profileApi } = useMyProfile(scope, Boolean(token));
   const { onboarding, mark, reload: loadOnboarding } = useOnboarding(token, scope);
   // Free-trial end date of the organization (null for a paid one); drives the "ends soon" notice on the home screen.
   const trialQ = useQuery({ queryKey: keys.trial(scope), queryFn: () => api.trial(token), enabled: Boolean(token), ...FRESH.quiet, retry: false });
@@ -147,7 +131,7 @@ export function HomeContainer(p: {
         await refresh();
       }}
       avatarUrl={avatarUrl}
-      onAvatarChange={setAvatarUrl}
+      onAvatarChange={onAvatarChange}
       onSignedOutEverywhere={() => {
         void manager.removeUser().finally(() => location.assign('/app'));
       }}

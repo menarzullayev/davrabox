@@ -11,12 +11,14 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.WebBackForwardList;
 import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.TextView;
@@ -51,6 +53,8 @@ public class MainActivity extends BridgeActivity {
     /** The page that failed to load (retried by the button and when the network returns); null when none failed. */
     private String failedUrl = null;
     private View messageView = null;
+    /** Back was just pressed on a sign-in page and nothing touched since: if that led to the sign-in page again, Back leaves the app. */
+    private boolean leftSignIn = false;
     private ConnectivityManager.NetworkCallback networkCallback = null;
 
     @Override
@@ -131,9 +135,13 @@ public class MainActivity extends BridgeActivity {
                     } finally {
                         setEnabled(true);
                     }
+                } else if (web != null && leftSignIn && ShellRules.leavesSignIn(web.getUrl(), previousUrl(web))) {
+                    finish();
                 } else if (web != null && web.canGoBack()) {
+                    leftSignIn = ShellRules.leavesSignIn(web.getUrl(), previousUrl(web));
                     web.goBack();
                 } else if (web != null && getBridge().getServerUrl() != null) {
+                    leftSignIn = true;
                     web.loadUrl(getBridge().getServerUrl());
                 } else {
                     finish();
@@ -142,6 +150,19 @@ public class MainActivity extends BridgeActivity {
         });
         watchNetwork();
         routeAppLink(getIntent());
+    }
+
+    /** The page Back would show; null when there is none. */
+    private static String previousUrl(WebView web) {
+        WebBackForwardList list = web.copyBackForwardList();
+        int i = list.getCurrentIndex() - 1;
+        return i >= 0 ? list.getItemAtIndex(i).getUrl() : null;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_UP) leftSignIn = false; // a tap in the page: Back starts over
+        return super.dispatchTouchEvent(event);
     }
 
     /** The bridge loads the page only on a WebView that can run it; otherwise the update screen stays. */

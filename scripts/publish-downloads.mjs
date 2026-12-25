@@ -28,7 +28,7 @@ const gh = (args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignor
 
 function pickRun(platform, explicit) {
   const { workflow } = SOURCES[platform];
-  const fields = 'databaseId,conclusion,headBranch,headSha,createdAt,url';
+  const fields = 'databaseId,number,conclusion,headBranch,headSha,createdAt,url';
   const run = explicit
     ? JSON.parse(gh(['run', 'view', explicit, '-R', REPO, '--json', fields]))
     : JSON.parse(gh(['run', 'list', '-R', REPO, '--workflow', workflow, '--branch', 'main', '--status', 'success', '--limit', '1', '--json', fields]))[0];

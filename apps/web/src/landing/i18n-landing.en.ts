@@ -23,7 +23,7 @@ export const landingEn: Record<LandingKey, string> = {
   lnJoinButton: 'Join',
 
   lnModTitle: 'What the system does',
-  lnModLead: 'Two modules with one account, single sign-on (SSO), an admin console and an audit trail.',
+  lnModLead: 'Two modules with one account, single sign-on (SSO), an admin panel and an audit trail.',
   lnModMeetT: 'Video meetings',
   lnModMeetD: 'For team meetings, client calls and online sessions.',
   lnModMeet1: 'Join from the browser with a code or a link',

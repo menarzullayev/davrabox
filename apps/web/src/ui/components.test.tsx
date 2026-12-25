@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { StrictMode } from 'react';
+import { handleBack, resetBackForTests } from '../platform/back';
 import { ActionBar, Alert, ToastProvider, useToast, type ToastInput, Button, Form, LanguageMenu, Stack, Dialog, IconButton, Menu, Switch, Tabs, TextField, Tooltip, IconMic } from '.';
 
 afterEach(cleanup);
@@ -265,6 +267,41 @@ describe('Dialog', () => {
     const dlg = document.querySelector('dialog')!;
     fireEvent.pointerDown(dlg);
     fireEvent.click(dlg);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  it('unmounted while open: closed first (the browser then returns the focus), and the owner is not asked to close again', async () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    // As the browser does it: focus goes back at once, the event comes later.
+    const had = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close'); // jsdom has none
+    const close = vi.fn(function (this: HTMLDialogElement) {
+      expect(this.isConnected).toBe(true);
+      this.removeAttribute('open');
+      opener.focus();
+      setTimeout(() => this.dispatchEvent(new Event('close')));
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, writable: true, value: close });
+    resetBackForTests();
+    const onClose = vi.fn();
+    const ui = <Dialog open onClose={onClose} title="T" closeLabel="Close">x</Dialog>;
+    const { unmount } = render(<StrictMode>{ui}</StrictMode>);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(document.querySelector('dialog')!.open).toBe(true); // StrictMode's second run opens it again
+    unmount();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(close).toHaveBeenCalled();
+    expect(document.activeElement).toBe(opener);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(handleBack()).toBe(false); // nothing is left for the Back button
+    if (had) Object.defineProperty(HTMLDialogElement.prototype, 'close', had);
+    else delete (HTMLDialogElement.prototype as { close?: unknown }).close;
+    opener.remove();
+  });
+  it('closed by the browser itself, the owner is told once', () => {
+    const onClose = vi.fn();
+    render(<Dialog open onClose={onClose} title="T" closeLabel="Close">x</Dialog>);
+    const dlg = document.querySelector('dialog')!;
+    dlg.removeAttribute('open');
+    fireEvent(dlg, new Event('close'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
   it('a drag that starts inside and ends on the backdrop does not close it', () => {

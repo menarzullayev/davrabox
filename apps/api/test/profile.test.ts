@@ -221,6 +221,20 @@ describe('self-service security', () => {
     expect(raw.rows[0].ip_prefix).toBe('203.0.113.0/24'); // the full address is never stored
   });
 
+  it('a browser update is not a new device; another browser is', async () => {
+    const sec = new SecurityService(pool, new FakeIdp());
+    const told: string[] = [];
+    sec.onNewDevice = async (_o, _u, device) => void told.push(device);
+    const ua = (v: number, tail = '') => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/${v}.0.0.0 Safari/537.36${tail}`;
+    await sec.record({ ...member, sid: 'ua-1' }, { userAgent: ua(150), ip: '203.0.113.77' });
+    told.length = 0;
+    await sec.record({ ...member, sid: 'ua-2' }, { userAgent: ua(151), ip: '203.0.113.77' });
+    expect(told).toEqual([]);
+    await sec.record({ ...member, sid: 'ua-3' }, { userAgent: ua(151, ' Edg/151.0.0.0'), ip: '203.0.113.77' });
+    expect(told).toEqual(['Windows · Edge']);
+    await owner.query("DELETE FROM user_session_devices WHERE user_id = $1 AND sid LIKE 'ua-%'", [member.userId]);
+  });
+
   it('ends one own session, refuses a foreign one, ends all; every action is audited', async () => {
     const idp = new FakeIdp();
     const sec = new SecurityService(pool, idp);

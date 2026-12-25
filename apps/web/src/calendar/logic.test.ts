@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildEventBody, calendarErrorKey, defaultStart, fromLocalInput, parseAttendees, returnNotice, stripReturnParams, toLocalInput } from './logic';
+import { buildEventBody, calendarErrorKey, defaultStart, parseAttendees, returnNotice, stripReturnParams } from './logic';
+import { fromWall as fromLocalInput, toWall as toLocalInput } from '../profile/display';
 
 describe('parseAttendees', () => {
   it('splits on commas, semicolons and whitespace, trims and de-duplicates ignoring case', () => {

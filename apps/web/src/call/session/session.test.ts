@@ -132,6 +132,44 @@ describe('CallSession timers', () => {
   });
 });
 
+describe('a microphone or camera that goes off by itself', () => {
+  const publish = async (source: string) => {
+    const s = mk();
+    s.start();
+    await settle();
+    const r = h.rooms[0]! as unknown as import('node:events').EventEmitter & { localParticipant: unknown };
+    const track = new Fake('t', 't');
+    const pub = { source, track };
+    r.emit('localTrackPublished', pub);
+    return { s, track, mute: () => r.emit('trackMuted', pub, r.localParticipant) };
+  };
+
+  it('an unplugged device is not blamed on the host', async () => {
+    for (const [source, text] of [['microphone', 'The microphone was disconnected'], ['camera', 'The camera was disconnected']] as const) {
+      const { s, track, mute } = await publish(source);
+      track.emit('ended');
+      mute();
+      expect(s.state.notice).toContain(text);
+      s.dispose();
+      h.rooms.length = 0;
+    }
+  });
+
+  it('a mute by the host still says so, also after a device was replaced; an own switch says nothing', async () => {
+    const { s, track, mute } = await publish('microphone');
+    track.emit('ended');
+    track.emit('restarted');
+    s.inflight.add('mic');
+    mute();
+    expect(s.state.notice).toBeNull();
+    s.inflight.delete('mic');
+    s.inflight.add('cam'); // the camera being switched does not hide the host's mute of the microphone
+    mute();
+    expect(s.state.notice).toBe('The host muted your microphone');
+    s.dispose();
+  });
+});
+
 describe('CallSession reads the current inputs when something happens (no stale copy)', () => {
   it('the language of a notice is the one at that moment', async () => {
     let lang: SessionInputs['lang'] = 'en';

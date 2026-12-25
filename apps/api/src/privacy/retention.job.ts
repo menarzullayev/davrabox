@@ -165,6 +165,8 @@ export class PrivacyRetentionJob {
 
     // "Where you're signed in": what was seen of a sign-in session is kept 90 days after it was last seen.
     await withTenant(this.pool, orgId, (c) => c.query("DELETE FROM user_session_devices WHERE last_seen < now() - interval '90 days'"));
+    // Finished invitations keep an address: 30 days, also in an organization that never invites again.
+    await withTenant(this.pool, orgId, (c) => c.query("DELETE FROM org_invitations WHERE coalesce(accepted_at, revoked_at, expires_at) < now() - interval '30 days'"));
 
     // Working rows of the check-in that nothing reads any more: spent challenges and kiosk questions, old reminders.
     await withTenant(this.pool, orgId, async (c) => {

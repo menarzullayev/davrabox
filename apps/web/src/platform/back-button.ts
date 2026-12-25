@@ -1,6 +1,6 @@
 // Connects the Android shell's hardware Back button to the layer stack (platform/back.ts). The shell's App plugin
 // (@capacitor/app) only reports the press; this decides what it means: close the innermost layer, otherwise go back in the
-// page history, otherwise leave the app. Outside the shell this does nothing.
+// page history, otherwise (or on home) leave the app. Outside the shell this does nothing.
 import { isCapacitorShell } from './capacitor';
 import { handleBack } from './back';
 
@@ -14,6 +14,7 @@ interface AppPlugin {
 interface ShellWindow {
   Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { App?: AppPlugin } };
   history?: { back: () => void };
+  location?: { pathname: string };
 }
 
 /** Starts listening. Returns a function that stops. An older shell without the App plugin keeps the system default. */
@@ -25,7 +26,8 @@ export function watchBackButton(win: ShellWindow | undefined = typeof window ===
   let stopped = false;
   const onBack = (e: { canGoBack?: boolean }) => {
     if (handleBack()) return;
-    if (e?.canGoBack) win.history?.back();
+    // Home is the last page: behind it lies only the sign-in page, which would sign in again and come straight back here.
+    if (e?.canGoBack && !/^\/(app\/?)?$/.test(win.location?.pathname ?? '')) win.history?.back();
     else void app.exitApp?.();
   };
   try {

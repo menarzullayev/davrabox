@@ -10,16 +10,22 @@ const DOMAIN: Record<Lang, Dict> = {
     auth: 'Kirish', user: 'Foydalanuvchi', department: 'Bo‘lim', policy: 'Siyosat', meeting: 'Uchrashuv', audit: 'Audit jurnali',
     invitation: 'Taklif', api_key: 'API kalit', webhook: 'Webhook', kms: 'Shifrlash kaliti', privacy: 'Maxfiylik', recording: 'Yozuv',
     file: 'Fayl', settings: 'Sozlamalar', signup: 'Ro‘yxatdan o‘tish', org: 'Tashkilot', platform: 'Platforma', attendance: 'Davomat', sso: 'SSO',
+    employee: 'Xodim', owner: 'Tashkilot egasi', calendar: 'Kalendar', ext: 'API', guest: 'Mehmon', join: 'Qo‘shilish',
+    profile: 'Profil', retention: 'Saqlash muddati', security: 'Xavfsizlik', trial: 'Bepul sinov',
   },
   en: {
     auth: 'Sign-in', user: 'User', department: 'Department', policy: 'Policy', meeting: 'Meeting', audit: 'Audit log',
     invitation: 'Invitation', api_key: 'API key', webhook: 'Webhook', kms: 'Encryption key', privacy: 'Privacy', recording: 'Recording',
     file: 'File', settings: 'Settings', signup: 'Sign-up', org: 'Organisation', platform: 'Platform', attendance: 'Attendance', sso: 'SSO',
+    employee: 'Employee', owner: 'Owner', calendar: 'Calendar', ext: 'API', guest: 'Guest', join: 'Joining',
+    profile: 'Profile', retention: 'Retention', security: 'Security', trial: 'Free trial',
   },
   ru: {
     auth: 'Вход', user: 'Пользователь', department: 'Отдел', policy: 'Политика', meeting: 'Встреча', audit: 'Журнал аудита',
     invitation: 'Приглашение', api_key: 'API-ключ', webhook: 'Вебхук', kms: 'Ключ шифрования', privacy: 'Конфиденциальность', recording: 'Запись',
     file: 'Файл', settings: 'Настройки', signup: 'Регистрация', org: 'Организация', platform: 'Платформа', attendance: 'Посещаемость', sso: 'SSO',
+    employee: 'Сотрудник', owner: 'Владелец', calendar: 'Календарь', ext: 'API', guest: 'Гость', join: 'Вход во встречу',
+    profile: 'Профиль', retention: 'Срок хранения', security: 'Безопасность', trial: 'Пробный период',
   },
 };
 
@@ -36,6 +42,17 @@ const WORD: Record<Lang, Dict> = {
     time_limit: 'vaqt chegarasi', suspended: 'tashkilot to‘xtatildi', trial: 'sinov', email: 'email', verify_sent: 'tasdiqlash xati yuborildi', erasure: 'o‘chirish',
     requested: 'so‘raldi', completed: 'bajarildi', encrypt: 'shifrlash', unavailable: 'mavjud emas',
     denied: 'rad etildi', failed: 'muvaffaqiyatsiz', refused: 'rad etildi', org: 'tashkilot', open: 'ochildi', login: 'kirdi', logout: 'chiqdi',
+    order: 'buyruq', absence_type: 'yo‘qlik turi', balance: 'ta’til qoldig‘i', adjust: 'tuzatildi', deduct: 'ayirildi', start_date: 'ishga kirgan sana',
+    consent: 'rozilik', record: 'qayd etildi', add: 'qo‘shildi', holiday: 'bayram', confirm_offered: 'xodimni tanlash so‘raldi', pair: 'ulandi',
+    manager: 'bo‘lim rahbari', request: 'so‘rov', withdraw: 'qaytarib olindi', roster: 'smena jadvali', import: 'fayldan yuklandi', publish: 'e’lon qilindi',
+    unpublish: 'e’londan olindi', schedule: 'ish jadvali', assign: 'biriktirildi', default: 'standart qilindi', settings: 'sozlamalar', shifts: 'smenalar',
+    shift_type: 'smena turi', shift_pattern: 'smena tartibi', shift_assignment: 'smenaga biriktirish', shift_override: 'kunlik smena', shift_swap: 'smena almashish', set: 'belgilandi',
+    approve: 'tasdiqlandi', reject: 'rad etildi', decline: 'rad etildi', zone: 'hudud', poll: 'so‘rovnoma', qa: 'savol-javob',
+    anon: 'anonim savollar', on: 'yoqildi', off: 'o‘chirildi', board: 'doska', draw: 'chizish ruxsati', video: 'video',
+    screen: 'ekran ulashish', recording: 'yozuv', local: 'kompyuterda', admin: 'administrator', pause: 'to‘xtatib turildi', resume: 'davom ettirildi',
+    redeliver: 'qayta yuborildi', transfer: 'boshqaga o‘tkazildi', connect: 'ulandi', disconnect: 'uzildi', expired: 'ulanish muddati tugadi', event: 'voqea',
+    join: 'qo‘shildi', country: 'mamlakat', blocked: 'bloklandi', avatar: 'rasm', link: 'bog‘langan hisob', session: 'seans',
+    end_all: 'hammasi yakunlandi', meeting: 'uchrashuv',
   },
   en: {
     timesheet: 'timesheet', close: 'closed', reopen: 'reopened', photo: 'photo', purge: 'deleted by age', view: 'viewed', crop: 'check-in photo', checkin: 'check-in', kiosk: 'kiosk', employee: 'employee', unban: 'allowed to rejoin',
@@ -49,6 +66,17 @@ const WORD: Record<Lang, Dict> = {
     time_limit: 'time limit', suspended: 'organisation suspended', trial: 'trial', email: 'email', verify_sent: 'verification sent', erasure: 'erasure',
     requested: 'requested', completed: 'completed', encrypt: 'encryption', unavailable: 'unavailable',
     denied: 'denied', failed: 'failed', refused: 'refused', org: 'organisation', open: 'opened', login: 'signed in', logout: 'signed out',
+    order: 'order', absence_type: 'absence type', balance: 'leave balance', adjust: 'adjusted', deduct: 'deducted', start_date: 'start date',
+    consent: 'consent', record: 'recorded', add: 'added', holiday: 'holiday', confirm_offered: 'asked who it is', pair: 'connected',
+    manager: 'department manager', request: 'request', withdraw: 'withdrawn', roster: 'roster', import: 'imported', publish: 'published',
+    unpublish: 'unpublished', schedule: 'work schedule', assign: 'assigned', default: 'made the default', settings: 'settings', shifts: 'shifts',
+    shift_type: 'shift type', shift_pattern: 'shift pattern', shift_assignment: 'shift assignment', shift_override: 'shift of one day', shift_swap: 'shift swap', set: 'set',
+    approve: 'approved', reject: 'declined', decline: 'declined', zone: 'zone', poll: 'poll', qa: 'Q&A',
+    anon: 'anonymous questions', on: 'turned on', off: 'turned off', board: 'whiteboard', draw: 'drawing permission', video: 'video',
+    screen: 'screen sharing', recording: 'recording', local: 'on the computer', admin: 'administrator', pause: 'paused', resume: 'resumed',
+    redeliver: 'sent again', transfer: 'transferred', connect: 'connected', disconnect: 'disconnected', expired: 'connection expired', event: 'event',
+    join: 'joined', country: 'country', blocked: 'blocked', avatar: 'picture', link: 'linked account', session: 'session',
+    end_all: 'all ended', meeting: 'meeting',
   },
   // Nouns: they fit after a word of any gender ("Встреча: создание"), a participle does not.
   ru: {
@@ -63,6 +91,17 @@ const WORD: Record<Lang, Dict> = {
     time_limit: 'лимит времени', suspended: 'организация приостановлена', trial: 'пробный период', email: 'email', verify_sent: 'отправка письма подтверждения', erasure: 'стирание данных',
     requested: 'запрос', completed: 'выполнено', encrypt: 'шифрование', unavailable: 'недоступно',
     denied: 'отказано', failed: 'ошибка', refused: 'отказано', org: 'организация', open: 'открытие', login: 'вход', logout: 'выход',
+    order: 'приказ', absence_type: 'вид отсутствия', balance: 'остаток отпуска', adjust: 'корректировка', deduct: 'списание', start_date: 'дата приёма',
+    consent: 'согласие', record: 'отметка в журнале', add: 'добавление', holiday: 'праздник', confirm_offered: 'запрос выбора сотрудника', pair: 'подключение',
+    manager: 'руководитель отдела', request: 'запрос', withdraw: 'отзыв', roster: 'график смен', import: 'импорт', publish: 'публикация',
+    unpublish: 'снятие с публикации', schedule: 'график работы', assign: 'назначение', default: 'выбор по умолчанию', settings: 'настройки', shifts: 'смены',
+    shift_type: 'тип смены', shift_pattern: 'шаблон смен', shift_assignment: 'назначение смен', shift_override: 'смена на день', shift_swap: 'обмен сменами', set: 'установка',
+    approve: 'одобрение', reject: 'отклонение', decline: 'отклонение', zone: 'зона', poll: 'опрос', qa: 'вопросы и ответы',
+    anon: 'анонимные вопросы', on: 'включение', off: 'выключение', board: 'доска', draw: 'разрешение рисовать', video: 'видео',
+    screen: 'демонстрация экрана', recording: 'запись', local: 'на компьютере', admin: 'администратор', pause: 'приостановка', resume: 'возобновление',
+    redeliver: 'повторная отправка', transfer: 'передача', connect: 'подключение', disconnect: 'отключение', expired: 'срок подключения истёк', event: 'событие',
+    join: 'вход', country: 'страна', blocked: 'заблокировано', avatar: 'фото', link: 'связанный аккаунт', session: 'сеанс',
+    end_all: 'завершение всех', meeting: 'встреча',
   },
 };
 
@@ -74,6 +113,12 @@ export function auditActionLabel(action: string, lang: Lang): string {
   const head = DOMAIN[lang][domain!] ?? domain!;
   if (rest.length === 0) return head;
   return `${head}: ${rest.map((w) => WORD[lang][w] ?? w).join(' · ')}`;
+}
+
+/** Whether every part of a code has a word in this language (a test asks it for each action the API writes). */
+export function auditWordsKnown(action: string, lang: Lang): boolean {
+  const [domain, ...rest] = action.replace(/^admin\./, '').split('.');
+  return domain! in DOMAIN[lang] && rest.every((w) => w in WORD[lang]);
 }
 
 /** True for codes that record a refusal or failure, so the row can be marked. */

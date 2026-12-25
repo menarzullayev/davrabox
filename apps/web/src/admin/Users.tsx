@@ -395,7 +395,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
               <tr key={u.id} className={u.disabled ? 'is-disabled' : undefined}>
                 <td className="pick">
                   {selectable(u) && (
-                    <Checkbox label={<span className="as-sr">{tf(lang, 'admPickOne', { name: u.email })}</span>} checked={picked.has(u.id)} onChange={() => togglePick(u.id)} />
+                    <Checkbox label={<span className="as-sr">{tf(lang, 'admPickOne', { name: name(u) })}</span>} checked={picked.has(u.id)} onChange={() => togglePick(u.id)} />
                   )}
                 </td>
                 <td className="who" data-label={t(lang, 'admPerson')}>
@@ -494,7 +494,7 @@ export function Users({ save = saveBlob }: { save?: (blob: Blob, filename: strin
       {toggling && (
         <ConfirmDialog
           title={t(lang, 'admDisable')}
-          message={tf(lang, 'admConfirmDisable', { name: toggling.email })}
+          message={tf(lang, 'admConfirmDisable', { name: name(toggling) })}
           confirmLabel={t(lang, 'admDisable')}
           danger
           busy={toggleBusy}
