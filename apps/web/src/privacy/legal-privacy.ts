@@ -118,7 +118,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'security',
         heading: 'How we protect it',
         paragraphs: [
-          'Connections use TLS. Files, recordings and attendance face photos are encrypted before they are stored, with a key per object. An organisation can bring its own encryption key (HashiCorp Vault). New meetings are end-to-end encrypted automatically: the participants\' browsers exchange the keys through the server in sealed form. A server that deliberately substituted keys can be noticed by comparing the security code shown in the meeting. Each organisation\'s data is separated in the database. Daily backups are kept on the same server, so they protect against mistakes but not against losing that server.',
+          'Connections use TLS. Files, recordings and attendance face photos are encrypted before they are stored, with a key per object. An organisation can bring its own encryption key (HashiCorp Vault). New meetings are end-to-end encrypted automatically: the participants\' browsers exchange the keys through the server in sealed form. A server that deliberately substituted keys can be noticed by comparing the security code shown in the meeting. Each organisation\'s data is separated in the database.',
         ],
       },
       {
@@ -244,7 +244,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'security',
         heading: 'Как мы это защищаем',
         paragraphs: [
-          'Соединения защищены TLS. Файлы, записи и фото лиц для учёта посещаемости шифруются до сохранения, на каждый объект свой ключ. Организация может использовать собственный ключ шифрования (HashiCorp Vault). Новые встречи автоматически защищены сквозным шифрованием: браузеры участников обмениваются ключами через сервер в запечатанном виде. Намеренную подмену ключей сервером можно заметить, сверив код безопасности, который показан во встрече. Данные каждой организации разделены в базе данных. Ежедневные резервные копии хранятся на том же сервере, поэтому защищают от ошибок, но не от потери самого сервера.',
+          'Соединения защищены TLS. Файлы, записи и фото лиц для учёта посещаемости шифруются до сохранения, на каждый объект свой ключ. Организация может использовать собственный ключ шифрования (HashiCorp Vault). Новые встречи автоматически защищены сквозным шифрованием: браузеры участников обмениваются ключами через сервер в запечатанном виде. Намеренную подмену ключей сервером можно заметить, сверив код безопасности, который показан во встрече. Данные каждой организации разделены в базе данных.',
         ],
       },
       {
@@ -370,7 +370,7 @@ export const PRIVACY_TEXT: LegalTexts = {
         id: 'security',
         heading: 'Qanday himoya qilamiz',
         paragraphs: [
-          'Ulanishlar TLS bilan himoyalangan. Fayllar, yozuvlar va davomat uchun yuz rasmlari saqlashdan oldin, har bir obyekt uchun alohida kalit bilan shifrlanadi. Tashkilot o‘z shifrlash kalitini (HashiCorp Vault) ishlatishi mumkin. Yangi uchrashuvlar avtomatik uchidan-uchigacha shifrlanadi (E2EE): ishtirokchilarning brauzerlari kalitlarni server orqali yopiq holda almashadi. Server kalitni ataylab almashtirsa, buni uchrashuvda ko‘rinadigan xavfsizlik kodini solishtirib bilish mumkin. Har bir tashkilotning ma’lumotlari bazada ajratilgan. Kunlik zaxira nusxalar o‘sha serverda saqlanadi, shuning uchun ular xatolardan himoya qiladi, lekin serverning o‘zi yo‘qolishidan himoya qilmaydi.',
+          'Ulanishlar TLS bilan himoyalangan. Fayllar, yozuvlar va davomat uchun yuz rasmlari saqlashdan oldin, har bir obyekt uchun alohida kalit bilan shifrlanadi. Tashkilot o‘z shifrlash kalitini (HashiCorp Vault) ishlatishi mumkin. Yangi uchrashuvlar avtomatik uchidan-uchigacha shifrlanadi (E2EE): ishtirokchilarning brauzerlari kalitlarni server orqali yopiq holda almashadi. Server kalitni ataylab almashtirsa, buni uchrashuvda ko‘rinadigan xavfsizlik kodini solishtirib bilish mumkin. Har bir tashkilotning ma’lumotlari bazada ajratilgan.',
         ],
       },
       {

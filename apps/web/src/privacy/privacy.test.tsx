@@ -69,7 +69,7 @@ describe('legal texts', () => {
     for (const l of LANGS) {
       const text = JSON.stringify(PRIVACY_TEXT[l]);
       // owner decision 2026-12-25: no server location or hosting provider in public texts
-      expect(text, l).not.toMatch(/Oracle|Frankfurt|Франкфурт|Germaniya|Германи|Germany|Hosting:|Хостинг:|Xosting:|serverimizda|нашем сервере|our server/);
+      expect(text, l).not.toMatch(/Oracle|Frankfurt|Франкфурт|Germaniya|Германи|Germany|Hosting:|Хостинг:|Xosting:|serverimizda|нашем сервере|our server|same server|том же сервере|shu server|o‘sha server/);
       expect(text, l).toContain('Anthropic');
       expect(PRIVACY_TEXT[l].sections.some((s) => s.id === 'assistant'), l).toBe(true);
       for (const n of ['90', '365', '30']) expect(text, `${l} ${n}`).toContain(n);
