@@ -97,9 +97,8 @@
   .sh-link > svg { flex: none; }
   /* In the panel the current row also has a short bar at the window's edge, so it is not told by colour alone. */
   .sh-panel .sh-link { position: relative; }
-  .sh-panel .sh-link:not([aria-current]) > svg { color: var(--text-subtle); }
-  .sh-panel .sh-link:not([aria-current]):hover > svg { color: inherit; }
-  .sh-panel .sh-link[aria-current]::before { content: ''; position: absolute; inset-block: 0.5rem; inset-inline-start: calc(-1 * var(--space-3)); width: 0.1875rem; border-start-end-radius: var(--radius-pill); border-end-end-radius: var(--radius-pill); background: currentColor; }
+  .sh-panel .sh-link:not([aria-current], :hover) > svg { color: var(--text-subtle); }
+  .sh-panel .sh-link[aria-current]::before { content: ''; position: absolute; inset-block: 0.5rem; inset-inline-start: calc(-1 * var(--space-3)); width: 0.1875rem; background: currentColor; }
   .sh-panel .sh-moreitems .sh-list .sh-link[aria-current]::before { inset-inline-start: calc(-2 * var(--space-3)); }
   .sh-link__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 40px rows with a mouse; touch screens keep 44px targets. */
@@ -109,7 +108,6 @@
 
   /* The panel of somebody with an organisation: groups of short rows, the names always shown (owner's choice, 2026-12-24). */
   .sh[data-console] { --sh-panel-w: 16rem; }
-  .sh[data-console] .sh-panel { scrollbar-width: thin; }
   .sh[data-console] .sh-panel .sh-list { gap: 0.125rem; }
   .sh[data-console] .sh-panel .sh-link { min-height: 2.25rem; }
   @media (pointer: coarse) { .sh[data-console] .sh-panel .sh-link { min-height: var(--target-coarse); } }
