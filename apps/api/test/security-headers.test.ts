@@ -67,3 +67,22 @@ describe('request bodies are never decompressed (Brotli decoder is not reachable
     await app.close();
   });
 });
+
+// The JSON body cap is explicit and fits the largest body the API accepts: a call-history snapshot of 131 072 characters
+// (whiteboard JSON, quotes escaped inside the payload string). With body-parser's implicit 100 KB it was refused with 413.
+describe('JSON request body size limit', () => {
+  const send = (base: string, body: string) => fetch(`${base}/echo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  const snapshot = (chars: number) => JSON.stringify({ kind: 'board', payload: '{"s":"'.concat('"'.repeat(chars - 8), '"}').slice(0, chars) });
+
+  it('accepts the largest history snapshot the schema allows and refuses bodies above the cap with 413', async () => {
+    const app = await NestFactory.create(M, { logger: false });
+    applyApiHardening(app);
+    await app.listen(0, '127.0.0.1');
+    const base = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+    const big = snapshot(131_072);
+    expect(Buffer.byteLength(big)).toBeGreaterThan(200 * 1024); // well past the old implicit 100 KB
+    expect((await send(base, big)).status).toBe(201);
+    expect((await send(base, JSON.stringify({ x: 'a'.repeat(600 * 1024) }))).status).toBe(413);
+    await app.close();
+  });
+});
