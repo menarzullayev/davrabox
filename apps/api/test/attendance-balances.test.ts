@@ -11,6 +11,8 @@ import { ATTENDANCE, AttendanceController } from '../src/attendance/attendance.c
 import { AttendanceService } from '../src/attendance/attendance.service.js';
 import { BALANCES, BalancesController } from '../src/attendance/balances.controller.js';
 import { BalancesService } from '../src/attendance/balances.service.js';
+import { ORDERS, OrdersController } from '../src/attendance/orders.controller.js';
+import { OrdersService } from '../src/attendance/orders.service.js';
 import { HR, HrController } from '../src/attendance/hr.controller.js';
 import { HrService } from '../src/attendance/hr.service.js';
 import { withTenant } from '../src/db/tenant.js';
@@ -29,11 +31,12 @@ const now = () => new Date(nowMs);
 
 const fakeVerifier = async (token: string): Promise<Identity> => JSON.parse(Buffer.from(token, 'base64url').toString('utf8')) as Identity;
 @Module({
-  controllers: [HrController, BalancesController, AttendanceController],
+  controllers: [HrController, BalancesController, AttendanceController, OrdersController],
   providers: [
     { provide: POOL, useValue: pool },
     { provide: VERIFIER, useValue: fakeVerifier },
     { provide: HR, useValue: new HrService(pool, { now }) },
+    { provide: ORDERS, useValue: new OrdersService(pool, { now }) },
     { provide: BALANCES, useValue: new BalancesService(pool, { now }) },
     { provide: ATTENDANCE, useValue: new AttendanceService(pool, { faces: {} as never, storage: null }) },
     AuthGuard,
@@ -381,5 +384,52 @@ describe('admin rule editor (absence types)', () => {
     const e = await mkEmp(deptX, '2026-01-01');
     const items = (await call('GET', '/attendance/absence-types', e.actor.token)).body.items as any[];
     expect(items.find((x) => x.id === annual)).toMatchObject({ tracksBalance: true, unit: 'calendar' });
+  });
+});
+
+describe('HR orders', () => {
+  const O = '/admin/attendance/orders';
+  const body = (o: object) => ({ number: uniq(), date: '2026-12-16', kind: 'other', employeeId: null, from: null, to: null, body: '', absenceTypeId: null, ...o });
+  it('numbers orders within a year, refuses a used number and keeps organisations apart', async () => {
+    const r = await call('POST', O, adminA.token, body({ number: '41', body: 'First line\nSecond line' }));
+    expect(r.status).toBe(201);
+    expect((await call('POST', O, adminA.token, body({ number: '41' }))).body.code).toBe('number_taken');
+    expect((await call('POST', O, adminA.token, body({ number: '41', date: '2025-12-16' }))).status).toBe(201);
+    const list = (await call('GET', `${O}?year=2026`, adminA.token)).body;
+    expect(list.nextNumber).toBe('42');
+    expect(list.items.find((x: any) => x.id === r.body.id)).toMatchObject({ number: '41', date: '2026-12-16', kind: 'other', body: 'First line\nSecond line', cancelledAt: null });
+    expect((await call('GET', `${O}?year=2026`, adminB.token)).body.items).toEqual([]);
+    expect((await call('POST', `${O}/${r.body.id}/cancel`, adminB.token)).status).toBe(404);
+    expect(await auditOf(adminA.orgId, 'attendance.order.create')).toContain(`${r.body.id}:other:-`);
+  });
+  it('is for administrators only, and checks what is sent', async () => {
+    for (const who of [mgrX, plain]) {
+      expect((await call('GET', `${O}?year=2026`, who.token)).status).toBe(403);
+      expect((await call('POST', O, who.token, body({}))).status).toBe(403);
+    }
+    expect((await call('GET', `${O}?year=2026`, null)).status).toBe(401);
+    for (const bad of [{ kind: 'hire' }, { from: '2026-12-20', to: '2026-12-19' }, { date: '2026-02-30' }, { number: ' ' }]) expect((await call('POST', O, adminA.token, body(bad))).status).toBe(400);
+  });
+  it('a leave order puts its days into attendance and the leave balance; cancelling takes them back', async () => {
+    const e = await mkEmp(deptX, '2025-03-01');
+    const before = (await mine(e, annual)).balance as number;
+    const leave = body({ kind: 'leave', employeeId: e.empId, from: '2026-12-21', to: '2026-12-23', absenceTypeId: annual });
+    const r = await call('POST', O, adminA.token, leave);
+    expect(r.status).toBe(201);
+    expect((await mine(e, annual)).balance).toBe(before - 3);
+    expect((await call('POST', O, adminA.token, { ...leave, number: uniq() })).body.code).toBe('absence_overlap');
+    const states = async () => (await owner.query('SELECT state FROM attendance_requests WHERE employee_id = $1', [e.empId])).rows.map((x) => x.state);
+    expect(await states()).toEqual(['approved']);
+    expect((await call('POST', `${O}/${r.body.id}/cancel`, adminA.token)).status).toBe(200);
+    expect((await call('POST', `${O}/${r.body.id}/cancel`, adminA.token)).body.code).toBe('already_cancelled');
+    expect((await mine(e, annual)).balance).toBe(before);
+    expect(await states()).toEqual(['rejected']);
+    expect((await call('GET', `${O}?year=2026`, adminA.token)).body.items.find((x: any) => x.id === r.body.id).cancelledAt).not.toBeNull();
+  });
+  it('a used number takes the absence back with it', async () => {
+    const e = await mkEmp(deptX, '2025-03-01');
+    const r = await call('POST', O, adminA.token, body({ number: '41', kind: 'trip', employeeId: e.empId, from: '2026-12-21', to: '2026-12-22', absenceTypeId: annual }));
+    expect(r.body.code).toBe('number_taken');
+    expect((await owner.query('SELECT 1 FROM attendance_requests WHERE employee_id = $1', [e.empId])).rowCount).toBe(0);
   });
 });

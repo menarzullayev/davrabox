@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { managedOrg, onOrgScreens, setManagedOrg } from '../platform/manage';
-import { OrgBar, OrgName } from './OrgBar';
+import { OrgBar, OrgGate, OrgName } from './OrgBar';
 import { PlatformOwner } from './platform-owner';
 
 const own = { orgId: 'o1', slug: 'home', name: 'Home LLC', role: 'org_admin', disabled: false, active: true };
@@ -11,11 +11,13 @@ const own = { orgId: 'o1', slug: 'home', name: 'Home LLC', role: 'org_admin', di
 function show(owner: boolean, mine: object = own) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   qc.setQueryData(['orgs'], [mine]);
+  qc.setQueryData(['platform', 'orgs'], [{ id: 'a', slug: 'acme', name: 'Acme LLC', suspended: false }, { id: 'b', slug: 'closed', name: 'Closed LLC', suspended: true }]);
   return render(
     <PlatformOwner.Provider value={owner}>
       <QueryClientProvider client={qc}>
         <OrgName />
         <OrgBar lang="en" />
+        <OrgGate lang="en"><p data-testid="page" /></OrgGate>
       </QueryClientProvider>
     </PlatformOwner.Provider>,
   );
@@ -45,10 +47,14 @@ describe('whose HR and administration is shown', () => {
     expect(screen.getAllByTestId('org-name')).toHaveLength(1); // not named a second time in the side panel
   });
 
-  it('with no organisation open they are taken to the table; a personal account is not an organisation', () => {
+  it('with no organisation open they choose one instead of the page; a personal account is not an organisation', async () => {
     history.replaceState({}, '', '/hr');
     show(true, { ...own, kind: 'personal' });
-    expect(location.pathname).toBe('/platform');
+    expect(location.pathname).toBe('/hr'); // still where they wanted to go
+    expect(screen.queryByTestId('page')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Acme LLC' }));
+    expect(managedOrg()).toEqual({ slug: 'acme', name: 'Acme LLC' });
+    expect(screen.queryByRole('button', { name: 'Closed LLC' })).toBeNull();
     expect(screen.queryByTestId('org-bar')).toBeNull();
   });
 

@@ -1,24 +1,29 @@
 import type { ReactNode } from 'react';
-import { groupsFor, HR_ITEM, type HrSection } from '../attendance/sections';
+import { groupsFor, HR_ITEM, MINE, type HrSection } from '../attendance/sections';
 import type { HrAccess } from '../attendance/hrApi';
 import { t, type Key, type Lang } from '../i18n';
 import { adminPath, hrPath } from '../routes';
-import { Badge, IconChat, IconChevronDown, IconLayoutGrid, IconLink, IconLock, IconMail, IconSettings, IconShieldCheck, IconUsers, type IconComponent } from '../ui';
+import { Badge, IconChat, IconChevronDown, IconChevronLeft, IconHelp, IconLayoutGrid, IconLink, IconLock, IconMail, IconSettings, IconShieldCheck, IconUsers, Select, type IconComponent } from '../ui';
 import { NavLink } from './NavLink';
+import { navigate } from './nav';
 import { OrgName } from './OrgBar';
 import { PLATFORM_PATH } from './platform-owner';
 
-const ADMIN: Array<{ id: string; label: Key; icon: IconComponent }> = [
-  { id: 'audit', label: 'admAudit', icon: IconShieldCheck },
-  { id: 'integrations', label: 'admIntegrations', icon: IconLink },
-  { id: 'encryption', label: 'admEncryption', icon: IconLock },
-];
-
-/** Parts of the platform administrator's panel with a row of their own; its first page is "Admin panel" itself. */
-const PLATFORM: Array<{ id: string; label: Key; icon: IconComponent }> = [
-  { id: 'accounts', label: 'saTabAccounts', icon: IconUsers },
-  { id: 'requests', label: 'saTabRequests', icon: IconMail },
-];
+interface Row {
+  /** The page as it reports itself: "hr:today", "admin:audit", "platform:accounts". */
+  id: string;
+  label: Key;
+  icon: IconComponent;
+  href: string;
+  testId: string;
+}
+interface RowGroup {
+  id: string;
+  title?: Key;
+  rows: Row[];
+  /** Behind one more row, open while one of them is the current page. */
+  rare?: Row[];
+}
 
 /**
  * The way into the admin panel, for administrators only (owner request 2026-12-25): the platform administrator's covers every
@@ -28,11 +33,52 @@ export function adminHome(isAdmin: boolean, platform: boolean): string | null {
   return platform ? PLATFORM_PATH : isAdmin ? adminPath() : null;
 }
 
-function Group({ id, title, note, children }: { id: string; title: string; note?: ReactNode; children: ReactNode }) {
+const hr = (s: HrSection): Row => ({ id: `hr:${s}`, label: HR_ITEM[s].label, icon: HR_ITEM[s].icon, href: hrPath(s), testId: `hr-nav-${s}` });
+const admin = (id: string, label: Key, icon: IconComponent, section = id): Row => ({ id: `admin:${id}`, label, icon, href: adminPath(section), testId: `admin-${id}` });
+const platformRow = (id: string, label: Key, icon: IconComponent): Row => ({ id: `platform:${id}`, label, icon, href: `${PLATFORM_PATH}#${id}`, testId: `platform-${id}` });
+
+/** Every page of the admin panel, in the order of its side panel (owner request 2026-12-25: a place of its own, for administrators only). */
+export function adminGroups(platform: boolean): RowGroup[] {
+  return [
+    { id: 'home', rows: [platform ? { ...platformRow('orgs', 'admOverview', IconLayoutGrid), href: PLATFORM_PATH, testId: 'platform-link' } : { ...admin('overview', 'admOverview', IconLayoutGrid, ''), testId: 'admin-link' }] },
+    { id: 'team', title: 'hrGroupTeam', rows: (['today', 'team', 'records', 'timesheet', 'roster'] as const).map(hr) },
+    { id: 'staff', title: 'hrGroupStaff', rows: (['orders', 'people', 'departments'] as const).map(hr) },
+    {
+      id: 'setup',
+      title: 'hrGroupSetup',
+      rows: [hr('settings'), admin('settings', 'shOrgSettings', IconSettings)],
+      rare: [
+        hr('shifts'),
+        // The platform administrator's first page is all organisations; the opened one's own summary is here.
+        ...(platform ? [admin('overview', 'shGroupOrg', IconLayoutGrid, '')] : []),
+        admin('audit', 'admAudit', IconShieldCheck),
+        admin('integrations', 'admIntegrations', IconLink),
+        admin('encryption', 'admEncryption', IconLock),
+      ],
+    },
+    ...(platform ? [{ id: 'platform', title: 'saNav' as Key, rows: [platformRow('accounts', 'saTabAccounts', IconUsers), platformRow('requests', 'saTabRequests', IconMail), admin('assistant', 'admAssistant', IconChat)] }] : []),
+  ];
+}
+
+/** "platform:today" is a tab of the platform's first page. */
+const pageOf = (here: string) => (here === 'platform:today' ? 'platform:orgs' : here);
+
+function Rows({ lang, rows, here, pending }: { lang: Lang; rows: Row[]; here: string; pending?: number }) {
+  return (
+    <>
+      {rows.map((r) => (
+        <li key={r.id}>
+          <NavLink href={r.href} label={t(lang, r.label)} icon={r.icon} current={pageOf(here) === r.id} testId={r.testId} badge={r.id === 'hr:team' && pending ? <Badge tone="warning">{pending}</Badge> : undefined} />
+        </li>
+      ))}
+    </>
+  );
+}
+
+function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <div className="sh-g">
       <p className="sh-group" id={`sh-g-${id}`}>{title}</p>
-      {note}
       <ul className="sh-list" aria-labelledby={`sh-g-${id}`}>{children}</ul>
     </div>
   );
@@ -53,70 +99,65 @@ function More({ label, open, children }: { label: string; open: boolean; childre
   );
 }
 
-/**
- * The organisation's part of the one side panel (owner's choice from mockups, 2026-12-24): attendance, the organisation and the
- * platform stand under the meetings on every page, so nobody goes "back to home" to change from one to another. Each person gets
- * only what their role allows. `here` is the page shown, as "hr:today" or "admin:audit".
- */
-export function OrgGroups({ lang, access, isAdmin, platform, here, pending }: { lang: Lang; access: HrAccess | null; isAdmin: boolean; platform: boolean; here: string; pending?: number }) {
-  const has = new Set(access ? groupsFor(access).flatMap((g) => g.items) : []);
-  const hr = (ids: HrSection[]) =>
-    ids.filter((s) => has.has(s)).map((s) => (
-      <li key={s}>
-        <NavLink href={hrPath(s)} label={t(lang, HR_ITEM[s].label)} icon={HR_ITEM[s].icon} current={here === `hr:${s}`} testId={`hr-nav-${s}`} badge={s === 'team' && pending ? <Badge tone="warning">{pending}</Badge> : undefined} />
-      </li>
-    ));
-  const mine = hr(['checkin', 'history', 'requests', 'schedule']);
-  const team = hr(['today', 'team', 'records', 'timesheet', 'roster']);
-  const setup = hr(['settings', 'shifts']);
-  const staff = hr(['people', 'departments']);
-  const rare = ADMIN.some((a) => here === `admin:${a.id}`);
+/** The side panel of the admin panel: administration only, with the way back to the meetings on top. */
+export function AdminNav({ lang, platform, here, pending }: { lang: Lang; platform: boolean; here: string; pending?: number }) {
   return (
     <>
-      {mine.length ? <Group id="mine" title={t(lang, 'hrGroupMine')}>{mine}</Group> : null}
-      {team.length ? (
-        <Group id="team" title={t(lang, 'hrGroupTeam')}>
-          {team}
-          {setup.length ? <More label={t(lang, 'shSetup')} open={here === 'hr:settings' || here === 'hr:shifts'}>{setup}</More> : null}
-        </Group>
-      ) : null}
-      {staff.length || isAdmin ? (
-        <Group id="org" title={t(lang, 'shGroupOrg')} note={<OrgName />}>
-          {/* The platform administrator inside an organisation: its own admin panel, beside theirs at the top. */}
-          {isAdmin && platform ? (
-            <li>
-              <NavLink href={adminPath()} label={t(lang, 'admOverview')} icon={IconLayoutGrid} current={here === 'admin:overview'} testId="admin-overview" />
-            </li>
-          ) : null}
-          {staff}
-          {isAdmin ? (
-            <>
-              <li>
-                <NavLink href={adminPath('settings')} label={t(lang, 'shOrgSettings')} icon={IconSettings} current={here === 'admin:settings'} testId="admin-settings" />
-              </li>
-              <More label={t(lang, 'shAdminMore')} open={rare}>
-                {ADMIN.map((a) => (
-                  <li key={a.id}>
-                    <NavLink href={adminPath(a.id)} label={t(lang, a.label)} icon={a.icon} current={here === `admin:${a.id}`} testId={`admin-${a.id}`} />
-                  </li>
-                ))}
-              </More>
-            </>
-          ) : null}
-        </Group>
-      ) : null}
-      {platform ? (
-        <Group id="platform" title={t(lang, 'saNav')}>
-          {PLATFORM.map((p) => (
-            <li key={p.id}>
-              <NavLink href={`${PLATFORM_PATH}#${p.id}`} label={t(lang, p.label)} icon={p.icon} current={here === `platform:${p.id}`} testId={`platform-${p.id}`} />
-            </li>
-          ))}
-          <li>
-            <NavLink href={adminPath('assistant')} label={t(lang, 'admAssistant')} icon={IconChat} current={here === 'admin:assistant'} testId="admin-assistant" />
-          </li>
-        </Group>
-      ) : null}
+      <div className="sh-area">
+        <NavLink href="/" label={t(lang, 'shBack')} icon={IconChevronLeft} current={false} testId="admin-back" />
+        <p className="sh-area__title">{t(lang, 'shAdmin')}</p>
+        <OrgName />
+      </div>
+      {adminGroups(platform).map((g) => {
+        const rows = <Rows lang={lang} rows={g.rows} here={here} pending={pending} />;
+        if (!g.title) return <ul key={g.id} className="sh-list">{rows}</ul>;
+        return (
+          <Group key={g.id} id={g.id} title={t(lang, g.title)}>
+            {rows}
+            {g.rare ? <More label={t(lang, 'shAdminMore')} open={g.rare.some((r) => r.id === here)}><Rows lang={lang} rows={g.rare} here={here} /></More> : null}
+          </Group>
+        );
+      })}
+      <ul className="sh-list sh-list--foot">
+        <li>
+          <NavLink href="/help" label={t(lang, 'shHelp')} icon={IconHelp} current={false} testId="nav-help" />
+        </li>
+      </ul>
+    </>
+  );
+}
+
+/** Phones have no side panel: the same pages as one picker above the page. */
+export function AdminPicker({ lang, platform, here }: { lang: Lang; platform: boolean; here: string }) {
+  const groups = adminGroups(platform);
+  const all = groups.flatMap((g) => [...g.rows, ...(g.rare ?? [])]);
+  return (
+    <div className="adm-picker" data-testid="admin-picker">
+      <Select label={t(lang, 'shAdmin')} value={pageOf(here)} onChange={(e) => navigate(all.find((r) => r.id === e.target.value)?.href ?? '/')}>
+        {groups.map((g) => (
+          <optgroup key={g.id} label={t(lang, g.title ?? 'shAdmin')}>
+            {[...g.rows, ...(g.rare ?? [])].map((r) => (
+              <option key={r.id} value={r.id}>{t(lang, r.label)}</option>
+            ))}
+          </optgroup>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * Attendance in the main panel: the person's own pages, and for the manager of a department, who has no admin panel, the pages
+ * about their people. Administrators find those in the admin panel.
+ */
+export function OwnGroups({ lang, access, isAdmin, here, pending }: { lang: Lang; access: HrAccess | null; isAdmin: boolean; here: string; pending?: number }) {
+  const has = access ? groupsFor(access).flatMap((g) => g.items) : [];
+  const mine = has.filter((s) => MINE.includes(s)).map(hr);
+  const team = isAdmin || access?.isAdmin ? [] : has.filter((s) => !MINE.includes(s)).map(hr);
+  return (
+    <>
+      {mine.length ? <Group id="mine" title={t(lang, 'hrGroupMine')}><Rows lang={lang} rows={mine} here={here} /></Group> : null}
+      {team.length ? <Group id="team" title={t(lang, 'hrGroupTeam')}><Rows lang={lang} rows={team} here={here} pending={pending} /></Group> : null}
     </>
   );
 }

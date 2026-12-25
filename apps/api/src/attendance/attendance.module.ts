@@ -17,6 +17,8 @@ import { KioskService } from './kiosk.service.js';
 import { S3AttendanceStore } from './store.js';
 import { HR, HrController } from './hr.controller.js';
 import { HrService } from './hr.service.js';
+import { ORDERS, OrdersController } from './orders.controller.js';
+import { OrdersService } from './orders.service.js';
 import { RECORDS, RecordsController } from './records.controller.js';
 import { RecordsService } from './records.service.js';
 import { SHIFTS, ShiftsController } from './shifts.controller.js';
@@ -89,7 +91,7 @@ export class CropRetentionLifecycle implements OnApplicationBootstrap, OnApplica
   }
 }
 
-export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, RecordsController, TimesheetController, ShiftsController, SwapsController, BalancesController];
+export const attendanceControllers = [AttendanceController, CheckinController, KioskController, HrController, OrdersController, RecordsController, TimesheetController, ShiftsController, SwapsController, BalancesController];
 export const attendanceProviders: Provider[] = [
   { provide: ATTENDANCE, useFactory: (pool: Pool) => createAttendanceService(pool, loadConfig()), inject: [POOL] },
   { provide: CHECKIN, useFactory: (pool: Pool, rate: RateLimitService) => createCheckinService(pool, loadConfig(), rate), inject: [POOL, RateLimitService] },
@@ -98,6 +100,7 @@ export const attendanceProviders: Provider[] = [
   { provide: BALANCES, useFactory: (pool: Pool) => new BalancesService(pool), inject: [POOL] },
   { provide: RECORDS, useFactory: (pool: Pool) => new RecordsService(pool, storageFrom(pool, loadConfig())), inject: [POOL] },
   { provide: HR, useFactory: (pool: Pool) => new HrService(pool), inject: [POOL] },
+  { provide: ORDERS, useFactory: (pool: Pool) => new OrdersService(pool), inject: [POOL] },
   { provide: SWAPS, useFactory: (pool: Pool) => new SwapsService(pool), inject: [POOL] },
   { provide: ROSTER_NOTICES_JOB, useFactory: (pool: Pool) => new RosterNoticesJob(pool), inject: [POOL] },
   RosterNoticesLifecycle,

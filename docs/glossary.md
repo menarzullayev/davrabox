@@ -168,3 +168,9 @@ Done in the second pass (`ui/consistency-2`): FAQ, guides and `llms.txt` describ
 - Search and filters apply at once; "Clear" is there only while a filter is on.
 - An add button says what it adds ("Smena turi qo‘shish"); only the page's main action is green.
 - Downloads are Excel (or PDF). The interface never says CSV.
+
+## Admin panel (owner decision 2026-12-25)
+
+- The admin panel is a place of its own: its side panel has administration only (attendance, timesheet, orders, employees, setup, the platform) and one row back to the meetings. The main panel has one row into it.
+- An employee's own attendance pages stay in the main panel, an administrator's too. The manager of a department has no admin panel and finds their people in the main one.
+- **Buyruq / Приказ / Order** is a staff order of the organisation (hiring, leave, business trip). It is cancelled, never edited or deleted.

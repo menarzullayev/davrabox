@@ -197,7 +197,7 @@ try {
   await kiosk.getByTestId('kiosk-in').waitFor({ timeout: 15000 });
   check('the greeting goes away by itself and the kiosk is ready again', true);
 
-  await go(admin.page, '/hr');
+  await go(admin.page, '/hr/today');
   await admin.page.getByTestId('hr-nav-today').click();
   const totals = admin.page.getByTestId('hr-totals');
   await totals.waitFor({ timeout: 15000 });

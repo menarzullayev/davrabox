@@ -1,0 +1,24 @@
+@layer dx {
+  @media (min-width: 640px) { .ord-table td:nth-child(2), .ord-table th[scope='row'] { white-space: nowrap; } }
+  .ord-state { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+  .ord-form__two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); }
+  /* One order as a sheet: the same markup is read in the dialog and printed. */
+  .ord-doc { display: grid; gap: var(--space-3); }
+  .ord-doc p, .ord-doc dl, .ord-doc dd { margin: 0; }
+  .ord-doc__org, .ord-doc__title, .ord-doc__date, .ord-doc__kind, .ord-doc__void { text-align: center; }
+  .ord-doc__org, .ord-doc__kind { font-weight: var(--weight-semibold); }
+  .ord-doc__title { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+  .ord-doc__date, .ord-doc dt { color: var(--text-muted); }
+  .ord-doc dl { display: grid; gap: var(--space-2); }
+  .ord-doc dl > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-3); }
+  .ord-doc__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ord-doc__sign { display: grid; gap: var(--space-6); margin-top: var(--space-6); }
+  .ord-doc__sign > span { display: flex; align-items: end; gap: var(--space-3); }
+  .ord-doc__sign > span::after { content: ''; flex: 1; border-bottom: var(--border-w) solid currentColor; }
+  @media print {
+    body:has(.ord-doc) * { visibility: hidden; }
+    .ord-doc, body .ord-doc * { visibility: visible; color: CanvasText; }
+    dialog:has(.ord-doc) { position: static; display: block; max-width: none; max-height: none; border: 0; box-shadow: none; background: none; overflow: visible; }
+    .ord-doc { position: fixed; inset: 0 0 auto; color-scheme: light; font-size: 12pt; }
+  }
+}

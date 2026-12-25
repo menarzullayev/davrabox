@@ -28,13 +28,15 @@ import {
 } from '../ui';
 import { ContactDialog } from '../brand/ContactDialog';
 import { AppearanceControls } from '../home/AppearanceControls';
-import { OrgBar } from './OrgBar';
+import { OrgBar, OrgGate } from './OrgBar';
 import { OrgSwitcherSlot } from './OrgSwitcher';
 import { openAssistant } from '../help/AssistantLauncher';
+import { MINE } from '../attendance/sections';
 import type { HrAccess } from '../attendance/hrApi';
 import { NavLink } from './NavLink';
-import { adminHome, OrgGroups } from './SidePanel';
-import { navigate, onLinkClick, pathFor, type AppSection } from './nav';
+import { parseAppRoute } from '../routes';
+import { adminHome, AdminNav, AdminPicker, OwnGroups } from './SidePanel';
+import { navigate, onLinkClick, pathFor, useLocationPath, type AppSection } from './nav';
 import { ButtonLink } from '../ui/ButtonLink';
 import { PanelGuess, PlatformOwner } from './platform-owner';
 
@@ -124,13 +126,17 @@ export function AppShell(props: AppShellProps) {
     }
     document.getElementById('hm-main')?.focus({ preventScroll: true });
   }, [current]);
-  // The parts with a side panel of their own.
-  const ownPanel = current === 'admin' || current === 'attendance';
+  const route = parseAppRoute(useLocationPath().path);
   const access = props.access ?? guess?.access ?? null;
   const hr = access !== null && (access.isEmployee || access.isManager || access.isAdmin);
   const grouped = hr || isAdmin || platform;
   const adminPage = adminHome(isAdmin, platform);
-  const onAdminPage = platform ? current === 'platform' && (here === '' || !/:(accounts|requests)$/.test(here)) : current === 'admin' && here === 'admin:overview';
+  // The admin panel is a place of its own (owner request 2026-12-25): its pages have a side panel with administration only. The
+  // employee's own attendance pages stay beside the meetings, an administrator's too.
+  const hrPage = (route.kind === 'hr' && route.section) || here.slice('hr:'.length) || (access?.isEmployee ? 'checkin' : '');
+  const inAdmin = adminPage !== null && (current === 'admin' || current === 'platform' || (current === 'attendance' && !(MINE as readonly string[]).includes(hrPage)));
+  // Pages about one organisation; the stored conversations of the assistant belong to the platform.
+  const orgPage = (current === 'admin' && !(route.kind === 'admin' && route.section === 'assistant')) || current === 'attendance';
   const tabs = [MAIN[0]!, MAIN[1]!, hr ? HR : SETTINGS];
   const isCurrent = (id: AppSection) => current === id || (id === 'settings' && (current === 'devices' || current === 'profile' || current === 'appearance')) || (id === 'recordings' && current === 'whiteboards');
 
@@ -156,7 +162,7 @@ export function AppShell(props: AppShellProps) {
             </a>
             <span className="hm-spacer" />
             {/* The platform administrator chooses the organisation inside HR and administration (OrgBar), not twice. */}
-            {platform && ownPanel ? null : <OrgSwitcherSlot lang={lang} />}
+            {platform && (inAdmin || orgPage) ? null : <OrgSwitcherSlot lang={lang} />}
             <LanguageMenu lang={lang} onLang={props.onLang} />
             <AppearanceControls lang={lang} onLang={props.onLang} theme={props.theme} onTheme={props.onTheme} relay={props.relay} />
             {/* The assistant sits in the bar: floating over the page it covered the last column's buttons (phones: in "More"). */}
@@ -184,6 +190,8 @@ export function AppShell(props: AppShellProps) {
         <div className="sh-body">
           <aside className="sh-panel">
             <nav className="sh-nav" aria-label={t(lang, 'shNav')}>
+              {inAdmin ? <AdminNav lang={lang} platform={platform} here={here} pending={props.pending} /> : (
+              <>
               <ul className="sh-list">
                 {MAIN.map((it) => (
                   <li key={it.id}>
@@ -192,11 +200,11 @@ export function AppShell(props: AppShellProps) {
                 ))}
                 {adminPage ? (
                   <li>
-                    <NavLink href={adminPage} label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={onAdminPage} testId={platform ? 'platform-link' : 'admin-link'} />
+                    <NavLink href={adminPage} label={t(lang, 'shAdmin')} icon={IconShieldCheck} current={false} testId={platform ? 'platform-link' : 'admin-link'} />
                   </li>
                 ) : null}
               </ul>
-              {grouped ? <OrgGroups lang={lang} access={access} isAdmin={isAdmin} platform={platform} here={ownPanel || current === 'platform' ? here : ''} pending={props.pending} /> : null}
+              <OwnGroups lang={lang} access={access} isAdmin={adminPage !== null} here={current === 'attendance' ? here : ''} pending={props.pending} />
               <ul className="sh-list sh-list--foot">
                 <li>
                   <NavLink href={pathFor('settings')} label={t(lang, 'shSettings')} icon={IconSettings} current={isCurrent('settings')} testId="nav-settings" />
@@ -211,12 +219,15 @@ export function AppShell(props: AppShellProps) {
                   <span className="sh-link__label">{t(lang, 'newMeeting')}</span>
                 </Button>
               )}
+              </>
+              )}
             </nav>
           </aside>
           <div className="sh-content">
-            {ownPanel ? <OrgBar lang={lang} /> : null}
+            {inAdmin ? <AdminPicker lang={lang} platform={platform} here={here} /> : null}
+            {orgPage ? <OrgBar lang={lang} /> : null}
             {current === 'home' && data ? <Suspense fallback={null}><MyInvitations lang={lang} /></Suspense> : null}
-            {props.children}
+            {orgPage ? <OrgGate lang={lang}>{props.children}</OrgGate> : props.children}
           </div>
         </div>
 

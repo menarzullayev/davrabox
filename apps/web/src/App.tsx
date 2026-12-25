@@ -221,9 +221,9 @@ function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner
   // Blocked in this organisation: the others of the account are asked for, so the person is not stuck on that screen.
   const blocked = blockedKey(orgsQ.error);
   const usableQ = useQuery({ queryKey: ['orgs', 'usable'], queryFn: async () => (await api.usableOrgs(await freshToken())).items, enabled: Boolean(token) && blocked !== null, ...FRESH.quiet, retry: false });
-  // The platform administrator inside another organisation (its HR and administration only); leaving those screens ends it.
+  // The platform administrator inside another organisation (its HR and administration only); leaving the admin panel ends it.
   const managed = managedOrg();
-  const orgScreens = onOrgScreens(loc.path);
+  const orgScreens = onOrgScreens(loc.path) || route.kind === 'platform';
   useEffect(() => {
     if (!orgScreens) setManagedOrg(null);
   }, [orgScreens]);
@@ -569,7 +569,7 @@ function AppScreens({ onPlatformOwner, onPanelGuess }: { onPlatformOwner: (owner
           ) : (
             <Suspense fallback={<main className="center">{t(lang, 'admLoading')}</main>}>
               {/* A known non-administrator is told so at once, without the console's sections showing until the first refusal. */}
-              <AdminApp lang={lang} langPicker={langPicker} user={user} denied={orgsQ.data !== undefined && !isAdmin} onSignOut={() => void manager.signoutRedirect()} />
+              <AdminApp lang={lang} langPicker={langPicker} user={user} denied={orgsQ.data !== undefined && !isAdmin && !(platformOwner && route.section === 'assistant')} onSignOut={() => void manager.signoutRedirect()} />
             </Suspense>
           )}
         </AppShell>

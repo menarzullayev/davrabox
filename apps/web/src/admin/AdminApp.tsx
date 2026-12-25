@@ -5,7 +5,7 @@ import { adminPath, parseAppRoute } from '../routes';
 import type { User } from 'oidc-client-ts';
 import { freshToken } from '../auth';
 import { t, type Lang } from '../i18n';
-import { Avatar, Button, ButtonLink, Select, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, Logo } from '../ui';
+import { Avatar, Button, ButtonLink, IconSettings, IconChat, IconChevronLeft, IconLayoutGrid, IconLink, IconLock, IconLogout, IconShield, IconShieldCheck, Logo } from '../ui';
 import { AssistantLog } from './AssistantLog';
 import { Audit } from './Audit';
 import { createAdminClient, type AdminClient } from './client';
@@ -196,19 +196,6 @@ export function AdminApp({ lang, langPicker, user, onSignOut, denied = false, cl
     return (
       <AdminCtx.Provider value={ctx}>
         <main id="hm-main" className="adm adm--embedded" tabIndex={-1}>
-          <div className="adm-picker" data-testid="admin-section-picker">
-            <Select label={t(lang, 'admNav')} value={section} onChange={(e) => pick(e.target.value as Section)}>
-              {visible.map((g) => (
-                <optgroup key={g.label} label={t(lang, g.label)}>
-                  {g.items.map((s) => (
-                    <option key={s} value={s}>
-                      {t(lang, LABEL[s])}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </Select>
-          </div>
           {content}
         </main>
       </AdminCtx.Provider>

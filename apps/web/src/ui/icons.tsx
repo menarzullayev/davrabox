@@ -237,6 +237,12 @@ export const IconPaperclip = /*#__PURE__*/ makeIcon('paperclip', () => (
 ));
 export const IconPin = /*#__PURE__*/ makeIcon('pin', () => <path d="M9 3.5h6l-1 5.5 3 3.5V14H7v-1.5L10 9 9 3.5zM12 14v6.5" />);
 export const IconSend = /*#__PURE__*/ makeIcon('send', () => <path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z" />);
+export const IconFile = /*#__PURE__*/ makeIcon('file', () => (
+  <>
+    <path d="M13.5 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8.5z" />
+    <path d="M13.5 3v5.5H19M8.5 13h7M8.5 16.5h5" />
+  </>
+));
 export const IconMail = /*#__PURE__*/ makeIcon('mail', () => (
   <>
     <rect x="3" y="5" width="18" height="14" rx="2.5" />
